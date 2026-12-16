@@ -12,6 +12,35 @@ import { isPlainObject } from "@phoenix/utils/jsonUtils";
 const CSP_ORIGIN_PATTERN =
   /^(https?|wss?):\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]{1,5})?$/i;
 
+/**
+ * The `sandbox` value of both frames an app runs in. There is no
+ * `allow-same-origin`, so the page runs in an opaque origin: it can't read
+ * Phoenix's cookies, storage or DOM, and reaches Phoenix only over the
+ * bridge. `allow-forms` lets the page handle submit events; its CSP's
+ * `form-action 'none'` still stops a form from navigating anywhere.
+ */
+export const MCP_APP_FRAME_SANDBOX = "allow-scripts allow-forms";
+
+const MCP_APP_MIME_TYPE = "text/html";
+const MCP_APP_MIME_PROFILE = "profile=mcp-app";
+
+/**
+ * Whether a resource's MIME type is the MCP Apps one,
+ * `text/html;profile=mcp-app`, whatever its case, spacing and other
+ * parameters.
+ */
+function isMcpAppMimeType(mimeType: unknown): boolean {
+  if (typeof mimeType !== "string") {
+    return false;
+  }
+  const [type, ...parameters] = mimeType
+    .split(";")
+    .map((segment) => segment.trim().toLowerCase());
+  return (
+    type === MCP_APP_MIME_TYPE && parameters.includes(MCP_APP_MIME_PROFILE)
+  );
+}
+
 /** The app's HTML and the CSP it declared, read from a `resources/read` result. */
 export type McpAppDocument = {
   html: string;
@@ -30,9 +59,9 @@ function decodeBase64Text(blob: string): string {
 }
 
 /**
- * Read the app page out of an MCP `ReadResourceResult`: the first HTML item,
- * as text or a base64 blob, with the CSP from its `_meta.ui`. Returns `null`
- * when the result holds no HTML.
+ * Read the app page out of an MCP `ReadResourceResult`: the first
+ * `text/html;profile=mcp-app` item, as text or a base64 blob, with the CSP
+ * from its `_meta.ui`. Returns `null` when the result holds no app page.
  */
 export function getMcpAppDocument(
   readResourceResult: Record<string, unknown>
@@ -45,10 +74,7 @@ export function getMcpAppDocument(
     if (!isPlainObject(content)) {
       continue;
     }
-    const mimeType = content.mimeType;
-    const isHtml =
-      typeof mimeType === "string" && mimeType.startsWith("text/html");
-    if (!isHtml) {
+    if (!isMcpAppMimeType(content.mimeType)) {
       continue;
     }
     const html =
@@ -66,18 +92,20 @@ export function getMcpAppDocument(
     return {
       html,
       csp: {
-        connectDomains: getStringArray(csp.connectDomains),
-        resourceDomains: getStringArray(csp.resourceDomains),
-        frameDomains: getStringArray(csp.frameDomains),
-        baseUriDomains: getStringArray(csp.baseUriDomains),
+        connectDomains: getCspSources(csp.connectDomains),
+        resourceDomains: getCspSources(csp.resourceDomains),
+        frameDomains: getCspSources(csp.frameDomains),
+        baseUriDomains: getCspSources(csp.baseUriDomains),
       },
     };
   }
   return null;
 }
 
-function getCspSources(domains: string[] | undefined): string[] {
-  return (domains ?? []).filter((domain) => CSP_ORIGIN_PATTERN.test(domain));
+function getCspSources(domains: unknown): string[] {
+  return getStringArray(domains).filter((domain) =>
+    CSP_ORIGIN_PATTERN.test(domain)
+  );
 }
 
 function buildDirective({
@@ -133,6 +161,75 @@ export function buildMcpAppSrcDoc({
 }): string {
   const policy = escape(buildMcpAppContentSecurityPolicy(document.csp));
   return `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${policy}">${document.html}`;
+}
+
+const SANDBOX_PROXY_SCRIPT = `(() => {
+  const SANDBOX_METHOD_PREFIX = "ui/notifications/sandbox-";
+  let appFrame = null;
+  addEventListener("message", (event) => {
+    const message = event.data;
+    if (event.source === parent) {
+      if (message && message.method === SANDBOX_METHOD_PREFIX + "resource-ready") {
+        if (appFrame || !message.params || typeof message.params.html !== "string") {
+          return;
+        }
+        appFrame = document.createElement("iframe");
+        appFrame.setAttribute("sandbox", ${JSON.stringify(MCP_APP_FRAME_SANDBOX)});
+        appFrame.setAttribute("referrerpolicy", "no-referrer");
+        appFrame.srcdoc = message.params.html;
+        document.body.appendChild(appFrame);
+        return;
+      }
+      if (appFrame && appFrame.contentWindow) {
+        appFrame.contentWindow.postMessage(message, "*");
+      }
+      return;
+    }
+    const isFromApp = appFrame && event.source === appFrame.contentWindow;
+    const isSandboxMessage =
+      message && typeof message.method === "string" &&
+      message.method.startsWith(SANDBOX_METHOD_PREFIX);
+    if (isFromApp && !isSandboxMessage) {
+      parent.postMessage(message, "*");
+    }
+  });
+  parent.postMessage(
+    { jsonrpc: "2.0", method: SANDBOX_METHOD_PREFIX + "proxy-ready", params: {} },
+    "*"
+  );
+})();`;
+
+/**
+ * Build the `srcdoc` of the sandbox proxy (SEP-1865), the frame Phoenix
+ * writes that sits between the chat and the app's own frame. A page can
+ * always navigate its own frame, and no CSP of its own stops that, so a
+ * single frame lets an app send what it read to any URL and hands the bridge
+ * to whatever page loads there. A frame's navigations are checked against
+ * its parent's `frame-src`, so the proxy's policy keeps the app's frame on
+ * the app page, or on the origins the app declared in `frameDomains`.
+ *
+ * The proxy's policy has only `frame-src`: a `srcdoc` child inherits its
+ * parent's policy, so anything more would also restrict the app. The proxy
+ * relays messages between Phoenix and the app's frame, and takes the app
+ * page only from Phoenix.
+ * @param params.frameDomains - the frame origins the app declared
+ */
+export function buildMcpAppSandboxProxySrcDoc({
+  frameDomains,
+}: {
+  frameDomains: string[] | undefined;
+}): string {
+  const policy = escape(
+    buildDirective({ name: "frame-src", sources: getCspSources(frameDomains) })
+  );
+  return [
+    "<!DOCTYPE html>",
+    `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
+    // Lets the proxy follow the chat's theme, so its canvas stays transparent
+    '<meta name="color-scheme" content="light dark">',
+    "<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;width:100%;height:100%;border:0}</style>",
+    `<body><script>${SANDBOX_PROXY_SCRIPT}</script></body>`,
+  ].join("");
 }
 
 /** Whether a link an app asks the host to open may be opened. */

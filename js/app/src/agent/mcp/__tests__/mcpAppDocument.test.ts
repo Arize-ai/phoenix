@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildMcpAppContentSecurityPolicy,
+  buildMcpAppSandboxProxySrcDoc,
   buildMcpAppSrcDoc,
   getMcpAppDocument,
   isOpenableMcpAppLink,
@@ -50,10 +51,55 @@ describe("getMcpAppDocument", () => {
     const blob = btoa(String.fromCharCode(...new TextEncoder().encode(html)));
 
     const document = getMcpAppDocument({
-      contents: [{ uri: "ui://x", mimeType: "text/html", blob }],
+      contents: [
+        { uri: "ui://x", mimeType: "text/html;profile=mcp-app", blob },
+      ],
     });
 
     expect(document?.html).toBe(html);
+  });
+
+  it("accepts the app MIME type whatever its case, spacing and other parameters", () => {
+    const document = getMcpAppDocument({
+      contents: [
+        {
+          uri: "ui://x",
+          mimeType: "Text/HTML; charset=utf-8; Profile=mcp-app",
+          text: "<p>app</p>",
+        },
+      ],
+    });
+
+    expect(document?.html).toBe("<p>app</p>");
+  });
+
+  it("ignores HTML that is not an MCP App page", () => {
+    expect(
+      getMcpAppDocument({
+        contents: [{ uri: "ui://x", mimeType: "text/html", text: "<p>hi</p>" }],
+      })
+    ).toBeNull();
+  });
+
+  it("keeps only the declared domains that are origins", () => {
+    const document = getMcpAppDocument({
+      contents: [
+        {
+          uri: "ui://x",
+          mimeType: "text/html;profile=mcp-app",
+          text: "<p>app</p>",
+          _meta: {
+            ui: {
+              csp: {
+                frameDomains: ["'self'", "https://frames.example.com", 7],
+              },
+            },
+          },
+        },
+      ],
+    });
+
+    expect(document?.csp.frameDomains).toEqual(["https://frames.example.com"]);
   });
 
   it("returns null when the result holds no HTML", () => {
@@ -130,6 +176,47 @@ describe("buildMcpAppSrcDoc", () => {
     expect(cspIndex).toBeGreaterThan(-1);
     expect(cspIndex).toBeLessThan(srcDoc.indexOf("<script>"));
     expect(srcDoc.startsWith("<!DOCTYPE html>")).toBe(true);
+  });
+});
+
+function getProxyPolicy(proxySrcDoc: string): string | undefined {
+  return /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(
+    proxySrcDoc
+  )?.[1];
+}
+
+describe("buildMcpAppSandboxProxySrcDoc", () => {
+  it("lets the app's frame load nothing but the app page by default", () => {
+    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({ frameDomains: [] });
+
+    expect(getProxyPolicy(proxySrcDoc)).toBe("frame-src &#39;none&#39;");
+  });
+
+  it("restricts only frames, so the app's own policy is not narrowed", () => {
+    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
+      frameDomains: ["https://frames.example.com"],
+    });
+
+    expect(getProxyPolicy(proxySrcDoc)).toBe(
+      "frame-src https://frames.example.com"
+    );
+  });
+
+  it("drops declared frame values that are not origins", () => {
+    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
+      frameDomains: ["*", "https://ok.example.com; script-src *", "data:"],
+    });
+
+    expect(getProxyPolicy(proxySrcDoc)).toBe("frame-src &#39;none&#39;");
+  });
+
+  it("gives the app's frame a sandbox without allow-same-origin", () => {
+    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({ frameDomains: [] });
+
+    expect(proxySrcDoc).toContain(
+      'setAttribute("sandbox", "allow-scripts allow-forms")'
+    );
+    expect(proxySrcDoc).not.toContain("allow-same-origin");
   });
 });
 
