@@ -118,7 +118,7 @@ def _trace_seed(trajectory: Mapping[str, Any]) -> str:
         return _span_seed(trajectory, None)
     standalone_v17 = (
         _schema_minor_version(trajectory) >= 7
-        and "trajectory_id" not in trajectory
+        and _text(trajectory.get("trajectory_id")) is None
         and session_id == _base_session_id(session_id)
         and not trajectory.get("continued_trajectory_ref")
     )
@@ -279,35 +279,58 @@ def _flatten_atif_trajectories(
     session. Its parent span context is resolved against the containing parent
     only and stored under a Phoenix-private key, so identical child IDs under
     different parents do not collide.
+
+    External parent references from earlier documents in ``trajectories`` are
+    tracked as documents are visited so that an externally-linked subagent (or
+    its continuation) derives embedded child parent contexts against its
+    resolved trace ID rather than a standalone trace.
     """
     flattened: List[Mapping[str, Any]] = []
+    external_ref_map: Dict[str, _SpanContext] = {}
 
     def visit(
         trajectory: Mapping[str, Any],
         inherited_session_id: Optional[str],
         parent_span_context: Optional[_SpanContext],
+        *,
+        is_embedded: bool,
     ) -> None:
         document = dict(trajectory)
-        if "session_id" not in document and inherited_session_id:
+        if not _text(document.get("session_id")) and inherited_session_id:
             document["session_id"] = inherited_session_id
-        if parent_span_context is not None:
+            # An embedded subagent that inherits a parent's `-cont-N` session ID
+            # is not itself a continuation unless explicitly marked as one.
+            document.setdefault(_IS_CONTINUATION_KEY, False)
+        if is_embedded and parent_span_context is not None:
             document[_PARENT_SPAN_CONTEXT_KEY] = parent_span_context
         flattened.append(document)
+
+        resolved_parent_context = (
+            parent_span_context
+            if is_embedded
+            else _get_parent_span_context(document, external_ref_map)
+        )
+        ids = _trajectory_ids(document, resolved_parent_context)
+        local_ref_map: Dict[str, _SpanContext] = {}
+        _register_subagent_refs(local_ref_map, document, ids)
+        for key, ctx in local_ref_map.items():
+            external_ref_map.setdefault(key, ctx)
 
         children = trajectory.get("subagent_trajectories")
         if not isinstance(children, list):
             return
-        local_ref_map: Dict[str, _SpanContext] = {}
-        _register_subagent_refs(
-            local_ref_map, document, _trajectory_ids(document, parent_span_context)
-        )
-        session_id = _session_id(trajectory, inherited_session_id)
+        session_id = _session_id(document, inherited_session_id)
         for child in children:
             if isinstance(child, Mapping):
-                visit(child, session_id, _get_parent_span_context(child, local_ref_map))
+                visit(
+                    child,
+                    session_id,
+                    _get_parent_span_context(child, local_ref_map),
+                    is_embedded=True,
+                )
 
     for trajectory in trajectories:
-        visit(trajectory, None, None)
+        visit(trajectory, None, None, is_embedded=False)
     return flattened
 
 
@@ -1001,9 +1024,11 @@ def _root_name_and_metadata(doc: _Document) -> tuple[str, Dict[str, Any]]:
 
     name = str(agent.get("name") or "agent")
     session_id = trajectory.get("session_id")
-    is_continuation = bool(trajectory.get(_IS_CONTINUATION_KEY)) or (
-        isinstance(session_id, str) and session_id != _base_session_id(session_id)
-    )
+    explicit_continuation = trajectory.get(_IS_CONTINUATION_KEY)
+    if explicit_continuation is not None:
+        is_continuation = bool(explicit_continuation)
+    else:
+        is_continuation = isinstance(session_id, str) and session_id != _base_session_id(session_id)
     if is_continuation:
         metadata["is_continuation"] = True
         index = trajectory.get(_CONTINUATION_INDEX_KEY)
