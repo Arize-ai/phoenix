@@ -1426,9 +1426,7 @@ class ZAIClient(OpenAICompatibleClient):
         "muse-ember-1.1",
         "muse-ember-1.0",
         "muse-spark-1.3",
-        "muse-spark-1.3-contributor",
         "muse-spark-1.2",
-        "muse-spark-1.2-contributor",
         "muse-spark-1.1",
     ],
 )
@@ -3119,7 +3117,6 @@ GEMINI_4_MODELS = [
     "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
-    "gemini-4-argon",
 ]
 
 GEMINI_3_MODELS = [
