@@ -670,13 +670,24 @@ for (const view of ["Grid view", "Table view"]) {
       const now = Date.now();
       const dayMs = 24 * 60 * 60 * 1000;
       await createProject(page, projectName, "Project metrics refresh");
-      await sendSpan({
-        page,
-        projectName,
-        endTime: new Date(now - 45 * dayMs),
-        durationMs: 500,
-      });
-      await sendSpan({ page, projectName, endTime: new Date(now) });
+      const seededSpans = [
+        { endTime: new Date(now - 45 * dayMs), durationMs: 500 },
+        { endTime: new Date(now) },
+      ];
+      for (const seededSpan of seededSpans) {
+        await sendSpan({ page, projectName, ...seededSpan });
+      }
+      // Span ingestion is asynchronous and the projects page loads each
+      // project's metrics once, so it must not load before every span lands.
+      await expect
+        .poll(async () => {
+          const response = await page.request.get(
+            `/v1/projects/${encodeURIComponent(projectName)}/spans`
+          );
+          return (await response.json()).data.length;
+        })
+        .toBe(seededSpans.length);
+      const seededCount = String(seededSpans.length);
 
       const timeRange = new URLSearchParams({
         timeRangeStart: new Date(now - 60 * dayMs).toISOString(),
@@ -700,8 +711,12 @@ for (const view of ["Grid view", "Table view"]) {
       const sessionCount = projectItem
         .getByRole("heading", { name: "Sessions", exact: true })
         .locator("..");
-      await expect(traceCount.getByText("2", { exact: true })).toBeVisible();
-      await expect(sessionCount.getByText("2", { exact: true })).toBeVisible();
+      await expect(
+        traceCount.getByText(seededCount, { exact: true })
+      ).toBeVisible();
+      await expect(
+        sessionCount.getByText(seededCount, { exact: true })
+      ).toBeVisible();
 
       const p50Latency = projectItem
         .getByRole("heading", { name: "Latency P50", exact: true })
