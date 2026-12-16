@@ -101,6 +101,19 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   assert.match(comments[1].body, /#### Phoenix Python Client API/);
   assert.match(comments[1].body, /first\/python-client\.png\)\]\(.*\?pr=42#python-client\)/);
   assert.match(comments[1].body, /first\/rest-api\.png/);
+  assert.deepEqual(
+    commits
+      .get("first")
+      .tree.map(({ path }) => path)
+      .sort(),
+    [
+      "manifest.json",
+      "python-client.html",
+      "python-client.png",
+      "rest-api.html",
+      "rest-api.png",
+    ]
+  );
   const stale = {
     ...context,
     payload: { pull_request: structuredClone(current) },

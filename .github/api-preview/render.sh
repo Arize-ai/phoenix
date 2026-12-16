@@ -24,8 +24,10 @@ list_input_paths() {
   done | sort -u
 }
 
+# Each list is captured before it is read, so that a failure to produce it stops the script.
+input_list=$(list_input_paths)
 input_paths=()
-while IFS= read -r input_path; do input_paths+=("$input_path"); done < <(list_input_paths)
+while IFS= read -r input_path; do input_paths+=("$input_path"); done <<< "$input_list"
 
 source_repository="$workspace/source"
 git init -q "$source_repository"
@@ -34,9 +36,11 @@ git -C "$source_repository" fetch -q --no-tags --depth=1 --filter=blob:none orig
 
 for revision in "$BASE" "$HEAD_SHA"; do
   mkdir -p "$workspace/data/$revision"
+  present_list=$(git -C "$source_repository" ls-tree --name-only "$revision" -- "${input_paths[@]}")
   present_paths=()
-  while IFS= read -r present_path; do present_paths+=("$present_path"); done \
-    < <(git -C "$source_repository" ls-tree --name-only "$revision" -- "${input_paths[@]}")
+  if [[ -n "$present_list" ]]; then
+    while IFS= read -r present_path; do present_paths+=("$present_path"); done <<< "$present_list"
+  fi
   if ((${#present_paths[@]})); then
     git -C "$source_repository" -c core.symlinks=false --work-tree="$workspace/data/$revision" \
       checkout -q "$revision" -- "${present_paths[@]}"
@@ -62,9 +66,11 @@ done
 
 (cd "$comparison_repository" && "$PROJECTIONS" compare --all HEAD^..HEAD --output "$workspace/batch.json" > /dev/null)
 
+changed_list=$(jq -r '.results[] | select(.status == "changed") | .id' "$workspace/batch.json")
 changed_ids=()
-while IFS= read -r changed_id; do changed_ids+=("$changed_id"); done \
-  < <(jq -r '.results[] | select(.status == "changed") | .id' "$workspace/batch.json")
+if [[ -n "$changed_list" ]]; then
+  while IFS= read -r changed_id; do changed_ids+=("$changed_id"); done <<< "$changed_list"
+fi
 manifest="[]"
 for projection_id in "${changed_ids[@]+"${changed_ids[@]}"}"; do
   if [[ ! "$projection_id" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
