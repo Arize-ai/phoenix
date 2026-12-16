@@ -20,6 +20,7 @@ import {
   View,
 } from "@phoenix/components";
 import {
+  getDefaultCredentialChainSource,
   ProviderBrowserCredentialsPanel,
   ProviderServerCredentialsPanel,
 } from "@phoenix/components/generative";
@@ -53,6 +54,12 @@ export function ProviderCredentialsDialog({
   const { viewer } = useViewer();
   const isAdmin = !viewer || viewer.role?.name === "ADMIN";
   const providerKey = provider.key;
+  const defaultCredentialSource = getDefaultCredentialChainSource({
+    providerKey,
+  });
+  const serverFallback = defaultCredentialSource
+    ? `environment credentials or credentials through ${defaultCredentialSource}`
+    : "environment credentials";
   const hasBrowserCredentials = useCredentialsContext((state) => {
     if (!isModelProvider(providerKey)) {
       return false;
@@ -84,8 +91,7 @@ export function ProviderCredentialsDialog({
                 such as the Playground and evaluator previews. Server
                 credentials are shared with all users and are required for saved
                 project evaluators and other server-side features unless your
-                deployment already supplies environment credentials or an
-                approved role.
+                deployment already supplies {serverFallback}.
               </Text>
             </View>
             <Tabs defaultSelectedKey="browser">
@@ -128,8 +134,8 @@ export function ProviderCredentialsDialog({
                 Browser credentials work only for interactive browser requests,
                 such as the Playground and evaluator previews. Saved project
                 evaluators and other server-side features require server
-                credentials. Unless your deployment already supplies environment
-                credentials or an approved role, contact an administrator.
+                credentials. Unless your deployment already supplies{" "}
+                {serverFallback}, contact an administrator.
               </Text>
               <ProviderBrowserCredentialsPanel
                 provider={provider}

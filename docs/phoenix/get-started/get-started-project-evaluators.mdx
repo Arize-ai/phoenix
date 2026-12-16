@@ -7,13 +7,13 @@ Add a project evaluator that checks each new answer of your support agent for co
 
 ## Give Phoenix your OpenAI key
 
-Saved project evaluators call the model from the Phoenix server, so they require credentials available to the server rather than **Browser** credentials:
+Saved project evaluators call the model from the Phoenix server, so they need a server-side key rather than a **Browser** key:
 
-- If your Phoenix deployment already supplies server environment credentials (such as `OPENAI_API_KEY`) or an approved IAM role or managed identity, you do not need to enter a key in the UI.
-- Otherwise, configure the key under **Settings → AI Providers → Server** (edit **OpenAI** and switch from **Browser** to **Server**), or ask an administrator to configure it. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers#option-2-save-secrets-encrypted-in-the-database).
+- If `OPENAI_API_KEY` is already set in the server environment where Phoenix runs, you do not need to enter a key in the UI.
+- Otherwise, open **Settings → AI Providers**, click the edit icon for **OpenAI**, and save the key on the **Server** tab (not **Browser**). Administrators can also add `OPENAI_API_KEY` under [Settings → Secrets](/docs/phoenix/settings/secrets). If you are not an administrator and authentication is enabled, ask an administrator to add it. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers#option-2-save-secrets-encrypted-in-the-database).
 
 <Note>
-**Test all** previews can use **Browser** credentials, so a passing preview alone does not confirm that a saved evaluator has server-side credentials.
+**Test all** previews can use **Browser** credentials, so a passing preview alone does not confirm that a saved project evaluator has server credentials.
 </Note>
 
 ## Add the evaluator

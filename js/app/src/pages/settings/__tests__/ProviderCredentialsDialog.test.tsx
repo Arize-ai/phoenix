@@ -106,7 +106,9 @@ describe("ProviderCredentialsDialog", () => {
       expect(container.textContent).toMatch(/saved project evaluators/i);
       expect(container.textContent).toMatch(/shared with all users/i);
       expect(container.textContent).toMatch(/environment credentials/i);
-      expect(container.textContent).toMatch(/approved role/i);
+      expect(container.textContent).not.toMatch(
+        /IAM role|managed identity|approved role/i
+      );
 
       const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
       const browserTab = tabs.find((tab) =>
@@ -148,8 +150,101 @@ describe("ProviderCredentialsDialog", () => {
       expect(container.textContent).toMatch(/evaluator previews/i);
       expect(container.textContent).toMatch(/saved project evaluators/i);
       expect(container.textContent).toMatch(/environment credentials/i);
-      expect(container.textContent).toMatch(/approved role/i);
+      expect(container.textContent).not.toMatch(
+        /IAM role|managed identity|approved role/i
+      );
       expect(container.textContent).toMatch(/contact an administrator/i);
+    }
+  );
+
+  it.each([
+    {
+      label: "AWS Bedrock (admin)",
+      viewer: makeViewer("ADMIN"),
+      provider: makeProvider({
+        name: "AWS Bedrock",
+        key: "AWS",
+        credentialRequirements: [
+          { envVarName: "AWS_ACCESS_KEY_ID", isRequired: true },
+          { envVarName: "AWS_SECRET_ACCESS_KEY", isRequired: true },
+        ],
+      }),
+      expectedMatch: /the AWS credential chain, such as an IAM role/i,
+      forbiddenMatch: /managed identity|approved role/i,
+    },
+    {
+      label: "AWS Bedrock (member)",
+      viewer: makeViewer("MEMBER"),
+      provider: makeProvider({
+        name: "AWS Bedrock",
+        key: "AWS",
+        credentialRequirements: [
+          { envVarName: "AWS_ACCESS_KEY_ID", isRequired: true },
+          { envVarName: "AWS_SECRET_ACCESS_KEY", isRequired: true },
+        ],
+      }),
+      expectedMatch: /the AWS credential chain, such as an IAM role/i,
+      forbiddenMatch: /managed identity|approved role/i,
+    },
+    {
+      label: "Azure OpenAI (admin)",
+      viewer: makeViewer("ADMIN"),
+      provider: makeProvider({
+        name: "Azure OpenAI",
+        key: "AZURE_OPENAI",
+        credentialRequirements: [
+          { envVarName: "AZURE_OPENAI_API_KEY", isRequired: true },
+        ],
+      }),
+      expectedMatch: /an Azure managed identity/i,
+      forbiddenMatch: /IAM role|approved role/i,
+    },
+    {
+      label: "Azure OpenAI (viewer)",
+      viewer: makeViewer("VIEWER"),
+      provider: makeProvider({
+        name: "Azure OpenAI",
+        key: "AZURE_OPENAI",
+        credentialRequirements: [
+          { envVarName: "AZURE_OPENAI_API_KEY", isRequired: true },
+        ],
+      }),
+      expectedMatch: /an Azure managed identity/i,
+      forbiddenMatch: /IAM role|approved role/i,
+    },
+    {
+      label: "Anthropic (admin)",
+      viewer: makeViewer("ADMIN"),
+      provider: makeProvider({
+        name: "Anthropic",
+        key: "ANTHROPIC",
+        credentialRequirements: [
+          { envVarName: "ANTHROPIC_API_KEY", isRequired: true },
+        ],
+      }),
+      expectedMatch: /environment credentials\./i,
+      forbiddenMatch: /IAM role|managed identity|approved role/i,
+    },
+    {
+      label: "unknown provider key (member)",
+      viewer: makeViewer("MEMBER"),
+      provider: makeProvider({
+        name: "Custom",
+        key: "UNKNOWN_PROVIDER",
+        credentialRequirements: [
+          { envVarName: "CUSTOM_API_KEY", isRequired: true },
+        ],
+      }),
+      expectedMatch: /environment credentials, contact an administrator/i,
+      forbiddenMatch: /IAM role|managed identity|approved role/i,
+    },
+  ])(
+    "mentions default credential chain only for providers that support it: $label",
+    async ({ viewer, provider, expectedMatch, forbiddenMatch }) => {
+      await renderDialog({ viewer, provider });
+
+      expect(container.textContent).toMatch(expectedMatch);
+      expect(container.textContent).not.toMatch(forbiddenMatch);
     }
   );
 
