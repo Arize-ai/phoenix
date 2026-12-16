@@ -28,6 +28,17 @@ from phoenix.db.types.prompts import (
 from phoenix.server.api.dataloaders import (
     project_evaluator_queues as project_evaluator_queues_module,
 )
+from phoenix.server.api.dataloaders.dataset_evaluators_by_id import (
+    DatasetEvaluatorsByIdDataLoader,
+)
+from phoenix.server.api.dataloaders.evaluator_by_id import EvaluatorByIdDataLoader
+from phoenix.server.api.dataloaders.project_evaluator_by_id import (
+    ProjectEvaluatorByIdDataLoader,
+)
+from phoenix.server.cleanup.lifecycle import (
+    tombstone_dataset_evaluators,
+    tombstone_project_evaluators,
+)
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.online_eval import current_queue
 from phoenix.server.redaction import Redactor
@@ -1027,6 +1038,105 @@ async def test_dataset_evaluators(
     assert await dataset_page(alpha) == ["relevance", "toxicity"]
     assert await dataset_page(beta) == ["accuracy", "relevance"]
     assert await dataset_page(alpha, filter={"col": "name", "value": "alpha"}) == []
+
+
+async def test_evaluator_lists_survive_a_delete_during_the_request(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        dataset = models.Dataset(name=f"dataset-{uuid.uuid4().hex[:8]}", metadata_={})
+        project = await _add_project(session)
+        session.add(dataset)
+        await session.flush()
+        evaluators: list[models.LLMEvaluator] = []
+        for _ in range(2):
+            prompt = models.Prompt(name=Identifier(f"prompt-{uuid.uuid4().hex[:8]}"), metadata_={})
+            session.add(prompt)
+            await session.flush()
+            evaluator = models.LLMEvaluator(
+                name=Identifier(f"evaluator-{uuid.uuid4().hex[:8]}"),
+                metadata_={},
+                prompt_id=prompt.id,
+                output_configs=[],
+            )
+            session.add(evaluator)
+            evaluators.append(evaluator)
+        await session.flush()
+        dataset_evaluator = models.DatasetEvaluators(
+            dataset_id=dataset.id,
+            evaluator_id=evaluators[0].id,
+            name=Identifier("dataset-binding"),
+            input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+            project=models.Project(name=f"dataset-evaluator-{uuid.uuid4().hex}"),
+        )
+        project_evaluator = models.ProjectEvaluator(
+            project_id=project.id,
+            evaluator_id=evaluators[1].id,
+            trace_project=models.Project(name=f"project-evaluator-{uuid.uuid4().hex}"),
+            name=Identifier("project-binding"),
+            evaluation_target="SPAN",
+            filter_condition="",
+            sampling_rate=1.0,
+        )
+        session.add_all([dataset_evaluator, project_evaluator])
+        await session.flush()
+
+    # Deletes after the lists are read, before any row field loads.
+    deleted = False
+
+    async def delete_bindings() -> None:
+        nonlocal deleted
+        if deleted:
+            return
+        deleted = True
+        async with db() as session:
+            for tombstone, binding_id in (
+                (tombstone_dataset_evaluators, dataset_evaluator.id),
+                (tombstone_project_evaluators, project_evaluator.id),
+            ):
+                await tombstone(
+                    session,
+                    binding_ids=[binding_id],
+                    collect_unused_evaluator=True,
+                    delete_associated_prompt_or_decision=True,
+                )
+
+    for loader_class in (
+        DatasetEvaluatorsByIdDataLoader,
+        ProjectEvaluatorByIdDataLoader,
+        EvaluatorByIdDataLoader,
+    ):
+
+        async def load_after_delete(
+            self: Any, keys: list[int], load: Any = loader_class._load_fn
+        ) -> Any:
+            await delete_bindings()
+            return await load(self, keys)
+
+        monkeypatch.setattr(loader_class, "_load_fn", load_after_delete)
+
+    response = await gql_client.execute(
+        """query {
+            projectEvaluators(first: 100) {
+                edges { node { name evaluator { kind } } }
+            }
+            datasetEvaluators(first: 100, sort: {col: createdAt, dir: desc}) {
+                edges { node { name evaluator { kind } } }
+            }
+        }"""
+    )
+
+    assert not response.errors and response.data
+    assert response.data == {
+        "projectEvaluators": {
+            "edges": [{"node": {"name": "project-binding", "evaluator": {"kind": "LLM"}}}]
+        },
+        "datasetEvaluators": {
+            "edges": [{"node": {"name": "dataset-binding", "evaluator": {"kind": "LLM"}}}]
+        },
+    }
 
 
 async def test_agents_config_returns_env_values(
