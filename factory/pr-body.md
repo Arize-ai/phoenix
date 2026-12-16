@@ -23,7 +23,7 @@ resolves #<issue>
 
 <One sentence: what was broken, as a user or a CI run sees it, and what this PR changes.>
 
-- **Cause:** <where the fault is: in the product, in shared test setup (a fixture, `conftest.py`, pytest options), or in this one test only, and why, in one or two sentences>
+- **Cause:** <where the fault is: in the product, in shared test setup (a fixture, `conftest.py`, pytest options), or in this one test only, and why>
 - **Fix:** <the change, as behavior, not a list of files>
 - **Also fixed:** <other tests with the same cause that this PR fixes too; leave the bullet out if none>
 - **Not fixed:** <a related problem this PR leaves, and the issue filed for it, or a change only a maintainer can make, such as a CI workflow setting; one bullet each; leave the bullet out if none>
