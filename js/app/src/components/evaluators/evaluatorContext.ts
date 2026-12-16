@@ -87,10 +87,12 @@ export function materializeEvaluatorContext({
     ? source[EVALUATOR_METADATA_SLOT]
     : {};
   // A project record counts as sampled once its metadata has values; the
-  // store's default source has none. A dataset example is always real data.
+  // store's default source has none. A dataset source is a real example unless
+  // it is marked as a placeholder.
   const hasSampledRecord =
-    recordKind === "dataset" ||
-    boundVariables.some(({ name }) => recordMetadata[name] != null);
+    recordKind === "dataset"
+      ? !evaluatorMappingSource.isPlaceholder
+      : boundVariables.some(({ name }) => recordMetadata[name] != null);
   const evaluatorInputs = getEvaluatorSlotNames(recordKind).map((slotName) =>
     materializeEvaluatorInput({
       slotName,
