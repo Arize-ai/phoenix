@@ -381,6 +381,93 @@ class TestOpenAIBaseStreamingClient:
         spans = in_memory_span_exporter.get_finished_spans()
         assert len(spans) == 2
 
+    async def test_structured_output_refusal_is_returned_as_text(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tracer: Tracer,
+        in_memory_span_exporter: InMemorySpanExporter,
+    ) -> None:
+        """With Structured Outputs, OpenAI puts a refusal in `refusal`, not `content`."""
+        from openai.types.chat import ChatCompletion, ChatCompletionChunk, ChatCompletionMessage
+        from openai.types.chat.chat_completion import Choice as CompletionChoice
+        from openai.types.chat.chat_completion_chunk import Choice, ChoiceDelta
+
+        refusal = "I'm sorry, I can't help with that."
+        chunks = [
+            ChatCompletionChunk(
+                id="chatcmpl-test",
+                object="chat.completion.chunk",
+                created=0,
+                model="test-model",
+                choices=[Choice(index=0, delta=ChoiceDelta(**delta), finish_reason=finish_reason)],
+            )
+            for delta, finish_reason in [
+                ({"role": "assistant", "refusal": ""}, None),
+                ({"refusal": refusal[:9]}, None),
+                ({"refusal": refusal[9:]}, None),
+                ({}, "stop"),
+            ]
+        ]
+        completion = ChatCompletion(
+            id="chatcmpl-test",
+            object="chat.completion",
+            created=0,
+            model="test-model",
+            choices=[
+                CompletionChoice(
+                    index=0,
+                    finish_reason="stop",
+                    message=ChatCompletionMessage(role="assistant", content=None, refusal=refusal),
+                )
+            ],
+        )
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield AsyncOpenAI(api_key="test-key", max_retries=0)
+
+        client = OpenAICompatibleClient(
+            client_factory=LLMClientFactory(create_client, ("openai", "test")),
+            model_name="test-model",
+            provider="openai",
+        )
+
+        async def stream_of() -> AsyncIterator[ChatCompletionChunk]:
+            for chunk in chunks:
+                yield chunk
+
+        async def fake_create_stream(*_: Any, **__: Any) -> Any:
+            return stream_of()
+
+        async def fake_create_non_stream(*_: Any, **__: Any) -> Any:
+            return completion
+
+        monkeypatch.setattr(client, "_openai_chat_completion_create_stream", fake_create_stream)
+        monkeypatch.setattr(
+            client, "_openai_chat_completion_create_non_stream", fake_create_non_stream
+        )
+        for stream_model_output in (True, False):
+            received = [
+                chunk
+                async for chunk in client.chat_completion_create(
+                    messages=[create_playground_message(ChatCompletionMessageRole.USER, "Hi")],
+                    tools=None,
+                    invocation_parameters=PromptOpenAIInvocationParameters(
+                        type="openai",
+                        openai=PromptOpenAIInvocationParametersContent(),
+                    ),
+                    tracer=tracer,
+                    stream_model_output=stream_model_output,
+                )
+            ]
+            assert "".join(c.content for c in received if isinstance(c, TextChunk)) == refusal
+
+        spans = in_memory_span_exporter.get_finished_spans()
+        assert len(spans) == 2
+        for span in spans:
+            assert span.attributes is not None
+            assert span.attributes[f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_CONTENT}"] == refusal
+
     async def test_tool_call_response_records_expected_attributes(
         self,
         openai_client_factory: Any,
