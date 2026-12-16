@@ -124,6 +124,9 @@ export function SettingsAgentsOverview() {
       ? [`Subagents ${onOff(capabilities["subagents.enabled"])}`]
       : []),
     ...(agentsConfig.githubServerEnabled ? [githubSummary] : []),
+    ...(agentsConfig.excalidrawServerEnabled
+      ? [`Diagrams ${onOff(agentsConfig.excalidrawEnabled)}`]
+      : []),
   ].join(" · ");
 
   const permissionsSummary = [

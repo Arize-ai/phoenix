@@ -85,6 +85,7 @@ from typing_extensions import TypeIs, assert_never
 from phoenix.config import (
     get_env_phoenix_agents_assistant_project_name,
     get_env_phoenix_agents_disable_bash,
+    get_env_phoenix_agents_excalidraw_mcp_url,
     get_env_phoenix_agents_force_tracing,
     get_env_phoenix_agents_web_access_enabled,
 )
@@ -2532,6 +2533,14 @@ async def _heartbeat_agent_session_turn_lock(
             )
 
 
+def _get_excalidraw_mcp_url(request: Request) -> str | None:
+    """The Excalidraw MCP server's URL, or ``None`` when the Excalidraw tools are off."""
+    is_enabled = AgentsEnvConfig.from_env().allows_excalidraw(
+        request.app.state.system_settings.agent_excalidraw
+    )
+    return get_env_phoenix_agents_excalidraw_mcp_url() if is_enabled else None
+
+
 async def _resolve_mcp_app_server(
     request: Request,
     *,
@@ -2569,7 +2578,9 @@ async def _resolve_mcp_app_server(
                 {credential.key: credential.value for credential in request_body.credentials},
             )
     mcp_app_server = build_mcp_app_server(
-        request_body.server_id, github_mcp_config=github_mcp_config
+        request_body.server_id,
+        github_mcp_config=github_mcp_config,
+        excalidraw_mcp_url=_get_excalidraw_mcp_url(request),
     )
     if mcp_app_server is None:
         raise HTTPException(status_code=404, detail="MCP App server not found")
@@ -3570,6 +3581,7 @@ def create_agents_router(authentication_enabled: bool) -> APIRouter:
                 docs_mcp_server=request.app.state.docs_mcp_server,
                 phoenix_mcp_server=request.app.state.pxi_mcp_server,
                 github_mcp_config=github_mcp_config,
+                excalidraw_mcp_url=_get_excalidraw_mcp_url(request),
                 tracer_provider=tracer_provider,
                 read_only=request.app.state.read_only,
                 auth_enabled=request.app.state.authentication_enabled,

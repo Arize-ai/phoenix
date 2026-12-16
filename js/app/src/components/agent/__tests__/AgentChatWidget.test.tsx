@@ -115,6 +115,8 @@ describe("AgentChatWidget", () => {
                 githubServerEnabled: false,
                 githubEnabled: false,
                 githubWorkspaceTokenConfigured: false,
+                excalidrawServerEnabled: false,
+                excalidrawEnabled: false,
                 allowLocalTraces: true,
                 allowRemoteExport: false,
                 sessionRetentionMaxIdleDays: 30,

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f1a32bef8003146882492f3901c236e5>>
+ * @generated SignedSource<<dc3b1ce8b1de5908d8dd9be270be5303>>
  * @lightSyntaxTransform
  */
 
@@ -17,6 +17,8 @@ export type authenticatedRootLoaderQuery$data = {
     readonly assistantEnabled: boolean;
     readonly assistantProjectName: string;
     readonly collectorEndpoint: string | null;
+    readonly excalidrawEnabled: boolean;
+    readonly excalidrawServerEnabled: boolean;
     readonly forceTracing: boolean;
     readonly githubEnabled: boolean;
     readonly githubServerEnabled: boolean;
@@ -101,6 +103,20 @@ var v0 = {
       "args": null,
       "kind": "ScalarField",
       "name": "githubWorkspaceTokenConfigured",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "excalidrawServerEnabled",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "excalidrawEnabled",
       "storageKey": null
     },
     {
@@ -345,16 +361,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "195a00bb64ba6274b5d664bdef962b34",
+    "cacheID": "6020c7f5ebe93dddfff88ce54695fe9b",
     "id": null,
     "metadata": {},
     "name": "authenticatedRootLoaderQuery",
     "operationKind": "query",
-    "text": "query authenticatedRootLoaderQuery {\n  ...ViewerContext_viewer\n  agentsConfig {\n    collectorEndpoint\n    assistantProjectName\n    forceTracing\n    webAccessEnabled\n    assistantEnabled\n    githubServerEnabled\n    githubEnabled\n    githubWorkspaceTokenConfigured\n    allowLocalTraces\n    allowRemoteExport\n    sessionRetentionMaxIdleDays\n    sessionRetentionMaxCountPerUser\n  }\n  viewer {\n    id\n    username\n    email\n    passwordNeedsReset\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    isFirstParty\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n\nfragment ViewerAPIKeysListFragment on User {\n  apiKeys {\n    id\n    name\n    description\n    createdAt\n    expiresAt\n  }\n  id\n}\n\nfragment ViewerContext_viewer on Query {\n  viewer {\n    id\n    username\n    email\n    profilePictureUrl\n    isManagementUser\n    role {\n      name\n      id\n    }\n    authMethod\n    ...ViewerAPIKeysListFragment\n    ...AuthorizedApplicationsCardFragment\n  }\n}\n"
+    "text": "query authenticatedRootLoaderQuery {\n  ...ViewerContext_viewer\n  agentsConfig {\n    collectorEndpoint\n    assistantProjectName\n    forceTracing\n    webAccessEnabled\n    assistantEnabled\n    githubServerEnabled\n    githubEnabled\n    githubWorkspaceTokenConfigured\n    excalidrawServerEnabled\n    excalidrawEnabled\n    allowLocalTraces\n    allowRemoteExport\n    sessionRetentionMaxIdleDays\n    sessionRetentionMaxCountPerUser\n  }\n  viewer {\n    id\n    username\n    email\n    passwordNeedsReset\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    isFirstParty\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n\nfragment ViewerAPIKeysListFragment on User {\n  apiKeys {\n    id\n    name\n    description\n    createdAt\n    expiresAt\n  }\n  id\n}\n\nfragment ViewerContext_viewer on Query {\n  viewer {\n    id\n    username\n    email\n    profilePictureUrl\n    isManagementUser\n    role {\n      name\n      id\n    }\n    authMethod\n    ...ViewerAPIKeysListFragment\n    ...AuthorizedApplicationsCardFragment\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "5a3509f57933b7bfdb0f10f8526117f3";
+(node as any).hash = "057b737670730edeeccf1ca731ea4b6b";
 
 export default node;

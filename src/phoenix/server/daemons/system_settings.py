@@ -15,6 +15,7 @@ from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.settings.registry import (
     SETTINGS_REGISTRY,
     AgentAssistantEnabledSetting,
+    AgentExcalidrawSetting,
     AgentGitHubSetting,
     AgentSessionRetentionSetting,
     AgentTraceRecordingSetting,
@@ -49,6 +50,10 @@ class _SettingsCache:
     ) -> Optional[AgentSessionRetentionSetting]: ...
     @overload
     def get(self, key: Literal["agent.assistant.github"]) -> Optional[AgentGitHubSetting]: ...
+    @overload
+    def get(
+        self, key: Literal["agent.assistant.excalidraw"]
+    ) -> Optional[AgentExcalidrawSetting]: ...
     def get(self, key: SystemSettingKey) -> Optional[BaseModel]:
         return self._data.get(key)
 
@@ -126,6 +131,18 @@ class SystemSettings(DaemonTask):
         user_id: Optional[int] = None,
     ) -> None:
         await self._set("agent.assistant.github", value, user_id=user_id)
+
+    @property
+    def agent_excalidraw(self) -> AgentExcalidrawSetting:
+        return self._cache.get("agent.assistant.excalidraw") or AgentExcalidrawSetting()
+
+    async def update_agent_excalidraw(
+        self,
+        value: AgentExcalidrawSetting,
+        *,
+        user_id: Optional[int] = None,
+    ) -> None:
+        await self._set("agent.assistant.excalidraw", value, user_id=user_id)
 
     async def _set(
         self,

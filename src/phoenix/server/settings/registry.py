@@ -47,6 +47,21 @@ class AgentGitHubSetting(BaseModel):
     enabled: bool = Field(default=True)
 
 
+class AgentExcalidrawSetting(BaseModel):
+    """Whether the PXI Excalidraw diagram tools (backed by Excalidraw's MCP server)
+    are enabled at runtime.
+
+    Defaults to ``False``: unlike the GitHub tools, which are inert without a
+    token, these work as soon as they are on, and they send diagram contents to
+    a third-party server. The PHOENIX_AGENTS_DISABLE_EXCALIDRAW env var is the
+    deploy-time ceiling; this setting is the admin-runtime knob below it.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, validate_assignment=True)
+
+    enabled: bool = Field(default=False)
+
+
 DEFAULT_AGENT_SESSION_MAX_IDLE_DAYS = 30
 DEFAULT_AGENT_SESSION_MAX_COUNT_PER_USER = 30
 
@@ -66,5 +81,6 @@ SETTINGS_REGISTRY: Mapping[SystemSettingKey, type[BaseModel]] = MappingProxyType
         "agent.assistant.enabled": AgentAssistantEnabledSetting,
         "agent.assistant.session_retention": AgentSessionRetentionSetting,
         "agent.assistant.github": AgentGitHubSetting,
+        "agent.assistant.excalidraw": AgentExcalidrawSetting,
     }
 )

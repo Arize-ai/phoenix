@@ -10,15 +10,13 @@ with edit permission ``bypass``.
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from typing import Any
 
 import httpx2
-from fastmcp.client.transports import StreamableHttpTransport
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import ModelRetry, ToolFailed
-from pydantic_ai.mcp import CallToolFunc, MCPToolset, ToolResult
+from pydantic_ai.mcp import CallToolFunc, ToolResult
 from pydantic_ai.tools import AgentDepsT, RunContext
 from pydantic_ai.toolsets import (
     AbstractToolset,
@@ -26,11 +24,9 @@ from pydantic_ai.toolsets import (
     ApprovalRequiredToolset,
     FilteredToolset,
 )
-from typing_extensions import Self, override
 
+from phoenix.server.agents.capabilities.remote_mcp import OptionalRemoteMCPToolset
 from phoenix.server.agents.github import GitHubMCPConfig
-
-logger = logging.getLogger(__name__)
 
 # Tool names on GitHub's remote MCP server (github/github-mcp-server) `issues`
 # toolset. `issue_read` and `issue_write` are the consolidated read/create
@@ -54,7 +50,7 @@ _INIT_TIMEOUT_SECONDS = 10.0
 _READ_TIMEOUT_SECONDS = 60.0
 
 
-class GitHubMCPToolset(MCPToolset[AgentDepsT]):
+class GitHubMCPToolset(OptionalRemoteMCPToolset[AgentDepsT]):
     """Per-run MCP transport to a GitHub MCP server, authenticated as one principal.
 
     A connect failure degrades the run instead of failing it: the toolset
@@ -77,6 +73,8 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
         """
         super().__init__(
             config.base_url,
+            server_label="GitHub",
+            max_sse_event_size=max_sse_event_size,
             id=GITHUB_MCP_TOOLSET_ID,
             auth=config.token.get_secret_value(),
             # Server-side trim of the remote tool surface; the local allowlist
@@ -87,57 +85,6 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
             process_tool_call=_call_tool_with_sanitized_errors,
             **kwargs,
         )
-        if max_sse_event_size is not None:
-            transport = self.client.transport
-            if isinstance(transport, StreamableHttpTransport):
-                transport.max_sse_event_size = max_sse_event_size
-        self._unavailable = False
-
-    @property
-    def is_available(self) -> bool:
-        """Whether entering the toolset connected to the server."""
-        return not self._unavailable
-
-    @override
-    async def __aenter__(self) -> Self:
-        if self._unavailable:
-            return self
-        try:
-            await super().__aenter__()
-        except Exception as exc:
-            # The message names only the failure class: transport errors can
-            # echo request headers, including the auth header.
-            logger.warning(
-                "GitHub MCP server connection failed (%s); "
-                "continuing the turn without GitHub tools",
-                type(exc).__name__,
-            )
-            self._unavailable = True
-        return self
-
-    @override
-    async def __aexit__(self, *args: Any) -> bool | None:
-        if self._unavailable:
-            return None
-        return await super().__aexit__(*args)
-
-    @override
-    async def get_tools(self, ctx: RunContext[AgentDepsT]) -> dict[str, Any]:
-        if self._unavailable:
-            return {}
-        try:
-            return await super().get_tools(ctx)
-        except Exception as exc:
-            # Same degrade-and-sanitize policy as __aenter__: a tools/list
-            # failure after a successful init must not fail the turn, and the
-            # raw exception text can echo request headers, including the auth
-            # header, so only the failure class is logged.
-            logger.warning(
-                "GitHub MCP tool listing failed (%s); continuing the turn without GitHub tools",
-                type(exc).__name__,
-            )
-            self._unavailable = True
-            return {}
 
 
 async def _call_tool_with_sanitized_errors(

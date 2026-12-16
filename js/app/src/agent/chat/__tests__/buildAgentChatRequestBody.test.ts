@@ -27,6 +27,8 @@ const agentsConfig = {
   githubServerEnabled: false,
   githubEnabled: false,
   githubWorkspaceTokenConfigured: false,
+  excalidrawServerEnabled: false,
+  excalidrawEnabled: false,
   allowLocalTraces: false,
   allowRemoteExport: false,
   sessionRetentionMaxIdleDays: 30,

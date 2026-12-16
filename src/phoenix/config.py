@@ -113,6 +113,18 @@ Base URL of the GitHub MCP server the PXI GitHub tools connect to. Defaults to
 GitHub's hosted endpoint; point it at a self-hosted github-mcp-server instance
 for GitHub Enterprise Server or air-gapped deployments.
 """
+ENV_PHOENIX_AGENTS_DISABLE_EXCALIDRAW = "PHOENIX_AGENTS_DISABLE_EXCALIDRAW"
+"""
+Disables the PXI Excalidraw diagram tools (backed by Excalidraw's MCP server)
+even when external resources are otherwise allowed. When true, the capability
+never registers and its setting is hidden from the UI.
+"""
+ENV_PHOENIX_AGENTS_EXCALIDRAW_MCP_URL = "PHOENIX_AGENTS_EXCALIDRAW_MCP_URL"
+"""
+URL of the Excalidraw MCP server the PXI diagram tools connect to. Defaults to
+Excalidraw's hosted endpoint; point it at a self-hosted excalidraw-mcp instance
+to keep diagram contents inside your network.
+"""
 ENV_PHOENIX_AGENTS_ENABLE_MCP_CODE_MODE = "PHOENIX_AGENTS_ENABLE_MCP_CODE_MODE"
 """
 Whether Phoenix MCP connection uses code-mode. Defaults to True. Under code mode,
@@ -1540,6 +1552,21 @@ DEFAULT_GITHUB_MCP_URL = "https://api.githubcopilot.com/mcp/"
 
 def get_env_phoenix_agents_github_mcp_url() -> str:
     return getenv(ENV_PHOENIX_AGENTS_GITHUB_MCP_URL) or DEFAULT_GITHUB_MCP_URL
+
+
+def get_env_phoenix_agents_disable_excalidraw() -> bool:
+    return _bool_val(ENV_PHOENIX_AGENTS_DISABLE_EXCALIDRAW, False)
+
+
+def get_env_phoenix_agents_excalidraw_enabled() -> bool:
+    return get_env_allow_external_resources() and not get_env_phoenix_agents_disable_excalidraw()
+
+
+DEFAULT_EXCALIDRAW_MCP_URL = "https://mcp.excalidraw.com/mcp"
+
+
+def get_env_phoenix_agents_excalidraw_mcp_url() -> str:
+    return getenv(ENV_PHOENIX_AGENTS_EXCALIDRAW_MCP_URL) or DEFAULT_EXCALIDRAW_MCP_URL
 
 
 class AuthSettings(NamedTuple):

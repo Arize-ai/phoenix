@@ -16,6 +16,8 @@ export const authenticatedRootLoaderQueryNode = graphql`
       githubServerEnabled
       githubEnabled
       githubWorkspaceTokenConfigured
+      excalidrawServerEnabled
+      excalidrawEnabled
       allowLocalTraces
       allowRemoteExport
       sessionRetentionMaxIdleDays

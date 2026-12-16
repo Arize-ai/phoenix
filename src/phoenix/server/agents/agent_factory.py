@@ -26,6 +26,7 @@ from phoenix.server.agents.capabilities import (
     SubagentCapability,
     UIContextsCapability,
     build_anthropic_prompt_cache_capability,
+    build_excalidraw_mcp_capability,
     build_github_mcp_capability,
 )
 from phoenix.server.agents.capabilities.tools.external import (
@@ -76,6 +77,7 @@ def build_agent(
     docs_mcp_server: MCPToolset[AgentDependencies] | None = None,
     phoenix_mcp_server: "FastMCP | None" = None,
     github_mcp_config: GitHubMCPConfig | None = None,
+    excalidraw_mcp_url: str | None = None,
     principal: "PhoenixUser | None" = None,
     enable_web_access: bool = False,
     tracer_provider: TracerProvider | None = None,
@@ -163,6 +165,15 @@ def build_agent(
                 instructions=resolved_prompts.github_tools,
                 allow_writes=writes_permitted and not is_subagent,
                 require_write_approval=require_mutation_approval,
+            )
+        )
+    if excalidraw_mcp_url is not None and not headless and not is_subagent:
+        # Only where there is a chat to show the diagram in: a headless run has
+        # none, and a subagent's tool calls aren't rendered in the main thread.
+        capabilities.append(
+            build_excalidraw_mcp_capability(
+                excalidraw_mcp_url,
+                instructions=resolved_prompts.excalidraw_tools,
             )
         )
     if enable_web_access:
