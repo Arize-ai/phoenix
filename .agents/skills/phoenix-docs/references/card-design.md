@@ -21,7 +21,7 @@ Review banners with the page title, description, introduction, and first actiona
 
 ## Canvas and palette
 
-The canvas is 1200 × 675 (16:9). The ground is flat gray-900, the same color as the docs' dark card body. In dark mode the art merges into the card, so a logo seems to sit on the card itself. In light mode the art reads as a dark panel on a light card. Both are intended; one image serves both themes.
+The canvas is 1200 × 675 (16:9). The ground is flat gray-900, close to the docs' dark card body, so in dark mode a logo seems to sit on the card itself. Each card also has a light image in the `paper` palette: a gray-50 ground, the light card body, with the roles inverted. In light mode that image merges into the card the same way. Draw every card so it holds up in both palettes; `cards.py render --sheet` shows each theme with its own images.
 
 Content centers on an optical center slightly above the middle of the canvas.
 
@@ -34,7 +34,7 @@ Content centers on an optical center slightly above the middle of the canvas.
 | Raised | `#2B2D31` gray-800 | Header bands |
 | Focal | `#39C7FF` cyan | The one shape the reader should look at, in topic drawings only |
 
-All colors come from the docs' neutral ramp and accent in `docs/style.css`. Do not add brand colors. Banners swap these roles for a palette; see [Page banners](#page-banners).
+All colors come from the docs' neutral ramp and accent in `docs/style.css`. Do not add brand colors. The light image and banners swap these roles for a palette; see [Page banners](#page-banners).
 
 ## Logo cards
 
@@ -105,7 +105,7 @@ Dataset-source drawings live in `scripts/dataset_card_design.py`. A four-point s
 - Make exactly one shape cyan.
 - Keep the drawing inside the middle of the canvas, around the optical center, with the same margins as the other motifs.
 - Keep meaningful lines at 6 px or more, rules at 4 px or more, and shapes at 28 px or more.
-- Render the review sheet and compare the new motif beside the others at 158 px and 334 px.
+- Render the review sheet and compare the new motif beside the others at 158 px and 334 px, in both themes.
 
 ## Page banners
 
@@ -114,6 +114,7 @@ A banner opens a docs page with one piece of art, centred. The page heading sits
 - **Canvas.** 1600 × 320 (5:1), a short strip, so the page heading and first steps stay near the top. It shows at up to 689 CSS px on desktop and 350 px on a phone. `docs/style.css` holds every banner to 5:1 with `object-fit: cover`, so art made for another canvas loses only ground.
 - **Grid.** Twelve 94 px columns with 24 px gutters, 104 px side margins and 48 px top and bottom margins. The art centres in columns 2–11; columns 1 and 12 stay empty.
 - **Palette.** Each banner uses one palette from `[palettes]` in `cards.toml`. A palette gives each color role in the table above (ground, ink, secondary, guide, raised, focal) one color. The page key picks the palette, so banners rotate through the set and a page keeps its palette when other banners change. A banner may name its palette with `palette`. `graphite` is the cards' own palette. Every color must be a token in `docs/style.css` (the neutral ramp, the page grounds or the accent), and ink, secondary and focal must stand out from the ground. Cards stay in graphite: a grid of different grounds reads as a pattern, not as a set of choices.
+- **Themes.** `[themes]` in `cards.toml` maps each palette to the palette it uses on each docs theme. A dark ground becomes its light counterpart on the light theme, and a light ground its dark counterpart on the dark theme, so a banner never shows as a bright strip on a dark page or a dark strip on a white one. `deep` reads on both themes and stays.
 - **No text.** No title, label, description or caption. The manifest `title` is the image's alt text only.
 - **Art.** Exactly one of:
   - a topic drawing, scaled into the art box;
