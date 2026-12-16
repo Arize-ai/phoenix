@@ -421,6 +421,7 @@ finish.py        admits a pull request, copies it from a fork if needed, starts 
 log_scan.py      counts the day's server errors in Grafana and, if any, runs the triage session
 ci_scan.py       reads a failed CI run's jobs on main and, if any failure is untracked, runs the ci-triage session
 cla_check.py     reminds the author of a PR whose CLA is unsigned, closes it a day later if still unsigned, and clears the label once signed
+foreman/         a Bun service that gives each Slack, GitHub or Linear thread its own session; Factory Sync applies its agent, and Factory Foreman publishes its image (see foreman/README.md)
 ```
 
 `claude-lock.json` is state, not config: Factory Sync keeps it on the `factory-state` branch and pulls it before each plan, apply and dispatch. Don't commit it to `main`.
