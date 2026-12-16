@@ -12,6 +12,7 @@ import { parseUIOperationCallContext } from "@phoenix/agent/uiOperations/types";
 import type { AgentClientActionResult } from "@phoenix/store/agentStore";
 import type { AnnotationConfig } from "@phoenix/store/evaluatorStore";
 import type { EvaluatorInputMapping } from "@phoenix/types";
+import { isStringKeyedObject } from "@phoenix/typeUtils";
 
 export type BuiltInEvaluatorDraftSnapshot = {
   mode: "create" | "update";
@@ -25,6 +26,26 @@ export type BuiltInEvaluatorDraftSnapshot = {
   /** Fixed by the built-in; shown so the agent knows what it records. */
   outputConfigs: readonly AnnotationConfig[];
 };
+
+/**
+ * Reads the inputs from a built-in's input schema as-is: some built-ins, such
+ * as json_distance, declare inputs without a `type`.
+ */
+export function getBuiltInEvaluatorInputs(inputSchema: unknown): {
+  inputs: string[];
+  requiredInputs: string[];
+} {
+  if (!isStringKeyedObject(inputSchema)) {
+    return { inputs: [], requiredInputs: [] };
+  }
+  const { properties, required } = inputSchema;
+  return {
+    inputs: isStringKeyedObject(properties) ? Object.keys(properties) : [],
+    requiredInputs: Array.isArray(required)
+      ? required.filter((name): name is string => typeof name === "string")
+      : [],
+  };
+}
 
 const inputMappingSchema = z
   .preprocess(
