@@ -19,6 +19,8 @@ import httpx
 
 from phoenix.client.exceptions import PhoenixException
 
+__all__: list[str] = []
+
 
 class Version(NamedTuple):
     major: int

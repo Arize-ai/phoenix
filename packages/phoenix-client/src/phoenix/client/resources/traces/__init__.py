@@ -29,6 +29,16 @@ from phoenix.client.utils.server_requirements import AsyncServerVersionGuard, Se
 if TYPE_CHECKING:
     import pandas as pd
 
+__all__ = [
+    "InsertedTraceAnnotation",
+    "TraceAnnotationData",
+    "AnnotateTracesRequestBody",
+    "AnnotateTracesResponseBody",
+    "Traces",
+    "AsyncTraces",
+]
+
+
 DEFAULT_TIMEOUT_IN_SECONDS = 5
 
 # Re-export generated types

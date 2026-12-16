@@ -8,6 +8,9 @@ from typing_extensions import ParamSpec
 
 from phoenix.client.exceptions import PhoenixException
 
+__all__: list[str] = []
+
+
 ParameterSpec = ParamSpec("ParameterSpec")
 GenericType = TypeVar("GenericType")
 AsyncCallable = Callable[ParameterSpec, Coroutine[Any, Any, GenericType]]

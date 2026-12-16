@@ -35,6 +35,9 @@ if TYPE_CHECKING:
 
     from .tracing import SpanHandle
 
+__all__: list[str] = []
+
+
 logger = logging.getLogger(__name__)
 
 _PASS_ANNOTATION = "pass"

@@ -33,6 +33,9 @@ from .tracing import (
 if TYPE_CHECKING:
     from _pytest.nodes import Item
 
+__all__: list[str] = []
+
+
 logger = logging.getLogger(__name__)
 
 

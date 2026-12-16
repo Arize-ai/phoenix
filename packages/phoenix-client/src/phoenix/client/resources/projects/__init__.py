@@ -12,6 +12,12 @@ from phoenix.client.utils.server_requirements import (
     ServerVersionGuard,
 )
 
+__all__ = [
+    "Projects",
+    "AsyncProjects",
+]
+
+
 logger = logging.getLogger(__name__)
 
 

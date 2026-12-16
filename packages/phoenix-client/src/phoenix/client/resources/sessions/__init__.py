@@ -36,6 +36,22 @@ from phoenix.client.utils.server_requirements import (
     ServerVersionGuard,
 )
 
+__all__ = [
+    "SessionTurnIO",
+    "SessionTurn",
+    "InsertedSessionAnnotation",
+    "SessionAnnotationData",
+    "AnnotateSessionsRequestBody",
+    "AnnotateSessionsResponseBody",
+    "SessionData",
+    "SessionTraceData",
+    "GetSessionResponseBody",
+    "GetSessionsResponseBody",
+    "Sessions",
+    "AsyncSessions",
+]
+
+
 DEFAULT_TIMEOUT_IN_SECONDS = 5
 _MAX_TRACE_IDS_PER_BATCH = 50
 

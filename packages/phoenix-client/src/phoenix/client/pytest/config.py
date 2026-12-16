@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from typing import Mapping, Optional
 
+__all__: list[str] = []
+
 
 class PhoenixTestConfigError(ValueError):
     """Raised when a ``PHOENIX_TEST_*`` env var is malformed."""

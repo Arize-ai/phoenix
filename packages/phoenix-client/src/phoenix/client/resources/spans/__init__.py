@@ -41,6 +41,31 @@ from phoenix.client.helpers.spans import dataframe_to_spans as _dataframe_to_spa
 from phoenix.client.types.spans import SpanQuery
 from phoenix.client.utils.id_handling import is_node_id
 
+__all__ = [
+    "SpanSort",
+    "SortOrder",
+    "AnnotateSpanDocumentsRequestBody",
+    "AnnotateSpanDocumentsResponseBody",
+    "AnnotateSpansRequestBody",
+    "AnnotateSpansResponseBody",
+    "CreateSpanNoteRequestBody",
+    "CreateSpanNoteResponseBody",
+    "CreateSpansResponseBody",
+    "InsertedSpanAnnotation",
+    "InsertedSpanDocumentAnnotation",
+    "Span",
+    "SpanAnnotation",
+    "SpanAnnotationData",
+    "SpanAnnotationResult",
+    "SpanAnnotationsResponseBody",
+    "SpanDocumentAnnotationData",
+    "SpanDocumentAnnotationResult",
+    "SpanNoteData",
+    "Spans",
+    "AsyncSpans",
+]
+
+
 logger = logging.getLogger(__name__)
 
 _AttributeValue: TypeAlias = Union[str, int, float, bool]

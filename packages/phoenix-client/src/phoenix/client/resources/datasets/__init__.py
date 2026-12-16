@@ -37,6 +37,16 @@ from phoenix.client.constants.server_requirements import (
 from phoenix.client.utils.id_handling import is_node_id
 from phoenix.client.utils.server_requirements import AsyncServerVersionGuard, ServerVersionGuard
 
+__all__ = [
+    "Dataset",
+    "DatasetExample",
+    "DatasetIdentifier",
+    "Datasets",
+    "AsyncDatasets",
+    "DatasetUploadError",
+]
+
+
 logger = logging.getLogger(__name__)
 
 DatasetExample = v1.DatasetExample

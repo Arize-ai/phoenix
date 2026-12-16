@@ -23,6 +23,13 @@ from phoenix.client.utils.server_requirements import (
     ServerVersionGuard,
 )
 
+__all__ = [
+    "EvaluationTarget",
+    "ProjectEvaluators",
+    "AsyncProjectEvaluators",
+]
+
+
 logger = logging.getLogger(__name__)
 
 _PAGE_SIZE = 100

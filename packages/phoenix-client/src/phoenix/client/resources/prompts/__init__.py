@@ -23,6 +23,14 @@ from phoenix.client.utils.server_requirements import (
     ServerVersionGuard,
 )
 
+__all__ = [
+    "Prompts",
+    "PromptVersionTags",
+    "AsyncPrompts",
+    "AsyncPromptVersionTags",
+]
+
+
 logger = logging.getLogger(__name__)
 
 

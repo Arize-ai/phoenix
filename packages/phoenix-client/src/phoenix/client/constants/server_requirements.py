@@ -6,6 +6,9 @@ from phoenix.client.utils.server_requirements import (
     Version,
 )
 
+__all__: list[str] = []
+
+
 GET_SESSION = RouteRequirement(
     method="GET",
     path="/v1/sessions/{session_id}",

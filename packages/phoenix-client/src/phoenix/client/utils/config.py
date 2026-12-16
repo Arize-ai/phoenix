@@ -26,6 +26,9 @@ from phoenix.client.constants import (
 )
 from phoenix.client.utils.parse_env_headers import parse_env_headers
 
+__all__: list[str] = []
+
+
 logger = logging.getLogger(__name__)
 
 _ENV_FILE_KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")

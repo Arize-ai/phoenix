@@ -11,6 +11,12 @@ from phoenix.client.utils.server_requirements import (
     ServerVersionGuard,
 )
 
+__all__ = [
+    "Secrets",
+    "AsyncSecrets",
+]
+
+
 _ERROR_PREFIX = "Failed to upsert or delete secrets"
 
 
