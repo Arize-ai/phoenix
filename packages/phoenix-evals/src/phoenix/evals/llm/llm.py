@@ -17,9 +17,9 @@ from .._criteria import (
     Name,
 )
 from ._adapters import register_adapters
-from ._registries import PROVIDER_REGISTRY, adapter_availability_table
-from ._types import ObjectGenerationMethod
 from .prompts import PromptLike
+from .registries import PROVIDER_REGISTRY, adapter_availability_table
+from .types import ObjectGenerationMethod
 
 __all__ = [
     "LLM",

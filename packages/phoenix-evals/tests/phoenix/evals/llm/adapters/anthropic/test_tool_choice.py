@@ -11,7 +11,7 @@ import anthropic
 import httpx2
 
 from phoenix.evals.llm._adapters.anthropic.adapter import AnthropicAdapter
-from phoenix.evals.llm._types import ObjectGenerationMethod
+from phoenix.evals.llm.types import ObjectGenerationMethod
 
 _SCHEMA = {"type": "object", "properties": {"label": {"type": "string"}}, "required": ["label"]}
 _INSTRUCTION = "Respond by calling the `extract_structured_data` tool."

@@ -1,7 +1,7 @@
 from typing import Any, Dict, List, Optional, Union
 
 from ....llm.prompts import PromptLike
-from ..._registries import register_provider
+from ...registries import register_provider
 from ...types import (
     BaseDecisionAdapter,
     ClassificationCriterion,

@@ -13,7 +13,7 @@ from phoenix.evals.rate_limiters import RateLimiter
 
 from ..llm.prompts import PromptLike
 from ._adapters import register_adapters
-from ._registries import DECISION_PROVIDER_REGISTRY, adapter_availability_table
+from .registries import DECISION_PROVIDER_REGISTRY, adapter_availability_table
 from .types import (
     ClassificationCriterion,
     ClassificationResponse,

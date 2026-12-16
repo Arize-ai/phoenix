@@ -14,7 +14,7 @@ import pytest
 from openai import APIConnectionError, APITimeoutError, BadRequestError, RateLimitError
 
 from phoenix.evals.llm._adapters.openai.adapter import OpenAIAdapter
-from phoenix.evals.llm._types import ObjectGenerationMethod
+from phoenix.evals.llm.types import ObjectGenerationMethod
 
 SIMPLE_SCHEMA = {
     "type": "object",

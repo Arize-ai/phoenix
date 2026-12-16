@@ -1,8 +1,6 @@
 import logging
 from typing import Any, Dict, List, Type, Union, cast
 
-from ..._registries import register_adapter, register_provider
-from ..._types import BaseLLMAdapter, ObjectGenerationMethod
 from ...prompts import (
     ContentPart,
     Message,
@@ -13,6 +11,8 @@ from ...prompts import (
     normalize_role,
     validate_message_dict,
 )
+from ...registries import register_adapter, register_provider
+from ...types import BaseLLMAdapter, ObjectGenerationMethod
 from ._factories import (
     create_anthropic_langchain_client,  # pyright: ignore
     create_openai_langchain_client,  # pyright: ignore

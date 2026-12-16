@@ -26,7 +26,7 @@ from phoenix.evals.evaluators import (
     to_thread,
 )
 from phoenix.evals.llm import LLM, PromptTemplate
-from phoenix.evals.llm._types import ObjectGenerationMethod
+from phoenix.evals.llm.types import ObjectGenerationMethod
 
 
 # --- Shared Mock Classes ---

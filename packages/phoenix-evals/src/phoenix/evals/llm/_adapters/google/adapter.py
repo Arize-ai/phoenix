@@ -2,8 +2,6 @@ import json
 import logging
 from typing import Any, Dict, List, Type, Union, cast
 
-from ..._registries import register_adapter, register_provider
-from ..._types import BaseLLMAdapter, ObjectGenerationMethod
 from ...prompts import (
     Message,
     MessageRole,
@@ -12,6 +10,8 @@ from ...prompts import (
     normalize_role,
     validate_message_dict,
 )
+from ...registries import register_adapter, register_provider
+from ...types import BaseLLMAdapter, ObjectGenerationMethod
 from ._factories import GoogleGenAIClientWrapper, create_google_genai_client
 
 __all__ = [

@@ -4,7 +4,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Type, TypedDict
 
 from phoenix.evals.utils import emoji_guard
 
-from ._types import AdapterRegistration, BaseLLMAdapter, ProviderRegistration
+from .types import AdapterRegistration, BaseLLMAdapter, ProviderRegistration
 
 __all__ = [
     "register_adapter",
