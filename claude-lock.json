@@ -142,6 +142,19 @@
       "hash": "470ebefd50a6818c054f8152fe63bfb6",
       "remote_hash": "d62413671f109723d6f0fdd25d792db5"
     },
+    "./foreman/agents/foreman/agent.md": {
+      "kind": "agent",
+      "id": "agent_01RazFjdstkWzbG8b9LwsehU",
+      "version": "1",
+      "hash": "4017f46f8aef76f72ba2eebb1b26ea2e",
+      "remote_hash": "78cafc0a9ca4b8379741bbb24e3a62ff"
+    },
+    "./foreman/agents/foreman/environment.yaml": {
+      "kind": "environment",
+      "id": "env_01B3t25YWhMhB1cnXV1WH5fw",
+      "hash": "96f3f99c7226f5115dac2416d0f974fb",
+      "remote_hash": "ece5610d3181ca4f5ac656faca38611e"
+    },
     "./vaults/ci-github.yaml": {
       "kind": "vault",
       "id": "vlt_011ChprUtFRfKnkHFcQCxJxB",
