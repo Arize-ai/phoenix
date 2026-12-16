@@ -41,16 +41,16 @@
     "./agents/ci-fixer.md": {
       "kind": "agent",
       "id": "agent_01CNeKoh18uhnGRU6mZkWKHN",
-      "version": "3",
-      "hash": "0c127d022cc1e11f5071645e9f073357",
-      "remote_hash": "577fefc6467a152e6f6c961cc09776be"
+      "version": "4",
+      "hash": "881a2dbd188d9d41ae6d05bd7cea52ed",
+      "remote_hash": "46976d2baadd0fa7865db10fe446c0d2"
     },
     "./agents/ci-triage.md": {
       "kind": "agent",
       "id": "agent_01RazEnyZKCk3u7np1HkLyod",
-      "version": "1",
-      "hash": "3d1f6bb33bbad813063b0507641a2358",
-      "remote_hash": "5e66c7f73201d9167b5e15971d2e04ea"
+      "version": "2",
+      "hash": "e5e81090bbd9dd6d75b8b65e2085ebdf",
+      "remote_hash": "e34fe7a4dd42b953f0f79b975b04fcba"
     },
     "./agents/cloud-triage.md": {
       "kind": "agent",
