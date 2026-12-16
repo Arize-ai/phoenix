@@ -677,6 +677,16 @@ for (const view of ["Grid view", "Table view"]) {
         durationMs: 500,
       });
       await sendSpan({ page, projectName, endTime: new Date(now) });
+      // Span ingestion is asynchronous and the projects page loads each
+      // project's metrics once, so it must not load before both spans land.
+      await expect
+        .poll(async () => {
+          const response = await page.request.get(
+            `/v1/projects/${encodeURIComponent(projectName)}/spans`
+          );
+          return (await response.json()).data.length;
+        })
+        .toBe(2);
 
       const timeRange = new URLSearchParams({
         timeRangeStart: new Date(now - 60 * dayMs).toISOString(),
