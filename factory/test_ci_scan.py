@@ -418,6 +418,67 @@ def test_post_to_slack_reports_a_failed_post_on_stderr(
     assert "posted to Slack" not in captured.out
 
 
+def test_add_slack_marker_appends_a_marker_post_pr_reply_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    github = Mock()
+    monkeypatch.setattr(ci_scan, "run_gh", github)
+    marker = ci_scan.SLACK_MARKER.format(channel="C123", ts="1765300000.000100")
+
+    ci_scan.add_slack_marker(
+        repo=REPO, issue={"number": 5, "body": "Tests"}, marker=marker, token="t"
+    )
+
+    body = github.call_args.kwargs["input_text"]
+    assert body.startswith("Tests\n\n<!--")
+    assert ci_scan.SLACK_MARKER_PATTERN.search(body)["ts"] == "1765300000.000100"
+
+
+@pytest.mark.parametrize(
+    ("branch", "label", "marker_channel", "thread_ts"),
+    [
+        ("factory/issue-5", "ci-failure", "C123", "1765300000.000100"),
+        ("factory/issue-5", "ci-failure", None, None),
+        ("factory/issue-5", "ci-failure", "C999", None),  # another channel's marker
+        ("factory/issue-5", "bug", "C123", "skip"),
+        ("factory/issue-5-x", "ci-failure", "C123", "skip"),
+    ],
+)
+def test_post_pr_reply_threads_under_the_scan_message_in_the_channel(
+    monkeypatch: pytest.MonkeyPatch,
+    branch: str,
+    label: str,
+    marker_channel: Any,
+    thread_ts: Any,
+) -> None:
+    body = "Tests"
+    if marker_channel:
+        body += "\n\n" + ci_scan.SLACK_MARKER.format(channel=marker_channel, ts="1765300000.000100")
+    issue = {
+        "title": "a <b>",
+        "url": "https://x/issues/5",
+        "labels": [{"name": label}],
+        "body": body,
+    }
+    monkeypatch.setattr(ci_scan, "run_gh", Mock(return_value=json.dumps(issue)))
+    urlopen = Mock(return_value=io.BytesIO(b'{"ok": true, "ts": "1765300001.000100"}'))
+    monkeypatch.setattr(ci_scan.urllib.request, "urlopen", urlopen)
+
+    ci_scan.post_pr_reply(
+        repo=REPO, branch=branch, pr_url="https://x/pull/9", token="xoxb-test", channel="C123"
+    )
+
+    if thread_ts == "skip":
+        urlopen.assert_not_called()
+        return
+    payload = json.loads(urlopen.call_args.args[0].data)
+    assert (
+        payload["text"]
+        == "Factory opened <https://x/pull/9|PR #9> for <https://x/issues/5|#5> a &lt;b&gt;"
+    )
+    assert payload.get("thread_ts") == thread_ts
+
+
 @pytest.mark.parametrize(
     ("overrides", "expected"),
     [

@@ -122,6 +122,14 @@ TRIAGE_SCOPE = {
 INFRA_REPORT_PREFIX = "CI_TRIAGE_INFRA="
 MAX_INFRA_CAUSE_LENGTH = 200
 
+# Hidden in the body of each issue a scan's Slack message lists, so the reply for the issue's
+# factory PR goes in that message's thread. A body edit starts no workflow; a comment would.
+SLACK_MARKER = "<!-- factory-ci-scan-slack: {channel}/{ts} -->"
+SLACK_MARKER_PATTERN = re.compile(
+    r"<!-- factory-ci-scan-slack: (?P<channel>\w+)/(?P<ts>[\d.]+) -->"
+)
+FACTORY_BRANCH_PREFIX = "factory/issue-"
+
 # `Unit Tests (main, windows-latest, sqlite, 3.11)`: the nightly names every matrix job after
 # its cell, with the branch under test first.
 MATRIX_JOB_NAME_PATTERN = re.compile(r"^(?P<suite>[^()]+?) \((?P<cell>[^()]*)\)$")
@@ -557,14 +565,24 @@ def read_classification(issue: dict[str, Any]) -> str:
     return "unclassified"
 
 
-def post_to_slack(*, token: str, channel: str, run: dict[str, Any], lines: list[str]) -> None:
+def post_to_slack(
+    *, token: str, channel: str, run: dict[str, Any], lines: list[str]
+) -> Optional[str]:
     lines = [
         f"*CI triage* of <{run['html_url']}|{escape_slack(run['name'])} run {run['id']}>:",
         *lines,
     ]
+    return post_slack_message(token=token, channel=channel, text="\n".join(lines))
+
+
+def post_slack_message(
+    *, token: str, channel: str, text: str, thread_ts: Optional[str] = None
+) -> Optional[str]:
+    """Post with chat.postMessage, in the thread of `thread_ts` if given; return the ts or None."""
+    payload = {"channel": channel, "text": text, **({"thread_ts": thread_ts} if thread_ts else {})}
     request = urllib.request.Request(
         "https://slack.com/api/chat.postMessage",
-        data=json.dumps({"channel": channel, "text": "\n".join(lines)}).encode(),
+        data=json.dumps(payload).encode(),
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json; charset=utf-8",
@@ -576,14 +594,45 @@ def post_to_slack(*, token: str, channel: str, run: dict[str, Any], lines: list[
     # chat.postMessage answers 200 even on failure; the error is in the body.
     if not body.get("ok"):
         print(f"Slack chat.postMessage failed: {body.get('error')}", file=sys.stderr)
-        return
+        return None
     print(f"posted to Slack channel {channel}, message ts {body.get('ts')}")
+    return str(body.get("ts"))
+
+
+def add_slack_marker(*, repo: str, issue: dict[str, Any], marker: str, token: str) -> None:
+    body = f"{(issue.get('body') or '').rstrip()}\n\n{marker}\n"
+    edit_args = ("issue", "edit", str(issue["number"]), "--repo", repo, "--body-file", "-")
+    run_gh(*edit_args, token=token, input_text=body)
+
+
+def post_pr_reply(*, repo: str, branch: str, pr_url: str, token: str, channel: str) -> None:
+    """Post that the factory opened a PR for a ci-failure issue, in the thread of the scan
+    message that listed the issue, or on its own when no scan message did."""
+    if not (issue_number := branch.removeprefix(FACTORY_BRANCH_PREFIX)).isdigit():
+        print(f"skipped: {branch} is not a factory issue branch")
+        return
+    issue = json.loads(
+        run_gh("issue", "view", issue_number, "--repo", repo, "--json", "title,url,labels,body")
+    )
+    if CI_FAILURE_LABEL not in {label["name"] for label in issue["labels"]}:
+        print(f"skipped: #{issue_number} is not a {CI_FAILURE_LABEL} issue")
+        return
+    marker = SLACK_MARKER_PATTERN.search(issue.get("body") or "")
+    pr_number = pr_url.rsplit("/", 1)[-1]
+    post_slack_message(
+        token=token,
+        channel=channel,
+        text=f"Factory opened <{pr_url}|PR #{pr_number}> for <{issue['url']}|#{issue_number}> "
+        f"{escape_slack(issue['title'])}",
+        # Only the configured channel: anyone who can edit the issue can edit the marker.
+        thread_ts=marker["ts"] if marker and marker["channel"] == channel else None,
+    )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True, help="owner/name, e.g. Arize-ai/phoenix")
-    parser.add_argument("--run-id", required=True, help="The failed workflow run to triage")
+    parser.add_argument("--run-id", help="The failed workflow run to triage")
     parser.add_argument(
         "--budget-cents", type=int, default=1000, help="Session spend cap, USD cents"
     )
@@ -605,12 +654,25 @@ def main() -> None:
         action="store_true",
         help="Print the jobs, the kickoff message and the outcome description, and start nothing",
     )
+    parser.add_argument("--pr-branch", help="Post to Slack that this factory PR was opened")
+    parser.add_argument("--pr-url", help="The URL of the PR on --pr-branch")
     args = parser.parse_args()
+    slack_token = os.environ.get("SLACK_BOT_TOKEN")
+    slack_channel = os.environ.get("SLACK_CHANNEL_ID")
+    if args.pr_branch and args.pr_url and slack_token and slack_channel:
+        post_pr_reply(
+            repo=args.repo,
+            branch=args.pr_branch,
+            pr_url=args.pr_url,
+            token=slack_token,
+            channel=slack_channel,
+        )
+        return
+    if not args.run_id:
+        parser.error("--run-id is required, or --pr-branch and --pr-url with Slack configured")
 
     run = read_run(repo=args.repo, run_id=args.run_id)
     summary = [f"## CI triage\n\n[{run.get('name')} run {args.run_id}]({run.get('html_url')})\n\n"]
-    slack_token = os.environ.get("SLACK_BOT_TOKEN")
-    slack_channel = os.environ.get("SLACK_CHANNEL_ID")
     if is_passed_rerun(run=run, repo=args.repo):
         passed_line = f"passed on attempt {run['run_attempt']}, after a rerun"
         print(passed_line)
@@ -731,6 +793,7 @@ def main() -> None:
         }
     )
     slack_lines = []
+    slack_issues = []
     infra_causes: dict[int, str] = {}
     if idle_event is not None and stop_reason == "end_turn":
         infra_causes = parse_infra_report(
@@ -761,6 +824,7 @@ def main() -> None:
             f"[#{issue['number']}]({issue['url']}) {issue['title']}\n"
         )
         if is_new:
+            slack_issues.append(issue)
             slack_lines.append(
                 f"• filed <{issue['url']}|#{issue['number']}> {escape_slack(issue['title'])} "
                 f"({classification}{suffix})"
@@ -784,7 +848,16 @@ def main() -> None:
         slack_lines.append(f"• {rerun_note}.")
     write_step_summary(summary)
     if slack_lines and slack_token and slack_channel:
-        post_to_slack(token=slack_token, channel=slack_channel, run=run, lines=slack_lines)
+        slack_ts = post_to_slack(
+            token=slack_token, channel=slack_channel, run=run, lines=slack_lines
+        )
+        for issue in slack_issues if slack_ts else []:
+            add_slack_marker(
+                repo=args.repo,
+                issue=issue,
+                marker=SLACK_MARKER.format(channel=slack_channel, ts=slack_ts),
+                token=labeling_token.refresh(),
+            )
     if stop_reason != "end_turn":
         raise SystemExit(f"The session stopped with {stop_reason}; see the Claude Console.")
 

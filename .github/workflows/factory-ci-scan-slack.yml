@@ -1,0 +1,48 @@
+name: Factory CI Scan Slack
+
+# When the factory opens a PR for a ci-failure issue, post it to Slack once, in the thread of
+# the Factory CI Scan message that listed the issue (ci_scan.py hides that message's ts in the
+# issue body), or on its own if no scan message did.
+on:
+  # zizmor: ignore[dangerous-triggers] The job checks out main, never the PR's code, and passes
+  # ci_scan.py only the PR's branch name and URL, through the environment.
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  reply:
+    if: >-
+      vars.SLACK_CHANNEL_ID != '' &&
+      startsWith(github.event.pull_request.head.ref, 'factory/issue-') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read # the issue's labels, title and Slack marker
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+          resolution-strategy: "lowest"
+          python-version: "3.12"
+
+      - name: Post to Slack
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          uv run --script factory/ci_scan.py --repo "$GH_REPO" \
+            --pr-branch "$PR_BRANCH" --pr-url "$PR_URL"
