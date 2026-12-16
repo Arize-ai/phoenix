@@ -23,7 +23,7 @@
   },
   "scripts": {
     "start": "bun src/main.ts",
-    "typecheck": "tsc -p .",
+    "typecheck": "bun check",
     "test": "scripts/with-temp-db.sh bun test",
     "lint": "scripts/with-temp-db.sh eslint --max-warnings 0",
     "db:migrate": "dbmate --migrations-dir db/migrations --no-dump-schema --wait migrate"
