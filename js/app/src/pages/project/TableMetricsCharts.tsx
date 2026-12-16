@@ -45,15 +45,8 @@ const TableMetricsCharts = memo(function TableMetricsCharts({
   const timeRange = useClosedTimeRange();
   const charts = getProjectMetricCharts(selectedChartKeys);
   return (
-    // The strip owns no outer spacing, so this edge-to-edge placement above
-    // the table supplies its own gutters.
-    <View
-      paddingStart="size-200"
-      paddingEnd="size-200"
-      paddingTop="size-100"
-      height="100%"
-    >
-      <ChartPanelStrip chartCount={charts.length}>
+    <View paddingTop="size-100" height="100%">
+      <ChartPanelStrip chartCount={charts.length} hasPageGutters>
         {/* Re-fetch the charts on each refresh so they stay live */}
         <MetricFetchKeyProvider value={fetchKey}>
           {charts.map((chart) => (
