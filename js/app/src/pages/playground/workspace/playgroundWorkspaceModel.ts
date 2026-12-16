@@ -8,8 +8,12 @@ import type {
 } from "react-resizable-panels";
 import { normalizeWorkspaceModel } from "react-resizable-panels";
 
-import { PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX } from "@phoenix/constants/storageConstants";
 import { assertUnreachable } from "@phoenix/typeUtils";
+
+export type InstanceTitleResolver = (params: {
+  instanceId: number;
+  index: number;
+}) => string;
 
 export type PlaygroundWorkspaceMode = "manual" | "dataset";
 
@@ -81,18 +85,6 @@ export function getDefaultPresetForMode(
   workspaceMode: PlaygroundWorkspaceMode
 ): PlaygroundWorkspacePresetId {
   return workspaceMode === "dataset" ? "stacked" : "side-by-side";
-}
-
-export function getWorkspaceStorageKey(
-  workspaceMode: PlaygroundWorkspaceMode
-): string {
-  return `${PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX}${workspaceMode}-v1`;
-}
-
-export function getWorkspacePresetStorageKey(
-  workspaceMode: PlaygroundWorkspaceMode
-): string {
-  return `${PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX}preset-${workspaceMode}-v1`;
 }
 
 export function getTaskTabId(instanceId: number): string {
@@ -181,7 +173,7 @@ export function buildPresetWorkspaceModel({
   workspaceMode: PlaygroundWorkspaceMode;
   instanceIds: readonly number[];
   showInputs: boolean;
-  titleForInstance: (instanceId: number, index: number) => string;
+  titleForInstance: InstanceTitleResolver;
 }): WorkspaceModelInput<
   PlaygroundWorkspaceTabData,
   PlaygroundWorkspaceTabsetData
@@ -191,7 +183,7 @@ export function buildPresetWorkspaceModel({
       ? instanceIds.map((instanceId, index) =>
           makeTaskTab({
             instanceId,
-            title: titleForInstance(instanceId, index),
+            title: titleForInstance({ instanceId, index }),
           })
         )
       : [makeLauncherTab()];
@@ -204,6 +196,7 @@ export function buildPresetWorkspaceModel({
     id: "editors",
     minWidth: TASK_TABSET_MIN_WIDTH,
     minHeight: TASK_TABSET_MIN_HEIGHT,
+    keepWhenEmpty: true,
     data: { role: "editors" },
     selectedId: taskTabs[0]?.id,
     tabs: taskTabs,
@@ -218,13 +211,14 @@ export function buildPresetWorkspaceModel({
         ? instanceIds.map((instanceId, index) => {
             const tab = makeTaskTab({
               instanceId,
-              title: titleForInstance(instanceId, index),
+              title: titleForInstance({ instanceId, index }),
             });
             return {
               type: "tabset",
               id: index === 0 ? "editors" : `editors-${index}`,
               minWidth: TASK_TABSET_MIN_WIDTH,
               minHeight: TASK_TABSET_MIN_HEIGHT,
+              keepWhenEmpty: index === 0 ? true : undefined,
               data: { role: "editors" },
               selectedId: tab.id,
               tabs: [tab],
@@ -237,6 +231,7 @@ export function buildPresetWorkspaceModel({
               size: 50,
               minWidth: TASK_TABSET_MIN_WIDTH,
               minHeight: TASK_TABSET_MIN_HEIGHT,
+              keepWhenEmpty: true,
               data: { role: "editors" },
               selectedId: taskTabs[0]?.id,
               tabs: taskTabs,
@@ -576,14 +571,130 @@ export function findTabLocation({
 }
 
 /** Picks the best editor tabset to host new task tabs. */
+function listDockedTabsets<TTabData, TTabsetData>(
+  root: WorkspaceNode<TTabData, TTabsetData>
+): TabsetNode<TTabData, TTabsetData>[] {
+  const result: TabsetNode<TTabData, TTabsetData>[] = [];
+  const visit = (node: WorkspaceNode<TTabData, TTabsetData>) => {
+    if (node.type === "tabset") {
+      result.push(node);
+      return;
+    }
+    for (const child of node.children) {
+      visit(child);
+    }
+  };
+  visit(root);
+  return result;
+}
+
+type SavedTabsetSelection = {
+  selectedId?: string;
+  recentTabIds?: string[];
+};
+
+function collectRawTabsetSelections(
+  raw: unknown
+): Map<string, SavedTabsetSelection> {
+  const result = new Map<string, SavedTabsetSelection>();
+  if (!raw || typeof raw !== "object") {
+    return result;
+  }
+
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") {
+      return;
+    }
+    const candidate = node as Record<string, unknown>;
+    if (candidate.type === "tabset" && typeof candidate.id === "string") {
+      const selectedId =
+        typeof candidate.selectedId === "string"
+          ? candidate.selectedId
+          : undefined;
+      const recentTabIds = Array.isArray(candidate.recentTabIds)
+        ? candidate.recentTabIds.filter(
+            (id): id is string => typeof id === "string"
+          )
+        : undefined;
+      result.set(candidate.id, { selectedId, recentTabIds });
+      return;
+    }
+    if (Array.isArray(candidate.children)) {
+      for (const child of candidate.children) {
+        visit(child);
+      }
+    }
+  };
+
+  const record = raw as Record<string, unknown>;
+  visit(record.root);
+  if (Array.isArray(record.floating)) {
+    for (const floatingTabset of record.floating) {
+      visit(floatingTabset);
+    }
+  }
+  return result;
+}
+
+function applyRemappedTabsetSelections<TTabData, TTabsetData>({
+  model,
+  selections,
+  remapId,
+}: {
+  model: WorkspaceModel<TTabData, TTabsetData>;
+  selections: Map<string, SavedTabsetSelection>;
+  remapId: (tabId: string) => string | null;
+}): void {
+  const allTabsets = [
+    ...listDockedTabsets(model.root),
+    ...(model.floating ?? []),
+  ];
+  for (const tabset of allTabsets) {
+    const saved = selections.get(tabset.id);
+    if (!saved) {
+      continue;
+    }
+    const validTabIds = new Set(tabset.tabs.map((tab) => tab.id));
+
+    if (saved.selectedId != null) {
+      const remappedSelected = remapId(saved.selectedId);
+      if (remappedSelected != null && validTabIds.has(remappedSelected)) {
+        tabset.selectedId = remappedSelected;
+      }
+    }
+
+    if (saved.recentTabIds && saved.recentTabIds.length > 0) {
+      const remappedRecent: string[] = [];
+      for (const id of saved.recentTabIds) {
+        const remapped = remapId(id);
+        if (
+          remapped != null &&
+          validTabIds.has(remapped) &&
+          !remappedRecent.includes(remapped)
+        ) {
+          remappedRecent.push(remapped);
+        }
+      }
+      if (remappedRecent.length > 0) {
+        tabset.recentTabIds = remappedRecent;
+      }
+    }
+  }
+}
+
+/**
+ * Returns the docked tabset that should receive new task/launcher tabs, or
+ * `null` when no docked editors tabset exists (never falls back to a tool
+ * pane such as Inputs, Output, or Experiment).
+ */
 export function findPrimaryEditorTabsetId(
   model: WorkspaceModel<
     PlaygroundWorkspaceTabData,
     PlaygroundWorkspaceTabsetData
   >
-): string {
-  const tabsets = listWorkspaceTabsets(model);
-  const byTask = tabsets.find((tabset) =>
+): string | null {
+  const dockedTabsets = listDockedTabsets(model.root);
+  const byTask = dockedTabsets.find((tabset) =>
     tabset.tabs.some(
       (tab) => tab.data.kind === "task" || tab.data.kind === "launcher"
     )
@@ -591,16 +702,19 @@ export function findPrimaryEditorTabsetId(
   if (byTask) {
     return byTask.id;
   }
-  const byRole = tabsets.find((tabset) => tabset.data?.role === "editors");
+  const byRole = dockedTabsets.find(
+    (tabset) => tabset.data?.role === "editors"
+  );
   if (byRole) {
     return byRole.id;
   }
-  return tabsets[0]?.id ?? "editors";
+  return null;
 }
 
 /**
  * Serializes a live model for localStorage: maps runtime instanceIds to
- * positional slot indices and omits ephemeral launcher tabs.
+ * positional slot indices, remaps `selectedId`/`recentTabIds`, and omits
+ * ephemeral launcher tabs.
  */
 export function serializePlaygroundWorkspaceModel({
   model,
@@ -615,7 +729,9 @@ export function serializePlaygroundWorkspaceModel({
   const indexByInstanceId = new Map(
     instanceIds.map((id, index) => [id, index])
   );
-  return normalizeWorkspaceModel<
+  const originalSelections = collectRawTabsetSelections(model);
+
+  const normalized = normalizeWorkspaceModel<
     PersistedTabData,
     PlaygroundWorkspaceTabsetData
   >(model, {
@@ -644,6 +760,93 @@ export function serializePlaygroundWorkspaceModel({
       };
     },
   });
+
+  if (normalized) {
+    applyRemappedTabsetSelections({
+      model: normalized,
+      selections: originalSelections,
+      remapId: (tabId) => {
+        if (tabId.startsWith("task:")) {
+          const instanceId = Number(tabId.slice("task:".length));
+          const slotIndex = indexByInstanceId.get(instanceId);
+          return slotIndex != null ? `slot:${slotIndex}` : null;
+        }
+        return tabId;
+      },
+    });
+  }
+
+  return normalized;
+}
+
+export type ResolvedPlaygroundWorkspaceModel = {
+  model: WorkspaceModelInput<
+    PlaygroundWorkspaceTabData,
+    PlaygroundWorkspaceTabsetData
+  >;
+  usedFallback: boolean;
+};
+
+function sanitizeRestoredTabsets(
+  normalized: WorkspaceModel<
+    PlaygroundWorkspaceTabData,
+    PlaygroundWorkspaceTabsetData
+  >
+): TabsetNode<PlaygroundWorkspaceTabData, PlaygroundWorkspaceTabsetData>[] {
+  for (const tabset of listWorkspaceTabsets(normalized)) {
+    delete tabset.snapWidths;
+    delete tabset.snapHeights;
+  }
+  const dockedTabsets = listDockedTabsets(normalized.root);
+  const primaryDockedEditor =
+    dockedTabsets.find((tabset) => tabset.id === "editors") ??
+    dockedTabsets.find((tabset) => tabset.data?.role === "editors");
+  for (const tabset of dockedTabsets) {
+    if (tabset === primaryDockedEditor) {
+      tabset.keepWhenEmpty = true;
+    } else {
+      delete tabset.keepWhenEmpty;
+    }
+  }
+  if (normalized.floating) {
+    for (const tabset of normalized.floating) {
+      delete tabset.keepWhenEmpty;
+    }
+    normalized.floating = normalized.floating.filter(
+      (tabset) => tabset.tabs.length > 0
+    );
+  }
+  return dockedTabsets;
+}
+
+function hasAllRequiredToolTabs({
+  model,
+  requiredTools,
+}: {
+  model: WorkspaceModel<
+    PlaygroundWorkspaceTabData,
+    PlaygroundWorkspaceTabsetData
+  >;
+  requiredTools: Set<"inputs" | "output" | "experiment">;
+}): boolean {
+  const presentToolKinds = new Set<string>();
+  for (const tabset of listWorkspaceTabsets(model)) {
+    for (const tab of tabset.tabs) {
+      if (
+        tab.data.kind === "inputs" ||
+        tab.data.kind === "output" ||
+        tab.data.kind === "experiment"
+      ) {
+        presentToolKinds.add(tab.data.kind);
+      }
+    }
+  }
+  for (const required of requiredTools) {
+    if (!presentToolKinds.has(required)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -664,19 +867,18 @@ export function resolveSavedPlaygroundWorkspaceModel({
   instanceIds: readonly number[];
   showInputs: boolean;
   fallbackPresetId: PlaygroundWorkspacePresetId;
-  titleForInstance: (instanceId: number, index: number) => string;
-}): WorkspaceModelInput<
-  PlaygroundWorkspaceTabData,
-  PlaygroundWorkspaceTabsetData
-> {
-  const fallback = () =>
-    buildPresetWorkspaceModel({
+  titleForInstance: InstanceTitleResolver;
+}): ResolvedPlaygroundWorkspaceModel {
+  const fallback = (): ResolvedPlaygroundWorkspaceModel => ({
+    model: buildPresetWorkspaceModel({
       presetId: fallbackPresetId,
       workspaceMode,
       instanceIds,
       showInputs,
       titleForInstance,
-    });
+    }),
+    usedFallback: true,
+  });
 
   if (saved == null) {
     return fallback();
@@ -684,6 +886,7 @@ export function resolveSavedPlaygroundWorkspaceModel({
 
   try {
     const parsed: unknown = JSON.parse(saved);
+    const savedSelections = collectRawTabsetSelections(parsed);
     const requiredTools = new Set(
       getRequiredToolTabKinds({ workspaceMode, showInputs })
     );
@@ -706,7 +909,7 @@ export function resolveSavedPlaygroundWorkspaceModel({
           mappedInstanceIds.add(instanceId);
           return makeTaskTab({
             instanceId,
-            title: titleForInstance(instanceId, data.slotIndex),
+            title: titleForInstance({ instanceId, index: data.slotIndex }),
           });
         }
         if (!requiredTools.has(data.kind)) {
@@ -720,71 +923,61 @@ export function resolveSavedPlaygroundWorkspaceModel({
       return fallback();
     }
 
-    // Clear any legacy snap points or keepWhenEmpty flags saved by earlier
-    // prototype builds so panes resize freely and empty floating windows close.
-    for (const tabset of listWorkspaceTabsets(normalized)) {
-      delete tabset.snapWidths;
-      delete tabset.snapHeights;
-      delete tabset.keepWhenEmpty;
+    const dockedTabsets = sanitizeRestoredTabsets(normalized);
+
+    applyRemappedTabsetSelections({
+      model: normalized,
+      selections: savedSelections,
+      remapId: (tabId) => {
+        if (tabId.startsWith("slot:")) {
+          const slotIndex = Number(tabId.slice("slot:".length));
+          const instanceId = instanceIds[slotIndex];
+          return instanceId != null ? getTaskTabId(instanceId) : null;
+        }
+        return tabId;
+      },
+    });
+
+    if (!hasAllRequiredToolTabs({ model: normalized, requiredTools })) {
+      return fallback();
     }
-    if (normalized.floating) {
-      normalized.floating = normalized.floating.filter(
-        (tabset) => tabset.tabs.length > 0
+
+    const primaryEditorId = findPrimaryEditorTabsetId(normalized);
+    const primaryEditor =
+      primaryEditorId != null
+        ? dockedTabsets.find((tabset) => tabset.id === primaryEditorId)
+        : undefined;
+    if (!primaryEditor) {
+      return fallback();
+    }
+
+    for (const missingId of instanceIds) {
+      if (mappedInstanceIds.has(missingId)) {
+        continue;
+      }
+      primaryEditor.tabs.push(
+        makeTaskTab({
+          instanceId: missingId,
+          title: titleForInstance({
+            instanceId: missingId,
+            index: instanceIds.indexOf(missingId),
+          }),
+        })
       );
     }
 
-    // Verify all required tool tabs survived normalization.
-    const presentToolKinds = new Set<string>();
-    for (const tabset of listWorkspaceTabsets(normalized)) {
-      for (const tab of tabset.tabs) {
-        if (
-          tab.data.kind === "inputs" ||
-          tab.data.kind === "output" ||
-          tab.data.kind === "experiment"
-        ) {
-          presentToolKinds.add(tab.data.kind);
-        }
-      }
-    }
-    for (const required of requiredTools) {
-      if (!presentToolKinds.has(required)) {
-        return fallback();
-      }
+    if (instanceIds.length === 0 && primaryEditor.tabs.length === 0) {
+      const launcher = makeLauncherTab();
+      primaryEditor.tabs.push(launcher);
+      primaryEditor.selectedId = launcher.id;
+    } else if (
+      primaryEditor.selectedId == null &&
+      primaryEditor.tabs.length > 0
+    ) {
+      primaryEditor.selectedId = primaryEditor.tabs[0].id;
     }
 
-    // Attach any extra live instances (e.g. opened via URL) to the primary editor tabset.
-    const missingInstanceIds = instanceIds.filter(
-      (id) => !mappedInstanceIds.has(id)
-    );
-    const primaryEditorId = findPrimaryEditorTabsetId(normalized);
-    const allTabsets = listWorkspaceTabsets(normalized);
-    const primaryEditor = allTabsets.find(
-      (tabset) => tabset.id === primaryEditorId
-    );
-    if (primaryEditor) {
-      for (const missingId of missingInstanceIds) {
-        const idx = instanceIds.indexOf(missingId);
-        primaryEditor.tabs.push(
-          makeTaskTab({
-            instanceId: missingId,
-            title: titleForInstance(missingId, idx),
-          })
-        );
-      }
-      // If there are zero live instances, seed a launcher tab in the primary editor.
-      if (instanceIds.length === 0 && primaryEditor.tabs.length === 0) {
-        const launcher = makeLauncherTab();
-        primaryEditor.tabs.push(launcher);
-        primaryEditor.selectedId = launcher.id;
-      } else if (
-        primaryEditor.selectedId == null &&
-        primaryEditor.tabs.length > 0
-      ) {
-        primaryEditor.selectedId = primaryEditor.tabs[0].id;
-      }
-    }
-
-    return normalized;
+    return { model: normalized, usedFallback: false };
   } catch {
     return fallback();
   }

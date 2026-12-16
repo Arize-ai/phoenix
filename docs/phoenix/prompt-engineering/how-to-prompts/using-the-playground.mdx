@@ -46,11 +46,19 @@ The settings button at the top of the page sets these options for all tasks:
 | **Streaming** | Shows the output as the model generates it. Decisions do not stream. | On |
 | **AWS Bedrock Model Prefix** | The cross-region inference prefix for AWS Bedrock models. | `us` |
 
+## Workspace and layout
+
+Each prompt, decision, or evaluator opens as a closable tab in the playground workspace, alongside **Inputs**, **Output**, and **Experiment** tool panels.
+
+- **Layout presets**: Use the layout menu in the header to switch between **Side by Side**, **Compare**, **Stacked**, and **Focus**, jump to a panel, or reset the layout. Manual and dataset modes remember their layouts separately.
+- **Drag to arrange**: Drag any tab to reorder, split, or dock it. Use the panel toolbar to pop a panel into a floating window, collapse it, or maximize it.
+- **New pane**: Select **+** in an editor tab bar (or **New pane** in the layout menu) to open the launcher for a new prompt, decision, evaluator, or saved artifact.
+
 ## Comparing prompts
 
-**Compare** adds a task: a copy of the current task (**Duplicate this task**), a saved prompt or decision, or a **New prompt** or **New decision**. The tasks are labeled A to D. Each task has its own template, model, and settings, and all tasks run on the same inputs.
+**Add task** adds a saved prompt or decision, or a **New prompt** or **New decision**. You can also duplicate an open task by holding Option (Ctrl on Windows and Linux) while dragging its tab, or from the **New pane** launcher. The tasks are labeled A to D. Each task has its own template, model, and settings, and all tasks run on the same inputs.
 
-Prompts and decisions can be on the page together. An evaluator runs only with other evaluators. To switch, remove the other tasks.
+Prompts and decisions can be on the page together. An evaluator runs only with other evaluators; switching from the launcher prompts you to confirm before replacing open tasks.
 
 ## Run over a dataset
 
@@ -110,7 +118,7 @@ For this example input, set the path to `messages`:
 
 The playground tests LLM and code evaluators on a dataset, and compares up to four. An evaluator reads the `input`, `output`, and `metadata` of each example. Here, `output` is the output of the dataset example. There is no `reference`.
 
-**Evaluators** in the task menu opens a saved evaluator, a **New LLM evaluator**, or a **New code evaluator**. The **Playground** button of an evaluator in an evaluators table also opens it here. An evaluator has the tabs **Prompt** or **Code**, **Input mapping**, and **Output**. A code evaluator needs a [sandbox](/docs/phoenix/settings/sandboxes). **Compare** adds evaluators. Over a dataset, each evaluator runs as its own experiment.
+**Evaluators** in the task menu opens a saved evaluator, a **New LLM evaluator**, or a **New code evaluator**. The **Playground** button of an evaluator in an evaluators table also opens it here. Each evaluator edits its **Prompt** or **Code** alongside **Input mapping** and **Output schema** (shown in a collapsible **Config** side panel on wide panes, or as tabs on narrower panes). A code evaluator needs a [sandbox](/docs/phoenix/settings/sandboxes). **Add evaluator** adds evaluators. Over a dataset, each evaluator runs as its own experiment.
 
 Mark each result to record the output that you expect. Thumbs up saves the result as the expected output of the example. Thumbs down opens a form for the expected label or score.
 

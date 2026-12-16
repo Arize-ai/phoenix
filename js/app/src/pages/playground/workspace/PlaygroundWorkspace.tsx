@@ -3,29 +3,22 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import {
   Suspense,
   useCallback,
-  useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
 import type {
-  BeforeModelChangeArgs,
   DragPreviewState,
   TabNode,
   TabRenderProps,
   TabsetNode,
-  WorkspaceChangedMeta,
-  WorkspaceModel,
-  WorkspaceModelInput,
 } from "react-resizable-panels";
 import {
   TabCloseButton,
   useParentTabset,
   useParentTabsetState,
   useTabListOverflow,
-  useWorkspaceRef,
   Workspace,
 } from "react-resizable-panels";
 import { useShallow } from "zustand/react/shallow";
@@ -65,10 +58,7 @@ import { useDerivedPlaygroundVariables } from "@phoenix/components/playground/us
 import { GripResizeHandle } from "@phoenix/components/resize";
 import { TableSkeleton } from "@phoenix/components/table";
 import { TemplateFormats } from "@phoenix/components/templateEditor/constants";
-import {
-  usePlaygroundContext,
-  usePlaygroundStore,
-} from "@phoenix/contexts/PlaygroundContext";
+import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { NUM_MAX_PLAYGROUND_INSTANCES } from "@phoenix/pages/playground/constants";
 import { EvaluatorPlaygroundEmptySource } from "@phoenix/pages/playground/evaluators";
 import { PlaygroundDatasetSection } from "@phoenix/pages/playground/PlaygroundDatasetSection";
@@ -77,11 +67,6 @@ import { PlaygroundDecisionOutput } from "@phoenix/pages/playground/PlaygroundDe
 import { PlaygroundInput } from "@phoenix/pages/playground/PlaygroundInput";
 import { PlaygroundOutput } from "@phoenix/pages/playground/PlaygroundOutput";
 import { PlaygroundTaskInstance } from "@phoenix/pages/playground/PlaygroundTaskInstance";
-import { getTaskMenuLabel } from "@phoenix/pages/playground/TaskMenu/taskMenuItems";
-import type {
-  PlaygroundInstanceSource,
-  PlaygroundNormalizedInstance,
-} from "@phoenix/store/playground";
 import {
   getPlaygroundMode,
   isDecisionInstance,
@@ -92,161 +77,20 @@ import { PlaygroundLayoutPresetMenu } from "./PlaygroundLayoutPresetMenu";
 import { PlaygroundNewTaskLauncher } from "./PlaygroundNewTaskLauncher";
 import type {
   PlaygroundWorkspaceMode,
-  PlaygroundWorkspacePresetId,
   PlaygroundWorkspaceTabData,
   PlaygroundWorkspaceTabsetData,
 } from "./playgroundWorkspaceModel";
 import {
-  buildPresetWorkspaceModel,
-  findPrimaryEditorTabsetId,
-  findTabLocation,
-  getDefaultPresetForMode,
-  getTaskTabId,
-  getWorkspacePresetStorageKey,
-  getWorkspaceStorageKey,
-  listWorkspaceTabsets,
-  makeLauncherTab,
-  makeTaskTab,
-  makeToolTab,
-  resolveSavedPlaygroundWorkspaceModel,
-  serializePlaygroundWorkspaceModel,
   TASK_TABSET_MIN_HEIGHT,
   TASK_TABSET_MIN_WIDTH,
 } from "./playgroundWorkspaceModel";
+import {
+  getInstanceTabTitle,
+  usePlaygroundWorkspaceController,
+} from "./usePlaygroundWorkspaceController";
 
 type TabData = PlaygroundWorkspaceTabData;
 type TabsetData = PlaygroundWorkspaceTabsetData;
-
-function collectTaskIdsInModel(
-  model: WorkspaceModel<TabData, TabsetData>
-): Set<number> {
-  const ids = new Set<number>();
-  for (const tabset of listWorkspaceTabsets(model)) {
-    for (const tab of tabset.tabs) {
-      if (tab.data.kind === "task") {
-        ids.add(tab.data.instanceId);
-      }
-    }
-  }
-  return ids;
-}
-
-const CUSTOM_LAYOUT_REASONS = new Set<WorkspaceChangedMeta["reason"]>([
-  "move",
-  "resize",
-  "float",
-  "collapse",
-  "expand",
-]);
-
-function getSelectedTaskInstanceId({
-  model,
-  activeTabsetId,
-}: {
-  model: WorkspaceModel<TabData, TabsetData>;
-  activeTabsetId: string | undefined;
-}): number | null {
-  const activeTabset = listWorkspaceTabsets(model).find(
-    (tabset) => tabset.id === activeTabsetId
-  );
-  const activeTab = activeTabset?.tabs.find(
-    (tab) => tab.id === activeTabset.selectedId
-  );
-  return activeTab?.data.kind === "task" ? activeTab.data.instanceId : null;
-}
-
-function getInstanceTabTitle(
-  instance: PlaygroundNormalizedInstance | undefined,
-  index: number
-): string {
-  const letter = String.fromCharCode("A".charCodeAt(0) + Math.max(0, index));
-  if (!instance) {
-    return `Task ${letter}`;
-  }
-  const label = getTaskMenuLabel(instance);
-  if (label) {
-    return label;
-  }
-  if (instance.task.type === "decision") {
-    return `Decision ${letter}`;
-  }
-  if (instance.task.type === "evaluator") {
-    return `Evaluator ${letter}`;
-  }
-  return `Prompt ${letter}`;
-}
-
-function readSavedPresetId(
-  workspaceMode: PlaygroundWorkspaceMode
-): PlaygroundWorkspacePresetId | "custom" {
-  try {
-    const raw = window.localStorage.getItem(
-      getWorkspacePresetStorageKey(workspaceMode)
-    );
-    if (
-      raw === "side-by-side" ||
-      raw === "compare" ||
-      raw === "stacked" ||
-      raw === "focus" ||
-      raw === "custom"
-    ) {
-      return raw;
-    }
-  } catch {
-    // Storage may be unavailable.
-  }
-  return getDefaultPresetForMode(workspaceMode);
-}
-
-function savePresetId({
-  workspaceMode,
-  presetId,
-}: {
-  workspaceMode: PlaygroundWorkspaceMode;
-  presetId: PlaygroundWorkspacePresetId | "custom";
-}) {
-  try {
-    window.localStorage.setItem(
-      getWorkspacePresetStorageKey(workspaceMode),
-      presetId
-    );
-  } catch {
-    // Storage may be full or blocked.
-  }
-}
-
-function readSavedModelString(
-  workspaceMode: PlaygroundWorkspaceMode
-): string | null {
-  try {
-    return window.localStorage.getItem(getWorkspaceStorageKey(workspaceMode));
-  } catch {
-    return null;
-  }
-}
-
-function persistWorkspaceModel({
-  workspaceMode,
-  model,
-  instanceIds,
-}: {
-  workspaceMode: PlaygroundWorkspaceMode;
-  model: WorkspaceModel<TabData, TabsetData>;
-  instanceIds: readonly number[];
-}) {
-  const serialized = serializePlaygroundWorkspaceModel({ model, instanceIds });
-  if (!serialized) {
-    return;
-  }
-  try {
-    window.localStorage.setItem(
-      getWorkspaceStorageKey(workspaceMode),
-      JSON.stringify(serialized)
-    );
-  } catch {
-    // Storage may be full or blocked.
-  }
-}
 
 type ToolSlots = Record<"inputs" | "output" | "experiment", HTMLElement>;
 
@@ -281,7 +125,7 @@ export type PlaygroundWorkspaceProps = {
  * IDE-style docking workspace for the Playground (Space B):
  * - First-class dynamic task tabs (Prompt / Decision / Evaluator) & New Task launcher tabs
  * - Collapsible, floatable, maximizable tool tabs (Inputs, unified Output, Experiment)
- * - Option/Alt-drag to duplicate a task tab into any split
+ * - Option-drag (macOS) / Ctrl-drag (Windows & Linux) to duplicate a task tab into any split
  * - Visual layout presets + per-mode persistence
  */
 export function PlaygroundWorkspace({
@@ -295,7 +139,6 @@ export function PlaygroundWorkspace({
   onLlmEvaluatorFormOpenChange,
   renderHeader,
 }: PlaygroundWorkspaceProps) {
-  const playgroundStore = usePlaygroundStore();
   const templateFormat = usePlaygroundContext((state) => state.templateFormat);
   const mode = usePlaygroundContext((state) =>
     getPlaygroundMode(state.instances)
@@ -318,534 +161,31 @@ export function PlaygroundWorkspace({
   const showInputs =
     workspaceMode === "manual" && templateFormat !== TemplateFormats.NONE;
 
-  const workspaceRef = useWorkspaceRef<TabData, TabsetData>();
   const [toolSlots] = useState<ToolSlots>(createToolSlots);
 
-  // Track which task tab was most recently interacted with so the unified
-  // Output pane's "Active tab" filter follows focus cleanly.
-  const [selectedTaskInstanceId, setSelectedTaskInstanceId] = useState<
-    number | null
-  >(() => instanceIds[0] ?? null);
-  const activeTaskInstanceId =
-    selectedTaskInstanceId != null &&
-    instanceIds.includes(selectedTaskInstanceId)
-      ? selectedTaskInstanceId
-      : (instanceIds[0] ?? null);
-
-  const [presetByMode, setPresetByMode] = useState<
-    Record<PlaygroundWorkspaceMode, PlaygroundWorkspacePresetId | "custom">
-  >(() => ({
-    manual: readSavedPresetId("manual"),
-    dataset: readSavedPresetId("dataset"),
-  }));
-  const activePreset = presetByMode[workspaceMode];
-
-  const updateActivePreset = useCallback(
-    (
-      targetMode: PlaygroundWorkspaceMode,
-      presetId: PlaygroundWorkspacePresetId | "custom"
-    ) => {
-      setPresetByMode((prev) =>
-        prev[targetMode] === presetId
-          ? prev
-          : { ...prev, [targetMode]: presetId }
-      );
-      savePresetId({ workspaceMode: targetMode, presetId });
-    },
-    []
-  );
-
-  // Pending close confirmation when closing dirty task tabs via the tab close button.
-  const [pendingCloseTabs, setPendingCloseTabs] = useState<
-    Array<{ tabId: string; instanceId: number }>
-  >([]);
-
-  const titleForInstance = useCallback(
-    (instanceId: number, index: number) => {
-      const instance = playgroundStore
-        .getState()
-        .instances.find((item) => item.id === instanceId);
-      return getInstanceTabTitle(instance, index);
-    },
-    [playgroundStore]
-  );
-
-  const [initialModel] = useState<WorkspaceModelInput<TabData, TabsetData>>(
-    () => {
-      const fallbackPreset = getDefaultPresetForMode(workspaceMode);
-      return resolveSavedPlaygroundWorkspaceModel({
-        saved: readSavedModelString(workspaceMode),
-        workspaceMode,
-        instanceIds,
-        showInputs,
-        fallbackPresetId: fallbackPreset,
-        titleForInstance,
-      });
-    }
-  );
-
-  // Keep refs to latest values for callbacks & mode/instance reconcilers.
-  const workspaceModeRef = useRef(workspaceMode);
-  const prevShowInputsRef = useRef(showInputs);
-  const prevInstanceIdsRef = useRef<readonly number[]>(instanceIds);
-
-  // Transition between Manual <-> Dataset modes cleanly while keeping live tasks.
-  useEffect(() => {
-    if (workspaceModeRef.current === workspaceMode) {
-      return;
-    }
-    workspaceModeRef.current = workspaceMode;
-    prevShowInputsRef.current = showInputs;
-
-    const workspace = workspaceRef.current;
-    if (!workspace) {
-      return;
-    }
-
-    const nextPreset = readSavedPresetId(workspaceMode);
-    const fallbackPreset =
-      nextPreset === "custom"
-        ? getDefaultPresetForMode(workspaceMode)
-        : nextPreset;
-    const nextModel = resolveSavedPlaygroundWorkspaceModel({
-      saved: readSavedModelString(workspaceMode),
-      workspaceMode,
-      instanceIds: playgroundStore
-        .getState()
-        .instances.map((instance) => instance.id),
-      showInputs,
-      fallbackPresetId: fallbackPreset,
-      titleForInstance,
-    });
-    workspace.setModel(nextModel);
-  }, [
+  const {
+    workspaceRef,
+    initialModel,
+    activePreset,
+    activeTaskInstanceId,
+    pendingCloseTabs,
+    applyPreset,
+    handleResetLayout,
+    handleRevealToolTab,
+    handleOpenNewLauncher,
+    handleLauncherSelect,
+    handleBeforeModelChange,
+    handleMiddleClickCloseTab,
+    handleConfirmDiscardClose,
+    handleCancelDiscardClose,
+    handleCopyTab,
+    handleModelChanged,
+    handleDockFloatingTabset,
+  } = usePlaygroundWorkspaceController({
     workspaceMode,
     showInputs,
-    playgroundStore,
-    titleForInstance,
-    workspaceRef,
-  ]);
-
-  // Show or hide the Inputs tab when TemplateFormat switches to/from NONE in manual mode.
-  useEffect(() => {
-    if (prevShowInputsRef.current === showInputs) {
-      return;
-    }
-    prevShowInputsRef.current = showInputs;
-    const workspace = workspaceRef.current;
-    if (!workspace || workspaceMode !== "manual") {
-      return;
-    }
-    const model = workspace.getModel();
-    const hasInputs = findTabLocation({ model, tabId: "inputs" }) != null;
-    if (!showInputs && hasInputs) {
-      workspace.closeTab("inputs");
-    } else if (showInputs && !hasInputs) {
-      const outputLocation = findTabLocation({ model, tabId: "output" });
-      if (outputLocation) {
-        workspace.addTab(makeToolTab("inputs"), {
-          target: { tabsetId: outputLocation.tabset.id, region: "top" },
-          size: "34%",
-          select: true,
-        });
-      } else {
-        workspace.addTab(makeToolTab("inputs"), {
-          target: { edge: "right" },
-          size: "35%",
-          select: true,
-        });
-      }
-    }
-  }, [showInputs, workspaceMode, workspaceRef]);
-
-  // Reconcile store instances (add / replace / delete from PXI, TaskMenu, or
-  // internal buttons) with Workspace tabs.
-  useEffect(() => {
-    const prevIds = prevInstanceIdsRef.current;
-    prevInstanceIdsRef.current = instanceIds;
-
-    const workspace = workspaceRef.current;
-    if (!workspace) {
-      return;
-    }
-
-    const removedIds = prevIds.filter((id) => !instanceIds.includes(id));
-    const addedIds = instanceIds.filter((id) => !prevIds.includes(id));
-
-    if (removedIds.length === 0 && addedIds.length === 0) {
-      return;
-    }
-
-    // In-place replacement (e.g. TaskMenu switching Prompt -> Decision/Evaluator).
-    if (
-      prevIds.length === instanceIds.length &&
-      removedIds.length === 1 &&
-      addedIds.length === 1
-    ) {
-      const oldId = removedIds[0];
-      const newId = addedIds[0];
-      const model = workspace.getModel();
-      const oldLocation = findTabLocation({
-        model,
-        tabId: getTaskTabId(oldId),
-      });
-      const newAlreadyPresent =
-        findTabLocation({ model, tabId: getTaskTabId(newId) }) != null;
-
-      if (oldLocation && !newAlreadyPresent) {
-        const nextIndex = instanceIds.indexOf(newId);
-        workspace.addTab(
-          makeTaskTab({
-            instanceId: newId,
-            title: titleForInstance(newId, nextIndex),
-          }),
-          {
-            tabsetId: oldLocation.tabset.id,
-            index: oldLocation.index,
-            select: true,
-          }
-        );
-        workspace.closeTab(getTaskTabId(oldId));
-        return;
-      }
-    }
-
-    // Close removed task tabs.
-    for (const removedId of removedIds) {
-      const model = workspace.getModel();
-      const tabId = getTaskTabId(removedId);
-      if (findTabLocation({ model, tabId }) != null) {
-        workspace.closeTab(tabId);
-      }
-    }
-
-    // Add newly created task tabs that aren't already in the workspace.
-    for (const addedId of addedIds) {
-      const model = workspace.getModel();
-      const tabId = getTaskTabId(addedId);
-      if (findTabLocation({ model, tabId }) != null) {
-        continue;
-      }
-      const nextIndex = instanceIds.indexOf(addedId);
-      const targetTabsetId = findPrimaryEditorTabsetId(model);
-      workspace.addTab(
-        makeTaskTab({
-          instanceId: addedId,
-          title: titleForInstance(addedId, nextIndex),
-        }),
-        {
-          tabsetId: targetTabsetId,
-          select: true,
-        }
-      );
-    }
-
-    // Never leave the editor area with zero task or launcher tabs.
-    const finalModel = workspace.getModel();
-    const hasAnyEditorTab = listWorkspaceTabsets(finalModel).some((tabset) =>
-      tabset.tabs.some(
-        (tab) => tab.data.kind === "task" || tab.data.kind === "launcher"
-      )
-    );
-    if (!hasAnyEditorTab) {
-      const targetTabsetId = findPrimaryEditorTabsetId(finalModel);
-      workspace.addTab(makeLauncherTab(), {
-        tabsetId: targetTabsetId,
-        select: true,
-      });
-    }
-  }, [instanceIds, titleForInstance, workspaceRef]);
-
-  const applyPreset = useCallback(
-    (presetId: PlaygroundWorkspacePresetId) => {
-      const workspace = workspaceRef.current;
-      if (!workspace) {
-        return;
-      }
-      const currentInstanceIds = playgroundStore
-        .getState()
-        .instances.map((instance) => instance.id);
-      const model = workspace.setModel(
-        buildPresetWorkspaceModel({
-          presetId,
-          workspaceMode,
-          instanceIds: currentInstanceIds,
-          showInputs,
-          titleForInstance,
-        })
-      );
-      if (currentInstanceIds.length > 0) {
-        setSelectedTaskInstanceId(currentInstanceIds[0]);
-      }
-      updateActivePreset(workspaceMode, presetId);
-      persistWorkspaceModel({
-        workspaceMode,
-        model,
-        instanceIds: currentInstanceIds,
-      });
-    },
-    [
-      workspaceRef,
-      playgroundStore,
-      workspaceMode,
-      showInputs,
-      titleForInstance,
-      updateActivePreset,
-    ]
-  );
-
-  const handleResetLayout = useCallback(() => {
-    const defaultPreset = getDefaultPresetForMode(workspaceMode);
-    applyPreset(defaultPreset);
-  }, [workspaceMode, applyPreset]);
-
-  const handleRevealToolTab = useCallback(
-    (kind: "inputs" | "output" | "experiment") => {
-      const workspace = workspaceRef.current;
-      if (!workspace) {
-        return;
-      }
-      const model = workspace.getModel();
-      const location = findTabLocation({ model, tabId: kind });
-      if (!location) {
-        workspace.addTab(makeToolTab(kind), {
-          target: { edge: kind === "experiment" ? "bottom" : "right" },
-          size: "40%",
-          select: true,
-        });
-        return;
-      }
-      if (
-        model.maximizedTabsetId != null &&
-        model.maximizedTabsetId !== location.tabset.id
-      ) {
-        workspace.restoreTabset();
-      }
-      if (location.tabset.collapsed) {
-        workspace.expandTabset(location.tabset.id);
-      }
-      workspace.selectTab(kind);
-    },
-    [workspaceRef]
-  );
-
-  const handleOpenNewLauncher = useCallback(
-    (targetTabsetId?: string) => {
-      const workspace = workspaceRef.current;
-      if (!workspace) {
-        return;
-      }
-      const model = workspace.getModel();
-      const tabsetId = targetTabsetId ?? findPrimaryEditorTabsetId(model);
-      const targetTabset = listWorkspaceTabsets(model).find(
-        (tabset) => tabset.id === tabsetId
-      );
-      if (targetTabset?.collapsed) {
-        workspace.expandTabset(tabsetId);
-      }
-      workspace.addTab(makeLauncherTab(), { tabsetId, select: true });
-    },
-    [workspaceRef]
-  );
-
-  // Resolve a choice made inside a "New task" launcher tab by creating or
-  // replacing the store instance and swapping the tab in-place.
-  const handleLauncherSelect = useCallback(
-    ({
-      launcherTabId,
-      source,
-      replaceExistingInstanceId,
-    }: {
-      launcherTabId: string;
-      source: PlaygroundInstanceSource;
-      replaceExistingInstanceId?: number;
-    }) => {
-      const workspace = workspaceRef.current;
-      const store = playgroundStore.getState();
-
-      if (replaceExistingInstanceId != null) {
-        const replacedId = store.replaceInstance({
-          instanceId: replaceExistingInstanceId,
-          source,
-        });
-        if (replacedId != null && workspace) {
-          workspace.closeTab(launcherTabId);
-          setSelectedTaskInstanceId(replacedId);
-        }
-        return;
-      }
-
-      const newInstanceId = store.addInstance(source);
-      if (newInstanceId == null || !workspace) {
-        return;
-      }
-
-      const model = workspace.getModel();
-      const launcherLocation = findTabLocation({
-        model,
-        tabId: launcherTabId,
-      });
-      const updatedInstances = playgroundStore.getState().instances;
-      const newIndex = updatedInstances.findIndex(
-        (instance) => instance.id === newInstanceId
-      );
-      const tab = makeTaskTab({
-        instanceId: newInstanceId,
-        title: titleForInstance(newInstanceId, newIndex),
-      });
-
-      if (launcherLocation) {
-        workspace.addTab(tab, {
-          tabsetId: launcherLocation.tabset.id,
-          index: launcherLocation.index,
-          select: true,
-        });
-        workspace.closeTab(launcherTabId);
-      } else {
-        workspace.addTab(tab, {
-          tabsetId: findPrimaryEditorTabsetId(model),
-          select: true,
-        });
-      }
-      setSelectedTaskInstanceId(newInstanceId);
-    },
-    [playgroundStore, titleForInstance, workspaceRef]
-  );
-
-  // Guard user tab closes: never close during an active run, and confirm before
-  // discarding unsaved changes in a task tab.
-  const handleBeforeModelChange = useCallback(
-    (args: BeforeModelChangeArgs<TabData, TabsetData>): boolean => {
-      if (args.reason !== "close" || args.removedTabs.length === 0) {
-        return true;
-      }
-      const state = playgroundStore.getState();
-      const removedTaskTabs = args.removedTabs.filter(
-        (tab): tab is TabNode<Extract<TabData, { kind: "task" }>> =>
-          tab.data.kind === "task"
-      );
-      if (removedTaskTabs.length === 0) {
-        return true;
-      }
-      const anyRunActive = state.instances.some(
-        (instance) => instance.activeRunId != null
-      );
-      if (anyRunActive) {
-        return false;
-      }
-      const dirtyTaskTabs = removedTaskTabs.filter(
-        (tab) => state.dirtyInstances[tab.data.instanceId] === true
-      );
-      if (dirtyTaskTabs.length > 0) {
-        setPendingCloseTabs(
-          removedTaskTabs.map((tab) => ({
-            tabId: tab.id,
-            instanceId: tab.data.instanceId,
-          }))
-        );
-        return false;
-      }
-      return true;
-    },
-    [playgroundStore]
-  );
-
-  const handleConfirmDiscardClose = useCallback(() => {
-    const workspace = workspaceRef.current;
-    const toClose = pendingCloseTabs;
-    setPendingCloseTabs([]);
-    for (const item of toClose) {
-      workspace?.closeTab(item.tabId);
-      playgroundStore.getState().deleteInstance(item.instanceId);
-    }
-  }, [pendingCloseTabs, playgroundStore, workspaceRef]);
-
-  // Option/Alt-drag a task tab to clone it into any split or tabset.
-  const handleCopyTab = useCallback(
-    (tab: TabNode<TabData>): TabNode<TabData> | null => {
-      if (tab.data.kind !== "task") {
-        return null;
-      }
-      const state = playgroundStore.getState();
-      const anyRunActive = state.instances.some(
-        (instance) => instance.activeRunId != null
-      );
-      if (
-        anyRunActive ||
-        state.instances.length >= NUM_MAX_PLAYGROUND_INSTANCES
-      ) {
-        return null;
-      }
-      const clonedId = state.duplicateInstance(tab.data.instanceId);
-      if (clonedId == null) {
-        return null;
-      }
-      const updatedInstances = playgroundStore.getState().instances;
-      const newIndex = updatedInstances.findIndex(
-        (instance) => instance.id === clonedId
-      );
-      setSelectedTaskInstanceId(clonedId);
-      return makeTaskTab({
-        instanceId: clonedId,
-        title: titleForInstance(clonedId, newIndex),
-      });
-    },
-    [playgroundStore, titleForInstance]
-  );
-
-  const handleModelChanged = useCallback(
-    (
-      model: WorkspaceModel<TabData, TabsetData>,
-      meta: WorkspaceChangedMeta
-    ) => {
-      const state = playgroundStore.getState();
-
-      // Sync active task focus when the user selects or moves a task tab.
-      const focusedTaskId = getSelectedTaskInstanceId({
-        model,
-        activeTabsetId: workspaceRef.current?.getActiveTabsetId(),
-      });
-      if (focusedTaskId != null) {
-        setSelectedTaskInstanceId(focusedTaskId);
-      }
-
-      // If the user closed a clean task tab, remove its instance from the store.
-      if (meta.isUserInteraction && meta.reason === "close") {
-        const remainingTaskIds = collectTaskIdsInModel(model);
-        for (const instance of state.instances) {
-          if (!remainingTaskIds.has(instance.id)) {
-            state.deleteInstance(instance.id);
-          }
-        }
-      }
-
-      // Close any floating window once all of its inner tabs have been closed
-      // or dragged out so empty popouts never linger on screen.
-      for (const floatingTabset of model.floating ?? []) {
-        if (floatingTabset.tabs.length === 0) {
-          workspaceRef.current?.closeTabset(floatingTabset.id);
-        }
-      }
-
-      // Mark layout as "custom" when the user manually rearranges or resizes.
-      if (meta.isUserInteraction && CUSTOM_LAYOUT_REASONS.has(meta.reason)) {
-        updateActivePreset(workspaceMode, "custom");
-      }
-
-      // Persist structural changes to localStorage.
-      if (meta.reason !== "select" && meta.reason !== "raise") {
-        const currentIds = playgroundStore
-          .getState()
-          .instances.map((instance) => instance.id);
-        persistWorkspaceModel({
-          workspaceMode,
-          model,
-          instanceIds: currentIds,
-        });
-      }
-    },
-    [playgroundStore, updateActivePreset, workspaceMode, workspaceRef]
-  );
+    instanceIds,
+  });
 
   const renderTabContent = useCallback(
     (tab: TabNode<TabData>) => {
@@ -898,50 +238,6 @@ export function PlaygroundWorkspace({
       handleLauncherSelect,
       toolSlots,
     ]
-  );
-
-  const handleMiddleClickCloseTab = useCallback(
-    (tab: TabNode<TabData>) => {
-      if (tab.disableClose) {
-        return;
-      }
-      const workspace = workspaceRef.current;
-      if (!workspace) {
-        return;
-      }
-      if (tab.data.kind === "launcher") {
-        workspace.closeTab(tab.id);
-        return;
-      }
-      if (tab.data.kind === "task") {
-        const state = playgroundStore.getState();
-        const anyRunActive = state.instances.some(
-          (instance) => instance.activeRunId != null
-        );
-        if (anyRunActive) {
-          return;
-        }
-        const instanceId = tab.data.instanceId;
-        if (state.dirtyInstances[instanceId] === true) {
-          setPendingCloseTabs([{ tabId: tab.id, instanceId }]);
-          return;
-        }
-        workspace.closeTab(tab.id);
-        state.deleteInstance(instanceId);
-      }
-    },
-    [playgroundStore, workspaceRef]
-  );
-
-  const handleDockFloatingTabset = useCallback(
-    (tabsetId: string) => {
-      const workspace = workspaceRef.current;
-      if (!workspace) {
-        return;
-      }
-      workspace.moveTabset(tabsetId, { edge: "left" });
-    },
-    [workspaceRef]
   );
 
   const renderTab = useCallback(
@@ -1083,7 +379,7 @@ export function PlaygroundWorkspace({
 
       <ConfirmCloseTaskDialog
         isOpen={pendingCloseTabs.length > 0}
-        onKeepEditing={() => setPendingCloseTabs([])}
+        onKeepEditing={handleCancelDiscardClose}
         onDiscard={handleConfirmDiscardClose}
       />
     </>
@@ -1271,6 +567,28 @@ function PlaygroundWorkspaceTab({
   }
 }
 
+function TaskTabStatusIndicator({
+  isRunning,
+  isDirty,
+}: {
+  isRunning: boolean;
+  isDirty: boolean;
+}) {
+  if (isRunning) {
+    return <ProgressCircle isIndeterminate size="S" aria-label="Running" />;
+  }
+  if (isDirty) {
+    return (
+      <span
+        css={dirtyDotCSS}
+        title="Unsaved changes"
+        aria-label="Unsaved changes"
+      />
+    );
+  }
+  return null;
+}
+
 function TaskWorkspaceTab({
   instanceId,
   props,
@@ -1287,8 +605,11 @@ function TaskWorkspaceTab({
   const isDirty = usePlaygroundContext(
     (state) => state.dirtyInstances[instanceId] === true
   );
+  const isAnyRunActive = usePlaygroundContext((state) =>
+    state.instances.some((item) => item.activeRunId != null)
+  );
   const isInstanceRunning = instance?.activeRunId != null;
-  const title = getInstanceTabTitle(instance, index);
+  const title = getInstanceTabTitle({ instance, index });
 
   return (
     <div {...props} title={title}>
@@ -1298,16 +619,17 @@ function TaskWorkspaceTab({
         </span>
       ) : null}
       <span css={tabTitleTextCSS}>{title}</span>
-      {isInstanceRunning ? (
-        <ProgressCircle isIndeterminate size="S" aria-label="Running" />
-      ) : isDirty ? (
-        <span
-          css={dirtyDotCSS}
-          title="Unsaved changes"
-          aria-label="Unsaved changes"
-        />
-      ) : null}
-      <TabCloseButton className="playground-workspace__tab-close" />
+      <TaskTabStatusIndicator isRunning={isInstanceRunning} isDirty={isDirty} />
+      <TabCloseButton
+        className="playground-workspace__tab-close"
+        disabled={isAnyRunActive}
+        title={
+          isAnyRunActive ? "Stop active runs before closing" : `Close ${title}`
+        }
+        aria-label={
+          isAnyRunActive ? "Stop active runs before closing" : `Close ${title}`
+        }
+      />
     </div>
   );
 }
@@ -1362,18 +684,15 @@ function PlaygroundDragPreview({
   tab: TabNode<TabData>;
   isCopy: boolean;
 }) {
-  const instances = usePlaygroundContext((state) => state.instances);
-  const title = useMemo(() => {
-    if (tab.data.kind === "task") {
-      const idx = instances.findIndex(
-        (item) =>
-          item.id ===
-          (tab.data as { kind: "task"; instanceId: number }).instanceId
-      );
-      return getInstanceTabTitle(instances[idx], idx);
+  const taskInstanceId = tab.data.kind === "task" ? tab.data.instanceId : null;
+  const taskTitle = usePlaygroundContext((state) => {
+    if (taskInstanceId == null) {
+      return null;
     }
-    return tab.title ?? tab.id;
-  }, [tab, instances]);
+    const idx = state.instances.findIndex((item) => item.id === taskInstanceId);
+    return getInstanceTabTitle({ instance: state.instances[idx], index: idx });
+  });
+  const title = taskTitle ?? tab.title ?? tab.id;
 
   return (
     <span css={dragPreviewCSS}>
@@ -1419,15 +738,27 @@ function TabsetOverflowMenu({
   overflowTabs: TabNode<TabData>[];
   onSelectTab: (tabId: string) => void;
 }) {
-  const instances = usePlaygroundContext((state) => state.instances);
+  const instanceTitles = usePlaygroundContext(
+    useShallow((state) =>
+      state.instances.map((instance, index) => ({
+        id: instance.id,
+        title: getInstanceTabTitle({ instance, index }),
+      }))
+    )
+  );
   if (overflowTabs.length === 0) {
     return null;
   }
+  const titleByInstanceId = new Map(
+    instanceTitles.map((entry) => [entry.id, entry.title])
+  );
   const labelForTab = (tab: TabNode<TabData>) => {
     const tabData = tab.data;
     if (tabData.kind === "task") {
-      const idx = instances.findIndex((item) => item.id === tabData.instanceId);
-      return getInstanceTabTitle(instances[idx], idx);
+      return (
+        titleByInstanceId.get(tabData.instanceId) ??
+        getInstanceTabTitle({ instance: undefined, index: 0 })
+      );
     }
     return tab.title ?? tab.id;
   };
@@ -1576,7 +907,7 @@ function ConfirmCloseTaskDialog({
         <Dialog>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Close task with unsaved changes?</DialogTitle>
+              <DialogTitle>Discard changes and close task</DialogTitle>
             </DialogHeader>
             <View padding="size-200">
               <Text>
@@ -1920,6 +1251,15 @@ const workspaceCSS = css`
     &:focus-visible {
       opacity: 1;
       outline: var(--focus-ring-thickness) solid var(--focus-ring-color);
+    }
+
+    &:disabled {
+      opacity: var(--global-opacity-disabled);
+      cursor: not-allowed;
+      &:hover {
+        background-color: transparent;
+        color: var(--global-text-color-500);
+      }
     }
   }
 

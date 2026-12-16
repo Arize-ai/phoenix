@@ -108,13 +108,19 @@ export function PlaygroundLayoutPresetMenu({
               </Button>
             </Flex>
 
-            <div css={presetGridCSS}>
+            <div
+              css={presetGridCSS}
+              role="radiogroup"
+              aria-label="Workspace layout presets"
+            >
               {PLAYGROUND_WORKSPACE_PRESETS.map((preset) => {
                 const isSelected = activePreset === preset.id;
                 return (
                   <button
                     key={preset.id}
                     type="button"
+                    role="radio"
+                    aria-checked={isSelected}
                     css={presetCardCSS}
                     data-selected={isSelected || undefined}
                     onClick={() => {
@@ -171,14 +177,24 @@ export function PlaygroundLayoutPresetMenu({
             </div>
 
             <Text size="XS" color="text-500">
-              Drag tabs to split or dock · Hold Option/Alt while dragging a task
-              to duplicate · Press Ctrl+M on a tab to move with keyboard
+              Drag tabs to split or dock · Hold {getDuplicateDragModifierKey()}{" "}
+              while dragging a task to duplicate · Press Ctrl+M on a tab to move
+              with keyboard
             </Text>
           </div>
         </Dialog>
       </Popover>
     </DialogTrigger>
   );
+}
+
+function getDuplicateDragModifierKey(): "Option" | "Ctrl" {
+  if (typeof navigator === "undefined") {
+    return "Ctrl";
+  }
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+    ? "Option"
+    : "Ctrl";
 }
 
 /** Crisp miniature wireframe preview for each workspace layout preset. */

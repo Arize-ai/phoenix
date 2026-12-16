@@ -1,20 +1,32 @@
+import type { WorkspaceModel } from "react-resizable-panels";
 import { describe, expect, it } from "vitest";
 
+import type {
+  PlaygroundWorkspaceTabData,
+  PlaygroundWorkspaceTabsetData,
+} from "../playgroundWorkspaceModel";
 import {
   buildPresetWorkspaceModel,
   findPrimaryEditorTabsetId,
   findTabLocation,
   listWorkspaceTabsets,
   makeLauncherTab,
+  makeTaskTab,
+  makeToolTab,
   resolveSavedPlaygroundWorkspaceModel,
   serializePlaygroundWorkspaceModel,
 } from "../playgroundWorkspaceModel";
 
-const titleForInstance = (_instanceId: number, index: number) =>
+type LiveModel = WorkspaceModel<
+  PlaygroundWorkspaceTabData,
+  PlaygroundWorkspaceTabsetData
+>;
+
+const titleForInstance = ({ index }: { instanceId: number; index: number }) =>
   `Prompt ${String.fromCharCode("A".charCodeAt(0) + index)}`;
 
 describe("playgroundWorkspaceModel", () => {
-  it("builds side-by-side manual preset with editor on the left and inputs/output on the right", () => {
+  it("builds side-by-side manual preset with keepWhenEmpty on the primary editors tabset", () => {
     const model = buildPresetWorkspaceModel({
       presetId: "side-by-side",
       workspaceMode: "manual",
@@ -29,6 +41,8 @@ describe("playgroundWorkspaceModel", () => {
     expect(model.root.children).toHaveLength(2);
     expect(model.root.children[0].type).toBe("tabset");
     expect(model.root.children[1].type).toBe("split");
+    if (model.root.children[0].type !== "tabset") return;
+    expect(model.root.children[0].keepWhenEmpty).toBe(true);
   });
 
   it("builds compare preset with a launcher split on the right when only one task exists", () => {
@@ -53,6 +67,8 @@ describe("playgroundWorkspaceModel", () => {
     expect(left.type).toBe("tabset");
     expect(right.type).toBe("tabset");
     if (left.type !== "tabset" || right.type !== "tabset") return;
+    expect(left.keepWhenEmpty).toBe(true);
+    expect(right.keepWhenEmpty).toBeUndefined();
     expect(left.tabs[0].data).toEqual({ kind: "task", instanceId: 42 });
     expect(right.tabs[0].data).toEqual({ kind: "launcher" });
   });
@@ -97,51 +113,81 @@ describe("playgroundWorkspaceModel", () => {
     expect(bottomTools.tabs.map((tab) => tab.id)).toEqual(["inputs", "output"]);
   });
 
-  it("round-trips saved layout across changed runtime instanceIds and omits launcher tabs", () => {
-    const initial = buildPresetWorkspaceModel({
-      presetId: "compare",
-      workspaceMode: "manual",
-      instanceIds: [100, 200],
-      showInputs: true,
-      titleForInstance,
-    });
-    // Add an ephemeral launcher tab to verify it is stripped on save.
-    const normalizedInput = resolveSavedPlaygroundWorkspaceModel({
-      saved: null,
-      workspaceMode: "manual",
-      instanceIds: [100, 200],
-      showInputs: true,
-      fallbackPresetId: "compare",
-      titleForInstance,
-    });
-    const resolvedForSave = resolveSavedPlaygroundWorkspaceModel({
-      saved: JSON.stringify(normalizedInput),
-      workspaceMode: "manual",
-      instanceIds: [100, 200],
-      showInputs: true,
-      fallbackPresetId: "compare",
-      titleForInstance,
-    });
-    expect(resolvedForSave).toBeDefined();
+  it("never falls back to a tool tabset when no docked editors tabset exists", () => {
+    const toolOnlyModel: LiveModel = {
+      version: 1,
+      root: {
+        type: "split",
+        id: "root",
+        orientation: "vertical",
+        children: [
+          {
+            type: "tabset",
+            id: "inputs-pane",
+            data: { role: "inputs" },
+            selectedId: "inputs",
+            tabs: [makeToolTab("inputs")],
+          },
+          {
+            type: "tabset",
+            id: "output-pane",
+            data: { role: "output" },
+            selectedId: "output",
+            tabs: [makeToolTab("output")],
+          },
+        ],
+      },
+    };
 
-    // Serialize a live model with runtime IDs [100, 200] + a launcher tab.
-    const liveModel = buildPresetWorkspaceModel({
-      presetId: "side-by-side",
-      workspaceMode: "manual",
-      instanceIds: [100, 200],
-      showInputs: true,
-      titleForInstance,
-    });
-    if (
-      liveModel.root.type === "split" &&
-      liveModel.root.children[0].type === "tabset"
-    ) {
-      liveModel.root.children[0].tabs.push(makeLauncherTab("launcher:temp"));
-    }
+    expect(findPrimaryEditorTabsetId(toolOnlyModel)).toBeNull();
+  });
+
+  it("round-trips saved layout across changed runtime instanceIds, omits launchers, and preserves selectedId", () => {
+    const liveModel: LiveModel = {
+      version: 1,
+      root: {
+        type: "split",
+        id: "root",
+        orientation: "horizontal",
+        children: [
+          {
+            type: "tabset",
+            id: "editors",
+            keepWhenEmpty: true,
+            data: { role: "editors" },
+            selectedId: "task:200",
+            recentTabIds: ["task:200", "task:100"],
+            tabs: [
+              makeTaskTab({ instanceId: 100, title: "Prompt A" }),
+              makeTaskTab({ instanceId: 200, title: "Prompt B" }),
+              makeLauncherTab("launcher:temp"),
+            ],
+          },
+          {
+            type: "tabset",
+            id: "tools",
+            data: { role: "inputs" },
+            selectedId: "output",
+            tabs: [makeToolTab("inputs"), makeToolTab("output")],
+          },
+        ],
+      },
+      floating: [
+        {
+          type: "tabset",
+          id: "float-empty",
+          keepWhenEmpty: true,
+          x: 100,
+          y: 100,
+          width: 400,
+          height: 300,
+          tabs: [],
+        },
+      ],
+    };
+
     const serialized = serializePlaygroundWorkspaceModel({
-      model: liveModel as Parameters<
-        typeof serializePlaygroundWorkspaceModel
-      >[0]["model"],
+      model: liveModel,
       instanceIds: [100, 200],
     });
     expect(serialized).not.toBeNull();
@@ -155,9 +201,9 @@ describe("playgroundWorkspaceModel", () => {
       fallbackPresetId: "side-by-side",
       titleForInstance,
     });
-    const restoredModel = restored as Parameters<
-      typeof listWorkspaceTabsets
-    >[0];
+    expect(restored.usedFallback).toBe(false);
+
+    const restoredModel = restored.model as LiveModel;
     const allTabs = listWorkspaceTabsets(restoredModel).flatMap(
       (tabset) => tabset.tabs
     );
@@ -171,17 +217,18 @@ describe("playgroundWorkspaceModel", () => {
     expect(
       findTabLocation({ model: restoredModel, tabId: "task:7" })
     ).not.toBeNull();
-    expect(
-      findTabLocation({ model: restoredModel, tabId: "inputs" })
-    ).not.toBeNull();
-    expect(
-      findTabLocation({ model: restoredModel, tabId: "output" })
-    ).not.toBeNull();
+
+    const editorsTabset = listWorkspaceTabsets(restoredModel).find(
+      (tabset) => tabset.id === "editors"
+    );
+    expect(editorsTabset?.keepWhenEmpty).toBe(true);
+    expect(editorsTabset?.selectedId).toBe("task:6");
+    expect(editorsTabset?.recentTabIds).toEqual(["task:6", "task:5"]);
+    expect(restoredModel.floating ?? []).toHaveLength(0);
     expect(findPrimaryEditorTabsetId(restoredModel)).toBe("editors");
-    expect(initial).toBeDefined();
   });
 
-  it("falls back cleanly when saved JSON is corrupt or missing required tool tabs", () => {
+  it("falls back cleanly and flags usedFallback when saved JSON is corrupt or missing required tool tabs", () => {
     const fromCorrupt = resolveSavedPlaygroundWorkspaceModel({
       saved: "{not valid json",
       workspaceMode: "dataset",
@@ -190,7 +237,8 @@ describe("playgroundWorkspaceModel", () => {
       fallbackPresetId: "stacked",
       titleForInstance,
     });
-    expect(fromCorrupt.root.type).toBe("split");
+    expect(fromCorrupt.usedFallback).toBe(true);
+    expect(fromCorrupt.model.root.type).toBe("split");
 
     // Saved manual model restored in dataset mode must fall back because experiment tab is missing.
     const manualModel = buildPresetWorkspaceModel({
@@ -201,9 +249,7 @@ describe("playgroundWorkspaceModel", () => {
       titleForInstance,
     });
     const serializedManual = serializePlaygroundWorkspaceModel({
-      model: manualModel as Parameters<
-        typeof serializePlaygroundWorkspaceModel
-      >[0]["model"],
+      model: manualModel as LiveModel,
       instanceIds: [1],
     });
     const restoredDataset = resolveSavedPlaygroundWorkspaceModel({
@@ -214,8 +260,9 @@ describe("playgroundWorkspaceModel", () => {
       fallbackPresetId: "stacked",
       titleForInstance,
     });
+    expect(restoredDataset.usedFallback).toBe(true);
     const datasetTabsets = listWorkspaceTabsets(
-      restoredDataset as Parameters<typeof listWorkspaceTabsets>[0]
+      restoredDataset.model as LiveModel
     );
     expect(
       datasetTabsets.some((tabset) =>

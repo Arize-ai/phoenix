@@ -546,8 +546,8 @@ function ConfirmSwitchWorkspaceModeDialog({
 }) {
   const isSwitchingToEvaluator = pendingSwitch?.targetMode === "evaluator";
   const targetWorkspaceTitle = isSwitchingToEvaluator
-    ? "Switch to Evaluator workspace?"
-    : "Switch to Prompt & Decision workspace?";
+    ? "Switch to Evaluator workspace"
+    : "Switch to Prompt & Decision workspace";
   const constraintReason = isSwitchingToEvaluator
     ? "Evaluators run in their own playground workspace and cannot be open alongside prompts or decisions."
     : "Prompts and decisions run in their own playground workspace and cannot be open alongside evaluators.";

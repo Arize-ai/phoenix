@@ -178,13 +178,6 @@ function getTaskTypeSections({
   return sections;
 }
 
-/** The section the Compare menu adds ahead of the task list. */
-export const DUPLICATE_SECTION: TaskMenuSection = {
-  id: "duplicate",
-  title: null,
-  items: [{ key: "duplicate", label: "Duplicate this task", isAction: true }],
-};
-
 /**
  * Whether choosing `source` for the instance loads it into the same task
  * rather than replacing the task: another prompt into a prompt task, another
