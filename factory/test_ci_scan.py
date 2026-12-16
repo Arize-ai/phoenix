@@ -12,7 +12,9 @@ import ci_scan
 import dispatch
 import github_app
 import pytest
+import yaml
 from ci_scan import (
+    SUITES,
     FailedJob,
     find_run_problem,
     find_tracking_issue,
@@ -20,7 +22,6 @@ from ci_scan import (
     mark_tracked_tests,
     parse_failed_test_ids,
     parse_infra_report,
-    read_matrix_branch,
     select_dispatches,
     select_failed_jobs,
 )
@@ -45,6 +46,7 @@ def make_run(**overrides: Any) -> dict[str, Any]:
         make_run(),
         make_run(event="workflow_dispatch"),
         make_run(name="Python CI", event="push"),
+        make_run(name="Playwright Tests"),
     ],
 )
 def test_find_run_problem_accepts_runs_that_test_main(run: dict[str, Any]) -> None:
@@ -54,7 +56,8 @@ def test_find_run_problem_accepts_runs_that_test_main(run: dict[str, Any]) -> No
 @pytest.mark.parametrize(
     ("run", "reason"),
     [
-        (make_run(name="Playwright Tests"), "not"),
+        (make_run(name="Typescript CI", event="push"), "not"),
+        (make_run(name="Playwright Tests", event="push"), "push"),
         (make_run(name="Python CI", event="pull_request"), "pull_request"),
         (make_run(name="Python CI", event="schedule"), "schedule"),
         (make_run(head_branch="version-21"), "version-21"),
@@ -68,18 +71,47 @@ def test_find_run_problem_rejects_other_runs(run: dict[str, Any], reason: str) -
     assert problem is not None and reason in problem
 
 
+def test_the_workflow_is_triggered_by_exactly_the_scanned_workflows() -> None:
+    workflow_path = dispatch.FACTORY_DIR.parent / ".github" / "workflows" / "factory-ci-scan.yml"
+    # PyYAML reads the `on` key as True.
+    triggers = yaml.safe_load(workflow_path.read_text())[True]
+    assert sorted(triggers["workflow_run"]["workflows"]) == sorted(SUITES)
+
+
+def test_the_workflow_job_admits_exactly_each_suites_events() -> None:
+    """A run of another event must not start the job: it would join the concurrency group and
+    could replace a scan that is waiting its turn, only for ci_scan.py to skip it."""
+    workflow_path = dispatch.FACTORY_DIR.parent / ".github" / "workflows" / "factory-ci-scan.yml"
+    condition = " ".join(yaml.safe_load(workflow_path.read_text())["jobs"]["scan"]["if"].split())
+    for name, suite in SUITES.items():
+        events = json.dumps(list(suite.events))
+        assert (
+            f"(github.event.workflow_run.name == '{name}' && "
+            f"contains(fromJSON('{events}'), github.event.workflow_run.event))"
+        ) in condition
+    assert condition.count("github.event.workflow_run.name ==") == len(SUITES)
+
+
 @pytest.mark.parametrize(
-    ("job_name", "branch"),
+    ("workflow_name", "job_name", "selected"),
     [
-        ("Unit Tests (main, windows-latest, sqlite, 3.11)", "main"),
-        ("Phoenix Client (version-cost-tracking, windows-latest, 3.14)", "version-cost-tracking"),
-        ("Integration Tests (main, ubuntu-latest, postgresql, 3.15)", "main"),
-        ("Discover Branches", None),
-        ("Slack Notification", None),
+        ("Python All Platforms", "Unit Tests (main, windows-latest, sqlite, 3.11)", True),
+        ("Python All Platforms", "Phoenix Client (main)", True),
+        ("Python All Platforms", "Phoenix Client (version-cost-tracking, windows, 3.14)", False),
+        ("Python All Platforms", "Unit Tests (maintenance, ubuntu-latest, sqlite, 3.15)", False),
+        ("Python All Platforms", "Discover Branches", False),
+        ("Python CI", "Integration Tests (3.11, sqlite, oss-4-core-runner)", True),
+        ("Python CI", "Unit Tests (main, ubuntu-latest, sqlite, 3.11)", False),
+        ("Playwright Tests", "e2e-test (3.15, oss-4-core-runner)", True),
+        ("Playwright Tests", "Slack Notification", False),
+        ("Playwright Tests", "Playwright CI Required", False),
     ],
 )
-def test_read_matrix_branch(job_name: str, branch: str | None) -> None:
-    assert read_matrix_branch(job_name) == branch
+def test_select_failed_jobs_reads_the_suites_job_pattern(
+    workflow_name: str, job_name: str, selected: bool
+) -> None:
+    jobs = [{"name": job_name, "conclusion": "failure"}]
+    assert select_failed_jobs(workflow_name=workflow_name, jobs=jobs) == (jobs if selected else [])
 
 
 def test_select_failed_jobs_keeps_the_nightlys_failed_main_cells() -> None:
@@ -167,6 +199,149 @@ def test_find_tracking_issue_needs_the_file_and_function() -> None:
         find_tracking_issue(test_id="other/test_file.py::test_max_count_rule", issues=ISSUES)
         is None
     )
+
+
+@pytest.mark.parametrize(
+    ("test_id", "body", "tracked"),
+    [
+        # A longer function name that starts with the failing one is another test.
+        ("unit/a.py::test_x", "- Tests: `unit/a.py::test_x_y`", False),
+        ("unit/a.py::test_x_y", "- Tests: `unit/a.py::test_x_y`", True),
+        ("unit/a.py::test_x[sqlite]", "- Tests: `unit/a.py::test_x_y[sqlite]`", False),
+        # A method is named by its class too.
+        ("unit/a.py::TestA::test_b", "- Tests: `unit/a.py::TestA::test_b`", True),
+        ("unit/a.py::TestA::test_b", "- Tests: `unit/a.py::TestA::test_b_c`", False),
+        ("unit/a.py::TestA::test_b", "- Tests: `unit/a.py::TestA`", False),
+        # The same file named from the repository root, or with Windows separators.
+        ("unit/a.py::test_x", "- Tests: `tests/unit/a.py::test_x`", True),
+        ("tests/unit/a.py::test_x", "- Tests: `unit/a.py::test_x`", True),
+        ("unit/a.py::test_x", "- Tests: `unit\\a.py::test_x`", True),
+        # A file whose name ends the same way is not the same file.
+        ("unit/server/a.py::test_x", "- Tests: `unit/other_server/a.py::test_x`", False),
+        ("unit/a.py::test_x", "- Tests: `unit/test_a.py::test_x`", False),
+        # Several IDs in prose.
+        ("unit/b.py::test_z", "Fails with unit/a.py::test_x and unit/b.py::test_z.", True),
+    ],
+)
+def test_find_tracking_issue_matches_whole_test_ids(test_id: str, body: str, tracked: bool) -> None:
+    issues = [{"number": 7, "title": "[ci] a test fails", "body": body}]
+    assert (find_tracking_issue(test_id=test_id, issues=issues) == 7) is tracked
+
+
+JOB_KEY = "Some Workflow / build (3.15, ubuntu-latest)"
+
+
+@pytest.mark.parametrize(
+    ("body", "tracked"),
+    [
+        (f"- Cells: `{JOB_KEY}`", True),
+        ("- Cells: build (3.15, ubuntu-latest)", False),
+        ("- Cells: `Some Workflow / build (3.11, ubuntu-latest)`", False),
+        (None, False),
+    ],
+)
+def test_a_job_with_a_key_is_tracked_by_an_issue_that_names_the_key(
+    body: str | None, tracked: bool
+) -> None:
+    failed_job = FailedJob(job_id=1, name="build (3.15, ubuntu-latest)", key=JOB_KEY)
+    mark_tracked_tests(
+        failed_jobs=[failed_job], issues=[{"number": 7, "title": "[ci] build fails", "body": body}]
+    )
+    assert failed_job.is_tracked is tracked
+    assert failed_job.tracked_by == ({JOB_KEY: 7} if tracked else {})
+
+
+def test_the_kickoff_names_the_reference_and_the_keys_to_write() -> None:
+    run = make_run(id=7, html_url="https://example.test/7", head_sha="abc")
+    with_ids = FailedJob(job_id=1, name="Unit Tests (main)", test_ids=["unit/a.py::test_x"])
+    arguments: dict[str, Any] = {"repo": REPO, "run": run, "open_issue_numbers": []}
+    text = ci_scan.format_kickoff(failed_jobs=[with_ids], history_table="", **arguments)
+    assert "reference for this workflow is `references/ci-suites.md`." in text
+    assert "Job keys" not in text
+    with_key = FailedJob(job_id=2, name="build", key="Python All Platforms / build")
+    text = ci_scan.format_kickoff(failed_jobs=[with_key], history_table="", **arguments)
+    assert "Job keys, for the Cells line of each issue" in text
+    assert "- `Python All Platforms / build`" in text
+
+
+def test_a_dispatched_runs_history_has_the_scheduled_runs_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Playwright Tests on main, newest first: a push run after every merge, a nightly each day,
+    # and one manual dispatch.
+    earlier_runs = [
+        {
+            "id": number,
+            "event": "push" if number % 4 else "schedule",
+            "conclusion": "failure",
+            "head_sha": f"sha{number}",
+            "created_at": (
+                datetime(2026, 12, 31, 23, tzinfo=timezone.utc) - timedelta(hours=number)
+            )
+            .isoformat()
+            .replace("+00:00", "Z"),
+        }
+        for number in range(40)
+    ]
+    earlier_runs[5]["event"] = "workflow_dispatch"
+
+    def list_runs(*args: str, **_: Any) -> str:
+        fields = dict(arg.split("=", 1) for arg in args if "=" in arg and "<" not in arg)
+        runs = [
+            earlier_run
+            for earlier_run in earlier_runs
+            if fields.get("event") in (None, earlier_run["event"])
+        ]
+        return json.dumps(runs[: int(fields["per_page"])])
+
+    monkeypatch.setattr(ci_scan, "run_gh", list_runs)
+    monkeypatch.setattr(
+        ci_scan, "list_run_jobs", lambda run_id: [{"name": "e2e", "conclusion": "failure"}]
+    )
+    run = make_run(
+        name="Playwright Tests",
+        event="workflow_dispatch",
+        workflow_id=1,
+        created_at="2027-01-01T00:00:00Z",
+    )
+
+    history = ci_scan.read_job_history(repo=REPO, run=run, job_names=["e2e"])
+
+    nightlies = [earlier_run for earlier_run in earlier_runs if earlier_run["event"] != "push"]
+    assert [entry["run_id"] for entry in history] == [
+        nightly["id"] for nightly in nightlies[: ci_scan.HISTORY_RUN_COUNT]
+    ]
+    assert [entry["event"] for entry in history][:3] == [
+        "schedule",
+        "schedule",
+        "workflow_dispatch",
+    ]
+    table = ci_scan.format_history_table(history=history, job_names=["e2e"])
+    assert "| 0 | schedule | 2026-12-31 | sha0 | failure |" in table
+
+
+def test_a_job_without_test_ids_is_read_as_its_key_without_its_log(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    jobs = [
+        {"databaseId": 11, "name": "e2e-test (3.15, oss-4-core-runner)", "conclusion": "failure"},
+        {"databaseId": 12, "name": "Slack Notification", "conclusion": "failure"},
+    ]
+    monkeypatch.setattr(ci_scan, "list_run_jobs", lambda run_id: jobs)
+    read_log = Mock(return_value="FAILED tests/unit/a.py::test_x")
+    monkeypatch.setattr(ci_scan, "read_failed_job_log", read_log)
+
+    failed_jobs = ci_scan.read_failed_jobs(run_id="7", workflow_name="Playwright Tests")
+
+    assert failed_jobs == [
+        FailedJob(
+            job_id=11,
+            name="e2e-test (3.15, oss-4-core-runner)",
+            key="Playwright Tests / e2e-test (3.15, oss-4-core-runner)",
+        )
+    ]
+    assert failed_jobs[0].dedup_ids == ["Playwright Tests / e2e-test (3.15, oss-4-core-runner)"]
+    read_log.assert_not_called()
 
 
 def test_mark_tracked_tests_splits_tracked_and_untracked_jobs() -> None:
@@ -302,19 +477,14 @@ def test_the_outcome_lists_a_job_not_wholly_tracked_to_triage(failed_job: Failed
     assert "These jobs also failed" not in text
 
 
-@pytest.mark.parametrize(
-    ("workflow", "other_workflow"),
-    [("Python All Platforms", "Python CI"), ("Python CI", "Python All Platforms")],
-)
-def test_the_outcome_gives_the_scope_of_its_own_workflow(
-    workflow: str, other_workflow: str
-) -> None:
+@pytest.mark.parametrize("workflow", sorted(SUITES))
+def test_the_outcome_limits_the_grader_to_the_listed_jobs(workflow: str) -> None:
     failed_job = FailedJob(job_id=11, name="Integration Tests (3.11)", test_ids=["a.py::test_a"])
     text = ci_scan.format_triage_outcome(
         repo=REPO, run={"id": 7, "name": workflow}, failed_jobs=[failed_job]
     )
-    assert f"({ci_scan.TRIAGE_SCOPE[workflow]})" in text
-    assert ci_scan.TRIAGE_SCOPE[other_workflow] not in text
+    assert "- 11: Integration Tests (3.11)" in text
+    assert "Only the listed jobs are in scope:" in text
 
 
 def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
@@ -449,12 +619,14 @@ def rerun(monkeypatch: pytest.MonkeyPatch) -> Mock:
     return rerun
 
 
-def test_rerun_once_reruns_a_nightly_on_its_first_attempt(rerun: Mock) -> None:
-    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, run_attempt=1), enabled=True)
+@pytest.mark.parametrize("workflow_name", ["Python All Platforms", "Playwright Tests"])
+def test_rerun_once_reruns_a_nightly_on_its_first_attempt(rerun: Mock, workflow_name: str) -> None:
+    run = make_run(name=workflow_name, id=7)
+    note = ci_scan.rerun_once(repo=REPO, run={**run, "run_attempt": 1}, enabled=True)
     rerun.assert_called_once_with(repo=REPO, run_id="7")
     assert note.startswith("rerunning the failed jobs once")
     rerun.return_value = False
-    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7), enabled=True)
+    note = ci_scan.rerun_once(repo=REPO, run=run, enabled=True)
     assert note.startswith("the rerun could not be started")
 
 
@@ -473,3 +645,62 @@ def test_rerun_once_never_reruns_a_later_attempt_a_push_run_or_when_disabled(
     note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, **overrides), enabled=enabled)
     rerun.assert_not_called()
     assert note.startswith(note_start)
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job", "labeled"),
+    [
+        pytest.param(
+            "Python All Platforms",
+            FailedJob(job_id=11, name="Unit Tests (main)", test_ids=["unit/a.py::test_x"]),
+            True,
+            id="python",
+        ),
+        pytest.param(
+            "Playwright Tests",
+            FailedJob(job_id=11, name="e2e-test", key="Playwright Tests / e2e-test"),
+            False,
+            id="playwright",
+        ),
+    ],
+)
+def test_main_labels_new_issues_factory_only_for_a_suite_that_dispatches(
+    monkeypatch: pytest.MonkeyPatch, workflow_name: str, job: FailedJob, labeled: bool
+) -> None:
+    """The Playwright nightly's issues must not reach a lane, since none can run Playwright."""
+    run = make_run(name=workflow_name, id=7, html_url="https://example.test/7", head_sha="abc")
+    # Filed during the session, which starts at the real time.
+    new_issue = {
+        **make_issue(301, "2999-01-01T00:00:00Z", "ci-deterministic"),
+        "updatedAt": "2999-01-01T00:00:00Z",
+        "title": "[ci] it fails",
+        "url": "https://example.test/issues/301",
+    }
+    monkeypatch.setattr("sys.argv", ["ci_scan.py", "--repo", REPO, "--run-id", "7"])
+    monkeypatch.delenv("SLACK_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(ci_scan, "read_run", lambda **_: run)
+    monkeypatch.setattr(ci_scan, "read_failed_jobs", lambda **_: [job])
+    monkeypatch.setattr(ci_scan, "list_ci_failure_issues", Mock(side_effect=[[], [new_issue]]))
+    monkeypatch.setattr(ci_scan, "read_job_history", lambda **_: [])
+    monkeypatch.setattr(ci_scan.anthropic, "Anthropic", Mock())
+    monkeypatch.setattr(ci_scan, "create_app_token", Mock())
+    monkeypatch.setattr(ci_scan, "start_triage_session", Mock(return_value="session-test"))
+    monkeypatch.setattr(ci_scan, "format_session_link", lambda **_: "session-test")
+    session = Mock(outcome_evaluations=[])
+    idle_event = Mock(processed_at="2999-01-01T01:00:00Z")
+    idle_event.stop_reason.type = "end_turn"
+    monkeypatch.setattr(ci_scan, "wait_for_session", Mock(return_value=(session, idle_event)))
+    monkeypatch.setattr(ci_scan, "format_cost", lambda **_: "$1.00")
+    monkeypatch.setattr(ci_scan, "read_completion_text", lambda **_: "")
+    github = Mock(return_value="")
+    monkeypatch.setattr(ci_scan, "run_gh", github)
+
+    ci_scan.main()
+
+    label_calls = [call.args for call in github.call_args_list if "--add-label" in call.args]
+    assert label_calls == (
+        [("issue", "edit", "301", "--repo", REPO, "--add-label", dispatch.FACTORY_LABEL)]
+        if labeled
+        else []
+    )

@@ -47,7 +47,7 @@ You fix one CI failure in Phoenix, the open-source AI observability platform, wh
 
 ## Workspace
 
-The repo is mounted at `/workspace/phoenix` on the target branch named in the kickoff. Run `factory/bootstrap.sh` first; its report says how to run pytest on PostgreSQL in this sandbox. Then read `.agents/skills/phoenix-ci-triage/SKILL.md` and both files in its `references/`: `ci-suites.md` says how the suites, fixtures and CI matrix work and how to run a job's configuration here, and `fixing.md` says where a fix belongs, what has fixed these failures before, what counts as evidence, and what never to do. Follow them. Read `factory/pr-body.md` before you write the PR.
+The repo is mounted at `/workspace/phoenix` on the target branch named in the kickoff. Run `factory/bootstrap.sh` first; its report says how to run pytest on PostgreSQL in this sandbox. Then read `.agents/skills/phoenix-ci-triage/SKILL.md` and two of its `references/`: `ci-suites.md` says how the suites, fixtures and CI matrix work and how to run a job's configuration here, and `fixing.md` says where a fix belongs, what has fixed these failures before, what counts as evidence, and what never to do. Follow them. Read `factory/pr-body.md` before you write the PR.
 
 | Area | Path | Reviewer |
 |---|---|---|
