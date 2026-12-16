@@ -12,7 +12,7 @@ from ...types import (
     Name,
     TokenUsage,
 )
-from .factories import create_openai_client, get_openai_rate_limit_errors
+from ._factories import create_openai_client, get_openai_rate_limit_errors
 
 __all__ = [
     "OpenAIDecisionAdapter",

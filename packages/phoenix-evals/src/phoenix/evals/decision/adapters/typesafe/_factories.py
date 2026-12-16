@@ -1,7 +1,5 @@
 from typing import Any, List, Type, Union
 
-__all__: list[str] = []
-
 
 def create_typesafe_client(model: str, is_async: bool, **kwargs: Any) -> Any:
     try:

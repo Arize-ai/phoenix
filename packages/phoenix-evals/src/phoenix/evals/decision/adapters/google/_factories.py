@@ -1,8 +1,6 @@
 from importlib.metadata import version
 from typing import Any, List, Type
 
-__all__: list[str] = []
-
 _MIN_GOOGLE_GENAI_VERSION = "3.2"
 
 

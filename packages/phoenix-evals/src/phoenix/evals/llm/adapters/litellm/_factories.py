@@ -2,8 +2,6 @@ from typing import Any
 
 from .client import LiteLLMClient
 
-__all__: list[str] = []
-
 
 def create_anthropic_client(model: str, is_async: bool, **kwargs: Any) -> LiteLLMClient:
     return LiteLLMClient(provider="anthropic", model=model, **kwargs)
