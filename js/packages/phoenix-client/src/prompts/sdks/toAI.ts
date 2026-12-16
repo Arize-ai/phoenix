@@ -10,8 +10,8 @@ import {
 } from "../../schemas/llm/converters";
 import { findToolDefinitionName } from "../../schemas/llm/utils";
 import type { PromptToolRaw } from "../../types/prompts";
-import { isPromptToolRaw } from "../../types/prompts";
 import { formatPromptMessages } from "../../utils/formatPromptMessages";
+import { isPromptToolRaw } from "./isPromptToolRaw";
 import type { Variables, toSDKParamsBase } from "./types";
 
 /**

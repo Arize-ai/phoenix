@@ -2,6 +2,7 @@ import invariant from "tiny-invariant";
 
 import { createClient } from "../client";
 import { CREATE_PROJECT_EVALUATOR } from "../constants/serverRequirements";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { ClientFn } from "../types/core";
 import type {
   EvaluationTarget,
@@ -9,7 +10,6 @@ import type {
   ProjectEvaluator,
 } from "../types/evaluators";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
 
 /**

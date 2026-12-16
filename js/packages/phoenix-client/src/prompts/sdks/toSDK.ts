@@ -24,7 +24,7 @@ export type SDKParams<SDK extends SupportedSDK> = Parameters<
 /**
  * Map of SDK names to their corresponding conversion functions
  */
-export const PROVIDER_TO_SDK = {
+const PROVIDER_TO_SDK = {
   openai: toOpenAI,
   anthropic: toAnthropic,
   ai: toAI,

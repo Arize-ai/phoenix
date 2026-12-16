@@ -6,15 +6,10 @@
  * one to fix.
  */
 
-import {
-  HttpError,
-  type SemanticVersion,
-  formatVersion,
-  parseSemanticVersion,
-} from "@arizeai/phoenix-client";
-import { assertUnreachable } from "@arizeai/phoenix-client/utils/assertUnreachable";
+import { HttpError, type SemanticVersion } from "@arizeai/phoenix-client";
 import { Command, Option } from "commander";
 
+import { assertUnreachable } from "../assertUnreachable";
 import {
   type FetchViewerResult,
   fetchViewerForStatus,
@@ -28,6 +23,7 @@ import {
 } from "../config";
 import { ExitCode } from "../exitCodes";
 import { writeOutput } from "../io";
+import { formatServerVersion, parseServerVersion } from "../serverVersion";
 import {
   ProfileResolutionError,
   SettingsFileError,
@@ -189,7 +185,7 @@ async function probeServer({
       parseAs: "text",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const version = parseSemanticVersion(data ?? "");
+    const version = parseServerVersion(data ?? "");
     return version ? { kind: "phoenix", version } : { kind: "unexpectedBody" };
   } catch (error) {
     if (error instanceof HttpError) {
@@ -249,7 +245,7 @@ function checkVersion({
         check: {
           name: "version",
           status: "pass",
-          message: `Phoenix server ${formatVersion(probe.version)}`,
+          message: `Phoenix server ${formatServerVersion(probe.version)}`,
         },
         exitCode: ExitCode.SUCCESS,
       };

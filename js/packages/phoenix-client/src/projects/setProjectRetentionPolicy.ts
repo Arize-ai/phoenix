@@ -2,9 +2,9 @@ import invariant from "tiny-invariant";
 
 import type { components } from "../__generated__/api/v1";
 import { createClient } from "../client";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { ClientFn } from "../types/core";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 
 /**
  * The retention-policy assignment returned for a project.

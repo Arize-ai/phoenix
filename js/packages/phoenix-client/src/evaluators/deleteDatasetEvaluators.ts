@@ -5,8 +5,8 @@ import {
 } from "../constants/serverRequirements";
 import type { ClientFn } from "../types/core";
 import type { DatasetIdentifier } from "../types/evaluators";
-import { resolveDatasetIdentifier } from "../types/evaluators";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
+import { resolveDatasetIdentifier } from "./resolveDatasetIdentifier";
 
 /**
  * Parameters for deleting one dataset evaluator binding.

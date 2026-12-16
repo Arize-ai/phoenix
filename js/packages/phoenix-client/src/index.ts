@@ -1,6 +1,14 @@
-export * from "./client";
-export * from "./authFetch";
-export * from "./errors";
+export {
+  createClient,
+  type componentsV1,
+  type operationsV1,
+  type PhoenixClient,
+  type PhoenixClientOptions,
+  type pathsV1,
+  type Types,
+} from "./client";
+export { createAuthFetch, type AuthFetchOptions } from "./authFetch";
+export { HttpError, type ProblemDetail } from "./errors";
 export {
   AGENT_SESSION_CHAT,
   AGENT_SESSION_COMPACT,
@@ -11,16 +19,7 @@ export {
   AGENT_SESSION_PATCH,
   AGENT_SESSION_TOOL_OUTPUTS,
 } from "./constants/serverRequirements";
-export { formatApiError } from "./utils/apiErrorUtils";
-export {
-  formatVersion,
-  parseSemanticVersion,
-  satisfiesMinVersion,
-} from "./utils/semverUtils";
-export {
-  capabilityLabel,
-  ensureServerCapability,
-} from "./utils/serverVersionUtils";
+export { ensureServerCapability } from "./utils/serverVersionUtils";
 export type { SemanticVersion } from "./types/semver";
 export type {
   CapabilityRequirement,
