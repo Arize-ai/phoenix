@@ -27,6 +27,13 @@ _JSON_FMT_KEYS: Final[dict[str, str]] = {
     "thread_name": "threadName",
 }
 
+_UVICORN_LOGGERS: Final[tuple[str, ...]] = (
+    "uvicorn",
+    "uvicorn.access",
+    "uvicorn.asgi",
+    "uvicorn.error",
+)
+
 
 class _TerminalQueueHandler(logging.handlers.QueueHandler):
     def prepare(self, record: logging.LogRecord) -> logging.LogRecord:
@@ -45,7 +52,13 @@ def setup_logging() -> None:
     Routes all logs through stdout and stderr, as text or as JSON per the logging mode.
     """
     logging.getLogger("phoenix").setLevel(Settings.logging_level)
-    logging.getLogger("uvicorn").setLevel(Settings.logging_level)
+    for logger_name in _UVICORN_LOGGERS:
+        uvicorn_logger = logging.getLogger(logger_name)
+        uvicorn_logger.handlers = []
+        uvicorn_logger.propagate = True
+        uvicorn_logger.setLevel(
+            Settings.logging_level if logger_name == "uvicorn" else logging.NOTSET
+        )
     logging.getLogger("sqlalchemy").setLevel(Settings.db_logging_level)
     engine_logger = logging.getLogger("sqlalchemy.engine.Engine")
     if not engine_logger.handlers:
