@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; connect-src https://api.github.com https://raw.githubusercontent.com; script-src 'wasm-unsafe-eval' 'unsafe-inline' blob:; style-src 'unsafe-inline'; frame-src 'self' blob: data:; img-src data: blob:; font-src data:; worker-src blob: data:"
+    />
+    <title>Phoenix API preview</title>
+    <style>
+      body {
+        margin: 0;
+        font: 16px system-ui;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+      }
+      p {
+        padding: 2rem;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        padding: 0.5rem;
+        border-bottom: 1px solid #d0d7de;
+      }
+      nav button {
+        font: inherit;
+        padding: 0.375rem 0.75rem;
+        border: 1px solid #d0d7de;
+        border-radius: 0.375rem;
+        background: #f6f8fa;
+        cursor: pointer;
+      }
+      nav button[aria-current="page"] {
+        background: #0969da;
+        border-color: #0969da;
+        color: #fff;
+      }
+      iframe {
+        display: block;
+        border: 0;
+        width: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <p role="status">Loading the API preview…</p>
+    <script type="module">
+      const status = document.querySelector("p");
+      const params = new URLSearchParams(location.search);
+      const number = params.get("pr");
+      const projectionIdPattern = /^[a-z0-9][a-z0-9-]*$/;
+
+      async function fetchSnapshotFile({ sha, path }) {
+        return fetch(
+          "https://raw.githubusercontent.com/Arize-ai/phoenix/" + sha + "/" + path,
+          { credentials: "omit" }
+        );
+      }
+
+      function showViewer({ sha, projections }) {
+        const navigation = document.createElement("nav");
+        navigation.setAttribute("aria-label", "Changed APIs");
+        const viewer = document.createElement("iframe");
+        viewer.sandbox = "allow-scripts";
+        viewer.allowFullscreen = true;
+        const buttons = new Map();
+        const pages = new Map();
+        let selectedId = "";
+
+        async function select(projection) {
+          selectedId = projection.id;
+          for (const [id, button] of buttons) {
+            if (id === projection.id) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+          }
+          history.replaceState(null, "", "#" + projection.id);
+          viewer.title = projection.title;
+          if (!pages.has(projection.id)) {
+            pages.set(
+              projection.id,
+              fetchSnapshotFile({ sha, path: projection.id + ".html" }).then(
+                (response) => (response.ok ? response.text() : null)
+              )
+            );
+          }
+          const page = await pages.get(projection.id);
+          if (selectedId !== projection.id) return;
+          viewer.srcdoc =
+            page ??
+            "<p style='font: 16px system-ui; padding: 2rem'>This preview is unavailable.</p>";
+        }
+
+        for (const projection of projections) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = projection.title;
+          button.addEventListener("click", () => select(projection));
+          buttons.set(projection.id, button);
+          navigation.append(button);
+        }
+        status.replaceWith(navigation, viewer);
+        const requested = projections.find(
+          (projection) => "#" + projection.id === location.hash
+        );
+        select(requested ?? projections[0]);
+      }
+
+      if (!/^[1-9]\d{0,9}$/.test(number)) {
+        status.textContent = "Open the preview link in a Phoenix pull request.";
+      } else {
+        document.title += " · #" + number;
+        const tip = new URL(
+          "https://api.github.com/repos/Arize-ai/phoenix/commits/api-preview-" +
+            number
+        );
+        tip.searchParams.set("reload", crypto.randomUUID());
+        try {
+          // The raw CDN caches branch paths even across different query strings.
+          const revision = await fetch(tip, {
+            headers: { Accept: "application/vnd.github.sha" },
+            credentials: "omit",
+            cache: "no-store",
+          });
+          if (revision.status === 403 || revision.status === 429) {
+            status.textContent =
+              "GitHub limited preview requests. Try again later.";
+          } else {
+            const sha = revision.ok ? (await revision.text()).trim() : "";
+            let projections = [];
+            if (/^[a-f0-9]{40}$/.test(sha)) {
+              const response = await fetchSnapshotFile({
+                sha,
+                path: "manifest.json",
+              });
+              if (response.ok) {
+                const manifest = await response.json();
+                if (Array.isArray(manifest)) {
+                  projections = manifest.filter(
+                    (projection) =>
+                      projectionIdPattern.test(projection?.id) &&
+                      typeof projection.title === "string"
+                  );
+                }
+              }
+            }
+            if (projections.length > 0) {
+              showViewer({ sha, projections });
+            } else {
+              status.textContent =
+                "Preview unavailable. Check the latest comment on PR #" +
+                number +
+                ".";
+            }
+          }
+        } catch (error) {
+          if (!(error instanceof TypeError || error instanceof SyntaxError))
+            throw error;
+          status.textContent =
+            "Could not load the preview. Check your connection and reload.";
+        }
+      }
+    </script>
+  </body>
+</html>
