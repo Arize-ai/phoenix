@@ -10872,6 +10872,30 @@
               "title": "Name Contains"
             },
             "description": "Return only projects whose name contains this substring (case-insensitive)."
+          },
+          {
+            "name": "include_cost",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include prompt, completion, and total costs (USD) and token counts.",
+              "default": false,
+              "title": "Include Cost"
+            },
+            "description": "Include prompt, completion, and total costs (USD) and token counts."
+          },
+          {
+            "name": "include_cost_details",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include the cost summary and details by token type and prompt or completion.",
+              "default": false,
+              "title": "Include Cost Details"
+            },
+            "description": "Include the cost summary and details by token type and prompt or completion."
           }
         ],
         "responses": {
@@ -10987,6 +11011,30 @@
               "title": "Project Identifier"
             },
             "description": "The project identifier: either project ID or project name. If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters."
+          },
+          {
+            "name": "include_cost",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include prompt, completion, and total costs (USD) and token counts.",
+              "default": false,
+              "title": "Include Cost"
+            },
+            "description": "Include prompt, completion, and total costs (USD) and token counts."
+          },
+          {
+            "name": "include_cost_details",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include the cost summary and details by token type and prompt or completion.",
+              "default": false,
+              "title": "Include Cost Details"
+            },
+            "description": "Include the cost summary and details by token type and prompt or completion."
           }
         ],
         "responses": {
@@ -20353,7 +20401,7 @@
       "GetProjectResponseBody": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/Project"
+            "$ref": "#/components/schemas/ProjectWithCost"
           }
         },
         "type": "object",
@@ -20366,7 +20414,7 @@
         "properties": {
           "data": {
             "items": {
-              "$ref": "#/components/schemas/Project"
+              "$ref": "#/components/schemas/ProjectWithCost"
             },
             "type": "array",
             "title": "Data"
@@ -23482,6 +23530,111 @@
         ],
         "title": "Project"
       },
+      "ProjectCost": {
+        "properties": {
+          "prompt": {
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "completion": {
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "total": {
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectCostDetail"
+            },
+            "type": "array",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt",
+          "completion",
+          "total"
+        ],
+        "title": "ProjectCost"
+      },
+      "ProjectCostBreakdown": {
+        "properties": {
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens",
+            "description": "Token count recorded in the cost summary."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Cost in USD."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tokens",
+          "cost"
+        ],
+        "title": "ProjectCostBreakdown"
+      },
+      "ProjectCostDetail": {
+        "properties": {
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens",
+            "description": "Token count recorded in the cost summary."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Cost in USD."
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type"
+          },
+          "is_prompt": {
+            "type": "boolean",
+            "title": "Is Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tokens",
+          "cost",
+          "token_type",
+          "is_prompt"
+        ],
+        "title": "ProjectCostDetail"
+      },
       "ProjectEvaluator": {
         "properties": {
           "id": {
@@ -23665,6 +23818,40 @@
           "projectNodeId"
         ],
         "title": "ProjectUIContext"
+      },
+      "ProjectWithCost": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/ProjectCost",
+            "title": "Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "ProjectWithCost"
       },
       "Prompt": {
         "properties": {
