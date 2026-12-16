@@ -217,6 +217,7 @@ If every sub-check is deterministic, drop `phoenix.evals` entirely — the evalu
 
 Replace the format regex with a second `ClassificationEvaluator` for `conciseness`, `tone`, or whatever other axis you care about. Every sub-score becomes a judge call, so latency and cost scale linearly with the number of axes.
 
-## Related
+## Next steps
 
-- [LLM Jury](/docs/phoenix/evaluation/server-evals/code-evaluators/llm-jury) — instead of combining different *axes* of one judgment, combine the *same* judgment from multiple LLMs.
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator in Phoenix from this code.
+- [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): attach the evaluator to a dataset to evaluate each experiment.

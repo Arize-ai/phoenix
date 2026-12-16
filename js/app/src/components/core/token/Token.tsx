@@ -46,6 +46,13 @@ interface TokenProps
    * @example "200px" | "100%" | "10ch"
    */
   maxWidth?: React.CSSProperties["maxWidth"];
+  /**
+   * Draws the token with no fill or border and its text in the secondary
+   * text color, so it reads as an ordinary value beside colored tokens
+   * without looking disabled. It keeps the token's size and padding, so its
+   * text lines up with theirs. `color` has no effect.
+   */
+  isQuiet?: boolean;
 }
 
 const tokenBaseCSS = css`
@@ -130,6 +137,12 @@ const tokenBaseCSS = css`
     color: lch(from var(--internal-token-color) 90 calc(c * 0.8) h);
   }
 
+  &[data-quiet] {
+    background: transparent;
+    border-color: transparent;
+    color: var(--global-text-color-700);
+  }
+
   &[data-interactive]:not([data-disabled]) {
     cursor: pointer;
 
@@ -195,6 +208,7 @@ function Token({
   style,
   leadingVisual,
   maxWidth,
+  isQuiet,
   ...rest
 }: TokenProps & { ref?: Ref<HTMLDivElement> }) {
   const { theme } = useTheme();
@@ -289,6 +303,7 @@ function Token({
       {...(onRemove && { "data-removable": true })}
       {...(wrappedLeadingVisual && { "data-leading-visual": true })}
       {...(isDisabled && { "data-disabled": true })}
+      {...(isQuiet && { "data-quiet": true })}
       {...rest}
     >
       {renderContent()}

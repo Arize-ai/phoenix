@@ -8,7 +8,7 @@ import RegisterTracerPython from "../../../../snippets/register-tracer-python.md
 [Qwen](https://qwenlm.github.io/) models are available through Alibaba Cloud Model Studio, which provides an OpenAI-compatible API mode. Configure the OpenAI Python client with your Model Studio endpoint and use [`openinference-instrumentation-openai`](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) to capture spans in Phoenix.
 
 <Note>
-This page instruments OpenAI SDK calls to Alibaba Cloud Model Studio's OpenAI-compatible endpoint. It is not a separate Qwen-specific OpenInference instrumentor.
+Alibaba Cloud Model Studio's endpoint is OpenAI-compatible, so the OpenAI instrumentor traces your OpenAI SDK calls to it. There is no separate Qwen-specific OpenInference instrumentor.
 </Note>
 
 ## Install

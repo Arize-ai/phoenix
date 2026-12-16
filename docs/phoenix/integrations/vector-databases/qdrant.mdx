@@ -3,7 +3,9 @@ title: "Qdrant"
 description: "Trace staged Qdrant hybrid search with Phoenix to isolate retrieval and selection issues across dense, sparse, and RRF fusion."
 ---
 
-[**Qdrant**](https://qdrant.tech/) is an open-source vector search engine. This guide instruments a staged Qdrant hybrid search with Phoenix and OpenTelemetry so you can see which stage of the search to fix when results look wrong.
+import Diagram from "/docs/snippets/diagram.mdx";
+
+[**Qdrant**](https://qdrant.tech/) is an open-source vector search engine. When you instrument a staged Qdrant hybrid search with Phoenix and OpenTelemetry, you can see which stage of the search to fix when results look wrong.
 
 You index 200 [AG News](https://huggingface.co/datasets/fancyzhx/ag_news) documents in [Qdrant Cloud](https://qdrant.tech/cloud/) with dense and sparse vectors via [Qdrant Cloud Inference](https://qdrant.tech/documentation/cloud/inference/). Then you run hybrid retrieval and send a trace tree to Phoenix. The tree shows what Qdrant returned and what your code kept.
 
@@ -13,11 +15,7 @@ Hybrid search does not always make results more relevant. It helps when dense an
 
 Hybrid search runs two queries and merges them into one ranking. A dense query matches documents by meaning. A sparse query matches documents by exact words. Qdrant fuses the two lists with [Reciprocal Rank Fusion (RRF)](https://qdrant.tech/documentation/search/hybrid-queries/#reciprocal-rank-fusion-rrf). When a document appears near the top of either list, it ranks higher.
 
-<Frame>
-  <img src="/docs/phoenix/integrations/vector-databases/images/fusion-idea.png" alt="Fusing results from multiple queries" />
-</Frame>
-
-The fused list is the candidate set that this guide traces.
+The fused list is the candidate set that you trace.
 
 ### One Search, Two Stages
 
@@ -26,9 +24,11 @@ A hybrid search makes two decisions that usually run as one block of code:
 1. **Retrieval.** Qdrant fuses the dense and sparse results and returns a candidate set (`candidate_limit` documents).
 2. **Selection.** Your code keeps a smaller slice (`result_limit` documents), or reranks and filters them.
 
+<Diagram name="hybrid-search-fusion" title="How a staged hybrid search fuses dense and sparse results, then selects" wide="680x332" narrow="340x422" version="f611e8a1bfcfaaf8" />
+
 When the final answer is wrong, the fault can sit in either stage. Qdrant can fail to return the right document, or your selection logic can drop it after Qdrant returns it. In a single log line or one Qdrant call, the two failures look the same.
 
-Each search in this guide emits three nested spans:
+Each search emits three nested spans:
 
 ```text
 search
@@ -39,14 +39,14 @@ search
 `qdrant_hybrid_retrieval` records what Qdrant returned. `select_results` records what your code kept. Compare the document IDs of the two spans to find the stage to fix.
 
 <Note>
-Qdrant's Query API returns only the final fused results, not the raw dense and sparse prefetch candidates. This guide traces the stages you can observe: the fused candidates and the final selected results.
+Qdrant's Query API returns only the final fused results, not the raw dense and sparse prefetch candidates. You can trace only the stages you can observe: the fused candidates and the final selected results.
 </Note>
 
 ## Prerequisites
 
 ### Qdrant Cloud with Cloud Inference
 
-This guide uses Qdrant Cloud Inference so you don't need a local embedding server. [Create a Qdrant Cloud cluster](https://qdrant.tech/documentation/cloud/create-cluster/) and enable Cloud Inference.
+Qdrant Cloud Inference creates the embeddings, so you don't need a local embedding server. [Create a Qdrant Cloud cluster](https://qdrant.tech/documentation/cloud/create-cluster/) and enable Cloud Inference.
 
 Once the cluster is ready, store the URL and API key as environment variables:
 
@@ -69,7 +69,7 @@ pip install arize-phoenix-otel datasets qdrant-client
 
 ## Implementation
 
-The full script is at the end of this section.
+The [full script](#full-script) follows the steps.
 
 ### Set Up Tracing and Constants
 
@@ -512,7 +512,7 @@ The script downloads 200 AG News records, creates the `ag-news-hybrid-tracing` c
 
 ## Observe
 
-Open `http://localhost:6006`. Every span from this guide is in the `qdrant-staged-retrieval` project.
+Open `http://localhost:6006`. Every span from the script is in the `qdrant-staged-retrieval` project.
 
 ### Locate a Trace
 

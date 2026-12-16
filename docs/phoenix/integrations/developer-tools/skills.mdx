@@ -83,3 +83,8 @@ PHOENIX_SKILLS_PATHS=/opt/skills/team-analysis,/srv/agents/skills
 ```
 
 Each skill is a directory named after the `name` in its `SKILL.md` frontmatter, which also needs a `description`. The MCP server serves the skill's `SKILL.md` and the files under `references/`. For a skill to also appear in `skills/list`, it must follow the [Agent Skills specification](https://agentskills.io/specification): for example, a `name` of 64 characters or fewer that uses lowercase letters, digits, and single hyphens, with no hyphen at either end, and a `description` of 1,024 characters or fewer. If a skill breaks these rules, the server logs a warning and serves it through `load_skill` only.
+
+## Next steps
+
+- [Set up tracing](/docs/phoenix/get-started/get-started-tracing): trace a customer support agent and send its first traces to Phoenix.
+- [MCP server](/docs/phoenix/integrations/mcp): connect your coding agent to your live Phoenix data.

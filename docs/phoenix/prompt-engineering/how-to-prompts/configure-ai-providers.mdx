@@ -27,8 +27,8 @@ You select Custom Providers (option 3) explicitly. They use their own configured
 
 Phoenix stores these keys in the local storage of your browser.
 
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/d2f72ee7-image.jpeg" alt="Phoenix AI provider settings with environment variable names and configuration status" />
+<Frame caption="Keys entered in the API Keys menu stay in your browser">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/playground-api-keys-dialog-2026-12.webp" alt="Playground with the API Keys menu open on the Local view. It has an empty OPENAI_API_KEY field, a note that local keys are stored in the browser and a link to all AI provider configurations" />
 </Frame>
 
 ### Option 2: Save Secrets (Encrypted) in the Database
@@ -118,8 +118,8 @@ Enter the API key of that provider in the playground **API Keys** menu. Phoenix 
 
 In the prompt playground, enter the base URL of the OpenAI-client-compatible LLM provider.
 
-<Frame caption="Simply insert the URL for the OpenAI client compatible LLM provider">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/ca5e3fd5-image.jpeg" alt="Phoenix prompt playground with model configuration controls" />
+<Frame caption="Enter the base URL of the provider in the model configuration panel">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/playground-model-base-url-2026-12.webp" alt="Playground model configuration panel for gpt-5-mini with the Base URL field set to https://llm-gateway.example.com/v1, above the temperature, top P and other invocation parameters" />
 </Frame>
 
 OpenAI-client-compatible providers:
@@ -200,3 +200,8 @@ This setting is different from the **"save as default"** control in the model co
 | :------ | :------- | :----- |
 | Default provider and model | **Settings → AI Providers** | Sets the initial provider and model. |
 | **"save as default"** | Model configuration panel | Keeps the full model configuration, including invocation parameters, across sessions. |
+
+## Next steps
+
+- [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): select a provider and a model, and run a prompt.
+- [Custom AI providers](/docs/phoenix/settings/custom-ai-providers): providers that admins configure for everyone.

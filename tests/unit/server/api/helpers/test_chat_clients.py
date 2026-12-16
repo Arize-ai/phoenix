@@ -1654,6 +1654,26 @@ class TestCurrentLineupIsOfferedInThePlayground:
             (GenerativeProviderKey.AWS, "anthropic.claude-opus-5-5"),
             (GenerativeProviderKey.ANTHROPIC, "claude-opus-5"),
             (GenerativeProviderKey.AWS, "anthropic.claude-opus-5"),
+            (GenerativeProviderKey.OPENAI, "chat-latest"),
+            (GenerativeProviderKey.GOOGLE, "gemma-4-31b-it"),
+            (GenerativeProviderKey.GOOGLE, "gemma-4-26b-a4b-it"),
+            (GenerativeProviderKey.AZURE_OPENAI, "gpt-6.2-astra"),
+            (GenerativeProviderKey.AZURE_OPENAI, "gpt-6.2-sol"),
+            (GenerativeProviderKey.AZURE_OPENAI, "gpt-6.1-terra"),
+            (GenerativeProviderKey.AWS, "openai.gpt-6.3-astra"),
+            (GenerativeProviderKey.AWS, "openai.gpt-6.2-astra"),
+            (GenerativeProviderKey.AWS, "xai.grok-4.7"),
+            (GenerativeProviderKey.AWS, "amazon.nova-2-lite-v1:0"),
+            (GenerativeProviderKey.AWS, "moonshotai.kimi-k3.1"),
+            (GenerativeProviderKey.AWS, "zai.glm-5.4"),
+            (GenerativeProviderKey.DEEPSEEK, "deepseek-flash"),
+            (GenerativeProviderKey.DEEPSEEK, "deepseek-v4-pro"),
+            (GenerativeProviderKey.XAI, "grok-4.7"),
+            (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/kimi-k3p1-pro"),
+            (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/deepseek-v4p1-flash"),
+            (GenerativeProviderKey.TOGETHER, "MiniMaxAI/MiniMax-M3.1-Flash"),
+            (GenerativeProviderKey.TOGETHER, "meta-models/Muse-Spark-Open-816B-A42B"),
+            (GenerativeProviderKey.ZAI, "glm-5.3-flashx"),
             (GenerativeProviderKey.OPENAI, "gpt-6.2-sol"),
             (GenerativeProviderKey.OPENAI, "gpt-6.1-terra"),
             (GenerativeProviderKey.ANTHROPIC, "claude-fable-5-2"),
@@ -1741,11 +1761,30 @@ def _identity_decrypt(value: bytes) -> bytes:
     return value
 
 
+async def test_builtin_google_playground_client_pins_v1beta(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    async with db() as session:
+        client = await _get_builtin_provider_client(
+            ModelProvider.GOOGLE,
+            "gemini-2.5-flash",
+            None,
+            None,
+            session,
+            _identity_decrypt,
+        )
+    async with client._client_factory() as genai_client:
+        assert genai_client._api_client._http_options.api_version == "v1beta"
+
+
 class TestMiniMaxProvider:
     def test_registry_includes_target_models(self) -> None:
         assert CLIENT_REGISTRY.list_models(GenerativeProviderKey.MINIMAX, model_type="CHAT") == [
             "MiniMax-M3.1-Flash",
             "MiniMax-M4",
+            "MiniMax-M4-Highspeed",
             "MiniMax-M3",
         ]
 

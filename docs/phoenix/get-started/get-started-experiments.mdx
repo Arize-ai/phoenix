@@ -1,214 +1,238 @@
 ---
 title: "Run experiments"
-description: Build a dataset, write an LLM judge, and compare two prompts as experiments, in Python or TypeScript.
 ---
 
-An evaluation scores your agent's output so you can compare prompts or models and catch regressions. It has three parts:
+An experiment runs your agent on a dataset and evaluates each output, so you can compare prompts or models and catch regressions. It has three parts:
 
 - **Dataset**: test cases, with inputs and expected outputs.
 - **Task**: the change you want to test, such as a new prompt.
-- **Evaluator**: code or an LLM judge that scores each output.
+- **Evaluator**: code or an LLM judge that evaluates each output.
 
-The example below runs two experiments over three airline-policy questions. The first prompt scores 0; the second adds the policy and scores 1. You need an OpenAI API key. To have a coding agent or [PXI](/docs/phoenix/pxi) do this instead, see [Connect Your Coding Agent](/docs/phoenix/integrations/developer-tools/coding-agents#example-prompts).
+The example below tests the support agent from [Set up tracing](/docs/phoenix/get-started/get-started-tracing) on three of its customer questions. The first run uses the agent's prompt and scores close to 0: the model does not know the store's policy. The second run adds the policy and scores close to 1. You need an OpenAI API key.
 
 ## Run two experiments
 
+Write the code yourself, or have your coding agent write and run it.
+
 <Tabs>
-  <Tab title="Python">
-    ```bash
-    pip install arize-phoenix-client arize-phoenix-evals openai
-    export OPENAI_API_KEY=<your key>
-    export PHOENIX_ENDPOINT=http://localhost:6006
-    ```
+  <Tab title="Manual" icon="code">
+    <Tabs>
+      <Tab title="Python" icon="python">
+        ```bash
+        pip install arize-phoenix-client arize-phoenix-evals openai
+        export OPENAI_API_KEY=<your-api-key>
+        export PHOENIX_ENDPOINT=http://localhost:6006
+        ```
 
-    Save as `evaluate.py` and run `python evaluate.py`.
+        Save as `evaluate.py` and run `python evaluate.py`.
 
-    {/* snippet: examples/quickstarts/python/evaluate.py#main */}
-    ```python
-    from openai import OpenAI
-    from phoenix.client import Client
-    from phoenix.evals import LLM, bind_evaluator, create_classifier
+        {/* snippet: examples/quickstarts/python/evaluate.py#main */}
+        ```python
+        from openai import OpenAI
+        from phoenix.client import Client
+        from phoenix.evals import LLM, bind_evaluator, create_classifier
 
-    phoenix = Client()  # reads PHOENIX_ENDPOINT, default http://localhost:6006
-    openai = OpenAI()
+        phoenix = Client()  # reads PHOENIX_ENDPOINT, default http://localhost:6006
+        openai = OpenAI()
 
-    dataset = phoenix.datasets.create_dataset(
-        name="travel-support",
-        examples=[
-            {
-                "input": {"question": "How long do I have to cancel a Basic fare for a full refund?"},
-                "output": {
-                    "expected_answer": "Basic fares can be cancelled for a full refund within 48 hours of booking."
+        dataset = phoenix.datasets.create_dataset(
+            name="support-agent-policy-questions",
+            examples=[
+                {
+                    "input": {"question": "How do I return a jacket that doesn't fit?"},
+                    "output": {
+                        "expected_answer": "Start a return within 30 days of delivery; the jacket must be unworn with the tags attached. The return label costs $5.95, deducted from the refund."
+                    },
                 },
-            },
-            {
-                "input": {"question": "Can I change the date on a Basic fare, and what does it cost?"},
-                "output": {
-                    "expected_answer": "Basic fares can be changed once for a 40 dollar fee, plus any difference in price."
+                {
+                    "input": {
+                        "question": "I was charged twice for order #51877. Can you refund the second charge?"
+                    },
+                    "output": {
+                        "expected_answer": "The second charge is a temporary card authorization, not a charge. It drops off within 3 business days, so no refund is needed."
+                    },
                 },
-            },
-            {
-                "input": {
-                    "question": "How many checked bags come with a Basic fare, and what does a second bag cost?"
+                {
+                    "input": {"question": "Do you ship to Canada, and will I pay customs fees?"},
+                    "output": {
+                        "expected_answer": "Yes. Shipping to Canada is a flat $12, and duties and taxes are collected at checkout, so nothing is due on delivery."
+                    },
                 },
-                "output": {
-                    "expected_answer": "Basic fares include one checked bag. A second bag is 45 dollars."
-                },
-            },
-        ],
-    )
+            ],
+        )
 
-    judge = create_classifier(
-        name="correctness",
-        llm=LLM(provider="openai", model="gpt-5-mini"),
-        prompt_template="""Compare the provided answer to the reference answer.
-    Label true if it states the same policy: same time windows, fees, and quantities, in any wording.
-    Label false if it contradicts the reference, hedges, or leaves out a fee, limit, or condition.
+        judge = create_classifier(
+            name="correctness",
+            llm=LLM(provider="openai", model="gpt-5-mini"),
+            prompt_template="""Compare the provided answer to the reference answer.
+        Label true if it states the same policy: same time limits, fees, and conditions, in any wording.
+        Label false if it contradicts the reference, hedges, or leaves out a fee, limit, or condition.
 
-    Reference answer: {{reference}}
-    Provided answer: {{output}}""",
-        choices={"true": 1.0, "false": 0.0},
-    )
+        Reference answer: {{reference}}
+        Provided answer: {{output}}""",
+            choices={"true": 1.0, "false": 0.0},
+        )
 
-    # The expected output is {"expected_answer": ...}; hand the judge just the answer.
-    correctness = bind_evaluator(
-        evaluator=judge, input_mapping={"reference": "reference.expected_answer"}
-    )
-
-
-    def run(prompt, name):
-        def task(input):
-            response = openai.chat.completions.create(
-                model="gpt-5-mini",
-                messages=[{"role": "user", "content": prompt.format(**input)}],
-            )
-            return response.choices[0].message.content
-
-        return phoenix.experiments.run_experiment(
-            dataset=dataset, task=task, evaluators=[correctness], experiment_name=name
+        # The expected output is {"expected_answer": ...}; hand the judge just the answer.
+        correctness = bind_evaluator(
+            evaluator=judge, input_mapping={"reference": "reference.expected_answer"}
         )
 
 
-    BASELINE = "You are a travel support agent. Answer the customer's question.\n\nQuestion: {question}"
-    POLICY = """You are a travel support agent. Answer the customer's question using this policy.
+        def run(system_prompt, name):
+            def task(input):
+                response = openai.chat.completions.create(
+                    model="gpt-5-mini",
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": input["question"]},
+                    ],
+                )
+                return response.choices[0].message.content
 
-    Basic fare policy:
-    - Full refund if cancelled within 48 hours of booking.
-    - Can be changed once for a 40 dollar fee, plus any price difference.
-    - Includes one checked bag. A second bag is 45 dollars.
+            return phoenix.experiments.run_experiment(
+                dataset=dataset, task=task, evaluators=[correctness], experiment_name=name
+            )
 
-    Question: {question}"""
 
-    run(BASELINE, "baseline")
-    run(POLICY, "with-policy")
-    ```
-  </Tab>
-  <Tab title="TypeScript">
-    ```bash
-    npm install @arizeai/phoenix-client @arizeai/phoenix-evals ai @ai-sdk/openai tsx
-    export OPENAI_API_KEY=<your key>
-    export PHOENIX_ENDPOINT=http://localhost:6006
-    ```
+        BASELINE = "You are a customer support agent for an online store. Answer the customer's question."
+        WITH_POLICY = f"""{BASELINE}
 
-    Save as `evaluate.ts` and run `npx tsx evaluate.ts`.
+        Store policy:
+        - Returns: within 30 days of delivery, unworn with tags attached. The return label costs $5.95, deducted from the refund.
+        - A second charge for the same order is a temporary card authorization. It drops off within 3 business days; no refund is needed.
+        - Shipping to Canada: a flat $12. Duties and taxes are collected at checkout, so nothing is due on delivery."""
 
-    {/* snippet: examples/quickstarts/typescript/evaluate.ts#main */}
-    ```typescript
-    import { openai } from "@ai-sdk/openai";
-    import { generateText } from "ai";
-    import { createClient } from "@arizeai/phoenix-client";
-    import { createDataset } from "@arizeai/phoenix-client/datasets";
-    import { asExperimentEvaluator, runExperiment } from "@arizeai/phoenix-client/experiments";
-    import { createClassificationEvaluator } from "@arizeai/phoenix-evals/llm/createClassificationEvaluator";
+        run(BASELINE, "baseline")
+        run(WITH_POLICY, "with-policy")
+        ```
+      </Tab>
+      <Tab title="TypeScript" icon="js">
+        ```bash
+        npm install @arizeai/phoenix-client @arizeai/phoenix-evals ai @ai-sdk/openai tsx
+        npm pkg set type=module
+        export OPENAI_API_KEY=<your-api-key>
+        export PHOENIX_ENDPOINT=http://localhost:6006
+        ```
 
-    const client = createClient(); // reads PHOENIX_ENDPOINT, default http://localhost:6006
-    const model = openai("gpt-5-mini");
+        Save as `evaluate.ts` and run `npx tsx evaluate.ts`.
 
-    const dataset = await createDataset({
-      client,
-      name: "travel-support",
-      description: "Questions about a fictional airline's Basic fare.",
-      examples: [
-        {
-          input: { question: "How long do I have to cancel a Basic fare for a full refund?" },
-          output: { expected_answer: "Basic fares can be cancelled for a full refund within 48 hours of booking." },
-        },
-        {
-          input: { question: "Can I change the date on a Basic fare, and what does it cost?" },
-          output: { expected_answer: "Basic fares can be changed once for a 40 dollar fee, plus any difference in price." },
-        },
-        {
-          input: { question: "How many checked bags come with a Basic fare, and what does a second bag cost?" },
-          output: { expected_answer: "Basic fares include one checked bag. A second bag is 45 dollars." },
-        },
-      ],
-    });
+        {/* snippet: examples/quickstarts/typescript/evaluate.ts#main */}
+        ```typescript
+        import { openai } from "@ai-sdk/openai";
+        import { generateText } from "ai";
+        import { createClient } from "@arizeai/phoenix-client";
+        import { createDataset } from "@arizeai/phoenix-client/datasets";
+        import { asExperimentEvaluator, runExperiment } from "@arizeai/phoenix-client/experiments";
+        import { createClassificationEvaluator } from "@arizeai/phoenix-evals/llm/createClassificationEvaluator";
 
-    const judge = createClassificationEvaluator({
-      name: "correctness",
-      model,
-      choices: { true: 1, false: 0 },
-      promptTemplate: `Compare the provided answer to the reference answer.
-    Label true if it states the same policy: same time windows, fees, and quantities, in any wording.
-    Label false if it contradicts the reference, hedges, or leaves out a fee, limit, or condition.
+        const client = createClient(); // reads PHOENIX_ENDPOINT, default http://localhost:6006
+        const model = openai("gpt-5-mini");
 
-    Reference answer: {{reference}}
-    Provided answer: {{output}}`,
-    });
+        const dataset = await createDataset({
+          client,
+          name: "support-agent-policy-questions",
+          description: "Customer questions with the answers the store's policy requires.",
+          examples: [
+            {
+              input: { question: "How do I return a jacket that doesn't fit?" },
+              output: {
+                expected_answer:
+                  "Start a return within 30 days of delivery; the jacket must be unworn with the tags attached. The return label costs $5.95, deducted from the refund.",
+              },
+            },
+            {
+              input: { question: "I was charged twice for order #51877. Can you refund the second charge?" },
+              output: {
+                expected_answer:
+                  "The second charge is a temporary card authorization, not a charge. It drops off within 3 business days, so no refund is needed.",
+              },
+            },
+            {
+              input: { question: "Do you ship to Canada, and will I pay customs fees?" },
+              output: {
+                expected_answer:
+                  "Yes. Shipping to Canada is a flat $12, and duties and taxes are collected at checkout, so nothing is due on delivery.",
+              },
+            },
+          ],
+        });
 
-    const correctness = asExperimentEvaluator({
-      name: "correctness",
-      kind: "LLM",
-      evaluate: ({ output, expected }) =>
-        judge.evaluate({
-          reference: (expected as { expected_answer: string }).expected_answer,
-          output: String(output),
-        }),
-    });
+        const judge = createClassificationEvaluator({
+          name: "correctness",
+          model,
+          choices: { true: 1, false: 0 },
+          promptTemplate: `Compare the provided answer to the reference answer.
+        Label true if it states the same policy: same time limits, fees, and conditions, in any wording.
+        Label false if it contradicts the reference, hedges, or leaves out a fee, limit, or condition.
 
-    async function run(prompt: string, experimentName: string) {
-      await runExperiment({
-        client,
-        dataset,
-        experimentName,
-        evaluators: [correctness],
-        task: async (example) => {
-          const { question } = example.input as { question: string };
-          const { text } = await generateText({
-            model,
-            prompt: prompt.replace("{question}", question),
+        Reference answer: {{reference}}
+        Provided answer: {{output}}`,
+        });
+
+        const correctness = asExperimentEvaluator({
+          name: "correctness",
+          kind: "LLM",
+          evaluate: ({ output, expected }) =>
+            judge.evaluate({
+              reference: (expected as { expected_answer: string }).expected_answer,
+              output: String(output),
+            }),
+        });
+
+        async function run({
+          systemPrompt,
+          experimentName,
+        }: {
+          systemPrompt: string;
+          experimentName: string;
+        }) {
+          await runExperiment({
+            client,
+            dataset,
+            experimentName,
+            evaluators: [correctness],
+            task: async (example) => {
+              const { question } = example.input as { question: string };
+              const { text } = await generateText({ model, system: systemPrompt, prompt: question });
+              return text;
+            },
           });
-          return text;
-        },
-      });
-    }
+        }
 
-    const BASELINE =
-      "You are a travel support agent. Answer the customer's question.\n\nQuestion: {question}";
-    const POLICY = `You are a travel support agent. Answer the customer's question using this policy.
+        const BASELINE = "You are a customer support agent for an online store. Answer the customer's question.";
+        const WITH_POLICY = `${BASELINE}
 
-    Basic fare policy:
-    - Full refund if cancelled within 48 hours of booking.
-    - Can be changed once for a 40 dollar fee, plus any price difference.
-    - Includes one checked bag. A second bag is 45 dollars.
+        Store policy:
+        - Returns: within 30 days of delivery, unworn with tags attached. The return label costs $5.95, deducted from the refund.
+        - A second charge for the same order is a temporary card authorization. It drops off within 3 business days; no refund is needed.
+        - Shipping to Canada: a flat $12. Duties and taxes are collected at checkout, so nothing is due on delivery.`;
 
-    Question: {question}`;
+        await run({ systemPrompt: BASELINE, experimentName: "baseline" });
+        await run({ systemPrompt: WITH_POLICY, experimentName: "with-policy" });
+        ```
+      </Tab>
+    </Tabs>
+  </Tab>
 
-    await run(BASELINE, "baseline");
-    await run(POLICY, "with-policy");
+  <Tab title="With your coding agent" icon="robot">
+    Your coding agent needs [access to Phoenix](/docs/phoenix/integrations/developer-tools/coding-agents) and `OPENAI_API_KEY` in its shell. Give it this prompt:
+
+    ```text
+    Follow https://arize.com/docs/phoenix/get-started/get-started-experiments. Create its dataset, run the baseline and with-policy experiments, and compare their scores.
     ```
+
+    The agent creates the dataset, runs both experiments, and reports the scores of each run.
   </Tab>
 </Tabs>
 
 ## Compare the runs
 
-Open the dataset's **Experiments** tab to compare the two runs side by side. A higher score on the same dataset and judge means the change helped; a run that still scores 0 has the judge's explanation attached.
+Open the `support-agent-policy-questions` dataset and select its **Experiments** tab. Open `baseline`, then add `with-policy` under **comparisons**. A higher score on the same dataset and judge means the change helped. Hover over a correctness label to read the judge's explanation. For a full walkthrough, see [Compare results and agent steps](/docs/phoenix/learn/compare-experiments).
 
-## Learn more
+## Next steps
 
-- [Datasets and Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): building datasets, comparing variants, and tracking quality over time.
-- [Server Evals](/docs/phoenix/evaluation/server-evals/overview): evaluators you manage in the UI, including templates and code evaluators.
-- [Evaluate a Prompt Change in Code](/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change): the same loop with a deterministic code evaluator, example ids and metadata, and a dataset you built in the UI.
-- [Evaluation](/docs/phoenix/evaluation/evals): writing your own evaluators in code.
-
-The code on this page lives in [examples/quickstarts](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts), ready to run.
+- [Connect your coding agent](/docs/phoenix/integrations/developer-tools/coding-agents): give your coding agent your traces, datasets, and experiments.
+- [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): building datasets, comparing variants, and tracking quality over time.
+- [Quickstart code](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts): the complete quickstart code, ready to run.

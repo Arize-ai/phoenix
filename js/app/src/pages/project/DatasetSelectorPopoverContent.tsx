@@ -68,7 +68,7 @@ function DatasetsList(props: {
       fragment DatasetSelectorPopoverContent_datasets on Query
       @refetchable(queryName: "DatasetSelectorPopoverContentDatasetsQuery")
       @argumentDefinitions(search: { type: "String!" }) {
-        datasets(filter: { col: name, value: $search }) {
+        datasets(first: 50, filter: { col: name, value: $search }) {
           edges {
             dataset: node {
               id

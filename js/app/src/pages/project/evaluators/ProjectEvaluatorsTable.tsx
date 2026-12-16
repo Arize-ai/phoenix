@@ -595,6 +595,38 @@ export function ProjectEvaluatorsTable({
         ),
       },
       {
+        id: "results",
+        // The header reads the score window from context so the column def —
+        // and with it the cell component identity tanstack renders — stays
+        // stable when the window changes. A def that closed over the window
+        // would remount every cell on each live-range re-anchor.
+        header: () => <ProjectEvaluatorMeanScoreHeader />,
+        // Room for the widest common pill and change (a label row's
+        // "positive 50% ▼ 8.6 pts") beside the fixed-width chart every row
+        // shares, so the charts line up.
+        size: 352,
+        cell: ({ row }) => {
+          const annotations = getProjectEvaluatorResultAnnotations({
+            name: row.original.name,
+            outputConfigs: row.original.evaluator.outputConfigs,
+          });
+          return (
+            <Suspense
+              fallback={
+                <ProjectEvaluatorMeanScoreCellSkeleton
+                  annotations={annotations}
+                />
+              }
+            >
+              <ProjectEvaluatorResultsCell
+                annotations={annotations}
+                projectEvaluator={row.original.scores}
+              />
+            </Suspense>
+          );
+        },
+      },
+      {
         id: "queue",
         header: "in queue",
         size: 96,
@@ -646,38 +678,6 @@ export function ProjectEvaluatorsTable({
         cell: ({ row }) => (
           <EvaluatorKindToken kind={row.original.evaluator.kind} />
         ),
-      },
-      {
-        id: "results",
-        // The header reads the score window from context so the column def —
-        // and with it the cell component identity tanstack renders — stays
-        // stable when the window changes. A def that closed over the window
-        // would remount every cell on each live-range re-anchor.
-        header: () => <ProjectEvaluatorMeanScoreHeader />,
-        // Room for the widest common pill and change (a label row's
-        // "positive 50% ▼ 8.6 pts") beside the fixed-width chart every row
-        // shares, so the charts line up.
-        size: 352,
-        cell: ({ row }) => {
-          const annotations = getProjectEvaluatorResultAnnotations({
-            name: row.original.name,
-            outputConfigs: row.original.evaluator.outputConfigs,
-          });
-          return (
-            <Suspense
-              fallback={
-                <ProjectEvaluatorMeanScoreCellSkeleton
-                  annotations={annotations}
-                />
-              }
-            >
-              <ProjectEvaluatorResultsCell
-                annotations={annotations}
-                projectEvaluator={row.original.scores}
-              />
-            </Suspense>
-          );
-        },
       },
       {
         id: "prompt",

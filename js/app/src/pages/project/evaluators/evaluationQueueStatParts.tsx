@@ -11,13 +11,15 @@ import {
   TooltipArrow,
   TooltipTrigger,
 } from "@phoenix/components";
-import type { BadgeVariant } from "@phoenix/components/core/badge";
-import { Badge } from "@phoenix/components/core/badge";
 import { useInterval } from "@phoenix/hooks/useInterval";
 import {
   formatQueueCount,
   MAX_QUEUE_COUNT,
 } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
+import {
+  HEALTH_STATUS_PRESENTATION,
+  HealthStatusLabel,
+} from "@phoenix/pages/project/evaluators/HealthStatusLabel";
 import { StatItem } from "@phoenix/pages/project/TableAside";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { intFormatter } from "@phoenix/utils/numberFormatUtils";
@@ -83,14 +85,6 @@ export function useQueueStatsPoll({
   };
 }
 
-const QUEUE_STATUS_BADGE: Record<
-  EvaluationQueueStatusValue,
-  { label: string; variant: BadgeVariant }
-> = {
-  HEALTHY: { label: "Healthy", variant: "success" },
-  DEGRADED: { label: "Degraded", variant: "warning" },
-};
-
 export function getQueueStatusDetail(queue: {
   status: EvaluationQueueStatusValue;
 }): string | null {
@@ -109,10 +103,9 @@ export function QueueStatusBadge({
 }: {
   status: EvaluationQueueStatusValue;
 }) {
-  const badge = QUEUE_STATUS_BADGE[status];
   return (
     <div css={badgeRowCSS}>
-      <Badge variant={badge.variant}>{badge.label}</Badge>
+      <HealthStatusLabel status={HEALTH_STATUS_PRESENTATION[status]} />
     </div>
   );
 }

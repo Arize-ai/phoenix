@@ -67,7 +67,7 @@ When the server starts and the database is already at the latest version, Phoeni
 
 Some migrations create new indexes on large tables. By default, PostgreSQL's `CREATE INDEX` acquires a `SHARE` lock that **blocks writes** for the duration of the index build. During a rolling upgrade, this means the old Phoenix instance will be unable to ingest traces while the new instance is building the index.
 
-Set `PHOENIX_MIGRATE_INDEX_CONCURRENTLY=true` to use `CREATE INDEX CONCURRENTLY` instead. This builds the index without holding a write lock, so the old instance continues ingesting traces uninterrupted. Add the env var to the initContainer from the previous section:
+Set `PHOENIX_MIGRATE_INDEX_CONCURRENTLY=true` to use `CREATE INDEX CONCURRENTLY` instead. This builds the index without holding a write lock, so the old instance continues ingesting traces uninterrupted. Add the env var to the initContainer from [Kubernetes rolling upgrades](#kubernetes-rolling-upgrades):
 
 ```yaml
       - name: PHOENIX_MIGRATE_INDEX_CONCURRENTLY

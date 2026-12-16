@@ -1,12 +1,14 @@
 """Page banner template for Phoenix docs.
 
 Pure functions, like card_design: a banner spec and its marks in, an SVG
-document out. Banners reuse the cards' palette, marks and
-drawings, so cards never depend on this module and a banner change never
-re-renders a card. references/card-design.md describes both.
+document out. Banners reuse the cards' marks and drawings, so cards never
+depend on this module and a banner change never re-renders a card.
+references/card-design.md describes both.
 """
 
 from __future__ import annotations
+
+import re
 
 from card_design import (
     CX,
@@ -16,6 +18,7 @@ from card_design import (
     GUIDE,
     INK,
     MOTIFS,
+    RAISED,
     SECONDARY,
     Mark,
     _bar,
@@ -26,17 +29,39 @@ from card_design import (
 )
 
 # --- Page banners ----------------------------------------------------------------
-# A banner opens a docs page at 3:1 and shows one piece of art, centred. It
-# carries no text: the page heading sits right below it and already names the
-# page. The art sits in the middle ten columns of a 12-column grid (96px outer
-# margins, 24px gutters, 90px columns), so it keeps one column of air on each
+# A banner opens a docs page as a 5:1 strip and shows one piece of art, centred.
+# It carries no text: the page heading sits right below it and already names the
+# page. The art sits in the middle ten columns of a 12-column grid (104px outer
+# margins, 24px gutters, 94px columns), so it keeps one column of air on each
 # side.
 
-BW, BH = 1536, 512
-MARGIN_X, MARGIN_Y, GUTTER, COLUMN = 96, 88, 24, 90
+BW, BH = 1600, 320
+MARGIN_X, MARGIN_Y, GUTTER, COLUMN = 104, 48, 24, 94
 # Marks in a row are spaced no wider than this, so two or three marks stay a
 # group instead of drifting to the edges.
 MAX_MARK_PITCH = 240
+
+# The cards' color roles. A banner palette (cards.toml) gives each role a color;
+# a card drawing is painted in it by swapping each role's card color.
+ROLES = {
+    "ground": GROUND,
+    "ink": INK,
+    "secondary": SECONDARY,
+    "guide": GUIDE,
+    "raised": RAISED,
+    "focal": FOCAL,
+}
+
+
+def paint(svg: str, colors: dict[str, str]) -> str:
+    """Repaint an SVG drawn in the card colors with a palette, role for role.
+
+    One pass, so a palette that swaps two roles (light ground, dark ink) cannot
+    repaint a color twice.
+    """
+    swap = {ROLES[role].lower(): color for role, color in colors.items()}
+    pattern = "|".join(re.escape(c) for c in swap)
+    return re.sub(rf'"({pattern})"', lambda m: f'"{swap[m.group(1).lower()]}"', svg, flags=re.I)
 
 
 def columns(first: int, last: int) -> tuple[float, float]:
@@ -49,7 +74,7 @@ ART_COLUMNS = columns(2, 11)
 
 
 def compose_banner(banner: dict, marks: dict[str, Mark]) -> str:
-    """Return the SVG document for one page banner."""
+    """Return the SVG document for one page banner, painted in its palette."""
     if banner.get("motif"):
         art = _banner_motif(banner["motif"])
     elif banner.get("marks"):
@@ -58,7 +83,7 @@ def compose_banner(banner: dict, marks: dict[str, Mark]) -> str:
         art = _banner_logo(marks[banner["logo"]])
     else:
         raise ValueError(f"{banner['id']}: a banner needs a motif, a logo or marks")
-    return el(
+    svg = el(
         "svg",
         el("defs", _recolor("ink", INK)),
         el("rect", width=BW, height=BH, fill=GROUND),
@@ -68,6 +93,7 @@ def compose_banner(banner: dict, marks: dict[str, Mark]) -> str:
         height=BH,
         viewBox=f"0 0 {BW} {BH}",
     )
+    return paint(svg, banner["colors"])
 
 
 def _art_box() -> tuple[float, float, float, float]:
@@ -97,11 +123,13 @@ def _banner_marks(marks: list[Mark]) -> str:
     """Supported brands in one centred row of equal cells, sized by visual weight."""
     x, y, w, h = _art_box()
     pitch = min(w / len(marks), MAX_MARK_PITCH)
-    side = min(pitch * 0.6, h * 0.42)
+    side = min(pitch * 0.6, h * 0.5)
     left = x + (w - pitch * len(marks)) / 2
     out = []
     for i, mark in enumerate(marks):
-        mw, mh = _fit(mark, side, side, side * side * 0.55)
+        # A wide mark may use more of its cell's width, so it keeps the weight of
+        # its square neighbours instead of shrinking to fit a square.
+        mw, mh = _fit(mark, min(pitch * 0.8, side * 1.6), side, side * side * 0.55)
         out.append(_draw(mark, left + pitch * (i + 0.5), y + h / 2, mw, mh))
     return "".join(out)
 

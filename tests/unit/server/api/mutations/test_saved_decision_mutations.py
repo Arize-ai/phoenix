@@ -59,7 +59,7 @@ mutation ($input: PatchDecisionInput!) {
 
 DELETE = """
 mutation ($input: DeleteDecisionInput!) {
-  deleteDecision(input: $input) { query { decisions { edges { node { id } } } } }
+  deleteDecision(input: $input) { query { decisions(first: 50) { edges { node { id } } } } }
 }
 """
 
@@ -86,14 +86,14 @@ query ($id: ID!, $versionId: ID, $tagName: Identifier) {
   node(id: $id) {
     ... on Decision {
       version(versionId: $versionId, tagName: $tagName) { id modelName }
-      versions { edges { node { id } } }
+      versions(first: 50) { edges { node { id } } }
     }
   }
 }
 """
 
 DECISIONS = """
-query { decisions { edges { node { name } } } }
+query { decisions(first: 50) { edges { node { name } } } }
 """
 
 CREATE_CUSTOM_PROVIDER = """
@@ -300,7 +300,7 @@ async def test_decisions_are_found_by_name(gql_client: AsyncGraphQLClient) -> No
     async def names(value: str) -> list[str]:
         result = await gql_client.execute(
             """query ($filter: DecisionFilter) {
-              decisions(filter: $filter) { edges { node { name } } } }""",
+              decisions(first: 50, filter: $filter) { edges { node { name } } } }""",
             variables={"filter": {"col": "name", "value": value}},
         )
         assert result.data and not result.errors, result.errors
@@ -468,7 +468,7 @@ async def test_clone_preserves_history_and_provenance(
           id description metadata versionCount versionTags { name }
           sourceDecision { id }
           createdBy { id } updatedBy { id }
-          versions { edges { node { id sequenceNumber modelName previousVersion { id sequenceNumber } } } }
+          versions(first: 50) { edges { node { id sequenceNumber modelName previousVersion { id sequenceNumber } } } }
         }
       }
     """,
@@ -505,7 +505,7 @@ async def test_clone_preserves_history_and_provenance(
         },
     )
     bad_labels = await gql_client.execute(
-        "query ($labelIds: [ID!]) { decisions(labelIds: $labelIds) { edges { node { id } } } }",
+        "query ($labelIds: [ID!]) { decisions(first: 50, labelIds: $labelIds) { edges { node { id } } } }",
         variables={"labelIds": [str(GlobalID("Decision", "1"))]},
     )
     assert bad_labels.errors and "DecisionLabel" in bad_labels.errors[0].message

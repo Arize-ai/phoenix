@@ -18,7 +18,8 @@ import {
 } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { commitAsync } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
+import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import {
   buildInputSchemaInput,
   buildOutputConfigsInput,
@@ -29,10 +30,7 @@ import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
 import type { CreateProjectCodeEvaluatorDialogContentMutation } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentMutation.graphql";
 import type { CreateProjectCodeEvaluatorDialogContentQuery } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentQuery.graphql";
-import {
-  ProjectCodeEvaluatorFormSections,
-  ProjectEvaluatorInputMappingDock,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
+import { ProjectCodeEvaluatorFormSections } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
   getProjectEvaluatorSubmitRefusal,
@@ -298,7 +296,6 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       submitHint={gate.submitHint}
       error={error}
       errorTitle="Failed to create evaluator"
-      contentGap="var(--global-dimension-size-100)"
       banner={
         <>
           {hasNoSandboxConfigs ? (
@@ -311,8 +308,8 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
                 </LinkButton>
               }
             >
-              No sandboxes configured. Configure a sandbox before creating a
-              code evaluator.
+              No sandboxes configured. Configure a sandbox before creating,
+              testing, or executing a code evaluator.
             </Alert>
           ) : null}
           {isInitialSandboxUnavailable &&
@@ -334,9 +331,9 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
         </>
       }
       renderInputVariables={(form) => (
-        <CodeEvaluatorInputVariablesProvider variables={variables}>
+        <EvaluatorInputVariablesProvider variables={variables}>
           {form}
-        </CodeEvaluatorInputVariablesProvider>
+        </EvaluatorInputVariablesProvider>
       )}
       left={
         <ProjectCodeEvaluatorFormSections
@@ -369,7 +366,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
         />
       }
       leftDock={
-        <ProjectEvaluatorInputMappingDock
+        <EvaluatorRecordInputMappingDock
           recordKind={toEvaluatorRecordKind(scope.targetType)}
           requiredVariables={requiredVariables}
           evaluatorKind="code"

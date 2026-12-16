@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   Counter,
+  Icon,
+  Icons,
   Disclosure,
   DisclosureGroup,
   DisclosurePanel,
@@ -11,7 +13,14 @@ import {
   Flex,
   Text,
 } from "@phoenix/components";
-import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
+import { CompactEmptyState } from "@phoenix/components/core/empty";
+import { getEvaluatorRecordNoun } from "@phoenix/components/evaluators/evaluatorContext";
+import { useEvaluatorInputVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useEvaluatorInputVariables";
+import { EvaluatorRecordInputMapping } from "@phoenix/components/evaluators/EvaluatorRecordInputMapping";
+import { getEvaluatorSlotNames } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
+import { useUnboundRequiredVariables } from "@phoenix/components/evaluators/useUnboundRequiredVariables";
+import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 
 /**
  * The input mapping of an evaluator form, docked to the bottom of the form's
@@ -24,10 +33,9 @@ import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorI
  * dragged to a size. It is drawn as an accordion item, the design system's
  * pattern for a section that collapses.
  */
-export const EvaluatorInputMappingDock = ({
+const EvaluatorInputMappingDock = ({
   title,
   unboundCount = 0,
-  testId,
   children,
 }: {
   title: string;
@@ -36,7 +44,6 @@ export const EvaluatorInputMappingDock = ({
    * the title when above zero.
    */
   unboundCount?: number;
-  testId?: string;
   /** The description and the mapping rows. */
   children: ReactNode;
 }) => {
@@ -51,7 +58,7 @@ export const EvaluatorInputMappingDock = ({
     previousUnboundCount.current = unboundCount;
   }, [unboundCount]);
   return (
-    <div css={mappingDockCSS} data-testid={testId}>
+    <div css={mappingDockCSS}>
       {/* A one-item accordion, so the dock is drawn by the design system's
           own disclosure: its trigger bar, chevron, rule and hover. The group
           drops the rule a collapsed last item would draw against the footer. */}
@@ -101,38 +108,68 @@ const mappingDockCSS = css`
   }
 `;
 
-type DatasetEvaluatorKind = "prompt" | "code" | "decision";
+type EvaluatorFormKind = "prompt" | "code" | "decision";
 
-/** How each kind of evaluator reads the example when a variable is unmapped. */
-const DATASET_MAPPING_DESCRIPTIONS: Record<DatasetEvaluatorKind, string> = {
-  prompt:
-    "Map prompt variables to fields on the example. Variables left blank are matched to fields of the same name.",
-  code: "Map evaluator arguments to fields on the example. Arguments are auto-detected from your code.",
-  decision:
-    "Map inputs to fields on the example. Inputs named input, output, reference, or metadata fill from the example when left blank.",
+const EMPTY_STATE_SUBJECTS: Record<EvaluatorFormKind, string> = {
+  prompt: "Variables in the prompt",
+  code: "Parameters of the evaluator's function",
+  decision: "Variables in the decision's state",
 };
 
+const slotNameList = new Intl.ListFormat("en", { type: "conjunction" });
+
 /**
- * The {@link EvaluatorInputMappingDock} of a dataset evaluator form: where
- * each of the evaluator's variables is read from on a dataset example.
- * Mapping is optional here, so the dock never counts unbound variables.
+ * The evaluator's input mapping rows in a collapsible dock, with a count of
+ * the required variables that have nothing to read.
  */
-export const DatasetEvaluatorInputMappingDock = ({
+export const EvaluatorRecordInputMappingDock = ({
+  recordKind,
+  requiredVariables,
   evaluatorKind,
+  canDescribeInputs,
 }: {
-  evaluatorKind: DatasetEvaluatorKind;
+  recordKind: EvaluatorRecordKind;
+  requiredVariables?: readonly string[];
+  evaluatorKind: EvaluatorFormKind;
+  /** See {@link EvaluatorRecordInputMapping}; defaults to true. */
+  canDescribeInputs?: boolean;
 }) => {
+  const variables = useEvaluatorInputVariables();
+  const unboundVariables = useUnboundRequiredVariables({
+    variables,
+    requiredVariables,
+    recordKind,
+  });
+  const inputMappingRevision = useEvaluatorStore(
+    (state) => state.inputMappingRevision ?? 0
+  );
+  const recordNoun = getEvaluatorRecordNoun(recordKind);
   return (
     <EvaluatorInputMappingDock
       title={
         evaluatorKind === "prompt" ? "Map Prompt Variables" : "Input Mapping"
       }
-      testId="dataset-evaluator-mapping-dock"
+      unboundCount={unboundVariables.length}
     >
-      <Text size="S" color="text-500">
-        {DATASET_MAPPING_DESCRIPTIONS[evaluatorKind]}
-      </Text>
-      <EvaluatorInputMapping />
+      {variables.length > 0 ? (
+        <Text size="S" color="text-500">
+          {`Map evaluator variables to paths on the ${recordNoun}. Unmapped ${slotNameList.format(getEvaluatorSlotNames(recordKind))} read the ${recordNoun} fields of the same name.`}
+        </Text>
+      ) : null}
+      {/* Remount when the record kind changes or PXI replaces the mapping,
+          so the rows don't write stale paths back. */}
+      <EvaluatorRecordInputMapping
+        key={`${recordKind}:${inputMappingRevision}`}
+        recordKind={recordKind}
+        requiredVariables={requiredVariables}
+        canDescribeInputs={canDescribeInputs}
+        emptyState={
+          <CompactEmptyState
+            icon={<Icon svg={<Icons.Plus />} />}
+            description={`${EMPTY_STATE_SUBJECTS[evaluatorKind]} appear here, each mapped to the ${recordNoun} data it reads.`}
+          />
+        }
+      />
     </EvaluatorInputMappingDock>
   );
 };

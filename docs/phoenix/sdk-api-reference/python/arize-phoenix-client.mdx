@@ -17,10 +17,10 @@ Phoenix Client provides a interface for interacting with the Phoenix platform vi
 - **Prompts** - Create, version, and invoke prompt templates
 - **Datasets** - Create and append to datasets from DataFrames, CSV files, or dictionaries
 - **Experiments** - Run evaluations and track experiment results
-- **Spans** - Query and analyze traces with powerful filtering
+- **Spans** - Query and analyze traces with filters
 - **Annotations** - Add human feedback and automated evaluations
 - **Sessions** - Retrieve and list multi-turn conversation sessions
-- **Evaluators** - Manage evaluator definitions and bind them to datasets and projects
+- **Evaluators** - Create evaluators and add them to projects and datasets
 
 ## Installation
 
@@ -34,7 +34,7 @@ pip install arize-phoenix-client
 
 ## Environment Variables
 
-Configure the Phoenix Client using environment variables for seamless use across different environments:
+Configure the Phoenix Client with environment variables, so the same code works in each environment:
 
 ```bash
 # For local Phoenix server (default)
@@ -42,10 +42,10 @@ export PHOENIX_ENDPOINT="http://localhost:6006"
 
 # A hosted or self-hosted instance with authentication
 export PHOENIX_ENDPOINT="https://phoenix.example.com"
-export PHOENIX_API_KEY="your-api-key"
+export PHOENIX_API_KEY="<your-api-key>"
 
 # Customize headers
-export PHOENIX_CLIENT_HEADERS="Authorization=Bearer your-api-key,custom-header=value"
+export PHOENIX_CLIENT_HEADERS="Authorization=Bearer <your-api-key>,custom-header=value"
 ```
 
 `PHOENIX_ENDPOINT` is a base URL and is the canonical setting for the client. If your app also exports traces, set `PHOENIX_COLLECTOR_ENDPOINT` for the OTel SDK — usually to the same value. When only `PHOENIX_COLLECTOR_ENDPOINT` is set, the client infers its base URL from it. See [Environment Variables](/docs/phoenix/sdk-api-reference#environment-variables).
@@ -64,22 +64,22 @@ client = Client(base_url="http://localhost:6006")  # Local Phoenix server
 
 # Cloud instance with API key
 client = Client(
-    base_url="https://your-phoenix.example.com",
-    api_key="your-api-key"
+    base_url="https://phoenix.example.com",
+    api_key="<your-api-key>"
 )
 
 # Custom authentication headers
 client = Client(
-    base_url="https://your-phoenix-instance.com",
-    headers={"Authorization": "Bearer your-api-key"}
+    base_url="https://phoenix.example.com",
+    headers={"Authorization": "Bearer <your-api-key>"}
 )
 
 # Asynchronous client (same configuration options)
 async_client = AsyncClient()
 async_client = AsyncClient(base_url="http://localhost:6006")
 async_client = AsyncClient(
-    base_url="https://your-phoenix.example.com",
-    api_key="your-api-key"
+    base_url="https://phoenix.example.com",
+    api_key="<your-api-key>"
 )
 ```
 
@@ -96,28 +96,31 @@ from phoenix.client import Client
 from phoenix.client.types import PromptVersion
 
 content = """
-You're an expert educator in {{ topic }}. Summarize the following article
-in a few concise bullet points that are easy for beginners to understand.
+You are the documentation assistant for our developer platform.
+Answer only from the documentation excerpts below.
 
-{{ article }}
+Documentation excerpts:
+{{ context }}
+
+Question: {{ question }}
 """
 
 prompt = client.prompts.create(
-    name="article-bullet-summarizer",
+    name="docs-assistant",
     version=PromptVersion(
         [{"role": "user", "content": content}],
         model_name="gpt-4o-mini",
     ),
-    prompt_description="Summarize an article in a few bullet points"
+    prompt_description="Answer questions about the platform from retrieved docs"
 )
 
 # Retrieve and use prompts
-prompt = client.prompts.get(prompt_identifier="article-bullet-summarizer")
+prompt = client.prompts.get(prompt_identifier="docs-assistant")
 
 # Format the prompt with variables
 prompt_vars = {
-    "topic": "Sports",
-    "article": "Moises Henriques, the Australian all-rounder, has signed to play for Surrey in this summer's NatWest T20 Blast. He will join after the IPL and is expected to strengthen the squad throughout the campaign."
+    "question": "What's the API rate limit on the Team plan?",
+    "context": "[Rate limits › Limits by plan]\nFree: 60 requests per minute. Team: 600 requests per minute. Limits apply per workspace, not per key."
 }
 formatted_prompt = prompt.format(variables=prompt_vars)
 
@@ -132,12 +135,12 @@ Pass `custom_provider_id` to send a version to a custom model provider configure
 
 ```python
 prompt = client.prompts.create(
-    name="article-bullet-summarizer",
+    name="docs-assistant",
     version=PromptVersion(
         [{"role": "user", "content": content}],
         model_name="gpt-4o-mini",
         model_provider="OPENAI",
-        custom_provider_id="R2VuZXJhdGl2ZU1vZGVsQ3VzdG9tUHJvdmlkZXI6MQ==",
+        custom_provider_id="<custom-provider-id>",
     ),
 )
 print(prompt.custom_provider_id)
@@ -160,7 +163,7 @@ for dataset in datasets:
     print(f"Dataset: {dataset['name']} ({dataset['example_count']} examples)")
 
 # Get a specific dataset with all examples
-dataset = client.datasets.get_dataset(dataset="qa-evaluation")
+dataset = client.datasets.get_dataset(dataset="docs-assistant-qa")
 print(f"Dataset {dataset.name} has {len(dataset)} examples")
 
 # Convert dataset to pandas DataFrame for analysis
@@ -169,39 +172,43 @@ print(df.columns)  # Index(['input', 'output', 'metadata'], dtype='object')
 
 # Create a new dataset from dictionaries
 dataset = client.datasets.create_dataset(
-    name="customer-support-qa",
-    dataset_description="Q&A dataset for customer support evaluation",
+    name="support-agent-regression",
+    dataset_description="Customer questions with the reply the support agent should give",
     inputs=[
-        {"question": "How do I reset my password?"},
-        {"question": "What's your return policy?"},
-        {"question": "How do I track my order?"}
+        {"question": "My order 48213 was due Tuesday and still says processing. Where is it?"},
+        {"question": "The blender arrived with a cracked jug. Can I get a refund?"},
+        {"question": "Why was I charged twice for my November subscription?"}
     ],
     outputs=[
-        {"answer": "You can reset your password by clicking the 'Forgot Password' link on the login page."},
-        {"answer": "We offer 30-day returns for unused items in original packaging."},
-        {"answer": "You can track your order using the tracking number sent to your email."}
+        {"answer": "Order 48213 left our warehouse on Wednesday and is due Friday. It's more than 3 days late, so I've refunded your $6.95 shipping fee."},
+        {"answer": "Sorry about that. Damaged items get a full refund within 30 days. Send a photo of the jug and I'll email you a prepaid return label."},
+        {"answer": "You were charged $14.99 twice on 1 November. I've refunded the duplicate; it reaches your card within 5 business days."}
     ],
     metadata=[
-        {"category": "account", "difficulty": "easy"},
-        {"category": "policy", "difficulty": "medium"},
-        {"category": "orders", "difficulty": "easy"}
+        {"category": "orders", "difficulty": "easy"},
+        {"category": "refunds", "difficulty": "medium"},
+        {"category": "billing", "difficulty": "hard"}
     ]
 )
 
 # Create dataset from pandas DataFrame
 df = pd.DataFrame({
-    "prompt": ["Hello", "Hi there", "Good morning"],
-    "response": ["Hi! How can I help?", "Hello! What can I do for you?", "Good morning! How may I assist?"],
-    "sentiment": ["neutral", "positive", "positive"],
-    "length": [20, 25, 30]
+    "message": [
+        "I want to cancel my order before it ships.",
+        "This is the third time I'm asking about my refund.",
+        "Do you ship to Canada?",
+    ],
+    "expected_action": ["cancel_order", "escalate", "answer"],
+    "channel": ["chat", "email", "chat"],
+    "turns": [1, 4, 1]
 })
 
 dataset = client.datasets.create_dataset(
-    name="greeting-responses",
+    name="support-agent-escalations",
     dataframe=df,
-    input_keys=["prompt"],           # Columns to use as input
-    output_keys=["response"],        # Columns to use as expected output
-    metadata_keys=["sentiment", "length"]  # Additional metadata columns
+    input_keys=["message"],          # Columns to use as input
+    output_keys=["expected_action"], # Columns to use as expected output
+    metadata_keys=["channel", "turns"]  # Additional metadata columns
 )
 ```
 
@@ -216,7 +223,7 @@ from phoenix.client.types.spans import SpanQuery
 
 # Get spans as pandas DataFrame for analysis
 spans_df = client.spans.get_spans_dataframe(
-    project_identifier="my-llm-app",
+    project_identifier="coding-agent",
     limit=1000,
     query=SpanQuery().where("parent_id is None"),  # Only top-level spans
     start_time=datetime.now() - timedelta(hours=24)
@@ -225,8 +232,8 @@ spans_df = client.spans.get_spans_dataframe(
 # Get span annotations as DataFrame
 annotations_df = client.spans.get_span_annotations_dataframe(
     spans_dataframe=spans_df,  # Use spans from previous query
-    project_identifier="my-llm-app",
-    include_annotation_names=["relevance", "accuracy"],  # Only specific annotations
+    project_identifier="coding-agent",
+    include_annotation_names=["tests-pass", "wasted-tool-calls"],  # Only specific annotations
     exclude_annotation_names=["note"]  # Exclude UI notes
 )
 ```
@@ -238,27 +245,27 @@ Add annotations to spans for evaluation, user feedback, and custom annotation wo
 ```python 
 # Add a single annotation with human feedback
 client.spans.add_span_annotation(
-    span_id="span-123",
-    annotation_name="helpfulness",
+    span_id="<span-id>",
+    annotation_name="tests-pass",
     annotator_kind="HUMAN",
-    label="helpful",
-    score=0.9,
-    explanation="Response directly answered the user's question"
+    label="pass",
+    score=1,
+    explanation="Fixed the rounding mode; all 14 pricing tests pass"
 )
 
 # Bulk annotation logging for multiple spans
 annotations = [
     {
-        "name": "sentiment",
-        "span_id": "span-123",
+        "name": "wasted-tool-calls",
+        "span_id": "<span-id>",
         "annotator_kind": "LLM",
-        "result": {"label": "positive", "score": 0.8}
+        "result": {"label": "yes", "score": 2}
     },
     {
-        "name": "accuracy",
-        "span_id": "span-456",
-        "annotator_kind": "HUMAN",
-        "result": {"label": "accurate", "score": 0.95}
+        "name": "tests-pass",
+        "span_id": "<other-span-id>",
+        "annotator_kind": "CODE",
+        "result": {"label": "fail", "score": 0}
     },
 ]
 client.spans.log_span_annotations(span_annotations=annotations)
@@ -279,57 +286,115 @@ support_projects = client.projects.list(name_contains="support")
 
 # Create a new project
 new_project = client.projects.create(
-    name="Customer Support Bot",
-    description="Traces and evaluations for our customer support chatbot"
+    name="support-agent",
+    description="Traces from the customer support agent: orders, billing, and refunds"
 )
 print(f"Created project with ID: {new_project['id']}")
 ```
 
 ## Evaluators
 
-Manage shared evaluator definitions and the bindings that run them. A definition is shared by every dataset and project binding that references it, so an update applies everywhere it is used. `client.evaluators` manages definitions, `client.evaluators.dataset_evaluators` binds them to datasets, and `client.evaluators.project_evaluators` runs them on a project's incoming traces.
+`client.evaluators` creates evaluators. An evaluator holds the prompt or the code. `client.evaluators.project_evaluators` runs an evaluator on new spans, traces, or sessions of a project, as a [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview). `client.evaluators.dataset_evaluators` runs it on experiments that you run from the playground, as a [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators). A change to an evaluator applies to every project evaluator and dataset evaluator that uses it.
 
 <Note>
-The evaluator helpers require Phoenix server 23.0.0 or later. Each method checks the server version first and raises against an older server.
+These methods need Phoenix server 23.0.0 or later. Each method checks the server version first and raises against an older server.
 </Note>
 
-| Kind | How it is created | Dataset bindings | Project bindings | Edit and delete |
-|------|-------------------|------------------|------------------|-----------------|
-| `llm` | `create_llm`, pinned to an existing prompt version | By ID | By ID | `update_llm`, `delete` |
-| `code` | `create_code`, with its first version | By ID | By ID | `update_code`, `create_code_version`, `delete` |
-| `builtin` | Ships with Phoenix | By ID | Not accepted | Never edited or deleted |
+| Type | Create with | Dataset evaluator | Project evaluator | Edit and delete |
+|------|-------------|-------------------|-------------------|-----------------|
+| `llm` | `create_llm`, with an existing prompt version | Yes | Yes | `update_llm`, `delete` |
+| `code` | `create_code`, with its first version | Yes | Yes | `update_code`, `create_code_version`, `delete` |
+| `decision` | The Phoenix UI | Yes | Yes | The Phoenix UI |
+| `builtin` | Included in Phoenix | Yes | No | Not possible |
 
-Create a definition first, then bind it by its `id`. One definition can back any number of bindings, and deleting a binding never deletes the definition.
+Create the evaluator first, then add it to a project or a dataset by its `id`. For an LLM evaluator, create the prompt before the evaluator. Delete in the reverse order: the project evaluator or dataset evaluator, then the evaluator, then the prompt.
+
+### Add an LLM project evaluator
+
+An LLM evaluator runs a version of a prompt. The prompt must have a tool for each output: a function with the name of the output and a `label` parameter that lists the labels. The model answers by calling the tool. An `explanation` parameter is optional. Set `tool_choice` so that the model must call the tool.
 
 ```python
 from phoenix.client import Client
+from phoenix.client.types import PromptVersion
 
 client = Client()
 
-# Create an LLM evaluator that runs an existing prompt version. This adds the
-# "evaluator" label to the prompt and creates a tag that pins the version;
-# the prompt is otherwise unchanged.
+judge_prompt = client.prompts.create(
+    name="cites-policy-judge",
+    version=PromptVersion.from_openai(
+        {
+            "model": "gpt-4o-mini",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "Does this support reply cite the policy it relies on?\n\n{{output}}",
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "cites-policy",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string", "enum": ["yes", "no"]},
+                                "explanation": {"type": "string"},
+                            },
+                            "required": ["label"],
+                        },
+                    },
+                }
+            ],
+            "tool_choice": "required",
+        }
+    ),
+)
+
+# Adds the "evaluator" label to the prompt and a tag that pins the version
 judge = client.evaluators.create_llm(
-    name="toxicity",
-    prompt_version_id="UHJvbXB0VmVyc2lvbjo3",
+    name="cites-policy",
+    prompt_version_id=judge_prompt.id,
     output_configs=[
         {
             "type": "CATEGORICAL",
-            "name": "toxicity",
-            "optimization_direction": "MINIMIZE",
-            "values": [{"label": "toxic", "score": 1}, {"label": "clean", "score": 0}],
+            "name": "cites-policy",
+            "optimization_direction": "MAXIMIZE",
+            "values": [{"label": "yes", "score": 1}, {"label": "no", "score": 0}],
         }
     ],
 )
 
-# Create a code evaluator in a usable sandbox; at least one output config is required
+# Evaluate a quarter of the agent's replies as they arrive
+project_evaluator = client.evaluators.project_evaluators.create(
+    project="support-agent",
+    name="cites-policy",
+    evaluation_target="SPAN",
+    sampling_rate=0.25,
+    evaluator_id=judge["id"],
+    filter_condition="span_kind == 'AGENT'",
+)
+
+# Turn it off, then delete in the reverse order
+client.evaluators.project_evaluators.update(
+    project_evaluator_id=project_evaluator["id"], enabled=False
+)
+client.evaluators.project_evaluators.delete(project_evaluator_id=project_evaluator["id"])
+client.evaluators.delete(evaluator_id=judge["id"])
+client.prompts.delete(prompt_identifier="cites-policy-judge")
+```
+
+### Add a code evaluator to a dataset and a project
+
+```python
+# Create a code evaluator in a usable sandbox
 sandbox = next(
     config
     for config in client.evaluators.list_sandbox_configs(language="PYTHON")
     if config["is_usable"]
 )
-definition = client.evaluators.create_code(
-    name="exact-match",
+code_evaluator = client.evaluators.create_code(
+    name="response-length",
     source_code=open("evaluator.py").read(),
     language="PYTHON",
     sandbox_config_id=sandbox["id"],
@@ -337,77 +402,102 @@ definition = client.evaluators.create_code(
     output_configs=[{"type": "CONTINUOUS", "name": "score", "optimization_direction": "MAXIMIZE"}],
 )
 
-# Deploy new code; the server refuses with 409 if another version landed first
-[current] = client.evaluators.list_code_versions(evaluator_id=definition["id"], limit=1)
+# Deploy new code; the server refuses with 409 if another version was added first
+[current] = client.evaluators.list_code_versions(evaluator_id=code_evaluator["id"], limit=1)
 version = client.evaluators.create_code_version(
-    evaluator_id=definition["id"],
+    evaluator_id=code_evaluator["id"],
     source_code=open("evaluator.py").read(),
     expected_current_version_id=current["id"],
 )
 print(version["id"], version["was_created"])
 
-# Attach it to a dataset. The input mapping lives on the binding.
-binding = client.evaluators.dataset_evaluators.create(
-    dataset="golden-questions",
-    name="exact-match",
-    evaluator_id=definition["id"],
+# Add it to a dataset
+dataset_evaluator = client.evaluators.dataset_evaluators.create(
+    dataset="support-agent-regression",
+    name="response-length",
+    evaluator_id=code_evaluator["id"],
     input_mapping={"literal_mapping": {}, "path_mapping": {"output": "output"}},
 )
 
-# Override the outputs on this binding only, then follow the evaluator's outputs again
+# Override the outputs for this dataset only, then use the outputs of the evaluator again
 client.evaluators.dataset_evaluators.update(
-    dataset_evaluator_id=binding["id"],
+    dataset_evaluator_id=dataset_evaluator["id"],
     output_configs=[{"type": "CONTINUOUS", "name": "score", "optimization_direction": "MAXIMIZE"}],
 )
-client.evaluators.dataset_evaluators.update(dataset_evaluator_id=binding["id"], output_configs=None)
-
-# Run it on each trace in a project once the trace has been quiet for 10 minutes
-client.evaluators.project_evaluators.create(
-    project="support-bot",
-    name="exact-match",
-    evaluation_target="TRACE",
-    sampling_rate=1.0,
-    evaluator_id=definition["id"],
-    evaluation_delay_seconds=600,
+client.evaluators.dataset_evaluators.update(
+    dataset_evaluator_id=dataset_evaluator["id"], output_configs=None
 )
 
-# Delete the binding and its trace project; keep the definition and prompt
-client.evaluators.dataset_evaluators.delete(dataset_evaluator_id=binding["id"])
+# Evaluate each trace of a project 10 minutes after its last span
+client.evaluators.project_evaluators.create(
+    project="support-agent",
+    name="response-length",
+    evaluation_target="TRACE",
+    sampling_rate=1.0,
+    evaluator_id=code_evaluator["id"],
+    evaluation_delay_seconds=600,
+)
 ```
 
-Failed requests raise `PhoenixAPIError`, a subclass of `httpx.HTTPStatusError`. A name clash is refused with `code == "already_exists"` and `existing_id` naming the resource that holds the name:
+### Project evaluator settings
+
+| Parameter | Value | Default |
+|-----------|-------|---------|
+| `project` | A project name or ID. | Required |
+| `name` | Lowercase letters, digits, `-`, and `_`. It starts and ends with a letter or digit, and is unique in the project. It is also the name of the annotations. | Required |
+| `evaluator_id` | An LLM, code, or decision evaluator. | Required |
+| `evaluation_target` | `SPAN`, `TRACE`, or `SESSION`. You cannot change it later. | Required |
+| `sampling_rate` | 0 to 1. | Required |
+| `filter_condition` | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. `update` clears it with `""`, not `None`. | Empty, which selects all data |
+| `evaluation_delay_seconds` | `TRACE` and `SESSION` only. 10 or more. A `SPAN` target refuses it with 422. `update` restores the default with `None`. | 300 |
+| `input_mapping` | A path or a fixed value for each input of the evaluator. `update` removes it with `None`. | The mapping of the evaluator |
+| `enabled` | `update(enabled=False)` turns the project evaluator off and removes its queued evaluations. | `True` |
+| `tracing_enabled` | `False` saves only the annotations. Phoenix then does not measure the cost or the evaluation time. | `True` |
+
+- In the UI, a new span evaluator starts with the filter `parent_id is None`. Here the filter is empty unless you set it, so a span evaluator evaluates every span.
+- For the name of each setting in the UI, see [Settings](/docs/phoenix/evaluation/project-evaluators/reference#settings).
+- The client does not return the status or the queue of a project evaluator. See them on the **Evaluators** tab of the project. See [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor).
+- `delete` deletes a project evaluator and its traces. The evaluator, its prompt, and the annotations stay. `delete_many(project=..., project_evaluator_ids=...)` deletes up to 1,000 project evaluators of one project in one transaction.
+
+### Evaluators and dataset evaluators
+
+- Each output of an LLM evaluator must be categorical and have its own name. Nothing checks the outputs against the prompt. If the model does not call the tool of an output, that output fails.
+- To change the prompt of an LLM evaluator, create a version with `client.prompts`, then pass its ID to `update_llm(prompt_version_id=...)`.
+- `create_code_version` returns the current version with `was_created=False` when the code is the same.
+- `delete` deletes an LLM or code evaluator that no project evaluator or dataset evaluator uses, and raises 409 for one in use. The prompt of an LLM evaluator stays. Built-in evaluators cannot be deleted.
+- A dataset evaluator runs on the experiments that you run on the dataset from the playground. `evaluator_id` is an LLM, code, built-in, or decision evaluator, and `input_mapping` is required.
+- `description` and `output_configs` on a dataset evaluator override the values of the evaluator. Omit them on `create`, or pass `None` to `update`, to use the values of the evaluator. An `output_configs` override needs at least one output. For an LLM evaluator, it must be categorical.
+- Deleting a dataset evaluator also deletes its traces. The evaluator and its prompt stay. `delete_many(dataset=..., dataset_evaluator_ids=...)` deletes up to 1,000 dataset evaluators of one dataset in one transaction.
+
+### Errors
+
+A failed request raises `PhoenixAPIError`, a subclass of `httpx.HTTPStatusError`. `error.response.status_code` is the HTTP status. If the server explains the failure with [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, `error.problem` holds them, and `error.code`, `error.reason`, and `error.existing_id` read three of the fields. Otherwise `error.problem` is `None`, for example for a 401, or for a body from a proxy that is not JSON.
 
 ```python
 from phoenix.client.exceptions import PhoenixAPIError
 
 try:
-    client.evaluators.create_code(name="exact-match", ...)
+    client.evaluators.create_code(name="response-length", ...)
 except PhoenixAPIError as error:
     if error.code != "already_exists":
         raise
-    definition = client.evaluators.get(evaluator_id=error.existing_id)
+    code_evaluator = client.evaluators.get(evaluator_id=error.existing_id)
 ```
 
-### Errors
+| Field | Value |
+|-------|-------|
+| `code` | `validation_error`, `invalid_argument`, `not_found`, `already_exists`, `conflict`, `forbidden`, `insufficient_storage`, or `error`. `problem["type"]` is `urn:phoenix:problem:<code>`. New codes can be added: handle an unknown code by `error.response.status_code`. |
+| `reason` | A detail of some `conflict` errors. Handle an unknown reason by `code`. |
+| `existing_id` | With `already_exists`: the ID of the object that has the name. |
+| `current_version_id` | With `version_mismatch`: the ID of the current version, or `None` if the evaluator has none. |
+| `binding_counts` | With `still_bound`: `{"project": int, "dataset": int}`, the number of project evaluators and dataset evaluators that use the evaluator. |
+| `detail` | A message for people. Branch on `code` and `reason`, not on `detail`. |
 
-When the server explains a failure with [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, the full parsed body is on `error.problem`, and `error.code` and `error.reason` are shortcuts to two of its fields:
-
-- `code` is a stable category, published as `urn:phoenix:problem:<code>` on `problem["type"]`: `validation_error`, `invalid_argument`, `not_found`, `already_exists`, `conflict`, `forbidden`, `insufficient_storage`, or `error`. Treat a `code` you don't recognize by `error.response.status_code` — new codes are additive.
-- `reason` is a finer condition under `code`, present on some `conflict` responses. Treat a `reason` you don't recognize by `code` alone. The reasons today:
-  - `still_bound` (deleting a definition something still binds): detach the bindings first, then delete.
-  - `version_mismatch` (`expected_current_version_id` didn't match): re-read the evaluator and reconcile before retrying — never blindly resubmit with the version the error reports as current, since another deploy can land before you do.
-  - `concurrent_change` (another write touched the same row mid-request): retry the same request unchanged.
-- The recovery fields, present only for the `reason` (or, for `existing_id`, `code`) named:
-  - `existing_id` (`already_exists`): the GlobalID of the resource holding the name.
-  - `current_version_id` (`version_mismatch`): the GlobalID of the version actually current, or `None` when the evaluator has none yet.
-  - `binding_counts` (`still_bound`): `{"project": int, "dataset": int}`, how many of each kind still refuse the delete.
-- `detail` is a human-readable explanation, not meant to be parsed; branch on `code` and `reason`, never on the text of `detail`.
-
-Not every failure is problem details shaped this way. A 401 is a plain-text authentication challenge. An unhandled 500, or a proxy sitting in front of Phoenix, can return a body that isn't JSON at all. In every case `error.response.status_code` is still the real HTTP status, and `error.problem` is `None` when the body didn't parse as one.
-
-- **Definitions**: `create_code_version` returns the current version with `was_created=False` when the source is unchanged. Prompt content for an LLM evaluator is edited through `client.prompts`; `update_llm` only records which prompt version runs. `delete` removes an LLM or code evaluator that nothing binds and refuses one that is still bound with 409; an LLM evaluator's prompt is kept. Built-in evaluators are never deleted.
-- **Dataset bindings**: attach an existing LLM, code, or built-in evaluator with `evaluator_id`. `description` and `output_configs` are overrides: omit them on `create`, or pass `None` to `update`, and the binding uses the evaluator's values and follows later changes to them. An `output_configs` override needs at least one config (`[]` is rejected). On an LLM evaluator, output overrides must be categorical. Nothing checks them, or a description override, against the prompt. Deleting a binding also deletes its trace project and recorded traces while keeping its definition and prompt. `delete_many(dataset=..., dataset_evaluator_ids=...)` deletes up to 1000 of a dataset's bindings atomically.
-- **Project bindings**: attach an existing LLM or code evaluator with `evaluator_id`. `evaluation_target` is `SPAN`, `TRACE`, or `SESSION` and cannot change later. `filter_condition` is written in the target's filter language (span, trace, or session); `update` clears it with `""`, not `None`. `evaluation_delay_seconds` applies to `TRACE` and `SESSION` only: at least 10 seconds, 300 by default. `SPAN` targets reject a delay and evaluate spans as they arrive. `tracing_enabled=False` stops writing a trace of each evaluation: annotations are still written, but the binding's cost and evaluation time are not measured. `delete_many(project=..., project_evaluator_ids=...)` deletes up to 1000 of a project's bindings atomically.
+| Reason | Cause | Action |
+|--------|-------|--------|
+| `still_bound` | You delete an evaluator that a project evaluator or a dataset evaluator uses. | Delete them first. |
+| `version_mismatch` | `expected_current_version_id` is not the current version. | Get the evaluator again and compare before you retry. Do not retry with the version in the error, because another deploy can come first. |
+| `concurrent_change` | Another request changed the same object at the same time. | Send the same request again. |
 
 ## Sessions
 
@@ -415,19 +505,19 @@ Retrieve session data for multi-turn conversations. Sessions group related trace
 
 ```python
 # Get a specific session by ID
-session = client.sessions.get(session_id="my-session-id")
+session = client.sessions.get(session_id="<session-id>")
 print(f"Session: {session['session_id']}, Traces: {len(session['traces'])}")
 
 # List sessions for a project
-sessions = client.sessions.list(project_name="my-chatbot")
+sessions = client.sessions.list(project_name="coding-agent")
 for s in sessions:
     print(f"{s['session_id']}: {len(s['traces'])} traces")
 
 # List with a limit
-recent = client.sessions.list(project_name="my-chatbot", limit=10)
+recent = client.sessions.list(project_name="coding-agent", limit=10)
 
 # Get sessions as a pandas DataFrame
-df = client.sessions.get_sessions_dataframe(project_name="my-chatbot")
+df = client.sessions.get_sessions_dataframe(project_name="coding-agent")
 print(df[["session_id", "start_time", "end_time", "num_traces"]])
 ```
 
@@ -438,9 +528,9 @@ from phoenix.client import AsyncClient
 
 async_client = AsyncClient()
 
-session = await async_client.sessions.get(session_id="my-session-id")
-sessions = await async_client.sessions.list(project_name="my-chatbot", limit=10)
-df = await async_client.sessions.get_sessions_dataframe(project_name="my-chatbot")
+session = await async_client.sessions.get(session_id="<session-id>")
+sessions = await async_client.sessions.list(project_name="coding-agent", limit=10)
+df = await async_client.sessions.get_sessions_dataframe(project_name="coding-agent")
 ```
 
 ## Secrets

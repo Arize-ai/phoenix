@@ -3,11 +3,15 @@ title: "Run experiments via the SDK"
 description: "Run a task and evaluators against a dataset in code with the Phoenix client, in Python or TypeScript."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 Run an experiment in code: load a dataset, define a task and evaluators, and run the task on every example. Phoenix records the outputs and scores as an experiment on the dataset.
+
+To run evaluations as tests in CI, use [pytest](/docs/phoenix/evaluation/integrations/pytest) or [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To test an agent's work in sandboxed tasks with k trials per task, use [Harbor](/docs/phoenix/evaluation/integrations/harbor-ci). To compare the approaches, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview).
 
 ## Setup
 
-Make sure you have the Phoenix client and the instrumentors needed for the experiment setup. For this example we will use the OpenAI instrumentor to trace the LLM calls.
+Make sure you have the Phoenix client and the instrumentors needed for the experiment setup. The example uses the OpenAI instrumentor to trace the LLM calls.
 
 <Tabs>
 <Tab title="Python" icon="python">
@@ -98,7 +102,7 @@ def task(x):
     return ...
 ```
 
-For our example here, we'll ask an LLM to build SQL queries based on our question, which we'll run on a database and obtain a set of results:
+The example task asks an LLM to build a SQL query from the question, then runs the query on a database to get a set of results:
 
 **Set Up Database**
 
@@ -343,7 +347,9 @@ await resumeExperiment({
 
 When a resume replaces an errored run, the run keeps its ID, but any LLM or code evaluations attached to it are discarded, since they were scored against the failed output, and your evaluators score the run again on the new output. Human annotations on the run are kept. This behavior requires a Phoenix server of 20.21.3 or later.
 
-If every task finished but some evaluations are missing or failed, use `resume_evaluation` instead. It matches each evaluator to existing evaluations by name and runs it only on the runs that do not yet have a successful one, which makes it the cheapest way to add a new evaluator to a finished experiment or to retry after an evaluator outage. By contrast, `evaluate_experiment` scores every run again and overwrites any evaluation of the same name.
+If every task finished but some evaluations are missing or failed, use `resume_evaluation` instead. It matches each evaluator to existing evaluations by name and runs it only on the runs that do not yet have a successful one, which makes it the cheapest way to add a new evaluator to a finished experiment or to retry after an evaluator outage. `resume_evaluation` skips runs that have a task error. To run a failed task again, use `resume_experiment`. By contrast, `evaluate_experiment` scores every run again, including runs that have a task error, and overwrites any evaluation of the same name. It does not run the task, so a missing run stays missing.
+
+<Diagram name="experiment-resume" title="Which runs and evaluations resume_experiment, resume_evaluation, and evaluate_experiment touch" wide="680x262" narrow="340x534" version="b043b409e8a7ef81" />
 
 <Tabs>
 <Tab title="Python" icon="python">
@@ -373,3 +379,8 @@ Evaluators that return a list of results are not supported by `resume_experiment
 ## Review results
 
 Experiments you run with the SDK appear on the dataset page in Phoenix. To filter, compare, and review them there, see [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui#filter-experiments). For a full code walkthrough that compares two prompts, see [Evaluate a prompt change in code](/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change).
+
+## Next steps
+
+- [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
+- [Use evaluators in experiments](/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators): write the evaluators that evaluate each run.

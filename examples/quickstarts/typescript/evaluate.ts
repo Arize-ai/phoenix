@@ -13,20 +13,29 @@ const model = openai("gpt-5-mini");
 
 const dataset = await createDataset({
   client,
-  name: "travel-support",
-  description: "Questions about a fictional airline's Basic fare.",
+  name: "support-agent-policy-questions",
+  description: "Customer questions with the answers the store's policy requires.",
   examples: [
     {
-      input: { question: "How long do I have to cancel a Basic fare for a full refund?" },
-      output: { expected_answer: "Basic fares can be cancelled for a full refund within 48 hours of booking." },
+      input: { question: "How do I return a jacket that doesn't fit?" },
+      output: {
+        expected_answer:
+          "Start a return within 30 days of delivery; the jacket must be unworn with the tags attached. The return label costs $5.95, deducted from the refund.",
+      },
     },
     {
-      input: { question: "Can I change the date on a Basic fare, and what does it cost?" },
-      output: { expected_answer: "Basic fares can be changed once for a 40 dollar fee, plus any difference in price." },
+      input: { question: "I was charged twice for order #51877. Can you refund the second charge?" },
+      output: {
+        expected_answer:
+          "The second charge is a temporary card authorization, not a charge. It drops off within 3 business days, so no refund is needed.",
+      },
     },
     {
-      input: { question: "How many checked bags come with a Basic fare, and what does a second bag cost?" },
-      output: { expected_answer: "Basic fares include one checked bag. A second bag is 45 dollars." },
+      input: { question: "Do you ship to Canada, and will I pay customs fees?" },
+      output: {
+        expected_answer:
+          "Yes. Shipping to Canada is a flat $12, and duties and taxes are collected at checkout, so nothing is due on delivery.",
+      },
     },
   ],
 });
@@ -36,7 +45,7 @@ const judge = createClassificationEvaluator({
   model,
   choices: { true: 1, false: 0 },
   promptTemplate: `Compare the provided answer to the reference answer.
-Label true if it states the same policy: same time windows, fees, and quantities, in any wording.
+Label true if it states the same policy: same time limits, fees, and conditions, in any wording.
 Label false if it contradicts the reference, hedges, or leaves out a fee, limit, or condition.
 
 Reference answer: {{reference}}
@@ -53,7 +62,13 @@ const correctness = asExperimentEvaluator({
     }),
 });
 
-async function run(prompt: string, experimentName: string) {
+async function run({
+  systemPrompt,
+  experimentName,
+}: {
+  systemPrompt: string;
+  experimentName: string;
+}) {
   await runExperiment({
     client,
     dataset,
@@ -61,26 +76,20 @@ async function run(prompt: string, experimentName: string) {
     evaluators: [correctness],
     task: async (example) => {
       const { question } = example.input as { question: string };
-      const { text } = await generateText({
-        model,
-        prompt: prompt.replace("{question}", question),
-      });
+      const { text } = await generateText({ model, system: systemPrompt, prompt: question });
       return text;
     },
   });
 }
 
-const BASELINE =
-  "You are a travel support agent. Answer the customer's question.\n\nQuestion: {question}";
-const POLICY = `You are a travel support agent. Answer the customer's question using this policy.
+const BASELINE = "You are a customer support agent for an online store. Answer the customer's question.";
+const WITH_POLICY = `${BASELINE}
 
-Basic fare policy:
-- Full refund if cancelled within 48 hours of booking.
-- Can be changed once for a 40 dollar fee, plus any price difference.
-- Includes one checked bag. A second bag is 45 dollars.
+Store policy:
+- Returns: within 30 days of delivery, unworn with tags attached. The return label costs $5.95, deducted from the refund.
+- A second charge for the same order is a temporary card authorization. It drops off within 3 business days; no refund is needed.
+- Shipping to Canada: a flat $12. Duties and taxes are collected at checkout, so nothing is due on delivery.`;
 
-Question: {question}`;
-
-await run(BASELINE, "baseline");
-await run(POLICY, "with-policy");
+await run({ systemPrompt: BASELINE, experimentName: "baseline" });
+await run({ systemPrompt: WITH_POLICY, experimentName: "with-policy" });
 // docs:end main

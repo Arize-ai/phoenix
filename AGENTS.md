@@ -61,6 +61,7 @@ Load these skills before writing code in affected areas, and read the references
 - Named exports SHOULD be preferred over default exports
 - Types SHOULD be as precise as the data — `Literal` types and discriminated unions over bare strings, exhaustive matching (`assertUnreachable`, `assert_never`), and no widening to nullable
 - Comments SHOULD explain why, not what — comments that narrate the code, address the reviewer, or describe how the change was made MUST NOT be added
+- User-facing text (docs, UI copy, issues, PR bodies, release notes) MUST use the product terms in `.agents/skills/phoenix-docs/references/terminology.md` — e.g. "project evaluator", not "online eval"
 
 ### Patterns to Flag
 
@@ -93,6 +94,10 @@ Load these skills before writing code in affected areas, and read the references
 - Authentication and authorization checks MUST NOT be implemented only on the frontend. Server-side enforcement is REQUIRED for every privileged operation.
 
 ## Before You Open a Pull Request
+
+Use release-triggering commit types such as `feat` and `fix` only for shipped, user-facing changes; use `chore` for internal work such as Factory automation.
+
+The Phoenix GraphQL API has no backward compatibility guarantee. Changes to GraphQL alone generally do not warrant a breaking-change marker (`!`) in the PR title. Update affected in-repo callers in the same PR.
 
 Review runs these steps on every PR. Run them first so review finds only what they can't:
 

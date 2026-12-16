@@ -1,8 +1,7 @@
 """Field extensions that enforce safe GraphQL pagination defaults.
 
-Phoenix uses these extensions on large connection fields where unbounded or
-backward pagination would create expensive database queries and oversized
-responses.
+Every connection field uses ``RequireForwardPaginationExtension`` so that no
+request can ask for an unbounded page or paginate backward.
 """
 
 from typing import Any, Optional
@@ -16,6 +15,7 @@ from strawberry.types.field import StrawberryField
 from phoenix.server.api.exceptions import BadRequest
 
 DEFAULT_MAX_PAGE_SIZE = 1000
+_BACKWARD_PAGINATION_ARGUMENT_NAMES = frozenset({"last", "before"})
 
 
 class RequireForwardPaginationExtension(FieldExtension):
@@ -26,10 +26,10 @@ class RequireForwardPaginationExtension(FieldExtension):
     - At schema build time, it rewrites the field's ``first`` argument so the
       GraphQL schema exposes it as a required ``Int!`` argument.
     - At resolve time, it validates the incoming arguments, rejecting missing
-      or invalid ``first`` values, backward pagination via ``last``/``before``,
-      and page sizes above ``max_page_size``.
+      or invalid ``first`` values and page sizes above ``max_page_size``.
 
-    The wrapped field must already declare a ``first`` argument. Pass
+    The wrapped field must declare a ``first`` argument and must not declare
+    the backward pagination arguments ``last`` or ``before``. Pass
     ``max_page_size=None`` to require forward pagination without a hard cap.
     """
 
@@ -40,6 +40,11 @@ class RequireForwardPaginationExtension(FieldExtension):
         has_first = False
         arguments: list[StrawberryArgument] = []
         for argument in field.arguments:
+            if argument.python_name in _BACKWARD_PAGINATION_ARGUMENT_NAMES:
+                raise TypeError(
+                    "RequireForwardPaginationExtension does not allow a "
+                    f"`{argument.python_name}` argument"
+                )
             if argument.python_name == "first":
                 has_first = True
                 arguments.append(
@@ -93,9 +98,3 @@ class RequireForwardPaginationExtension(FieldExtension):
             raise BadRequest("`first` must be a positive integer")
         if self.max_page_size is not None and first > self.max_page_size:
             raise BadRequest(f"`first` must be less than or equal to {self.max_page_size}")
-        last = kwargs.get("last", UNSET)
-        before = kwargs.get("before", UNSET)
-        if last is not UNSET and last is not None:
-            raise BadRequest("Backward pagination with `last` is not supported")
-        if before is not UNSET and before is not None:
-            raise BadRequest("Backward pagination with `before` is not supported")

@@ -146,7 +146,6 @@ from phoenix.trace.dsl.filter import (
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PAGE_SIZE = 30
 _NEWEST_SPANS_LOOKS = (500, 5000)
 # The most traces of a project read in start time order for one page of its spans.
 _NEWEST_TRACES_WALK = 5000
@@ -695,21 +694,17 @@ class Project(Node):
             time_bin_config=time_bin_config or None,
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = DEFAULT_PAGE_SIZE,
-        last: Optional[int] = None,
+        first: int,
         after: Optional[str] = None,
-        before: Optional[str] = None,
         filter: Optional[ProjectEvaluatorFilter] = UNSET,
     ) -> Connection[ProjectEvaluator]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = (
             select(models.ProjectEvaluator)
@@ -990,9 +985,7 @@ class Project(Node):
         info: Info[Context, None],
         first: int,
         time_range: Optional[TimeRange] = UNSET,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[SpanSort] = UNSET,
         filter_condition: Optional[str] = UNSET,
         trace_filter_condition: Optional[str] = UNSET,
@@ -1973,14 +1966,12 @@ class Project(Node):
                 chunk_size *= 2
         return trace_filter_vocabulary_terms(annotation_names, root_span_attribute_paths)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def annotation_configs(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = None,
+        first: int,
         after: Optional[str] = None,
-        before: Optional[str] = None,
         names: Annotated[
             Optional[list[str]],
             strawberry.argument(
@@ -1992,8 +1983,6 @@ class Project(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         if names:
             stmt = (

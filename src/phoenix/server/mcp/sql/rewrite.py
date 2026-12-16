@@ -27,6 +27,7 @@ from phoenix.server.mcp.sql.normalize import (
 )
 from phoenix.server.mcp.sql.parse import (
     _JSON_EACH_COLUMNS,
+    _SQLITE_CAST_FUNCTIONS,
     _TIMESTAMP_COMPARISONS,
     _allowlisted_table_name,
     _cast_type_name,
@@ -35,6 +36,7 @@ from phoenix.server.mcp.sql.parse import (
     _is_all_quantifier,
     _is_quantifier,
     _join_using_identifiers,
+    _limit_count_expression,
     _quantifier_list_container,
     _relation_identifier_keys,
     _scope_columns,
@@ -1586,9 +1588,6 @@ def _rewrite_sqlite_timestamp_subtraction(
 
 
 _SQLITE_TIMESTAMP_UNIT_FUNCTIONS = frozenset({"unixepoch", "julianday", "datetime", "time", "date"})
-_SQLITE_JSON_CASTS = frozenset({"JSON", "JSONB"})
-_SQLITE_DATETIME_CASTS = frozenset({"DATETIME", "TIMESTAMP", "TIMESTAMPTZ"})
-_SQLITE_TIME_CASTS = frozenset({"TIME"})
 _SQLITE_TEXT_CASTS = frozenset({"UUID"})
 _SQLITE_NUMERIC_CASTS = frozenset({"NUMERIC", "DECIMAL"})
 
@@ -1742,8 +1741,9 @@ def _rewrite_sqlite_casts(root: exp.Expression, ctx: RewriteContext) -> exp.Expr
     """Stop SQLite CASTs that the affinity rules silently turn into numbers.
 
     ``CAST(x AS JSON)`` has NUMERIC affinity, so a JSON object becomes ``0``.
-    ``CAST(x AS DATETIME)`` parses a leading year as an integer. ``json()`` and
-    ``datetime()`` are the constructors that keep the value. ``CAST(x AS TIME)``
+    ``CAST(x AS DATETIME)`` and ``CAST(x AS DATE)`` parse a leading year as an
+    integer. ``json()``, ``datetime()`` and ``date()`` are the constructors that
+    keep the value. ``CAST(x AS TIME)``
     as TEXT would return the full datetime string; ``time()`` is the time-of-day
     constructor. ``NUMERIC`` is remapped to ``REAL`` by the generator; emit the
     affinity the caller named.
@@ -1753,16 +1753,8 @@ def _rewrite_sqlite_casts(root: exp.Expression, ctx: RewriteContext) -> exp.Expr
     changed = False
     for node in list(root.find_all(exp.Cast)):
         target = _cast_type_name(node.to)
-        if target in _SQLITE_JSON_CASTS:
-            node.replace(exp.Anonymous(this="json", expressions=[node.this.copy()]))
-            changed = True
-            continue
-        if target in _SQLITE_DATETIME_CASTS:
-            node.replace(exp.Anonymous(this="datetime", expressions=[node.this.copy()]))
-            changed = True
-            continue
-        if target in _SQLITE_TIME_CASTS:
-            node.replace(exp.Anonymous(this="time", expressions=[node.this.copy()]))
+        if function := _SQLITE_CAST_FUNCTIONS.get(target):
+            node.replace(exp.Anonymous(this=function, expressions=[node.this.copy()]))
             changed = True
             continue
         if target in _SQLITE_TEXT_CASTS:
@@ -1935,21 +1927,6 @@ def _parenthesize_setop_operands(root: exp.Expression, ctx: RewriteContext) -> e
     if changed:
         ctx.applied.append("setop_operand_parens")
     return root
-
-
-def _limit_count_expression(limit: exp.Expression) -> Optional[exp.Expression]:
-    """The numeric bound a LIMIT or FETCH clause states.
-
-    FETCH FIRST ROW ONLY has no count node; SQL's default is one row.
-    ``exp.Fetch`` is not a subclass of ``exp.Limit``.
-    """
-    if isinstance(limit, exp.Limit):
-        count = limit.expression
-        return count if isinstance(count, exp.Expression) else None
-    if isinstance(limit, exp.Fetch):
-        count = limit.args.get("count")
-        return count if isinstance(count, exp.Expression) else exp.Literal.number(1)
-    return None
 
 
 def _parse_limit_count(

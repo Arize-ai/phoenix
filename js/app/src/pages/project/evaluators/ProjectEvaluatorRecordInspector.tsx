@@ -1,15 +1,17 @@
 import type { ReactNode } from "react";
 
 import { Token } from "@phoenix/components";
+import { EvaluatorInputsView } from "@phoenix/components/evaluators/testBench/EvaluatorInputsView";
 import {
   EvaluatorRecordInspector,
   EvaluatorRecordInspectorSectionTitle,
 } from "@phoenix/components/evaluators/testBench/EvaluatorRecordInspector";
 import type { RecordedRunEntry } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { SpanKindToken } from "@phoenix/components/trace/SpanKindToken";
-import { EvaluatorInputsView } from "@phoenix/pages/project/evaluators/ProjectEvaluatorBindingPreview";
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
-import type { EvaluatorInputMapping } from "@phoenix/types";
+import type {
+  EvaluatorInputMapping,
+  ProjectEvaluatorRecordKind,
+} from "@phoenix/types";
 
 /**
  * Where each evaluator variable is read from, in the record's own words. The
@@ -64,7 +66,7 @@ export function ProjectEvaluatorRecordInspector({
   return (
     <EvaluatorRecordInspector
       entry={entry}
-      recordNoun={recordKind}
+      recordKind={recordKind}
       recordToken={
         // The pane's title already names the record kind; a span's own kind
         // token says more than repeating "span" beside it.

@@ -208,7 +208,11 @@ export function ExperimentCompareListPage({
                 minScore
                 maxScore
               }
-              experiments(filterIds: $experimentIds, includeEphemeral: true) {
+              experiments(
+                first: 1000
+                filterIds: $experimentIds
+                includeEphemeral: true
+              ) {
                 edges {
                   experiment: node {
                     id
@@ -304,7 +308,7 @@ export function ExperimentCompareListPage({
                         cost
                       }
                     }
-                    annotations {
+                    annotations(first: 50) {
                       edges {
                         annotation: node {
                           ...decisionAnnotation_annotation @relay(mask: false)
@@ -338,7 +342,7 @@ export function ExperimentCompareListPage({
                               cost
                             }
                           }
-                          annotations {
+                          annotations(first: 50) {
                             edges {
                               annotation: node {
                                 ...decisionAnnotation_annotation

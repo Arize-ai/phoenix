@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v4.0.0...arize-phoenix-client-v5.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989))
+
+### Features
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989)) ([20e9aec](https://github.com/Arize-ai/phoenix/commit/20e9aecb140b6fbd03c726e6112b03f2e7d409e1))
+* **server:** add prompt clone REST endpoint ([#18442](https://github.com/Arize-ai/phoenix/issues/18442)) ([ad9ea5e](https://github.com/Arize-ai/phoenix/commit/ad9ea5e81c11666b9153499d840e134fadc7364f))
+
+
+### Bug Fixes
+
+* **client:** reject nonpositive AsyncExecutor concurrency ([5619196](https://github.com/Arize-ai/phoenix/commit/56191967167d1cc8d2ca148d3a7967325a9e9b4b)), closes [#18655](https://github.com/Arize-ai/phoenix/issues/18655)
+* **client:** stop experiment status output from crashing on Windows ([#18412](https://github.com/Arize-ai/phoenix/issues/18412)) ([9bca080](https://github.com/Arize-ai/phoenix/commit/9bca08046f3fdef73f1ad6b556cbeedc86465ec6))
+
+
+### Documentation
+
+* remove roadmap links from READMEs ([#18685](https://github.com/Arize-ai/phoenix/issues/18685)) ([ab46816](https://github.com/Arize-ai/phoenix/commit/ab46816e11e878f5b5838b64cd9abdc4b0bef5bf))
+
 ## [4.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.8.0...arize-phoenix-client-v4.0.0) (2026-12-10)
 
 

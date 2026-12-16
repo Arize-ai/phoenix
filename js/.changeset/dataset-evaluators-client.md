@@ -1,5 +1,0 @@
----
-"@arizeai/phoenix-client": minor
----
-
-Add dataset evaluator bindings to the `evaluators` subpath: `createDatasetEvaluator`, `getDatasetEvaluators`, `getDatasetEvaluator`, `updateDatasetEvaluator`, `deleteDatasetEvaluator`, and `deleteDatasetEvaluators` (Phoenix server >= 23.0.0). Datasets are selected by `dataset`, `datasetId`, or `datasetName`. `createDatasetEvaluator` requires `evaluatorId` (an existing LLM, code, built-in, or decision evaluator) and `inputMapping`; an output config override holds at least one config, and a `null` on `updateDatasetEvaluator`'s patch restores inheritance from the shared definition. Decision bindings always inherit their output configs. LLM bindings accept only categorical overrides. Deleting a binding removes its dedicated evaluator trace project and the recorded evaluator traces stored there, while keeping the shared definition, prompt, and dataset. `deleteDatasetEvaluators` takes the dataset and sends the ids as repeated `dataset_evaluator_id` query parameters, atomically. `EvaluatorDefinition` and `EvaluatorType` now include the read-only built-in variant.

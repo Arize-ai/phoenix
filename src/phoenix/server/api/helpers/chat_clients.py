@@ -1207,6 +1207,8 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
     provider_key=GenerativeProviderKey.DEEPSEEK,
     model_names=[
         PROVIDER_DEFAULT,
+        "deepseek-flash",
+        "deepseek-v4-pro",
     ],
 )
 class DeepSeekClient(OpenAICompatibleClient):
@@ -1218,6 +1220,12 @@ class DeepSeekClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.XAI,
     model_names=[
         PROVIDER_DEFAULT,
+        "grok-4.7",
+        "grok-4.6",
+        "grok-4.5",
+        "grok-4.3",
+        "grok-4.20",
+        "grok-4.20-non-reasoning",
         "grok-3",
         "grok-3-fast",
         "grok-3-mini",
@@ -1270,6 +1278,21 @@ class CerebrasClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.FIREWORKS,
     model_names=[
         PROVIDER_DEFAULT,
+        "accounts/fireworks/models/deepseek-v4p1-flash",
+        "accounts/fireworks/models/kimi-k3p1-pro",
+        "accounts/fireworks/models/kimi-k3",
+        "accounts/fireworks/models/glm-5p3",
+        "accounts/fireworks/models/glm-5p3-flash",
+        "accounts/fireworks/models/qwen4-max",
+        "accounts/fireworks/models/qwen3p8-max",
+        "accounts/fireworks/models/minimax-m3",
+        "accounts/fireworks/models/muse-spark-open",
+        "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "accounts/fireworks/models/hy4-flash",
+        "accounts/fireworks/models/inkling-2-small",
+        "accounts/fireworks/models/inkling-2-mini",
+        "accounts/fireworks/models/ultramarine-1-flash-us",
+        "accounts/fireworks/models/ember-1",
     ],
 )
 class FireworksClient(OpenAICompatibleClient):
@@ -1309,7 +1332,7 @@ class MoonshotClient(OpenAICompatibleClient):
     pass
 
 
-MINIMAX_MODEL_NAMES = ("MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3")
+MINIMAX_MODEL_NAMES = ("MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M4-Highspeed", "MiniMax-M3")
 
 
 @register_client(
@@ -1344,6 +1367,18 @@ class PerplexityClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.TOGETHER,
     model_names=[
         PROVIDER_DEFAULT,
+        "MiniMaxAI/MiniMax-M3.1-Flash",
+        "meta-models/Muse-Glimmer-30B",
+        "meta-models/Muse-Spark-Open-816B-A42B",
+        "nvidia/NVIDIA-Nemotron-3.5-Super-VL",
+        "Prism-ML/Ternary-Bonsai-27B",
+        "Qwen/Qwen3.5-9B",
+        "elorian-labs/glimpse-1.0",
+        "tencent/Hy4",
+        "thinkingmachines/Inkling-2-Small",
+        "zai-org/GLM-5.2",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
         "stepfun-ai/Step-5",
         "moonshotai/Kimi-K3.1-Pro",
         "moonshotai/Kimi-K3",
@@ -1365,7 +1400,9 @@ class TogetherClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.ZAI,
     model_names=[
         PROVIDER_DEFAULT,
+        "glm-5.4",
         "glm-5.3",
+        "glm-5.3-flashx",
         "glm-5.3-flash",
         "glm-5.2",
         "glm-5.1",
@@ -1389,9 +1426,7 @@ class ZAIClient(OpenAICompatibleClient):
         "muse-ember-1.1",
         "muse-ember-1.0",
         "muse-spark-1.3",
-        "muse-spark-1.3-contributor",
         "muse-spark-1.2",
-        "muse-spark-1.2-contributor",
         "muse-spark-1.1",
     ],
 )
@@ -1420,6 +1455,59 @@ class MetaClient(OpenAICompatibleClient):
         "anthropic.claude-sonnet-4-5-20250929-v1:0",
         "anthropic.claude-haiku-4-5-20251001-v1:0",
         "anthropic.claude-opus-4-20250514-v1:0",
+        "openai.gpt-6.3-astra",
+        "openai.gpt-6.2-astra",
+        "openai.gpt-6.2-sol",
+        "openai.gpt-6.1-terra",
+        "openai.gpt-6.1-sol",
+        "openai.gpt-6-astra",
+        "openai.gpt-6-sol",
+        "openai.gpt-6-luna",
+        "openai.gpt-5.6-sol",
+        "openai.gpt-5.6-terra",
+        "openai.gpt-5.6-luna",
+        "openai.gpt-oss-120b-1:0",
+        "openai.gpt-oss-20b-1:0",
+        "xai.grok-4.7",
+        "xai.grok-4.6",
+        "zai.glm-5.4",
+        "zai.glm-5.3",
+        "zai.glm-5",
+        "zai.glm-4.7",
+        "zai.glm-4.7-flash",
+        "moonshotai.kimi-k3.1",
+        "moonshotai.kimi-k3",
+        "moonshotai.kimi-k2.5",
+        "moonshot.kimi-k2-thinking",
+        "amazon.ergo-1.0",
+        "amazon.nova-2-lite-v1:0",
+        "deepseek.v3.2",
+        "google.gemma-3-27b-it",
+        "google.gemma-3-12b-it",
+        "google.gemma-3-4b-it",
+        "minimax.minimax-m2.5",
+        "minimax.minimax-m2.1",
+        "minimax.minimax-m2",
+        "mistral.mistral-large-3-675b-instruct",
+        "mistral.devstral-2-123b",
+        "mistral.magistral-small-2509",
+        "mistral.ministral-3-14b-instruct",
+        "mistral.ministral-3-8b-instruct",
+        "mistral.ministral-3-3b-instruct",
+        "nvidia.nemotron-super-3-120b",
+        "nvidia.nemotron-nano-3-30b",
+        "nvidia.nemotron-nano-12b-v2",
+        "nvidia.nemotron-nano-9b-v2",
+        "qwen.qwen3-coder-next",
+        "qwen.qwen3-next-80b-a3b",
+        "qwen.qwen3-vl-235b-a22b",
+        "qwen.qwen3-235b-a22b-2507-v1:0",
+        "qwen.qwen3-coder-480b-a35b-v1:0",
+        "qwen.qwen3-coder-30b-a3b-v1:0",
+        "qwen.qwen3-32b-v1:0",
+        "writer.palmyra-x5-v1:0",
+        "writer.palmyra-x4-v1:0",
+        "writer.palmyra-vision-7b",
         "amazon.titan-embed-text-v2:0",
         "amazon.nova-pro-v1:0",
         "amazon.nova-premier-v1:0:8k",
@@ -1969,6 +2057,9 @@ class OpenAIChatCompletionsClient(OpenAICompatibleClient):
 
 
 OPENAI_REASONING_MODELS = [
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
     "gpt-6.1-sol",
     "gpt-6-astra",
     "gpt-6-sol",
@@ -1994,9 +2085,8 @@ OPENAI_REASONING_MODELS = [
     provider_key=GenerativeProviderKey.OPENAI,
     model_names=[
         PROVIDER_DEFAULT,
-        "gpt-6.2-astra",
-        "gpt-6.2-sol",
-        "gpt-6.1-terra",
+        "gpt-6.3-astra",
+        "chat-latest",
         *OPENAI_REASONING_MODELS,
     ],
 )
@@ -3027,7 +3117,6 @@ GEMINI_4_MODELS = [
     "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
-    "gemini-4-argon",
 ]
 
 GEMINI_3_MODELS = [
@@ -3045,7 +3134,12 @@ GEMINI_3_MODELS = [
 @register_client(
     model_type="CHAT",
     provider_key=GenerativeProviderKey.GOOGLE,
-    model_names=[*GEMINI_4_MODELS, *GEMINI_3_MODELS],
+    model_names=[
+        *GEMINI_4_MODELS,
+        *GEMINI_3_MODELS,
+        "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it",
+    ],
 )
 class GoogleGemini3Client(GoogleClient):
     async def chat_completion_create(

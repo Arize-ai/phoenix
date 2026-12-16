@@ -6,8 +6,9 @@ so a visual change here re-renders every card. Keep I/O and CLI code out.
 
 The look is flat and nearly black and white, built only from the docs'
 neutral ramp in docs/style.css. The ground is the dark card body color, so in
-dark mode a logo appears to sit on the card itself; in light mode the art reads
-as a dark panel. Cyan appears only as the one focal element of a motif.
+dark mode a logo appears to sit on the card itself. cards.py also paints each
+card in the light `paper` palette for the light theme. Cyan appears only as the
+one focal element of a motif.
 
 references/card-design.md describes this design in plain English. Change
 the two together.

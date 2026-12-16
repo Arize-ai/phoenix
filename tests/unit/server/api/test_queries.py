@@ -105,7 +105,7 @@ async def test_projects_omits_experiment_projects(
 ) -> None:
     query = """
       query {
-        projects {
+        projects(first: 50) {
           edges {
             project: node {
               id
@@ -137,7 +137,7 @@ async def test_projects_omits_dataset_evaluator_projects(
 ) -> None:
     query = """
       query {
-        projects {
+        projects(first: 50) {
           edges {
             project: node {
               id
@@ -170,7 +170,7 @@ async def test_prompts_filter_by_name(
     """Test that prompts can be filtered by name using partial matching."""
     query = """
       query ($filter: PromptFilter) {
-        prompts(filter: $filter) {
+        prompts(first: 50, filter: $filter) {
           edges {
             prompt: node {
               id
@@ -238,7 +238,7 @@ async def test_prompts_without_filter(
     """Test that prompts query returns all prompts by most recent creation."""
     query = """
       query {
-        prompts {
+        prompts(first: 50) {
           edges {
             prompt: node {
               id
@@ -319,7 +319,7 @@ async def test_compare_experiments_returns_expected_comparisons(
     comparison_experiments: Any,
 ) -> None:
     query = """
-      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int, $after: String) {
+      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int!, $after: String) {
         compareExperiments(
           baseExperimentId: $baseExperimentId
           compareExperimentIds: $compareExperimentIds
@@ -495,7 +495,7 @@ async def test_compare_experiments_validation_errors(
     expected_error: str,
 ) -> None:
     query = """
-      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int, $after: String) {
+      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int!, $after: String) {
         compareExperiments(
           baseExperimentId: $baseExperimentId
           compareExperimentIds: $compareExperimentIds
@@ -853,7 +853,7 @@ async def test_project_evaluators(
         await session.flush()
 
     query = """query ($filter: ProjectEvaluatorFilter, $projectId: ID) {
-        projectEvaluators(filter: $filter, projectId: $projectId) {
+        projectEvaluators(first: 100, filter: $filter, projectId: $projectId) {
             edges { node { name project { name } } }
         }
     }"""
@@ -933,7 +933,7 @@ async def test_dataset_evaluators(
             await session.flush()
 
     query = """query (
-        $first: Int, $after: String, $sort: DatasetEvaluatorSort, $filter: DatasetEvaluatorFilter
+        $first: Int!, $after: String, $sort: DatasetEvaluatorSort, $filter: DatasetEvaluatorFilter
     ) {
         datasetEvaluators(first: $first, after: $after, sort: $sort, filter: $filter) {
             edges { node { name dataset { name } } }
@@ -942,7 +942,7 @@ async def test_dataset_evaluators(
     }"""
 
     async def page(**variables: Any) -> tuple[list[tuple[str, str]], dict[str, Any]]:
-        response = await gql_client.execute(query, variables)
+        response = await gql_client.execute(query, {"first": 100, **variables})
         assert not response.errors and response.data
         connection = response.data["datasetEvaluators"]
         return [
@@ -989,7 +989,7 @@ async def test_dataset_evaluators(
 
     newest = await gql_client.execute(
         """query {
-            datasetEvaluators(sort: {col: createdAt, dir: desc}) {
+            datasetEvaluators(first: 100, sort: {col: createdAt, dir: desc}) {
                 edges { node { name createdAt } }
             }
         }"""
@@ -1010,7 +1010,7 @@ async def test_dataset_evaluators(
     dataset_query = """query ($id: ID!, $filter: DatasetEvaluatorFilter) {
         node(id: $id) {
             ... on Dataset {
-                datasetEvaluators(filter: $filter) { edges { node { name } } }
+                datasetEvaluators(first: 50, filter: $filter) { edges { node { name } } }
             }
         }
     }"""
@@ -1391,7 +1391,7 @@ async def test_projects_omits_project_evaluator_trace_projects(
 ) -> None:
     query = """
       query {
-        projects {
+        projects(first: 50) {
           edges {
             project: node {
               name
@@ -1476,7 +1476,7 @@ async def test_projects_filters_by_kind(
 ) -> None:
     query = """
       query ($filter: ProjectFilter) {
-        projects(filter: $filter) {
+        projects(first: 50, filter: $filter) {
           edges {
             project: node {
               name
@@ -1499,7 +1499,7 @@ async def test_projects_filters_dataset_evaluator_projects_as_evaluators(
 ) -> None:
     query = """
       query {
-        projects(filter: {kinds: [EVALUATOR]}) {
+        projects(first: 50, filter: {kinds: [EVALUATOR]}) {
           edges {
             project: node {
               name
@@ -2129,7 +2129,7 @@ async def test_secrets_pagination(
 ) -> None:
     """Test that secrets query supports pagination and keys filter correctly."""
     query = """
-      query ($first: Int, $after: String, $keys: [String!]) {
+      query ($first: Int!, $after: String, $keys: [String!]) {
         secrets(first: $first, after: $after, keys: $keys) {
           edges {
             secret: node {
@@ -3448,7 +3448,7 @@ class TestEvaluatorsQuery:
 
     _EVALUATORS_QUERY = """
       query {
-        evaluators {
+        evaluators(first: 50) {
           edges {
             evaluator: node {
               id
@@ -3564,7 +3564,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be filtered by name."""
         query = """
           query ($filter: EvaluatorFilter) {
-            evaluators(filter: $filter) {
+            evaluators(first: 50, filter: $filter) {
               edges {
                 evaluator: node {
                   name
@@ -3597,7 +3597,7 @@ class TestEvaluatorsQuery:
     ) -> None:
         query = """
           query ($kinds: [EvaluatorKind!]) {
-            evaluators(kinds: $kinds, sort: { col: name, dir: asc }) {
+            evaluators(first: 50, kinds: $kinds, sort: { col: name, dir: asc }) {
               edges {
                 evaluator: node {
                   name
@@ -3684,7 +3684,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be sorted by name."""
         query = """
           query ($sort: EvaluatorSort) {
-            evaluators(sort: $sort) {
+            evaluators(first: 50, sort: $sort) {
               edges {
                 evaluator: node {
                   name
@@ -3721,7 +3721,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be sorted by kind."""
         query = """
           query ($sort: EvaluatorSort) {
-            evaluators(sort: $sort) {
+            evaluators(first: 50, sort: $sort) {
               edges {
                 evaluator: node {
                   name
@@ -3748,7 +3748,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be sorted by updatedAt without errors."""
         query = """
           query ($sort: EvaluatorSort) {
-            evaluators(sort: $sort) {
+            evaluators(first: 50, sort: $sort) {
               edges {
                 evaluator: node {
                   name
@@ -3787,7 +3787,7 @@ class TestEvaluatorsQuery:
     ) -> None:
         """Test that evaluators query supports pagination."""
         query = """
-          query ($first: Int, $after: String) {
+          query ($first: Int!, $after: String) {
             evaluators(first: $first, after: $after) {
               edges {
                 cursor
