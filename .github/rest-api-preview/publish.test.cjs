@@ -36,7 +36,15 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   ];
   const refs = new Map();
   const commits = new Map();
+  const artifacts = new Map();
   const github = {
+    request: async (route, { identifier, ...artifact }) => {
+      if (route.startsWith("PUT ")) {
+        artifacts.set(identifier, artifact);
+      } else if (!artifacts.delete(identifier)) {
+        throw Object.assign(new Error("Not Found"), { status: 404 });
+      }
+    },
     paginate: async () => comments,
     rest: {
       pulls: { get: async () => ({ data: current }) },
@@ -77,6 +85,14 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   };
   await publishPreview({ github, context, changed: true });
   assert.match(comments[1].body, /previews\/\?pr=42\)/);
+  assert.deepEqual(
+    {
+      type: artifacts.get("REST API changes").type,
+      body: artifacts.get("REST API changes").body,
+      commit_oid: artifacts.get("REST API changes").commit_oid,
+    },
+    { type: "embedded_html", body: "<html>API</html>", commit_oid: "first" }
+  );
   const stale = {
     ...context,
     payload: { pull_request: structuredClone(current) },
@@ -94,8 +110,10 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   assert.match(comments[1].body, /previews\/\?pr=42\)/);
   assert.match(comments[1].body, /second\/rest-api.png/);
   assert.equal(refs.get("refs/heads/rest-api-preview-42"), "second");
+  assert.equal(artifacts.get("REST API changes").commit_oid, "second");
   await publishPreview({ github, context, changed: false });
   assert.equal(refs.size, 0);
+  assert.equal(artifacts.size, 0);
   assert.equal(comments.length, 1);
   await publishPreview({ github, context, changed: true });
   const snapshot = commits.get("second");
@@ -108,6 +126,7 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   assert.equal(comments.length, 2);
   commits.set("second", snapshot);
   current.state = "closed";
+  artifacts.clear();
   await publishPreview({ github, context, changed: false });
   assert.equal(refs.size, 0);
   assert.equal(comments[0].user.login, "reviewer");
