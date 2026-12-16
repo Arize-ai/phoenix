@@ -13,7 +13,7 @@ left to their branch's PR), reads their failing test IDs to skip what an open `c
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
 reads the logs itself and files or updates one issue per cause with a classification
 label; a job that failed on infrastructure gets none. This script then labels the new
-issues `factory` as the GitHub App, which starts the bug or ci lane, and posts what was filed,
+issues `factory` as the GitHub App, which starts the ci lane, and posts what was filed,
 and which jobs failed on infrastructure, to Slack.
 
 When a job failed on infrastructure, a GitHub outage or a lost runner, say, the fix is to
@@ -73,9 +73,8 @@ FAILED_CONCLUSIONS = {"failure", "timed_out"}
 CI_FAILURE_LABEL = "ci-failure"
 DETERMINISTIC_LABEL = "ci-deterministic"
 INTERMITTENT_LABEL = "ci-intermittent"
-# New issues with these labels get the `factory` label. dispatch.py sends a deterministic break
-# to the bug lane, which can reproduce it, and an intermittent one to the ci lane. An
-# infrastructure failure has no code to fix, so the agent files nothing for it.
+# New issues with these labels get the `factory` label, and dispatch.py sends either kind to the
+# ci lane. An infrastructure failure has no code to fix, so the agent files nothing for it.
 CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL)
 # Each dispatch can spend up to dispatch.py's --budget-cents, so cap them per scanned run.
 MAX_DISPATCHES = 3
