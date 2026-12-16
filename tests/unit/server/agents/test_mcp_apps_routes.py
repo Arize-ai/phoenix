@@ -308,3 +308,22 @@ class TestCallMcpAppTool:
 
         assert response.status_code == 404
         assert github_configs == []
+
+    async def test_a_server_that_fails_to_list_its_tools_is_a_bad_gateway(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        agent_session_id: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        async def _fail_to_list_tools(self: Any) -> list[Any]:
+            raise TimeoutError("Bearer ghp_secret timed out")
+
+        monkeypatch.setattr(MCPToolset, "list_tools", _fail_to_list_tools)
+
+        response = await httpx_client.post(
+            _call_tool_url(agent_session_id),
+            json={"serverId": "github", "name": "ui_get", "arguments": {"method": "labels"}},
+        )
+
+        assert response.status_code == 502
+        assert "ghp_secret" not in response.text

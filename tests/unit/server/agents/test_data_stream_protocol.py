@@ -52,7 +52,10 @@ from phoenix.server.agents.exceptions import (
     ProviderCredentialsError,
     SummarizationError,
 )
-from phoenix.server.agents.ui_message_stream import apply_phoenix_chunk_extensions
+from phoenix.server.agents.ui_message_stream import (
+    MAX_MCP_APP_DATA_BYTES,
+    apply_phoenix_chunk_extensions,
+)
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 
 
@@ -305,6 +308,94 @@ class TestReadUIMessageStream:
         [app_part] = messages[-1].parts
         assert isinstance(app_part, DataUIPart)
         assert app_part.id == "call-1"
+
+    async def test_mcp_app_records_keep_only_the_keys_phoenix_stores(self) -> None:
+        app_data = {
+            "resourceUri": "ui://charts/chart.html",
+            "toolInput": {},
+            "result": {"content": []},
+            "serverId": "github",
+            "aKeyFromANewerPydanticAI": True,
+        }
+        messages = [
+            message
+            async for message in read_ui_message_stream(
+                stream=apply_phoenix_chunk_extensions(
+                    _iter_chunks([DataChunk(type="data-mcp-apps", id="call-1", data=app_data)])
+                )
+            )
+        ]
+
+        [app_part] = messages[-1].parts
+        assert isinstance(app_part, DataUIPart)
+        assert app_part.data == {
+            "resourceUri": "ui://charts/chart.html",
+            "toolInput": {},
+            "result": {"content": []},
+            "serverId": "github",
+        }
+
+    async def test_mcp_app_records_lose_their_base64_content(self) -> None:
+        app_data = {
+            "resourceUri": "ui://charts/chart.html",
+            "toolInput": {},
+            "result": {
+                "content": [
+                    {"type": "text", "text": "a chart"},
+                    {"type": "image", "data": "aGk=", "mimeType": "image/png"},
+                    {"type": "audio", "data": "aGk=", "mimeType": "audio/wav"},
+                    {
+                        "type": "resource",
+                        "resource": {"uri": "file:///a.bin", "blob": "aGk="},
+                    },
+                ]
+            },
+        }
+        messages = [
+            message
+            async for message in read_ui_message_stream(
+                stream=apply_phoenix_chunk_extensions(
+                    _iter_chunks([DataChunk(type="data-mcp-apps", id="call-1", data=app_data)])
+                )
+            )
+        ]
+
+        [app_part] = messages[-1].parts
+        assert isinstance(app_part, DataUIPart)
+        assert app_part.data["result"]["content"] == [
+            {"type": "text", "text": "a chart"},
+            {"type": "image", "mimeType": "image/png"},
+            {"type": "audio", "mimeType": "audio/wav"},
+            {"type": "resource", "resource": {"uri": "file:///a.bin"}},
+        ]
+
+    async def test_mcp_app_records_over_the_size_limit_are_dropped(self) -> None:
+        app_data = {
+            "resourceUri": "ui://charts/chart.html",
+            "toolInput": {},
+            "result": {"content": [{"type": "text", "text": "x" * MAX_MCP_APP_DATA_BYTES}]},
+        }
+        messages = [
+            message
+            async for message in read_ui_message_stream(
+                stream=apply_phoenix_chunk_extensions(
+                    _iter_chunks(
+                        [
+                            DataChunk(type="data-mcp-apps", id="call-1", data=app_data),
+                            DataChunk(
+                                type="data-mcp-apps",
+                                id="call-2",
+                                data={**app_data, "result": {"content": []}},
+                            ),
+                        ]
+                    )
+                )
+            )
+        ]
+
+        [app_part] = messages[-1].parts
+        assert isinstance(app_part, DataUIPart)
+        assert app_part.id == "call-2"
 
     async def test_error_chunks_pair_with_durable_data_error_parts(self) -> None:
         messages = [

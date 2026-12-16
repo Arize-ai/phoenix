@@ -19,10 +19,9 @@ from typing import Annotated, Any, Literal, TypeVar
 from uuid import uuid4
 
 import anyio
-import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query
 from jinja2 import Template
-from mcp.types import INVALID_PARAMS
+from mcp_types import INVALID_PARAMS
 from openinference.instrumentation import using_session, using_user
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 from opentelemetry import trace as trace_api
@@ -2594,7 +2593,11 @@ async def _relay_mcp_app_request(mcp_app_server: McpAppServer) -> AsyncIterator[
         raise HTTPException(
             status_code=502, detail=f"The MCP server returned an error: {error.message}"
         ) from None
-    except httpx2.HTTPError as error:
+    except HTTPException:
+        raise
+    except Exception as error:
+        # Anything else is a failure to reach or talk to the server, such as a
+        # timeout or a transport error from listing its tools.
         raise HTTPException(
             status_code=502, detail=f"The MCP server request failed: {type(error).__name__}"
         ) from None

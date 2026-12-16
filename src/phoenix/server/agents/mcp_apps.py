@@ -10,9 +10,9 @@ request reaches and which of its tools a page may call.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
-from pydantic_ai.mcp import _is_visible_to
+import mcp_types
 
 from phoenix.server.agents.capabilities.github_mcp import (
     GITHUB_MCP_TOOLSET_ID,
@@ -21,6 +21,20 @@ from phoenix.server.agents.capabilities.github_mcp import (
     GitHubMCPToolset,
 )
 from phoenix.server.agents.github import GitHubMCPConfig
+
+
+def _is_visible_to(tool: mcp_types.Tool, audience: Literal["model", "app"]) -> bool:
+    """Whether ``audience`` can see ``tool``, per MCP Apps (SEP-1865).
+
+    A server lists who can see a tool in ``_meta.ui.visibility``, such as
+    ``["app"]`` for a tool only its page calls. A tool without that list is
+    visible to both the model and the app.
+    """
+    match tool.meta:
+        case {"ui": {"visibility": visibility}} if isinstance(visibility, list):
+            return audience in visibility
+        case _:
+            return True
 
 
 @dataclass(frozen=True)
