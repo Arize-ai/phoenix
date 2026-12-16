@@ -207,7 +207,8 @@ sentiment = ClassificationEvaluator(
 ```
 
 `metadata["probabilities"]` on the returned score maps each label to its probability.
-Decision models come from several providers, such as OpenAI and TypeSafe, and each
+Decision models come from several providers, such as OpenAI, Google
+(`DecisionModel(provider="google", model="gemini-decision-1")`), and TypeSafe, and each
 needs its provider's SDK. To see which providers are installed and configured, run
 `show_decision_provider_availability()` from `phoenix.evals.decision`. See
 [Configuring the decision model](https://arize.com/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
@@ -270,7 +271,7 @@ results_df = await async_evaluate_dataframe(
 )
 ```
 
-- `concurrency` defaults to 3. `evaluate_dataframe` is the synchronous version,
+- `concurrency` defaults to 3 and must be at least 1. `evaluate_dataframe` is the synchronous version,
   without `concurrency`.
 - Both retry a failing row up to `max_retries` times (default 10). With
   `exit_on_error=True`, the default, the run stops at the first row that runs out
