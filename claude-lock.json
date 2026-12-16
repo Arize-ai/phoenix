@@ -27,9 +27,9 @@
     "./agents/bug-fixer.md": {
       "kind": "agent",
       "id": "agent_01Raz9DgBPzzgzcPDfhDu92g",
-      "version": "29",
-      "hash": "b1104e801445c8327adaf4e247b89dca",
-      "remote_hash": "1c1e40ace14e1ba874e0b956ae77d18f"
+      "version": "30",
+      "hash": "a61bf09a21864c8eab9130825381b256",
+      "remote_hash": "9d46e2566abb38b458c8209505ae1806"
     },
     "./agents/bug-reproducer.md": {
       "kind": "agent",
@@ -41,9 +41,9 @@
     "./agents/ci-fixer.md": {
       "kind": "agent",
       "id": "agent_01CNeKoh18uhnGRU6mZkWKHN",
-      "version": "2",
-      "hash": "befcd8d0cdc26d29f07844e736f37f02",
-      "remote_hash": "cff19c5732d7e6c8a8559b34c74bf87e"
+      "version": "3",
+      "hash": "0c127d022cc1e11f5071645e9f073357",
+      "remote_hash": "577fefc6467a152e6f6c961cc09776be"
     },
     "./agents/ci-triage.md": {
       "kind": "agent",
