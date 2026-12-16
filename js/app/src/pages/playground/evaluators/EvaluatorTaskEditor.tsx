@@ -1,11 +1,9 @@
 import { css } from "@emotion/react";
-import type { RefObject } from "react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import type { Key } from "react-aria-components";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
 import {
-  Button,
   Flex,
   Icon,
   Icons,
@@ -22,10 +20,8 @@ import {
   TabPanel,
   Tabs,
   Text,
-  Tooltip,
-  TooltipArrow,
-  TooltipTrigger,
   View,
+  Button,
 } from "@phoenix/components";
 import { AlphabeticIndexIcon } from "@phoenix/components/AlphabeticIndexIcon";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
@@ -240,47 +236,6 @@ const FALLBACK_CODE: PlaygroundEvaluatorTaskCode = {
   sandboxConfigId: null,
 };
 
-/** Minimum pane width (px) to show the side-by-side Config inspector drawer. */
-const SPLIT_INSPECTOR_MIN_WIDTH = 860;
-
-function useIsWideEnough({
-  ref,
-  minWidth,
-}: {
-  ref: RefObject<HTMLDivElement | null>;
-  minWidth: number;
-}): boolean {
-  const [isWideEnough, setIsWideEnough] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return undefined;
-    }
-
-    const update = (width: number) => {
-      setIsWideEnough(width >= minWidth);
-    };
-
-    update(element.getBoundingClientRect().width);
-
-    if (typeof ResizeObserver === "undefined") {
-      return undefined;
-    }
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        update(entry.contentRect.width);
-      }
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref, minWidth]);
-
-  return isWideEnough;
-}
-
 function EvaluatorTaskEditorContent({
   instanceId,
   datasetId,
@@ -334,14 +289,7 @@ function EvaluatorTaskEditorContent({
       : initial;
   });
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const canSplitInspector = useIsWideEnough({
-    ref: containerRef,
-    minWidth: SPLIT_INSPECTOR_MIN_WIDTH,
-  });
-  const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [selectedTab, setSelectedTab] = useState<Key>("editor");
-  const [inspectorTab, setInspectorTab] = useState<Key>("mapping");
   const [selectedOutput, setSelectedOutput] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -485,209 +433,168 @@ function EvaluatorTaskEditorContent({
 
   const status = getEvaluatorTaskStatus({ evaluator, isDirty });
 
-  const handleNameRequired = () => {
-    if (canSplitInspector) {
-      setIsInspectorOpen(true);
-      setInspectorTab("output");
-    } else {
-      setSelectedTab("output");
-    }
-  };
-
-  const primaryEditor = (
-    <Flex direction="column" gap="size-200">
-      <EvaluatorTaskNameField />
-      {kind === "LLM" ? (
-        <JudgePromptEditor instanceId={instanceId} />
-      ) : (
-        <CodeEditor
-          code={code}
-          savedCode={savedCode}
-          onChange={setCode}
-          sandboxConfigs={sandboxConfigs}
-          // A saved code evaluator keeps its language; only a draft may
-          // switch.
-          isLanguageLocked={evaluator.source.evaluatorId != null}
-        />
-      )}
-    </Flex>
-  );
-
-  const mappingPanel = <EvaluatorInputMappingPanel />;
-
-  const outputPanel = (
-    <EvaluatorOutputConfigPanel
-      outputNames={outputNames}
-      selectedOutputName={selectedOutputName}
-      onSelectOutput={setSelectedOutput}
-    />
-  );
-
   const content = (
-    <div ref={containerRef} css={editorContainerCSS}>
-      <Flex direction="column" gap="size-100">
+    <Flex direction="column" gap="size-100">
+      <Flex
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        gap="size-100"
+        wrap="wrap"
+      >
         <Flex
           direction="row"
-          justifyContent="space-between"
-          alignItems="center"
           gap="size-100"
-          wrap="wrap"
+          alignItems="center"
+          minWidth={0}
+          flex="1 1 auto"
+          css={css`
+            overflow: hidden;
+          `}
         >
-          <Flex
-            direction="row"
-            gap="size-100"
-            alignItems="center"
-            minWidth={0}
-            flex="1 1 auto"
-            css={css`
-              overflow: hidden;
-            `}
+          <View flex="none">
+            <AlphabeticIndexIcon index={index} />
+          </View>
+          <TaskMenu instanceId={instanceId} />
+          <Suspense
+            fallback={
+              <Button
+                size="S"
+                isDisabled
+                leadingVisual={<Icon svg={<Icons.Save />} />}
+              >
+                Save
+              </Button>
+            }
           >
-            <View flex="none">
-              <AlphabeticIndexIcon index={index} />
-            </View>
-            <TaskMenu instanceId={instanceId} />
-            <Suspense
-              fallback={
-                <Button
-                  size="S"
-                  isDisabled
-                  leadingVisual={<Icon svg={<Icons.Save />} />}
-                >
-                  Save
-                </Button>
-              }
+            <EvaluatorTaskSaveButton
+              instanceId={instanceId}
+              datasetId={datasetId}
+              code={code}
+              loadedSandboxConfigId={loadedSandboxConfigId}
+              validationError={validationError}
+              onNameRequired={() => setSelectedTab("output")}
+              onSaved={(saved) => {
+                setLoadedSandboxConfigId(saved.sandboxConfigId);
+                setSavedCode(saved);
+              }}
+              onSaveApiChange={setSaveApi}
+            />
+          </Suspense>
+          {validationError ? (
+            <Flex
+              direction="row"
+              gap="size-50"
+              alignItems="center"
+              minWidth={0}
+              css={validationCSS}
             >
-              <EvaluatorTaskSaveButton
-                instanceId={instanceId}
-                datasetId={datasetId}
-                code={code}
-                loadedSandboxConfigId={loadedSandboxConfigId}
-                validationError={validationError}
-                onNameRequired={handleNameRequired}
-                onSaved={(saved) => {
-                  setLoadedSandboxConfigId(saved.sandboxConfigId);
-                  setSavedCode(saved);
-                }}
-                onSaveApiChange={setSaveApi}
-              />
-            </Suspense>
-            {validationError ? (
-              <Flex
-                direction="row"
-                gap="size-50"
-                alignItems="center"
-                minWidth={0}
-                css={validationCSS}
-              >
-                <Icon svg={<Icons.AlertTriangle />} />
-                <Truncate maxWidth="100%">
-                  <Text size="S" color="inherit">
-                    {validationError}
-                  </Text>
-                </Truncate>
-              </Flex>
-            ) : status ? (
-              <Text size="S" color="text-500">
-                {status}
-              </Text>
-            ) : null}
-          </Flex>
-          <Flex direction="row" gap="size-100" alignItems="center" flex="none">
-            {kind === "LLM" ? (
-              <PlaygroundInstanceModelControls
-                instanceId={instanceId}
-                routing="configured"
-              />
-            ) : null}
-            {canSplitInspector ? (
-              <TooltipTrigger delay={350}>
-                <Button
-                  size="S"
-                  variant={isInspectorOpen ? "default" : "quiet"}
-                  leadingVisual={<Icon svg={<Icons.SidebarAttachRight />} />}
-                  aria-pressed={isInspectorOpen}
-                  onPress={() => setIsInspectorOpen((prev) => !prev)}
-                >
-                  Config
-                </Button>
-                <Tooltip>
-                  <TooltipArrow />
-                  {isInspectorOpen
-                    ? "Hide input mapping & output schema"
-                    : "Show input mapping & output schema"}
-                </Tooltip>
-              </TooltipTrigger>
-            ) : null}
-            {hasSiblings ? (
-              <PlaygroundInstanceDeleteButton instanceId={instanceId} />
-            ) : null}
-          </Flex>
+              <Icon svg={<Icons.AlertTriangle />} />
+              <Truncate maxWidth="100%">
+                <Text size="S" color="inherit">
+                  {validationError}
+                </Text>
+              </Truncate>
+            </Flex>
+          ) : status ? (
+            <Text size="S" color="text-500">
+              {status}
+            </Text>
+          ) : null}
         </Flex>
-        {/* Renders nothing; it keeps the mapping sample on the dataset's first
-            example, and suspends on its own so the editor stays put. */}
-        <Suspense fallback={null}>
-          <EvaluatorTaskMappingSource
-            datasetId={datasetId}
-            splitIds={splitIds}
-          />
-        </Suspense>
-        {canSplitInspector ? (
-          <div css={splitBodyCSS}>
-            <div css={splitPrimaryCSS}>{primaryEditor}</div>
-            {isInspectorOpen ? (
-              <aside
-                css={splitInspectorCSS}
-                aria-label="Evaluator configuration"
-              >
-                <Tabs
-                  css={taskTabsCSS}
-                  selectedKey={inspectorTab}
-                  onSelectionChange={setInspectorTab}
-                >
-                  <TabList>
-                    <Tab id="mapping">Input mapping</Tab>
-                    <Tab id="output">Output schema</Tab>
-                  </TabList>
-                  <TabPanel id="mapping" css={taskTabPanelCSS}>
-                    {mappingPanel}
-                  </TabPanel>
-                  <TabPanel id="output" css={taskTabPanelCSS}>
-                    {outputPanel}
-                  </TabPanel>
-                </Tabs>
-              </aside>
-            ) : null}
-          </div>
-        ) : (
-          <Tabs
-            css={taskTabsCSS}
-            selectedKey={selectedTab}
-            onSelectionChange={(key) => {
-              setSelectedTab(key);
-              if (key === "mapping" || key === "output") {
-                setInspectorTab(key);
-              }
-            }}
-          >
-            <TabList>
-              <Tab id="editor">{kind === "CODE" ? "Code" : "Prompt"}</Tab>
-              <Tab id="mapping">Input mapping</Tab>
-              <Tab id="output">Output schema</Tab>
-            </TabList>
-            <TabPanel id="editor" css={taskTabPanelCSS}>
-              {primaryEditor}
-            </TabPanel>
-            <TabPanel id="mapping" css={taskTabPanelCSS}>
-              {mappingPanel}
-            </TabPanel>
-            <TabPanel id="output" css={taskTabPanelCSS}>
-              {outputPanel}
-            </TabPanel>
-          </Tabs>
-        )}
+        <Flex direction="row" gap="size-100" alignItems="center" flex="none">
+          {kind === "LLM" ? (
+            <PlaygroundInstanceModelControls
+              instanceId={instanceId}
+              routing="configured"
+            />
+          ) : null}
+          {hasSiblings ? (
+            <PlaygroundInstanceDeleteButton instanceId={instanceId} />
+          ) : null}
+        </Flex>
       </Flex>
-    </div>
+      {/* Renders nothing; it keeps the mapping sample on the dataset's first
+          example, and suspends on its own so the editor stays put. */}
+      <Suspense fallback={null}>
+        <EvaluatorTaskMappingSource datasetId={datasetId} splitIds={splitIds} />
+      </Suspense>
+      <Tabs
+        css={taskTabsCSS}
+        selectedKey={selectedTab}
+        onSelectionChange={setSelectedTab}
+      >
+        <TabList>
+          <Tab id="editor">{kind === "CODE" ? "Code" : "Prompt"}</Tab>
+          <Tab id="mapping">Input mapping</Tab>
+          <Tab id="output">Output</Tab>
+        </TabList>
+        <TabPanel id="editor" css={taskTabPanelCSS}>
+          <Flex direction="column" gap="size-200">
+            <EvaluatorTaskNameField />
+            {kind === "LLM" ? (
+              <JudgePromptEditor instanceId={instanceId} />
+            ) : (
+              <CodeEditor
+                code={code}
+                savedCode={savedCode}
+                onChange={setCode}
+                sandboxConfigs={sandboxConfigs}
+                // A saved code evaluator keeps its language; only a draft may
+                // switch.
+                isLanguageLocked={evaluator.source.evaluatorId != null}
+              />
+            )}
+          </Flex>
+        </TabPanel>
+        <TabPanel id="mapping" css={taskTabPanelCSS}>
+          <Flex direction="column" gap="size-100">
+            <Text color="text-500" size="S">
+              Map the evaluator&apos;s variables to fields of the dataset
+              example. Variables left blank are matched to fields of the same
+              name.
+            </Text>
+            <View
+              borderRadius="medium"
+              borderWidth="thin"
+              borderColor="default"
+              padding="size-200"
+            >
+              <EvaluatorInputMapping />
+            </View>
+          </Flex>
+        </TabPanel>
+        <TabPanel id="output" css={taskTabPanelCSS}>
+          <Flex direction="column" gap="size-200">
+            {outputNames.length > 1 ? (
+              <Select
+                aria-label="Output"
+                value={selectedOutputName || null}
+                onChange={(key) => {
+                  if (key != null) setSelectedOutput(String(key));
+                }}
+              >
+                <Label>Output</Label>
+                <Button>
+                  <SelectValue />
+                  <SelectChevronUpDownIcon />
+                </Button>
+                <Popover>
+                  <ListBox>
+                    {outputNames.map((name) => (
+                      <SelectItem key={name} id={name}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </ListBox>
+                </Popover>
+              </Select>
+            ) : null}
+            <EvaluatorTaskOutput name={selectedOutputName} />
+          </Flex>
+        </TabPanel>
+      </Tabs>
+    </Flex>
   );
 
   return kind === "LLM" ? (
@@ -700,65 +607,6 @@ function EvaluatorTaskEditorContent({
     >
       {content}
     </CodeEvaluatorInputVariablesProvider>
-  );
-}
-
-function EvaluatorInputMappingPanel() {
-  return (
-    <Flex direction="column" gap="size-100">
-      <Text color="text-500" size="S">
-        Map the evaluator&apos;s variables to fields of the dataset example.
-        Variables left blank are matched to fields of the same name.
-      </Text>
-      <View
-        borderRadius="medium"
-        borderWidth="thin"
-        borderColor="default"
-        padding="size-200"
-      >
-        <EvaluatorInputMapping />
-      </View>
-    </Flex>
-  );
-}
-
-function EvaluatorOutputConfigPanel({
-  outputNames,
-  selectedOutputName,
-  onSelectOutput,
-}: {
-  outputNames: string[];
-  selectedOutputName: string;
-  onSelectOutput: (name: string) => void;
-}) {
-  return (
-    <Flex direction="column" gap="size-200">
-      {outputNames.length > 1 ? (
-        <Select
-          aria-label="Output"
-          value={selectedOutputName || null}
-          onChange={(key) => {
-            if (key != null) onSelectOutput(String(key));
-          }}
-        >
-          <Label>Output</Label>
-          <Button>
-            <SelectValue />
-            <SelectChevronUpDownIcon />
-          </Button>
-          <Popover>
-            <ListBox>
-              {outputNames.map((name) => (
-                <SelectItem key={name} id={name}>
-                  {name}
-                </SelectItem>
-              ))}
-            </ListBox>
-          </Popover>
-        </Select>
-      ) : null}
-      <EvaluatorTaskOutput name={selectedOutputName} />
-    </Flex>
   );
 }
 
@@ -903,32 +751,4 @@ const taskTabsCSS = css`
 // The same breathing room below the tab bar as the header has above it.
 const taskTabPanelCSS = css`
   padding-top: var(--global-dimension-size-100);
-`;
-
-const editorContainerCSS = css`
-  width: 100%;
-  min-width: 0;
-`;
-
-const splitBodyCSS = css`
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--global-dimension-size-200);
-  padding-top: var(--global-dimension-size-100);
-  min-width: 0;
-`;
-
-const splitPrimaryCSS = css`
-  flex: 1 1 0;
-  min-width: 0;
-`;
-
-const splitInspectorCSS = css`
-  flex: 0 0 clamp(320px, 34%, 440px);
-  min-width: 0;
-  border-left: 1px solid var(--global-border-color-default);
-  padding-left: var(--global-dimension-size-200);
-  position: sticky;
-  top: 0;
 `;
