@@ -107,7 +107,7 @@ SUITES = {
     # The scheduled run adds Firefox and unlocked Python dependencies to what a push runs; a
     # push run is left to its author. The job's log has no test IDs the scan reads, so the job
     # is tracked as a whole. playwright.yaml has no concurrency group, so a rerun cancels
-    # nothing. No lane has been shown to run Playwright, so its issues are for people.
+    # nothing. The ci lane has not been shown to run Playwright, so its issues are for people.
     "Playwright Tests": Suite(
         events=("schedule", "workflow_dispatch"),
         jobs=r"^e2e-test",
