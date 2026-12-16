@@ -24,7 +24,7 @@ _RESOURCE_PAYLOAD_MODELS = tuple(
 
 # The REST operation that returns the same resource as the object in each event's `data`.
 _REST_OPERATION_ID_BY_RESOURCE = {
-    EventResource.PROJECT: "getProject",
+    EventResource.PROJECT: "createProject",
     EventResource.DATASET: "listDatasets",
     EventResource.DATASET_VERSION: "listDatasetVersionsByDatasetId",
     EventResource.EXPERIMENT: "getExperiment",
