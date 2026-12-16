@@ -25204,10 +25204,6 @@
             "const": "LOCAL",
             "title": "Auth Method"
           },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          },
           "password_needs_reset": {
             "type": "boolean",
             "title": "Password Needs Reset"
@@ -25264,64 +25260,6 @@
           "auth_method"
         ],
         "title": "LocalUserData"
-      },
-      "LocalUserWithoutPassword": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          },
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "SYSTEM",
-              "ADMIN",
-              "MEMBER",
-              "VIEWER"
-            ],
-            "title": "Role"
-          },
-          "auth_method": {
-            "type": "string",
-            "const": "LOCAL",
-            "title": "Auth Method"
-          },
-          "password_needs_reset": {
-            "type": "boolean",
-            "title": "Password Needs Reset"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "created_at",
-          "updated_at",
-          "email",
-          "username",
-          "role",
-          "auth_method",
-          "password_needs_reset"
-        ],
-        "title": "LocalUserWithoutPassword",
-        "description": "The REST `LocalUser` without its `password` field, so that no event can carry one.\n\nBuilds from a REST `LocalUser`, ignoring its password."
       },
       "MessageMetadata": {
         "properties": {
@@ -33574,7 +33512,7 @@
           "user": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/LocalUserWithoutPassword"
+                "$ref": "#/components/schemas/LocalUser"
               },
               {
                 "$ref": "#/components/schemas/OAuth2User"
@@ -33588,7 +33526,7 @@
               "propertyName": "auth_method",
               "mapping": {
                 "LDAP": "#/components/schemas/LDAPUser",
-                "LOCAL": "#/components/schemas/LocalUserWithoutPassword",
+                "LOCAL": "#/components/schemas/LocalUser",
                 "OAUTH2": "#/components/schemas/OAuth2User"
               }
             }

@@ -538,30 +538,23 @@ class LlmEvaluatorUIContext(TypedDict):
     evaluatorNodeId: NotRequired[str]
 
 
+class LocalUser(TypedDict):
+    id: str
+    created_at: str
+    updated_at: str
+    email: str
+    username: str
+    role: Literal["SYSTEM", "ADMIN", "MEMBER", "VIEWER"]
+    auth_method: Literal["LOCAL"]
+    password_needs_reset: bool
+
+
 class LocalUserData(TypedDict):
     email: str
     username: str
     role: Literal["SYSTEM", "ADMIN", "MEMBER", "VIEWER"]
     auth_method: Literal["LOCAL"]
     password: NotRequired[str]
-
-
-class LocalUser(LocalUserData):
-    id: str
-    created_at: str
-    updated_at: str
-    password_needs_reset: bool
-
-
-class LocalUserWithoutPassword(TypedDict):
-    id: str
-    created_at: str
-    updated_at: str
-    email: str
-    username: str
-    role: Literal["SYSTEM", "ADMIN", "MEMBER", "VIEWER"]
-    auth_method: Literal["LOCAL"]
-    password_needs_reset: bool
 
 
 class NamedParentReference(TypedDict):
@@ -1452,7 +1445,7 @@ class UserApiKeyEventData(TypedDict):
 
 
 class UserEventData(TypedDict):
-    user: Union[LocalUserWithoutPassword, OAuth2User, LDAPUser]
+    user: Union[LocalUser, OAuth2User, LDAPUser]
 
 
 class ValidationError(TypedDict):

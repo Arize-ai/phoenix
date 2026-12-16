@@ -217,29 +217,9 @@ def test_event_payload_object_is_under_its_resource_type_and_matches_rest_respon
     rest_data_schema = _get_rest_response_resource_schema(
         openapi_schema=openapi_schema, operation_id=_REST_OPERATION_ID_BY_RESOURCE[resource]
     )
-    if resource is EventResource.USER:
-        rest_data_schema = _replace_schema_ref(
-            schema=rest_data_schema,
-            old_name="LocalUser",
-            new_name="LocalUserWithoutPassword",
-        )
     assert _without_annotations(data_schema["properties"][resource.value]) == (
         _without_annotations(rest_data_schema)
     )
-
-
-def test_user_event_local_user_is_the_rest_local_user_without_its_password(
-    openapi_schema: dict[str, Any],
-) -> None:
-    component_schemas = openapi_schema["components"]["schemas"]
-    rest_local_user_schema = component_schemas["LocalUser"]
-    event_local_user_schema = component_schemas["LocalUserWithoutPassword"]
-    assert event_local_user_schema["properties"] == {
-        name: property_schema
-        for name, property_schema in rest_local_user_schema["properties"].items()
-        if name != "password"
-    }
-    assert set(event_local_user_schema["required"]) == set(rest_local_user_schema["required"])
 
 
 @pytest.mark.parametrize(
@@ -332,27 +312,50 @@ def test_event_payload_serializes_rest_objects_with_unset_optional_fields() -> N
 
 
 def test_user_event_never_contains_a_password() -> None:
-    timestamp = datetime(2026, 12, 15, tzinfo=timezone.utc)
-    rest_user = LocalUser(
-        id="VXNlcjoz",
-        username="ana",
-        email="ana@example.com",
-        role="ADMIN",
-        created_at=timestamp,
-        updated_at=timestamp,
-        auth_method="LOCAL",
-        password="correct-horse-battery-staple",
-        password_needs_reset=False,
-    )
+    user_fields_with_a_password = {
+        "id": "VXNlcjoz",
+        "username": "ana",
+        "email": "ana@example.com",
+        "role": "ADMIN",
+        "created_at": datetime(2026, 12, 15, tzinfo=timezone.utc),
+        "updated_at": datetime(2026, 12, 15, tzinfo=timezone.utc),
+        "auth_method": "LOCAL",
+        "password": "correct-horse-battery-staple",
+        "password_needs_reset": False,
+    }
     events = [
-        _build_user_event(data=UserEventData(user=rest_user)),
         _build_user_event(
-            data=UserEventData.model_validate({"user": rest_user.model_dump(exclude_unset=True)})
+            data=UserEventData(user=LocalUser.model_validate(user_fields_with_a_password))
         ),
+        _build_user_event(data=UserEventData.model_validate({"user": user_fields_with_a_password})),
     ]
     for event in events:
         assert "password" not in event.model_dump(mode="json")["data"]["user"]
         assert "correct-horse-battery-staple" not in event.model_dump_json()
+
+
+def test_no_rest_response_or_webhook_payload_has_a_password(
+    openapi_schema: dict[str, Any],
+) -> None:
+    response_schemas = [
+        media_type["schema"]
+        for path_operations in openapi_schema["paths"].values()
+        for operation in path_operations.values()
+        for response in operation.get("responses", {}).values()
+        for media_type in response.get("content", {}).values()
+        if "schema" in media_type
+    ]
+    webhook_payload_schemas = [
+        media_type["schema"]
+        for operations in openapi_schema["webhooks"].values()
+        for media_type in operations["post"]["requestBody"]["content"].values()
+    ]
+    schema_names_with_a_password = _list_schema_names_with_property(
+        openapi_schema=openapi_schema,
+        schemas=[*response_schemas, *webhook_payload_schemas],
+        property_name="password",
+    )
+    assert schema_names_with_a_password == []
 
 
 def test_webhook_test_event_has_an_empty_data(openapi_schema: dict[str, Any]) -> None:
@@ -423,13 +426,35 @@ def _build_user_event(*, data: UserEventData) -> UserEvent:
     )
 
 
-def _replace_schema_ref(*, schema: dict[str, Any], old_name: str, new_name: str) -> dict[str, Any]:
-    replaced_schema: dict[str, Any] = json.loads(
-        json.dumps(schema).replace(
-            f'"{_SCHEMA_REF_PREFIX}{old_name}"', f'"{_SCHEMA_REF_PREFIX}{new_name}"'
-        )
-    )
-    return replaced_schema
+def _list_schema_names_with_property(
+    *, openapi_schema: dict[str, Any], schemas: list[dict[str, Any]], property_name: str
+) -> list[str]:
+    """Return the names of the schemas reachable from `schemas` that have the property.
+
+    An inline schema is named after the component it is in, or `<inline>` outside one.
+    """
+    component_schemas = openapi_schema["components"]["schemas"]
+    visited_names: set[str] = set()
+    names_with_property: set[str] = set()
+    pending: list[tuple[str, Any]] = [("<inline>", schema) for schema in schemas]
+    while pending:
+        owner_name, node = pending.pop()
+        if isinstance(node, list):
+            pending.extend((owner_name, item) for item in node)
+            continue
+        if not isinstance(node, dict):
+            continue
+        properties = node.get("properties")
+        if isinstance(properties, dict) and property_name in properties:
+            names_with_property.add(owner_name)
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith(_SCHEMA_REF_PREFIX):
+            name = ref.removeprefix(_SCHEMA_REF_PREFIX)
+            if name not in visited_names:
+                visited_names.add(name)
+                pending.append((name, component_schemas[name]))
+        pending.extend((owner_name, value) for value in node.values())
+    return sorted(names_with_property)
 
 
 def _list_allowed_values(property_schema: dict[str, Any]) -> list[str]:
