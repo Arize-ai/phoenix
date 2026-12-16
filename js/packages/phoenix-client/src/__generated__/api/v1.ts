@@ -6965,6 +6965,42 @@ export interface components {
             password?: string;
         };
         /**
+         * LocalUserWithoutPassword
+         * @description The REST `LocalUser` without its `password` field, so that no event can carry one.
+         *
+         *     Builds from a REST `LocalUser`, ignoring its password.
+         */
+        LocalUserWithoutPassword: {
+            /** Id */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Email */
+            email: string;
+            /** Username */
+            username: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "SYSTEM" | "ADMIN" | "MEMBER" | "VIEWER";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            auth_method: "LOCAL";
+            /** Password Needs Reset */
+            password_needs_reset: boolean;
+        };
+        /**
          * MessageMetadata
          * @description ``UIMessage.metadata`` as a registry of namespaces.
          */
@@ -10532,7 +10568,7 @@ export interface components {
         /** UserEventData */
         UserEventData: {
             /** User */
-            user: components["schemas"]["LocalUser"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"];
+            user: components["schemas"]["LocalUserWithoutPassword"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"];
         };
         /** ValidationError */
         ValidationError: {

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -8,11 +9,14 @@ from phoenix.server.api.events.event_payloads import (
     EVENT_PAYLOAD_MODELS,
     Event,
     ProjectEvent,
+    UserEvent,
+    UserEventData,
     WebhookTestEvent,
 )
 from phoenix.server.api.events.event_types import EventAction, EventResource, EventType
 from phoenix.server.api.openapi.schema import get_openapi_schema
 from phoenix.server.api.openapi.webhook_definitions import list_event_types
+from phoenix.server.api.routers.v1.users import LocalUser, OAuth2User
 
 _RESOURCE_PAYLOAD_MODELS = tuple(
     payload_model for payload_model in EVENT_PAYLOAD_MODELS if payload_model is not WebhookTestEvent
@@ -213,9 +217,29 @@ def test_event_payload_object_is_under_its_resource_type_and_matches_rest_respon
     rest_data_schema = _get_rest_response_resource_schema(
         openapi_schema=openapi_schema, operation_id=_REST_OPERATION_ID_BY_RESOURCE[resource]
     )
+    if resource is EventResource.USER:
+        rest_data_schema = _replace_schema_ref(
+            schema=rest_data_schema,
+            old_name="LocalUser",
+            new_name="LocalUserWithoutPassword",
+        )
     assert _without_annotations(data_schema["properties"][resource.value]) == (
         _without_annotations(rest_data_schema)
     )
+
+
+def test_user_event_local_user_is_the_rest_local_user_without_its_password(
+    openapi_schema: dict[str, Any],
+) -> None:
+    component_schemas = openapi_schema["components"]["schemas"]
+    rest_local_user_schema = component_schemas["LocalUser"]
+    event_local_user_schema = component_schemas["LocalUserWithoutPassword"]
+    assert event_local_user_schema["properties"] == {
+        name: property_schema
+        for name, property_schema in rest_local_user_schema["properties"].items()
+        if name != "password"
+    }
+    assert set(event_local_user_schema["required"]) == set(rest_local_user_schema["required"])
 
 
 @pytest.mark.parametrize(
@@ -291,6 +315,46 @@ def test_event_payload_includes_actor_when_there_is_one() -> None:
     }
 
 
+def test_event_payload_serializes_rest_objects_with_unset_optional_fields() -> None:
+    timestamp = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    user = OAuth2User(
+        id="VXNlcjoz",
+        username="ana",
+        email="ana@example.com",
+        role="ADMIN",
+        created_at=timestamp,
+        updated_at=timestamp,
+        auth_method="OAUTH2",
+    )
+    event = _build_user_event(data=UserEventData(user=user))
+    assert "oauth2_client_id" not in event.model_dump(mode="json")["data"]["user"]
+    assert "oauth2_client_id" not in json.loads(event.model_dump_json())["data"]["user"]
+
+
+def test_user_event_never_contains_a_password() -> None:
+    timestamp = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    rest_user = LocalUser(
+        id="VXNlcjoz",
+        username="ana",
+        email="ana@example.com",
+        role="ADMIN",
+        created_at=timestamp,
+        updated_at=timestamp,
+        auth_method="LOCAL",
+        password="correct-horse-battery-staple",
+        password_needs_reset=False,
+    )
+    events = [
+        _build_user_event(data=UserEventData(user=rest_user)),
+        _build_user_event(
+            data=UserEventData.model_validate({"user": rest_user.model_dump(exclude_unset=True)})
+        ),
+    ]
+    for event in events:
+        assert "password" not in event.model_dump(mode="json")["data"]["user"]
+        assert "correct-horse-battery-staple" not in event.model_dump_json()
+
+
 def test_webhook_test_event_has_an_empty_data(openapi_schema: dict[str, Any]) -> None:
     assert list_event_types(WebhookTestEvent) == (EventType.WEBHOOK_TEST,)
     assert EventType.WEBHOOK_TEST.resource is EventResource.WEBHOOK
@@ -319,6 +383,7 @@ def test_webhook_test_event_has_an_empty_data(openapi_schema: dict[str, Any]) ->
         ("UserApiKeyEvent", "key"),
         ("SystemApiKeyEvent", "key"),
         ("CustomModelProviderEvent", "config"),
+        ("UserEvent", "password"),
     ],
 )
 def test_event_payload_data_never_contains_secrets(
@@ -331,8 +396,9 @@ def test_event_payload_data_never_contains_secrets(
         openapi_schema=openapi_schema, payload_model_name=payload_model_name
     )
     for property_schema in data_schema["properties"].values():
-        object_schema = component_schemas[_get_ref_name(property_schema)]
-        assert secret_property_name not in object_schema["properties"]
+        for option_schema in property_schema.get("oneOf", [property_schema]):
+            object_schema = component_schemas[_get_ref_name(option_schema)]
+            assert secret_property_name not in object_schema["properties"]
 
 
 def _build_project_event_fields() -> dict[str, Any]:
@@ -344,6 +410,26 @@ def _build_project_event_fields() -> dict[str, Any]:
         "timestamp": datetime(2026, 12, 15, tzinfo=timezone.utc),
         "data": {"project": {"id": "UHJvamVjdDox", "name": "default"}},
     }
+
+
+def _build_user_event(*, data: UserEventData) -> UserEvent:
+    return UserEvent(
+        id="msg_user",
+        type=EventType.USER_CREATED,
+        resource_type=EventResource.USER,
+        action=EventAction.CREATED,
+        timestamp=datetime(2026, 12, 15, tzinfo=timezone.utc),
+        data=data,
+    )
+
+
+def _replace_schema_ref(*, schema: dict[str, Any], old_name: str, new_name: str) -> dict[str, Any]:
+    replaced_schema: dict[str, Any] = json.loads(
+        json.dumps(schema).replace(
+            f'"{_SCHEMA_REF_PREFIX}{old_name}"', f'"{_SCHEMA_REF_PREFIX}{new_name}"'
+        )
+    )
+    return replaced_schema
 
 
 def _list_allowed_values(property_schema: dict[str, Any]) -> list[str]:

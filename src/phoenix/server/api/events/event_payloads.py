@@ -9,7 +9,7 @@ delivered.
 
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import Self
 
@@ -31,7 +31,7 @@ from phoenix.server.api.routers.v1.project_evaluators import ProjectEvaluator
 from phoenix.server.api.routers.v1.projects import Project
 from phoenix.server.api.routers.v1.prompt_models import Prompt, PromptVersion, PromptVersionTag
 from phoenix.server.api.routers.v1.sandbox_configs import SandboxConfig
-from phoenix.server.api.routers.v1.users import User
+from phoenix.server.api.routers.v1.users import DbUser, LDAPUser, OAuth2User, UserData
 
 
 class UserActor(V1RoutesBaseModel):
@@ -110,6 +110,16 @@ class Event(V1RoutesBaseModel):
                 f"and action {self.action.value!r} joined by a dot"
             )
         return self
+
+    # The REST models in `data` leave optional fields UNDEFINED, which only serialize when
+    # unset fields are excluded, as the REST routes do with `response_model_exclude_unset`.
+    def model_dump(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        kwargs.setdefault("exclude_unset", True)
+        return super().model_dump(*args, **kwargs)
+
+    def model_dump_json(self, *args: Any, **kwargs: Any) -> str:
+        kwargs.setdefault("exclude_unset", True)
+        return super().model_dump_json(*args, **kwargs)
 
 
 class ProjectEventData(V1RoutesBaseModel):
@@ -394,8 +404,26 @@ class AnnotationConfigEvent(Event):
     data: AnnotationConfigEventData
 
 
+class LocalUserWithoutPassword(UserData, DbUser):
+    """The REST `LocalUser` without its `password` field, so that no event can carry one.
+
+    Builds from a REST `LocalUser`, ignoring its password.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    auth_method: Literal["LOCAL"]
+    password_needs_reset: bool
+
+
+EventUser = Annotated[
+    Union[LocalUserWithoutPassword, OAuth2User, LDAPUser],
+    Field(discriminator="auth_method"),
+]
+
+
 class UserEventData(V1RoutesBaseModel):
-    user: User
+    user: EventUser
 
 
 class UserEvent(Event):

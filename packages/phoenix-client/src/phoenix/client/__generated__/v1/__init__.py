@@ -553,6 +553,17 @@ class LocalUser(LocalUserData):
     password_needs_reset: bool
 
 
+class LocalUserWithoutPassword(TypedDict):
+    id: str
+    created_at: str
+    updated_at: str
+    email: str
+    username: str
+    role: Literal["SYSTEM", "ADMIN", "MEMBER", "VIEWER"]
+    auth_method: Literal["LOCAL"]
+    password_needs_reset: bool
+
+
 class NamedParentReference(TypedDict):
     id: str
     name: str
@@ -1441,7 +1452,7 @@ class UserApiKeyEventData(TypedDict):
 
 
 class UserEventData(TypedDict):
-    user: Union[LocalUser, OAuth2User, LDAPUser]
+    user: Union[LocalUserWithoutPassword, OAuth2User, LDAPUser]
 
 
 class ValidationError(TypedDict):
