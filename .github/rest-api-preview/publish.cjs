@@ -1,6 +1,12 @@
 const { readFile } = require("node:fs/promises");
 
 const marker = "<!-- phoenix-rest-api-preview -->";
+const artifactRoute =
+  "/repos/{owner}/{repo}/pulls/{pull_number}/artifacts/{identifier}";
+const artifactRequest = {
+  identifier: "REST API changes",
+  headers: { "X-GitHub-Api-Version": "2026-03-10" },
+};
 
 /**
  * @param {{github: import("@octokit/rest").Octokit, context: import("@actions/github/lib/context").Context, changed: boolean}} options
@@ -53,6 +59,15 @@ async function publishPreview({ github, context, changed }) {
     if (previous)
       await issues.deleteComment({ ...repo, comment_id: previous.id });
     await git.deleteRef({ ...repo, ref });
+    try {
+      await github.request("DELETE " + artifactRoute, {
+        ...repo,
+        pull_number: number,
+        ...artifactRequest,
+      });
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
     return;
   }
 
@@ -95,6 +110,14 @@ async function publishPreview({ github, context, changed }) {
   } else {
     await issues.createComment({ ...issue, body });
   }
+  await github.request("PUT " + artifactRoute, {
+    ...repo,
+    pull_number: number,
+    ...artifactRequest,
+    type: "embedded_html",
+    body: await readFile("report/rest-api.html", "utf8"),
+    commit_oid: current.head.sha,
+  });
 }
 
 module.exports = { publishPreview };
