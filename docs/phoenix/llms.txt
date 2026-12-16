@@ -534,7 +534,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### OpenTelemetry & OpenInference
 
-- [Span kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): The agent span kinds (LLM, CHAIN, AGENT, TOOL, RETRIEVER, EMBEDDING, RERANKER, GUARDRAIL, EVALUATOR, PROMPT, DECISION, UNKNOWN): what each is for, its attributes, an example span, and Python and TypeScript code that creates it
+- [OpenInference Span Kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): Choose a span kind (LLM, AGENT, TOOL, RETRIEVER, DECISION, and more) and set its attributes in Python or TypeScript
 
 ### Prompts
 
