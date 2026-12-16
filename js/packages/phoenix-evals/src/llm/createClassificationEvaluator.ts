@@ -1,4 +1,6 @@
 import type {
+  ClassificationChoices,
+  ClassificationChoicesMap,
   CreateClassificationEvaluatorArgs,
   CreateCriteriaClassificationEvaluatorArgs,
 } from "../types/evals";
@@ -48,8 +50,14 @@ import { CriteriaClassificationEvaluator } from "./CriteriaClassificationEvaluat
 export function createClassificationEvaluator<
   RecordType extends Record<string, unknown>,
 >(
-  args: CreateClassificationEvaluatorArgs<RecordType>
-): ClassificationEvaluator<RecordType>;
+  args: CreateClassificationEvaluatorArgs<RecordType, readonly string[]>
+): ClassificationEvaluator<RecordType, readonly string[]>;
+export function createClassificationEvaluator<
+  RecordType extends Record<string, unknown>,
+  ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
+>(
+  args: CreateClassificationEvaluatorArgs<RecordType, ChoicesType>
+): ClassificationEvaluator<RecordType, ChoicesType>;
 export function createClassificationEvaluator<
   RecordType extends Record<string, unknown>,
 >(
@@ -57,25 +65,34 @@ export function createClassificationEvaluator<
 ): CriteriaClassificationEvaluator<RecordType>;
 export function createClassificationEvaluator<
   RecordType extends Record<string, unknown>,
+  ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
 >(
   args:
-    | CreateClassificationEvaluatorArgs<RecordType>
+    | CreateClassificationEvaluatorArgs<RecordType, ChoicesType>
     | CreateCriteriaClassificationEvaluatorArgs<RecordType>
 ):
-  | ClassificationEvaluator<RecordType>
+  | ClassificationEvaluator<RecordType, ChoicesType>
   | CriteriaClassificationEvaluator<RecordType> {
   if (isCriteriaClassificationEvaluatorArgs(args)) {
     return new CriteriaClassificationEvaluator<RecordType>(args);
   }
-  return new ClassificationEvaluator<RecordType>(args);
+  return new ClassificationEvaluator<RecordType, ChoicesType>(args);
 }
 
 function isCriteriaClassificationEvaluatorArgs<
   RecordType extends Record<string, unknown>,
+  ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
 >(
   args:
-    | CreateClassificationEvaluatorArgs<RecordType>
+    | CreateClassificationEvaluatorArgs<RecordType, ChoicesType>
     | CreateCriteriaClassificationEvaluatorArgs<RecordType>
 ): args is CreateCriteriaClassificationEvaluatorArgs<RecordType> {
-  return Array.isArray(args.choices);
+  // A plain label list (readonly string[]) is label-only classification, not
+  // criteria. Criteria are objects ({ name, instruction, labels, ... }). Treat
+  // any array as criteria unless it is a non-empty list of strings, so an empty
+  // array still routes to the criteria path and is rejected as "no criteria".
+  if (!Array.isArray(args.choices)) {
+    return false;
+  }
+  return !(args.choices.length > 0 && typeof args.choices[0] === "string");
 }

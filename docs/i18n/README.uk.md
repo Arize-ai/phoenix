@@ -309,7 +309,6 @@ Phoenix створено для роботи як з людьми, так і з 
 - 🐞 Повідомляйте про помилки через [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Стежте за нами в [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Стежте за нами в [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Ознайомтеся з нашою [дорожньою картою](https://github.com/orgs/Arize-ai/projects/45), щоб дізнатися, куди ми рухаємося далі.
 - 🧑‍🏫 Заглибтеся в усе, що стосується [агентів](http://arize.com/ai-agents/) та [оцінювання LLM](https://arize.com/llm-evaluation), у навчальних центрах (Learning Hubs) Arize.
 
 ## Несумісні зміни

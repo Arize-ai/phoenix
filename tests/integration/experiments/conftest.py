@@ -125,14 +125,21 @@ class CustomProviders(NamedTuple):
     bedrock: str
 
 
-class DatasetEvaluators(NamedTuple):
-    """Container for dataset evaluator IDs."""
+class DatasetEvaluatorRef(NamedTuple):
+    """ID and binding name of a dataset evaluator."""
 
-    openai: str
-    openai_responses: str
-    anthropic: str
-    google_genai: str
-    bedrock: str
+    id: str
+    name: str
+
+
+class DatasetEvaluators(NamedTuple):
+    """Container for dataset evaluators."""
+
+    openai: DatasetEvaluatorRef
+    openai_responses: DatasetEvaluatorRef
+    anthropic: DatasetEvaluatorRef
+    google_genai: DatasetEvaluatorRef
+    bedrock: DatasetEvaluatorRef
 
 
 # =============================================================================
@@ -512,9 +519,8 @@ async def _dataset_evaluators(
     suffix = token_hex(8)
 
     async with httpx2.AsyncClient(base_url=_app.base_url) as client:
-        # Output config names (and tool names) are stored on dataset_evaluators and
-        # drive experiment annotation names; use stable names. Suffix only the dataset
-        # evaluator row name for uniqueness within the dataset.
+        # Output config names (and tool names) differ from the suffixed binding names;
+        # single-output experiment annotations are named after the binding.
         # Create OpenAI evaluator
         openai_output_name = "openai_eval"
         openai_data = await _gql(
@@ -538,7 +544,8 @@ async def _dataset_evaluators(
                 }
             },
         )
-        openai_id = str(openai_data["createDatasetLlmEvaluator"]["evaluator"]["id"])
+        openai_node = openai_data["createDatasetLlmEvaluator"]["evaluator"]
+        openai_ref = DatasetEvaluatorRef(id=str(openai_node["id"]), name=str(openai_node["name"]))
 
         # Create OpenAI Responses API evaluator
         openai_responses_output_name = "openai_responses_eval"
@@ -563,8 +570,10 @@ async def _dataset_evaluators(
                 }
             },
         )
-        openai_responses_id = str(
-            openai_responses_data["createDatasetLlmEvaluator"]["evaluator"]["id"]
+        openai_responses_node = openai_responses_data["createDatasetLlmEvaluator"]["evaluator"]
+        openai_responses_ref = DatasetEvaluatorRef(
+            id=str(openai_responses_node["id"]),
+            name=str(openai_responses_node["name"]),
         )
 
         # Create Anthropic evaluator
@@ -590,7 +599,11 @@ async def _dataset_evaluators(
                 }
             },
         )
-        anthropic_id = str(anthropic_data["createDatasetLlmEvaluator"]["evaluator"]["id"])
+        anthropic_node = anthropic_data["createDatasetLlmEvaluator"]["evaluator"]
+        anthropic_ref = DatasetEvaluatorRef(
+            id=str(anthropic_node["id"]),
+            name=str(anthropic_node["name"]),
+        )
 
         # Create Google GenAI evaluator
         google_output_name = "google_eval"
@@ -615,7 +628,8 @@ async def _dataset_evaluators(
                 }
             },
         )
-        google_id = str(google_data["createDatasetLlmEvaluator"]["evaluator"]["id"])
+        google_node = google_data["createDatasetLlmEvaluator"]["evaluator"]
+        google_ref = DatasetEvaluatorRef(id=str(google_node["id"]), name=str(google_node["name"]))
 
         # Create Bedrock evaluator
         bedrock_output_name = "bedrock_eval"
@@ -640,14 +654,18 @@ async def _dataset_evaluators(
                 }
             },
         )
-        bedrock_id = str(bedrock_data["createDatasetLlmEvaluator"]["evaluator"]["id"])
+        bedrock_node = bedrock_data["createDatasetLlmEvaluator"]["evaluator"]
+        bedrock_ref = DatasetEvaluatorRef(
+            id=str(bedrock_node["id"]),
+            name=str(bedrock_node["name"]),
+        )
 
         evaluators = DatasetEvaluators(
-            openai=openai_id,
-            openai_responses=openai_responses_id,
-            anthropic=anthropic_id,
-            google_genai=google_id,
-            bedrock=bedrock_id,
+            openai=openai_ref,
+            openai_responses=openai_responses_ref,
+            anthropic=anthropic_ref,
+            google_genai=google_ref,
+            bedrock=bedrock_ref,
         )
 
         yield evaluators
@@ -658,14 +676,8 @@ async def _dataset_evaluators(
             DELETE_DATASET_EVALUATORS,
             {
                 "input": {
-                    "datasetEvaluatorIds": [
-                        openai_id,
-                        openai_responses_id,
-                        anthropic_id,
-                        google_id,
-                        bedrock_id,
-                    ],
-                    "deleteAssociatedPrompt": True,
+                    "datasetEvaluatorIds": [evaluator.id for evaluator in evaluators],
+                    "deleteAssociatedPromptOrDecision": True,
                 }
             },
         )

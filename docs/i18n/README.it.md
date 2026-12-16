@@ -309,7 +309,6 @@ Unitevi alla nostra community per entrare in contatto con migliaia di sviluppato
 - 🐞 Segnalate i bug tramite [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Seguiteci su [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Seguiteci su [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Consultate la nostra [roadmap](https://github.com/orgs/Arize-ai/projects/45) per scoprire le prossime novità.
 - 🧑‍🏫 Approfondite tutto su [agenti](http://arize.com/ai-agents/) e [valutazioni LLM](https://arize.com/llm-evaluation) nei Learning Hub di Arize.
 
 ## Modifiche incompatibili

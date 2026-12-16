@@ -79,7 +79,9 @@ localPath, created before opening the remote stream, and renames it only on
 success. Failure leaves an existing destination
 intact and removes staging. Existing permissions are preserved; new files use
 mode 0600, avoiding process-global umask changes. Streams have no size cap.
-Invalid Timeout returns ErrBadRequest before any request.
+A localPath that is a directory, or a symbolic link to one, and an invalid
+Timeout return ErrBadRequest before any request; a cancelled ctx is checked
+first.
 
 #### FileSystem.Glob
 
@@ -194,7 +196,8 @@ func (f *FileSystem) ReadText(ctx context.Context, path string, opts *ReadFileOp
 ```
 
 ReadText reads strict UTF-8, preserving a leading BOM. Invalid encoding returns
-ErrBadRequest instead of silently replacing bytes. Bounds are those of ReadFile.
+ErrBadRequest naming the path instead of silently replacing bytes; ReadFile
+reads such a file. Bounds are those of ReadFile.
 
 #### FileSystem.Remove
 
@@ -797,6 +800,9 @@ TransferProgress reports cumulative file bytes, excluding multipart framing.
 type UploadOptions struct {
 	// Atomic writes a temporary file then renames it. Unsupported servers return
 	// ErrAtomicUploadUnsupported; the SDK never silently retries non-atomically.
+	// Without Atomic the upload writes the destination in place, so a cancelled
+	// or failed upload can leave it truncated; set Atomic when readers must see
+	// either the old file or the whole new one.
 	Atomic bool
 	// OnProgress runs synchronously with monotonically increasing byte counts.
 	// Keep it short. Panics are contained, like callback failures in the other SDKs.

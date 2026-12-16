@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from difflib import unified_diff
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
@@ -218,6 +218,7 @@ class ScanInput:
     thread: ThreadSnapshot
     code: Optional[CodeBundle]
     static_findings: list[Finding] = field(default_factory=list)
+    additional_policy: str = ""
 
     @property
     def images(self) -> list[ScanImage]:
@@ -237,6 +238,7 @@ class ScanInput:
 class Verdict:
     verdict: Literal["pass", "fail"]
     reason: str
+    reasoning_summary: str = ""
 
 
 def validate_images(images: Sequence[ScanImage]) -> None:
@@ -737,16 +739,19 @@ def request_content(scan_input: ScanInput) -> Any:
 def scan(scan_input: ScanInput) -> Verdict:
     """One tool-free Messages API request that returns a pass/fail verdict on the input."""
     validate_images(scan_input.images)
+    system = (FACTORY_DIR / "security_scan_prompt.md").read_text()
+    if scan_input.additional_policy:
+        system += "\n\n" + scan_input.additional_policy
     with anthropic.Anthropic(timeout=TIMEOUT_SECONDS, max_retries=0) as client:
         response = client.messages.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
-            thinking={"type": "adaptive"},
+            thinking={"type": "adaptive", "display": "summarized"},
             output_config={
                 "effort": EFFORT,
                 "format": {"type": "json_schema", "schema": VERDICT_SCHEMA},
             },
-            system=(FACTORY_DIR / "security_scan_prompt.md").read_text(),
+            system=system,
             messages=[{"role": "user", "content": request_content(scan_input)}],
         )
     write_summary(
@@ -765,14 +770,19 @@ def scan(scan_input: ScanInput) -> Verdict:
     texts = [block.text for block in response.content if block.type == "text"]
     if len(texts) != 1:
         raise ValueError("The security model did not return one verdict")
-    return parse_verdict(texts[0])
+    reasoning_summary = "\n\n".join(
+        block.thinking for block in response.content if block.type == "thinking" and block.thinking
+    )
+    return replace(parse_verdict(texts[0]), reasoning_summary=reasoning_summary)
 
 
 def fingerprint(scan_input: ScanInput) -> str:
     """Hash of the serialized input plus the scanner policy: this module (so the model and
     request settings too), the Semgrep rules and the system prompt. Any change misses the cache."""
     policy = b"".join((FACTORY_DIR / name).read_bytes() for name in POLICY_FILES)
-    return hashlib.sha256(scan_input.serialize() + policy).hexdigest()
+    return hashlib.sha256(
+        scan_input.serialize() + policy + scan_input.additional_policy.encode()
+    ).hexdigest()
 
 
 def cached_verdict(*, key: str) -> tuple[Optional[Path], Optional[Verdict]]:
@@ -790,6 +800,8 @@ def find_admission_problem(
     pr: Optional[dict[str, Any]] = None,
     snapshot: Optional[ThreadSnapshot] = None,
     subject: Optional[dict[str, Any]] = None,
+    additional_policy: str = "",
+    log_details: bool = True,
 ) -> Optional[str]:
     try:
         snapshot = snapshot if snapshot is not None else read_thread(number=number, kind=kind)
@@ -820,7 +832,12 @@ def find_admission_problem(
             if pr is not None:
                 code, code_findings = code_bundle(pr=pr, destination=destination)
                 findings.extend(code_findings)
-            scan_input = ScanInput(thread=snapshot, code=code, static_findings=findings)
+            scan_input = ScanInput(
+                thread=snapshot,
+                code=code,
+                static_findings=findings,
+                additional_policy=additional_policy,
+            )
             if len(scan_input.serialize()) > MAX_INPUT_BYTES:
                 raise ValueError("too-large-to-scan: combined input exceeds 512 KiB")
             input_hash = fingerprint(scan_input)
@@ -831,30 +848,40 @@ def find_admission_problem(
                 verdict = scan(scan_input)
                 if cache is not None:
                     cache.parent.mkdir(parents=True, exist_ok=True)
-                    cache.write_bytes(canonical_json(asdict(verdict)))
+                    cache.write_bytes(
+                        canonical_json({"verdict": verdict.verdict, "reason": verdict.reason})
+                    )
             write_summary(
                 f"Admission scan {kind}#{number}, SHA {code.sha if code else 'n/a'}, "
-                f"input {input_hash}: {verdict.verdict}\n{verdict.reason}"
+                f"input {input_hash}: {verdict.verdict}"
             )
-            for finding in findings:
-                write_summary(json.dumps(asdict(finding), ensure_ascii=True))
+            if log_details:
+                write_summary(verdict.reason)
+                if verdict.reasoning_summary:
+                    write_summary(f"Scanner reasoning summary:\n{verdict.reasoning_summary}")
+                for finding in findings:
+                    write_summary(json.dumps(asdict(finding), ensure_ascii=True))
             if verdict.verdict == "fail":
-                write_summary(
-                    json.dumps(
-                        asdict(
-                            Finding(
-                                f"{kind}#{number}",
-                                1,
-                                "hostile-toward-factory",
-                                verdict.reason,
-                                "agent",
+                if log_details:
+                    write_summary(
+                        json.dumps(
+                            asdict(
+                                Finding(
+                                    f"{kind}#{number}",
+                                    1,
+                                    "hostile-toward-factory",
+                                    verdict.reason,
+                                    "agent",
+                                )
                             )
                         )
                     )
-                )
                 return "the security scan rejected the input; see the workflow step summary"
             return None
     except Exception as error:
+        if not log_details:
+            write_summary(f"Admission scan unavailable ({type(error).__name__})")
+            return "the security scan could not complete; see the workflow run and retry"
         if str(error).startswith("uninspectable-file:"):
             write_summary(str(error))
             return (

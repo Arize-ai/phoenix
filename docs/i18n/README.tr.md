@@ -309,7 +309,6 @@ Binlerce AI geliştiricisiyle bağlantı kurmak için topluluğumuza katılın.
 - 🐞 Hataları [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) üzerinden bildirin.
 - 𝕏 Bizi [𝕏](https://twitter.com/ArizePhoenix)'te takip edin.
 - 💼 Bizi [LinkedIn](https://www.linkedin.com/showcase/113218220)'de takip edin.
-- 🗺️ Bundan sonra nereye gittiğimizi görmek için [yol haritamıza](https://github.com/orgs/Arize-ai/projects/45) göz atın.
 - 🧑‍🏫 Arize'ın Learning Hub'larında [ajanlar](http://arize.com/ai-agents/) ve [LLM değerlendirmeleri](https://arize.com/llm-evaluation) hakkındaki her şeyi derinlemesine inceleyin.
 
 ## Geriye Dönük Uyumsuz Değişiklikler

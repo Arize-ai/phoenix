@@ -309,7 +309,6 @@ Bliv en del af vores fællesskab og kom i kontakt med tusindvis af AI-udviklere.
 - 🐞 Rapportér fejl via [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Følg os på [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Følg os på [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Se vores [roadmap](https://github.com/orgs/Arize-ai/projects/45) for at se, hvor vi er på vej hen.
 - 🧑‍🏫 Dyk ned i alt om [agenter](http://arize.com/ai-agents/) og [LLM-evalueringer](https://arize.com/llm-evaluation) i Arizes Learning Hubs.
 
 ## Bagudinkompatible ændringer

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isObject } from "@phoenix/typeUtils";
+import { isRedacted } from "@phoenix/utils/redactionUtils";
 
 /**
  * Detect duplicate keys in raw JSON string before parsing.
@@ -167,3 +168,74 @@ export const stringToHttpHeadersSchema = z.string().transform((input, ctx) => {
     return z.NEVER;
   }
 });
+
+/**
+ * One HTTP header as edited in a form. `value` is either plaintext or a token
+ * the server issued for the stored value, which is sent back unchanged.
+ */
+const httpHeaderRowSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a header name")
+    .pipe(httpHeaderNameSchema),
+  value: z
+    .string()
+    .refine((value) => value.trim() !== "", "Enter a header value")
+    .refine(
+      (value) => isRedacted(value) || HTTP_HEADER_VALUE_PATTERN.test(value),
+      "Header value must only contain visible ASCII characters"
+    ),
+});
+
+export type HttpHeaderRow = z.infer<typeof httpHeaderRowSchema>;
+
+/**
+ * Whether a header row is still empty, like one the user added but has not
+ * filled in. An empty row sets no header.
+ */
+export function isBlankHeaderRow(row: {
+  name: string;
+  value: string;
+}): boolean {
+  return row.name.trim() === "" && row.value === "";
+}
+
+/**
+ * A list of HTTP headers whose names are unique, ignoring case as HTTP does.
+ * Empty rows are allowed; a row with only a name or only a value is an error.
+ * The duplicate is reported on the later row's name.
+ */
+export const httpHeaderRowsSchema = z
+  .array(z.object({ name: z.string(), value: z.string() }))
+  .superRefine((rows, ctx) => {
+    const seenNames = new Set<string>();
+    rows.forEach((row, index) => {
+      if (isBlankHeaderRow(row)) {
+        return;
+      }
+      const result = httpHeaderRowSchema.safeParse(row);
+      if (!result.success) {
+        for (const issue of result.error.issues) {
+          ctx.addIssue({
+            code: "custom",
+            path: [index, ...issue.path],
+            message: issue.message,
+          });
+        }
+      }
+      const lowercaseName = row.name.trim().toLowerCase();
+      if (!lowercaseName) {
+        return;
+      }
+      if (seenNames.has(lowercaseName)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [index, "name"],
+          message:
+            "Duplicate header names found (header names are case-insensitive)",
+        });
+      }
+      seenNames.add(lowercaseName);
+    });
+  });

@@ -29,3 +29,8 @@ If your evaluator needs **any** of the above, it cannot run on WebAssembly. Use 
 ## Running untrusted code
 
 WebAssembly runs the Python interpreter inside a strictly isolated environment — memory is partitioned and the script has no built-in access to the filesystem, network, or operating system. The sandbox still runs in the Phoenix server process, so the script shares CPU and memory with Phoenix. For the full security model, see WebAssembly's [Security](https://webassembly.org/docs/security/) documentation.
+
+## Next steps
+
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator that runs in this sandbox.
+- [Sandboxes](/docs/phoenix/settings/sandboxes): the sandbox providers and the configurations that code evaluators use.

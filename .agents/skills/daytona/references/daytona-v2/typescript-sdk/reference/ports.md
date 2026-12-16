@@ -160,8 +160,9 @@ Callers send the token in the `X-Daytona-Preview-Token` header. Public
 endpoints need no token (`token === ''`). The returned link exposes
 `expiresAt` when the token expiry is knowable. A client that can
 mint (a project key, no caller-supplied token) gets a short-lived sandbox
-access token scoped to exactly this port for private endpoints. Otherwise,
-or if minting fails, the route token is passed through unchanged.
+access token scoped to exactly this port for private endpoints, minted in
+place of the preview-url route's token. Otherwise, or if minting fails,
+the preview-url route's token is passed through unchanged.
 
 A port that is not exposed yet is exposed first (privately, as
 `expose` does): this call registers a preview endpoint. The sandbox

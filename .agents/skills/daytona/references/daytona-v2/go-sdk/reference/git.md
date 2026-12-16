@@ -65,6 +65,11 @@ func (g *Git) Clone(ctx context.Context, url, path string, opts *GitCloneOptions
 
 Clone clones url into path. Depth and Timeout are validated locally.
 
+A timeout ends the SDK's wait, not the clone in the sandbox: a clone that
+times out can keep running and leave path behind, and a retry into the same
+path then fails because it is not empty. Clone into a new path, or remove
+the old one first.
+
 **Example**:
 
 ```go
@@ -196,6 +201,7 @@ func (g *Git) Pull(ctx context.Context, path string, opts *GitCredentialOptions)
 ```
 
 Pull pulls from the named or configured remote, with a default 30-minute total deadline.
+It is fast-forward only: when the histories have diverged it fails instead of merging.
 
 #### Git.Push
 
@@ -251,13 +257,16 @@ type GitCloneOptions struct {
 	Depth int
 	// InsecureSkipTLS disables certificate checks only for this clone.
 	InsecureSkipTLS bool
-	// Username authenticates to the remote.
+	// Username authenticates to the remote. The SDK sends a non-empty Username
+	// and Password as given, but the sandbox uses them only as a pair: with just
+	// one of them the clone runs without credentials.
 	Username string
 	// Password authenticates to the remote. For a personal access token, set
 	// Username to "git" and Password to the token.
 	Password string
 	// Timeout replaces the total request deadline; zero defaults to 30 minutes,
 	// NoTimeout disables it. The caller context always bounds the request.
+	// Expiry ends the SDK's wait, not the clone (see [Git.Clone]).
 	Timeout time.Duration
 }
 ```
@@ -361,17 +370,23 @@ const (
 
 ```go
 type GitCredentialOptions struct {
-	// Username authenticates to the remote.
+	// Username authenticates to the remote. The SDK sends a non-empty Username
+	// and Password as given, but the sandbox uses them only as a pair: with just
+	// one of them the operation runs without credentials.
 	Username string
 	// Password authenticates to the remote. For a personal access token, set
 	// Username to "git" and Password to the token.
 	Password string
-	// Branch selects a remote branch; empty preserves Git's default behavior.
+	// Branch names the branch: for Pull it must be the checked-out branch
+	// (otherwise ErrBadRequest); for Push, empty pushes the checked-out branch.
 	Branch string
-	// Remote selects a named remote; empty preserves Git's default behavior.
+	// Remote names a remote configured in the repository, not a URL. Empty
+	// means origin, except for a Pull with no Branch, which then pulls the
+	// checked-out branch's configured upstream.
 	Remote string
 	// Timeout replaces the total request deadline; zero defaults to 30 minutes,
-	// NoTimeout disables it. Context cancellation remains effective.
+	// NoTimeout disables it. Context cancellation remains effective. Expiry
+	// ends the SDK's wait, not the pull or push in the sandbox.
 	Timeout time.Duration
 }
 ```

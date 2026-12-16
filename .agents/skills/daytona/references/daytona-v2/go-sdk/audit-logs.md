@@ -4,9 +4,9 @@ View and monitor all user actions across your Daytona organization.
 
 Audit logs are records of the actions in an organization and its sandboxes: who acted, with which credential, on which resource, and with what result. They serve as evidence in security investigations and compliance reviews, and trace a change to the request that made it.
 
-Daytona records audit logs for every organization. Each entry records an action, the actor and credential behind it, its target, and the result. Management-plane actions, such as changes to members and credentials, are always recorded, and the capture of workload-plane actions, such as sandbox activity, can be turned off. Entries are retained for 365 days.
+Daytona records an audit log for every organization, and the log belongs to that organization alone. Management-plane actions, such as changes to members and credentials, are always recorded, while workload-plane actions, such as sandbox activity, are recorded only while their capture is on. Each entry stays in the log until its retention period ends.
 
-Use audit logs to trace security incidents and review member access and role changes for compliance. Read them in the dashboard, or query them with the CLI and the API to filter entries in scripts. Querying them requires the Enterprise [plan](../platform/billing.md#get-the-plan), and entries are recorded on every plan.
+Use audit logs to trace security incidents and review member access and role changes for compliance. Read them in the dashboard, and filter them down to the entries that a review needs. Querying them requires the Enterprise [plan](../platform/billing.md#get-the-plan), and entries are recorded on every plan.
 
 ## Contents
 
@@ -25,7 +25,7 @@ Audit logs are used when you must know who did what, when, and with which creden
 
 - **Debugging.** Sandbox lifecycle problems, such as a failed start, are traced to the request that caused them. Each entry carries the HTTP status code and the error message. Entries for a failed action show the Error outcome, which covers 4xx and 5xx codes.
 
-- **Compliance reviews.** Actions across the organization stay on record for 365 days. Management-plane actions, such as changes to members and credentials, are always recorded and cannot be turned off. Earlier entries stay readable until retention ends, even after workload-plane capture is turned off.
+- **Compliance reviews.** Actions across the organization stay on record for 365 days. Earlier entries stay readable until retention ends, even after workload-plane capture is turned off.
 
 - **Access reviews.** Member role changes and removals, invitations, and the creation and role updates of service accounts are recorded with the previous and the new roles. A review shows who granted which access and when. Previewing a role change does not create an entry.
 
@@ -33,13 +33,7 @@ Audit logs are used when you must know who did what, when, and with which creden
 
 ## List audit logs
 
-List audit logs to review the actions recorded in an organization. An audit log list holds one entry per recorded action, and each entry names the actor, the target, and the result.
-
-The audit log of an organization holds the entries of each project, and of organization-level actions that belong to no project. An entry stays in the list until its retention period ends.
-
-List audit logs from the dashboard to inspect single entries, or programmatically to collect them in a script. The list returns entries newest first, one page at a time, and each page holds the cursor of the next one. On plans other than Enterprise, the dashboard shows the audit log table as disabled and empty under an Enterprise notice.
-
-**Dashboard columns:**
+List audit logs to review the actions recorded in an organization. An audit log list holds one entry per recorded action, and each entry names the actor and the result.
 
 | **Column**                | **Description**                                |
 | ------------------------- | ---------------------------------------------- |
@@ -61,10 +55,6 @@ daytona audit list --org {organizationId}
 | **Flag** | **Description** |
 | --- | --- |
 | `--org` | Sets the organization to read.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
 
 **API:**
 
@@ -88,6 +78,9 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs' \
       "actor_email": "user@example.com",
       "actor_key_id": null,
       "actor_key_prefix": null,
+      "actor_service_account_id": null,
+      "actor_created_by": null,
+      "actor_partner": null,
       "action": "create",
       "target_type": "sandbox",
       "target_id": "{sandboxId}",
@@ -104,19 +97,11 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `org_id` | Sets the organization to read.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
+| `cursor` | Continues from a previous page. |
 
 ### Filter audit logs
 
 Filter audit logs to narrow the list to the entries that a review needs. A filter keeps only the entries whose value for one field matches the value it sets.
-
-Filters narrow the audit log of one organization to the entries that match every filter at once. A time range bounds the entries by the moment each action was recorded.
-
-Filter audit logs by action, target, actor, status code, and time range to find the entries of one incident. Filters match exactly unless they name an operator. A request takes up to 10 filters.
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
 2. Click **Select date range**
@@ -133,21 +118,17 @@ daytona audit list --org {organizationId} --limit 100 --action create --target-t
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `create` |
-| `--action-not-in` | Leaves out entries with any of the listed actions.<br />**Format:** a comma-separated list<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `stop,start` |
+| `--action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions) |
+| `--action-not-in` | Leaves out entries with any of the listed actions.<br />**Maximum:** 100 actions<br />**Format:** a comma-separated list<br />**Value:** the [audit actions](#list-audit-actions) |
 | `--actor` | Filters by actor.<br />**Format:** a user ID or API key ID |
 | `--all` | Lists every page. |
 | `--cursor` | Continues from a previous page. |
-| `--end-at` | Filters out entries recorded at or after this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
+| `--end-at` | Filters out entries recorded at or after this time.<br />**Format:** an RFC 3339 timestamp |
 | `--limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `--start-at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `--status` | Filters by HTTP status code.<br />**Example:** `500` |
+| `--start-at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp |
+| `--status` | Filters by HTTP status code. |
 | `--target-id` | Filters by the ID of the affected resource. |
-| `--target-type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
+| `--target-type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions) |
 
 **API:**
 
@@ -158,29 +139,20 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs?limit=100&action=
 
 | **Field** | **Description** |
 | --- | --- |
-| `action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `create` |
+| `action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions) |
 | `actor` | Filters by actor.<br />**Format:** a user ID or API key ID |
+| `actor_partner` | Filters by the partner application that authenticated the actor. |
 | `cursor` | Continues from a previous page. |
-| `end_at` | Filters out entries recorded at or after this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
+| `end_at` | Filters out entries recorded at or after this time.<br />**Format:** an RFC 3339 timestamp |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `start_at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `status` | Filters by HTTP status code.<br />**Example:** `500` |
+| `start_at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp |
+| `status` | Filters by HTTP status code. |
 | `target_id` | Filters by the ID of the affected resource. |
-| `target_type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
-> - **Compatibility:** A filter field[op]=value applies one operator: `eq`, `not`, `in`, `not_in`, `gt`, `gte`, `lt`, or `lte`. The range operators `gt`, `gte`, `lt`, and `lte` apply only to status.
-> - **Limits:** `in` and `not_in` take up to 100 comma-separated values. Each request accepts at most 10 filters.
+| `target_type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions) |
 
 ### Refresh audit logs
 
 Refresh audit logs to keep the list current as new events occur in the organization. A refresh fetches the current page of entries again at once.
-
-Auto-refresh in the dashboard repeats the refresh at an interval, so new entries appear in the audit log list without a manual refresh of the page.
-
-Refresh the list once before you read it, or turn on auto-refresh to watch activity as it happens. Auto-refresh stays off until you choose an interval.
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
 2. Click **Refresh now**
@@ -190,10 +162,6 @@ Refresh the list once before you read it, or turn on auto-refresh to watch activ
 ## List audit actions
 
 List audit actions to see which actions the audit log records for each target type. An audit action is the operation an entry records, such as a delete, on a target type such as a sandbox.
-
-The catalog of audit actions is the same for every organization. It holds one entry per target type the audit log records, with the actions possible for each, derived from the audited operations.
-
-Use the list to build valid [filters](#filter-audit-logs) for audit log queries. Some pairs of a target type and an action record more than one operation, or an operation that their names do not show.
 
 **Target types:**
 
@@ -272,11 +240,11 @@ func main() {
 
 ## Log structure
 
-An audit log entry is the record of one action in an organization. Its fields name who performed the action, with which credential, on which resource, and with what result.
+A log structure is the set of fields that every entry of a log holds. Each field records one part of an action, such as its actor or its result, so that entries from different actions can be compared and filtered field by field.
 
-An audit log entry has the same set of fields as every other entry, and a field that does not apply to an action is null, such as the project of an organization-level action.
+An audit log entry is a fixed set of fields that every entry shares, whatever the action. A field that does not apply to an action stays empty, such as the project of an action on the organization itself.
 
-Read the fields to trace an action to its actor, credential, and request origin. An action by a signed-in user carries the user ID, and an action by an API key carries the key ID and prefix.
+Read the fields to trace an action to its actor, credential, and request origin. Read the [metadata](#metadata) of an entry for the details of a change that the fields cannot hold, and its [outcome](#outcomes) for the class of its result.
 
 | **Field**          | **Type**         | **Description**                                                                   |
 | ------------------ | ---------------- | --------------------------------------------------------------------------------- |
@@ -288,6 +256,9 @@ Read the fields to trace an action to its actor, credential, and request origin.
 | `actor_email`      | string \| null   | Email of the user who performed the action                                        |
 | `actor_key_id`     | string \| null   | ID of the API key used, or `null` when the actor is a signed-in user              |
 | `actor_key_prefix` | string \| null   | Prefix of the API key used, for identifying a key without exposing it             |
+| `actor_service_account_id` | string \| null | ID of the service account that performed the action                          |
+| `actor_created_by` | string \| null   | ID of the user who created the API key used, or `null` when the caller cannot view organization members |
+| `actor_partner`    | string \| null   | Partner application that authenticated the actor                                  |
 | `action`           | string           | Operation executed (e.g. `create`, `start`, `stop`)                               |
 | `target_type`      | string           | Resource type affected (e.g. `sandbox`, `snapshot`)                               |
 | `target_id`        | string \| null   | ID of the affected resource                                                       |
@@ -302,9 +273,9 @@ Read the fields to trace an action to its actor, credential, and request origin.
 
 Metadata is the extra context an audit log entry carries about its action. It holds the details of one action that the fixed fields of an entry cannot express.
 
-The metadata of an entry holds context that was already resolved while the action was handled, and it never contains secret values. Its keys depend on the target type and the action.
+The metadata of an audit log entry is context about its action as it stood when the action was handled, and it never contains secret values. Its keys depend on the type of target and on the action.
 
-Read the metadata to see the details of a change, such as the roles before and after it. Entries for target type and action pairs not listed in the table have empty or null metadata. The roles and previous roles keys each hold an array of role slugs.
+Read the metadata to see the details of a change, such as the roles before and after it. An entry whose target type and action are not in the table carries no metadata.
 
 | **Target type**               | **Action** | **Keys**                                                                                                                       |
 | ----------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -320,7 +291,7 @@ Read the metadata to see the details of a change, such as the roles before and a
 | **`project_service_account`** | `delete`  | `revoked_keys`: number of API keys revoked with the membership                                                             |
 | **`organization`**            | `update`  | `audit_logs_disabled` (boolean) when the entry records the audit logging toggle. Other updates have no metadata            |
 | **`organization`**            | `delete`  | `revoked_keys`: number of API keys revoked, `revoked_org_keys`: number of organization API keys revoked, `projects`: number of projects deleted with the organization |
-| **`organization_user`**       | `update`  | `previous_roles`, `roles`                                                                                                  |
+| **`organization_user`**       | `update`  | `previous_roles`, `roles`: arrays of role slugs                                                                            |
 | **`organization_user`**       | `delete`  | `previous_roles`, `roles` (empty), `self_removal` (boolean), `revoked_keys`: number of API keys revoked with the membership |
 | **`organization_invitation`** | `create`  | `email`, `previous_roles`, `roles`                                                                                         |
 | **`organization_invitation`** | `delete`  | `email`, `previous_roles`, `roles` (empty)                                                                                 |
@@ -333,9 +304,9 @@ Read the metadata to see the details of a change, such as the roles before and a
 
 An outcome is the class of result that an action ended with, such as success or error. One class covers many specific results, which makes the results of different actions comparable.
 
-The outcome of an audit log entry is the group that the dashboard puts its HTTP status code in. An entry with no recorded status code has the unknown outcome.
+The outcome of an audit log entry is the class of the status code that records the result of its action, or Unknown when no status code was recorded. It is a label computed from the entry for display, not a field stored with it.
 
-Use outcomes to spot failed actions in the dashboard without reading the status code of each entry. Entries for a failed action show the Error outcome.
+Use outcomes to spot failed actions in the dashboard without reading the status code of each entry. An outcome names the class of a result, never its cause.
 
 | **Outcome**  | **Description**                          |
 | ------------ | ---------------------------------------- |
@@ -348,10 +319,6 @@ Use outcomes to spot failed actions in the dashboard without reading the status 
 ## Turn audit logging off
 
 Turn audit logging off to stop recording sandbox activity in the audit log of an organization. Audit logging is the capture of actions as audit log entries.
-
-The audit logging setting belongs to the organization and covers its workload-plane actions, such as sandbox activity. Management-plane actions, such as changes to the organization, its members, and its credentials, are always recorded.
-
-Turn capture off when the organization needs no record of sandbox activity. Audit logging is on by default, and every change to the setting is recorded as an update on the organization target. Turning capture off is not retroactive, so earlier entries stay readable until their 365-day retention ends. Both requests return the current state.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Turn off **Capture organization activity**
@@ -381,12 +348,7 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs/config' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `disabled` | Turns workload-plane capture off.<br />**Required** |
-| `org_id` | Sets the organization.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Prerequisites:** The requests require a signed-in user token, not an API key.
+| `disabled` | Turns workload-plane capture off, or back on.<br />**Required** |
 
 ## Permissions
 

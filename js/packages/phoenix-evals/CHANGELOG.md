@@ -1,5 +1,13 @@
 # @arizeai/phoenix-evals
 
+## 2.9.0
+
+### Minor Changes
+
+- d4c40ea: Classify multiple criteria in one request. `createClassificationEvaluator` now also accepts a list of criteria as `choices`, each with a `name`, an `instruction`, `labels` mapped to optional descriptions, an optional `scoreMap` and an optional `optimizationDirection`. It returns a `CriteriaClassificationEvaluator` whose `evaluate` resolves to one `CriterionResult` per criterion. Labels stay constrained to each criterion's labels in the structured-output schema, and a criterion that fails (an unknown label, a missing answer or a decision-model refusal) carries a `failure`, its reason as the explanation and `failure_kind` in the metadata, without discarding the other criteria. `generateClassifications` is the multi-criterion counterpart of `generateClassification`.
+- c55e498: Add a built-in language detection evaluator (createLanguageDetectionEvaluator) that classifies the primary natural language of a conversation session into a fixed label set. `ClassificationEvaluator`'s `choices` may now be a plain list of labels (no score map), and a `ClassificationChoices` type is exported. The choices type is now carried through the evaluator's arguments, constructor, and return type, so `evaluator.choices` reflects the real shape of the choices passed in (a label list or a score map) rather than being asserted.
+- 0ff4e70: Add a built-in sentiment evaluator (createSentimentEvaluator) that classifies the user's expressed sentiment in a conversation as positive / neutral / negative.
+
 ## 2.8.1
 
 ### Patch Changes

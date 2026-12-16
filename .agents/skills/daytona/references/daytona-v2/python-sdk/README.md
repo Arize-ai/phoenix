@@ -8,13 +8,6 @@ Daytona provides the Python SDK as a synchronous root client and an asynchronous
 
 Use the Python SDK to run sandboxes from Python 3.10 or later. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import resource types, such as Sandbox and ImageBuilder, from daytona.v2.
 
-| **Concept**              | **Description**                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| **Root client**          | The object a program creates first, which holds the credential and the connections.   |
-| **Asynchronous client**  | A client whose methods are coroutines that a program awaits instead of blocking on.   |
-| **Version namespace**    | The part of a client that targets one version of the platform interface.              |
-| **Client configuration** | The credential and connection settings that a client is created with.                 |
-
 ## Contents
 
 - [Install the Python SDK](#install-the-python-sdk)
@@ -25,10 +18,6 @@ Use the Python SDK to run sandboxes from Python 3.10 or later. Send every new op
 ## Install the Python SDK
 
 Install the Python SDK to call sandboxes from a Python program. An installation downloads a package and its dependencies into a Python environment.
-
-An installation of the Python SDK holds both version namespaces in one package. Optional extras add the libraries for request tracing and for the v0 namespace.
-
-Install the package with pip into Python 3.10 or later. Add the otel extra to emit OpenTelemetry request spans, or the v0-sdk extra to use the v0 namespace.
 
 **CLI:**
 
@@ -46,10 +35,6 @@ pip install "daytona[v0-sdk]>=2,<3"
 ## Configure the client
 
 Configure the client to choose its credential and how it connects to the platform. A configuration is the set of values that a program starts with instead of values written into its code.
-
-A client configuration is copied when the root client is created, so later changes to it have no effect on that client.
-
-Configure the client in code, or leave a field unset to read it from the environment, as [authentication](./authentication.md) describes. Set exactly one credential: an API key, or a JWT scoped to a project for v2 or to an organization for v0. The configuration has no API URL or region field, so pass the region to each v2 create. The [DaytonaConfig reference](./reference/daytona.md#daytonaconfig) lists every field.
 
 **Sync:**
 
@@ -77,14 +62,10 @@ with Daytona(config) as daytona:
 | `jwt_token`               | Sets the JWT of a signed-in user, which the client exchanges for a short-lived project token.<br />**Default:** the value of DAYTONA_JWT_TOKEN |
 | `project_id`              | Scopes the JWT to a project for daytona.v2.<br />**Default:** the value of DAYTONA_PROJECT_ID                     |
 | `organization_id`         | Scopes the JWT to an organization for daytona.v0.<br />**Default:** the value of DAYTONA_ORGANIZATION_ID           |
-| `request_timeout`         | Sets the total time of one daytona.v2 request, in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit<br />**Example:** `30` |
+| `request_timeout`         | Sets the total time of one daytona.v2 request, in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 | `connection_pool_maxsize` | Sets the maximum number of live and keep-alive HTTP connections.<br />**Format:** a positive integer              |
 | `otel_enabled`            | Emits client spans when the otel extra is installed.<br />**Default:** the value of DAYTONA_OTEL_ENABLED           |
 | `target`                  | Sets the default region of daytona.v0, and is deprecated.                                                         |
-
-> **Notes:**
->
-> - The DAYTONA_V2_API_URL environment variable selects the daytona.v2 API endpoint, and the SDK ignores DAYTONA_API_URL.
 
 **Async:**
 
@@ -117,22 +98,14 @@ if __name__ == "__main__":
 | `jwt_token`               | Sets the JWT of a signed-in user, which the client exchanges for a short-lived project token.<br />**Default:** the value of DAYTONA_JWT_TOKEN |
 | `project_id`              | Scopes the JWT to a project for daytona.v2.<br />**Default:** the value of DAYTONA_PROJECT_ID                     |
 | `organization_id`         | Scopes the JWT to an organization for daytona.v0.<br />**Default:** the value of DAYTONA_ORGANIZATION_ID           |
-| `request_timeout`         | Sets the total time of one daytona.v2 request, in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit<br />**Example:** `30` |
+| `request_timeout`         | Sets the total time of one daytona.v2 request, in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 | `connection_pool_maxsize` | Sets the maximum number of live and keep-alive HTTP connections.<br />**Format:** a positive integer              |
 | `otel_enabled`            | Emits client spans when the otel extra is installed.<br />**Default:** the value of DAYTONA_OTEL_ENABLED           |
 | `target`                  | Sets the default region of daytona.v0, and is deprecated.                                                         |
 
-> **Notes:**
->
-> - The DAYTONA_V2_API_URL environment variable selects the daytona.v2 API endpoint, and the SDK ignores DAYTONA_API_URL.
-
 ## Create a sandbox
 
 Create a sandbox to run code in an isolated virtual machine. Creation provisions a resource and returns a handle to it once the resource is ready.
-
-A creation of a sandbox returns a sandbox object that the program uses for every later call on that sandbox. Its calls go through the client that created it, so they stop working once that client closes.
-
-Create the sandbox inside a with block, so the root client closes its connections when the block ends. Close the root client, not the v2 namespace: a namespace client closed on its own stays cached and fails on later calls.
 
 **Sync:**
 
@@ -158,10 +131,6 @@ if __name__ == "__main__":
 | **Parameter**  | **Description**                                                                   |
 | -------------- | --------------------------------------------------------------------------------- |
 | `wait_seconds` | Sets how long the create waits for the sandbox to start, in seconds.<br />**Default:** `60` |
-
-> **Notes:**
->
-> - The root client reads the API key from the DAYTONA_API_KEY environment variable when the code passes no configuration.
 
 **Async:**
 
@@ -189,10 +158,6 @@ if __name__ == "__main__":
 | -------------- | --------------------------------------------------------------------------------- |
 | `wait_seconds` | Sets how long the create waits for the sandbox to start, in seconds.<br />**Default:** `60` |
 
-> **Notes:**
->
-> - The root client reads the API key from the DAYTONA_API_KEY environment variable when the code passes no configuration.
-
 ## Reference
 
 A library reference is the documentation of every class, method, and type that a library exposes. It is generated from the source code of the library, so it matches the released package.
@@ -216,6 +181,8 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Mcp](./reference/mcp.md)
+- [Services](./reference/services.md)
 - [Types](./reference/types.md)
 - [Shared errors](./reference/shared-errors.md)
 - [Errors](./reference/errors.md)

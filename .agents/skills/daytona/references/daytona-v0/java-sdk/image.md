@@ -42,6 +42,64 @@ Creates a Python Debian slim image.
 
 - `Image` - new `Image` using a Python slim base image
 
+#### fromDockerfile()
+```java
+public static Image fromDockerfile(String path)
+```
+
+Creates an image definition from an existing Dockerfile.
+
+The Dockerfile's directory is the build context: the sources of its `COPY`
+instructions are uploaded to Daytona object storage when the image is used to create a
+snapshot or a Sandbox. Like Docker, files excluded by `<Dockerfile name>.dockerignore`
+next to the Dockerfile, or else by `.dockerignore` in the context, are not uploaded.
+
+A `COPY` source outside the Dockerfile's directory, such as `../shared` or an
+absolute path, is read and uploaded as well. Use `#fromDockerfile(String, boolean)` with
+`strictContext` to reject such sources instead.
+```java
+Image image = Image.fromDockerfile("Dockerfile");
+```
+
+**Parameters**:
+
+- `path` _String_ - path to the Dockerfile; a leading `~` is expanded to the user home
+
+**Returns**:
+
+- `Image` - new `Image` holding the Dockerfile and its build context sources
+
+**Throws**:
+
+- `DaytonaNotFoundException` - if the Dockerfile does not exist
+- `IllegalArgumentException` - if `path` exists but is not a regular file
+
+#### fromDockerfile()
+```java
+public static Image fromDockerfile(String path, boolean strictContext)
+```
+
+Creates an image definition from an existing Dockerfile.
+
+Like `#fromDockerfile(String)`. With `strictContext`, a `COPY` source that
+resolves outside the Dockerfile's directory is rejected instead of read. Sources that
+legitimately live elsewhere belong in `#addLocalFile(String, String)` or
+`#addLocalDir(String, String)`.
+
+**Parameters**:
+
+- `path` _String_ - path to the Dockerfile; a leading `~` is expanded to the user home
+- `strictContext` _boolean_ - whether to reject `COPY` sources outside the build context
+
+**Returns**:
+
+- `Image` - new `Image` holding the Dockerfile and its build context sources
+
+**Throws**:
+
+- `DaytonaNotFoundException` - if the Dockerfile does not exist
+- `IllegalArgumentException` - if `path` exists but is not a regular file, or `strictContext` is set and a source lies outside the build context
+
 #### pipInstall()
 ```java
 public Image pipInstall(String... packages)
@@ -207,8 +265,9 @@ Returns generated Dockerfile content.
 public List<Context> getContexts()
 ```
 
-Returns the local build contexts registered with `#addLocalFile(String, String)` and
-`#addLocalDir(String, String)`, in insertion order.
+Returns the local build contexts registered with `#fromDockerfile(String)`,
+`#addLocalFile(String, String)` and `#addLocalDir(String, String)`, in insertion
+order.
 
 **Returns**:
 

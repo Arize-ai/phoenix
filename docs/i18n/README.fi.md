@@ -309,7 +309,6 @@ Liity yhteisöömme ja verkostoidu tuhansien AI-kehittäjien kanssa.
 - 🐞 Ilmoita virheistä [GitHub Issuesissa](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Seuraa meitä [𝕏](https://twitter.com/ArizePhoenix):ssä.
 - 💼 Seuraa meitä [LinkedInissä](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Tutustu [tiekarttaamme](https://github.com/orgs/Arize-ai/projects/45) nähdäksesi, mihin olemme menossa seuraavaksi.
 - 🧑‍🏫 Syvenny kaikkeen [agentteihin](http://arize.com/ai-agents/) ja [LLM-arviointeihin](https://arize.com/llm-evaluation) liittyvään Arizen Learning Hubeissa.
 
 ## Rikkovat muutokset

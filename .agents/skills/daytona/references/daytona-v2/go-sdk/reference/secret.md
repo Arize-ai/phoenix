@@ -4,6 +4,8 @@
 
 - [Secrets](#secrets)
 - [ListSecretsOptions](#listsecretsoptions)
+- [SandboxSecretAttachment](#sandboxsecretattachment)
+- [SandboxSecretBinding](#sandboxsecretbinding)
 - [SandboxSecretsInfo](#sandboxsecretsinfo)
 - [Secret](#secret)
 - [SecretSearchSort](#secretsearchsort)
@@ -135,6 +137,35 @@ type ListSecretsOptions struct {
 
 ListSecretsOptions selects one page of secret metadata.
 
+## SandboxSecretAttachment
+
+```go
+type SandboxSecretAttachment struct {
+	// Name identifies the project secret.
+	Name string `json:"name"`
+	// Env selects the environment variable. Empty omits the alias: create uses
+	// Name, while replacement preserves an existing alias or uses Name for a new attachment.
+	Env string `json:"env,omitempty"`
+}
+```
+
+SandboxSecretAttachment attaches a project secret with an optional environment alias.
+It contains no secret value.
+
+## SandboxSecretBinding
+
+```go
+type SandboxSecretBinding struct {
+	// Name is the project secret's name.
+	Name string
+	// Env is the environment variable the secret is injected under.
+	Env string
+}
+```
+
+SandboxSecretBinding is an attached secret and the environment variable it
+is injected under.
+
 ## SandboxSecretsInfo
 
 ```go
@@ -143,7 +174,7 @@ type SandboxSecretsInfo struct {
 	Secrets []string
 	// DesiredRevision is the requested revision.
 	DesiredRevision int64
-	// ETag is the opaque token required by ReplaceSecrets.
+	// ETag is the opaque token required by secret replacement.
 	ETag string
 	// AppliedRevision is nil until an applied revision is reported.
 	AppliedRevision *int64
@@ -155,6 +186,9 @@ type SandboxSecretsInfo struct {
 	CaptureStatus string
 	// CaptureUnresolvedCount is nil unless an unresolved count was reported.
 	CaptureUnresolvedCount *int32
+	// Bindings pairs each attached secret with the environment variable it is
+	// injected under, in the order of Secrets; empty when the response carries none.
+	Bindings []SandboxSecretBinding
 }
 ```
 

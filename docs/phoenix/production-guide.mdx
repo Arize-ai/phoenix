@@ -3,7 +3,7 @@ title: "Production Guide"
 description: "Moving your application to production: steps for reliability and scale"
 ---
 
-Moving to production involves two distinct concerns, and this guide is organized around them:
+Moving to production involves two distinct concerns:
 
 - **[Tracing pipeline](#tracing-pipeline)** — how your instrumented application delivers telemetry to Phoenix reliably and efficiently. Configured in your application's OpenTelemetry exporters and collectors.
 - **[Phoenix server](#phoenix-server)** — how you deploy, scale, and secure the self-hosted Phoenix instance that receives, stores, and serves that telemetry.
@@ -20,13 +20,15 @@ These settings live in your **instrumented application** — the OpenTelemetry e
 
 ### Enable Batch Processing
 
-Turn on the [batch processor](https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md) for spans, metrics, and logs. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes.
+Use a `BatchSpanProcessor` in your application. In Python, pass `batch=True` to `register()`. In TypeScript, `register()` uses a batch span processor by default. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes. For details, see [Export spans in batches](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel#export-spans-in-batches).
 
-The batch processor supports:
+The `BatchSpanProcessor` supports:
 
-* **Size-based batching** (batch emits when a max number of items is reached)
+* **Size-based batching** (batch emits when a max number of spans is reached, 512 by default)
 
-* **Time-based batching** (batch emits after a configurable timeout)
+* **Time-based batching** (batch emits after a configurable timeout, 5 seconds by default)
+
+If you run an OpenTelemetry Collector between your application and Phoenix, also turn on its [batch processor](https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md).
 
 ### Use gRPC Transport
 

@@ -309,7 +309,6 @@ Treten Sie unserer Community bei und vernetzen Sie sich mit Tausenden von KI-Ent
 - 🐞 Melden Sie Fehler über [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Folgen Sie uns auf [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Folgen Sie uns auf [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Werfen Sie einen Blick auf unsere [Roadmap](https://github.com/orgs/Arize-ai/projects/45), um zu sehen, wohin die Reise geht.
 - 🧑‍🏫 Tauchen Sie in den Learning Hubs von Arize tief in alles rund um [Agenten](http://arize.com/ai-agents/) und [LLM-Evaluierungen](https://arize.com/llm-evaluation) ein.
 
 ## Breaking Changes

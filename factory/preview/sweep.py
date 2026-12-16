@@ -16,7 +16,7 @@ from preview_project import (
     owned_pr_number,
     preview_wanted,
     railway,
-    upsert_comment,
+    replace_latest_comment,
 )
 
 SWEEP_BATCH_SIZE = 256
@@ -50,7 +50,9 @@ def run_cleanup(args: argparse.Namespace) -> int:
         deleted = railway("mutation($id: String!) { projectDelete(id: $id) }", id=project["id"])
         if not deleted.get("projectDelete"):
             raise RailwayError(f"Railway did not delete the preview project for PR #{args.pr}")
-        upsert_comment(pr_number=args.pr, body="The Factory Preview Railway project was removed.")
+        replace_latest_comment(
+            pr_number=args.pr, body="The Factory Preview Railway project was removed."
+        )
     return 0
 
 

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Playground compares two prompts on the same captured model call</title>
+<meta name="description" content="Prompt Playground opens a captured ChatAnthropic call from a Wonder Toys trace: the system message, the shopper's request for dinosaur toys under $25, the search-products tool result with the Dinosaur Explorer Kit at $27.99, and the model, claude-sonnet-4-6, with its 5 tools. The output first shows the recorded answer, which recommends the $27.99 kit. Compare duplicates the prompt as B. B gets one change: the budget instruction at the end of its system message. A stays unchanged, and the request, tool result, model, and tools are the same in both. Run gets a new response from each prompt for the same input. In this example, A again recommends the $27.99 kit, and B rules it out, so the instruction helped on this one request.">
+<meta name="diagram-wide" content="680x320">
+<meta name="diagram-narrow" content="340x622">
+<meta name="diagram-stills" content="1.2,2.6,4.4,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--chip); }
+  .row-on { fill: var(--accent-soft); }
+  .role { fill: var(--surface); }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .cell { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .cell-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  svg .on .body { fill: var(--accent); }
+  svg .on .chip-text { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+// The captured model call, as Playground loads it from the ChatAnthropic span.
+const MESSAGES = [
+  { role: "system", text: "You are a friendly and helpful shopping assistant for \"Wonder Toys\", a children's toy store." },
+  { role: "user", text: "Dinosaur toys for age 6, under $25" },
+  { role: "tool", text: "Dinosaur Explorer Kit, $27.99" },
+  { role: "model", text: "claude-sonnet-4-6 · 5 tools" },
+];
+const INSTRUCTION = "+ Respect the shopper's stated budget.";
+const RECORDED = "Recorded answer: recommends the $27.99 kit";
+const OUTPUTS = ["Recommends the $27.99 kit again", "Rules out the $27.99 kit"];
+
+const COMPARE = [1.0, 1.6];
+const EDIT = [3.0, 3.7];
+const RUN = 5.2;
+const DURATION = 9.6;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const rowH = 28;
+    const rowGap = 4;
+    const colW = narrow ? width : (width - 24) / 2;
+
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    // Shortens text with an ellipsis so that it fits its row.
+    const clip = (cls, text, maxWidth) => {
+      if (measure(cls, text) <= maxWidth) return text;
+      let cut = text;
+      while (cut.length && measure(cls, `${cut}…`) > maxWidth) cut = cut.slice(0, -1);
+      return `${cut.trimEnd()}…`;
+    };
+    const roleW = Math.ceil(Math.max(...MESSAGES.map((m) => measure("chip-text", m.role))) + 16);
+
+    const status = el("text", { class: "body", x: 0, y: 17, text: "" }, svg);
+
+    const rowsTop = 16;
+    const slotY = (slot) => rowsTop + slot * (rowH + rowGap);
+    const boxH = (slots) => slotY(slots) - rowGap + PAD;
+    const outputH = 44;
+
+    const makeColumn = ({ x, top, name, kicker }) => {
+      const g = el("g", {}, svg);
+      const head = el("text", { class: "kicker", x, y: top - 10, text: kicker }, g);
+      const box = el("rect", { class: "box", x: x + 0.5, y: top + 0.5, width: colW - 1, rx: 10 }, g);
+      const rowW = colW - 2 * PAD;
+      const textW = rowW - roleW - 12 - 12 - 8;
+      const makeRow = ({ role, text, cls = "row" }) => {
+        const rowG = el("g", {}, g);
+        const rect = el("rect", { class: cls, x: 0, y: 0, width: rowW, height: rowH, rx: 6 }, rowG);
+        if (role) {
+          el("rect", { class: "role", x: 6, y: 6, width: roleW, height: 16, rx: 4 }, rowG);
+          el("text", { class: "chip-text", x: 6 + roleW / 2, y: 17.5, "text-anchor": "middle", text: role }, rowG);
+        }
+        el("text", { class: "body", x: role ? 6 + roleW + 10 : 12, y: 18.5, text: clip("body", text, role ? textW : rowW - 24) }, rowG);
+        return { g: rowG, rect, place: (y) => rowG.setAttribute("transform", `translate(${x + PAD} ${top + y})`) };
+      };
+      const rows = MESSAGES.map((m) => makeRow(m));
+      const extra = name === "B"
+        ? makeRow({ role: null, text: INSTRUCTION, cls: "row-on" })
+        : (() => {
+          const rowG = el("g", {}, g);
+          el("rect", { class: "slot", x: 0.5, y: 0.5, width: rowW - 1, height: rowH - 1, rx: 6 }, rowG);
+          return { g: rowG, place: (y) => rowG.setAttribute("transform", `translate(${x + PAD} ${top + y})`) };
+        })();
+      if (name === "B") extra.g.setAttribute("class", "on");
+
+      const outHead = el("text", { class: "kicker", x, text: "OUTPUT" }, g);
+      const outG = el("g", {}, g);
+      const outRect = el("rect", { class: "cell", x: x + 0.5, width: colW - 1, height: outputH - 1, rx: 6 }, outG);
+      const outText = el("text", { class: "body", x: x + PAD, text: "" }, outG);
+      return { g, head, box, rows, extra, outHead, outG, outRect, outText, top };
+    };
+
+    const topA = 56;
+    const fullBox = boxH(MESSAGES.length + 1);
+    const columnH = fullBox + 30 + outputH;
+    const topB = narrow ? topA + columnH + 40 : topA;
+    const columns = [
+      makeColumn({ x: 0, top: topA, name: "A", kicker: "PROMPT A · ORIGINAL" }),
+      makeColumn({ x: narrow ? 0 : colW + 24, top: topB, name: "B", kicker: "PROMPT B · ONE CHANGE" }),
+    ];
+
+    return (t) => {
+      const compareP = ease(seg(t, ...COMPARE));
+      const editP = ease(seg(t, ...EDIT));
+      // The instruction fades in only after the rows below it have moved.
+      const addP = ease(seg(t, EDIT[1] - 0.15, EDIT[1] + 0.35));
+      const ran = t >= RUN;
+      const runP = ease(seg(t, RUN, RUN + 0.5));
+      const runOn = t >= RUN && t < RUN + 1.8;
+
+      columns.forEach((col, i) => {
+        const h = lerp(boxH(MESSAGES.length), fullBox, editP);
+        col.box.setAttribute("height", h - 1);
+        col.rows.forEach((row, j) => row.place(j === 0 ? slotY(0) : lerp(slotY(j), slotY(j + 1), editP)));
+        col.extra.place(slotY(1));
+        col.extra.g.setAttribute("opacity", addP);
+
+        const outTop = col.top + h + 30;
+        col.outHead.setAttribute("y", outTop - 10);
+        col.outRect.setAttribute("y", outTop + 0.5);
+        col.outText.setAttribute("y", outTop + outputH / 2 + 4.5);
+
+        const before = i === 0 ? RECORDED : "Not run yet";
+        const text = ran ? OUTPUTS[i] : before;
+        col.outText.textContent = text;
+        col.outText.setAttribute("opacity", ran ? runP : i === 0 ? 1 : 0.7);
+        col.outRect.setAttribute("class", runOn ? "cell-on" : !ran && i === 1 ? "slot" : "cell");
+        col.outG.setAttribute("class", runOn ? "on" : "");
+      });
+      columns[1].g.setAttribute("opacity", compareP);
+
+      if (t < COMPARE[0]) status.textContent = "Playground loads the captured ChatAnthropic call";
+      else if (t < EDIT[0]) status.textContent = "Compare duplicates the prompt as B";
+      else if (t < RUN) status.textContent = "B gets one change: the budget instruction";
+      else status.textContent = "Run: the same input, a response from each prompt";
+    };
+  },
+});
+</script>
+</body>
+</html>

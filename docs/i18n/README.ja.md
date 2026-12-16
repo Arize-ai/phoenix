@@ -309,7 +309,6 @@ Phoenix は、人間と AI コーディングエージェントのどちらか�
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) でバグを報告する。
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix) でフォローする。
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220) でフォローする。
-- 🗺️ [ロードマップ](https://github.com/orgs/Arize-ai/projects/45) で今後の方向性を確認する。
 - 🧑‍🏫 Arize の Learning Hub で [エージェント](http://arize.com/ai-agents/) と [LLM 評価](https://arize.com/llm-evaluation) について深く学ぶ。
 
 ## 破壊的変更

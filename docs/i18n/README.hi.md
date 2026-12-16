@@ -309,7 +309,6 @@ Phoenix को इस तरह बनाया गया है कि इस�
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) के माध्यम से बग रिपोर्ट करें।
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix) पर हमें फ़ॉलो करें।
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220) पर हमें फ़ॉलो करें।
-- 🗺️ हम आगे किस दिशा में जा रहे हैं, यह जानने के लिए हमारा [रोडमैप](https://github.com/orgs/Arize-ai/projects/45) देखें।
 - 🧑‍🏫 Arize के Learning Hubs पर [Agents](http://arize.com/ai-agents/) और [LLM Evaluations](https://arize.com/llm-evaluation) से जुड़ी हर चीज़ को गहराई से जानें।
 
 ## ब्रेकिंग बदलाव

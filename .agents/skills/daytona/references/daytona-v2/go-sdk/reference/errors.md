@@ -391,13 +391,17 @@ type SandboxTerminalStateError struct {
 	RawState string
 	// Reason is the server's explanation, when reported.
 	Reason string
+	// Operation names the call whose wait ended: start, stop, pause, resume,
+	// restart, delete or wait.
+	Operation string
 }
 ```
 
 SandboxTerminalStateError reports a terminal state reached before a wait target.
 State can be one the operation fell back to rather than its target: a Pause
 that fails reports started, and a Resume that cannot finish reports stopped.
-Either way, the operation did not complete.
+Either way, the operation did not complete, and the message reads
+"pause did not complete: sandbox \<id> is started".
 
 #### SandboxTerminalStateError.Error
 
@@ -642,7 +646,9 @@ Every error code in the generated catalog (`codes_catalog_N.go`), with the const
 | `RUNNER_HAS_SANDBOXES` | `CodeRunnerHasSandboxes` | `ErrRunnerHasSandboxes` | 409 |
 | `SANDBOX_ABUSE_HOLD` | `CodeSandboxAbuseHold` | `ErrSandboxAbuseHold` | 403 |
 | `SANDBOX_NOT_RUNNING` | `CodeSandboxNotRunning` | `ErrSandboxNotRunning` | 409 |
+| `SANDBOX_START_FAILED` | `CodeSandboxStartFailed` | `ErrSandboxStartFailed` | 409 |
 | `SANDBOX_TRANSITION_IN_PROGRESS` | `CodeSandboxTransitionInProgress` | `ErrSandboxTransitionInProgress` | 409 |
+| `SANDBOX_WAKING` | `CodeSandboxWaking` | `ErrSandboxWaking` | 503 |
 | `SEARCH_NOT_CONFIGURED` | `CodeSearchNotConfigured` | `ErrSearchNotConfigured` | 501 |
 | `SEARCH_UNAVAILABLE` | `CodeSearchUnavailable` | `ErrSearchUnavailable` | 503 |
 | `SECRET_ALREADY_EXISTS` | `CodeSecretAlreadyExists` | `ErrSecretAlreadyExists` | 412 |

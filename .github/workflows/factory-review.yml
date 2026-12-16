@@ -90,6 +90,7 @@ jobs:
           uv run --script factory/review.py --repo "$GH_REPO" --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" start "${args[@]}"
 
       - name: Watch session
+        id: watch
         if: steps.start.outputs.started == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.FACTORY_ANTHROPIC_API_KEY }}
@@ -100,7 +101,15 @@ jobs:
           SESSION_ID: ${{ steps.start.outputs.session_id }}
           PR_HEAD_SHA: ${{ steps.start.outputs.head_sha }}
           STATUS_COMMENT_ID: ${{ steps.start.outputs.status_comment_id }}
-        run: uv run --script factory/review.py --repo "$GH_REPO" --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" watch --session-id "$SESSION_ID" --status-comment-id "$STATUS_COMMENT_ID"
+        run: uv run --script factory/review.py --repo "$GH_REPO" --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" watch --session-id "$SESSION_ID" --status-comment-id "$STATUS_COMMENT_ID" --artifact-dir "$RUNNER_TEMP/factory-ui-evidence"
+
+      - name: Upload UI evidence
+        if: always() && steps.watch.outputs.ui_evidence == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: factory-ui-evidence-${{ steps.start.outputs.head_sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-ui-evidence/
+          if-no-files-found: ignore
 
       # The watch step reports its own failures. This uses GITHUB_TOKEN, so it lands even when
       # the app's credentials are what failed.

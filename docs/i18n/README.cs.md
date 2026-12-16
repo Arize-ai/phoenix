@@ -309,7 +309,6 @@ Připojte se k naší komunitě a spojte se s tisíci tvůrců AI.
 - 🐞 Hlaste chyby přes [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Sledujte nás na [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Sledujte nás na [LinkedInu](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Podívejte se na naši [roadmapu](https://github.com/orgs/Arize-ai/projects/45) a zjistěte, kam směřujeme dál.
 - 🧑‍🏫 Ponořte se do všeho o [agentech](http://arize.com/ai-agents/) a [evaluacích LLM](https://arize.com/llm-evaluation) ve vzdělávacích centrech Arize (Learning Hubs).
 
 ## Nekompatibilní změny

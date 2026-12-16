@@ -44,7 +44,8 @@ describe("isNonQuery", () => {
   it("returns false for a named query", () => {
     expect(
       isNonQuery({
-        query: "query GetProjects { projects { edges { node { name } } } }",
+        query:
+          "query GetProjects { projects(first: 50) { edges { node { name } } } }",
       })
     ).toBe(false);
   });
@@ -96,7 +97,7 @@ describe("isNonQuery", () => {
     expect(
       isNonQuery({
         query:
-          "# subscription OnEvent\n{ projects { edges { node { name } } } }",
+          "# subscription OnEvent\n{ projects(first: 50) { edges { node { name } } } }",
       })
     ).toBe(false);
   });
@@ -117,7 +118,7 @@ describe("isNonQuery", () => {
 describe("buildGraphqlRequest", () => {
   it("builds the same request shape used by the live command", () => {
     const request = buildGraphqlRequest({
-      query: "{ projects { edges { node { name } } } }",
+      query: "{ projects(first: 50) { edges { node { name } } } }",
       config: {
         endpoint: "http://localhost:6006/",
         apiKey: "secret-token",
@@ -136,7 +137,7 @@ describe("buildGraphqlRequest", () => {
         Authorization: "Bearer secret-token",
       },
       body: JSON.stringify({
-        query: "{ projects { edges { node { name } } } }",
+        query: "{ projects(first: 50) { edges { node { name } } } }",
       }),
     });
   });
@@ -239,7 +240,7 @@ describe("api graphql command", () => {
     await createApiCommand().parseAsync(
       [
         "graphql",
-        "{ projects { edges { node { name } } } }",
+        "{ projects(first: 50) { edges { node { name } } } }",
         "--endpoint",
         "http://localhost:6006",
       ],
@@ -248,7 +249,7 @@ describe("api graphql command", () => {
 
     expect(graphqlCapture.count).toBe(1);
     expect(graphqlCapture.bodies[0]).toEqual({
-      query: "{ projects { edges { node { name } } } }",
+      query: "{ projects(first: 50) { edges { node { name } } } }",
     });
     expect(io.stdout).toHaveBeenCalledWith(
       JSON.stringify(
@@ -273,7 +274,7 @@ describe("api graphql command", () => {
     await createApiCommand().parseAsync(
       [
         "graphql",
-        "{ projects { edges { node { name } } } }",
+        "{ projects(first: 50) { edges { node { name } } } }",
         "--endpoint",
         "http://localhost:6006",
         "--api-key",
@@ -301,7 +302,7 @@ describe("api graphql command", () => {
     expect(io.stdout).toHaveBeenCalledWith(
       expect.stringContaining(
         `  --data-raw '${JSON.stringify({
-          query: "{ projects { edges { node { name } } } }",
+          query: "{ projects(first: 50) { edges { node { name } } } }",
         })}' \\`
       )
     );
@@ -319,7 +320,7 @@ describe("api graphql command", () => {
       createApiCommand().parseAsync(
         [
           "graphql",
-          "{ projects { edges { node { name } } } }",
+          "{ projects(first: 50) { edges { node { name } } } }",
           "--endpoint",
           "http://localhost:6006",
           "--show-token",

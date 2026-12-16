@@ -61,6 +61,7 @@
 - func WithRestoreStaged
 - func WithRestoreWorktree
 - func WithSetUpstream
+- func WithStrictContext
 - func WithTimeout
 - func WithUsername
 - func WithWaitForStart
@@ -69,6 +70,7 @@
 - type CreatePty
 - type CreateSandbox
 - type ExecuteCommand
+- type FromDockerfilePath
 - type GitAuthenticate
 - type GitClone
 - type GitCommit
@@ -175,6 +177,7 @@ opts := options.Apply(
 - [func WithRestoreStaged\(staged bool\) func\(\*GitRestore\)](https://www.daytona.io/docs/en<#WithRestoreStaged>)
 - [func WithRestoreWorktree\(worktree bool\) func\(\*GitRestore\)](https://www.daytona.io/docs/en<#WithRestoreWorktree>)
 - [func WithSetUpstream\(setUpstream bool\) func\(\*GitPush\)](https://www.daytona.io/docs/en<#WithSetUpstream>)
+- [func WithStrictContext\(\) func\(\*FromDockerfilePath\)](https://www.daytona.io/docs/en<#WithStrictContext>)
 - [func WithTimeout\(timeout time.Duration\) func\(\*CreateSandbox\)](https://www.daytona.io/docs/en<#WithTimeout>)
 - [func WithUsername\(username string\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithUsername>)
 - [func WithWaitForStart\(waitForStart bool\) func\(\*CreateSandbox\)](https://www.daytona.io/docs/en<#WithWaitForStart>)
@@ -183,6 +186,7 @@ opts := options.Apply(
 - [type CreatePty](https://www.daytona.io/docs/en<#CreatePty>)
 - [type CreateSandbox](https://www.daytona.io/docs/en<#CreateSandbox>)
 - [type ExecuteCommand](https://www.daytona.io/docs/en<#ExecuteCommand>)
+- [type FromDockerfilePath](https://www.daytona.io/docs/en<#FromDockerfilePath>)
 - [type GitAuthenticate](https://www.daytona.io/docs/en<#GitAuthenticate>)
 - [type GitClone](https://www.daytona.io/docs/en<#GitClone>)
 - [type GitCommit](https://www.daytona.io/docs/en<#GitCommit>)
@@ -1019,6 +1023,23 @@ func WithSetUpstream(setUpstream bool) func(*GitPush)
 
 WithSetUpstream records the pushed branch as the upstream tracking branch \(git push \-\-set\-upstream\).
 
+<a name="WithStrictContext"></a>
+## func WithStrictContext
+
+```go
+func WithStrictContext() func(*FromDockerfilePath)
+```
+
+WithStrictContext rejects a COPY source that resolves outside the Dockerfile's directory instead of reading it.
+
+Sources that legitimately live elsewhere belong in \[daytona.DockerImage.AddLocalFile\] or \[daytona.DockerImage.AddLocalDir\].
+
+Example:
+
+```
+image, err := daytona.FromDockerfilePath("./Dockerfile", options.WithStrictContext())
+```
+
 <a name="WithTimeout"></a>
 ## func WithTimeout
 
@@ -1137,6 +1158,17 @@ type ExecuteCommand struct {
     Cwd     *string           // Working directory for command execution
     Env     map[string]string // Environment variables
     Timeout *time.Duration    // Command execution timeout
+}
+```
+
+<a name="FromDockerfilePath"></a>
+## type FromDockerfilePath
+
+FromDockerfilePath holds optional parameters for \[daytona.FromDockerfilePath\].
+
+```go
+type FromDockerfilePath struct {
+    StrictContext bool // Reject COPY sources that resolve outside the build context
 }
 ```
 

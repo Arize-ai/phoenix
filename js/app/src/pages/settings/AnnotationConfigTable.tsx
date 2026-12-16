@@ -191,7 +191,7 @@ export const AnnotationConfigTable = ({
   const data = useFragment(
     graphql`
       fragment AnnotationConfigTableFragment on Query {
-        annotationConfigs {
+        annotationConfigs(first: 1000) {
           edges {
             annotationConfig: node {
               ... on CategoricalAnnotationConfig {

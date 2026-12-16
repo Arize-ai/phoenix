@@ -309,7 +309,6 @@ Zapraszamy do naszej społeczności, w której można nawiązać kontakt z tysi�
 - 🐞 Błędy można zgłaszać w [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Zapraszamy do obserwowania nas na [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Zapraszamy do obserwowania nas na [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Zachęcamy do zapoznania się z naszą [mapą drogową](https://github.com/orgs/Arize-ai/projects/45), aby zobaczyć, dokąd zmierzamy.
 - 🧑‍🏫 W centrach wiedzy (Learning Hubs) Arize można zgłębić wszystko o [agentach](http://arize.com/ai-agents/) i [ewaluacji LLM](https://arize.com/llm-evaluation).
 
 ## Zmiany niekompatybilne wstecz

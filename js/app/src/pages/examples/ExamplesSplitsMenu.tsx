@@ -79,7 +79,7 @@ const SplitFilterMenu = ({
   const data = useLazyLoadQuery<ExamplesSplitsMenuQuery>(
     graphql`
       query ExamplesSplitsMenuQuery {
-        datasetSplits {
+        datasetSplits(first: 50) {
           edges {
             split: node {
               id

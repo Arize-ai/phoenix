@@ -7,6 +7,7 @@ public chat route. The LLM is the only mocked seam in behavioral tests.
 import asyncio
 import json
 import warnings
+from asyncio import sleep
 from collections.abc import AsyncIterator, MutableMapping, Sequence
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -18,11 +19,13 @@ import httpx2
 import pytest
 from bashkit import Bash
 from fastapi import FastAPI
+from fastmcp import FastMCP
 from openinference.instrumentation import OITracer, TraceConfig
 from openinference.semconv.resource import ResourceAttributes
 from opentelemetry.sdk.trace import TracerProvider
 from pydantic import ValidationError
 from pydantic_ai import RunContext, Tool
+from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -2241,6 +2244,194 @@ async def test_persist_db_traces_merge_with_session_does_not_warn(db: DbSessionF
         assert persisted_trace.project_session_rowid == project_session.id
 
 
+async def test_persist_db_traces_advances_session_liveness_across_turns(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = models.Project(name="pxi_dev")
+        session.add(project)
+        await session.flush()
+        project_id = project.id
+
+    first_trace = _build_backend_trace(
+        project_id=project_id,
+        trace_id="1" * 32,
+        span_id="1" * 16,
+    )
+    first_trace.project_session = models.ProjectSession(
+        session_id="pxi-session-liveness",
+        project_id=project_id,
+        start_time=first_trace.start_time,
+        end_time=first_trace.end_time,
+    )
+    async with db() as session:
+        await _persist_db_traces(session=session, db_traces=[first_trace])
+    async with db() as session:
+        first_seen_at = await session.scalar(
+            select(models.ProjectSession.last_span_ingested_at).where(
+                models.ProjectSession.session_id == "pxi-session-liveness"
+            )
+        )
+    assert first_seen_at is not None
+
+    await sleep(0.01)
+    second_trace = _build_backend_trace(
+        project_id=project_id,
+        trace_id="2" * 32,
+        span_id="2" * 16,
+    )
+    second_trace.project_session = models.ProjectSession(
+        session_id="pxi-session-liveness",
+        project_id=project_id,
+        start_time=second_trace.start_time,
+        end_time=second_trace.end_time,
+    )
+    async with db() as session:
+        await _persist_db_traces(session=session, db_traces=[second_trace])
+    async with db() as session:
+        second_seen_at = await session.scalar(
+            select(models.ProjectSession.last_span_ingested_at).where(
+                models.ProjectSession.session_id == "pxi-session-liveness"
+            )
+        )
+    assert second_seen_at is not None
+    assert second_seen_at > first_seen_at
+
+
+async def test_persist_db_traces_skips_earlier_trace_in_tombstoned_project(
+    db: DbSessionFactory,
+) -> None:
+    trace_id = "a" * 32
+    async with db() as session:
+        project = models.Project(name="pxi_dev", deleted_at=datetime.now(timezone.utc))
+        session.add(project)
+        await session.flush()
+        project_id = project.id
+        session.add(
+            _build_backend_trace(project_id=project_id, trace_id=trace_id, span_id="a" * 16)
+        )
+
+    continued_trace = _build_backend_trace(
+        project_id=project_id, trace_id=trace_id, span_id="b" * 16
+    )
+    async with db() as session:
+        await _persist_db_traces(session=session, db_traces=[continued_trace])
+    async with db() as session:
+        num_spans = await session.scalar(
+            select(func.count())
+            .select_from(models.Span)
+            .join(models.Trace)
+            .where(models.Trace.trace_id == trace_id)
+        )
+    assert num_spans == 1
+
+
+async def test_persist_db_traces_continues_a_session_owned_by_a_tombstoned_project(
+    db: DbSessionFactory,
+) -> None:
+    trace_id = "c" * 32
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    async with db() as session:
+        live_project = models.Project(name="pxi_dev")
+        owner_project = models.Project(name="owner", deleted_at=datetime.now(timezone.utc))
+        session.add_all([live_project, owner_project])
+        await session.flush()
+        live_project_id = live_project.id
+        earlier_trace = _build_backend_trace(
+            project_id=live_project_id, trace_id=trace_id, span_id="c" * 16
+        )
+        earlier_trace.project_session = models.ProjectSession(
+            session_id="pxi-owned-session",
+            project_id=owner_project.id,
+            start_time=now,
+            end_time=now,
+        )
+        session.add(earlier_trace)
+
+    continued_trace = _build_backend_trace(
+        project_id=live_project_id, trace_id=trace_id, span_id="d" * 16
+    )
+    continued_trace.project_session = models.ProjectSession(
+        session_id="pxi-other-session",
+        project_id=live_project_id,
+        start_time=now,
+        end_time=now,
+    )
+    async with db() as session:
+        await _persist_db_traces(session=session, db_traces=[continued_trace])
+    async with db() as session:
+        num_spans = await session.scalar(
+            select(func.count())
+            .select_from(models.Span)
+            .join(models.Trace)
+            .where(models.Trace.trace_id == trace_id)
+        )
+    assert num_spans == 2
+
+
+async def test_persist_db_traces_leaves_skipped_tombstoned_traces_untouched(
+    db: DbSessionFactory,
+) -> None:
+    tombstoned_trace_id = "e" * 32
+    live_trace_id = "f" * 32
+    root_span = _build_backend_span(span_id="e" * 16)
+    child_span = _build_backend_span(span_id="1" * 16, parent_id="e" * 16, span_kind="LLM")
+    child_span.llm_token_count_prompt = 5
+    async with db() as session:
+        tombstoned_project = models.Project(name="gone", deleted_at=datetime.now(timezone.utc))
+        live_project = models.Project(name="pxi_dev")
+        session.add_all([tombstoned_project, live_project])
+        await session.flush()
+        tombstoned_project_id, live_project_id = tombstoned_project.id, live_project.id
+        session.add(
+            _build_backend_trace(
+                project_id=tombstoned_project_id,
+                trace_id=tombstoned_trace_id,
+                spans=[root_span, child_span],
+            )
+        )
+
+    skipped_trace = _build_backend_trace(
+        project_id=tombstoned_project_id, trace_id=tombstoned_trace_id, span_id="2" * 16
+    )
+    skipped_trace.project_session = models.ProjectSession(
+        session_id="skipped-session",
+        project_id=tombstoned_project_id,
+        start_time=skipped_trace.start_time,
+        end_time=skipped_trace.end_time,
+    )
+    live_trace = _build_backend_trace(
+        project_id=live_project_id, trace_id=live_trace_id, span_id="3" * 16
+    )
+    async with db() as session:
+        project_ids = await _persist_db_traces(
+            session=session, db_traces=[skipped_trace, live_trace]
+        )
+
+    assert project_ids == (live_project_id,)
+    async with db() as session:
+        assert (
+            await session.scalar(
+                select(models.Span.cumulative_llm_token_count_prompt).where(
+                    models.Span.span_id == "e" * 16
+                )
+            )
+            == 0
+        )
+        assert (
+            await session.scalar(
+                select(func.count())
+                .select_from(models.ProjectSession)
+                .where(models.ProjectSession.session_id == "skipped-session")
+            )
+            == 0
+        )
+        assert (
+            await session.scalar(select(models.Span.id).where(models.Span.span_id == "3" * 16))
+            is not None
+        )
+
+
 def _build_backend_span(
     *,
     span_id: str,
@@ -3269,6 +3460,80 @@ async def test_chat_turn_hands_the_agent_the_phoenix_mcp_server(
     assert "<name>phoenix-graphql</name>" in seen["instructions"]
 
 
+async def test_chat_turn_calling_an_mcp_app_tool_persists_the_turn(
+    app: FastAPI,
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tool that declares an MCP Apps UI resource (``_meta.ui.resourceUri``)
+    makes pydantic-ai stream a ``data-mcp-apps`` chunk for its call. The turn
+    still completes and its transcript persists and reloads."""
+    resource_uri = "ui://charts/chart.html"
+    apps_server: FastMCP = FastMCP("apps")
+
+    @apps_server.resource(resource_uri, mime_type="text/html;profile=mcp-app")
+    def chart_page() -> str:
+        return "<html><body>chart</body></html>"
+
+    @apps_server.tool(meta={"ui": {"resourceUri": resource_uri}})
+    def show_chart(title: str) -> str:
+        return f"Rendered chart {title!r}."
+
+    app.state.docs_mcp_server = MCPToolset(apps_server)
+
+    async def stream_function(
+        messages: list[ModelMessage],
+        agent_info: AgentInfo,
+    ) -> AsyncIterator[str | DeltaToolCalls]:
+        already_called_tool = any(
+            isinstance(part, ToolReturnPart) and part.tool_name == "show_chart"
+            for part in messages[-1].parts
+        )
+        if already_called_tool:
+            yield "Here is your chart."
+        else:
+            yield {1: DeltaToolCall(name="show_chart", json_args=json.dumps({"title": "Latency"}))}
+
+    def function(messages: list[ModelMessage], agent_info: AgentInfo) -> ModelResponse:
+        return ModelResponse(parts=[ToolCallPart(tool_name="summary", args={"summary": "title"})])
+
+    _mock_turn_models(
+        monkeypatch, FunctionModel(function=function, stream_function=stream_function)
+    )
+    agent_session_id = await _create_agent_session_row(db)
+
+    response = await httpx_client.post(
+        _chat_url(agent_session_id),
+        json=_chat_body(
+            "35353535-3535-4353-8353-353535353535",
+            _user_message("Show me a latency chart"),
+        ),
+    )
+
+    assert response.status_code == 200
+    chunks = _stream_chunks(response.text)
+    assert [chunk for chunk in chunks if chunk["type"] == "error"] == []
+    assert any(
+        chunk["type"] == "tool-output-available" and "Latency" in json.dumps(chunk["output"])
+        for chunk in chunks
+    )
+    assert any(chunk["type"] == "data-transcript-persisted" for chunk in chunks)
+
+    async with db() as session:
+        agent_session_rowid = await session.scalar(select(models.AgentSession.id))
+        assert agent_session_rowid is not None
+        stored_messages = await _load_session_messages(session, agent_session_rowid)
+    assert [message["role"] for message in stored_messages] == ["user", "assistant"]
+    assistant_parts = stored_messages[-1]["parts"]
+    assert "tool-show_chart" in [part["type"] for part in assistant_parts]
+    assert [part["text"] for part in assistant_parts if part["type"] == "text"] == [
+        "Here is your chart."
+    ]
+    for message in stored_messages:
+        PhoenixUIMessage.model_validate(message)
+
+
 async def test_generated_session_title_is_limited(
     db: DbSessionFactory,
     httpx_client: httpx2.AsyncClient,
@@ -3703,6 +3968,23 @@ async def test_create_session_route_rejects_long_title(
     )
 
     assert response.status_code == 422
+
+
+async def test_create_session_route_rejects_a_decision_only_provider(
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+) -> None:
+    response = await httpx_client.post(
+        "/v1/agent_sessions",
+        json=_create_session_body(
+            model={"providerType": "builtin", "provider": "TYPESAFE", "modelName": "jev"}
+        ),
+    )
+
+    assert response.status_code == 400
+    assert "offers decision models only" in response.text
+    async with db() as session:
+        assert (await session.scalars(select(models.AgentSession))).all() == []
 
 
 async def test_create_session_route_yields_a_chattable_session(

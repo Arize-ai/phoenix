@@ -3,16 +3,13 @@ title: "Compare prompt changes in Playground"
 description: "Replay a model step, change one instruction, and decide what to test with the complete agent."
 ---
 
-{/* video: TODO */}
+import Diagram from "/docs/snippets/diagram.mdx";
 
 In one recorded run, a shopper asked for toys under \$25, but the [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) shopping assistant agent recommended a \$27.99 kit. Could a clearer budget instruction help it follow the shopper's limit?
 
 In [Phoenix Playground](/docs/phoenix/prompt-engineering/overview-prompts/prompt-playground), you can edit a model's instructions and compare its responses. You'll try a clearer budget instruction on the same model input to see whether it's worth testing with the complete agent.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-playground-light-69c57e7f8b6a.svg" alt="Replay one model step with the captured messages and search results. Compare the original prompt with a budget instruction, then test the full agent." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-playground-dark-7428bb1df361.svg" alt="Replay one model step with the captured messages and search results. Compare the original prompt with a budget instruction, then test the full agent." />
-</Frame>
+<Diagram name="playground-ab-replay" title="How Playground compares two prompts on the same captured model call" wide="680x320" narrow="340x622" version="7cb5380cfa857d91" />
 
 ## Before you start
 
@@ -27,7 +24,10 @@ Start with the model call that received the search results:
 - At the top right of the selected span, use the play button labeled **Prompt Playground** to open that model call in Playground.
 
 <Frame caption="The pointer shows the Playground button on the selected model span, then the captured call opening in Playground.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-playground-open-44cb6d750ee2.gif" alt="Light-mode animation highlighting the Prompt Playground button on a selected ChatAnthropic span and opening the captured model call in Playground." />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="The pointer moves to the Prompt Playground button on the selected ChatAnthropic span, and the captured model call opens in Playground with its system message, model, and recorded output" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/playground-open.mp4" type="video/mp4" />
+    The Prompt Playground button on a selected model span opens the captured call in Playground
+  </video>
 </Frame>
 
 Once Playground opens:
@@ -41,12 +41,15 @@ The output initially shows the recorded answer. You'll run a new comparison in S
 
 For this exercise, test whether an explicit budget instruction changes the response:
 
-- Click **Compare** to duplicate the prompt.
+- Select **Compare**, then **Duplicate this task**, to create prompt **B** beside **A**.
 - Keep **A** unchanged.
 - Add the instruction below at the end of **B**'s system message.
 
-<Frame caption="Click Compare to create B beside A, then edit B's System message on the right.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-playground-compare-7646fe1cb4ca.gif" alt="Light-mode animation highlighting Compare, creating prompt B beside A, and pointing to B's System message editor." />
+<Frame caption="Select Compare, then Duplicate this task to create B beside A. Then add the instruction at the end of B's System message.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Compare opens a menu, Duplicate this task creates prompt B beside A, and the budget instruction is typed at the end of B's System message" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/playground-compare.mp4" type="video/mp4" />
+    Compare creates prompt B beside A, then the budget instruction is added to B's System message
+  </video>
 </Frame>
 
 ```text wrap
@@ -57,17 +60,17 @@ Leave the model, parameters, shopper request, and search results the same. This 
 
 ## Step 3: Run and compare the responses
 
-Click **Run** to get a new response from both versions. **A** uses the original instructions; **B** includes your added budget rule. Compare their responses to the same shopper request and search results:
+Select **Run** to get a new response from both versions. **A** uses the original instructions; **B** includes your added budget rule. Compare their responses to the same shopper request and search results:
 
 - Does it recommend a product outside the limit?
 - If no product fits, does it explain that clearly?
 - Is it answering the shopper or requesting another tool call?
 
 <Frame caption="Playground shows the two variants side by side. A replay may return an answer or a request to call a tool.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-playground-comparison-b6bb21bded3d.png" alt="Phoenix Playground comparing the original Wonder Toys prompt with a budget instruction on the same captured model input." />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/playground-comparison-2026-12.webp" alt="Playground outputs side by side: A recommends the 27.99 dollar Dinosaur Explorer Kit for a 25 dollar budget, and B recommends two products under 25 dollars and says it left out the kit" />
 </Frame>
 
-If an output requests a tool call, you haven't seen its final answer yet. Playground displays the request but doesn't execute Wonder Toys' application tools. You'll test that complete sequence in the next lesson.
+If an output requests a tool call, you haven't seen its final answer yet. Playground displays the request but doesn't execute Wonder Toys' application tools. You'll test that complete sequence when you [run a dataset experiment](/docs/phoenix/learn/run-experiment).
 
 ## Step 4: Decide what to test next
 

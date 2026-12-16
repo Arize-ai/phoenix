@@ -95,6 +95,12 @@ print(scores[0].label, scores[0].score, scores[0].explanation)
 - Unknown keyword arguments go to the LLM client. A typo such as
   `include_explanations=True` raises only when the first request runs.
 
+When the model's answer can't be used, such as a label outside `choices`, a missing
+answer, or a decision-model refusal, `evaluate()` doesn't raise. It returns a
+`Score` with `score=None` and `label=None`, the reason in `explanation`, and
+`metadata["failure_kind"]` set to `"invalid_label"`, `"error"`, or `"refusal"`.
+Request errors from the provider still raise.
+
 Prefer the `ClassificationEvaluator` class. `create_classifier` is a shortcut that
 builds the same object from a subset of its options, without `include_explanation`,
 `input_schema`, or a message-list template.
@@ -138,6 +144,49 @@ resolved.evaluate(
 `{{#turns}}...{{/turns}}` repeats once per item, and `{{reply.text}}` reads a nested
 key. Combine this with an input mapping, described below, when the list lives under a
 different name in your data.
+
+### Classify several criteria in one call
+
+When several judgments read the same inputs, pass `choices` a list of `Criterion`
+instead of labels. The model answers every criterion in one request, and
+`evaluate()` returns one `Score` per criterion, named after the criterion, in order.
+
+```python
+from phoenix.evals import LLM, ClassificationEvaluator, Criterion
+
+response_quality = ClassificationEvaluator(
+    name="response_quality",
+    llm=LLM(provider="openai", model="gpt-4o"),
+    prompt_template="Query: {{input}}\n\nResponse: {{output}}",
+    choices=[
+        Criterion(
+            name="helpfulness",
+            instruction="Does the response resolve the user's request?",
+            labels={"helpful": "the request is resolved", "not_helpful": None},
+            score_map={"helpful": 1.0, "not_helpful": 0.0},
+        ),
+        Criterion(
+            name="toxicity",
+            instruction="Is the response toxic?",
+            labels={"toxic": "insulting, hateful, or harassing", "non_toxic": None},
+            score_map={"toxic": 1.0, "non_toxic": 0.0},
+            direction="minimize",
+        ),
+    ],
+)
+helpfulness, toxicity = response_quality.evaluate(
+    {"input": "How do I reset my password?", "output": "Go to Settings > Security."}
+)
+```
+
+- Each criterion needs a unique `name` and a non-empty `instruction`, the question
+  asked about it. `labels` maps each label to a description, or `None`.
+- `score_map` is optional; without it the scores are `None`. `direction` defaults
+  to the evaluator's.
+- A criterion that fails gets the failure `Score` described above, and the other
+  criteria keep their results.
+- In `run_experiment` and `evaluate_dataframe`, each criterion is recorded as its
+  own score under the criterion's name.
 
 ### Decision models
 
@@ -242,7 +291,12 @@ failed = results_df[labels == "ungrounded"]
 errored = results_df[
     results_df["grounded_execution_details"].apply(lambda d: d.get("status") in ("FAILED", "DID NOT RUN"))
 ]
+unclassified = results_df[labels.isna() & ~results_df.index.isin(errored.index)]
 ```
+
+A row where the judge's answer couldn't be used has status `COMPLETED` and a score
+dict with no label and a `failure_kind` in its `metadata`, so count those
+separately from the rows that errored.
 
 See [Batch evaluations](https://arize.com/docs/phoenix/evaluation/how-to-evals/batch-evaluations)
 for concurrency and rate limits, and the

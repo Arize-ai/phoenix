@@ -309,7 +309,6 @@ Phoenix 既为人类工程师打造，也原生支持各类 AI 编程智能体�
 - 🐞 通过 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) 反馈缺陷与功能建议。
 - 𝕏 在 [𝕏 (Twitter)](https://twitter.com/ArizePhoenix) 上关注最新动态。
 - 💼 在 [LinkedIn](https://www.linkedin.com/showcase/113218220) 上关注官方账号。
-- 🗺️ 查看 [公开路线图 (Roadmap)](https://github.com/orgs/Arize-ai/projects/45) 了解未来演进方向。
 - 🧑‍🏫 在 Arize Learning Hub 深入学习 [AI 智能体](http://arize.com/ai-agents/) 与 [LLM 效果评估](https://arize.com/llm-evaluation)。
 
 ## 重大变更 (Breaking Changes)

@@ -100,6 +100,11 @@ clone(url: string, options: CloneOptions): Promise<void>;
 
 Clone a repository, optionally shallow and with per-call TLS relaxation.
 
+A timeout or an abort ends the SDK's wait, not the clone: a clone that
+times out can keep running and leave `path` behind, and a retry into the
+same path then fails because it is not empty. Clone into a new path, or
+remove the old one first.
+
 **Parameters**:
 
 - `url` _string_
@@ -193,7 +198,7 @@ The config value, or undefined when the key is not set.
 history(path: string): Promise<ListResult<GitCommit>>;
 ```
 
-List commits, newest first.
+List commits, newest first: the whole log in one page, with no paging.
 
 **Parameters**:
 
@@ -258,6 +263,13 @@ pull(path: string, options: CredentialOptions = {}): Promise<void>;
 
 Pull from the configured or named remote.
 
+Fast-forward only: when the histories have diverged it fails instead of
+merging. With neither `branch` nor `remote` it pulls the checked-out
+branch's configured upstream; otherwise it pulls the checked-out branch
+from `remote` (default `origin`), and `branch`, when given, must name the
+checked-out branch (else `BadRequestError`). A timeout or an abort ends
+the SDK's wait, not the pull in the sandbox.
+
 **Parameters**:
 
 - `path` _string_
@@ -273,7 +285,9 @@ Pull from the configured or named remote.
 push(path: string, options: PushOptions = {}): Promise<void>;
 ```
 
-Push to the configured or named remote.
+Push to the configured or named remote: `branch` (default: the
+checked-out branch) goes to `remote` (default `origin`). A timeout or an
+abort ends the SDK's wait, not the push in the sandbox.
 
 **Parameters**:
 
@@ -364,9 +378,15 @@ status(path: string): Promise<GitStatus>;
 - `commitId?` _string_
 - `depth?` _number_ - Shallow clone with this many commits.
 - `insecureSkipTls?` _boolean_
-- `username?` _string_
-- `password?` _string_
-- `timeoutSeconds?` _number_ - Request budget in seconds; default 1800.
+- `username?` _string_ - The SDK sends `username` and `password` as given, but the sandbox uses
+  them only as a pair: with just one of them the clone runs without
+  credentials.
+- `password?` _string_ - Used only together with `username`.
+- `timeoutSeconds?` _number_ - Request budget in seconds; default 1800, `0` for no limit.
+- `signal?` _AbortSignal_ - Aborting it ends the call: the request is cancelled and the call rejects
+  with the cancellation error (`REQUEST_CANCELLED`, 499, with the signal's
+  reason as `cause`); an already aborted signal sends no request. A clone the sandbox already
+  started may still finish there.
 
 ***
 
@@ -384,11 +404,17 @@ status(path: string): Promise<GitStatus>;
 
 **Properties**:
 
-- `username?` _string_
-- `password?` _string_
+- `username?` _string_ - The SDK sends `username` and `password` as given, but the sandbox uses
+  them only as a pair: with just one of them the operation runs without
+  credentials.
+- `password?` _string_ - Used only together with `username`.
 - `branch?` _string_
-- `remote?` _string_
-- `timeoutSeconds?` _number_ - Request budget in seconds; default 1800.
+- `remote?` _string_ - A remote configured in the repository (see `listRemotes()`), not a URL.
+- `timeoutSeconds?` _number_ - Request budget in seconds; default 1800, `0` for no limit.
+- `signal?` _AbortSignal_ - Aborting it ends the call: the request is cancelled and the call rejects
+  with the cancellation error (`REQUEST_CANCELLED`, 499, with the signal's
+  reason as `cause`); an already aborted signal sends no request. A pull or push the sandbox already
+  started may still finish there.
 
 ***
 
@@ -426,11 +452,17 @@ Options of `git.deleteBranch()`.
 
 **Properties**:
 
-- `username?` _string_
-- `password?` _string_
+- `username?` _string_ - The SDK sends `username` and `password` as given, but the sandbox uses
+  them only as a pair: with just one of them the operation runs without
+  credentials.
+- `password?` _string_ - Used only together with `username`.
 - `branch?` _string_
-- `remote?` _string_
-- `timeoutSeconds?` _number_ - Request budget in seconds; default 1800.
+- `remote?` _string_ - A remote configured in the repository (see `listRemotes()`), not a URL.
+- `timeoutSeconds?` _number_ - Request budget in seconds; default 1800, `0` for no limit.
+- `signal?` _AbortSignal_ - Aborting it ends the call: the request is cancelled and the call rejects
+  with the cancellation error (`REQUEST_CANCELLED`, 499, with the signal's
+  reason as `cause`); an already aborted signal sends no request. A pull or push the sandbox already
+  started may still finish there.
 - `setUpstream?` _boolean_
 
 ***
@@ -439,7 +471,7 @@ Options of `git.deleteBranch()`.
 
 **Properties**:
 
-- `mode?` _string_
+- `mode?` _string_ - One of `mixed` (Git's default), `soft`, `hard`, `merge` or `keep`.
 - `target?` _string_
 - `files?` _readonly string\[\]_
 

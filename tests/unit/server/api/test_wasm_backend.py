@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast  # noqa: F401
 
@@ -327,6 +328,38 @@ class TestRunWasmStdoutCapture:
         assert result.error is None
         assert len(stdin_path_holder) == 1
         assert stdin_path_holder[0].endswith(".py")
+
+    def test_stdin_code_is_utf8_when_host_locale_is_not(self) -> None:
+        # Windows hosts default to a non-UTF-8 locale encoding such as cp1252,
+        # while the guest CPython decodes its stdin program as UTF-8.
+        import wasmtime
+
+        code = "print('café ☕')"
+        real_named_temporary_file = tempfile.NamedTemporaryFile
+        mock_wasi = MagicMock()
+        stdin_bytes: list[bytes] = []
+
+        def _named_temporary_file_with_cp1252_default(*args: Any, **kwargs: Any) -> Any:
+            kwargs.setdefault("encoding", "cp1252")
+            return real_named_temporary_file(*args, **kwargs)
+
+        def _read_stdin_then_stop(store: object, module: object) -> None:
+            stdin_bytes.append(Path(mock_wasi.stdin_file).read_bytes())
+            raise RuntimeError("stop after reading stdin")
+
+        mock_linker = MagicMock()
+        mock_linker.instantiate.side_effect = _read_stdin_then_stop
+        with patch(
+            "phoenix.server.sandbox.wasm_backend._get_engine_and_module",
+            return_value=(MagicMock(), MagicMock()),
+        ):
+            with patch("tempfile.NamedTemporaryFile", _named_temporary_file_with_cp1252_default):
+                with patch.object(wasmtime, "WasiConfig", return_value=mock_wasi):
+                    with patch.object(wasmtime, "Store", return_value=MagicMock()):
+                        with patch.object(wasmtime, "Linker", return_value=mock_linker):
+                            _run_wasm(Path("/fake.wasm"), code, timeout=5)
+
+        assert stdin_bytes == [code.encode("utf-8")]
 
 
 class TestEpochTicker:

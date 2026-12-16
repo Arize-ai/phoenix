@@ -4,6 +4,8 @@
 
 - [ProcessHandle](#processhandle)
 - [AsyncProcessHandle](#asyncprocesshandle)
+- [PtyConnection](#ptyconnection)
+- [AsyncPtyConnection](#asyncptyconnection)
 - [ProcessService](#processservice)
 - [AsyncProcessService](#asyncprocessservice)
 - [PtyService](#ptyservice)
@@ -75,6 +77,23 @@ def id() -> str
 def kind() -> Optional[ProcessKind]
 ```
 
+#### ProcessHandle.attach
+
+```python
+def attach(*, cursor: Optional[str] = None) -> PtyConnection
+```
+
+Connect to a PTY's terminal.
+
+Without `cursor` the connection carries live output only; with one
+(from `logs` or `stream_logs`), the output written after
+it is replayed first. Reading the connection returns `b""` once the
+terminal closes, and raises `ConnectionError` when the connection is
+lost or the sandbox refuses `cursor`. A refused connection raises
+the process's own error (`ProcessNotFoundError` for a process that
+does not exist), else `ConnectionError`. Close the connection when
+done (`with`); closing it does not stop the process.
+
 #### ProcessHandle.close\_stdin
 
 ```python
@@ -126,7 +145,9 @@ Send a signal, optionally escalating to `escalate_to` (default
 Signals are bare names (`TERM`, not `SIGTERM`; case-insensitive).
 `escalate_after` is at most 600 seconds, and `escalate_to` needs
 `escalate_after`; anything else raises `BadRequestError` before
-any request.
+any request. An interactive shell (a PTY started with no command)
+ignores `TERM`: stop one with `signal="HUP"` or `"KILL"`, or pass
+`escalate_after` to follow `TERM` with `KILL`.
 
 #### ProcessHandle.logs
 
@@ -196,7 +217,11 @@ Wait for terminal state using the process long-poll contract.
 waits until the process ends. The wait is a series of requests the
 sandbox holds for at most 30 seconds each (each read is bounded at 35
 seconds), so no single request stays open for the whole budget; a
-dropped or stalled round is retried within the budget. A timed-out
+dropped or stalled round is retried within the budget. A round that
+ends `timed_out` is followed by a read of the process record, which
+tells an expired round from the process's own execution timeout,
+unless a record already showed that the process has none and the round
+answered a bare `timed_out` (no exit code, no signal). A timed-out
 wait may return a few seconds past the budget: the process record is
 read once after the last round, so a process that ended with it is
 reported.
@@ -255,7 +280,11 @@ Wait for terminal state using the process long-poll contract.
 waits until the process ends. The wait is a series of requests the
 sandbox holds for at most 30 seconds each (each read is bounded at 35
 seconds), so no single request stays open for the whole budget; a
-dropped or stalled round is retried within the budget. A timed-out
+dropped or stalled round is retried within the budget. A round that
+ends `timed_out` is followed by a read of the process record, which
+tells an expired round from the process's own execution timeout,
+unless a record already showed that the process has none and the round
+answered a bare `timed_out` (no exit code, no signal). A timed-out
 wait may return a few seconds past the budget: the process record is
 read once after the last round, so a process that ended with it is
 reported.
@@ -336,7 +365,9 @@ Send a signal, optionally escalating to `escalate_to` (default
 Signals are bare names (`TERM`, not `SIGTERM`; case-insensitive).
 `escalate_after` is at most 600 seconds, and `escalate_to` needs
 `escalate_after`; anything else raises `BadRequestError` before
-any request.
+any request. An interactive shell (a PTY started with no command)
+ignores `TERM`: stop one with `signal="HUP"` or `"KILL"`, or pass
+`escalate_after` to follow `TERM` with `KILL`.
 
 #### AsyncProcessHandle.resize
 
@@ -350,6 +381,23 @@ Resize a PTY process.
 sandbox takes at most 32767 and refuses a larger value with
 `daytona.v2.errors.BadRequestError`.
 
+#### AsyncProcessHandle.attach
+
+```python
+async def attach(*, cursor: Optional[str] = None) -> AsyncPtyConnection
+```
+
+Connect to a PTY's terminal.
+
+Without `cursor` the connection carries live output only; with one
+(from `logs` or `stream_logs`), the output written after
+it is replayed first. Reading the connection returns `b""` once the
+terminal closes, and raises `ConnectionError` when the connection is
+lost or the sandbox refuses `cursor`. A refused connection raises
+the process's own error (`ProcessNotFoundError` for a process that
+does not exist), else `ConnectionError`. Close the connection when
+done (`async with`); closing it does not stop the process.
+
 #### AsyncProcessHandle.delete
 
 ```python
@@ -360,6 +408,141 @@ Delete the process record and retained logs, stopping it first.
 
 Raises `UnsupportedOperationError` for a running code cell and for a
 session command that has not stopped within 5 s: delete its session.
+
+## PtyConnection
+
+```python
+class PtyConnection()
+```
+
+A live connection to a PTY's terminal.
+
+Returned by `handle.attach()` and `pty.attach()`, never constructed
+directly. `read` returns the terminal's next output bytes, `b""`
+once the terminal has closed; iterating the connection (`for chunk
+in connection`) yields the same chunks until then. A lost connection, or
+a replay cursor the sandbox refuses, raises `ConnectionError` from the
+read that observes it. `close` (or leaving `with`)
+disconnects without stopping the process; reads then end normally, and
+`write` raises `ConnectionError` once the connection has ended.
+
+#### PtyConnection.\_\_init\_\_
+
+```python
+def __init__() -> None
+```
+
+#### PtyConnection.handle
+
+```python
+@property
+def handle() -> ProcessHandle
+```
+
+#### PtyConnection.close
+
+```python
+def close() -> None
+```
+
+Disconnect. Idempotent; the process keeps running.
+
+#### PtyConnection.read
+
+```python
+def read() -> bytes
+```
+
+The terminal's next output bytes; `b""` once the terminal has closed.
+
+Raises `ConnectionError` when the connection is lost (or closed with
+an error status, such as 1008 for a refused cursor); the reads after
+that error return `b""`.
+
+#### PtyConnection.resize
+
+```python
+def resize(cols: int, rows: int, /) -> None
+```
+
+Resize the terminal (`ProcessHandle.resize`).
+
+#### PtyConnection.write
+
+```python
+def write(data: Union[str, bytes], /) -> None
+```
+
+Send input to the terminal: text as a text message, bytes exactly.
+
+Raises `ConnectionError` once the connection has ended (the terminal
+closed, the connection was lost, or `close` was called): the
+input is not sent. Once the client is closed it raises
+`ClientClosedError`.
+
+## AsyncPtyConnection
+
+```python
+class AsyncPtyConnection()
+```
+
+A live connection to a PTY's terminal.
+
+Returned by `handle.attach()` and `pty.attach()`, never constructed
+directly. `read` returns the terminal's next output bytes, `b""`
+once the terminal has closed; iterating the connection (`async for chunk
+in connection`) yields the same chunks until then. A lost connection, or
+a replay cursor the sandbox refuses, raises `ConnectionError` from the
+read that observes it. `close` (or leaving `async with`)
+disconnects without stopping the process; reads then end normally, and
+`write` raises `ConnectionError` once the connection has ended.
+
+#### AsyncPtyConnection.\_\_init\_\_
+
+```python
+def __init__() -> None
+```
+
+#### AsyncPtyConnection.read
+
+```python
+async def read() -> bytes
+```
+
+The terminal's next output bytes; `b""` once the terminal has closed.
+
+Raises `ConnectionError` when the connection is lost (or closed with
+an error status, such as 1008 for a refused cursor); the reads after
+that error return `b""`.
+
+#### AsyncPtyConnection.write
+
+```python
+async def write(data: Union[str, bytes], /) -> None
+```
+
+Send input to the terminal: text as a text message, bytes exactly.
+
+Raises `ConnectionError` once the connection has ended (the terminal
+closed, the connection was lost, or `close` was called): the
+input is not sent. Once the client is closed it raises
+`ClientClosedError`.
+
+#### AsyncPtyConnection.resize
+
+```python
+async def resize(cols: int, rows: int, /) -> None
+```
+
+Resize the terminal (`AsyncProcessHandle.resize`).
+
+#### AsyncPtyConnection.close
+
+```python
+async def close() -> None
+```
+
+Disconnect. Idempotent; the process keeps running.
 
 ## ProcessService
 
@@ -427,7 +610,9 @@ Kill every process with the tag and everything those processes started.
 Returns their process ids once nothing started under the tag is running,
 including detached descendants and survivors of exited processes. The tag
 is reusable after this call. Records and logs are kept. Survivors of
-deleted or expired records are killed too but not listed.
+deleted or expired records are killed too but not listed. A session
+created with the tag is itself a tagged process: this ends its shell
+along with its commands, and the session cannot run more commands.
 
 `tag` is a safe identifier (`[A-Za-z0-9._-]`, 1-128 characters, not
 `.` or `..`). `timeout` is how long to wait for them to exit, in
@@ -774,7 +959,9 @@ Kill every process with the tag and everything those processes started.
 Returns their process ids once nothing started under the tag is running,
 including detached descendants and survivors of exited processes. The tag
 is reusable after this call. Records and logs are kept. Survivors of
-deleted or expired records are killed too but not listed.
+deleted or expired records are killed too but not listed. A session
+created with the tag is itself a tagged process: this ends its shell
+along with its commands, and the session cannot run more commands.
 
 `tag` is a safe identifier (`[A-Za-z0-9._-]`, 1-128 characters, not
 `.` or `..`). `timeout` is how long to wait for them to exit, in
@@ -798,6 +985,33 @@ PTY namespace: interactive terminals.
 ```python
 def __init__() -> None
 ```
+
+#### PtyService.attach
+
+```python
+def attach(command: Optional[str] = None,
+           *,
+           terminal: Optional[TerminalSize] = None,
+           cwd: Optional[str] = None,
+           env: Optional[Mapping[str, str]] = None,
+           name: Optional[str] = None,
+           user: Optional[str] = None,
+           shell: Optional[str] = None,
+           login: Optional[bool] = None,
+           stdin: StdinMode = 'open',
+           execution_timeout: Optional[float] = None,
+           keep_logs: KeepLogs = 'until_cleanup',
+           tag: Optional[str] = None) -> PtyConnection
+```
+
+Start a PTY (the options of `start`) and connect to its terminal.
+
+The connection delivers the terminal's output from its start,
+including what it wrote before the connection opened. With
+`keep_logs="none"` the sandbox drops the log when the process ends,
+so the output of one that ends before the connection opens is not
+delivered. `connection.handle` is the started process. If the
+connection fails, the SDK attempts to delete the PTY (best effort).
 
 #### PtyService.connect
 
@@ -884,6 +1098,33 @@ Start a detached PTY process; without `command` it runs the sandbox shell.
 `daytona.v2.types.TerminalSize` for the limits). `TERM` is
 `xterm-256color` unless `env` sets it. `execution_timeout` is a
 server-side deadline in seconds; omitted or `0` means no deadline.
+
+#### AsyncPtyService.attach
+
+```python
+async def attach(command: Optional[str] = None,
+                 *,
+                 terminal: Optional[TerminalSize] = None,
+                 cwd: Optional[str] = None,
+                 env: Optional[Mapping[str, str]] = None,
+                 name: Optional[str] = None,
+                 user: Optional[str] = None,
+                 shell: Optional[str] = None,
+                 login: Optional[bool] = None,
+                 stdin: StdinMode = 'open',
+                 execution_timeout: Optional[float] = None,
+                 keep_logs: KeepLogs = 'until_cleanup',
+                 tag: Optional[str] = None) -> AsyncPtyConnection
+```
+
+Start a PTY (the options of `start`) and connect to its terminal.
+
+The connection delivers the terminal's output from its start,
+including what it wrote before the connection opened. With
+`keep_logs="none"` the sandbox drops the log when the process ends,
+so the output of one that ends before the connection opens is not
+delivered. `connection.handle` is the started process. If the
+connection fails, the SDK attempts to delete the PTY (best effort).
 
 #### AsyncPtyService.connect
 

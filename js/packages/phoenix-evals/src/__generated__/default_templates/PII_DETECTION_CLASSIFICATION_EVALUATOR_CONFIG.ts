@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const PII_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const PII_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "pii_detection",
   description: "Detect and enumerate every instance of personally identifiable information (PII) in a conversation record. Flags whether any PII was found and lists each instance, type, and its source.",
   optimizationDirection: "MINIMIZE",
@@ -118,4 +118,4 @@ Check the record against the rubric and rules, list every finding with its sourc
   "pii_detected": 1,
   "no_pii_detected": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

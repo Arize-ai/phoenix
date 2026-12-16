@@ -5,7 +5,7 @@ description: "Use NVIDIA's RAG metrics in Ragas (Answer Accuracy, Context Releva
 
 NVIDIA's RAG evaluation metrics ship inside [Ragas](https://docs.ragas.io/en/stable/) as a dedicated collection: [`AnswerAccuracy`](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/) (does the response match a reference), [`ContextRelevance`](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/) (does the retrieved context cover the question), and [`ResponseGroundedness`](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/) (is the response supported by the context). They follow NVIDIA's published RAG quality benchmarks and reuse Ragas's prompting and execution machinery.
 
-This guide shows two ways to use them with Phoenix:
+You can use them with Phoenix in two ways:
 
 - **Flow 1** grades existing Phoenix traces with `ResponseGroundedness` and logs the scores back as span annotations.
 - **Flow 2** uploads a small dataset, runs a Phoenix experiment with the same metric as an evaluator, and records a score for each run.
@@ -295,7 +295,7 @@ Open **Datasets** in Phoenix and select `nv-ragas-experiment-example-ds-<timesta
 ## Resources
 
 <CardGroup>
-  <Card title="Ragas NVIDIA metrics documentation" href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/" icon="book-open" horizontal />
+  <Card title="Ragas NVIDIA metrics documentation" href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/" icon="book" horizontal />
   <Card title="Ragas on GitHub" href="https://github.com/explodinggradients/ragas" icon="github" horizontal />
-  <Card title="Ragas evaluation with Phoenix" href="/docs/phoenix/integrations/evaluation-integrations/ragas" icon="book-open" horizontal />
+  <Card title="Ragas evaluation with Phoenix" href="/docs/phoenix/integrations/evaluation-integrations/ragas" icon="book" horizontal />
 </CardGroup>

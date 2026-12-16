@@ -309,7 +309,6 @@ Phoenix ถูกสร้างมาให้ทั้งมนุษย์แ
 - 🐞 รายงานบั๊กผ่าน [GitHub Issues](https://github.com/Arize-ai/phoenix/issues)
 - 𝕏 ติดตามเราบน [𝕏](https://twitter.com/ArizePhoenix)
 - 💼 ติดตามเราบน [LinkedIn](https://www.linkedin.com/showcase/113218220)
-- 🗺️ ดู[โรดแมป](https://github.com/orgs/Arize-ai/projects/45) ของเราเพื่อดูว่าเรากำลังจะไปทางไหนต่อ
 - 🧑‍🏫 เจาะลึกทุกเรื่องเกี่ยวกับ [Agents](http://arize.com/ai-agents/) และ [LLM Evaluations](https://arize.com/llm-evaluation) ได้ที่ Learning Hubs ของ Arize
 
 ## การเปลี่ยนแปลงที่ไม่เข้ากันกับเวอร์ชันเดิม (Breaking Changes)

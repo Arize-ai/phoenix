@@ -14,6 +14,7 @@ import {
   truncateModelName,
   useCategoryChartColors,
   useInteractiveLegend,
+  stackedBarSeparatorProps,
 } from "@phoenix/components/chart";
 import type { ProjectMetricViewProps } from "@phoenix/pages/project/metrics/types";
 import { useMetricQueryFetchOptions } from "@phoenix/pages/project/metrics/types";
@@ -33,7 +34,7 @@ export function TopModelsByToken({
   timeRange,
 }: ProjectMetricViewProps) {
   const colors = useCategoryChartColors();
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
   const data = useLazyLoadQuery<TopModelsByTokenQuery>(
     graphql`
@@ -132,6 +133,7 @@ export function TopModelsByToken({
             <Bar
               dataKey={tokenSeries.dataKey}
               stackId="a"
+              {...stackedBarSeparatorProps}
               fill={colorByDataKey.get(tokenSeries.dataKey)}
               hide={isDataKeyHidden(tokenSeries.dataKey)}
               key={tokenSeries.dataKey}
@@ -154,6 +156,7 @@ export function TopModelsByToken({
             iconType="circle"
             iconSize={8}
             onToggleDataKey={toggleDataKey}
+            onShowAll={showAll}
           />
         </BarChart>
       </ChartResponsiveContainer>

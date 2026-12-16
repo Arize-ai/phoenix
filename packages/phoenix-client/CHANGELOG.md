@@ -1,5 +1,59 @@
 # Changelog
 
+## [5.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v4.0.0...arize-phoenix-client-v5.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989))
+
+### Features
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989)) ([20e9aec](https://github.com/Arize-ai/phoenix/commit/20e9aecb140b6fbd03c726e6112b03f2e7d409e1))
+* **server:** add prompt clone REST endpoint ([#18442](https://github.com/Arize-ai/phoenix/issues/18442)) ([ad9ea5e](https://github.com/Arize-ai/phoenix/commit/ad9ea5e81c11666b9153499d840e134fadc7364f))
+
+
+### Bug Fixes
+
+* **client:** reject nonpositive AsyncExecutor concurrency ([5619196](https://github.com/Arize-ai/phoenix/commit/56191967167d1cc8d2ca148d3a7967325a9e9b4b)), closes [#18655](https://github.com/Arize-ai/phoenix/issues/18655)
+* **client:** stop experiment status output from crashing on Windows ([#18412](https://github.com/Arize-ai/phoenix/issues/18412)) ([9bca080](https://github.com/Arize-ai/phoenix/commit/9bca08046f3fdef73f1ad6b556cbeedc86465ec6))
+
+
+### Documentation
+
+* remove roadmap links from READMEs ([#18685](https://github.com/Arize-ai/phoenix/issues/18685)) ([ab46816](https://github.com/Arize-ai/phoenix/commit/ab46816e11e878f5b5838b64cd9abdc4b0bef5bf))
+
+## [4.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.8.0...arize-phoenix-client-v4.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **evals:** multiple choices in evaluators ([#17947](https://github.com/Arize-ai/phoenix/issues/17947))
+
+### Features
+
+* **api:** add GET /spans/{span_identifier} endpoint to fetch a single span ([#18229](https://github.com/Arize-ai/phoenix/issues/18229)) ([88ad514](https://github.com/Arize-ai/phoenix/commit/88ad5143b577ba19613fcb1dcabb8952965eb95e))
+* **evals:** multiple choices in evaluators ([#17947](https://github.com/Arize-ai/phoenix/issues/17947)) ([57913c1](https://github.com/Arize-ai/phoenix/commit/57913c1b7a8df8b5e281939771900f3adeaab220))
+* **prompts:** create prompt versions with tags atomically ([#18185](https://github.com/Arize-ai/phoenix/issues/18185)) ([78526fd](https://github.com/Arize-ai/phoenix/commit/78526fdd1233531370343aa286215384a55095dd))
+
+
+### Bug Fixes
+
+* **client:** accept NumPy scalar results from experiment evaluators ([#18400](https://github.com/Arize-ai/phoenix/issues/18400)) ([12e1e66](https://github.com/Arize-ai/phoenix/commit/12e1e66b07f01aed388f1469c4b44956c89caf18))
+* **client:** count only completed runs and attempted evaluations in experiment warnings ([#16757](https://github.com/Arize-ai/phoenix/issues/16757)) ([5b4f626](https://github.com/Arize-ai/phoenix/commit/5b4f626cebdff6c7314121c2e9f67ecf3f164f8d))
+* **client:** exclude str, bytes, and range from evaluation result type guards ([#18595](https://github.com/Arize-ai/phoenix/issues/18595)) ([7589bae](https://github.com/Arize-ai/phoenix/commit/7589bae15f824c07c16e6a201b17087418c0bf70))
+* **client:** keep every score from multi-score phoenix-evals evaluators ([#17795](https://github.com/Arize-ai/phoenix/issues/17795)) ([67d3d87](https://github.com/Arize-ai/phoenix/commit/67d3d879a2ee64fc284611e0563b0effdcd691e2))
+* **client:** preserve Anthropic server and custom tools in create_prompt_version_from_anthropic ([#18516](https://github.com/Arize-ai/phoenix/issues/18516)) ([4fad88b](https://github.com/Arize-ai/phoenix/commit/4fad88b785b3718f3c4cca5ea858b004594b9878))
+* **client:** read Harbor trajectory files as UTF-8 ([#18584](https://github.com/Arize-ai/phoenix/issues/18584)) ([b3aa605](https://github.com/Arize-ai/phoenix/commit/b3aa60589bc6a5b8364719ab21712253f2a96cf2)), closes [#18583](https://github.com/Arize-ai/phoenix/issues/18583)
+* **client:** report the designed ValueError when annotation ID columns hold non-strings ([#17042](https://github.com/Arize-ai/phoenix/issues/17042)) ([4a2c0d8](https://github.com/Arize-ai/phoenix/commit/4a2c0d82daf7fe4deb79e1b487f7ac322ab3fab8))
+* **evals,client:** settle owned tasks and restore the signal handler when AsyncExecutor.execute is cancelled ([#17623](https://github.com/Arize-ai/phoenix/issues/17623)) ([5ae5d11](https://github.com/Arize-ai/phoenix/commit/5ae5d11141b2571eec0ca6754baeab08b1aff4c7))
+
+
+### Documentation
+
+* **client:** fix PromptVersion and get_traces examples in README ([#18129](https://github.com/Arize-ai/phoenix/issues/18129)) ([e0b90fe](https://github.com/Arize-ai/phoenix/commit/e0b90fef1eb25925d383c49833bf95e49d583525))
+* document duplicate project-name status in the Python client ([#18505](https://github.com/Arize-ai/phoenix/issues/18505)) ([860a9e6](https://github.com/Arize-ai/phoenix/commit/860a9e686899bc00fd2d704821d0249a3392944b))
+
 ## [3.8.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.7.0...arize-phoenix-client-v3.8.0) (2026-11-23)
 
 

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Prompt Learning writes a new prompt version from experiment feedback</title>
+<meta name="description" content="Version 4 of the support-classifier prompt asks the LLM to classify a support query into one category, such as Billing Inquiry or Integration Help. An experiment runs version 4 on the dataset, and an evaluator annotates each output with a label and an explanation in plain English. The output for calendar sync eats my events is Integration Help, which is correct. The output for refund me and close my account is Billing Inquiry, which is incorrect, and the explanation says that the query has two intents and the account action comes first. The optimizer LLM reads the prompt, the outputs, and the feedback, and writes a new instruction: classify a query with two intents by the action that it asks for. The new instruction is saved in version 5 of the prompt.">
+<meta name="diagram-wide" content="680x446">
+<meta name="diagram-narrow" content="340x884">
+<meta name="diagram-stills" content="1.0,3.4,5.6,8">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--line-soft); }
+  .flow { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow { fill: var(--t3); }
+  .packet { fill: var(--accent); }
+  .dot { fill: var(--t3); }
+  .name { font-size: 13px; fill: var(--t1); }
+  .cat { fill: var(--chip); }
+  .cat-active { fill: var(--accent-soft); }
+  .cat-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.02em; fill: var(--t2); }
+  .ann { fill: var(--chip); }
+  .ann-text { font-family: var(--mono); font-size: 10px; fill: var(--t2); }
+  .instruction { font-size: 13px; fill: var(--accent); }
+  svg .active-text { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, marker } = Diagram;
+
+const PROMPT_LINES = ["Classify the support query.", "Answer with one category."];
+const CATEGORIES = ["Billing Inquiry", "Integration Help", "…"];
+const RUNS = [
+  { query: "calendar sync eats my events", output: "Integration Help", label: "correct" },
+  { query: "refund me and close my account", output: "Billing Inquiry", label: "incorrect", explanation: "Two intents: the account action comes first." },
+];
+const INSTRUCTION = ["Classify a query with two intents", "by the action that it asks for."];
+
+const T = {
+  run: [0.2, 1.0],
+  rows: [[1.0, 1.6], [1.8, 2.4]],
+  explain: [2.6, 3.0],
+  read: [3.4, 4.2],
+  think: [4.2, 5.0],
+  write: [5.0, 5.4],
+  save: [5.8, 6.6],
+  saved: [6.6, 7.0],
+};
+const DURATION = 8;
+
+const PAD = 16;
+const KICKER_GAP = 10;
+const ARROW_GAP = 4;
+const LINE_H = 20;
+const TOP_H = 158;
+const BOTTOM_H = 198;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    // Content starts 10 px down, so the pause control in the top-right corner never covers it.
+    svg = el("g", { transform: "translate(0 10)" }, svg);
+    const text = (attrs, parent = svg) => el("text", attrs, parent);
+    const measure = (cls, value) => {
+      const node = text({ class: cls, text: value });
+      const length = node.getComputedTextLength();
+      node.remove();
+      return length;
+    };
+
+    const box = {};
+    if (narrow) {
+      const gap = 52;
+      box.v4 = { x: 0, y: 26, w: width, h: TOP_H };
+      box.run = { x: 0, y: box.v4.y + TOP_H + gap, w: width, h: TOP_H };
+      box.opt = { x: 0, y: box.run.y + TOP_H + gap, w: width, h: 170 };
+      box.v5 = { x: 0, y: box.opt.y + box.opt.h + gap, w: width, h: BOTTOM_H };
+    } else {
+      const gutter = 48;
+      const left = 300;
+      const right = width - left - gutter;
+      box.v4 = { x: 0, y: 26, w: left, h: TOP_H };
+      box.run = { x: left + gutter, y: 26, w: right, h: TOP_H };
+      box.v5 = { x: 0, y: 26 + TOP_H + 52, w: left, h: BOTTOM_H };
+      box.opt = { x: left + gutter, y: box.v5.y, w: right, h: BOTTOM_H };
+    }
+
+    const frame = (b, kicker) => {
+      text({ class: "kicker", x: b.x, y: b.y - KICKER_GAP, text: kicker });
+      el("rect", { class: "box", x: b.x + 0.5, y: b.y + 0.5, width: b.w - 1, height: b.h - 1, rx: 10 }, svg);
+    };
+    const chip = (x, y, label, cls, textCls, parent = svg) => {
+      const g = el("g", {}, parent);
+      const w = measure(textCls, label) + 16;
+      const rect = el("rect", { class: cls, x, y, width: w, height: 20, rx: 4 }, g);
+      const node = text({ class: textCls, x: x + 8, y: y + 13.5, text: label }, g);
+      return { g, rect, node, w };
+    };
+
+    // A prompt version: header with name and version, the prompt lines, the categories.
+    const prompt = (b, version, withInstruction) => {
+      el("rect", { class: "row", x: b.x + 12, y: b.y + 12, width: b.w - 24, height: 30, rx: 6 }, svg);
+      text({ class: "name", x: b.x + 12 + PAD, y: b.y + 31.5, text: "support-classifier" });
+      const vw = measure("chip-text", version) + 16;
+      el("rect", { class: "chip", x: b.x + b.w - 24 - vw, y: b.y + 19, width: vw, height: 16, rx: 4 }, svg);
+      text({ class: "chip-text", x: b.x + b.w - 24 - vw / 2, y: b.y + 30.5, "text-anchor": "middle", text: version });
+      let y = b.y + 66;
+      PROMPT_LINES.forEach((line) => {
+        text({ class: "body", x: b.x + PAD, y, text: line });
+        y += LINE_H;
+      });
+      let added = null;
+      if (withInstruction) {
+        const holeW = Math.max(...INSTRUCTION.map((line) => measure("instruction", line)));
+        INSTRUCTION.forEach((_, i) => el("rect", { class: "row instruction-hole", x: b.x + PAD, y: y - 13 + i * LINE_H, width: holeW, height: 16, rx: 4 }, svg));
+        added = el("g", {}, svg);
+        INSTRUCTION.forEach((line) => {
+          text({ class: "instruction", x: b.x + PAD, y, text: line }, added);
+          y += LINE_H;
+        });
+      }
+      text({ class: "kicker", x: b.x + PAD, y: y + 6, text: "CATEGORIES" });
+      let x = b.x + PAD;
+      CATEGORIES.forEach((category) => {
+        x += chip(x, y + 14, category, "cat", "cat-text").w + 8;
+      });
+      return added;
+    };
+
+    frame(box.v4, "PROMPT VERSION 4");
+    prompt(box.v4, "v4", false);
+
+    // The experiment: one row per run, with the evaluator's annotation.
+    const rb = box.run;
+    frame(rb, "EXPERIMENT ON VERSION 4");
+    let ry = rb.y + PAD;
+    const rows = RUNS.map((run) => {
+      const g = el("g", { opacity: 0 }, svg);
+      text({ class: "body", x: rb.x + PAD, y: ry + 13, text: run.query }, g);
+      const out = chip(rb.x + PAD, ry + 22, run.output, "cat", "cat-text", g);
+      const annX = rb.x + PAD + out.w + 8;
+      const ann = el("g", {}, g);
+      const annW = measure("ann-text", run.label) + 30;
+      el("rect", { class: "ann", x: annX, y: ry + 22, width: annW, height: 20, rx: 4 }, ann);
+      marker({ cx: annX + 10, cy: ry + 32, size: 4, parent: ann }).setAttribute("opacity", 1);
+      text({ class: "ann-text", x: annX + 20, y: ry + 35.5, text: run.label }, ann);
+      let explanation = null;
+      if (run.explanation) explanation = text({ class: "body", x: rb.x + PAD, y: ry + 62, text: run.explanation }, g);
+      ry += run.explanation ? 66 + 16 : 44 + 16;
+      return { g, explanation };
+    });
+
+    // The optimizer: reads the inputs, thinks, writes an instruction.
+    const ob = box.opt;
+    frame(ob, "OPTIMIZER LLM");
+    const reads = ["prompt", "outputs", "feedback"];
+    // The content is 170 px tall; in the taller wide box it is centered.
+    const oy = ob.y + (ob.h - 170) / 2;
+    text({ class: "kicker", x: ob.x + PAD, y: oy + PAD + 10, text: "READS" });
+    let rx = ob.x + PAD;
+    const readChips = reads.map((name) => {
+      const c = chip(rx, oy + PAD + 20, name, "cat", "cat-text");
+      rx += c.w + 8;
+      return c;
+    });
+    const dotsY = oy + PAD + 64;
+    const dots = [0, 1, 2].map((i) => el("circle", { class: "dot", cx: ob.x + PAD + 4 + i * 12, cy: dotsY, r: 3, opacity: 0 }, svg));
+    const written = el("g", { opacity: 0 }, svg);
+    text({ class: "kicker", x: ob.x + PAD, y: dotsY + 28, text: "WRITES" }, written);
+    INSTRUCTION.forEach((line, i) => text({ class: "instruction", x: ob.x + PAD, y: dotsY + 50 + i * LINE_H, text: line }, written));
+
+    frame(box.v5, "PROMPT VERSION 5");
+    const v5Group = el("g", { opacity: 0.4 }, svg);
+    svg.removeChild(v5Group);
+    const before = svg.childNodes.length;
+    const added = prompt(box.v5, "v5", true);
+    // Everything that prompt() drew for version 5 fades in when the version is saved.
+    const v5Nodes = Array.from(svg.childNodes).slice(before);
+    v5Nodes.forEach((node) => v5Group.appendChild(node));
+    svg.appendChild(v5Group);
+
+    // Connectors.
+    const link = (points) => {
+      el("path", { class: "flow", d: "M" + points.map((point) => point.join(" ")).join(" L") }, svg);
+      const [x1, y1] = points[points.length - 2];
+      const [x2, y2] = points[points.length - 1];
+      const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+      el("path", { class: "arrow", d: "M0 0 L-7 -4 L-7 4 Z", transform: `translate(${x2} ${y2}) rotate(${angle})` }, svg);
+      return points;
+    };
+    const downAt = (x, from, to) => link([[x, from.y + from.h + ARROW_GAP], [x, to.y - ARROW_GAP]]);
+    let toRun, toOpt, toV5;
+    if (narrow) {
+      const x = width - 40;
+      toRun = downAt(x, box.v4, box.run);
+      toOpt = downAt(x, box.run, box.opt);
+      toV5 = downAt(x, box.opt, box.v5);
+    } else {
+      const midTop = box.v4.y + 58;
+      toRun = link([[box.v4.x + box.v4.w + ARROW_GAP, midTop], [box.run.x - ARROW_GAP, midTop]]);
+      toOpt = downAt(box.run.x + box.run.w - 40, box.run, box.opt);
+      const midBottom = box.opt.y + 58;
+      toV5 = link([[box.opt.x - ARROW_GAP, midBottom], [box.v5.x + box.v5.w + ARROW_GAP, midBottom]]);
+    }
+    const packet = el("circle", { class: "packet", r: 4, opacity: 0 }, svg);
+    const holes = Array.from(svg.querySelectorAll(".instruction-hole"));
+
+    return (t) => {
+      const legs = [[T.run, toRun], [T.read, toOpt], [T.save, toV5]];
+      const leg = legs.find(([[start, end]]) => t >= start && t < end);
+      if (leg) {
+        const [[start, end], [[x1, y1], [x2, y2]]] = leg;
+        const p = ease(seg(t, start, end));
+        packet.setAttribute("cx", lerp(x1, x2, p));
+        packet.setAttribute("cy", lerp(y1, y2, p));
+        packet.setAttribute("opacity", 1);
+      } else {
+        packet.setAttribute("opacity", 0);
+      }
+
+      rows.forEach((row, i) => row.g.setAttribute("opacity", ease(seg(t, ...T.rows[i]))));
+      // The English feedback is what the optimizer learns from: accent until it is read.
+      const feedback = rows[1].explanation;
+      feedback.classList.toggle("active-text", t >= T.explain[0] && t < T.read[1]);
+
+      readChips.forEach((c) => {
+        const on = t >= T.read[1] - 0.2 && t < T.think[1];
+        c.rect.setAttribute("class", on ? "cat-active" : "cat");
+        c.node.classList.toggle("active-text", on);
+      });
+      const thinking = t >= T.think[0] && t < T.think[1];
+      dots.forEach((dot, i) => {
+        const pulse = 0.35 + 0.65 * Math.max(0, Math.sin((t - T.think[0]) * 7 - i * 0.9));
+        dot.setAttribute("opacity", thinking ? pulse : 0);
+      });
+      written.setAttribute("opacity", seg(t, ...T.write));
+      v5Group.setAttribute("opacity", lerp(0.4, 1, seg(t, ...T.saved)));
+      added.setAttribute("opacity", seg(t, ...T.saved));
+      holes.forEach((hole) => hole.setAttribute("opacity", 1 - seg(t, ...T.saved)));
+    };
+  },
+});
+</script>
+</body>
+</html>

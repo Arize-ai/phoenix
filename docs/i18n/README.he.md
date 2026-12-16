@@ -309,7 +309,6 @@ Phoenix נבנתה כדי שגם אנשים וגם סוכני קוד מבוסס�
 - 🐞 דווחו על באגים ב-[GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 עקבו אחרינו ב-[𝕏](https://twitter.com/ArizePhoenix).
 - 💼 עקבו אחרינו ב-[LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ עיינו ב[מפת הדרכים](https://github.com/orgs/Arize-ai/projects/45) שלנו כדי לראות לאן אנחנו הולכים בהמשך.
 - 🧑‍🏫 צללו לעומק בכל הנוגע ל[סוכנים](http://arize.com/ai-agents/) ול[הערכות LLM](https://arize.com/llm-evaluation) במרכזי הלמידה של Arize.
 
 ## שינויים שוברים

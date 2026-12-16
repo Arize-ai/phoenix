@@ -1,10 +1,11 @@
 ---
 title: "Custom LLM Evaluators"
+sidebarTitle: "Write an LLM judge"
 ---
 
 ## Building Custom Evaluators
 
-While pre-built evals offer convenience, the best evals are ones you custom build for your specific use case. In this guide, we show how to build two types of custom "LLM-as-a-judge" style evaluators:
+While pre-built evals offer convenience, the best evals are ones you custom build for your specific use case. You can build two types of custom "LLM-as-a-judge" style evaluators:
 
 1. A custom [`ClassificationEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#classificationevaluator) that returns categorical labels.
 2. A custom [`LLMEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#llmevaluator) that scores data on a numeric scale.
@@ -12,6 +13,8 @@ While pre-built evals offer convenience, the best evals are ones you custom buil
 ### Classification Evals
 
 The `ClassificationEvaluator` is a model-backed evaluator designed for classification (both binary and multi-class). It can be backed by a language model (`LLM`) or a decision model (`DecisionModel`). A language model uses structured-output or tool-calling to return one of the provided label choices and, optionally, an explanation for the judgement. A decision model answers through a typed choices API, returning one of the label choices with per-label probabilities (and a confidence when the provider reports one) but no explanation.
+
+To get separate judgments for the same input, [evaluate multiple criteria](/docs/phoenix/evaluation/how-to-evals/multiple-criteria).
 
 A classification prompt template looks like the following with instructions for the evaluation as well as placeholders for the evaluation input data:
 
@@ -74,7 +77,7 @@ The `choices` of a `ClassificationEvaluator` can be structured in a couple of wa
 
 The `ClassificationEvaluator` also supports multi-class labels and scores, for example: `choices = {"good": 1.0, "bad": 0.0, "neutral": 0.5}`
 
-There is no limit to the number of label choices you can provide, and you can specify any numeric scores (not limited to values between 0 and 1). For example, you can set `choices = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}` for a numeric rating task.
+The provider can limit the number of label choices. The numeric scores you map to labels can be outside the range of 0 to 1. For example, you can set `choices = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}` for a numeric rating task.
 
 #### Putting it together
 
@@ -313,3 +316,8 @@ As with all evals, it is important to test that your custom evaluators are worki
 1. Start with a labeled ground truth set of data. Each input would be an example, and each labeled output would be the correct judge label.
 2. Test your eval on that labeled set of examples, and compare to the ground truth to calculate F1, precision, and recall scores.
 3. Tweak your prompt and retest.
+
+## Next steps
+
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Configure the judge model](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm): the providers and models that a judge can use.

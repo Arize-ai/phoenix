@@ -29,11 +29,11 @@ This page documents the following commands. Global flags that apply to every com
 | [`daytona invite`](#daytona-invite) | Organization invitations: create, list, revoke, get, accept, decline |
 | [`daytona key`](#daytona-key) | Project API keys: mint, list, revoke |
 | [`daytona member`](#daytona-member) | Organization members: list, change roles, remove |
-| [`daytona org`](#daytona-org) | Organizations: list, select, create, rename, delete, leave, limits |
+| [`daytona org`](#daytona-org) | Organizations: list, select, create, rename, delete, leave, limits, regions |
 | [`daytona org-key`](#daytona-org-key) | Organization API keys: mint, list, revoke |
 | [`daytona project`](#daytona-project) | Projects in the selected organization: list, select, create, rename, delete, budget |
 | [`daytona registry`](#daytona-registry) | Project registries: set, list, get, delete |
-| [`daytona role`](#daytona-role) | Inspect the organization role catalog |
+| [`daytona role`](#daytona-role) | Organization roles: list the catalog, manage custom roles |
 | [`daytona secret`](#daytona-secret) | Project secrets: set, list, get, delete |
 | [`daytona service-account`](#daytona-service-account) | Service accounts: create, list, get, update, delete |
 
@@ -643,7 +643,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--role` |  | `strings` |  | role slug (repeatable or comma-separated) |
+| `--role` |  | `strings` |  | role to grant: a built-in role slug, or a custom role's id or name (repeatable or comma-separated; default developer) |
 
 ### daytona invite decline
 
@@ -830,6 +830,8 @@ __Flags__
 
 Replace a member's roles
 
+--role takes a built-in role slug, or a custom role's id or name (see `daytona role list --custom`).
+
 Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
@@ -848,11 +850,11 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--dry-run` |  | `bool` |  | preview the revocation count without committing the role change |
-| `--role` |  | `strings` |  | role slug (required, at least one; repeatable or comma-separated); replaces the member's roles |
+| `--role` |  | `strings` |  | role to grant: a built-in role slug, or a custom role's id or name (required, at least one; repeatable or comma-separated); replaces the member's roles |
 
 ## daytona org
 
-Organizations: list, select, create, rename, delete, leave, limits
+Organizations: list, select, create, rename, delete, leave, limits, regions
 
 ```shell
 daytona org
@@ -868,6 +870,7 @@ __Commands__
 | [`daytona org leave`](#daytona-org-leave) | Leave an organization (revokes the API keys you minted in it) |
 | [`daytona org limits`](#daytona-org-limits) | Show the organization's limits and current usage (default: the selected one) |
 | [`daytona org list`](#daytona-org-list) | List the organizations you belong to |
+| [`daytona org region`](#daytona-org-region) | Regions the organization runs on its own infrastructure, and their runners |
 | [`daytona org update`](#daytona-org-update) | Rename an organization |
 | [`daytona org use`](#daytona-org-use) | Select the organization for following commands |
 
@@ -953,6 +956,402 @@ __Flags__
 | `--all` |  | `bool` |  | follow every page until exhausted |
 | `--cursor` |  | `string` |  | opaque continuation token |
 | `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
+
+### daytona org region
+
+Regions the organization runs on its own infrastructure, and their runners
+
+Manage the selected organization's own regions: create and update them, read what an installation needs, mint the tokens runners enroll with and the region's proxy authenticates with, and manage the enrolled runners. `daytona region list` lists the regions you can create sandboxes in.
+
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona org region create`](#daytona-org-region-create) | Create a region on the organization's own infrastructure |
+| [`daytona org region delete`](#daytona-org-region-delete) | Delete one of the organization's own regions |
+| [`daytona org region get`](#daytona-org-region-get) | Show one of the organization's own regions |
+| [`daytona org region installation`](#daytona-org-region-installation) | Show what an installation of the region's runners needs |
+| [`daytona org region list`](#daytona-org-region-list) | List the organization's own regions |
+| [`daytona org region proxy-token`](#daytona-org-region-proxy-token) | Tokens the region's own proxy authenticates with |
+| [`daytona org region registration-token`](#daytona-org-region-registration-token) | Tokens runners enroll into a region with |
+| [`daytona org region runner`](#daytona-org-region-runner) | Runners enrolled in the organization's own regions |
+| [`daytona org region update`](#daytona-org-region-update) | Rename a region, or set its proxy URL and preview domain |
+
+### daytona org region create
+
+Create a region on the organization's own infrastructure
+
+Create a region under one of the organization's parent regions. --sandbox-cidr is the private IPv4 range sandbox addresses come from (a prefix length between 12 and 20; default 10.213.0.0/16) and --subnet-prefix-length the prefix length of each runner's subnet (22 to 28 and longer than the range's; default 24). The server picks the defaults when the flags are omitted.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region create [flags]
+```
+
+__Examples__
+
+```shell
+daytona org region create --name factory-1 --parent us
+daytona org region create --name lab --parent eu --sandbox-cidr 10.40.0.0/16 --subnet-prefix-length 26
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--name` |  | `string` |  | display name, 1 to 100 characters (required) |
+| `--parent` |  | `string` |  | id of the parent region to create it under (required) |
+| `--sandbox-cidr` |  | `string` |  | private IPv4 range sandbox addresses are allocated from |
+| `--subnet-prefix-length` |  | `int32` |  | prefix length of each runner's subnet |
+
+### daytona org region delete
+
+Delete one of the organization's own regions
+
+The server refuses while the region still has runners or sandboxes.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region delete <region-id>
+```
+
+__Examples__
+
+```shell
+daytona org region delete <region-id> --yes
+```
+
+### daytona org region get
+
+Show one of the organization's own regions
+
+Show one of the selected organization's own regions.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region get <region-id>
+```
+
+### daytona org region installation
+
+Show what an installation of the region's runners needs
+
+Show the non-secret values an installation in the region needs: the Helm chart and its version, the images, the Terraform module, and the addresses the runners connect to (allow them in your firewall). The secrets are the registration and proxy tokens.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region installation <region-id>
+```
+
+### daytona org region list
+
+List the organization's own regions
+
+List the selected organization's own regions.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region list [flags]
+```
+
+__Examples__
+
+```shell
+daytona org region list
+daytona org region list --all -o json
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--all` |  | `bool` |  | follow every page until exhausted |
+| `--cursor` |  | `string` |  | opaque continuation token |
+| `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
+
+### daytona org region proxy-token
+
+Tokens the region's own proxy authenticates with
+
+```shell
+daytona org region proxy-token
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona org region proxy-token create`](#daytona-org-region-proxy-token-create) | Create a token for the region's own proxy |
+| [`daytona org region proxy-token delete`](#daytona-org-region-proxy-token-delete) | Delete a proxy token; it stops working at once |
+| [`daytona org region proxy-token list`](#daytona-org-region-proxy-token-list) | List a region's live proxy tokens (never their secrets) |
+| [`daytona org region proxy-token rotate`](#daytona-org-region-proxy-token-rotate) | Replace a proxy token with a new one |
+
+### daytona org region proxy-token create
+
+Create a token for the region's own proxy
+
+Create a proxy token. Its secret is printed once, here: store it now, the API never returns it again. Pass --expires (a whole-second duration such as 720h, or an RFC3339 timestamp) or --no-expiry.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region proxy-token create <region-id> [flags]
+```
+
+__Examples__
+
+```shell
+daytona org region proxy-token create <region-id> --name edge --expires 720h
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--expires` |  | `DURATION\|RFC3339` |  | expiry as a whole-second Go duration (e.g. 720h) or an RFC3339 timestamp |
+| `--name` |  | `string` |  | display name, 1 to 100 characters |
+| `--no-expiry` |  | `bool` |  | the token never expires |
+
+### daytona org region proxy-token delete
+
+Delete a proxy token; it stops working at once
+
+Delete a proxy token. A proxy that authenticates with it is refused from then on.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region proxy-token delete <region-id> <token-id>
+```
+
+### daytona org region proxy-token list
+
+List a region's live proxy tokens (never their secrets)
+
+List a region's live proxy tokens, newest first. A token's secret is shown only when it is created or rotated.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region proxy-token list <region-id> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--all` |  | `bool` |  | follow every page until exhausted |
+| `--cursor` |  | `string` |  | opaque continuation token |
+| `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
+
+### daytona org region proxy-token rotate
+
+Replace a proxy token with a new one
+
+Create a successor for a proxy token. The successor's secret is printed once, here: store it now. The replaced token keeps working for --overlap (0 to 24h; default 0, it stops at once), so the proxy can switch over. With no or a zero overlap the rotation ends the replaced token at once, so it asks first (--yes or DAYTONA_YES=1 off a terminal). Pass the successor's --expires or --no-expiry.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region proxy-token rotate <region-id> <token-id> [flags]
+```
+
+__Examples__
+
+```shell
+daytona org region proxy-token rotate <region-id> <token-id> --expires 720h --overlap 1h
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--expires` |  | `DURATION\|RFC3339` |  | the successor's expiry as a whole-second Go duration (e.g. 720h) or an RFC3339 timestamp |
+| `--name` |  | `string` |  | the successor's display name |
+| `--no-expiry` |  | `bool` |  | the successor never expires |
+| `--overlap` |  | `DURATION` |  | how long the replaced token keeps working |
+
+### daytona org region registration-token
+
+Tokens runners enroll into a region with
+
+```shell
+daytona org region registration-token
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona org region registration-token create`](#daytona-org-region-registration-token-create) | Create a token runners enroll into the region with |
+| [`daytona org region registration-token delete`](#daytona-org-region-registration-token-delete) | Delete a registration token; runners it enrolled stay enrolled |
+| [`daytona org region registration-token list`](#daytona-org-region-registration-token-list) | List a region's live registration tokens (never their secrets) |
+
+### daytona org region registration-token create
+
+Create a token runners enroll into the region with
+
+Create a registration token. Its secret is printed once, here: store it now, the API never returns it again. The token enrolls runners until it expires (--expires-in, 5m to 30 days; default 7 days) or has enrolled --max-uses runners (1 to 1000; default 100).
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region registration-token create <region-id> [flags]
+```
+
+__Examples__
+
+```shell
+daytona org region registration-token create <region-id> --name rack-1 --expires-in 24h --max-uses 10
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--expires-in` |  | `DURATION` |  | how long the token enrolls runners (default 7 days) |
+| `--max-uses` |  | `int32` |  | how many runners the token may enroll (default 100) |
+| `--name` |  | `string` |  | display name, 1 to 100 characters (required) |
+
+### daytona org region registration-token delete
+
+Delete a registration token; runners it enrolled stay enrolled
+
+Delete a registration token so it enrolls no more runners. Runners it already enrolled stay enrolled.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region registration-token delete <region-id> <token-id>
+```
+
+### daytona org region registration-token list
+
+List a region's live registration tokens (never their secrets)
+
+List a region's live registration tokens, newest first. A token's secret is shown only when it is created.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region registration-token list <region-id> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--all` |  | `bool` |  | follow every page until exhausted |
+| `--cursor` |  | `string` |  | opaque continuation token |
+| `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
+
+### daytona org region runner
+
+Runners enrolled in the organization's own regions
+
+```shell
+daytona org region runner
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona org region runner cordon`](#daytona-org-region-runner-cordon) | Stop a runner from accepting new sandboxes |
+| [`daytona org region runner delete`](#daytona-org-region-runner-delete) | Remove a runner from a region |
+| [`daytona org region runner get`](#daytona-org-region-runner-get) | Show one runner of a region |
+| [`daytona org region runner list`](#daytona-org-region-runner-list) | List the runners enrolled in a region |
+| [`daytona org region runner uncordon`](#daytona-org-region-runner-uncordon) | Let a runner accept new sandboxes again |
+
+### daytona org region runner cordon
+
+Stop a runner from accepting new sandboxes
+
+Stop a runner from accepting new sandboxes; the sandboxes on it keep running.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region runner cordon <region-id> <runner-id>
+```
+
+### daytona org region runner delete
+
+Remove a runner from a region
+
+Remove a runner from one of the organization's own regions. The server refuses while sandboxes still run on it: cordon it and move them first.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region runner delete <region-id> <runner-id>
+```
+
+### daytona org region runner get
+
+Show one runner of a region
+
+Show one runner enrolled in one of the organization's own regions.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region runner get <region-id> <runner-id>
+```
+
+### daytona org region runner list
+
+List the runners enrolled in a region
+
+List the runners enrolled in one of the organization's own regions.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region runner list <region-id> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--all` |  | `bool` |  | follow every page until exhausted |
+| `--cursor` |  | `string` |  | opaque continuation token |
+| `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
+
+### daytona org region runner uncordon
+
+Let a runner accept new sandboxes again
+
+Let a cordoned runner accept new sandboxes again.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region runner uncordon <region-id> <runner-id>
+```
+
+### daytona org region update
+
+Rename a region, or set its proxy URL and preview domain
+
+Change one of the organization's own regions. Only the flags given change; --clear-toolbox-proxy-url and --clear-preview-domain remove the value.
+Needs a `daytona login` session or an organization API key (with --org).
+
+```shell
+daytona org region update <region-id> [flags]
+```
+
+__Examples__
+
+```shell
+daytona org region update <region-id> --toolbox-proxy-url https://proxy.example.com --preview-domain preview.example.com
+daytona org region update <region-id> --clear-preview-domain
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--clear-preview-domain` |  | `bool` |  | remove the region's preview domain |
+| `--clear-toolbox-proxy-url` |  | `bool` |  | remove the region's proxy URL |
+| `--name` |  | `string` |  | new display name |
+| `--preview-domain` |  | `string` |  | base domain of the region's preview URLs |
+| `--toolbox-proxy-url` |  | `string` |  | base URL of the region's proxy (https://) |
 
 ### daytona org update
 
@@ -1069,6 +1468,7 @@ __Commands__
 | [`daytona project create`](#daytona-project-create) | Create a project in the selected organization |
 | [`daytona project delete`](#daytona-project-delete) | Delete a project (refused while it still holds resources) |
 | [`daytona project get`](#daytona-project-get) | Show one project (default: the selected one) |
+| [`daytona project lifecycle`](#daytona-project-lifecycle) | Get or replace project lifecycle defaults |
 | [`daytona project list`](#daytona-project-list) | List the projects you can reach in the selected organization |
 | [`daytona project member`](#daytona-project-member) | Project membership: list, add, remove |
 | [`daytona project service-account`](#daytona-project-service-account) | Project service-account membership: list, add, remove |
@@ -1175,6 +1575,82 @@ Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one 
 ```shell
 daytona project get [id|name]
 ```
+
+### daytona project lifecycle
+
+Get or replace project lifecycle defaults
+
+Lifecycle defaults for new sandboxes, plus effective Linux and macOS policies.
+macOS always uses platform defaults. Existing sandboxes are unchanged.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona project lifecycle
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona project lifecycle get`](#daytona-project-lifecycle-get) | Show defaults and effective policies (default: selected project) |
+| [`daytona project lifecycle set`](#daytona-project-lifecycle-set) | Replace named lifecycle blocks (default: selected project) |
+
+### daytona project lifecycle get
+
+Show defaults and effective policies (default: selected project)
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona project lifecycle get [id|name]
+```
+
+__Examples__
+
+```shell
+daytona project lifecycle get
+daytona project lifecycle get lab -o json
+```
+
+### daytona project lifecycle set
+
+Replace named lifecycle blocks (default: selected project)
+
+Replace each block named by its flags; an omitted block is kept.
+Fields omitted inside a replaced block are unset, not merged with current defaults.
+--clear-ephemeral and --clear-persistent send null to clear a block; they cannot combine with that block's fields.
+Timeouts take whole-second Go durations; idle timeouts must be at least 1m.
+An omitted timeout inherits the platform limit; an omitted idle timeout disables it.
+Actions take delete, stop or pause; class-specific support is decided by the API.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona project lifecycle set [id|name] [flags]
+```
+
+__Examples__
+
+```shell
+daytona project lifecycle set --persistent-timeout 2h --persistent-on-timeout pause --persistent-wake-on-request
+daytona project lifecycle set lab --ephemeral-timeout 1h --ephemeral-idle-timeout 10m
+daytona project lifecycle set --clear-persistent
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--clear-ephemeral` |  | `bool` |  | clear the entire ephemeral defaults block |
+| `--clear-persistent` |  | `bool` |  | clear the entire persistent defaults block |
+| `--ephemeral-idle-timeout` |  | `DURATION` |  | replacement ephemeral idle timeout (at least 1m) |
+| `--ephemeral-timeout` |  | `DURATION` |  | replacement ephemeral maximum lifetime (e.g. 1h) |
+| `--persistent-idle-timeout` |  | `DURATION` |  | replacement persistent idle timeout (at least 1m) |
+| `--persistent-on-idle-timeout` |  | `string` |  | replacement idle action: delete, stop, pause |
+| `--persistent-on-timeout` |  | `string` |  | replacement maximum-lifetime action: delete, stop, pause |
+| `--persistent-timeout` |  | `DURATION` |  | replacement persistent maximum lifetime (e.g. 2h) |
+| `--persistent-wake-on-request` |  | `bool` |  | wake new persistent Linux sandboxes on authenticated toolbox, SSH and private-preview requests; =false turns off |
 
 ### daytona project list
 
@@ -1413,7 +1889,7 @@ __Flags__
 
 ## daytona role
 
-Inspect the organization role catalog
+Organization roles: list the catalog, manage custom roles
 
 ```shell
 daytona role
@@ -1423,15 +1899,132 @@ __Commands__
 
 | Command | Description |
 | :------ | :---------- |
+| [`daytona role create`](#daytona-role-create) | Create a custom role in the selected organization |
+| [`daytona role delete`](#daytona-role-delete) | Delete a custom role of the selected organization |
+| [`daytona role get`](#daytona-role-get) | Show one role of the selected organization |
 | [`daytona role list`](#daytona-role-list) | List available roles |
+| [`daytona role update`](#daytona-role-update) | Change a custom role of the selected organization |
+
+### daytona role create
+
+Create a custom role in the selected organization
+
+--project-permission and --org-permission take the permissions the role grants (repeatable or comma-separated); a role needs at least one. Assign the role with `member update --role`, `invite create --role` or `service-account create --role`, by its id or name.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona role create [flags]
+```
+
+__Examples__
+
+```shell
+daytona role create --name "Sandbox operator" --project-permission read:sandboxes,write:sandboxes
+daytona role create --name Auditor --org-permission read:audit --description "Reads the audit log"
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--description` |  | `string` |  | the role's purpose |
+| `--name` |  | `string` |  | role name, unique in the organization ignoring case (required) |
+| `--org-permission` |  | `strings` |  | organization permission the role grants (repeatable or comma-separated) |
+| `--project-permission` |  | `strings` |  | project permission the role grants (repeatable or comma-separated) |
+
+### daytona role delete
+
+Delete a custom role of the selected organization
+
+Delete a custom role, by id or name. The server refuses while a member, invitation or service account still holds the role.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona role delete <role>
+```
+
+__Examples__
+
+```shell
+daytona role delete "Sandbox operator" --yes
+```
+
+### daytona role get
+
+Show one role of the selected organization
+
+Show one role of the selected organization, built-in or custom, by id or name.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona role get <role>
+```
+
+__Examples__
+
+```shell
+daytona role get developer
+daytona role get "Data Science"
+```
 
 ### daytona role list
 
 List available roles
 
+List the built-in role catalog.
+With --custom, list the selected organization's roles instead: the built-in roles, then the organization's custom roles, with each role's KIND. JSON and YAML then also carry max_custom_roles, the most custom roles the organization can define. --custom needs a `daytona login` session: an API key is refused before any request.
+
+```shell
+daytona role list [flags]
+```
+
+__Examples__
+
 ```shell
 daytona role list
+daytona role list --custom
 ```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--custom` |  | `bool` |  | list the selected organization's roles, built-in and custom (needs a login session) |
+
+### daytona role update
+
+Change a custom role of the selected organization
+
+Change a custom role, by id or name. Only the flags given change: --project-permission and --org-permission replace that whole set, and --clear-project-permissions / --clear-org-permissions empty it. Every member, invitation and service account holding the role gets the change; API keys that would keep a permission the role no longer grants are revoked.
+--dry-run shows what the update would affect (members, service accounts and pending invitations holding the role, and the API keys it would revoke) without changing anything.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona role update <role> [flags]
+```
+
+__Examples__
+
+```shell
+daytona role update "Sandbox operator" --project-permission read:sandboxes --dry-run
+daytona role update "Sandbox operator" --name Operators --description "Runs sandboxes"
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--clear-org-permissions` |  | `bool` |  | remove every organization permission from the role |
+| `--clear-project-permissions` |  | `bool` |  | remove every project permission from the role |
+| `--description` |  | `string` |  | new role purpose |
+| `--dry-run` |  | `bool` |  | show what the update would affect without changing the role |
+| `--name` |  | `string` |  | new role name |
+| `--org-permission` |  | `strings` |  | the complete new set of organization permissions (repeatable or comma-separated) |
+| `--project-permission` |  | `strings` |  | the complete new set of project permissions (repeatable or comma-separated) |
 
 ## daytona secret
 
@@ -1538,7 +2131,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--role` |  | `strings` |  | role slug (required, at least one; repeatable or comma-separated) |
+| `--role` |  | `strings` |  | role to grant: a built-in role slug, or a custom role's id or name (required, at least one; repeatable or comma-separated) |
 
 ### daytona service-account delete
 
@@ -1593,4 +2186,4 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--name` |  | `string` |  | new service-account name |
-| `--role` |  | `strings` |  | role slug (repeatable or comma-separated) |
+| `--role` |  | `strings` |  | role to grant: a built-in role slug, or a custom role's id or name (repeatable or comma-separated); replaces the account's roles |

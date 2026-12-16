@@ -82,7 +82,11 @@ Stream `remote_path` to `local_path` without holding it in memory.
 
 Writes to a unique temporary file in the destination directory and
 renames it over `local_path` on success; on an error or a
-cancellation that temporary file is removed. `on_progress(bytes,
+cancellation that temporary file is removed. A `local_path` that is
+a directory, or a symbolic link to one, raises `BadRequestError`
+before any request; any other link is replaced by the downloaded
+file, which takes the permissions of the link's target when that is a
+file. `on_progress(bytes,
 total)` reports progress (`total` from `Content-Length` when the
 sandbox sends it); `cancel` is any object with `is_set()` and
 raises `TransferCancelledError`: a `threading.Event` stops a
@@ -256,8 +260,12 @@ def read_text(path: str, /, *, max_response_bytes: Optional[int] = None) -> str
 
 Read a UTF-8 text file (see `read_bytes` for its bounds).
 
-Decoding is strict (invalid UTF-8 raises `UnicodeDecodeError`) and a
-leading byte-order mark is kept as `\ufeff`.
+Decoding is strict: content that is not valid UTF-8 raises
+`TextDecodeError` naming the path (read it with `read_bytes`
+instead). That error is a `BadRequestError` and also a
+`UnicodeDecodeError` carrying the decoder's fields, with the
+decoder's error as its cause. A leading byte-order mark is kept as
+`\ufeff`.
 
 #### FileSystemService.remove
 
@@ -323,7 +331,15 @@ def upload_file(local_path: str | os.PathLike[str],
 Stream a local file into the sandbox without buffering it whole in memory.
 
 `cancel` is any object with `is_set()` and raises
-`TransferCancelledError`, as for `download_file`.
+`TransferCancelledError`, as for `download_file`. Without
+`atomic=True` the upload writes the destination in place, so a
+cancelled or failed upload can leave it truncated; use
+`atomic=True` (a temporary file renamed into place) when readers
+must see either the old file or the whole new one. On a filesystem
+that cannot rename atomically (such as a volume mount)
+`atomic=True` raises
+`daytona.v2.errors.AtomicUploadUnsupportedError`; the SDK
+never retries non-atomically.
 
 #### FileSystemService.watch\_dir
 
@@ -423,8 +439,12 @@ async def read_text(path: str, /, *, max_response_bytes: Optional[int] = None) -
 
 Read a UTF-8 text file (see `read_bytes` for its bounds).
 
-Decoding is strict (invalid UTF-8 raises `UnicodeDecodeError`) and a
-leading byte-order mark is kept as `\ufeff`.
+Decoding is strict: content that is not valid UTF-8 raises
+`TextDecodeError` naming the path (read it with `read_bytes`
+instead). That error is a `BadRequestError` and also a
+`UnicodeDecodeError` carrying the decoder's fields, with the
+decoder's error as its cause. A leading byte-order mark is kept as
+`\ufeff`.
 
 #### AsyncFileSystemService.write\_bytes
 
@@ -490,7 +510,15 @@ async def upload_file(local_path: str | os.PathLike[str],
 Stream a local file into the sandbox without buffering it whole in memory.
 
 `cancel` is any object with `is_set()` and raises
-`TransferCancelledError`, as for `download_file`.
+`TransferCancelledError`, as for `download_file`. Without
+`atomic=True` the upload writes the destination in place, so a
+cancelled or failed upload can leave it truncated; use
+`atomic=True` (a temporary file renamed into place) when readers
+must see either the old file or the whole new one. On a filesystem
+that cannot rename atomically (such as a volume mount)
+`atomic=True` raises
+`daytona.v2.errors.AtomicUploadUnsupportedError`; the SDK
+never retries non-atomically.
 
 #### AsyncFileSystemService.download\_file
 
@@ -507,7 +535,11 @@ Stream `remote_path` to `local_path` without holding it in memory.
 
 Writes to a unique temporary file in the destination directory and
 renames it over `local_path` on success; on an error or a
-cancellation that temporary file is removed. `on_progress(bytes,
+cancellation that temporary file is removed. A `local_path` that is
+a directory, or a symbolic link to one, raises `BadRequestError`
+before any request; any other link is replaced by the downloaded
+file, which takes the permissions of the link's target when that is a
+file. `on_progress(bytes,
 total)` reports progress (`total` from `Content-Length` when the
 sandbox sends it); `cancel` is any object with `is_set()` and
 raises `TransferCancelledError`: a `threading.Event` stops a
@@ -1079,7 +1111,7 @@ Every `Daytona.search()` parameter (`GET /sandboxes/search`).
 ## WatchEventCallback
 
 ```python
-WatchEventCallback = Callable[[FilesystemEvent], 'None | Awaitable[None]']
+WatchEventCallback = Callable[[FilesystemEvent], Optional[Awaitable[None]]]
 ```
 
 `watch_dir()` event callback; may be a coroutine function.
@@ -1087,7 +1119,7 @@ WatchEventCallback = Callable[[FilesystemEvent], 'None | Awaitable[None]']
 ## WatchOverflowCallback
 
 ```python
-WatchOverflowCallback = Callable[[], 'None | Awaitable[None]']
+WatchOverflowCallback = Callable[[], Optional[Awaitable[None]]]
 ```
 
 `watch_dir()` overflow callback: the sandbox dropped events; may be a coroutine function.
@@ -1095,7 +1127,7 @@ WatchOverflowCallback = Callable[[], 'None | Awaitable[None]']
 ## WatchExitCallback
 
 ```python
-WatchExitCallback = Callable[[Optional[Exception]], 'None | Awaitable[None]']
+WatchExitCallback = Callable[[Optional[Exception]], Optional[Awaitable[None]]]
 ```
 
 `watch_dir()` exit callback: `None` after `stop()`, else the error that ended the watch.

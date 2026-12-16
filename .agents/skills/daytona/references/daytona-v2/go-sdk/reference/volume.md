@@ -4,6 +4,7 @@
 
 - [SandboxVolumes](#sandboxvolumes)
 - [Volumes](#volumes)
+- [BucketOptions](#bucketoptions)
 - [CreateVolumeOptions](#createvolumeoptions)
 - [DeleteVolumeOptions](#deletevolumeoptions)
 - [GetVolumeOptions](#getvolumeoptions)
@@ -85,7 +86,9 @@ func (v *Volumes) Create(ctx context.Context, name string, opts *CreateVolumeOpt
 ```
 
 Create creates a named volume. An omitted type uses the server default (disk).
-Invalid names, types or sizes return ErrBadRequest before any request.
+Invalid names, types, sizes or bucket options (RoleARN together with the
+secret names, one secret name alone, or neither) return ErrBadRequest
+before any request.
 
 **Example**:
 
@@ -107,6 +110,35 @@ if err != nil {
 }
 log.Print(volume.ID, volume.Status)
 if deleteErr := client.Volumes().Delete(ctx, volume.ID, &daytona.DeleteVolumeOptions{IDOnly: true}); deleteErr != nil {
+	log.Print(deleteErr)
+}
+```
+
+**Example** (bucket):
+
+```go
+client, err := daytona.New()
+if err != nil {
+	log.Fatal(err)
+}
+defer func() {
+	if closeErr := client.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
+}()
+
+volume, err := client.Volumes().Create(context.Background(), "corp-data", &daytona.CreateVolumeOptions{
+	Bucket: &daytona.BucketOptions{
+		Name:    "corp-data",
+		Region:  "eu-west-1",
+		RoleARN: "arn:aws:iam::123456789012:role/daytona-bucket",
+	},
+})
+if err != nil {
+	log.Fatal(err)
+}
+log.Print(volume.ID, volume.Type)
+if deleteErr := client.Volumes().Delete(context.Background(), volume.ID, &daytona.DeleteVolumeOptions{IDOnly: true}); deleteErr != nil {
 	log.Print(deleteErr)
 }
 ```
@@ -198,14 +230,49 @@ func (v *Volumes) String() string
 
 String returns a credential-free diagnostic name.
 
+## BucketOptions
+
+```go
+type BucketOptions struct {
+	// Name is the bucket name (required).
+	Name string
+	// Endpoint is a non-AWS S3 endpoint (http(s)://…); empty means AWS.
+	Endpoint string
+	// Region is the bucket's S3 region (not a Daytona region); empty uses the
+	// default bucket region.
+	Region string
+	// Prefix is the key prefix the volume is scoped to.
+	Prefix string
+	// PathStyle selects path-style bucket addressing.
+	PathStyle bool
+	// AccessKeySecret is the project secret holding the access key.
+	AccessKeySecret string
+	// SecretKeySecret is the project secret holding the secret key.
+	SecretKeySecret string
+	// RoleARN is an IAM role the platform assumes instead of the secrets.
+	RoleARN string
+}
+```
+
+BucketOptions names an existing S3-compatible bucket for a bucket volume.
+The platform reaches it with two project secret names (AccessKeySecret and
+SecretKeySecret, the secrets holding the access key and the secret key) or,
+for an AWS bucket, with RoleARN alone: an IAM role the platform assumes with
+your organization ID as its external ID. Empty fields are omitted.
+
 ## CreateVolumeOptions
 
 ```go
 type CreateVolumeOptions struct {
-	// Type is disk or bucket; empty lets the server choose (currently disk).
+	// Type is disk or bucket; empty lets the server choose (currently disk),
+	// or bucket when Bucket is set.
 	Type VolumeType
 	// SizeGiB is disk capacity in GiB, up to 2147483647; zero uses the server default.
+	// It does not apply to a bucket volume.
 	SizeGiB int64
+	// Bucket mounts an existing S3-compatible bucket of yours as a bucket
+	// volume; nil gives a bucket volume a platform-managed bucket.
+	Bucket *BucketOptions
 }
 ```
 

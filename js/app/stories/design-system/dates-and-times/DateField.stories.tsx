@@ -12,7 +12,7 @@ import {
 
 const meta: Meta = {
   title: "Design System/Dates and times/Date Field",
-  tags: ["legacy", "unreviewed"],
+  tags: ["updated", "unreviewed", "incomplete"],
   component: DateField,
   parameters: {
     layout: "centered",
@@ -31,6 +31,14 @@ const Template: StoryFn<DateFieldProps<DateValue>> = (args) => (
 export const Default = {
   render: Template,
   args: {},
+};
+
+export const ReadOnly = {
+  render: Template,
+  args: {
+    isReadOnly: true,
+    defaultValue: parseDate("1990-03-24"),
+  },
 };
 
 export const InternationalizedIndia = () => (

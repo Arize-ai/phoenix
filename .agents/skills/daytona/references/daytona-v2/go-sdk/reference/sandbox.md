@@ -9,6 +9,8 @@
 - [GetSandboxOptions](#getsandboxoptions)
 - [ImageRef](#imageref)
 - [LifecyclePolicy](#lifecyclepolicy)
+- [MCPEndpoint](#mcpendpoint)
+- [MCPEndpointOptions](#mcpendpointoptions)
 - [MacBootMode](#macbootmode)
 - [PortAssignment](#portassignment)
 - [SandboxAccessToken](#sandboxaccesstoken)
@@ -176,7 +178,19 @@ func (s *Sandbox) Delete(ctx context.Context, opts *LifecycleWaitOptions) error
 
 Delete requests deletion and waits for destroyed or a subsequent 404.
 Timeout defaults to 60 seconds; NoWait returns after acceptance. A failed
-completion returns ErrRequestTimeout or *SandboxTerminalStateError.
+completion returns ErrRequestTimeout or *SandboxTerminalStateError; refused
+credentials (ErrAuthentication, ErrForbidden), a closed client
+(ErrClientClosed), a response that breaks the API contract (ErrBadRequest)
+and the caller's cancellation return their own error.
+
+The sandbox counts as gone when a plain read of it answers 404, when a
+complete batched read's successful answer omits it, or on the events
+socket's not-found, which counts only when the socket knew the sandbox
+(was_known) or this client has already seen a snapshot or event of it, as
+Wait describes. A batched read request that
+fails is never a missing sandbox and never completes the delete: a
+transient failure is retried within the budget, and any other ends the wait
+with its error (the request's own 404 as ErrNotImplemented, 501).
 
 The platform releases the sandbox's image and volumes a few seconds after it
 is destroyed: deleting them right away can return ErrConflict for a short
@@ -332,6 +346,11 @@ Fork copies this sandbox and returns the fork's last observed handle. Fork
 requires a persistent sandbox (CreateOptions.Persistent); others return
 ErrConflict. A running source waits for Started; a paused Linux memory fork waits for Paused; all
 other forks wait for Stopped. Waiting forks refresh the source before POST.
+A waiting fork reads its source just before the POST. A source read while
+it moves (queued, creating or starting toward started, pausing toward
+paused, stopping toward stopped) counts as the state it moves to, since the
+API forks it from there; a source read as unknown, error, destroying or
+destroyed waits for the first of Started, Paused and Stopped.
 NoWait skips every GET, including the source refresh. Accepted forks return
 their handle with a nil error when the wait times out, fails a read, or ends
 in a terminal state; check State() or Info(). If the server accepted the request,
@@ -435,6 +454,30 @@ func (s *Sandbox) Interpreter() *Interpreter
 
 Interpreter returns the sandbox's shared interpreter service.
 
+#### Sandbox.MCPEndpoint
+
+```go
+func (s *Sandbox) MCPEndpoint(ctx context.Context, opts *MCPEndpointOptions) (*MCPEndpoint, error)
+```
+
+MCPEndpoint mints a credential for the Sandbox MCP's eight process and file
+tools, granting only toolbox:exec and toolbox:fs, with no preview ports.
+Token operations decide which tools the agent sees: toolbox:exec grants the
+four process tools, and toolbox:fs grants the four file tools.
+It leaves this handle's authentication unchanged. Nil options or a zero
+TTL use the deployment default; other TTLs must be whole seconds in
+(0, 3600]. Invalid TTLs return ErrBadRequest before I/O.
+
+The sandbox's region must serve the Sandbox MCP at its toolbox URL plus
+/mcp; a region without it answers 403 or 404. This method
+mints a token, not a connection, and does not probe availability. Tokens
+cannot renew themselves or resume a paused sandbox. Call MCPEndpoint again
+before ExpiresAt for longer runs, and resume with your own credential first.
+
+Configure the MCP client with RecommendedTimeout (660 seconds) and an
+explicit approval policy for sandbox_exec, sandbox_process_kill,
+sandbox_write_file and sandbox_edit_file; annotations do not enforce approval.
+
 #### Sandbox.Metrics
 
 ```go
@@ -467,8 +510,9 @@ func (s *Sandbox) Pause(ctx context.Context, opts *LifecycleWaitOptions) error
 ```
 
 Pause saves sandbox memory and waits for paused (default 60 seconds).
-Returning to started is a *SandboxTerminalStateError, once the wait's reads
-confirm it (after up to one 30-second long-poll read). NoWait skips waiting.
+Returning to started is a *SandboxTerminalStateError once that state is
+confirmed (see the README's "How waits work"; without the events stream, up
+to one 30-second held read later). NoWait skips waiting.
 Pause requires a persistent sandbox; the server checks support.
 Pause/Resume preserves disk, memory and processes.
 Attached volumes currently prevent pausing (ErrConflict).
@@ -497,6 +541,20 @@ func (s *Sandbox) Refresh(ctx context.Context) error
 
 Refresh reloads metadata. It returns ErrNotFound if the sandbox no longer
 exists, or ErrClientClosed after the owning client closes.
+
+#### Sandbox.ReplaceSecretAttachments
+
+```go
+func (s *Sandbox) ReplaceSecretAttachments(
+	ctx context.Context, attachments []SandboxSecretAttachment, opts *IfMatchOptions,
+) (*SandboxSecretsInfo, error)
+```
+
+ReplaceSecretAttachments replaces all attached project secrets and their aliases.
+Nil or empty attachments remove them all. IfMatch is required; a stale ETag
+returns ErrStaleSecretsRevision without retrying. Empty Env preserves an existing
+alias, or uses Name for a new attachment. The change applies asynchronously;
+only subsequently started processes receive the updated environment.
 
 #### Sandbox.ReplaceSecrets
 
@@ -548,14 +606,15 @@ returns once the restart is accepted, and WaitForever waits with no deadline
 
 The wait counts started only after it has seen the sandbox leave it
 (stopping, stopped or a start state), so the started before the restart never
-ends it. A target state the events stream reports during the wait ends a step
-of it with no read. A terminal state it reports gets one confirming read,
-which decides, except destroyed; when that read fails, the reported state is
-returned. A state the events stream already held when a step began (possibly
-from before the restart), target or terminal, counts only once a read shows
-it, except a held destroyed; when that read fails transiently, the long-poll
-reads decide, any other failed read is returned as itself, and a spent budget
-is the timeout.
+ends it. Each step waits as the README's "How waits work" describes; a state
+the events stream already held when a step began (possibly from before the
+restart) counts only once a fresh snapshot shows it if it is the target,
+while a held terminal state gets the shared confirming read, as for any
+wait. Refused credentials, a closed client, a missing sandbox and a response
+that breaks the API contract return their own error as for Wait
+(ErrAuthentication or ErrForbidden, ErrClientClosed, ErrNotFound,
+ErrBadRequest), except that a missing sandbox after a reported destroyed
+confirms it (*SandboxTerminalStateError).
 
 Reaching error, destroying or destroyed returns *SandboxTerminalStateError; so does a
 return to stopped or paused once the wait has seen the start begin. The wait
@@ -578,14 +637,15 @@ a project at its monthly budget ErrProjectBudgetExceeded.
 func (s *Sandbox) Resume(ctx context.Context, opts *LifecycleWaitOptions) error
 ```
 
-Resume resumes a paused sandbox and waits for started (default 60 seconds).
+Resume resumes a paused sandbox, preserving disk, memory and processes,
+and waits for started (default 60 seconds). Unlike Start, it does not cold-boot.
 Returning to stopped is a *SandboxTerminalStateError. NoWait skips waiting.
 A macOS sandbox is read once more after the events stream reports started,
 while budget remains, for its boot mode and reservation; a failed read keeps
 the observed success. Client.Resume by ID knows the class only when a read
 during the wait reported it, and otherwise makes no such read. Other fields,
-SpotEvictedAt and the lifecycle-policy deadlines included, are as of the
-last read.
+StartedAt, SpotEvictedAt and the lifecycle-policy deadlines included, are as
+of the last read.
 
 Whether the sandbox can resume is the API's decision; a refusal returns its
 typed error. A sandbox that is not paused, or whose saved state is
@@ -685,20 +745,27 @@ ErrConflict identifies deleting or deleted sandboxes.
 func (s *Sandbox) Start(ctx context.Context, opts *LifecycleWaitOptions) error
 ```
 
-Start reads the current state, starts a stopped sandbox or resumes a paused
-sandbox, then waits for started. An in-progress stop/pause first settles under
-the same budget (default 60 seconds). Already-started sandboxes need no action.
-A sandbox already starting (a start or resume another caller sent) is joined
-without a request; its return to stopped or paused is a
-*SandboxTerminalStateError once the wait's long-poll reads confirm either
-state (up to one 30-second slice). A macOS sandbox is read once more after
-the events stream reports started, while budget remains, for its boot mode
-and reservation; a failed read keeps the observed success. Other fields,
-SpotEvictedAt and the lifecycle-policy deadlines included, are as of the
-last read.
-NoWait skips settling and completion; for an in-progress stop/pause it sends
-start immediately and lets the API decide whether it can accept the request.
-Timeout returns ErrRequestTimeout; terminal failures return *SandboxTerminalStateError.
+Start requests a cold boot from disk, then waits for started (default 60
+seconds, counted from acceptance). Saved memory and processes are discarded;
+use Resume on a paused sandbox to preserve them.
+It always submits start without reading or handling the current state locally.
+The API decides whether it can start; refusals return the API's typed error
+unchanged, including ErrConflict for running or transitioning sandboxes.
+NoWait returns once accepted, without any reads.
+The wait after acceptance is the wait every call makes (the README's "How
+waits work"), with one difference: a started state the events stream already
+held before the request may predate it, so it ends the wait only once the
+snapshot of a fresh subscribe (or a live event) shows it; a fresh target
+event completes the wait without a read, except on macOS as below.
+A macOS sandbox is read once more after the events stream reports started,
+while budget remains, for its boot mode and reservation; a failed read keeps
+the observed success. Client.Start by ID knows the class only when a read
+during the wait reported it. Other fields,
+StartedAt, SpotEvictedAt and the lifecycle-policy deadlines included, are as
+of the last read.
+An accepted cold start with a finite wait budget that stays stopped or paused
+runs out that budget, returning ErrRequestTimeout; terminal failures return
+*SandboxTerminalStateError; the wait's other errors are as for Wait.
 
 #### Sandbox.State
 
@@ -718,7 +785,8 @@ Stop stops the sandbox and waits for stopped. The default wait is 60 seconds;
 NoWait returns after acceptance. Toolbox calls require Start before reuse.
 Persistence is required, including on macOS; Stop is unavailable on GPU.
 Disk survives Stop/Start, memory and processes do not.
-A failed completion returns ErrRequestTimeout or *SandboxTerminalStateError.
+A failed completion returns ErrRequestTimeout or *SandboxTerminalStateError;
+its other errors are as for Wait.
 
 #### Sandbox.String
 
@@ -822,7 +890,10 @@ func (s *Sandbox) UpdateNetworkPolicy(
 ) (*NetworkPolicyInfo, error)
 ```
 
-UpdateNetworkPolicy replaces the desired policy using the last read's ETag.
+UpdateNetworkPolicy replaces the whole desired policy using the last read's
+ETag. Fields left unset are not kept from the current policy: a spec with
+only OutboundProxy drops BlockAll and the allow lists (open egress through
+the proxy), and one with a nil OutboundProxy removes the proxy.
 Invalid policy combinations return ErrBadRequest before I/O. A stale ETag
 returns ErrStaleNetworkPolicyRevision, without retrying the update.
 
@@ -871,32 +942,48 @@ func (s *Sandbox) Wait(ctx context.Context, opts *WaitOptions) error
 ```
 
 Wait observes the server until any requested state is reached (default started).
-A spent budget returns ErrRequestTimeout with source SDK; an incompatible
+A spent budget returns ErrRequestTimeout with source SDK (a terminal
+report still being confirmed then raises instead, see below); an incompatible
 terminal state returns *SandboxTerminalStateError, including its raw status
 and any reason read from the server. Unknown server states keep waiting.
 A terminal event without a reason borrows only a matching full read's
 reason, never an earlier event's explanation.
-An event reporting a known sandbox's disappearance returns ErrNotFound with source SDK.
-A healthy events socket suppresses early API probes; a quiet socket permits
-a probe after about ten seconds (sooner for a short wait with no frames).
-A bounded wait reserves up to five seconds for authoritative API reads
-regardless of socket activity. A wait decided by a target event makes no
-further request: the handle takes the event's state and error message, and
-keeps its other fields, SpotEvictedAt, the lifecycle-policy deadlines and the
-activity clock included, as of the last read (Refresh reloads them). A
-terminal event (error, destroying) gets one confirming read, except after a
-destroyed report or once the budget is spent; when that read is skipped or
-fails, the handle carries the reported state and the wait returns it. A wait
-the stream leaves undecided reads while it polls. Caller cancellation is
-never hidden.
-Polling retries a transient read failure (no response, a client read
-timeout, HTTP 429 other than LIMIT_EXCEEDED, or a 5xx other than 501) after a backoff of 200 ms
-doubling to 5 s, or RetryAfter when longer, within the budget; the last
-read failure is retained as the timeout's cause. Other polling failures,
-including any other 4xx, 501, and LIMIT_EXCEEDED, return at once.
-Live-event probes retry every failure except 401, 403, or 404, rearming
-after a fresh jittered ten seconds. Final-reserve failures remain timeout
-causes.
+An events socket's not-found returns ErrNotFound with source SDK only when
+the socket knew the sandbox (was_known) or this client has already seen a
+snapshot or event of it; a not-found for an id the socket has not seen yet
+leaves the wait to the batched reads, and one from a socket chosen from an
+earlier API response (a learned endpoint) is no answer: the sandbox is
+subscribed again on its region's socket first. A plain read answering 404,
+or a complete batched read that omits the sandbox, returns ErrNotFound too.
+An id no request can carry, or an id of another kind, returns
+ErrBadRequest before any request.
+How the wait observes the sandbox (the events socket, the one read that
+confirms a terminal report, the final check, the batched reads with no
+socket, the macOS read after started) is described in the README's "How
+waits work". A target state the socket reports ends the wait with no read;
+a terminal report that is not the wait's target is confirmed only while
+budget remains: with
+the budget spent, or when the confirming read fails (other than refused
+credentials, returned as ErrAuthentication or ErrForbidden, a closed
+client, returned as ErrClientClosed, a response that breaks the API
+contract, returned as ErrBadRequest, or a missing sandbox, returned as
+ErrNotFound except after a reported destroyed, which it confirms), the wait returns
+*SandboxTerminalStateError for the reported state. The handle takes a
+stream report's state and error message, keeping its other fields as of the
+last read (Refresh reloads them); a batched read also replaces every field
+it carries. Caller cancellation is never hidden. The events socket's own
+credential refusals (three closes in a row refusing the credential, or a
+stream ticket refused with 401 or 403) move its waits to the batched reads,
+where the API's own refusal (ErrAuthentication, ErrForbidden) ends them.
+A transient failure of a polling or batched read (no response, a client
+read timeout, HTTP 429 other than LIMIT_EXCEEDED, or a 5xx other than 501)
+is retried after a backoff of 200 ms doubling to 5 s, or RetryAfter when
+longer, within the budget; the last read failure is retained as the
+timeout's cause. Other failures, including any other 4xx, 501, and
+LIMIT_EXCEEDED, return at once, except that a batched read
+(GET /sandboxes/batch-wait) retries every 429, LIMIT_EXCEEDED included. Two reads are never retried: the final
+check's one read, and the read that confirms a terminal report (whose
+failure returns the reported state, as above).
 
 **Example**:
 
@@ -1031,6 +1118,9 @@ ImageRef identifies the image a sandbox booted.
 
 ```go
 type LifecyclePolicy struct {
+	// WakeOnRequest reports whether authenticated toolbox, SSH and private-preview
+	// requests start or resume the sandbox.
+	WakeOnRequest bool
 	// Timeout is the lifetime budget; nil is absent and zero disables expiry.
 	Timeout *time.Duration
 	// OnTimeout is the action taken at the lifetime deadline.
@@ -1058,6 +1148,54 @@ type LifecyclePolicy struct {
 
 LifecyclePolicy is the observed timeout/idle policy. Nil durations mean not
 reported; a reported zero disables that expiry. Actions are open strings.
+
+## MCPEndpoint
+
+```go
+type MCPEndpoint struct {
+	// URL is the sandbox-scoped Streamable HTTP endpoint.
+	URL string
+	// Headers contains the sensitive Authorization bearer header.
+	Headers http.Header
+	// ExpiresAt is the delegated credential's expiration timestamp.
+	ExpiresAt time.Time
+	// RecommendedTimeout is the MCP client's recommended per-call ceiling.
+	RecommendedTimeout time.Duration
+}
+```
+
+MCPEndpoint contains the connection details for one sandbox's MCP server.
+String and GoString omit credentials; Headers must not be logged or shared.
+
+#### MCPEndpoint.GoString
+
+```go
+func (e MCPEndpoint) GoString() string
+```
+
+GoString returns a credential-free endpoint description.
+
+#### MCPEndpoint.String
+
+```go
+func (e MCPEndpoint) String() string
+```
+
+String returns a credential-free endpoint description.
+
+## MCPEndpointOptions
+
+```go
+type MCPEndpointOptions struct {
+	// TTL is a whole-second lifetime of at most one hour. Zero uses the
+	// deployment's default (one hour in production); negative, fractional
+	// and longer lifetimes return ErrBadRequest. Ask for a new endpoint
+	// before expiry for longer runs.
+	TTL time.Duration
+}
+```
+
+MCPEndpointOptions selects the lifetime of a Sandbox MCP credential.
 
 ## MacBootMode
 
@@ -1204,6 +1342,14 @@ type SandboxHandleJSON struct {
 	Error *string `json:"error,omitempty"`
 	// ImageBuildID identifies the associated image build.
 	ImageBuildID *string `json:"imageBuildId,omitempty"`
+	// CreatedAt is the server's RFC 3339 creation timestamp verbatim.
+	CreatedAt string `json:"createdAt,omitempty"`
+	// UpdatedAt is the server's RFC 3339 update timestamp verbatim.
+	UpdatedAt string `json:"updatedAt,omitempty"`
+	// StartedAt is the server's RFC 3339 last start timestamp verbatim.
+	StartedAt string `json:"startedAt,omitempty"`
+	// StoppedAt is the server's RFC 3339 last stop timestamp verbatim.
+	StoppedAt string `json:"stoppedAt,omitempty"`
 }
 ```
 
@@ -1259,14 +1405,31 @@ type SandboxInfo struct {
 	ReservationID string
 	// ImageBuildID identifies the associated image build.
 	ImageBuildID string
-	// CreatedAt is the creation timestamp, or zero when absent.
+	// SSHGatewayHost is the SSH gateway host for the sandbox's region as of
+	// the last read, or empty when not reported. Get and Refresh report it;
+	// list and search items may omit it. A handle from Create or Fork has no
+	// gateway until a read fills it, so call Refresh first. Connect as the user
+	// "<sandbox id>#<token>" with a token from CreateAccessToken granting
+	// "ssh". It is not part of ToJSON.
+	SSHGatewayHost string
+	// SSHGatewayPort is the SSH gateway port as of the last read, or zero when
+	// not reported (a reported 0 is no port either).
+	SSHGatewayPort int
+	// CreatedAt is the creation timestamp, or zero when absent (a create or
+	// fork handle no read has filled).
 	CreatedAt time.Time
-	// UpdatedAt is the update timestamp, or zero when absent.
+
+	// UpdatedAt is the update timestamp as of the last read, or zero when absent.
 	UpdatedAt time.Time
-	// StartedAt is the last start timestamp, or zero when absent.
+
+	// StartedAt is the last start timestamp as of the last read, or zero when
+	// absent. A wait an events frame decides does not refresh it.
 	StartedAt time.Time
-	// StoppedAt is the last stop timestamp, or zero when absent.
+
+	// StoppedAt is the last stop timestamp as of the last read, or zero when
+	// absent. A wait an events frame decides does not refresh it.
 	StoppedAt time.Time
+
 	// LastActivityAt is the last activity timestamp, or zero when absent.
 	LastActivityAt time.Time
 	// CreateTimeoutAt is the create deadline, or zero when absent.
@@ -1284,6 +1447,8 @@ Nil optional fields mean not reported. Labels are nil before a detail read.
 
 ```go
 type SandboxLifecycleJSON struct {
+	// WakeOnRequest allows authenticated requests to start or resume the sandbox.
+	WakeOnRequest bool `json:"wakeOnRequest"`
 	// TimeoutSeconds is the lifetime budget; zero disables expiry.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
 	// OnTimeout is the open server-defined lifetime action.
@@ -1347,7 +1512,11 @@ const (
 
 ```go
 type SearchSandboxesOptions struct {
-	// Q is free text or an exact ID.
+	// Q is free text, matched word by word: a sandbox matches when any word of
+	// Q is a word of its name or image reference (whole words, no prefix
+	// matching: use NamePrefix or ImageRefPrefix). A Q shaped like a sandbox
+	// ID also matches that sandbox. Results follow Sort and Order (newest
+	// first by default), not relevance.
 	Q string
 	// NamePrefix filters by name prefix.
 	NamePrefix string

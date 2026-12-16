@@ -5,7 +5,7 @@ Add custom attributes to spans for richer observability.
 ## Install
 
 ```bash
-pip install arize-phoenix-otel  # context managers and SpanAttributes re-exported since 0.16.0
+pip install arize-phoenix-otel  # re-exports the OpenInference context managers and SpanAttributes
 ```
 
 ## Session

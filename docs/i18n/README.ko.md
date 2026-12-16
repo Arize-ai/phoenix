@@ -309,7 +309,6 @@ Phoenix는 사람과 AI 코딩 에이전트 모두가 똑같이 활용할 수 �
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues)로 버그를 제보해 주세요.
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix)에서 팔로우하세요.
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220)에서 팔로우하세요.
-- 🗺️ [로드맵](https://github.com/orgs/Arize-ai/projects/45)에서 앞으로의 계획을 확인하세요.
 - 🧑‍🏫 Arize 학습 허브에서 [에이전트](http://arize.com/ai-agents/)와 [LLM 평가](https://arize.com/llm-evaluation)에 관한 모든 것을 깊이 있게 알아보세요.
 
 ## 호환성이 깨지는 변경 사항
