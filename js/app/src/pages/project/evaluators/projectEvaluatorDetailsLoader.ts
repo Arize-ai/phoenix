@@ -16,6 +16,7 @@ export const projectEvaluatorDetailsLoaderGQL = graphql`
         enabled
         updatedAt
         tracingEnabled
+        evaluationTarget
         evaluator {
           kind
           description

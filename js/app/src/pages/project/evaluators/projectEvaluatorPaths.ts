@@ -9,7 +9,11 @@ import {
 } from "@phoenix/constants/searchParams";
 import { useProjectRootPath } from "@phoenix/hooks/useProjectRootPath";
 import type { EvaluatorCategory } from "@phoenix/pages/project/evaluators/__generated__/projectEvaluatorTemplatesQuery.graphql";
-import { withSearchParams } from "@phoenix/utils/urlUtils";
+import {
+  getSessionDetailsPath,
+  getTraceDetailsPath,
+  withSearchParams,
+} from "@phoenix/utils/urlUtils";
 
 const projectEvaluatorsPath = (projectRootPath: string) =>
   `${projectRootPath}/evaluators`;
@@ -42,12 +46,18 @@ export type ProjectEvaluatorCreationPaths = {
  */
 export const PROJECT_EVALUATOR_TABS = [
   "overview",
-  "versions",
-  "traces",
+  "evaluations",
   "metrics",
+  "traces",
+  "versions",
 ] as const;
 
 export type ProjectEvaluatorTab = (typeof PROJECT_EVALUATOR_TABS)[number];
+
+/** The evaluated trace or session an evaluation links to. */
+export type ProjectEvaluatorEvaluationTargetLink =
+  | { kind: "trace"; traceId: string; spanNodeId?: string }
+  | { kind: "session"; sessionId: string };
 
 export function isProjectEvaluatorTab(
   value: unknown
@@ -127,6 +137,49 @@ export function useProjectEvaluatorPaths() {
         tab: ProjectEvaluatorTab = "overview"
       ) =>
         `${list}/${encodeURIComponent(projectEvaluatorId)}${tabSegment(tab)}${evaluatorSearch(projectEvaluatorId)}`,
+      /**
+       * An evaluated trace, with the evaluated span selected when given, or an
+       * evaluated session, opened over the Evaluations tab.
+       */
+      evaluationTarget: ({
+        projectEvaluatorId,
+        target,
+      }: {
+        projectEvaluatorId: string;
+        target: ProjectEvaluatorEvaluationTargetLink;
+      }) => {
+        const basePath = `${list}/${encodeURIComponent(projectEvaluatorId)}/evaluations`;
+        const searchParams = new URLSearchParams(
+          evaluatorSearch(projectEvaluatorId)
+        );
+        return target.kind === "session"
+          ? getSessionDetailsPath({
+              basePath,
+              sessionId: target.sessionId,
+              searchParams,
+            })
+          : getTraceDetailsPath({
+              basePath,
+              traceId: target.traceId,
+              spanNodeId: target.spanNodeId,
+              searchParams,
+            });
+      },
+      /** A trace the evaluator wrote, opened over the Evaluations tab. */
+      evaluatorTrace: ({
+        projectEvaluatorId,
+        traceId,
+      }: {
+        projectEvaluatorId: string;
+        traceId: string;
+      }) =>
+        getTraceDetailsPath({
+          basePath: `${list}/${encodeURIComponent(projectEvaluatorId)}/evaluations/evaluator-traces`,
+          traceId,
+          searchParams: new URLSearchParams(
+            evaluatorSearch(projectEvaluatorId)
+          ),
+        }),
       /** The edit slideover, over the overview unless a tab is given. */
       edit: (
         projectEvaluatorId: string,
