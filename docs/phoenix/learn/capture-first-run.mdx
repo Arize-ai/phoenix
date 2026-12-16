@@ -44,7 +44,7 @@ npm install
 cp env.example .env.local
 ```
 
-Next, open `.env.local` to configure the app and tell it where Phoenix is running. Set these values, replacing the key placeholder with your Anthropic key:
+Next, open `.env.local` to configure the app and tell it where Phoenix is running. Fill in your Anthropic key and add the last three lines yourself:
 
 ```dotenv
 ANTHROPIC_API_KEY=your-anthropic-api-key
@@ -148,6 +148,8 @@ UV_PYTHON=3.11 npm run dev
 ```
 
 This command runs the [startup script](https://github.com/Arize-ai/project-rosetta-stone/blob/main/no-observability/langchain-py/scripts/start.sh), which installs the Python dependencies and starts the app. On its first run, it also downloads the product-search model.
+
+If startup stops with a tokenizers error, run uv pip install 'tokenizers<1' in the repo's environment and start again.
 
 When the app is ready, you'll see its address next to **Local** in your terminal. Open that address in your browser and send this request:
 
