@@ -22,6 +22,13 @@ from phoenix.server.agents.capabilities.github_mcp import (
 )
 from phoenix.server.agents.github import GitHubMCPConfig
 
+MAX_MCP_APP_RESPONSE_BYTES = 8 * 1024 * 1024
+"""Largest response Phoenix accepts from an MCP server for an app's request.
+
+An app's page arrives as one response, and a bundled page passes the MCP
+client's default limit of 1 MiB: GitHub's issue form is about 1.2 MiB.
+"""
+
 
 def _is_visible_to(tool: mcp_types.Tool, audience: Literal["model", "app"]) -> bool:
     """Whether ``audience`` can see ``tool``, per MCP Apps (SEP-1865).
@@ -82,7 +89,9 @@ def build_mcp_app_server(
     """
     if server_id == GITHUB_MCP_TOOLSET_ID and github_mcp_config is not None:
         return McpAppServer(
-            toolset=GitHubMCPToolset(github_mcp_config),
+            toolset=GitHubMCPToolset(
+                github_mcp_config, max_sse_event_size=MAX_MCP_APP_RESPONSE_BYTES
+            ),
             agent_tool_names=GITHUB_TOOL_ALLOWLIST,
             approval_required_tool_names=GITHUB_WRITE_TOOLS,
         )

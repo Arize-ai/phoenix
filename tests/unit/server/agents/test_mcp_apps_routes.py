@@ -7,6 +7,8 @@ from typing import Any
 import httpx2
 import pytest
 from fastmcp import FastMCP
+from fastmcp.client.transports import StreamableHttpTransport
+from pydantic import SecretStr
 from pydantic_ai.mcp import MCPToolset
 from strawberry.relay import GlobalID
 
@@ -327,3 +329,23 @@ class TestCallMcpAppTool:
 
         assert response.status_code == 502
         assert "ghp_secret" not in response.text
+
+
+def test_the_relay_accepts_app_pages_over_the_mcp_clients_default_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Undo the in-memory fake, to build the toolset the relay really uses.
+    monkeypatch.setattr(mcp_apps, "GitHubMCPToolset", GitHubMCPToolset)
+
+    mcp_app_server = mcp_apps.build_mcp_app_server(
+        GITHUB_MCP_TOOLSET_ID,
+        github_mcp_config=GitHubMCPConfig(
+            base_url="https://github.example/mcp/", token=SecretStr(_ENV_TOKEN)
+        ),
+    )
+
+    assert mcp_app_server is not None
+    transport = mcp_app_server.toolset.client.transport
+    assert isinstance(transport, StreamableHttpTransport)
+    assert transport.max_sse_event_size == mcp_apps.MAX_MCP_APP_RESPONSE_BYTES
+    assert transport.max_sse_event_size > 1024 * 1024

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx2
+from fastmcp.client.transports import StreamableHttpTransport
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import ModelRetry, ToolFailed
 from pydantic_ai.mcp import CallToolFunc, MCPToolset, ToolResult
@@ -60,7 +61,20 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
     reports no tools and the turn proceeds without GitHub.
     """
 
-    def __init__(self, config: GitHubMCPConfig, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        config: GitHubMCPConfig,
+        *,
+        max_sse_event_size: int | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """
+        Args:
+            config: The server and the token to reach it with.
+            max_sse_event_size: The largest response, in bytes, to accept from
+                the server, when the default of the MCP client (1 MiB) is too
+                small. MCP App pages are larger than that.
+        """
         super().__init__(
             config.base_url,
             id=GITHUB_MCP_TOOLSET_ID,
@@ -73,6 +87,10 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
             process_tool_call=_call_tool_with_sanitized_errors,
             **kwargs,
         )
+        if max_sse_event_size is not None:
+            transport = self.client.transport
+            if isinstance(transport, StreamableHttpTransport):
+                transport.max_sse_event_size = max_sse_event_size
         self._unavailable = False
 
     @property
