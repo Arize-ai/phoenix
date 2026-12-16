@@ -608,7 +608,7 @@ px api graphql '{ __type(name: "Project") { fields { name type { name } } } }' |
 
 Key root fields: `projects`, `getProjectByName(name:)`, `datasets`, `prompts`, `evaluators`, `projectCount`, `datasetCount`, `promptCount`, `evaluatorCount`, `viewer`.
 
-Every connection field (`projects`, `datasets`, `spans`, ...) requires `first`, at most 1000. To get the next page, pass `pageInfo { endCursor }` as `after`.
+Every connection field (`projects`, `datasets`, `spans`, ...) requires `first`, at most 1000. To get the next page, pass `pageInfo { endCursor }` as `after`. Page sizes of nested connections multiply, and the server rejects an operation whose estimate exceeds 1,100,000 nodes; reduce page sizes or split the query.
 
 `getProjectByName(name:)` targets one project; `projects(first: 1)` picks an
 arbitrary one. There is no `traces` connection: to list traces, query `spans`
