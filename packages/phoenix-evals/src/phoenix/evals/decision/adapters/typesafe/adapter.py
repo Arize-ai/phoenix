@@ -14,6 +14,10 @@ from ...types import (
 )
 from .factories import create_typesafe_client, get_typesafe_rate_limit_errors
 
+__all__ = [
+    "TypeSafeDecisionAdapter",
+]
+
 
 @register_provider(
     provider="typesafe",

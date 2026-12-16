@@ -22,6 +22,11 @@ from opentelemetry.trace import NoOpTracer, Status, StatusCode, Tracer
 from opentelemetry.util.types import AttributeValue
 from typing_extensions import ParamSpec
 
+__all__ = [
+    "get_tracer",
+    "trace",
+]
+
 logger = logging.getLogger(__name__)
 
 

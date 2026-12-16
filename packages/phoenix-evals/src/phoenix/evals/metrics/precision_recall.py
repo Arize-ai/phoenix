@@ -19,6 +19,11 @@ from pydantic import BaseModel, Field
 
 from ..evaluators import Evaluator, Score
 
+__all__ = [
+    "AverageType",
+    "PrecisionRecallFScore",
+]
+
 AverageType = Literal["macro", "micro", "weighted"]
 
 

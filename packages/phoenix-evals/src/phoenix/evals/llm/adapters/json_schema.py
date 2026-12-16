@@ -3,6 +3,8 @@
 import copy
 from typing import Any, Callable, Dict
 
+__all__: list[str] = []
+
 # Keywords whose values are data, not subschemas, so schema walks skip them.
 _DATA_KEYWORDS = frozenset({"const", "default", "enum", "examples"})
 # Keywords whose values map names to subschemas, so schema walks visit the values only.

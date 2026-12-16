@@ -14,6 +14,10 @@ from ...types import (
 )
 from .factories import create_google_client, get_google_rate_limit_errors
 
+__all__ = [
+    "GoogleDecisionAdapter",
+]
+
 # The Decisions API rejects a choice question without instructions.
 _CHOICE_INSTRUCTIONS = "Select the single best label for the input."
 

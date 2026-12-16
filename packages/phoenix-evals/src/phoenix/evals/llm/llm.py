@@ -21,6 +21,12 @@ from .prompts import PromptLike
 from .registries import PROVIDER_REGISTRY, adapter_availability_table
 from .types import ObjectGenerationMethod
 
+__all__ = [
+    "LLM",
+    "generate_classification_schema",
+    "show_provider_availability",
+]
+
 register_adapters()
 
 

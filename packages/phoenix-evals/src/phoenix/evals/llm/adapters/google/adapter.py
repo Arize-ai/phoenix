@@ -14,6 +14,10 @@ from ...registries import register_adapter, register_provider
 from ...types import BaseLLMAdapter, ObjectGenerationMethod
 from .factories import GoogleGenAIClientWrapper, create_google_genai_client
 
+__all__ = [
+    "GoogleGenAIAdapter",
+]
+
 logger = logging.getLogger(__name__)
 
 

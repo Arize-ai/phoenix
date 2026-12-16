@@ -18,6 +18,10 @@ from ..json_schema import close_objects, walk_schema
 from ..tool_calling import TOOL_INSTRUCTION, TOOL_NAME
 from .factories import AnthropicClientWrapper, create_anthropic_client
 
+__all__ = [
+    "AnthropicAdapter",
+]
+
 logger = logging.getLogger(__name__)
 
 

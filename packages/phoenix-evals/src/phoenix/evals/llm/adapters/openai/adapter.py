@@ -19,6 +19,10 @@ from ...types import BaseLLMAdapter, ObjectGenerationMethod
 from ..json_schema import close_objects
 from .factories import OpenAIClientWrapper, create_azure_openai_client, create_openai_client
 
+__all__ = [
+    "OpenAIAdapter",
+]
+
 logger = logging.getLogger(__name__)
 
 

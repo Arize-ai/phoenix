@@ -18,6 +18,10 @@ from .factories import (
     create_openai_langchain_client,  # pyright: ignore
 )
 
+__all__ = [
+    "LangChainModelAdapter",
+]
+
 logger = logging.getLogger(__name__)
 
 

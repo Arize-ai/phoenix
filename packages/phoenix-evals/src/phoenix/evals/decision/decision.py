@@ -21,6 +21,11 @@ from .types import (
     TokenUsage,
 )
 
+__all__ = [
+    "DecisionModel",
+    "show_decision_provider_availability",
+]
+
 register_adapters()
 
 

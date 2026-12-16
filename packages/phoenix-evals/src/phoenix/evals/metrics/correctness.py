@@ -10,6 +10,10 @@ from ..evaluators import ClassificationEvaluator
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
+__all__ = [
+    "CorrectnessEvaluator",
+]
+
 
 class CorrectnessEvaluator(ClassificationEvaluator):
     """

@@ -14,6 +14,10 @@ from ...types import (
 )
 from .factories import create_openai_client, get_openai_rate_limit_errors
 
+__all__ = [
+    "OpenAIDecisionAdapter",
+]
+
 # The Decisions API rejects a choice question without instructions.
 _CHOICE_INSTRUCTIONS = "Select the single best label for the input."
 
