@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 from typing import Any
 
@@ -1328,7 +1329,39 @@ class TestRenderLimits:
         with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
             MustacheTemplateFormatter().format(template, items=list(range(1_000)))
 
-    def test_mustache_sections_nested_past_recursion_limit_are_rejected(self) -> None:
-        template = "{{#items}}" * 400 + "{{/items}}" * 400
+    @pytest.mark.parametrize(
+        "open_tag, close_tag",
+        [
+            pytest.param("{{#items}}", "{{/items}}", id="section"),
+            pytest.param("{{^empty}}", "{{/empty}}", id="inverted-section"),
+        ],
+    )
+    @pytest.mark.parametrize("depth", [33, 400, 1_000, 3_000])
+    def test_mustache_sections_nested_past_limit_are_rejected(
+        self, open_tag: str, close_tag: str, depth: int
+    ) -> None:
+        template = open_tag * depth + close_tag * depth
         with pytest.raises(TemplateFormatterError, match="nested too deeply"):
-            MustacheTemplateFormatter().format(template, items=[1])
+            MustacheTemplateFormatter().format(template, items=[1], empty=[])
+
+    def test_mustache_sections_nested_to_the_limit_render(self) -> None:
+        template = "{{#items}}" * 32 + "{{text}}" + "{{/items}}" * 32
+        assert MustacheTemplateFormatter().format(template, items=[1], text="ok") == "ok"
+
+    @pytest.mark.parametrize("depth", [0, 31])
+    def test_mustache_lookups_that_render_nothing_stop_quickly(self, depth: int) -> None:
+        # Each lookup of a missing name searches every enclosing context. Short
+        # delimiters keep the template text, and so the section's charge, small, so
+        # without a charge per lookup this runs millions of searches that render nothing.
+        template = (
+            "{{=< >=}}"
+            + "<#outer>" * depth
+            + "<#items>"
+            + "<m>" * 1_000
+            + "</items>"
+            + "</outer>" * depth
+        )
+        started_at = time.monotonic()
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
+        assert time.monotonic() - started_at < 1
