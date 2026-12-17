@@ -12,7 +12,7 @@ from types import (
     ModuleType,
     TracebackType,
 )
-from typing import Any, Mapping, Protocol, cast
+from typing import Any, Mapping, NamedTuple, Protocol, cast
 
 from typing_extensions import assert_never
 
@@ -124,12 +124,10 @@ _CODE_AND_INTERPRETER_TYPES = (
 
 
 def _is_code_or_interpreter_state(value: Any) -> bool:
-    """Checks whether a value is code or interpreter state rather than data."""
     return callable(value) or isinstance(value, _CODE_AND_INTERPRETER_TYPES)
 
 
 def _get_field_root(field_name: str) -> str:
-    """Returns the variable name a replacement field starts from."""
     return cast(re.Match[str], _FIELD_ROOT_PATTERN.match(field_name)).group(0)
 
 
@@ -149,16 +147,18 @@ def _list_field_roots(template: str) -> Iterator[str]:
             yield from _list_field_roots(format_spec)
 
 
-def _list_field_steps(*, field_name: str, root_name: str) -> list[tuple[bool, str | int]]:
-    """Returns the attribute and index lookups that follow a field's variable name.
+class _FieldStep(NamedTuple):
+    is_attribute: bool
+    key: str | int
 
-    The grammar matches `str.format`: `.name` is an attribute lookup, and
-    `[key]` is an index lookup whose key is an int when it's all digits.
 
-    Raises:
-        TemplateRenderError: If the lookups aren't well formed.
+def _list_field_steps(*, field_name: str, root_name: str) -> list[_FieldStep]:
+    """Splits the lookups after a field's variable name the way `str.format` does.
+
+    `.name` is an attribute lookup, and `[key]` is an index lookup whose key is
+    an int when it's all digits.
     """
-    steps: list[tuple[bool, str | int]] = []
+    steps: list[_FieldStep] = []
     position = len(root_name)
     while position < len(field_name):
         match = _FIELD_STEP_PATTERN.match(field_name, position)
@@ -166,9 +166,11 @@ def _list_field_steps(*, field_name: str, root_name: str) -> list[tuple[bool, st
             raise TemplateRenderError(f"Template field '{field_name}' isn't a valid field name")
         attribute, index = match.group("attribute"), match.group("index")
         if attribute is not None:
-            steps.append((True, attribute))
+            steps.append(_FieldStep(is_attribute=True, key=attribute))
         else:
-            steps.append((False, int(index) if index.isdecimal() else index))
+            steps.append(
+                _FieldStep(is_attribute=False, key=int(index) if index.isdecimal() else index)
+            )
         position = match.end()
     return steps
 
@@ -222,16 +224,10 @@ def _resolve_f_string_field(*, field_name: str, variables: Mapping[str, Any]) ->
 
 
 def _check_format_spec_size(*, field_name: str, format_spec: str, rendered_spec: str) -> None:
-    """Rejects a format spec whose width or precision exceeds the limit.
+    """Rejects a width or precision above `_MAX_FORMAT_SPEC_WIDTH` in `rendered_spec`.
 
-    Args:
-        field_name: The replacement field the spec belongs to.
-        format_spec: The spec as written in the template.
-        rendered_spec: The spec after its own replacement fields are filled in.
-
-    Raises:
-        TemplateRenderError: If the width or precision is larger than
-            `_MAX_FORMAT_SPEC_WIDTH`.
+    The error quotes `format_spec`, the spec as written in the template, because
+    `rendered_spec` can hold a variable's value.
     """
     match = cast(re.Match[str], _FORMAT_SPEC_SIZE_PATTERN.match(rendered_spec))
     for size in (match.group("width"), match.group("precision")):
@@ -245,21 +241,8 @@ def _check_format_spec_size(*, field_name: str, format_spec: str, rendered_spec:
 def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_depth: int) -> str:
     """Renders an f-string template the way `str.format` does, with field limits.
 
-    Format specs are rendered recursively, so their replacement fields follow
-    the same rules as top-level fields. Errors name the field and spec as
-    written in the template, never the values substituted into them.
-
-    Args:
-        template: The template, or a format spec within it.
-        variables: The variables that fields can read.
-        nesting_depth: 0 for the template, 1 for a format spec inside it.
-
-    Returns:
-        The rendered text.
-
-    Raises:
-        TemplateRenderError: If a field, conversion, or format spec isn't
-            allowed or can't be applied.
+    `nesting_depth` is 0 for a template and 1 for a format spec inside it. Errors
+    quote fields and specs as written in the template, never a substituted value.
     """
     formatter = string.Formatter()
     rendered_parts: list[str] = []
@@ -317,16 +300,9 @@ class FStringBaseTemplateFormatter(BaseTemplateFormatter):
     """
 
     def parse(self, template: str) -> set[str]:
-        """Parse the template and return the variable names its fields read.
+        """Returns the variables the template's fields read, including fields in format specs.
 
-        A field such as `{user.name}` reads the variable `user`. Fields inside
-        format specs are included.
-
-        Args:
-            template (str): The template string to parse.
-
-        Returns:
-            set[str]: The variable names found in the template.
+        A field such as `{user.name}` reads the variable `user`.
         """
         return set(_list_field_roots(template))
 

@@ -26,7 +26,18 @@ from types import (
     ModuleType,
     TracebackType,
 )
-from typing import Any, Dict, List, Literal, Optional, Protocol, Tuple, TypedDict, Union, cast
+from typing import (
+    Any,
+    Dict,
+    List,
+    Literal,
+    NamedTuple,
+    Optional,
+    Protocol,
+    TypedDict,
+    Union,
+    cast,
+)
 
 import pystache  # type: ignore
 from opentelemetry.trace import Tracer
@@ -397,20 +408,21 @@ _CODE_AND_INTERPRETER_TYPES = (
 
 
 def _is_code_or_interpreter_state(value: Any) -> bool:
-    """Checks whether a value is code or interpreter state rather than data."""
     return callable(value) or isinstance(value, _CODE_AND_INTERPRETER_TYPES)
 
 
-def _list_field_steps(*, field_name: str, root_name: str) -> List[Tuple[bool, Union[str, int]]]:
-    """Returns the attribute and index lookups that follow a field's variable name.
+class _FieldStep(NamedTuple):
+    is_attribute: bool
+    key: Union[str, int]
 
-    The grammar matches `str.format`: `.name` is an attribute lookup, and
-    `[key]` is an index lookup whose key is an int when it's all digits.
 
-    Raises:
-        PhoenixTemplateRenderError: If the lookups aren't well formed.
+def _list_field_steps(*, field_name: str, root_name: str) -> List[_FieldStep]:
+    """Splits the lookups after a field's variable name the way `str.format` does.
+
+    `.name` is an attribute lookup, and `[key]` is an index lookup whose key is
+    an int when it's all digits.
     """
-    steps: List[Tuple[bool, Union[str, int]]] = []
+    steps: List[_FieldStep] = []
     position = len(root_name)
     while position < len(field_name):
         match = _FIELD_STEP_PATTERN.match(field_name, position)
@@ -420,9 +432,11 @@ def _list_field_steps(*, field_name: str, root_name: str) -> List[Tuple[bool, Un
             )
         attribute, index = match.group("attribute"), match.group("index")
         if attribute is not None:
-            steps.append((True, attribute))
+            steps.append(_FieldStep(is_attribute=True, key=attribute))
         else:
-            steps.append((False, int(index) if index.isdecimal() else index))
+            steps.append(
+                _FieldStep(is_attribute=False, key=int(index) if index.isdecimal() else index)
+            )
         position = match.end()
     return steps
 
@@ -481,16 +495,10 @@ def _resolve_f_string_field(*, field_name: str, variables: Mapping[str, Any]) ->
 
 
 def _check_format_spec_size(*, field_name: str, format_spec: str, rendered_spec: str) -> None:
-    """Rejects a format spec whose width or precision exceeds the limit.
+    """Rejects a width or precision above `_MAX_FORMAT_SPEC_WIDTH` in `rendered_spec`.
 
-    Args:
-        field_name: The replacement field the spec belongs to.
-        format_spec: The spec as written in the template.
-        rendered_spec: The spec after its own replacement fields are filled in.
-
-    Raises:
-        PhoenixTemplateRenderError: If the width or precision is larger than
-            `_MAX_FORMAT_SPEC_WIDTH`.
+    The error quotes `format_spec`, the spec as written in the template, because
+    `rendered_spec` can hold a variable's value.
     """
     match = cast(re.Match[str], _FORMAT_SPEC_SIZE_PATTERN.match(rendered_spec))
     for size in (match.group("width"), match.group("precision")):
@@ -504,22 +512,8 @@ def _check_format_spec_size(*, field_name: str, format_spec: str, rendered_spec:
 def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_depth: int) -> str:
     """Renders an f-string template the way `str.format` does, with field limits.
 
-    Format specs are rendered recursively, so their replacement fields follow
-    the same rules as top-level fields. Errors name the field and spec as
-    written in the template, never the values substituted into them.
-
-    Args:
-        template: The template, or a format spec within it.
-        variables: The variables that fields can read.
-        nesting_depth: 0 for the template, 1 for a format spec inside it.
-
-    Returns:
-        The rendered text.
-
-    Raises:
-        KeyError: If a field names a variable that doesn't exist.
-        PhoenixTemplateRenderError: If a field, conversion, or format spec
-            isn't allowed or can't be applied.
+    `nesting_depth` is 0 for a template and 1 for a format spec inside it. Errors
+    quote fields and specs as written in the template, never a substituted value.
     """
     formatter = Formatter()
     rendered_parts: List[str] = []
@@ -561,7 +555,7 @@ def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_dep
 
 
 class FStringFormatter(TemplateFormatter):
-    """Formatter for f-string style templates using standard Python string formatting.
+    """Formatter for f-string style templates.
 
     Fields support attribute and index lookups, such as `{user.name}` and
     `{items[0]}`. Positional fields, names that start with `_`, and lookups
