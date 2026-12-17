@@ -18,7 +18,14 @@ The pieces split cleanly:
 Build on the setup from [Write and validate a judge](/docs/phoenix/learn/llm-judge):
 
 - `arize-phoenix-evals` installed in a Python 3.11 environment.
-- A decision provider installed and its credentials set in your environment. This lesson uses Google's Gemini Decisions API; see [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model) for the install and credentials.
+- This lesson uses Google's Gemini Decisions API. Install the SDK and set a key with access to that API:
+
+  ```bash
+  pip install 'google-genai>=3.2'
+  export GOOGLE_API_KEY=your-google-api-key
+  ```
+
+  For other decision providers, see [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
 
 To run the language-model variant at the end instead, you only need a language-model provider, such as an Anthropic API key set as `ANTHROPIC_API_KEY`.
 
