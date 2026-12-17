@@ -198,7 +198,7 @@ def _resolve_f_string_field(*, field_name: str, variables: Mapping[str, Any]) ->
             )
         raise TemplateRenderError(f"Missing template variable(s): {root_name}")
     steps = _list_field_steps(field_name=field_name, root_name=root_name)
-    value = variables[root_name]
+    value: Any = variables[root_name]
     if steps and _is_code_or_interpreter_state(value):
         raise TemplateRenderError(f"Template field '{field_name}' can only read into data values")
     for is_attribute, key in steps:
@@ -211,7 +211,7 @@ def _resolve_f_string_field(*, field_name: str, variables: Mapping[str, Any]) ->
             if is_attribute and not isinstance(value, Mapping):
                 value = getattr(value, str(key))
             else:
-                value = value[key]
+                value = cast(Any, value)[key]
         except (AttributeError, IndexError, KeyError, TypeError):
             raise TemplateRenderError(
                 f"Template field '{field_name}' could not be resolved"
