@@ -91,7 +91,9 @@ class PromptVersion(Node):
                 select(models.PromptVersion)
                 .where(models.PromptVersion.prompt_id == prompt_id)
                 .where(models.PromptVersion.id < self.id_attr)
-                .order_by(models.PromptVersion.created_at.desc())
+                # created_at has second precision on SQLite, so versions written in the same second
+                # tie; the id breaks the tie in insertion order.
+                .order_by(models.PromptVersion.created_at.desc(), models.PromptVersion.id.desc())
                 .limit(1)
             )
             previous_version = await session.scalar(stmt)
