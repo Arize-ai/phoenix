@@ -9,7 +9,6 @@ import {
 import { Link, useNavigate } from "react-router";
 
 import { Flex, Heading, Icon, Icons, Text, View } from "@phoenix/components";
-import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { tableCSS } from "@phoenix/components/table/styles";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
@@ -40,6 +39,19 @@ type AutomationRow =
 const automationsTableCSS = css`
   tbody tr {
     cursor: pointer;
+  }
+  td {
+    white-space: nowrap;
+  }
+  /* The last-run column takes the width the others leave and truncates. */
+  td:nth-of-type(3) {
+    width: 100%;
+    max-width: 0;
+  }
+  .automations-table__headline {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .automations-table__name {
     color: inherit;
@@ -195,9 +207,9 @@ export function AutomationsTable({
               />
               {headline ? (
                 <Text size="XS" color="text-700">
-                  <Truncate maxWidth="34rem" title={headline}>
+                  <span className="automations-table__headline" title={headline}>
                     {headline}
-                  </Truncate>
+                  </span>
                 </Text>
               ) : null}
             </Flex>
