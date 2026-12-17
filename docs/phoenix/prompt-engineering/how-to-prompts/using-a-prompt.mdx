@@ -250,6 +250,55 @@ The Python and TypeScript SDKs can transform your prompts to these SDKs. You do 
 
 * TypeScript - OpenAI, Anthropic, and the Vercel AI SDK
 
+### Nested variables and Mustache migration
+
+Mustache templates resolve dotted names such as `{{ input.query }}` by walking nested objects, matching the Phoenix server. Literal `{{...}}` sequences inside variable values stay untouched.
+
+If your code previously passed flat dotted keys (such as `"input.query"`), restructure them as nested objects before calling `prompt.format()` or `toSDK()`. In Python, passing only a flat `"input.query"` key for `{{ input.query }}` raises `TemplateFormatterError` for the missing `input` variable. In TypeScript, it renders an empty string.
+
+<Tabs>
+
+  <Tab title="Python" icon="python">
+
+    ```python
+    # Before (flat dotted key — not matched by Mustache dotted-name lookup)
+    prompt.format(variables={"input.query": "hello"})
+
+    # After (nested object — matches Phoenix server behavior)
+    prompt.format(variables={"input": {"query": "hello"}})
+    ```
+
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+
+    ```typescript
+    // Before (flat dotted key — renders empty string under Mustache lookup)
+    toSDK({
+      sdk: "openai",
+      prompt,
+      variables: { "input.query": "hello" },
+    });
+
+    // After (nested object — matches Phoenix server behavior)
+    toSDK({
+      sdk: "openai",
+      prompt,
+      variables: { input: { query: "hello" } },
+    });
+    ```
+
+  </Tab>
+
+</Tabs>
+
+Both SDKs now parse Mustache templates with standard Mustache libraries (`pystache` in Python and `mustache` in TypeScript). If your existing templates rely on older regex behavior, update them for these differences:
+
+* **Literal double braces (for example, `{{"a": 1}}`):** Both SDKs now parse double-braced text as a Mustache tag. Python raises `TemplateFormatterError` for the missing variable, and TypeScript renders an empty string. Change the delimiters with a Mustache set-delimiter tag (for example, `{{=<% %>=}}`), or set the template format to `NONE` when a prompt has no variables.
+* **Backslash-prefixed tags (for example, `\{{ x }}`):** In Python, backslash does not escape a Mustache tag. It renders `\` followed by the value of `x`. Use a set-delimiter tag to output literal `{{ x }}`.
+* **Triple-brace tags (for example, `{{{x}}}`):** Both SDKs render triple braces as an unescaped Mustache tag rather than keeping them as literal text.
+* **Unclosed or mismatched tags:** Malformed tags such as an unclosed `{{#section}}` now raise a parse error instead of passing through unchanged.
+
 ## Next steps
 
 - [Evaluate in CI with pytest](/docs/phoenix/evaluation/integrations/pytest): run your evaluations as tests, so a regression fails the CI job.

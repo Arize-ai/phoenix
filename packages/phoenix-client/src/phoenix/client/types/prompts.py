@@ -277,7 +277,7 @@ class PromptVersion:
     def format(
         self,
         *,
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
         formatter: Optional[TemplateFormatter] = None,
         sdk: Optional[SDK] = None,
     ) -> _FormattedPrompt:
@@ -285,7 +285,7 @@ class PromptVersion:
         Formats the prompt for a specific SDK.
 
         Args:
-            variables (Mapping[str, str]): A mapping of variable names to values to use in the
+            variables (Mapping[str, Any]): A mapping of variable names to values to use in the
                 prompt. Defaults to an empty mapping.
             formatter (Optional[TemplateFormatter]): A custom template formatter to use for the
                 prompt. Defaults to None.
