@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -385,6 +386,31 @@ No tools called.
         assert "items" in variables
         assert "simple" in variables
         assert "name" not in variables
+
+
+class TestMustachePartials:
+    @pytest.mark.parametrize(
+        "partial_reference",
+        (
+            pytest.param("{absolute_path}", id="absolute-path"),
+            pytest.param("partial", id="name-in-working-directory"),
+            pytest.param("../{directory_name}/partial", id="relative-path"),
+        ),
+    )
+    def test_partial_does_not_read_files_from_disk(
+        self,
+        partial_reference: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        file_contents = "contents of a file on the server"
+        (tmp_path / "partial.mustache").write_text(file_contents)
+        monkeypatch.chdir(tmp_path)
+        reference = partial_reference.format(
+            absolute_path=tmp_path / "partial", directory_name=tmp_path.name
+        )
+        template = "A{{> " + reference + "}}B"
+        assert MustacheTemplateFormatter().format(template) == "AB"
 
 
 class TestMustacheParseEdgeCases:

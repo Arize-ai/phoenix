@@ -436,8 +436,9 @@ class MustacheTemplateFormatter(TemplateFormatter):
     """
 
     def __init__(self) -> None:
-        # Create renderer with no HTML escaping
-        self._renderer = pystache.Renderer(escape=lambda x: x)
+        # Without a partials mapping, pystache loads `{{> name}}` from the filesystem.
+        # An empty mapping renders every partial as an empty string.
+        self._renderer = pystache.Renderer(escape=lambda x: x, partials={})
 
     @staticmethod
     def _get_root_variable_name(variable_path: str) -> str:

@@ -98,6 +98,16 @@ class TestValidateTemplate:
         ) == ["a", "b"]
 
 
+def test_mustache_partial_does_not_read_files_from_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "partial.mustache").write_text("contents of a file on the server")
+    monkeypatch.chdir(tmp_path)
+    state = TextState(type="text", template=f"A{{{{> partial}}}}B{{{{> {tmp_path / 'partial'}}}}}C")
+    rendered = render_decision(PromptTemplateFormat.MUSTACHE, state, [], {})
+    assert rendered.state == "ABC"
+
+
 def test_variables_are_named_as_prompts_name_them() -> None:
     # The playground and prompts read a variable from `{{.}}`, so the server does too.
     state = TextState(type="text", template="{{.}} and {{#items}}{{name}}{{/items}} for {{a.b}}")
