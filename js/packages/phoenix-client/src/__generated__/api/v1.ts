@@ -1785,6 +1785,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_identifier}/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get project cost
+         * @description Get token counts and costs in USD across the project's recorded span costs. Details are grouped by token type and whether they belong to the prompt or completion. Projects without cost records return null counts and costs and an empty details list.
+         */
+        get: operations["getProjectCost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_identifier}/retention": {
         parameters: {
             query?: never;
@@ -6416,6 +6436,10 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** GetProjectCostResponseBody */
+        GetProjectCostResponseBody: {
+            data: components["schemas"]["ProjectCost"];
+        };
         /** GetProjectResponseBody */
         GetProjectResponseBody: {
             data: components["schemas"]["Project"];
@@ -7653,6 +7677,44 @@ export interface components {
             description?: string | null;
             /** Id */
             id: string;
+        };
+        /** ProjectCost */
+        ProjectCost: {
+            prompt: components["schemas"]["ProjectCostBreakdown"];
+            completion: components["schemas"]["ProjectCostBreakdown"];
+            total: components["schemas"]["ProjectCostBreakdown"];
+            /** Details */
+            details: components["schemas"]["ProjectCostDetail"][];
+        };
+        /** ProjectCostBreakdown */
+        ProjectCostBreakdown: {
+            /**
+             * Tokens
+             * @description Token count in recorded span costs.
+             */
+            tokens: number | null;
+            /**
+             * Cost
+             * @description Cost in USD.
+             */
+            cost: number | null;
+        };
+        /** ProjectCostDetail */
+        ProjectCostDetail: {
+            /**
+             * Tokens
+             * @description Token count in recorded span costs.
+             */
+            tokens: number | null;
+            /**
+             * Cost
+             * @description Cost in USD.
+             */
+            cost: number | null;
+            /** Token Type */
+            token_type: string;
+            /** Is Prompt */
+            is_prompt: boolean;
         };
         /** ProjectEvaluator */
         ProjectEvaluator: {
@@ -18272,6 +18334,56 @@ export interface operations {
             };
             /** @description The project is in use by another operation (retry the delete), or it holds an evaluator's traces (delete the evaluator instead) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    getProjectCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project ID or project name without /, ?, or #. */
+                project_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetProjectCostResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -11172,6 +11172,71 @@
         }
       }
     },
+    "/v1/projects/{project_identifier}/cost": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get project cost",
+        "description": "Get token counts and costs in USD across the project's recorded span costs. Details are grouped by token type and whether they belong to the prompt or completion. Projects without cost records return null counts and costs and an empty details list.",
+        "operationId": "getProjectCost",
+        "parameters": [
+          {
+            "name": "project_identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project ID or project name without /, ?, or #.",
+              "title": "Project Identifier"
+            },
+            "description": "Project ID or project name without /, ?, or #."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetProjectCostResponseBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/v1/projects/{project_identifier}/retention": {
       "patch": {
         "tags": [
@@ -23826,6 +23891,18 @@
         ],
         "title": "GetProjectAnnotationConfigsResponseBody"
       },
+      "GetProjectCostResponseBody": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectCost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "GetProjectCostResponseBody"
+      },
       "GetProjectResponseBody": {
         "properties": {
           "data": {
@@ -26989,6 +27066,112 @@
           "id"
         ],
         "title": "Project"
+      },
+      "ProjectCost": {
+        "properties": {
+          "prompt": {
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "completion": {
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "total": {
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectCostDetail"
+            },
+            "type": "array",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt",
+          "completion",
+          "total",
+          "details"
+        ],
+        "title": "ProjectCost"
+      },
+      "ProjectCostBreakdown": {
+        "properties": {
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens",
+            "description": "Token count in recorded span costs."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Cost in USD."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tokens",
+          "cost"
+        ],
+        "title": "ProjectCostBreakdown"
+      },
+      "ProjectCostDetail": {
+        "properties": {
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens",
+            "description": "Token count in recorded span costs."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Cost in USD."
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type"
+          },
+          "is_prompt": {
+            "type": "boolean",
+            "title": "Is Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tokens",
+          "cost",
+          "token_type",
+          "is_prompt"
+        ],
+        "title": "ProjectCostDetail"
       },
       "ProjectEvaluator": {
         "properties": {
