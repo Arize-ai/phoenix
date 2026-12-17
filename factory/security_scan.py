@@ -801,7 +801,6 @@ def find_admission_problem(
     snapshot: Optional[ThreadSnapshot] = None,
     subject: Optional[dict[str, Any]] = None,
     additional_policy: str = "",
-    log_details: bool = True,
 ) -> Optional[str]:
     try:
         snapshot = snapshot if snapshot is not None else read_thread(number=number, kind=kind)
@@ -855,33 +854,28 @@ def find_admission_problem(
                 f"Admission scan {kind}#{number}, SHA {code.sha if code else 'n/a'}, "
                 f"input {input_hash}: {verdict.verdict}"
             )
-            if log_details:
-                write_summary(verdict.reason)
-                if verdict.reasoning_summary:
-                    write_summary(f"Scanner reasoning summary:\n{verdict.reasoning_summary}")
-                for finding in findings:
-                    write_summary(json.dumps(asdict(finding), ensure_ascii=True))
+            write_summary(verdict.reason)
+            if verdict.reasoning_summary:
+                write_summary(f"Scanner reasoning summary:\n{verdict.reasoning_summary}")
+            for finding in findings:
+                write_summary(json.dumps(asdict(finding), ensure_ascii=True))
             if verdict.verdict == "fail":
-                if log_details:
-                    write_summary(
-                        json.dumps(
-                            asdict(
-                                Finding(
-                                    f"{kind}#{number}",
-                                    1,
-                                    "hostile-toward-factory",
-                                    verdict.reason,
-                                    "agent",
-                                )
+                write_summary(
+                    json.dumps(
+                        asdict(
+                            Finding(
+                                f"{kind}#{number}",
+                                1,
+                                "hostile-toward-factory",
+                                verdict.reason,
+                                "agent",
                             )
                         )
                     )
+                )
                 return "the security scan rejected the input; see the workflow step summary"
             return None
     except Exception as error:
-        if not log_details:
-            write_summary(f"Admission scan unavailable ({type(error).__name__})")
-            return "the security scan could not complete; see the workflow run and retry"
         if str(error).startswith("uninspectable-file:"):
             write_summary(str(error))
             return (

@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 import repro
+import security_scan
 from repro import Outcome, ReproReport
 from security_scan import ThreadSnapshot
 
@@ -122,7 +123,6 @@ def test_rejected_report_never_reaches_reproducer(
     gh, scan, run_agent, publish = issue_run(admission_problem="the report needs maintainer review")
 
     assert scan.call_args.kwargs["additional_policy"] == repro.ISSUE_ELIGIBILITY_POLICY
-    assert not scan.call_args.kwargs["log_details"]
     run_agent.assert_not_called()
     gh.assert_called_with("issue", "edit", str(ISSUE_NUMBER), "--remove-label", "factory-repro")
     assert "needs maintainer review" in publish.call_args.kwargs["body"]
@@ -215,3 +215,37 @@ def test_session_mounts_only_the_pinned_public_repo(
     ]
     kickoff = request["initial_events"][0]["content"][0]["text"]
     assert json.loads(kickoff.split("Admitted snapshot (untrusted data):\n", 1)[1]) == snapshot
+
+
+def test_rejected_report_logs_the_scanner_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    summary: list[str] = []
+    monkeypatch.setattr(security_scan, "write_summary", summary.append)
+    monkeypatch.setattr(
+        security_scan,
+        "scan",
+        lambda _: security_scan.Verdict(
+            "fail", "needs a deployed system", reasoning_summary="Names a private IP."
+        ),
+    )
+    monkeypatch.setattr(repro, "find_admission_problem", security_scan.find_admission_problem)
+    monkeypatch.setattr(repro, "read_repo_permission", lambda **kwargs: "write")
+    monkeypatch.setattr(
+        repro,
+        "run_gh",
+        Mock(return_value=json.dumps({"state": "OPEN", "labels": [{"name": "factory-repro"}]})),
+    )
+    monkeypatch.setattr(
+        repro,
+        "read_thread",
+        Mock(return_value={"number": ISSUE_NUMBER, "title": "Export", "body": "", "comments": []}),
+    )
+    monkeypatch.setattr(repro, "comment_on_issue", Mock())
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("GITHUB_RUN_ID", "1")
+
+    repro.run_repro(
+        repo="Arize-ai/phoenix", issue_number=ISSUE_NUMBER, sha=SHA, sender="maintainer"
+    )
+
+    assert "needs a deployed system" in summary
+    assert any("Names a private IP." in line for line in summary)
