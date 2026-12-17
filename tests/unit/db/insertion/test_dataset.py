@@ -971,3 +971,37 @@ async def test_action_update_can_patch_pre_upsert_example_by_global_id(
         assert latest_revision is not None
         assert latest_revision.content_hash is not None
         assert latest_revision.output == {"y": 100}
+
+
+async def test_unchanged_upload_resolves_newest_version_when_created_at_ties(
+    db: DbSessionFactory,
+) -> None:
+    """An unchanged re-upload must resolve to the newest version even when two
+    versions share a created_at timestamp, as SQLite's second-precision column
+    allows. Ordering by created_at alone could return the older one."""
+    name = "tied-created-at"
+    v1 = _hash_examples([ExampleContent(input={"x": 1}, output={"y": 1}, external_id="a")])
+    v2 = _hash_examples([ExampleContent(input={"x": 2}, output={"y": 2}, external_id="a")])
+    async with db() as session:
+        first = await add_dataset_examples(
+            session=session, examples=v1, name=name, action=DatasetAction.CREATE
+        )
+    async with db() as session:
+        second = await add_dataset_examples(
+            session=session, examples=v2, name=name, action=DatasetAction.UPDATE
+        )
+    assert second.dataset_version_id != first.dataset_version_id
+    async with db() as session:
+        await session.execute(
+            update(models.DatasetVersion)
+            .where(
+                models.DatasetVersion.id.in_([first.dataset_version_id, second.dataset_version_id])
+            )
+            .values(created_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        )
+        await session.commit()
+    async with db() as session:
+        third = await add_dataset_examples(
+            session=session, examples=v2, name=name, action=DatasetAction.UPDATE
+        )
+    assert third.dataset_version_id == second.dataset_version_id
