@@ -270,7 +270,6 @@ def run_repro(*, repo: str, issue_number: int, sha: str, sender: str) -> None:
         kind="issue",
         snapshot=snapshot,
         additional_policy=ISSUE_ELIGIBILITY_POLICY,
-        log_details=False,
     )
     report = None
     if problem is not None:
