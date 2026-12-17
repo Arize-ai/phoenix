@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from secrets import token_hex
 
 import pytest
@@ -212,3 +213,50 @@ async def test_prompt_created_by_and_updated_by_derive_from_first_and_latest_ver
     unattributed = nodes["unattributed-prompt"]
     assert unattributed["createdBy"] is None
     assert unattributed["updatedBy"] is None
+
+
+@pytest.fixture
+async def prompt_with_versions_sharing_created_at(db: DbSessionFactory) -> list[int]:
+    """Three versions of one prompt written in the same second, as SQLite stores created_at."""
+    created_at = datetime(year=2020, month=1, day=1, tzinfo=timezone.utc)
+    async with db() as session:
+        prompt = models.Prompt(name=Identifier(root="prompt-tied"), metadata_={})
+        session.add(prompt)
+        await session.flush()
+        version_ids = []
+        for i in range(3):
+            version = _prompt_version(prompt.id, f"version {i + 1}")
+            version.created_at = created_at
+            session.add(version)
+            await session.flush()
+            version_ids.append(version.id)
+        return version_ids
+
+
+async def test_previous_version_breaks_created_at_ties_with_the_id(
+    gql_client: AsyncGraphQLClient,
+    prompt_with_versions_sharing_created_at: list[int],
+) -> None:
+    """previousVersion steps back in insertion order when versions share a created_at second."""
+    first_id, second_id, third_id = prompt_with_versions_sharing_created_at
+    query = """
+      query ($versionId: ID!) {
+        node(id: $versionId) {
+          ... on PromptVersion {
+            id
+            previousVersion { id }
+          }
+        }
+      }
+    """
+    response = await gql_client.execute(
+        query=query,
+        variables={"versionId": str(GlobalID("PromptVersion", str(third_id)))},
+    )
+    assert not response.errors
+    assert response.data == {
+        "node": {
+            "id": str(GlobalID("PromptVersion", str(third_id))),
+            "previousVersion": {"id": str(GlobalID("PromptVersion", str(second_id)))},
+        }
+    }
