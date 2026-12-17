@@ -147,6 +147,7 @@ import {
 import { PlaygroundConfigButton } from "./PlaygroundConfigButton";
 import { PlaygroundCredentialsDropdown } from "./PlaygroundCredentialsDropdown";
 import { PlaygroundRunButton } from "./PlaygroundRunButton";
+import { PlaygroundSessionUsage } from "./PlaygroundSessionUsage";
 import { PlaygroundCompareMenu } from "./TaskMenu";
 import { useCancelPlaygroundRun } from "./useCancelPlaygroundRun";
 import { PlaygroundWorkspace } from "./workspace";
@@ -759,6 +760,7 @@ function PlaygroundContent() {
                   {layoutPresetMenu}
                   <PlaygroundCredentialsDropdown />
                   <PlaygroundConfigButton />
+                  <PlaygroundSessionUsage />
                   <PlaygroundRunButton />
                 </Flex>
               }
