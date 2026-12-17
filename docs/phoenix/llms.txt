@@ -39,7 +39,7 @@
 
 - [Write checks for actions and outcomes](https://arize.com/docs/phoenix/learn/code-checks): Verify the stored result of the existing Wonder Toys purchase tool and test a code evaluator against deliberate mistakes
 
-- [Write and validate an LLM judge](https://arize.com/docs/phoenix/learn/llm-judge): Apply a budget rubric, compare judge decisions with independent reviews, and inspect disagreements in Phoenix experiments
+- [Write and validate a judge](https://arize.com/docs/phoenix/learn/llm-judge): Apply a budget rubric, compare judge decisions with independent reviews, and inspect disagreements in Phoenix experiments
 
 - [Score several criteria with one judge](https://arize.com/docs/phoenix/learn/multiple-criteria): Ask one Wonder Toys judge about budget compliance and tone at once, with shared context in the prompt and each question in a criterion
 
@@ -120,10 +120,10 @@
 ### How-to
 
 - [How to Evals](https://arize.com/docs/phoenix/evaluation/how-to-evals): Set up and run evaluations end-to-end
-- [Custom LLM Evaluators](https://arize.com/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): Build evaluators with custom prompts and scoring logic
+- [Custom Evaluators](https://arize.com/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): Build evaluators with custom prompts and scoring logic
 - [Evaluate multiple criteria](https://arize.com/docs/phoenix/evaluation/how-to-evals/multiple-criteria): Judge the same input against several criteria in Python or TypeScript
 - [Configuring the LLM](https://arize.com/docs/phoenix/evaluation/how-to-evals/configuring-the-llm): Set up LLM providers for evaluations
-- [Configuring the Decision Model](https://arize.com/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model): Set up decision-model judges (OpenAI, TypeSafe) for classification evaluations
+- [Configuring the Decision Model](https://arize.com/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model): Set up decision-model judges (Google, OpenAI, TypeSafe) for classification evaluations
 - [Prompt Formats](https://arize.com/docs/phoenix/evaluation/how-to-evals/prompt-formats): Customize evaluator prompt structures
 - [Code Evaluators (SDK)](https://arize.com/docs/phoenix/evaluation/how-to-evals/code-evaluators): Deterministic evaluation with Python or TypeScript
 - [Code Evaluator Output Shapes](https://arize.com/docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes): Return scores, labels, multiple outputs, or explanations from a code evaluator

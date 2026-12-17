@@ -27,7 +27,7 @@ Every evaluator exposes `evaluate` and `async_evaluate` methods for running on a
 
 **Model-based evaluators** use a model to assess qualitative criteria. Things like faithfulness, toxicity, or relevance. The model reads a prompt template and produces a labeled score. Two kinds of model can do this:
 
-- A **language model** (`LLM`) generates text, so it returns an explanation alongside the label. See [Custom LLM Evaluators](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) and [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
+- A **language model** (`LLM`) generates text, so it returns an explanation alongside the label. See [Custom Evaluators](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) and [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
 - A **decision model** (`DecisionModel`) answers the typed choice directly and returns per-label probabilities. It does not generate text, so it returns no explanation, but it is cheaper and faster. See [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
 
 ## Input Mapping
@@ -110,7 +110,7 @@ const scores = await bound.evaluate(evalInput);
 </Tab>
 </Tabs>
 
-See [Custom LLM Evaluators](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) for deeper examples.
+See [Custom Evaluators](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) for deeper examples.
 
 ## Sync vs Async
 
