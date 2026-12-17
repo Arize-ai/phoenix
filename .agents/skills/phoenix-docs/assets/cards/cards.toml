@@ -30,6 +30,7 @@
 
 [palettes.deep]
 ground = "#00769E"
+face = "#009DD2"
 ink = "#F7F7F8"
 secondary = "#C9CBD0"
 guide = "#009DD2"
@@ -38,14 +39,16 @@ focal = "#08090A"
 
 [palettes.graphite]
 ground = "#151616"
+face = "#2B2D31"
 ink = "#F7F7F8"
 secondary = "#A1A4AB"
 guide = "#565A62"
-raised = "#2B2D31"
+raised = "#3D4046"
 focal = "#39C7FF"
 
 [palettes.paper]
 ground = "#F7F7F8"
+face = "#FFFFFF"
 ink = "#08090A"
 secondary = "#7C8088"
 guide = "#C9CBD0"
@@ -138,6 +141,9 @@ replaces = [
 
 [integrations.antigravity]
 logo = "antigravity"
+
+[integrations.arizeax]
+logo = "arizeax"
 
 [integrations.atomicagents]
 logo = "atomicagents"
@@ -622,6 +628,13 @@ replaces = [
 
 [integrations.pandas]
 logo = "pandas"
+
+[integrations.phoenix]
+logo = "phoenix"
+
+[integrations.phoenix-arizeax]
+logo = "phoenix"
+badge = "arizeax"
 
 [integrations.pipecat]
 logo = "pipecat"
