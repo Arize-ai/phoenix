@@ -251,7 +251,6 @@ Phoenix 基于 OpenTelemetry 深度打造，具备完全的供应商、语言与
 | | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway) | 基于 Envoy Proxy 构建的面向 AI 工作负载的网关 | [集成指南](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 | | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) | 用于构建多智能体与 RAG 应用的可视化低代码框架 | [集成指南](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) |
 | | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | 统一的 LLM 负载均衡与路由代理服务器 | [集成指南](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) |
-| | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise) | 用于快速搭建 LLM 应用的可视化拖拽编排平台 | [集成指南](https://arize.com/docs/phoenix/integrations/platforms/flowise) |
 | | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) | 微软推出的 Prompt 工程与工作流编排套件 | [集成指南](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia) | 面向企业级智能体的 NVIDIA NeMo Agent Toolkit | [集成指南](https://arize.com/docs/phoenix/integrations/python/nvidia) |
 | | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite) | 配备可视化构建器的多智能体 LLM 工作流框架 | [集成指南](https://arize.com/docs/phoenix/integrations/python/graphite) |

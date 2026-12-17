@@ -976,13 +976,6 @@
                 ]
               },
               {
-                "group": "Flowise",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/flowise",
-                  "docs/phoenix/integrations/platforms/flowise/flowise-tracing"
-                ]
-              },
-              {
                 "group": "LangFlow",
                 "pages": [
                   "docs/phoenix/integrations/platforms/langflow",
@@ -2505,7 +2498,15 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/flowise",
-      "destination": "/docs/phoenix/integrations/platforms/flowise"
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/flowise",
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/flowise/flowise-tracing",
+      "destination": "/docs/phoenix/integrations"
     },
     {
       "source": "/docs/phoenix/api/evaluation-models",
