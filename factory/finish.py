@@ -292,7 +292,6 @@ def start_session(
     client: anthropic.Anthropic,
     repo: str,
     pr: dict[str, Any],
-    requester_login: str,
     github_token: str,
     git_author_name: str,
     git_author_email: str,
@@ -313,8 +312,7 @@ def start_session(
         f"Never fall back to another commit. "
         f"Create the local work branch with `git switch -C {shlex.quote(pr['headRefName'])} "
         f"{pr['headRefOid']}`; push only normally, never force-push. "
-        f"Use the admitted snapshot below; "
-        f"`{requester_login}` asked for this run. "
+        f"Use the admitted snapshot below. "
         f"Commit as {git_author_name} <{git_author_email}>: before your first commit, run "
         f'`git config user.name "{git_author_name}"` and '
         f'`git config user.email "{git_author_email}"`.'
@@ -412,7 +410,6 @@ def run_start(*, args: argparse.Namespace) -> None:
         client=client,
         repo=args.repo,
         pr=pr,
-        requester_login=requester_login,
         github_token=app_token.refresh(),
         git_author_name=factory_login,
         git_author_email=read_noreply_email(login=factory_login),
