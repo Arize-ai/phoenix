@@ -2205,8 +2205,7 @@ class Query:
                 if part.text is not UNSET:
                     assert part.text is not None
                     try:
-                        # A large render can take a while, so it runs in a worker thread,
-                        # where it doesn't hold up other requests.
+                        # A worker thread keeps a large render from blocking other requests.
                         formatted_text = await asyncio.to_thread(
                             formatter.format, part.text.text, **variables
                         )

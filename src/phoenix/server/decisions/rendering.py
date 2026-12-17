@@ -395,7 +395,7 @@ class _JSONFStringFormatter(Formatter):
         )
 
     def format_field(self, value: Any, format_spec: str) -> str:
-        # The message leaves out the spec, which a variable may have filled in.
+        # The message leaves out the spec, which a variable might have filled in.
         if format_spec_exceeds_limit(format_spec):
             raise ValueError(
                 "A format spec sets a width or precision above "

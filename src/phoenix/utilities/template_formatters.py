@@ -22,7 +22,7 @@ from phoenix.db.types.prompts import PromptTemplateFormat
 
 MAX_FORMAT_SPEC_WIDTH_AND_PRECISION = 1_000
 """
-The largest width or precision an f-string format spec may set. A value padded or
+The largest width or precision an f-string format spec can set. A value padded or
 extended past this is never part of a real prompt.
 """
 
@@ -249,7 +249,7 @@ _DIGITS_RE = re.compile(r"\d+")
 
 def format_spec_exceeds_limit(format_spec: str) -> bool:
     """
-    Return whether a format spec sets a width or precision above the limit.
+    Checks whether a format spec sets a width or precision above the limit.
 
     Each run of digits in a format spec is a width, a precision, or a one-character fill,
     so checking every run covers both without parsing the spec. Python reads any Unicode
@@ -299,6 +299,11 @@ _MIN_SECTION_PASS_CHARGE = 20
 
 
 def _charge_parse_tree(*, parse_tree: list[Any], budget: TemplateRenderBudget) -> None:
+    """Wraps nodes so they charge the budget as they render.
+
+    This edits pystache's private parse tree, so the render-limit tests break if a
+    pystache release changes it.
+    """
     for index, node in enumerate(parse_tree):
         if isinstance(node, _SectionNode):
             _charge_parse_tree(parse_tree=node.parsed._parse_tree, budget=budget)
