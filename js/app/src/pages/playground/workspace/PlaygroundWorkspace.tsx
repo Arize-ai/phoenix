@@ -386,6 +386,13 @@ export function PlaygroundWorkspace({
   );
 }
 
+/**
+ * Reparents a stable portal container directly in the DOM because React has no
+ * cross-parent reparenting primitive: moving a tab between tabsets, floating
+ * it, or switching presets would otherwise unmount and remount the tool pane,
+ * interrupting live streaming output, Relay queries, virtualized table state,
+ * and CodeMirror editors.
+ */
 function ToolSlotHost({
   slot,
   scroll,
