@@ -20,6 +20,7 @@ const ROUTE_NAVIGATION_ICONS: Record<
   Options: <Icons.Options />,
   Person: <Icons.Person />,
   PlayCircle: <Icons.PlayCircle />,
+  Repeat: <Icons.Repeat />,
   Scale: <Icons.Scale />,
   Sparkles: <Icons.Sparkles />,
   Trace: <Icons.Trace />,

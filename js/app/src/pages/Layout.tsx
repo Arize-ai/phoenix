@@ -306,6 +306,7 @@ function SideNavContent({
   isExpanded: boolean;
   counts?: layoutLoaderQuery["response"];
 }) {
+  const isAgentAssistantEnabled = useAssistantAgentEnabled();
   return (
     <SideNavbar isExpanded={isExpanded}>
       <Brand />
@@ -407,6 +408,16 @@ function SideNavContent({
               isExpanded={isExpanded}
             />
           </li>
+          {isAgentAssistantEnabled ? (
+            <li key="automations">
+              <NavLink
+                to="/automations"
+                text="Automations"
+                leadingVisual={<Icon svg={<Icons.Repeat />} />}
+                isExpanded={isExpanded}
+              />
+            </li>
+          ) : null}
           <NavSeparator key="generative-end" isExpanded={isExpanded} />
           <li key="rest-api">
             <NavLink

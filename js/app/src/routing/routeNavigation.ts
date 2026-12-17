@@ -30,6 +30,7 @@ const routeNavigationMetadataSchema = z
       "Options",
       "Person",
       "PlayCircle",
+      "Repeat",
       "Scale",
       "Sparkles",
       "Trace",

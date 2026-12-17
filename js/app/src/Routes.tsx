@@ -123,7 +123,15 @@ import {
   ExamplePage,
   examplesLoader,
   ExamplesPage,
+  automationLoader,
+  AutomationPage,
+  automationsLoader,
+  AutomationsPage,
   ChatPage,
+  editAutomationLoader,
+  EditAutomationPage,
+  newAutomationLoader,
+  NewAutomationPage,
   CompareTracesPage,
   ExperimentComparePage,
   ExperimentDetailPage,
@@ -1174,6 +1182,72 @@ export const appRouteObjects = createRoutesFromElements(
             },
           }}
         />
+        <Route
+          path="/automations"
+          handle={{
+            crumb: () => "Automations",
+            navigation: {
+              section: "Pages",
+              label: "Automations",
+              description: "Run the assistant on a schedule",
+              icon: "Repeat",
+            },
+            agentRoute: {
+              label: "Automations",
+              description:
+                "Every automation: the assistant running on a schedule with saved instructions. Shows each automation's schedule, next run, last run status and report headline; turn one on or off, run it now, or create one from a starter template.",
+            },
+          }}
+        >
+          <Route
+            index
+            element={<AutomationsPage />}
+            loader={automationsLoader}
+          />
+          <Route
+            path="new"
+            element={<NewAutomationPage />}
+            loader={newAutomationLoader}
+            handle={{
+              crumb: () => "New",
+              agentRoute: {
+                label: "New Automation",
+                description:
+                  "Create an automation: pick a starter template, write the instructions, choose the project scope, schedule, time zone, model, read-only access and an optional webhook destination.",
+              },
+            }}
+          />
+          <Route
+            path=":automationId"
+            handle={{
+              crumb: () => "Automation",
+              agentRoute: {
+                label: "Automation",
+                description:
+                  "One automation's run history: every scheduled or manual run with its status, duration and written report, plus a link to the run's trace and a button to continue the run's conversation in chat.",
+              },
+            }}
+          >
+            <Route
+              index
+              element={<AutomationPage />}
+              loader={automationLoader}
+            />
+            <Route
+              path="edit"
+              element={<EditAutomationPage />}
+              loader={editAutomationLoader}
+              handle={{
+                crumb: () => "Edit",
+                agentRoute: {
+                  label: "Edit Automation",
+                  description:
+                    "Change an automation's instructions, project scope, schedule, model, read-only access, run settings and webhook destination.",
+                },
+              }}
+            />
+          </Route>
+        </Route>
         <Route
           path="/evaluators"
           handle={{
