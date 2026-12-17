@@ -42,7 +42,7 @@ A block that fails to run, raises, prints output the page does not show, or name
 
 ## Severity and reporting
 
-Grade severity by what a reader loses. **Blocking**: a wrong claim, a code block that fails verification, a broken link or navigation entry, a page missing from `docs.json` or `llms.txt`, a page that mixes types so a reader can't follow it, or media with no text alternative. **Non-blocking**: a style or wording rule the page breaks while staying correct and usable. Group the style findings for one page into one finding that lists each line and its rewrite, so the author fixes them in one pass; don't report each sentence on its own.
+Drop nits before grading severity. Skip any finding that cannot explain what a reader loses, even if it cites a mandatory rule. **Blocking**: a wrong claim, a code block that fails verification, a broken link or navigation entry, a page missing from `docs.json` or `llms.txt`, a page that mixes types so a reader can't follow it, or media with no text alternative. **Non-blocking** requires a style or wording rule violation that makes a specific step harder to find or understand. Explain the difficulty and group related examples on the same page into one finding. Skip cosmetic rewrites.
 
 Report findings as `REVIEW.md` § Reporting Findings describes: verified, introduced by this diff, one per root cause, blocking first. Each wording finding gives the sentence as it is and the rewrite. Say "No findings." if there are none.
 

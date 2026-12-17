@@ -7,7 +7,9 @@ Hold every change to `AGENTS.md` § Code Standards: its Always Check, Style, Pat
 - Each finding MUST be verified against the code before it is reported: quote the line, and for a bug name the input or state that triggers it
 - Only problems the change introduces SHOULD be reported — pre-existing issues and anything a linter, formatter or type checker catches MUST NOT be
 - Each root cause MUST be reported once, listing every location; generated-file drift is reported at its source
-- Each finding MUST carry a severity: **Blocking** (wrong behavior, security, data loss, or a broken MUST) or **Non-blocking** (a broken SHOULD). Nits and praise SHOULD NOT be posted
+- Reviewers MUST NOT report nits or praise. Before assigning severity, ask what users or maintainers would lose if the change shipped as written. If you cannot identify a concrete consequence, omit the finding. This applies even when a MUST or SHOULD supports a suggested change
+- Skip personal preferences, cosmetic rewrites and optional refactors. A rule citation alone cannot justify a finding
+- Each remaining finding MUST state the consequence and carry a severity. **Blocking** covers wrong behavior, security, data loss or a broken MUST. **Non-blocking** covers a broken SHOULD
 - A convention finding MUST cite the rule it breaks in `AGENTS.md` § Code Standards or in `.agents/skills/`
 - A finding SHOULD fit in five lines: what is wrong, the evidence, and a concrete fix
 
