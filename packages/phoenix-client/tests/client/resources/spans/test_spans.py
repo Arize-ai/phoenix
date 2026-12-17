@@ -652,3 +652,50 @@ class TestGetSpansSort:
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
         spans = Spans(client).get_spans(project_identifier="my-project")
         assert len(spans) == 1
+
+
+def _recording_transport(paths: list[str]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.raw_path.decode().split("?", 1)[0])
+        return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+    return httpx.MockTransport(handler)
+
+
+class TestProjectIdentifierInPath:
+    @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
+    def test_rejects_names_that_split_the_path(self, project_identifier: str) -> None:
+        paths: list[str] = []
+        spans = Spans(httpx.Client(transport=_recording_transport(paths), base_url="http://test"))
+        with pytest.raises(ValueError, match="Cannot encode"):
+            spans.get_spans(project_identifier=project_identifier)
+        with pytest.raises(ValueError, match="Cannot encode"):
+            spans.get_span_annotations(span_ids=["a1"], project_identifier=project_identifier)
+        with pytest.raises(ValueError, match="Cannot encode"):
+            spans.log_spans(project_identifier=project_identifier, spans=[_make_span()])
+        assert paths == []
+
+    def test_percent_encodes_the_name(self) -> None:
+        paths: list[str] = []
+        spans = Spans(httpx.Client(transport=_recording_transport(paths), base_url="http://test"))
+        spans.get_spans(project_identifier="my project%")
+        spans.get_span_annotations(span_ids=["a1"], project_identifier="my project%")
+        assert paths == [
+            "/v1/projects/my%20project%25/spans",
+            "/v1/projects/my%20project%25/span_annotations",
+        ]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
+    async def test_async_rejects_names_that_split_the_path(self, project_identifier: str) -> None:
+        paths: list[str] = []
+        spans = AsyncSpans(
+            httpx.AsyncClient(transport=_recording_transport(paths), base_url="http://test")
+        )
+        with pytest.raises(ValueError, match="Cannot encode"):
+            await spans.get_spans(project_identifier=project_identifier)
+        with pytest.raises(ValueError, match="Cannot encode"):
+            await spans.get_span_annotations(span_ids=["a1"], project_identifier=project_identifier)
+        with pytest.raises(ValueError, match="Cannot encode"):
+            await spans.log_spans(project_identifier=project_identifier, spans=[_make_span()])
+        assert paths == []
