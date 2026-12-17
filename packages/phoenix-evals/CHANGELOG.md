@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.1.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.0...arize-phoenix-evals-v5.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **evals,client:** restrict f-string template fields to data ([#18910](https://github.com/Arize-ai/phoenix/issues/18910)) ([dfc1593](https://github.com/Arize-ai/phoenix/commit/dfc15936f90cb4242c176d2111247dd793a036c9))
+* **server,evals:** stop mustache partials from reading files ([#18911](https://github.com/Arize-ai/phoenix/issues/18911)) ([4d7e2b1](https://github.com/Arize-ai/phoenix/commit/4d7e2b159c1cece1aab121f724309e1425598c63))
+
 ## [5.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.0.0...arize-phoenix-evals-v5.1.0) (2026-12-16)
 
 
