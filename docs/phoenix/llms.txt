@@ -153,7 +153,7 @@
 - [Add a Project Evaluator](https://arize.com/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator): Choose an evaluator, set the target, filter, sampling, and evaluation delay, and map inputs
 - [Monitor Project Evaluators](https://arize.com/docs/phoenix/evaluation/project-evaluators/monitor): Queue stats, evaluator statuses, results, comparing two evaluators, and clearing the queue
 - [Project Evaluator Reference](https://arize.com/docs/phoenix/evaluation/project-evaluators/reference): Settings, evaluator input fields, results, retries, permissions, server settings, API and CLI
-- [LLM Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Evaluators that send a prompt to a model and save the label it selects
+- [Model as a judge evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Model-backed server evaluators — a language model that reads a prompt and explains its label, or a decision model that answers a typed question and returns per-label probabilities
 - [Code Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators): Python or TypeScript evaluators that Phoenix runs in a sandbox
 - [Input Mapping](https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping): Map evaluator inputs to paths in span, trace, session, or dataset example fields
 

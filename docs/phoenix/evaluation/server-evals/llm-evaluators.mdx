@@ -1,19 +1,25 @@
 ---
-title: "LLM evaluators"
+title: "Model as a judge evaluators"
+sidebarTitle: "Model as a judge evaluators"
 ---
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-An LLM evaluator sends a prompt to a model. The model selects one of the labels that you define, and can explain its choice. Attach an LLM evaluator to a [project](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator) or to a [dataset](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
+A model-backed server evaluator sends a judgement to a model, which returns one of the labels that you define. The judge can be a **language model**, which reads a prompt and can explain its choice, or a **decision model**, which answers a typed question and returns the label with per-label probabilities but no explanation. Attach either to a [project](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator) or to a [dataset](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
 
 ## Requirements
 
 - A model provider with an API key saved in Phoenix or set on the server. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) and [Secrets](/docs/phoenix/settings/secrets).
-- A model that supports tool calls. The model returns its label as a tool call.
+- For a language-model evaluator, a model that supports tool calls. The model returns its label as a tool call.
+- For a decision-model evaluator, a decision model. See [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) and [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
 
-## Create an LLM evaluator
+## Create an evaluator
 
-On the **Evaluators** tab of a project or a dataset, select **Add evaluator**. For the options of each menu, see [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator#choose-an-evaluator) and [Add a dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#add-a-dataset-evaluator).
+On the **Evaluators** tab of a project or a dataset, select **Add evaluator**. Choose **New LLM evaluator** for a language-model judge or **New decision evaluator** for a decision-model judge. For the options of each menu, see [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator#choose-an-evaluator) and [Add a dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#add-a-dataset-evaluator).
+
+### Language-model evaluator
+
+A language-model evaluator sends a prompt to a model, which returns one of your labels and, optionally, an explanation.
 
 In this example, a `correctness` evaluator grades the replies of a support agent. It compares each reply with the expected answer of the dataset example.
 
@@ -30,6 +36,24 @@ In this example, a `correctness` evaluator grades the replies of a support agent
 | **Optimization direction** | Whether a higher score is better. The default is **Maximize (higher is better)**. |
 | **Include explanation** | On by default. The model also explains its label. |
 | **Map Prompt Variables** | The value of each prompt variable. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping). |
+
+### Decision evaluator
+
+A decision evaluator sends the judgement to a [decision model](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge), which answers the question directly and returns a label with per-label probabilities but no explanation. For a yes-or-no question, the score is the probability of yes.
+
+In this example, an `answer_correctness` decision evaluator rates each reply on a given dataset, using the `jev-latest` model.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/dataset-decision-evaluator-state-tested-2026-12.webp" alt="The Create Decision Evaluator form for answer_correctness on the multi-criteria-check dataset: a State that frames input and output, a correctness Choice, and the jev-latest model, beside three tested examples each labeled not correct" />
+</Frame>
+
+| Field | Description |
+| --- | --- |
+| **Evaluator Decision** | The **State** and the questions the evaluator sends to the model. The **State** holds the shared context, with `{{input}}` and `{{output}}` variables like a prompt. Each question is a **Choice** (one label from a set you define), a **Scale** (a numeric rating), or a **Yes/No** question. |
+| Model | A decision model, such as `jev-latest`. See [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model). |
+| **Input Mapping** | The value of each variable. A variable named `input`, `output`, `reference`, or `metadata` fills from the example when left blank. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping). |
+
+A decision evaluator has no **Include explanation** option, because the model returns no explanation. Its results carry the label's per-label probabilities instead.
 
 ## Prompt variables
 
