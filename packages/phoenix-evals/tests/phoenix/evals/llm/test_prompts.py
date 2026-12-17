@@ -1,3 +1,7 @@
+import inspect
+import os
+from collections.abc import Iterator
+from types import CoroutineType, GeneratorType
 from typing import Any, Dict, List, Optional
 
 import pytest
@@ -105,6 +109,33 @@ _CANARY_ENV_VAR = "PHOENIX_EVALS_TEMPLATE_TEST_CANARY"
 _CANARY_VALUE = "canary-4c1d9e"
 _MODEL_TO_ENVIRON = f"model_dump.__globals__[sys].modules[os].environ[{_CANARY_ENV_VAR}]"
 _SECRET_VALUE = "sk-not-a-format-spec"
+
+
+class _ModuleHolder:
+    def __init__(self) -> None:
+        self.module = os
+
+
+def _yield_once() -> Iterator[int]:
+    yield 1
+
+
+async def _return_one() -> int:
+    return 1
+
+
+def _build_interpreter_state(kind: str) -> Any:
+    if kind == "module":
+        return os
+    if kind == "module-behind-attribute":
+        return _ModuleHolder()
+    if kind == "generator":
+        return _yield_once()
+    if kind == "frame":
+        return inspect.currentframe()
+    if kind == "coroutine":
+        return _return_one()
+    raise ValueError(kind)
 
 
 class _Answer(BaseModel):
@@ -221,6 +252,27 @@ class TestFStringFormatterFieldAccess:
         with pytest.raises(PhoenixTemplateRenderError) as exc_info:
             FStringFormatter().render(template, variables)
         assert "method-result-value" not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "kind, template",
+        [
+            pytest.param("module", "{state.sep}", id="module"),
+            pytest.param(
+                "module-behind-attribute", "{state.module.sep}", id="module-behind-attribute"
+            ),
+            pytest.param("generator", "{state.gi_frame.f_globals}", id="generator"),
+            pytest.param("frame", "{state.f_globals}", id="frame"),
+            pytest.param("coroutine", "{state.cr_frame.f_globals}", id="coroutine"),
+        ],
+    )
+    def test_steps_into_interpreter_state_are_rejected(self, kind: str, template: str) -> None:
+        state = _build_interpreter_state(kind)
+        try:
+            with pytest.raises(PhoenixTemplateRenderError, match="can only read into data values"):
+                FStringFormatter().render(template, {"state": state})
+        finally:
+            if isinstance(state, (GeneratorType, CoroutineType)):
+                state.close()
 
     @pytest.mark.parametrize(
         "template",
