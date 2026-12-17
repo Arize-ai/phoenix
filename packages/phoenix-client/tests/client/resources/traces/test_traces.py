@@ -324,3 +324,38 @@ async def test_async_log_trace_annotations_dataframe_requires_name_and_annotator
         client = AsyncClient(http_client=http_client)
         with pytest.raises(ValueError, match=expected_message):
             await client.traces.log_trace_annotations_dataframe(dataframe=dataframe)
+
+
+def _recording_transport(paths: list[str]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.raw_path.decode().split("?", 1)[0])
+        return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+    return httpx.MockTransport(handler)
+
+
+class TestProjectIdentifierInPath:
+    @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
+    def test_rejects_names_that_split_the_path(self, project_identifier: str) -> None:
+        paths: list[str] = []
+        traces = Traces(httpx.Client(transport=_recording_transport(paths), base_url="http://test"))
+        with pytest.raises(ValueError, match="Cannot encode"):
+            traces.get_traces(project_identifier=project_identifier)
+        assert paths == []
+
+    def test_percent_encodes_the_name(self) -> None:
+        paths: list[str] = []
+        traces = Traces(httpx.Client(transport=_recording_transport(paths), base_url="http://test"))
+        traces.get_traces(project_identifier="my project%")
+        assert paths == ["/v1/projects/my%20project%25/traces"]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
+    async def test_async_rejects_names_that_split_the_path(self, project_identifier: str) -> None:
+        paths: list[str] = []
+        traces = AsyncTraces(
+            httpx.AsyncClient(transport=_recording_transport(paths), base_url="http://test")
+        )
+        with pytest.raises(ValueError, match="Cannot encode"):
+            await traces.get_traces(project_identifier=project_identifier)
+        assert paths == []
