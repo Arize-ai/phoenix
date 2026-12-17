@@ -14,7 +14,7 @@ The Phoenix evals Python package wraps decision-provider SDKs with a `DecisionMo
 Client configuration parameters (e.g., `api_key`, `base_url`) are passed as `**kwargs` when creating the `DecisionModel`. These configure the client itself.
 
 When creating a `DecisionModel`, specify:
-- `provider`: The decision provider name (e.g., `"openai"`, `"typesafe"`)
+- `provider`: The decision provider name (e.g., `"openai"`, `"google"`, `"typesafe"`)
 - `model`: The model identifier
 - `client` (optional): Which client SDK to use if multiple are registered for the provider
 - `initial_per_second_request_rate` (optional): The initial per-second request rate for rate limiting
@@ -35,10 +35,11 @@ The output shows which providers are available based on installed dependencies:
 ```
 📦 AVAILABLE DECISION PROVIDERS (sorted by client priority)
 ------------------------------------------------
-Provider | Status      | Client   | Dependencies
+Provider | Status      | Client       | Dependencies
 ------------------------------------------------
-openai   | ✓ Available | openai   | openai
-typesafe | ✓ Available | typesafe | typesafe-sdk
+openai   | ✓ Available | openai       | openai
+google   | ✓ Available | google       | google-genai
+typesafe | ✓ Available | typesafe     | typesafe-sdk
 ```
 
 Each row's `status` reads "Available" only if that provider's dependency is installed in the active Python environment (for example, `typesafe` requires `typesafe-sdk`). The minimum `openai` version for the Decisions API is enforced when the client is created, not reflected in this table — see the OpenAI Decision Adapter below.
@@ -61,6 +62,23 @@ decision_model = DecisionModel(
     provider="openai",
     model="gpt-6-luna",
     api_key="your-api-key",  # Client config param (or set OPENAI_API_KEY)
+)
+```
+
+### Google Gemini Decision Adapter
+
+**Client**: `google.genai.Client()` (the Gemini Decisions API on the `v1beta` surface)
+**Invocation**: `client.decisions` / `client.aio.decisions`
+**Requirements**: `google-genai>=3.2` — the installed SDK must expose the `decisions` resource.
+**Docs**: [Gemini Decisions API](https://aistudio.google.com/docs/decisions-api)
+
+```python
+from phoenix.evals import DecisionModel
+
+decision_model = DecisionModel(
+    provider="google",
+    model="gemini-decision-1",
+    api_key="your-api-key",  # Client config param (or set GOOGLE_API_KEY)
 )
 ```
 
@@ -188,6 +206,7 @@ The evaluator renders your prompt and asks a choice question using the labels yo
 | SDK and provider | Prompt sent to the provider |
 | --- | --- |
 | Python, OpenAI | A string passes through unchanged. A message list keeps message roles and text parts. |
+| Python, Google | One plain-text string. Message roles are dropped. |
 | Python, TypeSafe AI | One plain-text string. Message roles are dropped. |
 | TypeScript | One plain-text string. Message roles are dropped. |
 
