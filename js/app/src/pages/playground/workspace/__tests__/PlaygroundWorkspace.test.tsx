@@ -18,6 +18,7 @@ import { createPlaygroundStore } from "@phoenix/store/playground";
 
 import { PlaygroundLayoutPresetMenu } from "../PlaygroundLayoutPresetMenu";
 import { PlaygroundNewTaskLauncher } from "../PlaygroundNewTaskLauncher";
+import { ToolSlotHost } from "../PlaygroundWorkspace";
 import type {
   PlaygroundWorkspaceMode,
   PlaygroundWorkspaceTabData,
@@ -88,9 +89,10 @@ describe("PlaygroundLayoutPresetMenu", () => {
     });
 
     const trigger = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Workspace layout presets"]'
+      'button[aria-label^="Workspace layout presets"]'
     );
     expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute("aria-label")).toContain("Compare");
     act(() => {
       trigger?.click();
     });
@@ -254,15 +256,7 @@ describe("usePlaygroundWorkspaceController", () => {
             onModelChanged={controller.handleModelChanged}
             renderTabContent={(tab) => {
               if (tab.data.kind === "output") {
-                return (
-                  <div
-                    ref={(host) => {
-                      if (host && outputSlot.parentNode !== host) {
-                        host.appendChild(outputSlot);
-                      }
-                    }}
-                  />
-                );
+                return <ToolSlotHost slot={outputSlot} scroll="self" />;
               }
               return <div data-testid={`tab-content-${tab.id}`}>{tab.id}</div>;
             }}
@@ -629,6 +623,10 @@ describe("usePlaygroundWorkspaceController", () => {
     );
     expect(beforeNode).not.toBeNull();
 
+    const beforeSlot = container.querySelector('[data-testid="output-slot"]');
+    const beforeTabset = beforeSlot?.closest("[data-tabset]");
+    expect(beforeTabset).not.toBeNull();
+
     // Move Output tab into the editors tabset.
     const editorsTabset = listWorkspaceTabsets(workspace.getModel()).find(
       (tabset) => tabset.tabs.some((tab) => tab.data.kind === "task")
@@ -644,6 +642,75 @@ describe("usePlaygroundWorkspaceController", () => {
     const afterNode = container.querySelector(
       '[data-testid="unified-output-content"]'
     );
+    const afterSlot = container.querySelector('[data-testid="output-slot"]');
+    const afterTabset = afterSlot?.closest("[data-tabset]");
     expect(afterNode).toBe(beforeNode);
+    expect(afterSlot).toBe(beforeSlot);
+    expect(afterTabset).not.toBeNull();
+    expect(afterTabset).not.toBe(beforeTabset);
+    expect(afterSlot?.parentElement?.className).toContain(
+      "playground-workspace__content"
+    );
+  });
+
+  it("saves updated slot indices after middle-click closing a task tab", () => {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const idA = store.getState().instances[0].id;
+    store.getState().addInstance({ type: "new", taskType: "prompt" });
+
+    const controller = mountController({ store, workspaceMode: "manual" });
+    const workspace = controller.current.workspaceRef.current!;
+    const tabALocation = findTabLocation({
+      model: workspace.getModel(),
+      tabId: getTaskTabId(idA),
+    });
+    expect(tabALocation).not.toBeNull();
+
+    act(() => {
+      controller.current.handleMiddleClickCloseTab(tabALocation!.tab);
+    });
+
+    const savedRaw = window.localStorage.getItem(
+      getWorkspaceStorageKey("manual")
+    );
+    expect(savedRaw).not.toBeNull();
+    expect(savedRaw).toContain('"slot:0"');
+    expect(savedRaw).not.toContain('"slot:1"');
+  });
+
+  it("reveals Output automatically when a run starts while Output is collapsed", () => {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const instanceId = store.getState().instances[0].id;
+    const controller = mountController({ store, workspaceMode: "manual" });
+    const workspace = controller.current.workspaceRef.current!;
+
+    act(() => {
+      controller.current.applyPreset("focus");
+    });
+    const collapsedLoc = findTabLocation({
+      model: workspace.getModel(),
+      tabId: "output",
+    });
+    expect(collapsedLoc?.tabset.collapsed).toBe(true);
+
+    act(() => {
+      store.getState().updateInstance({
+        instanceId,
+        patch: { activeRunId: 77 },
+        dirty: false,
+      });
+    });
+
+    const expandedLoc = findTabLocation({
+      model: workspace.getModel(),
+      tabId: "output",
+    });
+    expect(expandedLoc?.tabset.collapsed).toBeFalsy();
   });
 });

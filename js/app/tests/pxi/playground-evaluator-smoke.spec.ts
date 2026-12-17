@@ -188,7 +188,7 @@ test.describe("PXI playground evaluator task smoke", () => {
         // labeled with the evaluator name and the evaluator column header shows
         // the task's expected-output count.
         await expect(
-          page.getByRole("tab", { name: /Evaluator/ })
+          page.getByRole("tab", { name: /non_empty_output/ })
         ).toBeVisible();
         await expect(page.getByText(/with expected/).first()).toBeVisible();
         // Every example was judged.

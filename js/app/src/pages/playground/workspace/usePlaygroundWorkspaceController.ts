@@ -10,7 +10,10 @@ import type {
 import { useWorkspaceRef } from "react-resizable-panels";
 
 import { useNotify } from "@phoenix/contexts";
-import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
+import {
+  usePlaygroundContext,
+  usePlaygroundStore,
+} from "@phoenix/contexts/PlaygroundContext";
 import { NUM_MAX_PLAYGROUND_INSTANCES } from "@phoenix/pages/playground/constants";
 import { getTaskMenuLabel } from "@phoenix/pages/playground/TaskMenu/taskMenuItems";
 import type {
@@ -659,13 +662,6 @@ export function usePlaygroundWorkspaceController({
           });
         }
         const finalModel = workspace.getModel();
-        setHiddenToolKinds(
-          getHiddenToolTabKinds({
-            model: finalModel,
-            workspaceMode,
-            showInputs,
-          })
-        );
         persistWorkspaceModel({
           workspaceMode,
           model: finalModel,
@@ -686,14 +682,23 @@ export function usePlaygroundWorkspaceController({
       }
       workspace.selectTab(kind);
     },
-    [
-      playgroundStore,
-      showInputs,
-      updateUserClosedTools,
-      workspaceMode,
-      workspaceRef,
-    ]
+    [playgroundStore, updateUserClosedTools, workspaceMode, workspaceRef]
   );
+
+  // When a run starts, ensure Output (manual) or Experiment (dataset) is visible
+  // so users in Focus mode or with a closed results panel see live feedback.
+  const isAnyRunActive = usePlaygroundContext((state) =>
+    state.instances.some((instance) => instance.activeRunId != null)
+  );
+  const prevIsAnyRunActiveRef = useRef(isAnyRunActive);
+  useEffect(() => {
+    const started = !prevIsAnyRunActiveRef.current && isAnyRunActive;
+    prevIsAnyRunActiveRef.current = isAnyRunActive;
+    if (!started) {
+      return;
+    }
+    handleRevealToolTab(workspaceMode === "dataset" ? "experiment" : "output");
+  }, [handleRevealToolTab, isAnyRunActive, workspaceMode]);
 
   const handleOpenNewLauncher = useCallback(
     (targetTabsetId?: string) => {
@@ -838,8 +843,10 @@ export function usePlaygroundWorkspaceController({
         return;
       }
       if (evaluation.status === "allow") {
-        workspace.closeTab(tab.id);
+        // Delete from the store before closing the tab because closeTab fires
+        // onModelChanged synchronously, which serializes slot indices from store order.
         state.deleteInstance(tab.data.instanceId);
+        workspace.closeTab(tab.id);
       }
     },
     [
@@ -856,8 +863,8 @@ export function usePlaygroundWorkspaceController({
     const toClose = pendingCloseTabs;
     setPendingCloseTabs([]);
     for (const item of toClose) {
-      workspace?.closeTab(item.tabId);
       playgroundStore.getState().deleteInstance(item.instanceId);
+      workspace?.closeTab(item.tabId);
     }
   }, [pendingCloseTabs, playgroundStore, workspaceRef]);
 

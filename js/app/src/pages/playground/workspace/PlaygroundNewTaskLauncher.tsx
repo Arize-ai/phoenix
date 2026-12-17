@@ -144,22 +144,31 @@ type PlaygroundNewTaskLauncherProps = {
 export function PlaygroundNewTaskLauncher({
   onSelectSource,
 }: PlaygroundNewTaskLauncherProps) {
-  const instances = usePlaygroundContext((state) => state.instances);
-  const dirtyInstances = usePlaygroundContext((state) => state.dirtyInstances);
+  const numInstances = usePlaygroundContext((state) => state.instances.length);
+  const currentMode: PlaygroundMode = usePlaygroundContext((state) =>
+    getPlaygroundMode(state.instances)
+  );
+  const isModeLocked = usePlaygroundContext((state) =>
+    isPlaygroundModeLocked(state.instances)
+  );
+  const loneInstanceId = usePlaygroundContext((state) =>
+    state.instances.length === 1 ? state.instances[0].id : null
+  );
+  const isLoneInstanceDirty = usePlaygroundContext((state) =>
+    state.instances.length === 1
+      ? state.dirtyInstances[state.instances[0].id] === true
+      : false
+  );
+  const loneInstanceLabel = usePlaygroundContext((state) =>
+    state.instances.length === 1
+      ? getInstanceTabTitle({ instance: state.instances[0], index: 0 })
+      : "your current task"
+  );
   const isRunning = usePlaygroundContext((state) =>
     state.instances.some((instance) => instance.activeRunId != null)
   );
 
-  const numInstances = instances.length;
-  const currentMode: PlaygroundMode = getPlaygroundMode(instances);
-  const isModeLocked = isPlaygroundModeLocked(instances);
   const isAtCapacity = numInstances >= NUM_MAX_PLAYGROUND_INSTANCES;
-  const loneInstance = numInstances === 1 ? instances[0] : null;
-  const isLoneInstanceDirty =
-    loneInstance != null && dirtyInstances[loneInstance.id] === true;
-  const loneInstanceLabel = loneInstance
-    ? getInstanceTabTitle({ instance: loneInstance, index: 0 })
-    : "your current task";
 
   const [pendingSwitch, setPendingSwitch] = useState<PendingModeSwitch | null>(
     null
@@ -191,12 +200,12 @@ export function PlaygroundNewTaskLauncher({
     }
     // Never silently close an existing pane when the user opened a "new pane"
     // launcher; explain the mode boundary and confirm first.
-    if (loneInstance != null) {
+    if (loneInstanceId != null) {
       setPendingSwitch({
         source,
         targetLabel,
         targetMode,
-        replaceInstanceId: loneInstance.id,
+        replaceInstanceId: loneInstanceId,
       });
     }
   };

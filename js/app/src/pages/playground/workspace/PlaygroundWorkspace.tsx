@@ -393,7 +393,7 @@ export function PlaygroundWorkspace({
  * interrupting live streaming output, Relay queries, virtualized table state,
  * and CodeMirror editors.
  */
-function ToolSlotHost({
+export function ToolSlotHost({
   slot,
   scroll,
 }: {
@@ -588,6 +588,7 @@ function TaskTabStatusIndicator({
     return (
       <span
         css={dirtyDotCSS}
+        role="img"
         title="Unsaved changes"
         aria-label="Unsaved changes"
       />
@@ -795,7 +796,11 @@ function TabsetOverflowMenu({
         size="S"
         variant="quiet"
         leadingVisual={<Icon svg={<Icons.ChevronRightDouble />} />}
-        aria-label={`${overflowTabs.length} more tabs`}
+        aria-label={
+          overflowTabs.length === 1
+            ? "1 more tab"
+            : `${overflowTabs.length} more tabs`
+        }
       >
         {String(overflowTabs.length)}
       </Button>
@@ -886,9 +891,10 @@ function PlaygroundTabsetToolbar({
   const parent = useParentTabset();
   const state = useParentTabsetState();
   const overflowTabIds = useTabListOverflow({ includePartiallyVisible: true });
-  const overflowTabs = tabset.tabs.filter((tab) =>
-    overflowTabIds.includes(tab.id)
-  );
+  const overflowTabs =
+    tabset.tabs.length > 1
+      ? tabset.tabs.filter((tab) => overflowTabIds.includes(tab.id))
+      : [];
   const isRunning = usePlaygroundContext((state) =>
     state.instances.some((instance) => instance.activeRunId != null)
   );

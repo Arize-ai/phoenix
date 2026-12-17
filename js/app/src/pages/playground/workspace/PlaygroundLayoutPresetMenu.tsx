@@ -89,7 +89,7 @@ export function PlaygroundLayoutPresetMenu({
       <DialogTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
         <Button
           size="S"
-          aria-label="Workspace layout presets"
+          aria-label={`Workspace layout presets: ${activeLabel}`}
           leadingVisual={
             <PresetMiniIcon
               presetId={
@@ -134,7 +134,7 @@ export function PlaygroundLayoutPresetMenu({
                 role="radiogroup"
                 aria-label="Workspace layout presets"
               >
-                {PLAYGROUND_WORKSPACE_PRESETS.map((preset) => {
+                {PLAYGROUND_WORKSPACE_PRESETS.map((preset, index) => {
                   const isSelected = activePreset === preset.id;
                   return (
                     <button
@@ -142,11 +142,43 @@ export function PlaygroundLayoutPresetMenu({
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
+                      tabIndex={
+                        isSelected || (activePreset === "custom" && index === 0)
+                          ? 0
+                          : -1
+                      }
                       css={presetCardCSS}
                       data-selected={isSelected || undefined}
                       onClick={() => {
                         onSelectPreset(preset.id);
                         setIsOpen(false);
+                      }}
+                      onKeyDown={(event) => {
+                        const count = PLAYGROUND_WORKSPACE_PRESETS.length;
+                        let nextIndex: number | null = null;
+                        if (
+                          event.key === "ArrowRight" ||
+                          event.key === "ArrowDown"
+                        ) {
+                          nextIndex = (index + 1) % count;
+                        } else if (
+                          event.key === "ArrowLeft" ||
+                          event.key === "ArrowUp"
+                        ) {
+                          nextIndex = (index - 1 + count) % count;
+                        }
+                        if (nextIndex == null) {
+                          return;
+                        }
+                        event.preventDefault();
+                        const nextPreset =
+                          PLAYGROUND_WORKSPACE_PRESETS[nextIndex];
+                        onSelectPreset(nextPreset.id);
+                        const radios =
+                          event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                            '[role="radio"]'
+                          );
+                        radios?.[nextIndex]?.focus();
                       }}
                     >
                       <PresetMiniIcon
