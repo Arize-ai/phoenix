@@ -1348,9 +1348,17 @@ class TestRenderLimits:
         template = "{{#items}}" * 100 + "{{text}}" + "{{/items}}" * 100
         assert MustacheTemplateFormatter().format(template, items=[1], text="ok") == "ok"
 
-    @pytest.mark.parametrize("depth", [0, 99])
+    @pytest.mark.parametrize("depth", [0, 98])
+    @pytest.mark.parametrize(
+        "lookup",
+        [
+            pytest.param("<m>", id="variable"),
+            pytest.param("<#m></m>", id="section"),
+            pytest.param("<^m></m>", id="inverted-section"),
+        ],
+    )
     def test_mustache_lookups_that_render_nothing_stop_quickly(
-        self, depth: int, monkeypatch: pytest.MonkeyPatch
+        self, lookup: str, depth: int, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # Each lookup of a missing name searches every enclosing context. Short
         # delimiters keep the template text, and so the section's charge, small, so
@@ -1359,7 +1367,7 @@ class TestRenderLimits:
             "{{=< >=}}"
             + "<#outer>" * depth
             + "<#items>"
-            + "<m>" * 1_000
+            + lookup * 1_000
             + "</items>"
             + "</outer>" * depth
         )

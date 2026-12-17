@@ -293,8 +293,8 @@ class _ChargedInterpolation:
         return text
 
 
-class _ChargedInvertedSection:
-    """An inverted section that charges a lookup's cost each time it renders."""
+class _ChargedSectionLookup:
+    """A section or inverted section that charges a lookup's cost each time it renders."""
 
     def __init__(self, *, node: Any, lookup_charge: int, budget: TemplateRenderBudget) -> None:
         self._node = node
@@ -345,13 +345,16 @@ def _charge_parse_tree(
                 body_length=max(lookup_charge, node.index_end - node.index_begin),
                 budget=budget,
             )
+            parse_tree[index] = _ChargedSectionLookup(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
         elif isinstance(node, _InvertedNode):
             _charge_parse_tree(
                 parse_tree=node.parsed_section._parse_tree,
                 budget=budget,
                 section_depth=section_depth + 1,
             )
-            parse_tree[index] = _ChargedInvertedSection(
+            parse_tree[index] = _ChargedSectionLookup(
                 node=node, lookup_charge=lookup_charge, budget=budget
             )
         elif isinstance(node, (_EscapeNode, _LiteralNode)):
@@ -371,7 +374,7 @@ def render_mustache(
     Render a Mustache template, stopping as soon as the render passes the budget.
 
     The budget is charged as the render runs: the template's text once, each variable
-    tag and inverted section each time it renders, and a section's text on every pass
+    tag and section tag each time it renders, and a section's text on every pass
     through the section. Each charge is at least the output it adds and at least the cost
     of the lookup behind it, so a render stops at the limit even when it renders nothing.
 
