@@ -3,6 +3,7 @@ from typing import Any
 
 import pystache.context as pystache_context  # type: ignore[import-untyped]
 import pytest
+from pystache.parser import _PartialNode  # type: ignore[import-untyped]
 
 from phoenix.utilities.template_formatters import (
     DotDict,
@@ -1352,9 +1353,9 @@ class TestRenderLimits:
     @pytest.mark.parametrize(
         "lookup",
         [
-            pytest.param("<m>", id="variable"),
-            pytest.param("<#m></m>", id="section"),
-            pytest.param("<^m></m>", id="inverted-section"),
+            pytest.param("[m]", id="variable"),
+            pytest.param("[#m][/m]", id="section"),
+            pytest.param("[^m][/m]", id="inverted-section"),
         ],
     )
     def test_mustache_lookups_that_render_nothing_stop_quickly(
@@ -1364,12 +1365,12 @@ class TestRenderLimits:
         # delimiters keep the template text, and so the section's charge, small, so
         # without a charge per lookup this runs millions of searches that render nothing.
         template = (
-            "{{=< >=}}"
-            + "<#outer>" * depth
-            + "<#items>"
+            "{{=[ ]=}}"
+            + "[#outer]" * depth
+            + "[#items]"
             + lookup * 1_000
-            + "</items>"
-            + "</outer>" * depth
+            + "[/items]"
+            + "[/outer]" * depth
         )
         search_context = pystache_context._get_value
         num_context_searches = 0
@@ -1383,3 +1384,29 @@ class TestRenderLimits:
         with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
             MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
         assert num_context_searches < 1_000_000
+
+    @pytest.mark.parametrize("depth", [0, 98])
+    def test_mustache_partials_that_render_nothing_stop_quickly(
+        self, depth: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Every partial renders empty, but each one still parses a template.
+        template = (
+            "{{=[ ]=}}"
+            + "[#outer]" * depth
+            + "[#items]"
+            + "[>m]" * 1_000
+            + "[/items]"
+            + "[/outer]" * depth
+        )
+        render_partial = _PartialNode.render
+        num_partial_renders = 0
+
+        def count_partial_renders(node: Any, engine: Any, context: Any) -> Any:
+            nonlocal num_partial_renders
+            num_partial_renders += 1
+            return render_partial(node, engine, context)
+
+        monkeypatch.setattr(_PartialNode, "render", count_partial_renders)
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
+        assert num_partial_renders < 1_000_000
