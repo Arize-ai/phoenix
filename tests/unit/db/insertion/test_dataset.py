@@ -67,6 +67,57 @@ async def test_create_dataset(
     assert rev.metadata_ == {"zz": 44}
 
 
+async def test_unchanged_upload_reuses_latest_version_on_a_created_at_tie(
+    db: DbSessionFactory,
+) -> None:
+    """Versions written within the same second tie on created_at, which SQLite
+    keeps at whole-second precision, so resolving the latest version for an
+    unchanged upload must break the tie by id."""
+    name = "created-at-tie"
+    async with db() as session:
+        first = await add_dataset_examples(
+            session=session,
+            name=name,
+            examples=_hash_examples([ExampleContent(input={"q": "a"}, output={}, metadata={})]),
+        )
+    async with db() as session:
+        second = await add_dataset_examples(
+            session=session,
+            name=name,
+            examples=_hash_examples([ExampleContent(input={"q": "b"}, output={}, metadata={})]),
+            action=DatasetAction.APPEND,
+        )
+    assert second.dataset_version_id != first.dataset_version_id
+
+    async with db() as session:
+        # Backdate both versions into the same second, as SQLite's
+        # whole-second CURRENT_TIMESTAMP does for rapid writes.
+        dataset_id = await session.scalar(
+            select(models.Dataset.id).where(models.Dataset.name == name)
+        )
+        assert dataset_id is not None
+        await session.execute(
+            update(models.DatasetVersion)
+            .where(models.DatasetVersion.dataset_id == dataset_id)
+            .values(created_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        )
+
+    async with db() as session:
+        rerun = await add_dataset_examples(
+            session=session,
+            name=name,
+            examples=_hash_examples(
+                [
+                    ExampleContent(input={"q": "a"}, output={}, metadata={}),
+                    ExampleContent(input={"q": "b"}, output={}, metadata={}),
+                ]
+            ),
+            action=DatasetAction.UPDATE,
+        )
+    # The unchanged upload must reuse the latest version, not the oldest one.
+    assert rerun.dataset_version_id == second.dataset_version_id
+
+
 async def test_create_dataset_with_span_links(
     db: DbSessionFactory,
 ) -> None:

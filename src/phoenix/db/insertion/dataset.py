@@ -862,7 +862,10 @@ async def _resolve_or_insert_dataset_version(
     latest_version_id = await session.scalar(
         select(models.DatasetVersion.id)
         .where(models.DatasetVersion.dataset_id == dataset_id)
-        .order_by(models.DatasetVersion.created_at.desc())
+        # SQLite keeps created_at at whole-second precision, so versions written
+        # within the same second tie; break the tie by id, which grows with
+        # insertion order, or the older one can win and shadow the latest.
+        .order_by(models.DatasetVersion.created_at.desc(), models.DatasetVersion.id.desc())
         .limit(1)
     )
     if latest_version_id is not None:
