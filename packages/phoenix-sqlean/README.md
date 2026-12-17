@@ -66,7 +66,7 @@ Note that the package name is `arize-phoenix-sqlean`, while the code imports are
 
 A binary package (wheel) is available for the following operating systems:
 
--   Linux (x86_64/aarch64)
+-   Linux (x86_64/aarch64/riscv64)
 -   macOS (x86_64/arm64)
 -   Windows (x86_64)
 

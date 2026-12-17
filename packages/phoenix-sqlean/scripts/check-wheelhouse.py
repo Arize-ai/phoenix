@@ -25,6 +25,7 @@ MISSING = 3
 PLATFORMS = {
     "linux-x86_64": re.compile(r"manylinux(_\d+_\d+|2014)_x86_64"),
     "linux-aarch64": re.compile(r"manylinux(_\d+_\d+|2014)_aarch64"),
+    "linux-riscv64": re.compile(r"manylinux(_\d+_\d+|2014)_riscv64"),
     "macos-x86_64": re.compile(r"macosx_\d+_\d+_x86_64"),
     "macos-arm64": re.compile(r"macosx_\d+_\d+_arm64"),
     "windows-amd64": re.compile(r"win_amd64"),
