@@ -17,7 +17,7 @@ An evaluator is anything that takes inputs and returns a **Score**. The `Score` 
 | `score` | optional | Numeric result |
 | `label` | optional | Categorical outcome (e.g. `"correct"`, `"hallucinated"`) |
 | `explanation` | optional | Reasoning behind the result (present only with a language-model judge) |
-| `metadata` | optional | Arbitrary extra context |
+| `metadata` | optional | Arbitrary extra context — for a decision model, the model ID, confidence, and per-label probabilities |
 
 Every evaluator exposes `evaluate` and `async_evaluate` methods for running on a single record, and an `input_schema` that describes what fields it needs.
 

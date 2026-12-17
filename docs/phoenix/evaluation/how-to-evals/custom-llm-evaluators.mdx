@@ -1,14 +1,16 @@
 ---
-title: "Custom LLM Evaluators"
-sidebarTitle: "Write an LLM judge"
+title: "Custom Evaluators"
+sidebarTitle: "Write a judge"
 ---
 
 ## Building Custom Evaluators
 
-While pre-built evals offer convenience, the best evals are ones you custom build for your specific use case. You can build two types of custom "LLM-as-a-judge" style evaluators:
+While pre-built evals offer convenience, the best evals are ones you custom build for your specific use case. A judge is backed by a model. That model can be a **language model** (`LLM`), which generates text and so returns an explanation alongside the label, or a **decision model** (`DecisionModel`), which answers the typed choice directly and returns per-label probabilities instead of an explanation — cheaper and faster, but with no reasoning to read. See [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm) and [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
 
-1. A custom [`ClassificationEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#classificationevaluator) that returns categorical labels.
-2. A custom [`LLMEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#llmevaluator) that scores data on a numeric scale.
+You can build two types of custom "model-as-a-judge" style evaluators:
+
+1. A custom [`ClassificationEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#classificationevaluator) that returns categorical labels. It accepts either an `LLM` or a `DecisionModel`.
+2. A custom [`LLMEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#llmevaluator) that scores data on a numeric scale. This path requires an `LLM`.
 
 ### Classification Evals
 
@@ -168,9 +170,9 @@ const result = await relevanceClassifier.evaluate({
   </Tab>
 </Tabs>
 
-### Custom Numeric Rating LLM Evaluator
+### Custom Numeric Rating Evaluator
 
-The `ClassificationEvaluator` is a flexible LLM-as-a-judge construct that can also be used to produce numeric ratings (also known as Likert scores).
+The `ClassificationEvaluator` is a flexible judge construct that can also be used to produce numeric ratings (also known as Likert scores). As with any `ClassificationEvaluator`, you can back it with an `LLM` or a `DecisionModel`.
 
 <Info>
 **Note**: We generally recommend using categorical labels over numeric ratings for most evaluation tasks. LLMs have inherent limitations in their numeric reasoning abilities, and numeric scores do not correlate as well with human judgements. See this [technical report](https://arize.com/blog/testing-binary-vs-score-llm-evals-on-the-latest-models/) for more information about our findings on this subject.
@@ -222,7 +224,7 @@ spelling_classifier.evaluate({"context": "This is a test. There are is some typo
 
 ### Alternative: Fully Custom LLM Evaluator
 
-Alternatively, for LLM-as-a-judge tasks that don't fit the classification paradigm, it is also possible to create a custom evaluator that implements the base [`LLMEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#llmevaluator) class. We can implement our own `LLMEvaluator` for almost any complex eval that doesn't fit into the classification type.
+Alternatively, for judge tasks that don't fit the classification paradigm, it is also possible to create a custom evaluator that implements the base [`LLMEvaluator`](https://arize-phoenix.readthedocs.io/projects/evals/api/evals.html#llmevaluator) class. We can implement our own `LLMEvaluator` for almost any complex eval that doesn't fit into the classification type. This path requires an `LLM`: it calls the model to generate free-form structured output, which a decision model cannot produce.
 
 In this example, we implement the same spelling evaluator from above as a fully custom `LLMEvaluator.`
 
@@ -320,4 +322,4 @@ As with all evals, it is important to test that your custom evaluators are worki
 ## Next steps
 
 - [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
-- [Configure the judge model](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm): the providers and models that a judge can use.
+- [Configure the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm): the providers and models that a judge can use.
