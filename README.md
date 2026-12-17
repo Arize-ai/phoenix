@@ -56,7 +56,9 @@
  </a>
 </p>
 
-<h1 align="center">Build better agents using best practices</h1>
+<h1 align="center">
+    Build better agents using best practices
+</h1>
 
 <p align="center">
     Phoenix is an open-source platform to trace, evaluate, and improve AI agents.
@@ -86,10 +88,10 @@ Trace every agent run, and score it with evaluators, human annotation, and user 
 
 - [Quickstart](#quickstart)
 - [What You Can Do with Phoenix](#what-you-can-do-with-phoenix)
+- [Packages](#packages)
 - [Works with Your Stack](#works-with-your-stack)
 - [Run Phoenix Anywhere](#run-phoenix-anywhere)
 - [Why Arize Phoenix?](#why-arize-phoenix)
-- [Packages](#packages)
 - [For Humans and Coding Agents](#for-humans-and-coding-agents)
 - [Security & Privacy](#security--privacy)
 - [Community](#community)
@@ -106,6 +108,8 @@ phoenix serve
 ```shell
 uvx arize-phoenix serve
 ```
+
+To deploy Phoenix for your team, use [Docker](https://arize.com/docs/phoenix/self-hosting/deployment-options/docker), [Kubernetes](https://arize.com/docs/phoenix/self-hosting/deployment-options/kubernetes-helm), or a one-click cloud template in [Run Phoenix Anywhere](#run-phoenix-anywhere).
 
 **2. Send traces from your agent.** The fastest way is to let your [coding agent](https://arize.com/docs/phoenix/integrations/developer-tools/coding-agents) (Claude Code, Codex, Cursor, and others) instrument your app. From your project directory, run:
 
@@ -129,7 +133,10 @@ A [trace](https://arize.com/docs/phoenix/tracing/llm-traces) records one run of 
 Phoenix groups the traces of one conversation into a [session](https://arize.com/docs/phoenix/tracing/llm-traces/sessions), so you can follow a multi-turn conversation from start to end. It also adds up the [cost](https://arize.com/docs/phoenix/tracing/how-to-tracing/cost-tracking) of each trace, session, and project.
 
 <p align="center">
-    <img alt="A trace of a support agent. The span tree shows its model calls and tool calls, with a failed issue_refund tool call. The selected model call shows the messages that the agent sent, with its latency, tokens, and cost." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/llm-traces/trace-detail-2026-12.webp" width="100%">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/trace-detail-dark-2026-12.webp">
+        <img alt="A trace of a support agent in Phoenix. The span tree shows four model calls and three tool calls, with a failed issue_refund tool call. The trace has a policy-grounded score of 1.00 and a task-completed score of 0.00, next to the input and output of the agent." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/trace-detail-light-2026-12.webp" width="100%">
+    </picture>
 </p>
 
 ### Evaluation
@@ -139,20 +146,33 @@ A [project evaluator](https://arize.com/docs/phoenix/evaluation/project-evaluato
 People add annotations too. Reviewers label traces in the UI with [human annotation](https://arize.com/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui), and your application logs [user feedback](https://arize.com/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback), such as a thumbs-down, on the span that produced the answer. Filter by any annotation to find the failures, and [follow each score over time](https://arize.com/docs/phoenix/evaluation/project-evaluators/monitor).
 
 <p align="center">
-    <img alt="The Evaluators tab of a support agent project. Charts show the evaluations added and completed, the queue size, and the lag. A table lists five healthy project evaluators with their queue, lag, failure rate, and mean result." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluators-tab-2026-12.webp" width="100%">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/project-evaluators-dark-2026-12.webp">
+        <img alt="The Evaluators tab of the support-agent project over the last hour. Charts show the evaluations added and completed, the queue size, and the lag of each evaluator. A table lists five healthy project evaluators for spans, traces, and sessions, with their mean result, queue, lag, and failure rate." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/project-evaluators-light-2026-12.webp" width="100%">
+    </picture>
 </p>
 
 ### Datasets and Experiments
 
-A dataset holds the examples that your agent must handle, such as the traces that failed in production. An [experiment](https://arize.com/docs/phoenix/datasets-and-experiments/overview-datasets) runs one version of your agent over every example, and [dataset evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) score each output. Compare two experiments to see how much a change moved each score, and which examples it fixed or broke.
+A dataset holds the examples that your agent must handle, such as the traces that failed in production. An [experiment](https://arize.com/docs/phoenix/datasets-and-experiments/overview-datasets) runs one version of your agent over every example and evaluates each output. Compare two experiments to see how much a change moved each score, and which examples it fixed or broke.
 
 <p align="center">
-    <img alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. In the example shown, v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/compare-experiments-2026-12.webp" width="100%">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/compare-experiments-dark-2026-12.webp">
+        <img alt="The compare view of two experiments on the support-agent-failures dataset. From prompt v1 to prompt v2, correctness rises from 0.66 to 0.91 and faithfulness from 0.58 to 1.00. In the example shown, v1 promises a full refund that the policy rules out, and v2 answers from the policy." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/compare-experiments-light-2026-12.webp" width="100%">
+    </picture>
 </p>
 
 ### Prompts and Decisions
 
-The [playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground) runs prompt versions side by side over a dataset, and the dataset evaluators score each answer. Each saved change to a prompt is a new version, and a [tag](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt) such as `production` marks the version that your agent loads.
+The [playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground) runs prompt versions side by side over a dataset, and the [dataset evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) score each answer. Each saved change to a prompt is a new version, and a [tag](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt) such as `production` marks the version that your agent loads.
+
+<p align="center">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/playground-compare-prompts-dark-2026-12.webp">
+        <img alt="The playground with the production version and the latest version of the support-agent prompt side by side, run over the support-agent-failures dataset. The latest version scores 0.91 on correctness and 1.00 on faithfulness, against 0.66 and 0.58 for production. The first example shows the answer of each version with its correctness and faithfulness labels." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/playground-compare-prompts-light-2026-12.webp" width="100%">
+    </picture>
+</p>
 
 A [decision](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision) asks a decision model typed questions about an input: yes or no, a choice, or a scale. The model returns the probability of each answer instead of free-form text. Decisions run in the same playground with versions and tags, and Phoenix supports decision models across the platform:
 
@@ -160,16 +180,15 @@ A [decision](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/cr
 - **Trace.** Calls to a decision model appear in a trace as decision spans, and their cost counts toward the totals of the trace, session, and project.
 - **Connect.** OpenAI, Azure OpenAI, Google Gemini, TypeSafe, Fireworks, Ollama, and custom AI providers serve decision models.
 
-<p align="center">
-    <img alt="The ticket-triage decision in the playground. Its state template and two questions sit above the answers for a support ticket: the probability of each department, and whether the ticket is urgent." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/decision-playground.webp" width="100%">
-</p>
-
 ### Evaluation Tests
 
 Write your evaluations as tests and [run them whenever you change your agent](https://arize.com/docs/phoenix/evaluation/integrations/overview): on your laptop, on a schedule, or in CI before you ship. Write the tests with [pytest](https://arize.com/docs/phoenix/evaluation/integrations/pytest), [Vitest, or Jest](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest), or run your agent on tasks with [Harbor](https://arize.com/docs/phoenix/evaluation/integrations/harbor-ci). Phoenix records each test run as an experiment, so you see whether a change raised or lowered the scores. A failed test, or a pass rate below your threshold, fails the CI job.
 
 <p align="center">
-    <img alt="The Experiments tab of the support-agent-regression dataset after six test runs. Charts show the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs-2026-12.webp" width="100%">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ci-test-runs-dark-2026-12.webp">
+        <img alt="The Experiments tab of the support-agent-regression dataset after six test runs in CI. Charts show the pass rate and the cites-policy score rising from run to run, and the latency of each run, above a table of the six experiments named after their commits." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ci-test-runs-light-2026-12.webp" width="100%">
+    </picture>
 </p>
 
 ### Agents
@@ -177,12 +196,36 @@ Write your evaluations as tests and [run them whenever you change your agent](ht
 [PXI](https://arize.com/docs/phoenix/pxi), the in-app agent, reads the page you are on and queries your traces, datasets, and experiments for you. By default, it asks for your approval before it changes anything. To give your coding agent the same data, connect it to the [MCP server](https://arize.com/docs/phoenix/integrations/mcp) built into Phoenix, or install the [`px` CLI](https://arize.com/docs/phoenix/integrations/developer-tools/cli). See [For Humans and Coding Agents](#for-humans-and-coding-agents).
 
 <p align="center">
-    <img alt="PXI open beside the traces of a support agent. It reports that 14 of 44 answers failed correctness: 8 policy answers skipped the search_policy tool, and 6 order answers contradicted the lookup_order result. It suggests a prompt experiment as the next step." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/pxi-failed-answers.png" width="100%">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/pxi-failed-answers-dark-2026-12.webp">
+        <img alt="PXI open beside the traces of the support-agent project. Asked which answers failed the policy-grounded evaluator, it groups them into refunds the policy does not allow, offers that do not exist, and an invented date, and suggests comparing the production prompt with a version that answers only from the policy." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/pxi-failed-answers-light-2026-12.webp" width="100%">
+    </picture>
 </p>
+
+## Packages
+
+The `arize-phoenix` package includes the entire Phoenix platform. However, if you have deployed the Phoenix platform, there are lightweight Python sub-packages and TypeScript packages that can be used in conjunction with the platform.
+
+### Python Subpackages
+
+| Package                                                                                       | Version & Docs                                                                                                                                                                                                                                                                      | Description                                                                                |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [arize-phoenix-otel](https://github.com/Arize-ai/phoenix/tree/main/packages/phoenix-otel)     | [![PyPI Version](https://img.shields.io/pypi/v/arize-phoenix-otel)](https://pypi.org/project/arize-phoenix-otel/) [![Docs](https://img.shields.io/badge/docs-blue?logo=readthedocs&logoColor=white)](https://arize-phoenix.readthedocs.io/projects/otel/)                           | Provides a lightweight wrapper around OpenTelemetry primitives with Phoenix-aware defaults |
+| [arize-phoenix-client](https://github.com/Arize-ai/phoenix/tree/main/packages/phoenix-client) | [![PyPI Version](https://img.shields.io/pypi/v/arize-phoenix-client)](https://pypi.org/project/arize-phoenix-client/) [![Docs](https://img.shields.io/badge/docs-blue?logo=readthedocs&logoColor=white)](https://arize-phoenix.readthedocs.io/projects/client/)                     | Lightweight client for interacting with the Phoenix server via its OpenAPI REST interface  |
+| [arize-phoenix-evals](https://github.com/Arize-ai/phoenix/tree/main/packages/phoenix-evals)   | [![PyPI Version](https://img.shields.io/pypi/v/arize-phoenix-evals)](https://pypi.org/project/arize-phoenix-evals/) [![Docs](https://img.shields.io/badge/docs-blue?logo=readthedocs&logoColor=white)](https://arize-phoenix.readthedocs.io/projects/evals/)                        | Tooling to evaluate LLM applications including RAG relevance, answer relevance, and more   |
+
+### TypeScript Subpackages
+
+| Package                                                                                             | Version & Docs                                                                                                                                                                                                                                                                                 | Description                                                                                                  |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [@arizeai/phoenix-otel](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-otel)     | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-otel)](https://www.npmjs.com/package/@arizeai/phoenix-otel) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize-ai.github.io/phoenix/)                                           | Provides a lightweight wrapper around OpenTelemetry primitives with Phoenix-aware defaults                   |
+| [@arizeai/phoenix-client](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-client) | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-client)](https://www.npmjs.com/package/@arizeai/phoenix-client) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize-ai.github.io/phoenix/)                                       | Client for the Arize Phoenix API                                                                             |
+| [@arizeai/phoenix-evals](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-evals)   | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-evals)](https://www.npmjs.com/package/@arizeai/phoenix-evals) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize-ai.github.io/phoenix/)                                         | TypeScript evaluation library for LLM applications (alpha release)                                           |
+| [@arizeai/phoenix-cli](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-cli)       | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-cli)](https://www.npmjs.com/package/@arizeai/phoenix-cli) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli) | CLI for fetching traces, datasets, and experiments for use with Claude Code, Cursor, and other coding agents |
 
 ## Works with Your Stack
 
-Phoenix is built on [OpenTelemetry](https://arize.com/docs/phoenix/tracing/llm-traces) and is vendor, language, and framework agnostic. Add the [OpenInference](https://github.com/Arize-ai/openinference) instrumentor for your framework or model provider in Python, TypeScript, Java, Go, or .NET. If your agent already sends OpenTelemetry traces, point its exporter at Phoenix.
+Phoenix is built on [OpenTelemetry](https://arize.com/docs/phoenix/tracing/llm-traces) and is vendor, language, and framework agnostic. Add the [OpenInference](https://github.com/Arize-ai/openinference) instrumentor for your framework or model provider in Python, TypeScript, Java, or Go. If your agent already sends OpenTelemetry traces, as [Microsoft Agent Framework for .NET](https://arize.com/docs/phoenix/integrations/dotnet/microsoft-agent-framework) does, point its exporter at Phoenix.
 
 <p align="center">
     <picture>
@@ -194,7 +237,9 @@ Phoenix is built on [OpenTelemetry](https://arize.com/docs/phoenix/tracing/llm-t
 Popular integrations include agent frameworks ([OpenAI Agents SDK](https://arize.com/docs/phoenix/tracing/integrations-tracing/openai-agents-sdk), [Claude Agent SDK](https://arize.com/docs/phoenix/integrations/python/claude-agent-sdk), [LangGraph](https://arize.com/docs/phoenix/tracing/integrations-tracing/langchain), [Vercel AI SDK](https://arize.com/docs/phoenix/tracing/integrations-tracing/vercel-ai-sdk), [Mastra](https://arize.com/docs/phoenix/integrations/typescript/mastra), [CrewAI](https://arize.com/docs/phoenix/tracing/integrations-tracing/crewai), [LlamaIndex](https://arize.com/docs/phoenix/tracing/integrations-tracing/llamaindex), [DSPy](https://arize.com/docs/phoenix/tracing/integrations-tracing/dspy)) and LLM providers ([OpenAI](https://arize.com/docs/phoenix/tracing/integrations-tracing/openai), [Anthropic](https://arize.com/docs/phoenix/tracing/integrations-tracing/anthropic), [Google GenAI](https://arize.com/docs/phoenix/tracing/integrations-tracing/google-genai), [Google ADK](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai/google-adk-tracing), [AWS Bedrock](https://arize.com/docs/phoenix/tracing/integrations-tracing/bedrock), [OpenRouter](https://arize.com/docs/phoenix/integrations/python/openrouter), [LiteLLM](https://arize.com/docs/phoenix/tracing/integrations-tracing/litellm)). Expand a list below, or see the [integrations documentation](https://arize.com/docs/phoenix/integrations) for all of them.
 
 <details>
-<summary><b>Python integrations</b></summary>
+<summary><b>
+Python integrations
+</b></summary>
 <br/>
 
 | | Integration | Package | Version |
@@ -242,7 +287,9 @@ Popular integrations include agent frameworks ([OpenAI Agents SDK](https://arize
 </details>
 
 <details>
-<summary><b>JavaScript and TypeScript integrations</b></summary>
+<summary><b>
+JavaScript and TypeScript integrations
+</b></summary>
 <br/>
 
 |                                                                                                                                                                                                                                         | Integration                                                                                 | Package                                                   | Version                                                                                                                                                                                             |
@@ -261,7 +308,9 @@ Popular integrations include agent frameworks ([OpenAI Agents SDK](https://arize
 </details>
 
 <details>
-<summary><b>Java integrations</b></summary>
+<summary><b>
+Java integrations
+</b></summary>
 <br/>
 
 |                                                                                                     | Integration                                                                                                                       | Package                                                 | Version                                                                                                                                                                                                                 |
@@ -274,7 +323,9 @@ Popular integrations include agent frameworks ([OpenAI Agents SDK](https://arize
 </details>
 
 <details>
-<summary><b>Go integrations</b></summary>
+<summary><b>
+Go integrations
+</b></summary>
 <br/>
 
 |                                                                                                                                                                                                                                               | Integration                                                                                                        | Package                                                                               | Version                                                                                                                                                                                                                                     |
@@ -285,7 +336,9 @@ Popular integrations include agent frameworks ([OpenAI Agents SDK](https://arize
 </details>
 
 <details>
-<summary><b>Platforms</b></summary>
+<summary><b>
+Platforms
+</b></summary>
 <br/>
 
 |                                                                                                  | Platform                                                                                                 | Description                                                    | Docs                                                                                                              |
@@ -302,7 +355,9 @@ Popular integrations include agent frameworks ([OpenAI Agents SDK](https://arize
 </details>
 
 <details>
-<summary><b>Vector databases</b></summary>
+<summary><b>
+Vector databases
+</b></summary>
 <br/>
 
 | Integration                                                                         | Description                                          | Docs                                                                                    |
@@ -312,7 +367,9 @@ Popular integrations include agent frameworks ([OpenAI Agents SDK](https://arize
 </details>
 
 <details>
-<summary><b>Span processors</b></summary>
+<summary><b>
+Span processors
+</b></summary>
 <br/>
 
 Normalize and convert data across other instrumentation libraries by adding span processors that unify data.
@@ -325,7 +382,9 @@ Normalize and convert data across other instrumentation libraries by adding span
 </details>
 
 <details>
-<summary><b>Sandboxes for code evaluators</b></summary>
+<summary><b>
+Sandboxes for code evaluators
+</b></summary>
 <br/>
 
 Run Phoenix [code evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators) in hosted sandbox providers for kernel-level isolation and runtime dependency installation.
@@ -375,27 +434,6 @@ Phoenix is built and backed by [Arize AI](https://arize.com/phoenix/), a leader 
 - **Built on open standards.** Keep your existing [OpenTelemetry instrumentation](https://arize.com/docs/phoenix/tracing/llm-traces) when you adopt Phoenix.
 - **Async trace uploads.** With [batching enabled](https://arize.com/docs/phoenix/production-guide#enable-batch-processing), your agents keep running while traces upload in the background.
 - **Always shipping.** We continually ship [new versions and integrations](https://arize.com/docs/phoenix/release-notes) so you can adopt new models and frameworks as they emerge.
-
-## Packages
-
-The `arize-phoenix` package includes the entire Phoenix platform. However, if you have deployed the Phoenix platform, there are lightweight Python sub-packages and TypeScript packages that can be used in conjunction with the platform.
-
-### Python Subpackages
-
-| Package                                                                                       | Version & Docs                                                                                                                                                                                                                                                                      | Description                                                                                |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [arize-phoenix-otel](https://github.com/Arize-ai/phoenix/tree/main/packages/phoenix-otel)     | [![PyPI Version](https://img.shields.io/pypi/v/arize-phoenix-otel)](https://pypi.org/project/arize-phoenix-otel/) [![Docs](https://img.shields.io/badge/docs-blue?logo=readthedocs&logoColor=white)](https://arize-phoenix.readthedocs.io/projects/otel/)                           | Provides a lightweight wrapper around OpenTelemetry primitives with Phoenix-aware defaults |
-| [arize-phoenix-client](https://github.com/Arize-ai/phoenix/tree/main/packages/phoenix-client) | [![PyPI Version](https://img.shields.io/pypi/v/arize-phoenix-client)](https://pypi.org/project/arize-phoenix-client/) [![Docs](https://img.shields.io/badge/docs-blue?logo=readthedocs&logoColor=white)](https://arize-phoenix.readthedocs.io/projects/client/)                     | Lightweight client for interacting with the Phoenix server via its OpenAPI REST interface  |
-| [arize-phoenix-evals](https://github.com/Arize-ai/phoenix/tree/main/packages/phoenix-evals)   | [![PyPI Version](https://img.shields.io/pypi/v/arize-phoenix-evals)](https://pypi.org/project/arize-phoenix-evals/) [![Docs](https://img.shields.io/badge/docs-blue?logo=readthedocs&logoColor=white)](https://arize-phoenix.readthedocs.io/projects/evals/)                        | Tooling to evaluate LLM applications including RAG relevance, answer relevance, and more   |
-
-### TypeScript Subpackages
-
-| Package                                                                                             | Version & Docs                                                                                                                                                                                                                                                                                 | Description                                                                                                  |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [@arizeai/phoenix-otel](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-otel)     | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-otel)](https://www.npmjs.com/package/@arizeai/phoenix-otel) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize-ai.github.io/phoenix/)                                           | Provides a lightweight wrapper around OpenTelemetry primitives with Phoenix-aware defaults                   |
-| [@arizeai/phoenix-client](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-client) | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-client)](https://www.npmjs.com/package/@arizeai/phoenix-client) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize-ai.github.io/phoenix/)                                       | Client for the Arize Phoenix API                                                                             |
-| [@arizeai/phoenix-evals](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-evals)   | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-evals)](https://www.npmjs.com/package/@arizeai/phoenix-evals) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize-ai.github.io/phoenix/)                                         | TypeScript evaluation library for LLM applications (alpha release)                                           |
-| [@arizeai/phoenix-cli](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-cli)       | [![NPM Version](https://img.shields.io/npm/v/%40arizeai%2Fphoenix-cli)](https://www.npmjs.com/package/@arizeai/phoenix-cli) [![Docs](https://img.shields.io/badge/docs-blue?logo=typescript&logoColor=white)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli) | CLI for fetching traces, datasets, and experiments for use with Claude Code, Cursor, and other coding agents |
 
 ## For Humans and Coding Agents
 
