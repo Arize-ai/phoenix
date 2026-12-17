@@ -1177,7 +1177,14 @@ async def test_a_cancelled_call_keeps_its_permit_until_the_parse_thread_exits(
         # Awaited apart, so a hang points at the phase that stalled: the thread
         # exiting, or the permit coming back once it has.
         await asyncio.wrap_future(workers[0])
-        await second
+        # Once the thread has exited, only callbacks on this loop stand between
+        # it and the permit, so the wait is counted in loop iterations, which a
+        # stalled process cannot overrun the way it overruns a clock deadline.
+        for _ in range(100):
+            if second.done():
+                break
+            await asyncio.sleep(0)
+        assert second.done(), "the permit did not come back after the parse thread exited"
     finally:
         # Released in a finally so a regression fails this test alone. Leaking
         # SQLite's width-one permit would stall every later execute test and
