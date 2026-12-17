@@ -4389,7 +4389,7 @@ class Agent(HasId):
     automations: Mapped[list["Automation"]] = relationship(
         "Automation",
         back_populates="agent",
-        passive_deletes=True,
+        passive_deletes="all",
     )
     __table_args__ = (
         CheckConstraint("type IN ('PIXIE')", name="valid_type"),
@@ -4444,7 +4444,7 @@ class Automation(HasId):
     runs: Mapped[list["AutomationRun"]] = relationship(
         "AutomationRun",
         back_populates="automation",
-        passive_deletes=True,
+        passive_deletes="all",
     )
     __table_args__ = (
         CheckConstraint("timeout_seconds > 0", name="positive_timeout_seconds"),

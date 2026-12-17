@@ -129,9 +129,9 @@ def parse_cron_schedule(*, cron_expression: str, time_zone: str) -> CronSchedule
 def _parse_field(expression: str, field: _CronField) -> frozenset[int]:
     values: set[int] = set()
     for term in expression.split(","):
-        range_expression, _, step_expression = term.partition("/")
+        range_expression, separator, step_expression = term.partition("/")
         step = 1
-        if step_expression:
+        if separator:
             step = _parse_number(step_expression, field)
             if step < 1:
                 raise InvalidScheduleError(f"The {field.name} step must be at least 1.")
@@ -144,7 +144,7 @@ def _parse_field(expression: str, field: _CronField) -> frozenset[int]:
         else:
             start = _parse_number(range_expression, field)
             # "5/15" means "from 5, every 15".
-            end = field.maximum if step_expression else start
+            end = field.maximum if separator else start
         if not (field.minimum <= start <= end <= field.maximum):
             raise InvalidScheduleError(
                 f"The {field.name} field accepts {field.minimum}-{field.maximum}; got {term!r}."
@@ -154,6 +154,6 @@ def _parse_field(expression: str, field: _CronField) -> frozenset[int]:
 
 
 def _parse_number(expression: str, field: _CronField) -> int:
-    if not expression.isdecimal():
+    if not (expression.isascii() and expression.isdecimal()):
         raise InvalidScheduleError(f"The {field.name} field has an invalid value: {expression!r}.")
     return int(expression)

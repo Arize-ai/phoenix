@@ -207,7 +207,10 @@ export function AutomationsTable({
               />
               {headline ? (
                 <Text size="XS" color="text-700">
-                  <span className="automations-table__headline" title={headline}>
+                  <span
+                    className="automations-table__headline"
+                    title={headline}
+                  >
                     {headline}
                   </span>
                 </Text>

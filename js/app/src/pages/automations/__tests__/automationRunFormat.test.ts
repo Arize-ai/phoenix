@@ -30,6 +30,12 @@ describe("getRunHeadline", () => {
     );
   });
 
+  it("keeps underscores inside names", () => {
+    expect(
+      getRunHeadline("## _Errors_ doubled in checkout_service (llm_call spans)")
+    ).toBe("Errors doubled in checkout_service (llm_call spans)");
+  });
+
   it("falls back to the first non-empty line when there is no heading", () => {
     expect(
       getRunHeadline("\n\n  Nothing notable since the last run.  \nDetails.")

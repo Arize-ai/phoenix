@@ -299,6 +299,19 @@ def _agent_session_sweeper_off(request: FixtureRequest, monkeypatch: pytest.Monk
 
 
 @pytest.fixture(autouse=True)
+def _automation_runner_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app's automation runner reaps and dispatches concurrently with the
+    test body, so a test that seeds a due automation or a stale run cannot know
+    whether the loop has already acted on it. Off suite-wide; the runner tests
+    call its methods directly."""
+
+    async def _idle(self: Any) -> None:
+        return None
+
+    monkeypatch.setattr("phoenix.server.automations.runner.AutomationRunner._run", _idle)
+
+
+@pytest.fixture(autouse=True)
 def _cleanup_worker_off(request: FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """The app's cleanup worker drains tombstoned bindings and projects in the
     background, racing tests that inspect tombstones or share SQLite's single

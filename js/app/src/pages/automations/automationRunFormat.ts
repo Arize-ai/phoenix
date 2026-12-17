@@ -12,7 +12,13 @@ export function getRunHeadline(summary: string | null | undefined) {
   }
   const heading = HEADLINE_PATTERN.exec(summary)?.[1];
   const firstLine = summary.split("\n").find((line) => line.trim().length > 0);
-  return (heading ?? firstLine ?? "").replace(/[*_`]/g, "").trim() || null;
+  return (
+    (heading ?? firstLine ?? "")
+      .replace(/[*`]/g, "")
+      // Emphasis underscores sit at the edge of a word; ones inside a name stay.
+      .replace(/(^|\s)_+|_+(?=\s|$)/g, "$1")
+      .trim() || null
+  );
 }
 
 /** "5 minutes ago" for a past instant, "in 3 hours" for a future one. */

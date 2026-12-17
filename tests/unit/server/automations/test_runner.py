@@ -456,6 +456,48 @@ class TestRunOutcome:
         assert run.error == expected_error
         assert run.finished_at is not None
 
+    async def test_a_turn_that_fails_unexpectedly_keeps_the_trace_it_started(
+        self,
+        db: DbSessionFactory,
+        runner: AutomationRunner,
+        stub_turn: _StubTurn,
+    ) -> None:
+        automation_id = await _add_automation(db)
+        stub_turn.trace_id = "0af7651916cd43dd8448eb211c80319c"
+        stub_turn.outcome = RuntimeError("connection reset")
+
+        run_id = await runner.start_run(automation_id=automation_id, triggered_by="MANUAL")
+        await _wait_for_runs_to_finish(runner)
+
+        run = await _get_run(db, run_id)
+        assert run.status == "FAILED"
+        assert run.trace_id == "0af7651916cd43dd8448eb211c80319c"
+
+    async def test_a_run_that_another_server_already_closed_keeps_that_outcome(
+        self,
+        db: DbSessionFactory,
+        runner: AutomationRunner,
+        stub_turn: _StubTurn,
+    ) -> None:
+        automation_id = await _add_automation(db)
+        stub_turn.block()
+        run_id = await runner.start_run(automation_id=automation_id, triggered_by="MANUAL")
+        await stub_turn.entered.wait()
+        async with db() as session:
+            await session.execute(
+                sa.update(models.AutomationRun)
+                .where(models.AutomationRun.id == run_id)
+                .values(status="FAILED", error="The server stopped before this run finished.")
+            )
+
+        stub_turn.unblock()
+        await _wait_for_runs_to_finish(runner)
+
+        run = await _get_run(db, run_id)
+        assert run.status == "FAILED"
+        assert run.error == "The server stopped before this run finished."
+        assert run.summary is None
+
     async def test_a_turn_that_outlasts_the_time_limit_is_stopped_and_marks_the_run_timed_out(
         self,
         db: DbSessionFactory,

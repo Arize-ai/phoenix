@@ -375,7 +375,7 @@ class AutomationRunner(DaemonTask):
                 ),
                 timeout=timeout_seconds,
             )
-        except (asyncio.TimeoutError, TurnError, AgentError):
+        except Exception:
             if trace_ids:
                 await self._record_trace_id(run_id, trace_id=trace_ids[0])
             raise
@@ -411,11 +411,16 @@ class AutomationRunner(DaemonTask):
         webhook_url: Optional[str] = None
         try:
             async with self._db() as session:
-                await session.execute(
+                claimed_run_id = await session.scalar(
                     sa.update(models.AutomationRun)
                     .where(models.AutomationRun.id == run_id)
+                    .where(models.AutomationRun.status == "RUNNING")
                     .values(**values)
+                    .returning(models.AutomationRun.id)
                 )
+                if claimed_run_id is None:
+                    # Another server already closed this run; its outcome stands.
+                    return
                 run = await session.scalar(
                     sa.select(models.AutomationRun)
                     .where(models.AutomationRun.id == run_id)
