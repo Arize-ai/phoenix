@@ -34,8 +34,8 @@ jobs:
       - uses: k1LoW/setup-tbls@f25e3d013a596865b2db90dac7ee19e9f15b5780 # v1.4.0
       - name: Put the PostgreSQL server binaries on PATH
         run: find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -name bin | sort -V | tail -n 1 >> "$GITHUB_PATH"
-      - uses: githubnext/projections@c0d19fff983fc14f23d59643c0fb99c5ca608dd9 # v0.6.0
+      - uses: githubnext/projections@49be220bab785d5b307a2821fca45f578fd2c402 # v0.8.0
         with:
-          version: v0.6.0
+          version: v0.8.0
           artifact-name: foreman-projections
           trust: true

@@ -15,7 +15,7 @@ permissions: {}
 jobs:
   comment:
     if: github.event.workflow_run.conclusion == 'success'
-    uses: githubnext/projections/.github/workflows/pull-request.yml@c0d19fff983fc14f23d59643c0fb99c5ca608dd9 # v0.6.0
+    uses: githubnext/projections/.github/workflows/pull-request.yml@49be220bab785d5b307a2821fca45f578fd2c402 # v0.8.0
     permissions:
       actions: read
       contents: write
@@ -24,3 +24,4 @@ jobs:
       artifact-name: foreman-projections
       snapshots-branch: foreman-projections-snapshots
       html: true
+      pr-artifacts: true

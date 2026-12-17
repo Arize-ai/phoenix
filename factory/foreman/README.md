@@ -14,8 +14,8 @@ bun run start
 
 Run `bun run typecheck`, `bun run lint`, and `bun run test`. Lint and tests migrate `DATABASE_URL` if set.
 
-Pull requests that change the migrations get a Foreman schema comment with the database diff and a
-link to download the interactive view. CI builds the schema from a throwaway Postgres migrated to
+Pull requests that change the migrations get a Foreman schema comment with the database diff, a
+link to download the interactive view, and the view in the pull request's Artifacts tab. CI builds the schema from a throwaway Postgres migrated to
 each commit, so no generated schema files are checked in.
 
 ## Deploy
