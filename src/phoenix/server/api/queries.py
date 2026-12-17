@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -40,7 +41,7 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin
+from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
@@ -2138,7 +2139,7 @@ class Query:
             return DatasetExample(id=example.id, db_record=example)
         return None
 
-    @strawberry.field
+    @strawberry.field(permission_classes=[IsNotViewer])  # type: ignore
     async def apply_chat_template(
         self,
         template: PromptChatTemplateInput,
@@ -2150,6 +2151,7 @@ class Query:
 
         Takes a template with messages containing template placeholders and template options
         (format and variables), and returns the messages with placeholders replaced.
+        Viewers can't render templates.
         """
         formatter = get_template_formatter(template_options.format)
         # Ensure variables is a dict - JSON scalar can be any JSON type
@@ -2203,7 +2205,10 @@ class Query:
                 if part.text is not UNSET:
                     assert part.text is not None
                     try:
-                        formatted_text = formatter.format(part.text.text, **variables)
+                        # A worker thread keeps a large render from blocking other requests.
+                        formatted_text = await asyncio.to_thread(
+                            formatter.format, part.text.text, **variables
+                        )
                     except TemplateFormatterError as error:
                         raise BadRequest(str(error))
                     content_parts.append(
