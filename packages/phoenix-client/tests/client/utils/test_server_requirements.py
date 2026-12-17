@@ -10,6 +10,7 @@ from phoenix.client.constants.server_requirements import (
     CREATE_EVALUATOR_VERSION,
     CREATE_PROJECT_EVALUATOR,
     CREATE_PROMPT_CUSTOM_PROVIDER,
+    DATASET_UPLOAD_VERSION_DESCRIPTION,
     DELETE_DATASET_EVALUATOR,
     DELETE_DATASET_EVALUATORS,
     DELETE_EVALUATOR,
@@ -128,6 +129,11 @@ class TestCheckVersion:
         req = RouteRequirement("GET", "/x", Version(1, 0, 0), description="Custom cap")
         with pytest.raises(PhoenixException, match="Custom cap requires"):
             _check_version(Version(0, 0, 0), req)
+
+    def test_dataset_upload_version_description_requires_23_0_0(self) -> None:
+        _check_version(Version(23, 0, 0), DATASET_UPLOAD_VERSION_DESCRIPTION)
+        with pytest.raises(PhoenixException, match="requires Phoenix >= 23.0.0"):
+            _check_version(Version(22, 3, 0), DATASET_UPLOAD_VERSION_DESCRIPTION)
 
 
 class TestServerVersionGuard:
