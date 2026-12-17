@@ -101,6 +101,14 @@ ENV_PHOENIX_AGENTS_DISABLE_BASH = "PHOENIX_AGENTS_DISABLE_BASH"
 Disables the server-side bash tool by preventing subagents from being attached to
 the assistant. When true, the option to enable subagents is also hidden from the UI settings.
 """
+ENV_PHOENIX_AUTOMATIONS_ALLOW_PRIVATE_WEBHOOK_HOSTS = (
+    "PHOENIX_AUTOMATIONS_ALLOW_PRIVATE_WEBHOOK_HOSTS"
+)
+"""
+Lets automations deliver run reports to webhook URLs that resolve to loopback,
+private or link-local addresses. Off by default, because a webhook URL is user
+input. Turn it on when the receiver runs on the same private network as Phoenix.
+"""
 ENV_PHOENIX_AGENTS_DISABLE_GITHUB = "PHOENIX_AGENTS_DISABLE_GITHUB"
 """
 Disables the PXI GitHub tools (backed by GitHub's MCP server) even when external
@@ -1525,6 +1533,10 @@ def get_env_phoenix_agents_web_access_enabled() -> bool:
 
 def get_env_phoenix_agents_disable_bash() -> bool:
     return _bool_val(ENV_PHOENIX_AGENTS_DISABLE_BASH, False)
+
+
+def get_env_phoenix_automations_allow_private_webhook_hosts() -> bool:
+    return _bool_val(ENV_PHOENIX_AUTOMATIONS_ALLOW_PRIVATE_WEBHOOK_HOSTS, False)
 
 
 def get_env_phoenix_agents_disable_github() -> bool:

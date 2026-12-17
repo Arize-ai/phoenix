@@ -84,6 +84,7 @@ from phoenix.config import (
     get_env_model_cost_manifest_url,
     get_env_online_eval_max_evaluator_concurrency,
     get_env_phoenix_agents_disable_bash,
+    get_env_phoenix_automations_allow_private_webhook_hosts,
     get_env_port,
     get_env_support_email,
     verify_server_environment_variables,
@@ -124,6 +125,9 @@ from phoenix.server.api.routers.oauth2_authorization_server import (
 from phoenix.server.api.routers.v1 import REST_API_VERSION
 from phoenix.server.api.schema import build_graphql_schema
 from phoenix.server.authorization import insufficient_storage_message
+from phoenix.server.automations.runner import AutomationRunner
+from phoenix.server.automations.turn import AgentRuntime
+from phoenix.server.automations.webhook import WebhookSender
 from phoenix.server.bearer_auth import BearerTokenAuthBackend, PhoenixUser, is_authenticated
 from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
 from phoenix.server.daemons.agent_session_sweeper import AgentSessionSweeper
@@ -718,6 +722,7 @@ def _lifespan(
     online_eval_session_producer: Optional[SessionEvaluationProducer] = None,
     online_eval_trace_producer: Optional[TraceEvaluationProducer] = None,
     cleanup_worker: Optional[CleanupWorker] = None,
+    automation_runner: Optional[AutomationRunner] = None,
     token_store: Optional[TokenStore] = None,
     tracer_provider: Optional["TracerProvider"] = None,
     lifespan_telemetry: Optional[LifespanServerTelemetry] = None,
@@ -856,6 +861,9 @@ def _lifespan(
                             "continuing without docs capability.",
                             exc_info=True,
                         )
+                if automation_runner is not None:
+                    # Entered after everything a run uses, so shutdown stops runs first.
+                    await stack.enter_async_context(automation_runner)
                 # Probe the shared runtime once when any consumer can use it.
                 # Failure is non-fatal because Monty is an optional server feature.
                 mounted_mcp_code_mode = (
@@ -1309,6 +1317,33 @@ def create_app(
     cleanup_worker: Optional[CleanupWorker] = None if read_only else CleanupWorker(db)
     experiment_sweeper = ExperimentSweeper(db, event_queue=dml_event_handler)
     graphql_schema = build_graphql_schema(graphql_schema_extensions)
+
+    def build_agent_runtime() -> AgentRuntime:
+        return AgentRuntime(
+            db=db,
+            decrypt=encryption_service.decrypt,
+            span_cost_calculator=span_cost_calculator,
+            event_queue=dml_event_handler,
+            system_settings=system_settings,
+            graphql_schema=graphql_schema,
+            build_graphql_context=app.state.build_graphql_context,
+            docs_mcp_server=docs_mcp_server,
+            phoenix_mcp_server=app.state.pxi_mcp_server,
+            read_only=read_only,
+            authentication_enabled=authentication_enabled,
+        )
+
+    automation_runner: Optional[AutomationRunner] = (
+        None
+        if read_only or get_env_disable_agent_assistant()
+        else AutomationRunner(
+            db=db,
+            runtime_factory=build_agent_runtime,
+            webhook_sender=WebhookSender(
+                allow_private_hosts=get_env_phoenix_automations_allow_private_webhook_hosts(),
+            ),
+        )
+    )
     graphql_router = create_graphql_router(
         db=db,
         system_settings=system_settings,
@@ -1369,6 +1404,7 @@ def create_app(
             online_eval_session_producer=online_eval_session_producer,
             online_eval_trace_producer=online_eval_trace_producer,
             cleanup_worker=cleanup_worker,
+            automation_runner=automation_runner,
             grpc_interceptors=grpc_interceptors,
             token_store=token_store,
             tracer_provider=tracer_provider,
@@ -1613,6 +1649,7 @@ def create_app(
     app.state.online_eval_session_producer = online_eval_session_producer
     app.state.online_eval_trace_producer = online_eval_trace_producer
     app.state.experiment_runner = experiment_runner
+    app.state.automation_runner = automation_runner
     app.state.graphql_schema = graphql_schema
     # Snapshot the provider allow-list once at app creation so the REST and
     # GraphQL surfaces answer from the same (startup-validated) value.

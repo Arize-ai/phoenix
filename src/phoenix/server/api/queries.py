@@ -74,6 +74,13 @@ from phoenix.server.api.types.AgentsConfig import AgentsConfig
 from phoenix.server.api.types.AgentSession import AgentSession, to_gql_agent_session
 from phoenix.server.api.types.AgentSkill import AgentSkill
 from phoenix.server.api.types.AnnotationConfig import AnnotationConfig, to_gql_annotation_config
+from phoenix.server.api.types.Automation import (
+    Automation,
+    AutomationRun,
+    load_gql_automation,
+    load_gql_automations,
+    to_gql_automation_run,
+)
 from phoenix.server.api.types.ClassificationEvaluatorConfig import (
     ClassificationEvaluatorConfig,
     EvaluatorCategory,
@@ -1225,6 +1232,25 @@ class Query:
             return OAuth2Grant(id=node_id)
         elif type_name == AgentSession.__name__:
             return AgentSession(id=node_id)
+        elif type_name == Automation.__name__:
+            async with info.context.db.read() as session:
+                automation = await load_gql_automation(session, node_id)
+            if automation is None:
+                raise NotFound(f"Unknown automation: {id}")
+            return automation
+        elif type_name == AutomationRun.__name__:
+            async with info.context.db.read() as session:
+                run_and_owner = (
+                    await session.execute(
+                        select(models.AutomationRun, models.Automation.user_id)
+                        .join(models.Automation)
+                        .where(models.AutomationRun.id == node_id)
+                    )
+                ).one_or_none()
+            if run_and_owner is None:
+                raise NotFound(f"Unknown automation run: {id}")
+            run, owner_user_id = run_and_owner
+            return to_gql_automation_run(run, owner_user_id=owner_user_id)
         elif type_name == Prompt.__name__:
             return Prompt(id=node_id)
         elif type_name == PromptVersion.__name__:
@@ -1978,6 +2004,44 @@ class Query:
         ]
         return connection_from_cursors_and_nodes(
             cursors_and_nodes,
+            has_previous_page=after_cursor is not None,
+            has_next_page=has_next_page,
+        )
+
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
+        description=(
+            "Automations, newest first. Pass projectId to list only the automations "
+            "scoped to that project."
+        ),
+    )  # type: ignore
+    async def automations(
+        self,
+        info: Info[Context, None],
+        first: int,
+        after: Optional[CursorString] = UNSET,
+        project_id: Optional[GlobalID] = UNSET,
+    ) -> Connection[Automation]:
+        page_size = first
+        stmt = select(models.Automation).options(joinedload(models.Automation.agent))
+        if project_id:
+            try:
+                project_rowid = from_global_id_with_expected_type(
+                    project_id, models.Project.__name__
+                )
+            except ValueError as exc:
+                raise BadRequest(str(exc)) from exc
+            stmt = stmt.where(models.Automation.project_id == project_rowid)
+        after_cursor = Cursor.from_string(after) if isinstance(after, CursorString) else None
+        if after_cursor is not None:
+            stmt = stmt.where(models.Automation.id < after_cursor.rowid)
+        stmt = stmt.order_by(models.Automation.id.desc()).limit(page_size + 1)
+        async with info.context.db.read() as session:
+            automation_records = list((await session.scalars(stmt)).all())
+            has_next_page = len(automation_records) > page_size
+            automations = await load_gql_automations(session, automation_records[:page_size])
+        return connection_from_cursors_and_nodes(
+            [(Cursor(rowid=automation.id), automation) for automation in automations],
             has_previous_page=after_cursor is not None,
             has_next_page=has_next_page,
         )

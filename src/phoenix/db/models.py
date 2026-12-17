@@ -4354,6 +4354,159 @@ class AgentSessionSnapshot(HasId):
     __table_args__ = (dict(sqlite_autoincrement=True),)
 
 
+AgentType: TypeAlias = Literal["PIXIE"]
+AgentEffortLevel: TypeAlias = Literal["LOW", "MEDIUM", "HIGH"]
+AutomationRunStatus: TypeAlias = Literal["RUNNING", "SUCCEEDED", "FAILED", "TIMED_OUT"]
+AutomationRunTrigger: TypeAlias = Literal["SCHEDULE", "MANUAL"]
+
+
+class Agent(HasId):
+    """A reusable agent definition: what to run, on which model, with which permissions.
+
+    ``type`` selects the harness that executes the agent. Automations dispatch
+    agents; an agent on its own never runs."""
+
+    __tablename__ = "agents"
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    type: Mapped[AgentType] = mapped_column(String, nullable=False)
+    instructions: Mapped[str] = mapped_column(String, nullable=False)
+    model_provider: Mapped[ModelProvider] = mapped_column(_ModelProvider, nullable=False)
+    model_name: Mapped[str] = mapped_column(String, nullable=False)
+    custom_provider_id: Mapped[Optional[int]] = mapped_column(
+        # SET NULL turns a deleted custom provider's agents into builtin
+        # selections of the model_provider and model_name columns.
+        ForeignKey("generative_model_custom_providers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    effort_level: Mapped[Optional[AgentEffortLevel]] = mapped_column(String, nullable=True)
+    read_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcTimeStamp, server_default=func.now(), onupdate=func.now()
+    )
+    automations: Mapped[list["Automation"]] = relationship(
+        "Automation",
+        back_populates="agent",
+        passive_deletes=True,
+    )
+    __table_args__ = (
+        CheckConstraint("type IN ('PIXIE')", name="valid_type"),
+        CheckConstraint(
+            "effort_level IS NULL OR effort_level IN ('LOW', 'MEDIUM', 'HIGH')",
+            name="valid_effort_level",
+        ),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class Automation(HasId):
+    """A schedule that dispatches an agent, scoped to one project or to every project.
+
+    ``next_run_at`` is the scheduler's queue: an enabled automation is due once
+    it passes, and the scheduler claims a run by advancing it."""
+
+    __tablename__ = "automations"
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    agent_id: Mapped[int] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    project_id: Mapped[Optional[int]] = mapped_column(
+        # NULL scopes the automation to every project.
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    user_id: Mapped[Optional[int]] = mapped_column(
+        # Unattended runs execute as this user, so the automation goes when
+        # the user does. NULL when it was created while auth was disabled.
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    cron_expression: Mapped[str] = mapped_column(String, nullable=False)
+    timezone: Mapped[str] = mapped_column(String, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    reuse_session: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    webhook_url: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+    next_run_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcTimeStamp, server_default=func.now(), onupdate=func.now()
+    )
+    agent: Mapped[Agent] = relationship("Agent", back_populates="automations")
+    project: Mapped[Optional["Project"]] = relationship("Project")
+    user: Mapped[Optional["User"]] = relationship("User")
+    runs: Mapped[list["AutomationRun"]] = relationship(
+        "AutomationRun",
+        back_populates="automation",
+        passive_deletes=True,
+    )
+    __table_args__ = (
+        CheckConstraint("timeout_seconds > 0", name="positive_timeout_seconds"),
+        Index(
+            "ix_automations_enabled_next_run_at",
+            "next_run_at",
+            postgresql_where=text("enabled IS TRUE"),
+            sqlite_where=text("enabled IS TRUE"),
+        ),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class AutomationRun(HasId):
+    """One execution of an automation, backed by an agent session that holds its transcript.
+
+    ``summary`` and ``error`` are kept on the run so lists and history never
+    read a transcript, and so a run stays legible after its session is deleted."""
+
+    __tablename__ = "automation_runs"
+    automation_id: Mapped[int] = mapped_column(
+        ForeignKey("automations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    agent_session_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("agent_sessions.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    status: Mapped[AutomationRunStatus] = mapped_column(String, nullable=False)
+    triggered_by: Mapped[AutomationRunTrigger] = mapped_column(String, nullable=False)
+    summary: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    trace_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    finished_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
+    automation: Mapped[Automation] = relationship("Automation", back_populates="runs")
+    agent_session: Mapped[Optional[AgentSession]] = relationship("AgentSession")
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('RUNNING', 'SUCCEEDED', 'FAILED', 'TIMED_OUT')",
+            name="valid_status",
+        ),
+        CheckConstraint("triggered_by IN ('SCHEDULE', 'MANUAL')", name="valid_triggered_by"),
+        Index(
+            "ix_automation_runs_automation_id_id",
+            "automation_id",
+            sa.desc("id"),
+        ),
+        # At most one run of an automation is in flight: a second claim fails
+        # on this index rather than overlapping the first.
+        Index(
+            "ix_automation_runs_one_running_per_automation",
+            "automation_id",
+            unique=True,
+            postgresql_where=text("status = 'RUNNING'"),
+            sqlite_where=text("status = 'RUNNING'"),
+        ),
+        dict(sqlite_autoincrement=True),
+    )
+
+
 def _default_evaluation_delay_seconds(context: DefaultExecutionContext) -> int:
     """Spans have no quiet period; every other target starts at the default delay."""
     target = context.get_current_parameters()["evaluation_target"]  # type: ignore[no-untyped-call]

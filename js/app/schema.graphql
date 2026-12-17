@@ -134,6 +134,29 @@ input AddSpansToDatasetInput {
   datasetVersionMetadata: JSON
 }
 
+"""A reusable agent definition that automations dispatch."""
+type Agent {
+  name: String!
+  description: String
+
+  """The harness that executes the agent."""
+  type: AgentType!
+
+  """
+  What the agent is asked to do on each run. May reference run variables.
+  """
+  instructions: String!
+  model: AgentModelSelection!
+
+  """
+  The reasoning effort the model runs at; null leaves the model's default.
+  """
+  effortLevel: AgentEffortLevel
+
+  """Whether the agent is barred from creating or changing Phoenix data."""
+  readOnly: Boolean!
+}
+
 type AgentAssistantEnabled {
   enabled: Boolean!
 }
@@ -156,6 +179,12 @@ type AgentCustomProviderModelSelection {
 input AgentCustomProviderModelSelectionInput {
   providerId: ID!
   modelName: String!
+}
+
+enum AgentEffortLevel {
+  LOW
+  MEDIUM
+  HIGH
 }
 
 type AgentGithubEnabled {
@@ -244,6 +273,10 @@ type AgentSkill {
 type AgentTraceRecording {
   allowLocalTraces: Boolean!
   allowRemoteExport: Boolean!
+}
+
+enum AgentType {
+  PIXIE
 }
 
 type AgentsConfig {
@@ -545,6 +578,132 @@ enum AuthMethod {
   LOCAL
   OAUTH2
   LDAP
+}
+
+"""
+A schedule that dispatches an agent, scoped to one project or to all of them.
+"""
+type Automation implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String!
+  agent: Agent!
+
+  """The project the automation is scoped to; null for all projects."""
+  project: Project
+
+  """The user whose permissions runs execute with."""
+  user: User
+
+  """A five-field cron expression, evaluated in the automation's time zone."""
+  cronExpression: String!
+
+  """The IANA time zone the schedule is evaluated in."""
+  timeZone: String!
+  enabled: Boolean!
+
+  """
+  Whether every run continues one agent session, which carries context from run to run, rather than starting a new session each time.
+  """
+  reuseSession: Boolean!
+
+  """Where a finished run is posted, in addition to the run history."""
+  webhookUrl: String
+
+  """The time limit of a single run."""
+  timeoutSeconds: Int!
+
+  """
+  When the next scheduled run starts; null while the automation is disabled.
+  """
+  nextRunAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+
+  """The most recently started run."""
+  lastRun: AutomationRun
+
+  """The automation's runs, most recent first."""
+  runs(first: Int!, after: String): AutomationRunConnection!
+}
+
+"""A connection to a list of items."""
+type AutomationConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [AutomationEdge!]!
+}
+
+"""An edge in a connection."""
+type AutomationEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: Automation!
+}
+
+type AutomationMutationPayload {
+  automation: Automation!
+  query: Query!
+}
+
+"""One execution of an automation."""
+type AutomationRun implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  status: AutomationRunStatus!
+
+  """What started the run."""
+  triggeredBy: AutomationRunTrigger!
+
+  """The agent's final report, in markdown."""
+  summary: String
+  error: String
+
+  """
+  The OpenTelemetry trace ID of the run, when agent trace recording is on.
+  """
+  traceId: String
+  startedAt: DateTime!
+  finishedAt: DateTime
+
+  """
+  The agent session holding the run's transcript. Null when the session was deleted or belongs to another user.
+  """
+  agentSessionId: ID
+}
+
+"""A connection to a list of items."""
+type AutomationRunConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [AutomationRunEdge!]!
+}
+
+"""An edge in a connection."""
+type AutomationRunEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: AutomationRun!
+}
+
+enum AutomationRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  TIMED_OUT
+}
+
+enum AutomationRunTrigger {
+  SCHEDULE
+  MANUAL
 }
 
 type AzureADTokenProvider {
@@ -1013,6 +1172,56 @@ input CreateApiKeyInput {
   name: String!
   description: String
   expiresAt: DateTime
+}
+
+input CreateAutomationInput {
+  name: String!
+
+  """
+  What the agent is asked to do on each run. May reference {{project_name}}, {{last_run_at}} and {{now}}.
+  """
+  instructions: String!
+  model: AgentModelSelectionInput!
+
+  """A five-field cron expression, evaluated in timeZone."""
+  cronExpression: String!
+
+  """The IANA time zone the schedule is evaluated in."""
+  timeZone: String! = "UTC"
+  description: String
+
+  """
+  The reasoning effort to run the model at; omit for the model's default.
+  """
+  effortLevel: AgentEffortLevel
+
+  """Whether the agent is barred from creating or changing Phoenix data."""
+  readOnly: Boolean! = true
+
+  """The project to scope the automation to; omit for all projects."""
+  projectId: ID
+  enabled: Boolean! = true
+
+  """
+  Whether every run continues one agent session instead of starting anew.
+  """
+  reuseSession: Boolean! = false
+
+  """A URL each finished run is posted to."""
+  webhookUrl: String
+
+  """The time limit of a single run."""
+  timeoutSeconds: Int! = 600
+}
+
+input CreateAutomationRunInput {
+  automationId: ID!
+}
+
+type CreateAutomationRunMutationPayload {
+  run: AutomationRun!
+  automation: Automation!
+  query: Query!
 }
 
 input CreateChatPromptInput {
@@ -2429,6 +2638,15 @@ input DeleteApiKeyInput {
 
 type DeleteApiKeyMutationPayload {
   apiKeyId: ID!
+  query: Query!
+}
+
+input DeleteAutomationInput {
+  id: ID!
+}
+
+type DeleteAutomationMutationPayload {
+  deletedAutomationId: ID!
   query: Query!
 }
 
@@ -4275,6 +4493,10 @@ type Mutation {
   createUserApiKey(input: CreateUserApiKeyInput!): CreateUserApiKeyMutationPayload!
   deleteSystemApiKey(input: DeleteApiKeyInput!): DeleteApiKeyMutationPayload!
   deleteUserApiKey(input: DeleteApiKeyInput!): DeleteApiKeyMutationPayload!
+  createAutomation(input: CreateAutomationInput!): AutomationMutationPayload!
+  patchAutomation(input: PatchAutomationInput!): AutomationMutationPayload!
+  deleteAutomation(input: DeleteAutomationInput!): DeleteAutomationMutationPayload!
+  createAutomationRun(input: CreateAutomationRunInput!): CreateAutomationRunMutationPayload!
   createDatasetLabel(input: CreateDatasetLabelInput!): CreateDatasetLabelMutationPayload!
   deleteDatasetLabels(input: DeleteDatasetLabelsInput!): DeleteDatasetLabelsMutationPayload!
   setDatasetLabels(input: SetDatasetLabelsInput!): SetDatasetLabelsMutationPayload!
@@ -4626,6 +4848,31 @@ input PatchAnnotationInput {
   metadata: JSON
   identifier: String
   source: AnnotationSource
+}
+
+input PatchAutomationInput {
+  id: ID!
+  name: String
+  instructions: String
+  model: AgentModelSelectionInput
+  cronExpression: String
+  timeZone: String
+
+  """Null clears the description."""
+  description: String
+
+  """Null restores the model's default effort."""
+  effortLevel: AgentEffortLevel
+  readOnly: Boolean
+
+  """Null scopes the automation to all projects."""
+  projectId: ID
+  enabled: Boolean
+  reuseSession: Boolean
+
+  """Null removes the webhook destination."""
+  webhookUrl: String
+  timeoutSeconds: Int
 }
 
 input PatchCodeEvaluatorInput {
@@ -6169,6 +6416,11 @@ type Query {
   Persisted assistant chat sessions, most recently active first. By default, users see their own sessions. Admins can pass viewerOnly: false to see all sessions. When authentication is disabled, all sessions are returned.
   """
   agentSessions(first: Int!, after: String, viewerOnly: Boolean! = true): AgentSessionConnection!
+
+  """
+  Automations, newest first. Pass projectId to list only the automations scoped to that project.
+  """
+  automations(first: Int!, after: String, projectId: ID): AutomationConnection!
   agentsConfig: AgentsConfig!
   availableAgentSkills: [AgentSkill!]!
   validateRegularExpression(regex: String!): ValidationResult!
