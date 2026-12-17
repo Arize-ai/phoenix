@@ -26,7 +26,6 @@ import { useShallow } from "zustand/react/shallow";
 import {
   Button,
   Counter,
-  Dialog,
   Flex,
   Icon,
   IconButton,
@@ -36,8 +35,6 @@ import {
   MenuContainer,
   MenuItem,
   MenuTrigger,
-  Modal,
-  ModalOverlay,
   ProgressCircle,
   SegmentedControl,
   SegmentedControlItem,
@@ -48,12 +45,6 @@ import {
   View,
 } from "@phoenix/components";
 import { AlphabeticIndexIcon } from "@phoenix/components/AlphabeticIndexIcon";
-import {
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@phoenix/components/core/dialog";
 import { useDerivedPlaygroundVariables } from "@phoenix/components/playground/useDerivedPlaygroundVariables";
 import { GripResizeHandle } from "@phoenix/components/resize";
 import { TableSkeleton } from "@phoenix/components/table";
@@ -67,6 +58,7 @@ import { PlaygroundDecisionOutput } from "@phoenix/pages/playground/PlaygroundDe
 import { PlaygroundInput } from "@phoenix/pages/playground/PlaygroundInput";
 import { PlaygroundOutput } from "@phoenix/pages/playground/PlaygroundOutput";
 import { PlaygroundTaskInstance } from "@phoenix/pages/playground/PlaygroundTaskInstance";
+import { ConfirmReplaceTaskDialog } from "@phoenix/pages/playground/TaskMenu/ConfirmReplaceTaskDialog";
 import {
   getPlaygroundMode,
   isDecisionInstance,
@@ -309,6 +301,30 @@ export function PlaygroundWorkspace({
     />
   );
 
+  const experimentPaneContent =
+    isDatasetMode && datasetId != null ? (
+      <Suspense fallback={<TableSkeleton rowCount="fill" />}>
+        <PlaygroundDatasetSection
+          key={datasetId}
+          datasetId={datasetId}
+          splitIds={splitIds}
+          isCodeEvaluatorFormOpen={isCodeEvaluatorFormOpen}
+          onCodeEvaluatorFormOpenChange={onCodeEvaluatorFormOpenChange}
+          isLlmEvaluatorFormOpen={isLlmEvaluatorFormOpen}
+          onLlmEvaluatorFormOpenChange={onLlmEvaluatorFormOpenChange}
+        />
+      </Suspense>
+    ) : (
+      <div css={emptyDatasetSourceWrapCSS}>
+        <div css={emptyDatasetToolbarCSS}>
+          <Suspense fallback={null}>
+            <PlaygroundDatasetSelect />
+          </Suspense>
+        </div>
+        <EvaluatorPlaygroundEmptySource />
+      </div>
+    );
+
   return (
     <>
       {renderHeader(layoutPresetMenu)}
@@ -352,37 +368,19 @@ export function PlaygroundWorkspace({
         : null}
       {workspaceMode === "dataset"
         ? createPortal(
-            isDatasetMode && datasetId != null ? (
-              <Suspense fallback={<TableSkeleton rowCount="fill" />}>
-                <PlaygroundDatasetSection
-                  key={datasetId}
-                  datasetId={datasetId}
-                  splitIds={splitIds}
-                  isCodeEvaluatorFormOpen={isCodeEvaluatorFormOpen}
-                  onCodeEvaluatorFormOpenChange={onCodeEvaluatorFormOpenChange}
-                  isLlmEvaluatorFormOpen={isLlmEvaluatorFormOpen}
-                  onLlmEvaluatorFormOpenChange={onLlmEvaluatorFormOpenChange}
-                />
-              </Suspense>
-            ) : (
-              <div css={emptyDatasetSourceWrapCSS}>
-                <div css={emptyDatasetToolbarCSS}>
-                  <Suspense fallback={null}>
-                    <PlaygroundDatasetSelect />
-                  </Suspense>
-                </div>
-                <EvaluatorPlaygroundEmptySource />
-              </div>
-            ),
+            experimentPaneContent,
             toolSlots.experiment,
             "experiment"
           )
         : null}
 
-      <ConfirmCloseTaskDialog
+      <ConfirmReplaceTaskDialog
         isOpen={pendingCloseTabs.length > 0}
         onKeepEditing={handleCancelDiscardClose}
         onDiscard={handleConfirmDiscardClose}
+        title="Discard changes and close task"
+        message="Closing this tab will discard the unsaved changes in this task. This cannot be undone."
+        confirmLabel="Discard & close"
       />
     </>
   );
@@ -601,8 +599,14 @@ function TaskWorkspaceTab({
   const index = usePlaygroundContext((state) =>
     state.instances.findIndex((instance) => instance.id === instanceId)
   );
-  const instance = usePlaygroundContext((state) =>
-    state.instances.find((item) => item.id === instanceId)
+  const title = usePlaygroundContext((state) => {
+    const idx = state.instances.findIndex((item) => item.id === instanceId);
+    return getInstanceTabTitle({ instance: state.instances[idx], index: idx });
+  });
+  const isInstanceRunning = usePlaygroundContext(
+    (state) =>
+      state.instances.find((item) => item.id === instanceId)?.activeRunId !=
+      null
   );
   const isDirty = usePlaygroundContext(
     (state) => state.dirtyInstances[instanceId] === true
@@ -610,8 +614,6 @@ function TaskWorkspaceTab({
   const isAnyRunActive = usePlaygroundContext((state) =>
     state.instances.some((item) => item.activeRunId != null)
   );
-  const isInstanceRunning = instance?.activeRunId != null;
-  const title = getInstanceTabTitle({ instance, index });
 
   return (
     <div {...props} title={title}>
@@ -758,25 +760,23 @@ function TabsetOverflowMenu({
   overflowTabs: TabNode<TabData>[];
   onSelectTab: (tabId: string) => void;
 }) {
-  const instanceTitles = usePlaygroundContext(
-    useShallow((state) =>
-      state.instances.map((instance, index) => ({
-        id: instance.id,
-        title: getInstanceTabTitle({ instance, index }),
-      }))
-    )
+  const titleByInstanceId = usePlaygroundContext(
+    useShallow((state) => {
+      const titles: Record<number, string> = {};
+      state.instances.forEach((instance, index) => {
+        titles[instance.id] = getInstanceTabTitle({ instance, index });
+      });
+      return titles;
+    })
   );
   if (overflowTabs.length === 0) {
     return null;
   }
-  const titleByInstanceId = new Map(
-    instanceTitles.map((entry) => [entry.id, entry.title])
-  );
   const labelForTab = (tab: TabNode<TabData>) => {
     const tabData = tab.data;
     if (tabData.kind === "task") {
       return (
-        titleByInstanceId.get(tabData.instanceId) ??
+        titleByInstanceId[tabData.instanceId] ??
         getInstanceTabTitle({ instance: undefined, index: 0 })
       );
     }
@@ -909,49 +909,6 @@ function PlaygroundTabsetToolbar({
       ) : null}
       <TabsetWindowControls onDockFloating={onDockFloating} />
     </div>
-  );
-}
-
-function ConfirmCloseTaskDialog({
-  isOpen,
-  onKeepEditing,
-  onDiscard,
-}: {
-  isOpen: boolean;
-  onKeepEditing: () => void;
-  onDiscard: () => void;
-}) {
-  return (
-    <ModalOverlay
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        if (!open) onKeepEditing();
-      }}
-    >
-      <Modal size="S">
-        <Dialog>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Discard changes and close task</DialogTitle>
-            </DialogHeader>
-            <View padding="size-200">
-              <Text>
-                Closing this tab will discard the unsaved changes in this task.
-                This cannot be undone.
-              </Text>
-            </View>
-            <DialogFooter>
-              <Button variant="default" onPress={onKeepEditing}>
-                Keep editing
-              </Button>
-              <Button variant="danger" onPress={onDiscard}>
-                Discard &amp; close
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
   );
 }
 

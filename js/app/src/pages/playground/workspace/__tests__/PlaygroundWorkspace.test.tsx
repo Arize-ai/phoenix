@@ -1,23 +1,32 @@
-import { act } from "react";
+import { act, useMemo } from "react";
+import { createPortal } from "react-dom";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { TabNode, WorkspaceModel } from "react-resizable-panels";
+import { Workspace } from "react-resizable-panels";
 import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useShallow } from "zustand/react/shallow";
 
 import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
-import { PlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
+import {
+  PlaygroundContext,
+  usePlaygroundContext,
+} from "@phoenix/contexts/PlaygroundContext";
 import { ThemeContext } from "@phoenix/contexts/ThemeContext";
 import { createPlaygroundStore } from "@phoenix/store/playground";
 
 import { PlaygroundLayoutPresetMenu } from "../PlaygroundLayoutPresetMenu";
 import { PlaygroundNewTaskLauncher } from "../PlaygroundNewTaskLauncher";
 import type {
+  PlaygroundWorkspaceMode,
   PlaygroundWorkspaceTabData,
   PlaygroundWorkspaceTabsetData,
 } from "../playgroundWorkspaceModel";
 import {
-  buildPresetWorkspaceModel,
+  findTabLocation,
+  getTaskTabId,
+  listWorkspaceTabsets,
   makeTaskTab,
 } from "../playgroundWorkspaceModel";
 import {
@@ -199,30 +208,74 @@ describe("usePlaygroundWorkspaceController", () => {
     showInputs = true,
   }: {
     store: ReturnType<typeof createPlaygroundStore>;
-    workspaceMode?: "manual" | "dataset";
+    workspaceMode?: PlaygroundWorkspaceMode;
     showInputs?: boolean;
   }) {
     const ref: {
       current: ReturnType<typeof usePlaygroundWorkspaceController> | null;
     } = { current: null };
 
+    let currentMode: PlaygroundWorkspaceMode = workspaceMode;
+    let currentShowInputs = showInputs;
+
     function Harness({
+      mode,
+      inputsVisible,
       onUpdate,
     }: {
+      mode: PlaygroundWorkspaceMode;
+      inputsVisible: boolean;
       onUpdate: (
         value: ReturnType<typeof usePlaygroundWorkspaceController>
       ) => void;
     }) {
-      const instanceIds = store
-        .getState()
-        .instances.map((instance) => instance.id);
+      const instanceIds = usePlaygroundContext(
+        useShallow((state) => state.instances.map((instance) => instance.id))
+      );
       const controller = usePlaygroundWorkspaceController({
-        workspaceMode,
-        showInputs,
+        workspaceMode: mode,
+        showInputs: inputsVisible,
         instanceIds,
       });
+      const outputSlot = useMemo(() => {
+        const el = document.createElement("div");
+        el.dataset.testid = "output-slot";
+        return el;
+      }, []);
       onUpdate(controller);
-      return null;
+      return (
+        <>
+          <Workspace<PlaygroundWorkspaceTabData, PlaygroundWorkspaceTabsetData>
+            workspaceRef={controller.workspaceRef}
+            defaultModel={controller.initialModel}
+            hiddenTabBehavior="keep-mounted"
+            copyTab={controller.handleCopyTab}
+            onBeforeModelChange={controller.handleBeforeModelChange}
+            onModelChanged={controller.handleModelChanged}
+            renderTabContent={(tab) => {
+              if (tab.data.kind === "output") {
+                return (
+                  <div
+                    ref={(host) => {
+                      if (host && outputSlot.parentNode !== host) {
+                        host.appendChild(outputSlot);
+                      }
+                    }}
+                  />
+                );
+              }
+              return <div data-testid={`tab-content-${tab.id}`}>{tab.id}</div>;
+            }}
+          />
+          {mode === "manual"
+            ? createPortal(
+                <div data-testid="unified-output-content">Output content</div>,
+                outputSlot,
+                "output"
+              )
+            : null}
+        </>
+      );
     }
 
     const handleUpdate = (
@@ -231,13 +284,21 @@ describe("usePlaygroundWorkspaceController", () => {
       ref.current = value;
     };
 
-    act(() => {
-      root.render(
-        <PlaygroundContext.Provider value={store}>
-          <Harness onUpdate={handleUpdate} />
-        </PlaygroundContext.Provider>
-      );
-    });
+    const renderHarness = () => {
+      act(() => {
+        root.render(
+          <PlaygroundContext.Provider value={store}>
+            <Harness
+              mode={currentMode}
+              inputsVisible={currentShowInputs}
+              onUpdate={handleUpdate}
+            />
+          </PlaygroundContext.Provider>
+        );
+      });
+    };
+
+    renderHarness();
 
     return {
       get current() {
@@ -246,14 +307,17 @@ describe("usePlaygroundWorkspaceController", () => {
         }
         return ref.current;
       },
-      rerender: () => {
-        act(() => {
-          root.render(
-            <PlaygroundContext.Provider value={store}>
-              <Harness onUpdate={handleUpdate} />
-            </PlaygroundContext.Provider>
-          );
-        });
+      rerender: (next?: {
+        workspaceMode?: PlaygroundWorkspaceMode;
+        showInputs?: boolean;
+      }) => {
+        if (next?.workspaceMode !== undefined) {
+          currentMode = next.workspaceMode;
+        }
+        if (next?.showInputs !== undefined) {
+          currentShowInputs = next.showInputs;
+        }
+        renderHarness();
       },
     };
   }
@@ -364,21 +428,6 @@ describe("usePlaygroundWorkspaceController", () => {
     });
     const controller = mountController({ store, workspaceMode: "manual" });
 
-    const fakeModel = buildPresetWorkspaceModel({
-      presetId: "compare",
-      workspaceMode: "manual",
-      instanceIds: [store.getState().instances[0].id],
-      showInputs: true,
-      titleForInstance: () => "Prompt A",
-    }) as WorkspaceModel<
-      PlaygroundWorkspaceTabData,
-      PlaygroundWorkspaceTabsetData
-    >;
-
-    controller.current.workspaceRef.current = {
-      setModel: vi.fn(() => fakeModel),
-    } as unknown as NonNullable<typeof controller.current.workspaceRef.current>;
-
     act(() => {
       controller.current.applyPreset("compare");
     });
@@ -392,5 +441,209 @@ describe("usePlaygroundWorkspaceController", () => {
     expect(
       window.localStorage.getItem(getWorkspacePresetStorageKey("dataset"))
     ).toBeNull();
+  });
+
+  it("reconciles duplicated tasks in store order, swaps replaced tasks in place, and opens a launcher when the last task is removed", () => {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const idA = store.getState().instances[0].id;
+    const idB = store
+      .getState()
+      .addInstance({ type: "new", taskType: "prompt" });
+    expect(idB).not.toBeNull();
+
+    const controller = mountController({ store, workspaceMode: "manual" });
+
+    // Duplicate task A -> store order becomes [idA, idCopy, idB].
+    act(() => {
+      store.getState().duplicateInstance(idA);
+    });
+    controller.rerender();
+
+    const storeIds = store.getState().instances.map((instance) => instance.id);
+    expect(storeIds).toHaveLength(3);
+    const workspace = controller.current.workspaceRef.current;
+    expect(workspace).not.toBeNull();
+    const editorsTabset = listWorkspaceTabsets(workspace!.getModel()).find(
+      (tabset) => tabset.tabs.some((tab) => tab.data.kind === "task")
+    );
+    expect(editorsTabset?.tabs.map((tab) => tab.id)).toEqual(
+      storeIds.map((id) => getTaskTabId(id))
+    );
+
+    // Replace the middle task in place -> tab stays at index 1.
+    const middleId = storeIds[1];
+    let replacedId: number | null = null;
+    act(() => {
+      replacedId = store.getState().replaceInstance({
+        instanceId: middleId,
+        source: { type: "new", taskType: "decision" },
+      });
+    });
+    expect(replacedId).not.toBeNull();
+    controller.rerender();
+
+    const updatedTabset = listWorkspaceTabsets(workspace!.getModel()).find(
+      (tabset) => tabset.tabs.some((tab) => tab.data.kind === "task")
+    );
+    expect(updatedTabset?.tabs.map((tab) => tab.id)).toEqual([
+      getTaskTabId(storeIds[0]),
+      getTaskTabId(replacedId!),
+      getTaskTabId(storeIds[2]),
+    ]);
+
+    // Deleting all tasks falls back to a launcher tab in the editors pane.
+    act(() => {
+      for (const instance of [...store.getState().instances]) {
+        store.getState().deleteInstance(instance.id);
+      }
+    });
+    controller.rerender();
+
+    const launcherTab = listWorkspaceTabsets(workspace!.getModel())
+      .flatMap((tabset) => tabset.tabs)
+      .find((tab) => tab.data.kind === "launcher");
+    expect(launcherTab).toBeDefined();
+  });
+
+  it("switches between manual and dataset layouts and resets preset label on corrupt dataset storage", () => {
+    window.localStorage.setItem(
+      getWorkspacePresetStorageKey("dataset"),
+      "focus"
+    );
+    window.localStorage.setItem(
+      getWorkspaceStorageKey("dataset"),
+      "{corrupt json"
+    );
+
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const controller = mountController({
+      store,
+      workspaceMode: "manual",
+      showInputs: true,
+    });
+
+    expect(controller.current.activePreset).toBe("side-by-side");
+    expect(
+      findTabLocation({
+        model: controller.current.workspaceRef.current!.getModel(),
+        tabId: "output",
+      })
+    ).not.toBeNull();
+
+    controller.rerender({ workspaceMode: "dataset", showInputs: false });
+
+    expect(controller.current.activePreset).toBe("stacked");
+    expect(
+      findTabLocation({
+        model: controller.current.workspaceRef.current!.getModel(),
+        tabId: "experiment",
+      })
+    ).not.toBeNull();
+  });
+
+  it("restores Inputs after TemplateFormat None -> reload, while keeping user-closed tool tabs hidden until restored", () => {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const controller = mountController({
+      store,
+      workspaceMode: "manual",
+      showInputs: true,
+    });
+    const workspace = controller.current.workspaceRef.current!;
+
+    // Programmatic hide (TemplateFormat -> None) closes Inputs without marking it user-closed.
+    controller.rerender({ showInputs: false });
+    expect(
+      findTabLocation({ model: workspace.getModel(), tabId: "inputs" })
+    ).toBeNull();
+
+    // Simulate reload back to Mustache (showInputs: true): Inputs must come back.
+    act(() => root.unmount());
+    root = createRoot(container);
+    const reloaded = mountController({
+      store,
+      workspaceMode: "manual",
+      showInputs: true,
+    });
+    expect(
+      findTabLocation({
+        model: reloaded.current.workspaceRef.current!.getModel(),
+        tabId: "inputs",
+      })
+    ).not.toBeNull();
+    expect(reloaded.current.hiddenToolKinds).toEqual([]);
+
+    // User explicitly closes Output via middle-click -> stays hidden across reload until restored.
+    const outputLoc = findTabLocation({
+      model: reloaded.current.workspaceRef.current!.getModel(),
+      tabId: "output",
+    });
+    expect(outputLoc).not.toBeNull();
+    act(() => {
+      reloaded.current.handleMiddleClickCloseTab(outputLoc!.tab);
+    });
+    expect(reloaded.current.hiddenToolKinds).toContain("output");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    const afterUserCloseReload = mountController({
+      store,
+      workspaceMode: "manual",
+      showInputs: true,
+    });
+    expect(afterUserCloseReload.current.hiddenToolKinds).toContain("output");
+
+    act(() => {
+      afterUserCloseReload.current.handleRevealToolTab("output");
+    });
+    expect(afterUserCloseReload.current.hiddenToolKinds).toEqual([]);
+    expect(
+      findTabLocation({
+        model: afterUserCloseReload.current.workspaceRef.current!.getModel(),
+        tabId: "output",
+      })
+    ).not.toBeNull();
+  });
+
+  it("keeps the Output DOM slot mounted across workspace tab moves", () => {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const controller = mountController({
+      store,
+      workspaceMode: "manual",
+      showInputs: true,
+    });
+    const workspace = controller.current.workspaceRef.current!;
+    const beforeNode = container.querySelector(
+      '[data-testid="unified-output-content"]'
+    );
+    expect(beforeNode).not.toBeNull();
+
+    // Move Output tab into the editors tabset.
+    const editorsTabset = listWorkspaceTabsets(workspace.getModel()).find(
+      (tabset) => tabset.tabs.some((tab) => tab.data.kind === "task")
+    );
+    expect(editorsTabset).toBeDefined();
+    act(() => {
+      workspace.moveTab("output", {
+        tabsetId: editorsTabset!.id,
+        region: "center",
+      });
+    });
+
+    const afterNode = container.querySelector(
+      '[data-testid="unified-output-content"]'
+    );
+    expect(afterNode).toBe(beforeNode);
   });
 });

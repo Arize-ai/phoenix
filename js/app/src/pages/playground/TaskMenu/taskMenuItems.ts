@@ -34,7 +34,7 @@ export type TaskMenuItem = {
 };
 
 export type TaskMenuSection = {
-  id: "duplicate" | "prompts" | "decisions" | "evaluators" | "new";
+  id: "prompts" | "decisions" | "evaluators" | "new";
   title: string | null;
   items: TaskMenuItem[];
 };
@@ -198,10 +198,6 @@ export function parseTaskMenuKey(
   key: string,
   prompts: TaskMenuPrompt[]
 ): PlaygroundInstanceSource | null {
-  if (key === "duplicate") {
-    return { type: "duplicate" };
-  }
-
   const separator = key.indexOf(":");
 
   if (separator === -1) {

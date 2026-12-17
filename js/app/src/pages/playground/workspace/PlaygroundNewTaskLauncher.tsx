@@ -29,15 +29,11 @@ import {
 } from "@phoenix/components/core/dialog";
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { NUM_MAX_PLAYGROUND_INSTANCES } from "@phoenix/pages/playground/constants";
-import {
-  getTaskMenuLabel,
-  TASK_MENU_LOCK_NOTE,
-} from "@phoenix/pages/playground/TaskMenu/taskMenuItems";
+import { TASK_MENU_LOCK_NOTE } from "@phoenix/pages/playground/TaskMenu/taskMenuItems";
 import { useTaskMenuOptions } from "@phoenix/pages/playground/TaskMenu/useTaskMenuOptions";
 import type {
   PlaygroundInstanceSource,
   PlaygroundMode,
-  PlaygroundNormalizedInstance,
   PlaygroundTaskType,
 } from "@phoenix/store/playground";
 import {
@@ -45,7 +41,8 @@ import {
   isPlaygroundModeLocked,
   PLAYGROUND_MODE_BY_TASK_TYPE,
 } from "@phoenix/store/playground";
-import { assertUnreachable } from "@phoenix/typeUtils";
+
+import { getInstanceTabTitle } from "./usePlaygroundWorkspaceController";
 
 type LauncherTemplateOption = {
   id: string;
@@ -90,25 +87,6 @@ const LAUNCHER_OPTIONS: readonly LauncherTemplateOption[] = [
     source: { type: "new", taskType: "evaluator", evaluatorKind: "CODE" },
   },
 ];
-
-function getFriendlyInstanceName(
-  instance: PlaygroundNormalizedInstance
-): string {
-  const label = getTaskMenuLabel(instance);
-  if (label) {
-    return label;
-  }
-  switch (instance.task.type) {
-    case "decision":
-      return "Decision A";
-    case "evaluator":
-      return "Evaluator A";
-    case "prompt":
-      return "Prompt A";
-    default:
-      return assertUnreachable(instance.task);
-  }
-}
 
 function getLauncherSubtitle({
   numInstances,
@@ -180,7 +158,7 @@ export function PlaygroundNewTaskLauncher({
   const isLoneInstanceDirty =
     loneInstance != null && dirtyInstances[loneInstance.id] === true;
   const loneInstanceLabel = loneInstance
-    ? getFriendlyInstanceName(loneInstance)
+    ? getInstanceTabTitle({ instance: loneInstance, index: 0 })
     : "your current task";
 
   const [pendingSwitch, setPendingSwitch] = useState<PendingModeSwitch | null>(
@@ -737,7 +715,7 @@ const templateCardCSS = css`
   border: var(--global-border-size-thin) solid
     var(--global-border-color-default);
   border-radius: var(--global-rounding-medium);
-  background-color: var(--global-background-color-light);
+  background-color: var(--global-background-color-default);
   cursor: pointer;
   transition:
     border-color 150ms ease-out,

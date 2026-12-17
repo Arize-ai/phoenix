@@ -273,7 +273,7 @@ describe("playgroundWorkspaceModel", () => {
     ).toBe(true);
   });
 
-  it("preserves intentionally closed tool tabs across reload and reports them via getHiddenToolTabKinds", () => {
+  it("preserves user-closed tool tabs across reload and reports them via getHiddenToolTabKinds", () => {
     const closedExperimentModel: LiveModel = {
       version: 1,
       root: {
@@ -298,6 +298,7 @@ describe("playgroundWorkspaceModel", () => {
       workspaceMode: "dataset",
       instanceIds: [9],
       showInputs: false,
+      userClosedToolKinds: ["experiment"],
       fallbackPresetId: "stacked",
       titleForInstance,
     });
@@ -309,5 +310,44 @@ describe("playgroundWorkspaceModel", () => {
         showInputs: false,
       })
     ).toEqual(["experiment"]);
+  });
+
+  it("restores Inputs on reload when it was hidden programmatically (TemplateFormat None) rather than closed by the user", () => {
+    const modelWithoutInputs = buildPresetWorkspaceModel({
+      presetId: "side-by-side",
+      workspaceMode: "manual",
+      instanceIds: [1],
+      showInputs: false,
+      titleForInstance,
+    });
+    const serialized = serializePlaygroundWorkspaceModel({
+      model: modelWithoutInputs as LiveModel,
+      instanceIds: [1],
+    });
+    expect(serialized).not.toBeNull();
+
+    const restored = resolveSavedPlaygroundWorkspaceModel({
+      saved: JSON.stringify(serialized),
+      workspaceMode: "manual",
+      instanceIds: [1],
+      showInputs: true,
+      userClosedToolKinds: [],
+      fallbackPresetId: "side-by-side",
+      titleForInstance,
+    });
+    expect(restored.usedFallback).toBe(false);
+    expect(
+      findTabLocation({
+        model: restored.model as LiveModel,
+        tabId: "inputs",
+      })
+    ).not.toBeNull();
+    expect(
+      getHiddenToolTabKinds({
+        model: restored.model as LiveModel,
+        workspaceMode: "manual",
+        showInputs: true,
+      })
+    ).toEqual([]);
   });
 });

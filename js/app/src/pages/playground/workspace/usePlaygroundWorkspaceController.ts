@@ -9,6 +9,7 @@ import type {
 } from "react-resizable-panels";
 import { useWorkspaceRef } from "react-resizable-panels";
 
+import { useNotify } from "@phoenix/contexts";
 import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
 import { NUM_MAX_PLAYGROUND_INSTANCES } from "@phoenix/pages/playground/constants";
 import { getTaskMenuLabel } from "@phoenix/pages/playground/TaskMenu/taskMenuItems";
@@ -22,6 +23,7 @@ import type {
   PlaygroundWorkspacePresetId,
   PlaygroundWorkspaceTabData,
   PlaygroundWorkspaceTabsetData,
+  PlaygroundWorkspaceToolKind,
 } from "./playgroundWorkspaceModel";
 import {
   buildPresetWorkspaceModel,
@@ -39,8 +41,10 @@ import {
 import type { ActivePresetSelection } from "./playgroundWorkspacePersistence";
 import {
   persistWorkspaceModel,
+  readSavedClosedToolKinds,
   readSavedPresetId,
   readSavedWorkspaceModel,
+  saveClosedToolKinds,
   savePresetId,
 } from "./playgroundWorkspacePersistence";
 
@@ -114,11 +118,13 @@ function addTabToEditorsArea({
   tab,
   workspaceMode,
   preferredTabsetId,
+  index,
 }: {
   workspace: WorkspaceImperativeHandle<TabData, TabsetData>;
   tab: TabNode<TabData>;
   workspaceMode: PlaygroundWorkspaceMode;
   preferredTabsetId?: string | null;
+  index?: number;
 }): void {
   const model = workspace.getModel();
   const targetTabsetId = preferredTabsetId ?? findPrimaryEditorTabsetId(model);
@@ -129,7 +135,11 @@ function addTabToEditorsArea({
     if (targetTabset?.collapsed) {
       workspace.expandTabset(targetTabsetId);
     }
-    workspace.addTab(tab, { tabsetId: targetTabsetId, select: true });
+    workspace.addTab(tab, {
+      tabsetId: targetTabsetId,
+      index,
+      select: true,
+    });
     return;
   }
   // No docked editors tabset exists (e.g. it was floated and closed): split a
@@ -139,6 +149,46 @@ function addTabToEditorsArea({
     size: workspaceMode === "dataset" ? "54%" : "58%",
     select: true,
   });
+}
+
+function findInsertionTargetForTask({
+  model,
+  instanceId,
+  instanceIds,
+}: {
+  model: WorkspaceModel<TabData, TabsetData>;
+  instanceId: number;
+  instanceIds: readonly number[];
+}): { tabsetId: string; index: number } | null {
+  const storeIndex = instanceIds.indexOf(instanceId);
+  if (storeIndex < 0) {
+    return null;
+  }
+  for (let i = storeIndex - 1; i >= 0; i -= 1) {
+    const prevLocation = findTabLocation({
+      model,
+      tabId: getTaskTabId(instanceIds[i]),
+    });
+    if (prevLocation) {
+      return {
+        tabsetId: prevLocation.tabset.id,
+        index: prevLocation.index + 1,
+      };
+    }
+  }
+  for (let i = storeIndex + 1; i < instanceIds.length; i += 1) {
+    const nextLocation = findTabLocation({
+      model,
+      tabId: getTaskTabId(instanceIds[i]),
+    });
+    if (nextLocation) {
+      return {
+        tabsetId: nextLocation.tabset.id,
+        index: nextLocation.index,
+      };
+    }
+  }
+  return null;
 }
 
 type CloseEvaluationResult =
@@ -196,6 +246,7 @@ export function usePlaygroundWorkspaceController({
   instanceIds: readonly number[];
 }) {
   const playgroundStore = usePlaygroundStore();
+  const notify = useNotify();
   const workspaceRef = useWorkspaceRef<TabData, TabsetData>();
 
   const [selectedTaskInstanceId, setSelectedTaskInstanceId] = useState<
@@ -224,15 +275,27 @@ export function usePlaygroundWorkspaceController({
   const [initialBoot] = useState<{
     model: WorkspaceModelInput<TabData, TabsetData>;
     initialPresets: Record<PlaygroundWorkspaceMode, ActivePresetSelection>;
+    initialClosedTools: Record<
+      PlaygroundWorkspaceMode,
+      PlaygroundWorkspaceToolKind[]
+    >;
   }>(() => {
     const savedManualPreset = readSavedPresetId("manual");
     const savedDatasetPreset = readSavedPresetId("dataset");
+    const initialClosedTools: Record<
+      PlaygroundWorkspaceMode,
+      PlaygroundWorkspaceToolKind[]
+    > = {
+      manual: readSavedClosedToolKinds("manual"),
+      dataset: readSavedClosedToolKinds("dataset"),
+    };
     const fallbackPreset = getDefaultPresetForMode(workspaceMode);
     const resolved = resolveSavedPlaygroundWorkspaceModel({
       saved: readSavedWorkspaceModel(workspaceMode),
       workspaceMode,
       instanceIds,
       showInputs,
+      userClosedToolKinds: initialClosedTools[workspaceMode],
       fallbackPresetId: fallbackPreset,
       titleForInstance,
     });
@@ -246,8 +309,32 @@ export function usePlaygroundWorkspaceController({
     if (resolved.usedFallback) {
       initialPresets[workspaceMode] = fallbackPreset;
     }
-    return { model: resolved.model, initialPresets };
+    return { model: resolved.model, initialPresets, initialClosedTools };
   });
+
+  const userClosedToolsRef = useRef<
+    Record<PlaygroundWorkspaceMode, PlaygroundWorkspaceToolKind[]>
+  >(initialBoot.initialClosedTools);
+
+  const updateUserClosedTools = useCallback(
+    ({
+      targetMode,
+      closedToolKinds,
+    }: {
+      targetMode: PlaygroundWorkspaceMode;
+      closedToolKinds: PlaygroundWorkspaceToolKind[];
+    }) => {
+      userClosedToolsRef.current = {
+        ...userClosedToolsRef.current,
+        [targetMode]: closedToolKinds,
+      };
+      saveClosedToolKinds({
+        workspaceMode: targetMode,
+        closedToolKinds,
+      });
+    },
+    []
+  );
 
   const [presetByMode, setPresetByMode] = useState<
     Record<PlaygroundWorkspaceMode, ActivePresetSelection>
@@ -255,7 +342,7 @@ export function usePlaygroundWorkspaceController({
   const activePreset = presetByMode[workspaceMode];
 
   const [hiddenToolKinds, setHiddenToolKinds] = useState<
-    Array<"inputs" | "output" | "experiment">
+    PlaygroundWorkspaceToolKind[]
   >(() =>
     getHiddenToolTabKinds({
       model: initialBoot.model as WorkspaceModel<TabData, TabsetData>,
@@ -263,6 +350,37 @@ export function usePlaygroundWorkspaceController({
       showInputs,
     })
   );
+
+  // Sync preset label and hidden tool chips when switching between manual and
+  // dataset modes without calling setState inside an effect.
+  const [renderedMode, setRenderedMode] = useState(workspaceMode);
+  if (renderedMode !== workspaceMode) {
+    setRenderedMode(workspaceMode);
+    const savedPreset = readSavedPresetId(workspaceMode);
+    const fallbackPreset = getDefaultPresetForMode(workspaceMode);
+    const resolved = resolveSavedPlaygroundWorkspaceModel({
+      saved: readSavedWorkspaceModel(workspaceMode),
+      workspaceMode,
+      instanceIds,
+      showInputs,
+      userClosedToolKinds: readSavedClosedToolKinds(workspaceMode),
+      fallbackPresetId: fallbackPreset,
+      titleForInstance,
+    });
+    const nextPreset = resolved.usedFallback ? fallbackPreset : savedPreset;
+    setPresetByMode((prev) =>
+      prev[workspaceMode] === nextPreset
+        ? prev
+        : { ...prev, [workspaceMode]: nextPreset }
+    );
+    setHiddenToolKinds(
+      getHiddenToolTabKinds({
+        model: resolved.model as WorkspaceModel<TabData, TabsetData>,
+        workspaceMode,
+        showInputs,
+      })
+    );
+  }
 
   const updateActivePreset = useCallback(
     ({
@@ -299,11 +417,12 @@ export function usePlaygroundWorkspaceController({
       return;
     }
 
-    const savedPreset = readSavedPresetId(workspaceMode);
-    const fallbackPreset =
-      savedPreset === "custom"
-        ? getDefaultPresetForMode(workspaceMode)
-        : savedPreset;
+    const fallbackPreset = getDefaultPresetForMode(workspaceMode);
+    const savedClosedTools = readSavedClosedToolKinds(workspaceMode);
+    userClosedToolsRef.current = {
+      ...userClosedToolsRef.current,
+      [workspaceMode]: savedClosedTools,
+    };
     const resolved = resolveSavedPlaygroundWorkspaceModel({
       saved: readSavedWorkspaceModel(workspaceMode),
       workspaceMode,
@@ -311,6 +430,7 @@ export function usePlaygroundWorkspaceController({
         .getState()
         .instances.map((instance) => instance.id),
       showInputs,
+      userClosedToolKinds: savedClosedTools,
       fallbackPresetId: fallbackPreset,
       titleForInstance,
     });
@@ -338,7 +458,9 @@ export function usePlaygroundWorkspaceController({
     }
     const model = workspace.getModel();
     const inputsLocation = findTabLocation({ model, tabId: "inputs" });
-    if (showInputs && !inputsLocation) {
+    const isInputsUserClosed =
+      userClosedToolsRef.current.manual.includes("inputs");
+    if (showInputs && !inputsLocation && !isInputsUserClosed) {
       const outputLocation = findTabLocation({ model, tabId: "output" });
       if (outputLocation) {
         workspace.addTab(makeToolTab("inputs"), {
@@ -419,6 +541,11 @@ export function usePlaygroundWorkspaceController({
         continue;
       }
       const nextIndex = instanceIds.indexOf(addedId);
+      const insertionTarget = findInsertionTargetForTask({
+        model,
+        instanceId: addedId,
+        instanceIds,
+      });
       addTabToEditorsArea({
         workspace,
         tab: makeTaskTab({
@@ -426,6 +553,8 @@ export function usePlaygroundWorkspaceController({
           title: titleForInstance({ instanceId: addedId, index: nextIndex }),
         }),
         workspaceMode,
+        preferredTabsetId: insertionTarget?.tabsetId,
+        index: insertionTarget?.index,
       });
     }
 
@@ -465,6 +594,10 @@ export function usePlaygroundWorkspaceController({
       if (currentInstanceIds.length > 0) {
         setSelectedTaskInstanceId(currentInstanceIds[0]);
       }
+      updateUserClosedTools({
+        targetMode: workspaceMode,
+        closedToolKinds: [],
+      });
       setHiddenToolKinds(
         getHiddenToolTabKinds({ model, workspaceMode, showInputs })
       );
@@ -482,6 +615,7 @@ export function usePlaygroundWorkspaceController({
       showInputs,
       titleForInstance,
       updateActivePreset,
+      updateUserClosedTools,
     ]
   );
 
@@ -490,10 +624,21 @@ export function usePlaygroundWorkspaceController({
   }, [workspaceMode, applyPreset]);
 
   const handleRevealToolTab = useCallback(
-    (kind: "inputs" | "output" | "experiment") => {
+    (kind: PlaygroundWorkspaceToolKind) => {
       const workspace = workspaceRef.current;
       if (!workspace) {
         return;
+      }
+      const nextClosed = userClosedToolsRef.current[workspaceMode].filter(
+        (closedKind) => closedKind !== kind
+      );
+      if (
+        nextClosed.length !== userClosedToolsRef.current[workspaceMode].length
+      ) {
+        updateUserClosedTools({
+          targetMode: workspaceMode,
+          closedToolKinds: nextClosed,
+        });
       }
       const model = workspace.getModel();
       const location = findTabLocation({ model, tabId: kind });
@@ -513,13 +658,21 @@ export function usePlaygroundWorkspaceController({
             collapsible: true,
           });
         }
+        const finalModel = workspace.getModel();
         setHiddenToolKinds(
           getHiddenToolTabKinds({
-            model: workspace.getModel(),
+            model: finalModel,
             workspaceMode,
             showInputs,
           })
         );
+        persistWorkspaceModel({
+          workspaceMode,
+          model: finalModel,
+          instanceIds: playgroundStore
+            .getState()
+            .instances.map((instance) => instance.id),
+        });
         return;
       }
       if (
@@ -533,7 +686,13 @@ export function usePlaygroundWorkspaceController({
       }
       workspace.selectTab(kind);
     },
-    [showInputs, workspaceMode, workspaceRef]
+    [
+      playgroundStore,
+      showInputs,
+      updateUserClosedTools,
+      workspaceMode,
+      workspaceRef,
+    ]
   );
 
   const handleOpenNewLauncher = useCallback(
@@ -623,6 +782,10 @@ export function usePlaygroundWorkspaceController({
         dirtyInstances: state.dirtyInstances,
       });
       if (evaluation.status === "blocked-running") {
+        notify({
+          title: "Stop active runs before closing",
+          message: "Wait for the running task to finish or stop it first.",
+        });
         return false;
       }
       if (evaluation.status === "confirm-dirty") {
@@ -631,7 +794,7 @@ export function usePlaygroundWorkspaceController({
       }
       return true;
     },
-    [playgroundStore]
+    [notify, playgroundStore]
   );
 
   const handleMiddleClickCloseTab = useCallback(
@@ -644,6 +807,16 @@ export function usePlaygroundWorkspaceController({
         return;
       }
       if (tab.data.kind !== "task") {
+        if (tab.data.kind !== "launcher") {
+          const closedKind = tab.data.kind;
+          const currentClosed = userClosedToolsRef.current[workspaceMode];
+          if (!currentClosed.includes(closedKind)) {
+            updateUserClosedTools({
+              targetMode: workspaceMode,
+              closedToolKinds: [...currentClosed, closedKind],
+            });
+          }
+        }
         workspace.closeTab(tab.id);
         return;
       }
@@ -653,6 +826,13 @@ export function usePlaygroundWorkspaceController({
         instances: state.instances,
         dirtyInstances: state.dirtyInstances,
       });
+      if (evaluation.status === "blocked-running") {
+        notify({
+          title: "Stop active runs before closing",
+          message: "Wait for the running task to finish or stop it first.",
+        });
+        return;
+      }
       if (evaluation.status === "confirm-dirty") {
         setPendingCloseTabs(evaluation.tabs);
         return;
@@ -662,7 +842,13 @@ export function usePlaygroundWorkspaceController({
         state.deleteInstance(tab.data.instanceId);
       }
     },
-    [playgroundStore, workspaceRef]
+    [
+      notify,
+      playgroundStore,
+      updateUserClosedTools,
+      workspaceMode,
+      workspaceRef,
+    ]
   );
 
   const handleConfirmDiscardClose = useCallback(() => {
@@ -734,6 +920,26 @@ export function usePlaygroundWorkspaceController({
             state.deleteInstance(instance.id);
           }
         }
+        const newlyHiddenTools = getHiddenToolTabKinds({
+          model,
+          workspaceMode,
+          showInputs,
+        });
+        const mergedClosedTools = Array.from(
+          new Set([
+            ...userClosedToolsRef.current[workspaceMode],
+            ...newlyHiddenTools,
+          ])
+        );
+        if (
+          mergedClosedTools.length !==
+          userClosedToolsRef.current[workspaceMode].length
+        ) {
+          updateUserClosedTools({
+            targetMode: workspaceMode,
+            closedToolKinds: mergedClosedTools,
+          });
+        }
       }
 
       for (const floatingTabset of model.floating ?? []) {
@@ -765,6 +971,7 @@ export function usePlaygroundWorkspaceController({
       playgroundStore,
       showInputs,
       updateActivePreset,
+      updateUserClosedTools,
       workspaceMode,
       workspaceRef,
     ]

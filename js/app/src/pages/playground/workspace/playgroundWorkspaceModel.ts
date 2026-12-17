@@ -23,12 +23,12 @@ export type PlaygroundWorkspacePresetId =
   | "stacked"
   | "focus";
 
+export type PlaygroundWorkspaceToolKind = "inputs" | "output" | "experiment";
+
 export type PlaygroundWorkspaceTabData =
   | { kind: "task"; instanceId: number }
   | { kind: "launcher" }
-  | { kind: "inputs" }
-  | { kind: "output" }
-  | { kind: "experiment" };
+  | { kind: PlaygroundWorkspaceToolKind };
 
 export type PlaygroundWorkspaceTabsetRole =
   | "editors"
@@ -849,17 +849,69 @@ export function getHiddenToolTabKinds({
   return expected.filter((kind) => !present.has(kind));
 }
 
+function reinsertMissingToolTab({
+  model,
+  kind,
+}: {
+  model: WorkspaceModel<
+    PlaygroundWorkspaceTabData,
+    PlaygroundWorkspaceTabsetData
+  >;
+  kind: PlaygroundWorkspaceToolKind;
+}): void {
+  const floatingIds = new Set(
+    (model.floating ?? []).map((tabset) => tabset.id)
+  );
+  if (kind === "inputs") {
+    const outputLocation = findTabLocation({ model, tabId: "output" });
+    if (outputLocation && !floatingIds.has(outputLocation.tabset.id)) {
+      outputLocation.tabset.tabs.unshift(makeToolTab("inputs"));
+      return;
+    }
+  } else if (kind === "output") {
+    const inputsLocation = findTabLocation({ model, tabId: "inputs" });
+    if (inputsLocation && !floatingIds.has(inputsLocation.tabset.id)) {
+      inputsLocation.tabset.tabs.push(makeToolTab("output"));
+      return;
+    }
+  }
+
+  const toolTabset: TabsetNode<
+    PlaygroundWorkspaceTabData,
+    PlaygroundWorkspaceTabsetData
+  > = {
+    type: "tabset",
+    id: `restored-${kind}`,
+    size: 40,
+    minWidth: TOOL_TABSET_MIN_WIDTH,
+    minHeight: TOOL_TABSET_MIN_HEIGHT,
+    collapsible: true,
+    data: { role: kind },
+    selectedId: kind,
+    tabs: [makeToolTab(kind)],
+  };
+
+  model.root = {
+    type: "split",
+    id: `restored-root-${kind}`,
+    orientation: kind === "experiment" ? "vertical" : "horizontal",
+    children: [{ ...model.root, size: 60 }, toolTabset],
+  };
+}
+
 /**
  * Restores a saved workspace layout against the current live instances and
  * mode. Falls back to the preset model when storage is missing, malformed, or
- * contains tool tabs from a different workspace mode. Intentionally closed tool
- * tabs are preserved across reloads.
+ * contains tool tabs from a different workspace mode. Tool tabs explicitly
+ * closed by the user are preserved across reloads, while tool tabs hidden
+ * programmatically (e.g. Inputs when TemplateFormat is None) are restored.
  */
 export function resolveSavedPlaygroundWorkspaceModel({
   saved,
   workspaceMode,
   instanceIds,
   showInputs,
+  userClosedToolKinds = [],
   fallbackPresetId,
   titleForInstance,
 }: {
@@ -867,6 +919,7 @@ export function resolveSavedPlaygroundWorkspaceModel({
   workspaceMode: PlaygroundWorkspaceMode;
   instanceIds: readonly number[];
   showInputs: boolean;
+  userClosedToolKinds?: readonly PlaygroundWorkspaceToolKind[];
   fallbackPresetId: PlaygroundWorkspacePresetId;
   titleForInstance: InstanceTitleResolver;
 }): ResolvedPlaygroundWorkspaceModel {
@@ -980,6 +1033,19 @@ export function resolveSavedPlaygroundWorkspaceModel({
       primaryEditor.tabs.length > 0
     ) {
       primaryEditor.selectedId = primaryEditor.tabs[0].id;
+    }
+
+    // Re-insert any required tool tab that is missing because the app hid it
+    // programmatically (e.g. Inputs when TemplateFormat was None), while
+    // respecting tool tabs the user explicitly closed.
+    const userClosedSet = new Set(userClosedToolKinds);
+    for (const kind of getRequiredToolTabKinds({ workspaceMode, showInputs })) {
+      if (
+        !userClosedSet.has(kind) &&
+        findTabLocation({ model: normalized, tabId: kind }) == null
+      ) {
+        reinsertMissingToolTab({ model: normalized, kind });
+      }
     }
 
     return { model: normalized, usedFallback: false };

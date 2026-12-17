@@ -453,7 +453,7 @@ const presetCardCSS = css`
   border: var(--global-border-size-thin) solid
     var(--global-border-color-default);
   border-radius: var(--global-rounding-medium);
-  background-color: var(--global-background-color-light);
+  background-color: var(--global-background-color-default);
   cursor: pointer;
   transition:
     border-color 150ms ease-out,

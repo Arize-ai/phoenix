@@ -13,11 +13,10 @@ import { TaskMenuList } from "./TaskMenuList";
 import { useTaskMenuOptions } from "./useTaskMenuOptions";
 
 /**
- * Adds a task to compare against: a duplicate of the first task, a saved
- * prompt, decision or evaluator of the page's mode, or a new draft of one.
- * The mode is fixed here because the new task always joins an existing one;
- * a task page offers prompts and decisions, so either can be compared with
- * the other.
+ * Adds a task to compare against: a saved prompt, decision or evaluator of the
+ * page's mode, or a new draft of one. The mode is fixed here because the new
+ * task always joins an existing one; a task page offers prompts and decisions,
+ * so either can be compared with the other.
  */
 export function PlaygroundCompareMenu() {
   const addInstance = usePlaygroundContext((state) => state.addInstance);
@@ -59,8 +58,7 @@ export function PlaygroundCompareMenu() {
   });
 
   // Locked to the page's mode: a task page has a tab each for prompts and
-  // decisions, a evaluator page one list without a tab strip, the duplicate
-  // action ahead of either.
+  // decisions; an evaluator page shows one list without a tab strip.
   const tabs = getTaskMenuTabs({
     mode,
     isLocked: true,

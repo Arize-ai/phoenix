@@ -7,6 +7,7 @@ import type {
   PlaygroundWorkspacePresetId,
   PlaygroundWorkspaceTabData,
   PlaygroundWorkspaceTabsetData,
+  PlaygroundWorkspaceToolKind,
 } from "./playgroundWorkspaceModel";
 import {
   getDefaultPresetForMode,
@@ -26,6 +27,55 @@ export function getWorkspacePresetStorageKey(
   workspaceMode: PlaygroundWorkspaceMode
 ): string {
   return `${PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX}preset-${workspaceMode}-v1`;
+}
+
+export function getWorkspaceClosedToolsStorageKey(
+  workspaceMode: PlaygroundWorkspaceMode
+): string {
+  return `${PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX}closed-tools-${workspaceMode}-v1`;
+}
+
+function isToolKind(value: unknown): value is PlaygroundWorkspaceToolKind {
+  return value === "inputs" || value === "output" || value === "experiment";
+}
+
+export function readSavedClosedToolKinds(
+  workspaceMode: PlaygroundWorkspaceMode
+): PlaygroundWorkspaceToolKind[] {
+  try {
+    const raw = window.localStorage.getItem(
+      getWorkspaceClosedToolsStorageKey(workspaceMode)
+    );
+    if (!raw) {
+      return [];
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(isToolKind);
+  } catch {
+    return [];
+  }
+}
+
+export function saveClosedToolKinds({
+  workspaceMode,
+  closedToolKinds,
+}: {
+  workspaceMode: PlaygroundWorkspaceMode;
+  closedToolKinds: readonly PlaygroundWorkspaceToolKind[];
+}): void {
+  try {
+    const key = getWorkspaceClosedToolsStorageKey(workspaceMode);
+    if (closedToolKinds.length === 0) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(closedToolKinds));
+    }
+  } catch {
+    // Ignore storage errors.
+  }
 }
 
 export function readSavedPresetId(
@@ -97,17 +147,6 @@ export function persistWorkspaceModel({
         JSON.stringify(serialized)
       );
     }
-  } catch {
-    // Ignore storage errors.
-  }
-}
-
-export function clearWorkspaceLayoutStorage(
-  workspaceMode: PlaygroundWorkspaceMode
-): void {
-  try {
-    window.localStorage.removeItem(getWorkspaceStorageKey(workspaceMode));
-    window.localStorage.removeItem(getWorkspacePresetStorageKey(workspaceMode));
   } catch {
     // Ignore storage errors.
   }
