@@ -1,13 +1,18 @@
+import { startTransition } from "react";
 import { usePaginationFragment } from "react-relay";
 import { useNavigate } from "react-router";
 import { graphql } from "relay-runtime";
 
+import { Flex } from "@phoenix/components";
 import { ColumnSelector, orderColumns } from "@phoenix/components/table";
 import type { DatasetEvaluatorsTabTable_datasetEvaluators$key } from "@phoenix/pages/evaluators/dataset-evaluators/__generated__/DatasetEvaluatorsTabTable_datasetEvaluators.graphql";
 import { useDatasetEvaluatorsTabTableContext } from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTableContext";
+import { DatasetEvaluatorsFilterBar } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterBar";
+import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
 import {
   DATASET_EVALUATORS_COLUMNS,
   DatasetEvaluatorsTable,
+  getDatasetEvaluatorFilter,
 } from "@phoenix/pages/evaluators/DatasetEvaluatorsTable";
 
 const PAGE_SIZE = 100;
@@ -43,7 +48,8 @@ export function DatasetEvaluatorsTabColumnSelector() {
 }
 
 /**
- * Every dataset evaluator on the server, across datasets.
+ * Every dataset evaluator on the server, across datasets, under a search bar
+ * that filters them.
  */
 export function DatasetEvaluatorsTabTable({
   query,
@@ -54,6 +60,7 @@ export function DatasetEvaluatorsTabTable({
   const tablePreferences = useDatasetEvaluatorsTabTableContext(
     (state) => state
   );
+  const { sort } = useDatasetEvaluatorsFilterContext();
   const {
     data,
     hasNext,
@@ -100,17 +107,29 @@ export function DatasetEvaluatorsTabTable({
     _refetch(args, { fetchPolicy: "store-and-network" });
   };
   return (
-    <DatasetEvaluatorsTable
-      rowReferences={data.datasetEvaluators.edges.map((edge) => edge.node)}
-      isLoadingNext={isLoadingNext}
-      hasNext={hasNext}
-      loadNext={loadNext}
-      refetch={refetch}
-      updateConnectionIds={connectionIds}
-      tablePreferences={tablePreferences}
-      onRowClick={(row) => {
-        navigate(`/datasets/${row.dataset.id}/evaluators/${row.id}`);
-      }}
-    />
+    <Flex direction="column" height="100%">
+      <DatasetEvaluatorsFilterBar
+        padding="size-100"
+        placeholder="Search evaluators or datasets"
+        extraActions={<DatasetEvaluatorsTabColumnSelector />}
+        onFilterChange={(filter) => {
+          startTransition(() => {
+            refetch({ sort, filter: getDatasetEvaluatorFilter(filter) });
+          });
+        }}
+      />
+      <DatasetEvaluatorsTable
+        rowReferences={data.datasetEvaluators.edges.map((edge) => edge.node)}
+        isLoadingNext={isLoadingNext}
+        hasNext={hasNext}
+        loadNext={loadNext}
+        refetch={refetch}
+        updateConnectionIds={connectionIds}
+        tablePreferences={tablePreferences}
+        onRowClick={(row) => {
+          navigate(`/datasets/${row.dataset.id}/evaluators/${row.id}`);
+        }}
+      />
+    </Flex>
   );
 }

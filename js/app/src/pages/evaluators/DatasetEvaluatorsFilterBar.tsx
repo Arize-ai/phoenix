@@ -3,10 +3,15 @@ import { DebouncedSearch, Flex, View } from "@phoenix/components";
 import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
 
 export const DatasetEvaluatorsFilterBar = ({
+  onFilterChange,
   extraActions,
   padding = "size-200",
   placeholder = "Search evaluators by name",
 }: {
+  /**
+   * Called with the new search text, after it is stored, to refetch the rows.
+   */
+  onFilterChange: (filter: string) => void;
   extraActions?: React.ReactNode;
   padding?: ViewProps["padding"];
   placeholder?: string;
@@ -28,7 +33,10 @@ export const DatasetEvaluatorsFilterBar = ({
       >
         <DebouncedSearch
           aria-label={placeholder}
-          onChange={setFilter}
+          onChange={(nextFilter) => {
+            setFilter(nextFilter);
+            onFilterChange(nextFilter);
+          }}
           defaultValue={filter}
           placeholder={placeholder}
         />

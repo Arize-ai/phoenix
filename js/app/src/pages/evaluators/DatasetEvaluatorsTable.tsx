@@ -8,14 +8,7 @@ import type {
   Updater,
 } from "@tanstack/react-table";
 import { flexRender, useTable } from "@tanstack/react-table";
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { startTransition, useCallback, useMemo, useRef, useState } from "react";
 import { graphql, readInlineData } from "react-relay";
 
 import { Flex, Icon, Icons, Link, Text } from "@phoenix/components";
@@ -82,6 +75,14 @@ const EVALUATOR_SORT_COLUMNS: DatasetEvaluatorSort["col"][] = [
   "createdAt",
   "updatedAt",
 ];
+
+/**
+ * The `filter` argument of a dataset evaluators query for the search text.
+ */
+export const getDatasetEvaluatorFilter = (
+  filter: string
+): DatasetEvaluatorFilter | null =>
+  filter ? { col: "name", value: filter } : null;
 
 export const convertTanstackSortToEvaluatorSort = (
   sorting: SortingState
@@ -403,18 +404,21 @@ export const DatasetEvaluatorsTable = ({
     [sort]
   );
   const setSorting = useCallback(
-    (sorting: Updater<SortingState>) => {
-      if (typeof sorting === "function") {
-        setSort((prevSort) =>
-          convertTanstackSortToEvaluatorSort(
-            sorting(convertEvaluatorSortToTanstackSort(prevSort))
-          )
-        );
-      } else {
-        setSort(convertTanstackSortToEvaluatorSort(sorting));
-      }
+    (sortingUpdater: Updater<SortingState>) => {
+      const nextSorting =
+        typeof sortingUpdater === "function"
+          ? sortingUpdater(sorting)
+          : sortingUpdater;
+      const nextSort = convertTanstackSortToEvaluatorSort(nextSorting);
+      setSort(nextSort);
+      startTransition(() => {
+        refetch({
+          sort: nextSort,
+          filter: getDatasetEvaluatorFilter(filter),
+        });
+      });
     },
-    [setSort]
+    [sorting, setSort, refetch, filter]
   );
   const [localColumnSizing, setLocalColumnSizing] = useState<ColumnSizingState>(
     {}
@@ -665,25 +669,11 @@ export const DatasetEvaluatorsTable = ({
       ) {
         loadNext({
           sort: sort,
-          filter: filter ? { col: "name", value: filter } : null,
+          filter: getDatasetEvaluatorFilter(filter),
         });
       }
     }
   };
-  // Refetch the data when the filter or sort changes
-  useEffect(() => {
-    startTransition(() => {
-      refetch({
-        sort: sort,
-        filter: filter
-          ? {
-              col: "name",
-              value: filter,
-            }
-          : null,
-      });
-    });
-  }, [sort, filter, refetch]);
 
   const rows = table.getRowModel().rows;
   const isEmpty = rows.length === 0;
