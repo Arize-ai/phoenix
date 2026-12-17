@@ -16,9 +16,10 @@ from typing import Optional
 
 import anyio
 import sqlalchemy as sa
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
+from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
 from strawberry.relay import GlobalID
 
 from phoenix.config import get_env_phoenix_agents_assistant_project_name
@@ -121,7 +122,7 @@ class AutomationRunner(DaemonTask):
                 session.add(run)
                 await session.flush()
                 run_id = run.id
-        except IntegrityError as exc:
+        except (PostgreSQLIntegrityError, SQLiteIntegrityError) as exc:
             raise AutomationAlreadyRunningError from exc
         task = asyncio.create_task(self._execute_run(run_id))
         self._run_tasks[run_id] = task

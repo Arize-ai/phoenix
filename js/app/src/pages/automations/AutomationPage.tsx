@@ -49,7 +49,7 @@ const mainCSS = css`
     flex: 1 1 auto;
     min-height: 0;
     display: grid;
-    grid-template-columns: 340px 1fr;
+    grid-template-columns: 340px minmax(0, 1fr);
   }
   .automation-page__runs {
     display: flex;

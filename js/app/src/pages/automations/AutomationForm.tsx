@@ -1,5 +1,5 @@
 import { css } from "@emotion/react";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import {
@@ -161,6 +161,8 @@ export function AutomationForm({
     defaultValues,
     mode: "onBlur",
   });
+  const [selectedTemplateId, setSelectedTemplateId] =
+    useState(initialTemplateId);
   const schedule = useWatch({ control, name: "schedule" });
   const timeZone = useWatch({ control, name: "timeZone" });
   const isReadOnly = useWatch({ control, name: "isReadOnly" });
@@ -178,8 +180,9 @@ export function AutomationForm({
                 Start from a template
               </Heading>
               <AutomationTemplateCards
-                selectedTemplateId={initialTemplateId}
+                selectedTemplateId={selectedTemplateId}
                 onTemplateSelect={(template) => {
+                  setSelectedTemplateId(template.id);
                   setValue("name", template.name, { shouldDirty: true });
                   setValue("instructions", template.instructions, {
                     shouldDirty: true,
