@@ -44,7 +44,7 @@ jobs:
     name: ${{ matrix.os }}
     needs: sources
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ matrix.os == 'ubuntu-24.04-riscv' && 120 || 45 }}
     permissions:
       contents: read
     strategy:
