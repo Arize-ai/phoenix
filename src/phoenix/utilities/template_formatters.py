@@ -303,8 +303,8 @@ class _SafeFieldFormatter(Formatter):
     a template could walk from a variable to module globals and read process state
     such as environment variables. Not every path needs a ``_`` name: a generator's
     ``gi_frame.f_globals`` reaches the same place. So a field can't name anything
-    that starts with ``_``, and can't start from or land on code or interpreter
-    state. ``{user.name}`` and ``{items[0].value}`` still work.
+    that starts with ``_``, and an attribute or index lookup can't start from or land
+    on code or interpreter state. ``{user.name}`` and ``{items[0].value}`` still work.
     """
 
     def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
