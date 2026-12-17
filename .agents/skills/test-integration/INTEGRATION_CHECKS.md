@@ -94,7 +94,6 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Oh My Pi | `docs/phoenix/integrations/coding-agents/oh-my-pi.mdx` | Requires an interactive terminal session; no deterministic CI run. |
 | Always skip | OpenCode | `docs/phoenix/integrations/coding-agents/opencode.mdx` | Requires an interactive session; no deterministic CI run. |
 | Always skip | Dify | `docs/phoenix/integrations/platforms/dify/dify-tracing.mdx` | UI configuration; no self-contained runnable example. |
-| Always skip | Flowise | `docs/phoenix/integrations/platforms/flowise/flowise-tracing.mdx` | UI configuration; no self-contained runnable example. |
 | Always skip | Langflow | `docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx` | UI configuration; no self-contained runnable example. |
 | Always skip | Prompt Flow | `docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx` | Configuration guide; no self-contained runnable example. |
 | Always skip | NVIDIA NeMo Agent Toolkit | `docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx` | External workflow/configuration setup; no self-contained runnable example. |

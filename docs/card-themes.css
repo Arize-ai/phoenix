@@ -63,7 +63,6 @@ html:not(.dark) img[src*="/docs-cards/integrations/dspy.avif"] { content: url("h
 html:not(.dark) img[src*="/docs-cards/integrations/e2b.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/e2b.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/envoy.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/envoy.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/fireworks.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/fireworks.light.avif"); }
-html:not(.dark) img[src*="/docs-cards/integrations/flowise.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/flowise.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/gemini.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/gemini-evals.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini-evals.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/gemini-go.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini-go.light.avif"); }
