@@ -3426,6 +3426,14 @@ class TestApplyChatTemplate:
                 "Format spec ':d' is not supported for the value of template variable 'score'",
                 id="unsupported-format-spec",
             ),
+            pytest.param(
+                "Answer: {answer:>{width}}",
+                {"answer": "42", "width": 100_000_000},
+                None,
+                "Format spec ':>{width}' on template variable 'answer' sets a width or "
+                "precision above 1,000",
+                id="width-above-limit",
+            ),
         ],
     )
     async def test_apply_invalid_f_string_template_returns_client_error(
@@ -3462,6 +3470,57 @@ class TestApplyChatTemplate:
         response = await gql_client.execute(query=query, variables=variables)
         assert response.errors is not None
         assert [error.message for error in response.errors] == [expected_message]
+
+    @pytest.mark.parametrize(
+        "messages, template_variables",
+        [
+            pytest.param(
+                # Three nested passes over 300 items would render 27 million characters.
+                [
+                    {
+                        "role": "USER",
+                        "content": [{"text": {"text": "{{#items}}" * 3 + "x" + "{{/items}}" * 3}}],
+                    }
+                ],
+                {"items": list(range(300))},
+                id="nested-sections",
+            ),
+            pytest.param(
+                [
+                    {"role": "SYSTEM", "content": [{"text": {"text": "{{text}}" * 6}}]},
+                    {"role": "USER", "content": [{"text": {"text": "{{text}}" * 6}}]},
+                ],
+                {"text": "a" * 1_000_000},
+                id="limit-spans-every-message",
+            ),
+        ],
+    )
+    async def test_template_past_render_limit_returns_client_error(
+        self,
+        gql_client: AsyncGraphQLClient,
+        messages: list[dict[str, Any]],
+        template_variables: dict[str, Any],
+    ) -> None:
+        variables = {
+            "template": {"messages": messages},
+            "templateOptions": {"format": "MUSTACHE", "variables": template_variables},
+        }
+        response = await gql_client.execute(query=_APPLY_CHAT_TEMPLATE_QUERY, variables=variables)
+        assert response.errors is not None
+        assert [error.message for error in response.errors] == [
+            "Rendered template exceeds the maximum length of 10,000,000 characters"
+        ]
+
+
+_APPLY_CHAT_TEMPLATE_QUERY = """
+  query ($template: PromptChatTemplateInput!, $templateOptions: PromptTemplateOptions!) {
+    applyChatTemplate(template: $template, templateOptions: $templateOptions) {
+      messages {
+        role
+      }
+    }
+  }
+"""
 
 
 @pytest.fixture
