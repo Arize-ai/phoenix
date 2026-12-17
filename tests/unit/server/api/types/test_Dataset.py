@@ -2741,6 +2741,7 @@ async def test_versions_without_sort_break_created_at_ties_with_the_id(
         variables={"datasetId": str(GlobalID("Dataset", str(1)))},
     )
     assert not response.errors
+    assert response.data is not None
     assert [edge["version"]["id"] for edge in response.data["dataset"]["versions"]["edges"]] == [
         str(GlobalID("DatasetVersion", str(3))),
         str(GlobalID("DatasetVersion", str(2))),
