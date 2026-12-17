@@ -14,6 +14,7 @@ from strawberry.types import Info
 
 from phoenix.db import models
 from phoenix.server.api.context import Context
+from phoenix.server.api.dataloaders.evaluator_by_id import PolymorphicEvaluator
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.experiment_tags import BASELINE_EXPERIMENT_TAG_NAME
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
@@ -652,10 +653,10 @@ async def dataset_evaluator_connection(
     datasets the name filter also matches the dataset's name.
     """
     stmt = (
-        select(models.DatasetEvaluators.id)
+        select(models.DatasetEvaluators, PolymorphicEvaluator)
         .join(
-            models.Evaluator,
-            models.DatasetEvaluators.evaluator_id == models.Evaluator.id,
+            PolymorphicEvaluator,
+            models.DatasetEvaluators.evaluator_id == PolymorphicEvaluator.id,
         )
         .where(
             models.DatasetEvaluators.deleted_at.is_(None),
@@ -678,7 +679,7 @@ async def dataset_evaluator_connection(
         stmt = stmt.where(name_matches)
     if sort:
         if sort.col.value == "kind":
-            sort_col = models.Evaluator.kind
+            sort_col = PolymorphicEvaluator.kind
         else:
             sort_col = getattr(models.DatasetEvaluators, sort.col.value)
         stmt = stmt.order_by(sort_col.desc() if sort.dir is SortDir.desc else sort_col.asc())
@@ -688,6 +689,11 @@ async def dataset_evaluator_connection(
     stmt = stmt.order_by(models.DatasetEvaluators.id.asc())
 
     async with info.context.db.read() as session:
-        ids = await session.scalars(stmt)
-        data = [DatasetEvaluator(id=id_) for id_ in ids]
+        rows = (await session.execute(stmt)).tuples().all()
+    # Primed so row fields don't re-read an evaluator that a concurrent delete may remove.
+    evaluator_by_id = info.context.data_loaders.evaluator_by_id
+    data: list[DatasetEvaluator] = []
+    for dataset_evaluator, evaluator in rows:
+        evaluator_by_id.prime(evaluator.id, evaluator)
+        data.append(DatasetEvaluator(id=dataset_evaluator.id, db_record=dataset_evaluator))
     return connection_from_list(data=data, args=args)
