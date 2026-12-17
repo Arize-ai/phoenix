@@ -41,6 +41,8 @@
 
 - [Write and validate an LLM judge](https://arize.com/docs/phoenix/learn/llm-judge): Apply a budget rubric, compare judge decisions with independent reviews, and inspect disagreements in Phoenix experiments
 
+- [Score several criteria with one judge](https://arize.com/docs/phoenix/learn/multiple-criteria): Ask one Wonder Toys judge about budget compliance and tone at once, with shared context in the prompt and each question in a criterion
+
 - [Compare prompt changes in Playground](https://arize.com/docs/phoenix/learn/playground-evals): Replay a captured model step and test one prompt change.
 
 - [Run a Phoenix dataset experiment](https://arize.com/docs/phoenix/learn/run-experiment): Compare complete Wonder Toys runs on a fixed dataset version.
