@@ -76,7 +76,9 @@ class DbUser(V1RoutesBaseModel):
     updated_at: IsoDatetime
 
 
-class LocalUser(LocalUserData, DbUser):
+# Not built on LocalUserData, so that no response can carry a password.
+class LocalUser(UserData, DbUser):
+    auth_method: Literal["LOCAL"]
     password_needs_reset: bool
 
 
