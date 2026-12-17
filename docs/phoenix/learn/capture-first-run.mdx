@@ -149,7 +149,11 @@ UV_PYTHON=3.11 npm run dev
 
 This command runs the [startup script](https://github.com/Arize-ai/project-rosetta-stone/blob/main/no-observability/langchain-py/scripts/start.sh), which installs the Python dependencies and starts the app. On its first run, it also downloads the product-search model.
 
-If startup stops with a tokenizers error, run uv pip install 'tokenizers<1' in the repo's environment and start again.
+If startup stops with a `tokenizers` error, install an older `tokenizers` from `no-observability/langchain-py`, then run the start command again:
+
+```bash
+uv pip install 'tokenizers<1'
+```
 
 When the app is ready, you'll see its address next to **Local** in your terminal. Open that address in your browser and send this request:
 
