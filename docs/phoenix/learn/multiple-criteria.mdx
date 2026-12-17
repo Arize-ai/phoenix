@@ -130,6 +130,10 @@ tone {'friendly': 0.88, 'neutral': 0.10, 'unfriendly': 0.02}
 
 The chosen label is the one with the highest probability. A low top probability, or two labels close together, flags an answer worth reviewing by hand.
 
+<Note>
+  These probabilities, and the explanation in the language-model variant below, come from one run. Your own numbers and wording will differ.
+</Note>
+
 A `needs_review` label on `budget_compliance` would return with no numeric score (`score=None`), because it has no `score_map` entry. 
 
 If one criterion can't be scored — for example, the model returns a label outside its set — that criterion's result carries the failure reason while the others keep their scores.
