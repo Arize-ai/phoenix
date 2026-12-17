@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -385,6 +386,31 @@ No tools called.
         assert "items" in variables
         assert "simple" in variables
         assert "name" not in variables
+
+
+class TestMustachePartials:
+    @pytest.mark.parametrize(
+        "partial_reference",
+        (
+            pytest.param("{absolute_path}", id="absolute-path"),
+            pytest.param("partial", id="name-in-working-directory"),
+            pytest.param("../{directory_name}/partial", id="relative-path"),
+        ),
+    )
+    def test_partial_does_not_read_files_from_disk(
+        self,
+        partial_reference: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        file_contents = "contents of a file on the server"
+        (tmp_path / "partial.mustache").write_text(file_contents)
+        monkeypatch.chdir(tmp_path)
+        reference = partial_reference.format(
+            absolute_path=tmp_path / "partial", directory_name=tmp_path.name
+        )
+        template = "A{{> " + reference + "}}B"
+        assert MustacheTemplateFormatter().format(template) == "AB"
 
 
 class TestMustacheParseEdgeCases:
@@ -1221,3 +1247,88 @@ class TestFStringTemplateErrors:
             width=variables["width"],
         )
         assert FStringTemplateFormatter().format(template, **variables) == expected
+
+
+class TestRenderLimits:
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{text:>1001}", {"text": "a"}, id="width"),
+            pytest.param("{number:01001}", {"number": 1}, id="zero-padded-width"),
+            pytest.param("{number:.1001f}", {"number": 1.5}, id="precision"),
+            pytest.param(
+                "{text:>{width}}", {"text": "a", "width": 100_000_000}, id="width-from-variable"
+            ),
+            pytest.param(
+                "{text:{spec}}", {"text": "a", "spec": ">100000000"}, id="spec-from-variable"
+            ),
+            pytest.param("{text:>" + "9" * 5000 + "}", {"text": "a"}, id="width-past-int-limit"),
+            pytest.param("{text:>١٠٠٠٠}", {"text": "a"}, id="unicode-digits"),
+        ],
+    )
+    def test_f_string_rejects_width_or_precision_above_limit(
+        self, template: str, variables: dict[str, Any]
+    ) -> None:
+        with pytest.raises(TemplateFormatterError, match="width or precision above 1,000") as error:
+            FStringTemplateFormatter().format(template, **variables)
+        assert "100000000" not in str(error.value)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{text:>{limit}}", {"text": "a"}, id="width"),
+            pytest.param("{number:.{limit}f}", {"number": 1.5}, id="precision"),
+        ],
+    )
+    def test_f_string_limit_includes_1000(self, template: str, variables: dict[str, Any]) -> None:
+        formatter = FStringTemplateFormatter()
+        assert formatter.format(template, **variables, limit=1000) == template.format(
+            **variables, limit=1000
+        )
+        with pytest.raises(TemplateFormatterError, match="width or precision above 1,000"):
+            formatter.format(template, **variables, limit=1001)
+
+    @pytest.mark.parametrize(
+        "formatter_cls, template",
+        [
+            pytest.param(FStringTemplateFormatter, "{text}" * 11, id="f-string"),
+            pytest.param(MustacheTemplateFormatter, "{{text}}" * 11, id="mustache"),
+        ],
+    )
+    def test_output_above_limit_is_rejected(
+        self, formatter_cls: type[TemplateFormatter], template: str
+    ) -> None:
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            formatter_cls().format(template, text="a" * 1_000_000)
+
+    @pytest.mark.parametrize(
+        "formatter_cls, template",
+        [
+            pytest.param(FStringTemplateFormatter, "{text}" * 6, id="f-string"),
+            pytest.param(MustacheTemplateFormatter, "{{text}}" * 6, id="mustache"),
+        ],
+    )
+    def test_limit_spans_every_template_one_formatter_renders(
+        self, formatter_cls: type[TemplateFormatter], template: str
+    ) -> None:
+        formatter = formatter_cls()
+        formatter.format(template, text="a" * 1_000_000)
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            formatter.format(template, text="a" * 1_000_000)
+
+    def test_mustache_nested_sections_stop_at_limit(self) -> None:
+        # Three nested passes over 300 items would render 27 million characters.
+        template = "{{#items}}" * 3 + "x" + "{{/items}}" * 3
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, items=list(range(300)))
+
+    def test_mustache_nested_sections_stop_while_rendering(self) -> None:
+        # Four nested passes over 1,000 items render nothing, but take a trillion passes.
+        template = "{{#items}}" * 4 + "{{/items}}" * 4
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, items=list(range(1_000)))
+
+    def test_mustache_sections_nested_past_recursion_limit_are_rejected(self) -> None:
+        template = "{{#items}}" * 400 + "{{/items}}" * 400
+        with pytest.raises(TemplateFormatterError, match="nested too deeply"):
+            MustacheTemplateFormatter().format(template, items=[1])

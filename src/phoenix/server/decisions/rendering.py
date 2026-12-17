@@ -45,7 +45,14 @@ from phoenix.db.types.decisions import (
     TextState,
 )
 from phoenix.db.types.prompts import PromptTemplateFormat
-from phoenix.utilities.template_formatters import TemplateFormatterError, get_template_formatter
+from phoenix.utilities.template_formatters import (
+    MAX_FORMAT_SPEC_WIDTH_AND_PRECISION,
+    TemplateFormatterError,
+    TemplateRenderBudget,
+    format_spec_exceeds_limit,
+    get_template_formatter,
+    render_mustache,
+)
 
 RenderedState = Union[str, dict[str, Any], list[Any]]
 _Model = TypeVar("_Model", bound=BaseModel)
@@ -97,11 +104,14 @@ def render_decision(
     if missing := [name for name in names if name not in variables]:
         raise ValueError(f"Missing variables: {', '.join(missing)}")
     values = dict(variables)
+    # One budget for the whole decision, so splitting it into many fields can't
+    # multiply the limit.
+    budget = TemplateRenderBudget()
     rendered_state: Any
     if isinstance(state, TextState):
-        rendered_state = _render_text(template_format, state.template, values, "the state")
+        rendered_state = _render_text(template_format, state.template, values, "the state", budget)
     elif isinstance(state, JsonState):
-        rendered_state = _render_json(template_format, state.template, values)
+        rendered_state = _render_json(template_format, state.template, values, budget)
     else:
         assert_never(state)
     if not isinstance(rendered_state, (str, dict, list)):
@@ -110,7 +120,9 @@ def render_decision(
         raise ValueError("State cannot be empty")
     return RenderedDecision(
         state=rendered_state,
-        questions=[_render_question(template_format, question, values) for question in questions],
+        questions=[
+            _render_question(template_format, question, values, budget) for question in questions
+        ],
     )
 
 
@@ -198,25 +210,49 @@ def whole_tag_path(template_format: PromptTemplateFormat, text: str) -> Optional
     return match.group(1) if match else None
 
 
-def _render_json(template_format: PromptTemplateFormat, value: Any, values: dict[str, Any]) -> Any:
+def _render_json(
+    template_format: PromptTemplateFormat,
+    value: Any,
+    values: dict[str, Any],
+    budget: TemplateRenderBudget,
+) -> Any:
     if template_format is PromptTemplateFormat.NONE:
         return value
     if isinstance(value, dict):
-        return {key: _render_json(template_format, item, values) for key, item in value.items()}
+        return {
+            key: _render_json(template_format, item, values, budget) for key, item in value.items()
+        }
     if isinstance(value, list):
-        return [_render_json(template_format, item, values) for item in value]
+        return [_render_json(template_format, item, values, budget) for item in value]
     if isinstance(value, str):
         if (path := whole_tag_path(template_format, value)) is not None:
-            return _resolve(template_format, path, values)
-        return _render_text(template_format, value, values, "the state")
+            resolved_value = _resolve(template_format, path, values, budget)
+            # The state holds the value itself, but it is sent as JSON, so every place
+            # it fills counts toward the limit.
+            serialized_length = (
+                len(resolved_value)
+                if isinstance(resolved_value, str)
+                else len(json.dumps(resolved_value, ensure_ascii=False, default=str))
+            )
+            try:
+                budget.charge(serialized_length)
+            except TemplateFormatterError as error:
+                raise ValueError(f"Can't render the state: {error}") from error
+            return resolved_value
+        return _render_text(template_format, value, values, "the state", budget)
     return value
 
 
-def _resolve(template_format: PromptTemplateFormat, path: str, values: dict[str, Any]) -> Any:
+def _resolve(
+    template_format: PromptTemplateFormat,
+    path: str,
+    values: dict[str, Any],
+    budget: TemplateRenderBudget,
+) -> Any:
     """The value a whole-tag path names, as it is: object, list, string, number, bool, null."""
     if template_format is PromptTemplateFormat.F_STRING:
         try:
-            value, _ = _F_STRING_FORMATTER.get_field(path, (), values)
+            value, _ = _JSONFStringFormatter(budget=budget).get_field(path, (), values)
         except (AttributeError, KeyError, IndexError, TypeError) as error:
             raise ValueError(f"The state reads a missing field: {path}") from error
         return value
@@ -231,25 +267,44 @@ def _resolve(template_format: PromptTemplateFormat, path: str, values: dict[str,
 
 
 def _render_text(
-    template_format: PromptTemplateFormat, template: str, values: dict[str, Any], location: str
+    template_format: PromptTemplateFormat,
+    template: str,
+    values: dict[str, Any],
+    location: str,
+    budget: TemplateRenderBudget,
 ) -> str:
     if template_format is PromptTemplateFormat.NONE:
         return template
     try:
         # A null value renders as `null` under Mustache too: structured values are JSON.
         if template_format is PromptTemplateFormat.F_STRING:
-            return _F_STRING_FORMATTER.vformat(template, (), values)
-        return str(_MUSTACHE_RENDERER.render(template, values))
+            # Fields charge the budget as they render; the literal text between them
+            # renders once, so the template's length covers it.
+            budget.charge(len(template))
+            return _JSONFStringFormatter(budget=budget).vformat(template, (), values)
+        return render_mustache(
+            renderer=_MUSTACHE_RENDERER, template=template, variables=values, budget=budget
+        )
     except ParsingError as error:
         raise ValueError(f"Invalid template in {location}: {error}") from error
-    except (AttributeError, KeyError, IndexError, TypeError, ValueError) as error:
+    except (
+        AttributeError,
+        KeyError,
+        IndexError,
+        TypeError,
+        ValueError,
+        TemplateFormatterError,
+    ) as error:
         # F-string paths raise these from Formatter.vformat; Mustache renders a miss as empty.
         detail = error.args[0] if error.args else type(error).__name__
         raise ValueError(f"Can't render {location}: {detail}") from error
 
 
 def _render_question(
-    template_format: PromptTemplateFormat, question: DecisionQuestion, values: dict[str, Any]
+    template_format: PromptTemplateFormat,
+    question: DecisionQuestion,
+    values: dict[str, Any],
+    budget: TemplateRenderBudget,
 ) -> DecisionQuestion:
     def render(model: _Model, field: str, location: str) -> _Model:
         # Only fields with text are touched, so the copy dumps like the original.
@@ -257,7 +312,7 @@ def _render_question(
         if text is None:
             return model
         return model.model_copy(
-            update={field: _render_text(template_format, text, values, location)}
+            update={field: _render_text(template_format, text, values, location, budget)}
         )
 
     rendered = render(question, "instructions", f"the instructions of {question.name}")
@@ -290,14 +345,22 @@ _FIELD_PART_RE = re.compile(r"\.([^.\[\]]+)|\[([^\[\]]+)\]")
 
 class _JSONMustacheRenderer(pystache.Renderer):  # type: ignore[misc]
     def __init__(self) -> None:
-        super().__init__(escape=lambda x: x)
+        # Without a partials mapping, pystache loads `{{> name}}` from the filesystem.
+        super().__init__(escape=lambda x: x, partials={})
 
     def str_coerce(self, val: Any) -> str:
         return json.dumps(val, ensure_ascii=False)
 
 
 class _JSONFStringFormatter(Formatter):
-    """Traverse only JSON object fields and array items, rendering non-strings as JSON."""
+    """Traverse only JSON object fields and array items, rendering non-strings as JSON.
+
+    Each rendered field charges the budget, and a format spec can't set a width or
+    precision above the limit.
+    """
+
+    def __init__(self, *, budget: TemplateRenderBudget) -> None:
+        self._budget = budget
 
     def get_field(
         self, field_name: str, args: Sequence[Any], kwargs: Mapping[str, Any]
@@ -333,11 +396,19 @@ class _JSONFStringFormatter(Formatter):
         )
 
     def format_field(self, value: Any, format_spec: str) -> str:
+        # The message leaves out the spec, which a variable might have filled in.
+        if format_spec_exceeds_limit(format_spec):
+            raise ValueError(
+                "A format spec sets a width or precision above "
+                f"{MAX_FORMAT_SPEC_WIDTH_AND_PRECISION:,}"
+            )
         if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return format(value, format_spec)
-        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-        return format(text, format_spec)
+            formatted_value = format(value, format_spec)
+        else:
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            formatted_value = format(text, format_spec)
+        self._budget.charge(len(formatted_value))
+        return formatted_value
 
 
 _MUSTACHE_RENDERER = _JSONMustacheRenderer()
-_F_STRING_FORMATTER = _JSONFStringFormatter()

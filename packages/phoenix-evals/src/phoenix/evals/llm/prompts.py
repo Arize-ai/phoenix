@@ -306,7 +306,7 @@ class MustacheFormatter(TemplateFormatter):
 
     def __init__(self) -> None:
         # Renderer with HTML escaping disabled — matches the server-side formatter.
-        self._renderer = pystache.Renderer(escape=lambda x: x)
+        self._renderer = pystache.Renderer(escape=lambda x: x, partials={})
 
     def render(self, template: str, variables: Dict[str, Any]) -> str:
         """Render a mustache template with variables.
