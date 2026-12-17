@@ -91,21 +91,29 @@ def test_definitive_outcome_replaces_stale_label(
     gh, _, _, publish = issue_run(outcome=outcome, labels=("factory-repro", stale))
 
     gh.assert_called_with(
-        "issue", "edit", str(ISSUE_NUMBER), "--add-label", wanted, "--remove-label", stale
+        "issue",
+        "edit",
+        str(ISSUE_NUMBER),
+        "--remove-label",
+        "factory-repro",
+        "--add-label",
+        wanted,
+        "--remove-label",
+        stale,
     )
     assert REPORT.evidence in publish.call_args.kwargs["body"]
     assert SHA in publish.call_args.kwargs["body"]
 
 
 @pytest.mark.parametrize("outcome", [Outcome.NEEDS_INFORMATION, Outcome.INCONCLUSIVE])
-def test_uncertain_outcome_keeps_existing_labels(
+def test_uncertain_outcome_only_removes_the_repro_label(
     issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]], outcome: Outcome
 ) -> None:
     gh, _, run_agent, publish = issue_run(outcome=outcome)
 
     run_agent.assert_called_once()
     publish.assert_called_once()
-    assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
+    gh.assert_called_with("issue", "edit", str(ISSUE_NUMBER), "--remove-label", "factory-repro")
 
 
 def test_rejected_report_never_reaches_reproducer(
@@ -116,7 +124,7 @@ def test_rejected_report_never_reaches_reproducer(
     assert scan.call_args.kwargs["additional_policy"] == repro.ISSUE_ELIGIBILITY_POLICY
     assert not scan.call_args.kwargs["log_details"]
     run_agent.assert_not_called()
-    assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
+    gh.assert_called_with("issue", "edit", str(ISSUE_NUMBER), "--remove-label", "factory-repro")
     assert "needs maintainer review" in publish.call_args.kwargs["body"]
 
 
@@ -149,7 +157,7 @@ def test_edited_snapshot_does_not_receive_stale_results(
 
     run_agent.assert_called_once()
     publish.assert_not_called()
-    assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
+    gh.assert_called_with("issue", "edit", str(ISSUE_NUMBER), "--remove-label", "factory-repro")
 
 
 def test_report_parser_reads_the_final_line() -> None:
