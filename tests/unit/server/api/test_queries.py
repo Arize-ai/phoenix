@@ -1,15 +1,18 @@
+import asyncio
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from typing import Any, Optional
 
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import delete, insert
 from strawberry.relay import GlobalID
 
 from phoenix.config import PLAYGROUND_PROJECT_NAME
 from phoenix.db import models
-from phoenix.db.models import SandboxBackendType
+from phoenix.db.models import SandboxBackendType, UserRoleName
 from phoenix.db.types.annotation_configs import (
     CategoricalAnnotationValue,
     CategoricalOutputConfig,
@@ -35,6 +38,7 @@ from phoenix.server.api.dataloaders.evaluator_by_id import EvaluatorByIdDataLoad
 from phoenix.server.api.dataloaders.project_evaluator_by_id import (
     ProjectEvaluatorByIdDataLoader,
 )
+from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cleanup.lifecycle import (
     tombstone_dataset_evaluators,
     tombstone_project_evaluators,
@@ -43,7 +47,15 @@ from phoenix.server.encryption import EncryptionService
 from phoenix.server.online_eval import current_queue
 from phoenix.server.redaction import Redactor
 from phoenix.server.sandbox import SANDBOX_ADAPTER_METADATA
-from phoenix.server.types import DbSessionFactory
+from phoenix.server.types import (
+    AccessTokenAttributes,
+    AccessTokenClaims,
+    AccessTokenId,
+    DbSessionFactory,
+    RefreshTokenId,
+    UserId,
+)
+from phoenix.utilities.template_formatters import TemplateFormatter
 from tests.unit._helpers import _add_project, _add_project_session, _add_span, _add_trace
 from tests.unit.graphql import AsyncGraphQLClient
 from tests.unit.server.online_eval.test_span_producer import _seed_criteria
@@ -3511,6 +3523,66 @@ class TestApplyChatTemplate:
             "Rendered template exceeds the maximum length of 10,000,000 characters"
         ]
 
+    async def test_templates_render_off_the_event_loop(
+        self,
+        gql_client: AsyncGraphQLClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        threads_with_running_loop: list[bool] = []
+        original_format = TemplateFormatter.format
+
+        def recording_format(self: TemplateFormatter, template: str, **variables: Any) -> str:
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                threads_with_running_loop.append(False)
+            else:
+                threads_with_running_loop.append(True)
+            return original_format(self, template, **variables)
+
+        monkeypatch.setattr(TemplateFormatter, "format", recording_format)
+        variables = {
+            "template": {
+                "messages": [{"role": "USER", "content": [{"text": {"text": "Hi {{name}}"}}]}]
+            },
+            "templateOptions": {"format": "MUSTACHE", "variables": {"name": "Ada"}},
+        }
+        response = await gql_client.execute(query=_APPLY_CHAT_TEMPLATE_QUERY, variables=variables)
+        assert not response.errors
+        assert response.data == {"applyChatTemplate": {"messages": [{"role": "USER"}]}}
+        assert threads_with_running_loop == [False]
+
+    @pytest.mark.parametrize(
+        "auth_enabled, role, expected_errors",
+        [
+            pytest.param(True, "VIEWER", ["Viewers cannot perform this action"], id="viewer"),
+            pytest.param(True, "MEMBER", [], id="member"),
+            pytest.param(True, "ADMIN", [], id="admin"),
+            pytest.param(False, None, [], id="authentication-disabled"),
+        ],
+    )
+    async def test_viewers_cannot_render_templates(
+        self,
+        app: FastAPI,
+        auth_enabled: bool,
+        role: Optional[UserRoleName],
+        expected_errors: list[str],
+    ) -> None:
+        user = _phoenix_user(role) if role is not None else None
+        result = await app.state.graphql_schema.execute(
+            _APPLY_CHAT_TEMPLATE_QUERY,
+            variable_values={
+                "template": {
+                    "messages": [{"role": "USER", "content": [{"text": {"text": "Hi {{name}}"}}]}]
+                },
+                "templateOptions": {"format": "MUSTACHE", "variables": {"name": "Ada"}},
+            },
+            context_value=SimpleNamespace(auth_enabled=auth_enabled, user=user),
+        )
+        assert [error.message for error in result.errors or []] == expected_errors
+        if not expected_errors:
+            assert result.data == {"applyChatTemplate": {"messages": [{"role": "USER"}]}}
+
 
 _APPLY_CHAT_TEMPLATE_QUERY = """
   query ($template: PromptChatTemplateInput!, $templateOptions: PromptTemplateOptions!) {
@@ -3521,6 +3593,18 @@ _APPLY_CHAT_TEMPLATE_QUERY = """
     }
   }
 """
+
+
+def _phoenix_user(role: UserRoleName) -> PhoenixUser:
+    user_id = UserId(1)
+    return PhoenixUser(
+        user_id,
+        AccessTokenClaims(
+            subject=user_id,
+            token_id=AccessTokenId(1),
+            attributes=AccessTokenAttributes(user_role=role, refresh_token_id=RefreshTokenId(1)),
+        ),
+    )
 
 
 @pytest.fixture
