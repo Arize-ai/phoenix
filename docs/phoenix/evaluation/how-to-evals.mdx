@@ -23,9 +23,12 @@ Every evaluator exposes `evaluate` and `async_evaluate` methods for running on a
 
 ## Evaluator Types
 
-**LLM-based evaluators** use a judge model to assess qualitative criteria — things like faithfulness, toxicity, or relevance — where "correct" is subjective. The judge reads a prompt template and produces a labeled score. The judge can be a language model (`LLM`), which also returns an explanation, or a decision model (`DecisionModel`), which returns per-label probabilities instead. See [Custom LLM Evaluators](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) and [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
+**Code evaluators** use deterministic logic or heuristics — exact match, regex, Levenshtein distance — where "correct" is objective. They run without any model call and are fast and cheap. See [Code Evaluators](/docs/phoenix/evaluation/how-to-evals/code-evaluators).
 
-**Code evaluators** use deterministic logic or heuristics — exact match, regex, Levenshtein distance — where "correct" is objective. They run without any LLM call and are fast and cheap. See [Code Evaluators](/docs/phoenix/evaluation/how-to-evals/code-evaluators).
+**Model-based evaluators** use a model to assess qualitative criteria. Things like faithfulness, toxicity, or relevance. The model reads a prompt template and produces a labeled score. Two kinds of model can do this:
+
+- A **language model** (`LLM`) generates text, so it returns an explanation alongside the label. See [Custom LLM Evaluators](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) and [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
+- A **decision model** (`DecisionModel`) answers the typed choice directly and returns per-label probabilities. It does not generate text, so it returns no explanation, but it is cheaper and faster. See [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
 
 ## Input Mapping
 
