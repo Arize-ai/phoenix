@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pytest
@@ -227,6 +228,20 @@ class TestFormatters:
         template = "Hello {{user.name}} from {{user.company}}"
         extracted_vars = formatter.extract_variables(template)
         assert set(extracted_vars) == {"user"}
+
+    @pytest.mark.parametrize("partial_location", ["relative", "parent-relative", "absolute"])
+    def test_mustache_partials_do_not_load_files(
+        self, partial_location: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "included.mustache").write_text("PARTIAL-FILE-CONTENTS")
+        monkeypatch.chdir(tmp_path)
+        partial_names = {
+            "relative": "included",
+            "parent-relative": f"../{tmp_path.name}/included",
+            "absolute": str(tmp_path / "included"),
+        }
+        template = "A{{> " + partial_names[partial_location] + "}}B"
+        assert MustacheFormatter().render(template, {}) == "AB"
 
 
 class TestFormatterFactory:

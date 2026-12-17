@@ -290,7 +290,8 @@ _FIELD_PART_RE = re.compile(r"\.([^.\[\]]+)|\[([^\[\]]+)\]")
 
 class _JSONMustacheRenderer(pystache.Renderer):  # type: ignore[misc]
     def __init__(self) -> None:
-        super().__init__(escape=lambda x: x)
+        # Without a partials mapping, pystache loads `{{> name}}` from the filesystem.
+        super().__init__(escape=lambda x: x, partials={})
 
     def str_coerce(self, val: Any) -> str:
         return json.dumps(val, ensure_ascii=False)
