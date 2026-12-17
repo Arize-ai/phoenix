@@ -173,7 +173,11 @@ class Dataset(Node):
                 else:
                     stmt = stmt.order_by(sort_col.asc(), models.DatasetVersion.id.asc())
             else:
-                stmt = stmt.order_by(models.DatasetVersion.created_at.desc())
+                # created_at has second precision on SQLite, so versions written in the same second
+                # tie; the id breaks the tie in insertion order, like the sorted branch above.
+                stmt = stmt.order_by(
+                    models.DatasetVersion.created_at.desc(), models.DatasetVersion.id.desc()
+                )
             versions = await session.scalars(stmt)
         data = [DatasetVersion(id=version.id, db_record=version) for version in versions]
         return connection_from_list(data=data, args=args)
