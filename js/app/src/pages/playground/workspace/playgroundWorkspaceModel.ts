@@ -77,7 +77,7 @@ export const PLAYGROUND_WORKSPACE_PRESETS: readonly PlaygroundWorkspacePresetDef
   ];
 
 export const TASK_TABSET_MIN_WIDTH = "280px";
-export const TASK_TABSET_MIN_HEIGHT = "180px";
+export const TASK_TABSET_MIN_HEIGHT = "120px";
 export const TOOL_TABSET_MIN_WIDTH = "260px";
 export const TOOL_TABSET_MIN_HEIGHT = "120px";
 
@@ -127,21 +127,18 @@ export function makeToolTab(
         id: "inputs",
         title: "Inputs",
         data: { kind: "inputs" },
-        disableClose: true,
       };
     case "output":
       return {
         id: "output",
         title: "Output",
         data: { kind: "output" },
-        disableClose: true,
       };
     case "experiment":
       return {
         id: "experiment",
         title: "Experiment",
         data: { kind: "experiment" },
-        disableClose: true,
       };
     default:
       return assertUnreachable(kind);
@@ -196,6 +193,7 @@ export function buildPresetWorkspaceModel({
     id: "editors",
     minWidth: TASK_TABSET_MIN_WIDTH,
     minHeight: TASK_TABSET_MIN_HEIGHT,
+    collapsible: true,
     keepWhenEmpty: true,
     data: { role: "editors" },
     selectedId: taskTabs[0]?.id,
@@ -218,6 +216,7 @@ export function buildPresetWorkspaceModel({
               id: index === 0 ? "editors" : `editors-${index}`,
               minWidth: TASK_TABSET_MIN_WIDTH,
               minHeight: TASK_TABSET_MIN_HEIGHT,
+              collapsible: true,
               keepWhenEmpty: index === 0 ? true : undefined,
               data: { role: "editors" },
               selectedId: tab.id,
@@ -231,6 +230,7 @@ export function buildPresetWorkspaceModel({
               size: 50,
               minWidth: TASK_TABSET_MIN_WIDTH,
               minHeight: TASK_TABSET_MIN_HEIGHT,
+              collapsible: true,
               keepWhenEmpty: true,
               data: { role: "editors" },
               selectedId: taskTabs[0]?.id,
@@ -244,6 +244,7 @@ export function buildPresetWorkspaceModel({
                 size: 50,
                 minWidth: TASK_TABSET_MIN_WIDTH,
                 minHeight: TASK_TABSET_MIN_HEIGHT,
+                collapsible: true,
                 data: { role: "editors" as const },
                 selectedId: launcher.id,
                 tabs: [launcher],
@@ -802,6 +803,7 @@ function sanitizeRestoredTabsets(
     dockedTabsets.find((tabset) => tabset.id === "editors") ??
     dockedTabsets.find((tabset) => tabset.data?.role === "editors");
   for (const tabset of dockedTabsets) {
+    tabset.collapsible = true;
     if (tabset === primaryDockedEditor) {
       tabset.keepWhenEmpty = true;
     } else {
@@ -819,17 +821,20 @@ function sanitizeRestoredTabsets(
   return dockedTabsets;
 }
 
-function hasAllRequiredToolTabs({
+export function getHiddenToolTabKinds({
   model,
-  requiredTools,
+  workspaceMode,
+  showInputs,
 }: {
   model: WorkspaceModel<
     PlaygroundWorkspaceTabData,
     PlaygroundWorkspaceTabsetData
   >;
-  requiredTools: Set<"inputs" | "output" | "experiment">;
-}): boolean {
-  const presentToolKinds = new Set<string>();
+  workspaceMode: PlaygroundWorkspaceMode;
+  showInputs: boolean;
+}): Array<"inputs" | "output" | "experiment"> {
+  const expected = getRequiredToolTabKinds({ workspaceMode, showInputs });
+  const present = new Set<string>();
   for (const tabset of listWorkspaceTabsets(model)) {
     for (const tab of tabset.tabs) {
       if (
@@ -837,22 +842,18 @@ function hasAllRequiredToolTabs({
         tab.data.kind === "output" ||
         tab.data.kind === "experiment"
       ) {
-        presentToolKinds.add(tab.data.kind);
+        present.add(tab.data.kind);
       }
     }
   }
-  for (const required of requiredTools) {
-    if (!presentToolKinds.has(required)) {
-      return false;
-    }
-  }
-  return true;
+  return expected.filter((kind) => !present.has(kind));
 }
 
 /**
  * Restores a saved workspace layout against the current live instances and
  * mode. Falls back to the preset model when storage is missing, malformed, or
- * incompatible with the required tool tabs.
+ * contains tool tabs from a different workspace mode. Intentionally closed tool
+ * tabs are preserved across reloads.
  */
 export function resolveSavedPlaygroundWorkspaceModel({
   saved,
@@ -887,10 +888,11 @@ export function resolveSavedPlaygroundWorkspaceModel({
   try {
     const parsed: unknown = JSON.parse(saved);
     const savedSelections = collectRawTabsetSelections(parsed);
-    const requiredTools = new Set(
+    const allowedTools = new Set(
       getRequiredToolTabKinds({ workspaceMode, showInputs })
     );
     const mappedInstanceIds = new Set<number>();
+    let hasIncompatibleToolTab = false;
 
     const normalized = normalizeWorkspaceModel<
       PlaygroundWorkspaceTabData,
@@ -912,14 +914,21 @@ export function resolveSavedPlaygroundWorkspaceModel({
             title: titleForInstance({ instanceId, index: data.slotIndex }),
           });
         }
-        if (!requiredTools.has(data.kind)) {
+        if (
+          (workspaceMode === "dataset" && data.kind !== "experiment") ||
+          (workspaceMode === "manual" && data.kind === "experiment")
+        ) {
+          hasIncompatibleToolTab = true;
+          return null;
+        }
+        if (!allowedTools.has(data.kind)) {
           return null;
         }
         return makeToolTab(data.kind);
       },
     });
 
-    if (normalized == null) {
+    if (normalized == null || hasIncompatibleToolTab) {
       return fallback();
     }
 
@@ -937,10 +946,6 @@ export function resolveSavedPlaygroundWorkspaceModel({
         return tabId;
       },
     });
-
-    if (!hasAllRequiredToolTabs({ model: normalized, requiredTools })) {
-      return fallback();
-    }
 
     const primaryEditorId = findPrimaryEditorTabsetId(normalized);
     const primaryEditor =

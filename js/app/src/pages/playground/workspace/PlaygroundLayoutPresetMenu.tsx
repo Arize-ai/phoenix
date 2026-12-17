@@ -23,6 +23,7 @@ type PlaygroundLayoutPresetMenuProps = {
   activePreset: PlaygroundWorkspacePresetId | "custom";
   workspaceMode: PlaygroundWorkspaceMode;
   showInputs: boolean;
+  hiddenToolKinds?: readonly ("inputs" | "output" | "experiment")[];
   onSelectPreset: (presetId: PlaygroundWorkspacePresetId) => void;
   onResetLayout: () => void;
   onRevealToolTab: (kind: "inputs" | "output" | "experiment") => void;
@@ -38,6 +39,7 @@ export function PlaygroundLayoutPresetMenu({
   activePreset,
   workspaceMode,
   showInputs,
+  hiddenToolKinds = [],
   onSelectPreset,
   onResetLayout,
   onRevealToolTab,
@@ -66,125 +68,151 @@ export function PlaygroundLayoutPresetMenu({
           ]
         : [{ kind: "output", label: "Output" }];
 
+  const hiddenToolSet = new Set(hiddenToolKinds);
+  const hiddenToolButtons = toolButtons.filter((tool) =>
+    hiddenToolSet.has(tool.kind)
+  );
+
   return (
-    <DialogTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
-      <Button
-        size="S"
-        aria-label="Workspace layout presets"
-        leadingVisual={
-          <PresetMiniIcon
-            presetId={activePreset === "custom" ? "side-by-side" : activePreset}
-            workspaceMode={workspaceMode}
-            size="sm"
-          />
-        }
-        trailingVisual={<Icon svg={<Icons.ChevronDown />} />}
-      >
-        {activeLabel}
-      </Button>
-      <Popover placement="bottom end">
-        <PopoverArrow />
-        <Dialog aria-label="Workspace layout presets">
-          <div css={popoverContentCSS}>
-            <Flex
-              direction="row"
-              justifyContent="space-between"
-              alignItems="center"
-              gap="size-100"
-            >
-              <Text weight="heavy" size="S">
-                Workspace layout
-              </Text>
-              <Button
-                size="S"
-                variant="quiet"
-                leadingVisual={<Icon svg={<Icons.Refresh />} />}
-                onPress={() => {
-                  onResetLayout();
-                  setIsOpen(false);
-                }}
+    <Flex direction="row" gap="size-75" alignItems="center">
+      {hiddenToolButtons.map((tool) => (
+        <Button
+          key={tool.kind}
+          size="S"
+          variant="quiet"
+          leadingVisual={<Icon svg={<Icons.Plus />} />}
+          onPress={() => onRevealToolTab(tool.kind)}
+        >
+          {tool.label}
+        </Button>
+      ))}
+      <DialogTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
+        <Button
+          size="S"
+          aria-label="Workspace layout presets"
+          leadingVisual={
+            <PresetMiniIcon
+              presetId={
+                activePreset === "custom" ? "side-by-side" : activePreset
+              }
+              workspaceMode={workspaceMode}
+              size="sm"
+            />
+          }
+          trailingVisual={<Icon svg={<Icons.ChevronDown />} />}
+        >
+          {activeLabel}
+        </Button>
+        <Popover placement="bottom end">
+          <PopoverArrow />
+          <Dialog aria-label="Workspace layout presets">
+            <div css={popoverContentCSS}>
+              <Flex
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                gap="size-100"
               >
-                Reset
-              </Button>
-            </Flex>
-
-            <div
-              css={presetGridCSS}
-              role="radiogroup"
-              aria-label="Workspace layout presets"
-            >
-              {PLAYGROUND_WORKSPACE_PRESETS.map((preset) => {
-                const isSelected = activePreset === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    css={presetCardCSS}
-                    data-selected={isSelected || undefined}
-                    onClick={() => {
-                      onSelectPreset(preset.id);
-                      setIsOpen(false);
-                    }}
-                  >
-                    <PresetMiniIcon
-                      presetId={preset.id}
-                      workspaceMode={workspaceMode}
-                      size="lg"
-                    />
-                    <span css={presetCardTitleCSS}>{preset.label}</span>
-                    <span css={presetCardDescriptionCSS}>
-                      {preset.description}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div css={panelsBarCSS}>
-              <Text size="XS" color="text-700" weight="heavy">
-                Jump to panel
-              </Text>
-              <Flex direction="row" gap="size-75" wrap="wrap">
-                {toolButtons.map((tool) => (
-                  <Button
-                    key={tool.kind}
-                    size="S"
-                    variant="quiet"
-                    onPress={() => {
-                      onRevealToolTab(tool.kind);
-                      setIsOpen(false);
-                    }}
-                  >
-                    {tool.label}
-                  </Button>
-                ))}
-                {canAddTask ? (
-                  <Button
-                    size="S"
-                    variant="quiet"
-                    leadingVisual={<Icon svg={<Icons.Plus />} />}
-                    onPress={() => {
-                      onOpenNewLauncher();
-                      setIsOpen(false);
-                    }}
-                  >
-                    New pane
-                  </Button>
-                ) : null}
+                <Text weight="heavy" size="S">
+                  Workspace layout
+                </Text>
+                <Button
+                  size="S"
+                  variant="quiet"
+                  leadingVisual={<Icon svg={<Icons.Refresh />} />}
+                  onPress={() => {
+                    onResetLayout();
+                    setIsOpen(false);
+                  }}
+                >
+                  Reset
+                </Button>
               </Flex>
-            </div>
 
-            <Text size="XS" color="text-500">
-              Drag tabs to split or dock · Hold {getDuplicateDragModifierKey()}{" "}
-              while dragging a task to duplicate · Press Ctrl+M on a tab to move
-              with keyboard
-            </Text>
-          </div>
-        </Dialog>
-      </Popover>
-    </DialogTrigger>
+              <div
+                css={presetGridCSS}
+                role="radiogroup"
+                aria-label="Workspace layout presets"
+              >
+                {PLAYGROUND_WORKSPACE_PRESETS.map((preset) => {
+                  const isSelected = activePreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      css={presetCardCSS}
+                      data-selected={isSelected || undefined}
+                      onClick={() => {
+                        onSelectPreset(preset.id);
+                        setIsOpen(false);
+                      }}
+                    >
+                      <PresetMiniIcon
+                        presetId={preset.id}
+                        workspaceMode={workspaceMode}
+                        size="lg"
+                      />
+                      <span css={presetCardTitleCSS}>{preset.label}</span>
+                      <span css={presetCardDescriptionCSS}>
+                        {preset.description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div css={panelsBarCSS}>
+                <Text size="XS" color="text-700" weight="heavy">
+                  Jump to panel
+                </Text>
+                <Flex direction="row" gap="size-75" wrap="wrap">
+                  {toolButtons.map((tool) => {
+                    const isHidden = hiddenToolSet.has(tool.kind);
+                    return (
+                      <Button
+                        key={tool.kind}
+                        size="S"
+                        variant={isHidden ? "default" : "quiet"}
+                        leadingVisual={
+                          isHidden ? <Icon svg={<Icons.Plus />} /> : undefined
+                        }
+                        onPress={() => {
+                          onRevealToolTab(tool.kind);
+                          setIsOpen(false);
+                        }}
+                      >
+                        {isHidden ? `Show ${tool.label}` : tool.label}
+                      </Button>
+                    );
+                  })}
+                  {canAddTask ? (
+                    <Button
+                      size="S"
+                      variant="quiet"
+                      leadingVisual={<Icon svg={<Icons.Plus />} />}
+                      onPress={() => {
+                        onOpenNewLauncher();
+                        setIsOpen(false);
+                      }}
+                    >
+                      New pane
+                    </Button>
+                  ) : null}
+                </Flex>
+              </div>
+
+              <Text size="XS" color="text-500">
+                Drag tabs to split or dock · Hold{" "}
+                {getDuplicateDragModifierKey()} while dragging a task to
+                duplicate · Press Ctrl+M on a tab to move with keyboard
+              </Text>
+            </div>
+          </Dialog>
+        </Popover>
+      </DialogTrigger>
+    </Flex>
   );
 }
 

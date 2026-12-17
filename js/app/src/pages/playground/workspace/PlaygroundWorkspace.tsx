@@ -168,6 +168,7 @@ export function PlaygroundWorkspace({
     initialModel,
     activePreset,
     activeTaskInstanceId,
+    hiddenToolKinds,
     pendingCloseTabs,
     applyPreset,
     handleResetLayout,
@@ -299,6 +300,7 @@ export function PlaygroundWorkspace({
       activePreset={activePreset}
       workspaceMode={workspaceMode}
       showInputs={showInputs}
+      hiddenToolKinds={hiddenToolKinds}
       onSelectPreset={applyPreset}
       onResetLayout={handleResetLayout}
       onRevealToolTab={handleRevealToolTab}
@@ -643,6 +645,11 @@ function InputsWorkspaceTab({ props }: { props: TabRenderProps }) {
       {variableKeys.length > 0 ? (
         <Counter variant="quiet" count={variableKeys.length} />
       ) : null}
+      <TabCloseButton
+        className="playground-workspace__tab-close"
+        title="Close Inputs"
+        aria-label="Close Inputs"
+      />
     </div>
   );
 }
@@ -658,6 +665,11 @@ function OutputWorkspaceTab({ props }: { props: TabRenderProps }) {
       {isRunning ? (
         <ProgressCircle isIndeterminate size="S" aria-label="Running" />
       ) : null}
+      <TabCloseButton
+        className="playground-workspace__tab-close"
+        title="Close Output"
+        aria-label="Close Output"
+      />
     </div>
   );
 }
@@ -673,6 +685,11 @@ function ExperimentWorkspaceTab({ props }: { props: TabRenderProps }) {
       {isRunning ? (
         <ProgressCircle isIndeterminate size="S" aria-label="Running" />
       ) : null}
+      <TabCloseButton
+        className="playground-workspace__tab-close"
+        title="Close Experiment"
+        aria-label="Close Experiment"
+      />
     </div>
   );
 }
@@ -705,11 +722,13 @@ function PlaygroundDragPreview({
 function ToolbarIconButton({
   tooltip,
   icon,
+  className,
   isDisabled,
   onPress,
 }: {
   tooltip: string;
   icon: ReactNode;
+  className?: string;
   isDisabled?: boolean;
   onPress: () => void;
 }) {
@@ -717,6 +736,7 @@ function ToolbarIconButton({
     <TooltipTrigger delay={350}>
       <IconButton
         size="S"
+        className={className}
         aria-label={tooltip}
         isDisabled={isDisabled}
         onPress={onPress}
@@ -799,9 +819,13 @@ function TabsetWindowControls({
     return null;
   }
 
-  const canPopOut = !state.isFloating && !state.isRoot && !state.isMaximized;
+  const canPopOut =
+    !state.isFloating &&
+    !state.isRoot &&
+    !state.isMaximized &&
+    !state.isCollapsed;
   const canCollapse = state.isCollapsible && !state.isMaximized;
-  const canMaximize = !state.isFloating && !state.isRoot;
+  const canMaximize = !state.isFloating && !state.isRoot && !state.isCollapsed;
 
   return (
     <>
@@ -816,11 +840,12 @@ function TabsetWindowControls({
         <ToolbarIconButton
           tooltip="Pop out into floating window"
           icon={<Icons.ExternalLink />}
-          onPress={() => parent?.float({ width: 560, height: 460 })}
+          onPress={() => parent?.float({ width: 680, height: 540 })}
         />
       ) : null}
       {canCollapse ? (
         <ToolbarIconButton
+          className="playground-workspace__collapse-btn"
           tooltip={state.isCollapsed ? "Expand panel" : "Collapse panel"}
           icon={state.isCollapsed ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
           isDisabled={state.isCollapsedToFit}
@@ -1100,6 +1125,13 @@ const workspaceCSS = css`
     border-radius: var(--global-rounding-medium);
     overflow: hidden;
     box-shadow: 0px 10px 24px var(--global-overlay-shadow-color);
+
+    [data-tabset-header] {
+      cursor: grab;
+      &:active {
+        cursor: grabbing;
+      }
+    }
   }
 
   [data-tabset-header] {
@@ -1121,12 +1153,15 @@ const workspaceCSS = css`
   [data-tabset-collapsed][data-tab-placement="left"] [data-tabset-header],
   [data-tabset-collapsed][data-tab-placement="right"] [data-tabset-header] {
     flex-direction: column;
+    align-items: center;
     min-height: 0;
+    height: 100%;
     width: var(--global-table-header-height);
   }
   [data-tabset-collapsed][data-tab-placement="left"] [data-tab-list],
   [data-tabset-collapsed][data-tab-placement="right"] [data-tab-list] {
     flex-direction: column;
+    align-items: center;
     overflow-x: hidden;
     overflow-y: auto;
   }
@@ -1134,6 +1169,32 @@ const workspaceCSS = css`
   [data-tabset-collapsed][data-tab-placement="right"] [data-tab] {
     writing-mode: vertical-rl;
     padding: var(--global-dimension-size-150) var(--global-dimension-size-75);
+    cursor: pointer;
+
+    .playground-workspace__tab-close {
+      display: none;
+    }
+  }
+  [data-tabset-collapsed][data-tab-placement="left"] [data-tabset-toolbar],
+  [data-tabset-collapsed][data-tab-placement="right"] [data-tabset-toolbar] {
+    flex-direction: column;
+    padding: var(--global-dimension-size-50) 0;
+  }
+  [data-tabset-collapsed][data-tab-placement="left"]
+    .playground-workspace__toolbar,
+  [data-tabset-collapsed][data-tab-placement="right"]
+    .playground-workspace__toolbar {
+    flex-direction: column;
+  }
+  [data-tabset-collapsed][data-tab-placement="left"]
+    .playground-workspace__collapse-btn
+    .icon-wrap {
+    transform: rotate(90deg);
+  }
+  [data-tabset-collapsed][data-tab-placement="right"]
+    .playground-workspace__collapse-btn
+    .icon-wrap {
+    transform: rotate(-90deg);
   }
 
   [data-tab-list] {
@@ -1160,10 +1221,14 @@ const workspaceCSS = css`
     font-weight: 400;
     color: var(--global-text-color-700);
     white-space: nowrap;
-    cursor: default;
+    cursor: grab;
     outline: none;
     transition: color 150ms ease-out;
     -webkit-tap-highlight-color: transparent;
+
+    &:active {
+      cursor: grabbing;
+    }
 
     &::before {
       content: "";
@@ -1219,6 +1284,7 @@ const workspaceCSS = css`
 
   [data-tab][data-tab-dragging] {
     opacity: var(--global-opacity-disabled);
+    cursor: grabbing;
   }
 
   .playground-workspace__tab-close {

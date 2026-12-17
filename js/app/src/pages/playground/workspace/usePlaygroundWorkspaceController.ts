@@ -28,6 +28,7 @@ import {
   findPrimaryEditorTabsetId,
   findTabLocation,
   getDefaultPresetForMode,
+  getHiddenToolTabKinds,
   getTaskTabId,
   listWorkspaceTabsets,
   makeLauncherTab,
@@ -253,6 +254,16 @@ export function usePlaygroundWorkspaceController({
   >(initialBoot.initialPresets);
   const activePreset = presetByMode[workspaceMode];
 
+  const [hiddenToolKinds, setHiddenToolKinds] = useState<
+    Array<"inputs" | "output" | "experiment">
+  >(() =>
+    getHiddenToolTabKinds({
+      model: initialBoot.model as WorkspaceModel<TabData, TabsetData>,
+      workspaceMode,
+      showInputs,
+    })
+  );
+
   const updateActivePreset = useCallback(
     ({
       targetMode,
@@ -454,6 +465,9 @@ export function usePlaygroundWorkspaceController({
       if (currentInstanceIds.length > 0) {
         setSelectedTaskInstanceId(currentInstanceIds[0]);
       }
+      setHiddenToolKinds(
+        getHiddenToolTabKinds({ model, workspaceMode, showInputs })
+      );
       updateActivePreset({ targetMode: workspaceMode, presetId });
       persistWorkspaceModel({
         workspaceMode,
@@ -489,6 +503,23 @@ export function usePlaygroundWorkspaceController({
           size: "40%",
           select: true,
         });
+        const updatedModel = workspace.getModel();
+        const addedLocation = findTabLocation({
+          model: updatedModel,
+          tabId: kind,
+        });
+        if (addedLocation) {
+          workspace.updateTabset(addedLocation.tabset.id, {
+            collapsible: true,
+          });
+        }
+        setHiddenToolKinds(
+          getHiddenToolTabKinds({
+            model: workspace.getModel(),
+            workspaceMode,
+            showInputs,
+          })
+        );
         return;
       }
       if (
@@ -502,7 +533,7 @@ export function usePlaygroundWorkspaceController({
       }
       workspace.selectTab(kind);
     },
-    [workspaceRef]
+    [showInputs, workspaceMode, workspaceRef]
   );
 
   const handleOpenNewLauncher = useCallback(
@@ -612,7 +643,7 @@ export function usePlaygroundWorkspaceController({
       if (!workspace) {
         return;
       }
-      if (tab.data.kind === "launcher") {
+      if (tab.data.kind !== "task") {
         workspace.closeTab(tab.id);
         return;
       }
@@ -626,7 +657,7 @@ export function usePlaygroundWorkspaceController({
         setPendingCloseTabs(evaluation.tabs);
         return;
       }
-      if (evaluation.status === "allow" && tab.data.kind === "task") {
+      if (evaluation.status === "allow") {
         workspace.closeTab(tab.id);
         state.deleteInstance(tab.data.instanceId);
       }
@@ -715,6 +746,10 @@ export function usePlaygroundWorkspaceController({
         updateActivePreset({ targetMode: workspaceMode, presetId: "custom" });
       }
 
+      setHiddenToolKinds(
+        getHiddenToolTabKinds({ model, workspaceMode, showInputs })
+      );
+
       if (meta.reason !== "select" && meta.reason !== "raise") {
         const currentIds = playgroundStore
           .getState()
@@ -726,7 +761,13 @@ export function usePlaygroundWorkspaceController({
         });
       }
     },
-    [playgroundStore, updateActivePreset, workspaceMode, workspaceRef]
+    [
+      playgroundStore,
+      showInputs,
+      updateActivePreset,
+      workspaceMode,
+      workspaceRef,
+    ]
   );
 
   const handleDockFloatingTabset = useCallback(
@@ -741,6 +782,7 @@ export function usePlaygroundWorkspaceController({
     initialModel: initialBoot.model,
     activePreset,
     activeTaskInstanceId,
+    hiddenToolKinds,
     pendingCloseTabs,
     applyPreset,
     handleResetLayout,

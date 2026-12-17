@@ -9,6 +9,7 @@ import {
   buildPresetWorkspaceModel,
   findPrimaryEditorTabsetId,
   findTabLocation,
+  getHiddenToolTabKinds,
   listWorkspaceTabsets,
   makeLauncherTab,
   makeTaskTab,
@@ -43,6 +44,7 @@ describe("playgroundWorkspaceModel", () => {
     expect(model.root.children[1].type).toBe("split");
     if (model.root.children[0].type !== "tabset") return;
     expect(model.root.children[0].keepWhenEmpty).toBe(true);
+    expect(model.root.children[0].collapsible).toBe(true);
   });
 
   it("builds compare preset with a launcher split on the right when only one task exists", () => {
@@ -269,5 +271,43 @@ describe("playgroundWorkspaceModel", () => {
         tabset.tabs.some((tab) => tab.id === "experiment")
       )
     ).toBe(true);
+  });
+
+  it("preserves intentionally closed tool tabs across reload and reports them via getHiddenToolTabKinds", () => {
+    const closedExperimentModel: LiveModel = {
+      version: 1,
+      root: {
+        type: "tabset",
+        id: "editors",
+        collapsible: true,
+        keepWhenEmpty: true,
+        data: { role: "editors" },
+        selectedId: "task:1",
+        tabs: [makeTaskTab({ instanceId: 1, title: "Prompt A" })],
+      },
+    };
+
+    const serialized = serializePlaygroundWorkspaceModel({
+      model: closedExperimentModel,
+      instanceIds: [1],
+    });
+    expect(serialized).not.toBeNull();
+
+    const restored = resolveSavedPlaygroundWorkspaceModel({
+      saved: JSON.stringify(serialized),
+      workspaceMode: "dataset",
+      instanceIds: [9],
+      showInputs: false,
+      fallbackPresetId: "stacked",
+      titleForInstance,
+    });
+    expect(restored.usedFallback).toBe(false);
+    expect(
+      getHiddenToolTabKinds({
+        model: restored.model as LiveModel,
+        workspaceMode: "dataset",
+        showInputs: false,
+      })
+    ).toEqual(["experiment"]);
   });
 });
