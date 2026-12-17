@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Optional, cast
 from uuid import UUID
 
 import pytest
@@ -1130,45 +1130,64 @@ async def test_a_cancelled_call_keeps_its_permit_until_the_parse_thread_exits(
     from phoenix.server.mcp.sql.parse import parse_sql
 
     db, db_path = analytics_sqlite_db
-    entered = threading.Event()
+    loop = asyncio.get_running_loop()
+    entered = asyncio.Event()
     finish = threading.Event()
-    original = parse_sql
+    workers: list[concurrent.futures.Future[Any]] = []
+    shared_executor = execute_module._sql_executor
 
     def blocking(*args: Any, **kwargs: Any) -> Any:
-        entered.set()
-        finish.wait(10)
-        return original(*args, **kwargs)
+        loop.call_soon_threadsafe(entered.set)
+        finish.wait()
+        return parse_sql(*args, **kwargs)
+
+    class Recording:
+        """Hands the test the worker that the cancelled call leaves running."""
+
+        def submit(self, fn: Any, *args: Any, **kwargs: Any) -> concurrent.futures.Future[Any]:
+            future = shared_executor().submit(fn, *args, **kwargs)
+            workers.append(future)
+            return future
 
     monkeypatch.setattr(execute_module, "parse_sql", blocking)
+    monkeypatch.setattr(execute_module, "_sql_executor", Recording)
     # Installed before first use so the test holds the factory's admission controller.
     controller = execute_module.StatementAdmissionController("sqlite")
     db.analytics_sql_admission = controller
 
+    # Each wait below is on the event it needs, with no deadline of its own: a
+    # loaded CI runner can stall this process past any fixed budget, and
+    # pytest-timeout bounds a hang.
     call = asyncio.create_task(
         execute_analytics_sql(db, ExecuteParams(sql="SELECT id FROM spans"), sqlite_db_path=db_path)
     )
-    await asyncio.to_thread(entered.wait, 10)
-    call.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await call
-
-    # SQLite runs one statement at a time, so a second acquire completing here
-    # would mean the permit came back while the thread still held it.
-    second = asyncio.create_task(controller.acquire())
+    second: Optional[asyncio.Task[None]] = None
     try:
+        await entered.wait()
+        call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await call
+
+        # SQLite runs one statement at a time, so a second acquire completing here
+        # would mean the permit came back while the thread still held it.
+        second = asyncio.create_task(controller.acquire())
         with pytest.raises(asyncio.TimeoutError):
             await asyncio.wait_for(asyncio.shield(second), 0.25)
         finish.set()
-        await asyncio.wait_for(second, 10)
+        # Awaited apart, so a hang points at the phase that stalled: the thread
+        # exiting, or the permit coming back once it has.
+        await asyncio.wrap_future(workers[0])
+        await second
     finally:
         # Released in a finally so a regression fails this test alone. Leaking
         # SQLite's width-one permit would stall every later execute test and
         # bury the failure that caused it.
         finish.set()
-        if second.done() and not second.cancelled():
-            controller.release()
-        else:
-            second.cancel()
+        if second is not None:
+            if second.done() and not second.cancelled():
+                controller.release()
+            else:
+                second.cancel()
 
 
 async def test_a_call_cancelled_before_its_thread_starts_returns_its_permit_at_once(
@@ -1186,11 +1205,12 @@ async def test_a_call_cancelled_before_its_thread_starts_returns_its_permit_at_o
     from phoenix.server.mcp.sql.parse import parse_sql
 
     db, db_path = analytics_sqlite_db
+    loop = asyncio.get_running_loop()
     parsed: list[str] = []
-    occupied = threading.Event()
+    occupied = asyncio.Event()
     release_pool = threading.Event()
     submitted: list[concurrent.futures.Future[Any]] = []
-    accepted = threading.Event()
+    accepted = asyncio.Event()
 
     def watched(*args: Any, **kwargs: Any) -> Any:
         parsed.append("ran")
@@ -1215,11 +1235,11 @@ async def test_a_call_cancelled_before_its_thread_starts_returns_its_permit_at_o
     try:
 
         def hold_the_only_thread() -> None:
-            occupied.set()
-            release_pool.wait(10)
+            loop.call_soon_threadsafe(occupied.set)
+            release_pool.wait()
 
         pool.submit(hold_the_only_thread)
-        await asyncio.to_thread(occupied.wait, 10)
+        await occupied.wait()
 
         call = asyncio.create_task(
             execute_analytics_sql(
@@ -1229,7 +1249,7 @@ async def test_a_call_cancelled_before_its_thread_starts_returns_its_permit_at_o
         # Waiting on the submission rather than on a delay. Cancelling before it
         # would return the permit for a call that never reached the pool, which
         # this guard would then report as a pass.
-        await asyncio.to_thread(accepted.wait, 10)
+        await accepted.wait()
         assert not submitted[0].running(), "the job started; this exercises the wrong branch"
 
         call.cancel()
@@ -1237,10 +1257,10 @@ async def test_a_call_cancelled_before_its_thread_starts_returns_its_permit_at_o
             await call
 
         assert submitted[0].cancelled(), "the queued job was not cancelled"
-        # Free while the pool is still occupied, which it could not be if
-        # release waited on the queue rather than on started work.
-        await asyncio.wait_for(controller.acquire(), 1)
-        controller.release()
+        # Free once the cancelled call has unwound, while the pool is still
+        # occupied, which it could not be if release waited on the queue rather
+        # than on started work.
+        assert not controller._permits.locked(), "the permit was held for a job that never ran"
     finally:
         release_pool.set()
         pool.shutdown(wait=True)
