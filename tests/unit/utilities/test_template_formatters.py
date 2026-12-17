@@ -1,7 +1,7 @@
-import time
 from pathlib import Path
 from typing import Any
 
+import pystache.context as pystache_context  # type: ignore[import-untyped]
 import pytest
 
 from phoenix.utilities.template_formatters import (
@@ -1349,7 +1349,9 @@ class TestRenderLimits:
         assert MustacheTemplateFormatter().format(template, items=[1], text="ok") == "ok"
 
     @pytest.mark.parametrize("depth", [0, 31])
-    def test_mustache_lookups_that_render_nothing_stop_quickly(self, depth: int) -> None:
+    def test_mustache_lookups_that_render_nothing_stop_quickly(
+        self, depth: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         # Each lookup of a missing name searches every enclosing context. Short
         # delimiters keep the template text, and so the section's charge, small, so
         # without a charge per lookup this runs millions of searches that render nothing.
@@ -1361,7 +1363,15 @@ class TestRenderLimits:
             + "</items>"
             + "</outer>" * depth
         )
-        started_at = time.monotonic()
+        search_context = pystache_context._get_value
+        num_context_searches = 0
+
+        def count_context_searches(context: Any, key: str) -> Any:
+            nonlocal num_context_searches
+            num_context_searches += 1
+            return search_context(context, key)
+
+        monkeypatch.setattr(pystache_context, "_get_value", count_context_searches)
         with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
             MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
-        assert time.monotonic() - started_at < 1
+        assert num_context_searches < 1_000_000
