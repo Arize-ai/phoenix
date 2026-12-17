@@ -314,7 +314,7 @@ _CHARGE_PER_CONTEXT_SEARCHED = 20
 
 # Each section adds a context that every lookup inside it searches. Real prompts nest a
 # few levels deep.
-_MAX_SECTION_DEPTH = 32
+_MAX_SECTION_DEPTH = 100
 
 
 def _charge_parse_tree(

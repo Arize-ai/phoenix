@@ -1336,7 +1336,7 @@ class TestRenderLimits:
             pytest.param("{{^empty}}", "{{/empty}}", id="inverted-section"),
         ],
     )
-    @pytest.mark.parametrize("depth", [33, 400, 1_000, 3_000])
+    @pytest.mark.parametrize("depth", [101, 400, 1_000, 3_000])
     def test_mustache_sections_nested_past_limit_are_rejected(
         self, open_tag: str, close_tag: str, depth: int
     ) -> None:
@@ -1345,10 +1345,10 @@ class TestRenderLimits:
             MustacheTemplateFormatter().format(template, items=[1], empty=[])
 
     def test_mustache_sections_nested_to_the_limit_render(self) -> None:
-        template = "{{#items}}" * 32 + "{{text}}" + "{{/items}}" * 32
+        template = "{{#items}}" * 100 + "{{text}}" + "{{/items}}" * 100
         assert MustacheTemplateFormatter().format(template, items=[1], text="ok") == "ok"
 
-    @pytest.mark.parametrize("depth", [0, 31])
+    @pytest.mark.parametrize("depth", [0, 99])
     def test_mustache_lookups_that_render_nothing_stop_quickly(
         self, depth: int, monkeypatch: pytest.MonkeyPatch
     ) -> None:
