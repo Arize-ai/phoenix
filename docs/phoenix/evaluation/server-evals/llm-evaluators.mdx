@@ -80,7 +80,12 @@ An edit to an evaluator applies in each project and dataset that uses it. For a 
 
 ## Results
 
-Each result is an annotation with the name of the evaluator. It holds the label, the score of the label, and the explanation. The annotator kind is `LLM`.
+Each result is an annotation named after the evaluator. It holds the label and the label's score, and the annotator kind is `LLM`. What else it carries depends on the judge:
+
+- **Language-model evaluator:** also an explanation, when you leave **Include explanation** on.
+- **Decision evaluator:** no explanation. Its metadata holds the per-label probabilities, and a confidence when the provider reports one.
+
+Phoenix saves the annotation on different data for each evaluator type:
 
 - A project evaluator saves the annotation on the span, trace, or session. See [Results](/docs/phoenix/evaluation/project-evaluators/monitor#results).
 - A dataset evaluator saves the annotation on the experiment run.
