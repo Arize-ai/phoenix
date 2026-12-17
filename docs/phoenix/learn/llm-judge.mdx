@@ -130,17 +130,19 @@ Phoenix's [`ClassificationEvaluator`](/docs/phoenix/evaluation/how-to-evals/cust
 The same evaluator shown above also accepts a **decision model** in place of the `LLM`. To change between them is as simple as changing the `llm` argument. The rubric and `choices` stay the same:
 
 ```python wrap
+from phoenix.evals import ClassificationEvaluator, DecisionModel
+
+
 def make_budget_judge(model: str = "gemini-decision-1") -> ClassificationEvaluator:
     return ClassificationEvaluator(
         name="budget_compliance_judge",
         llm=DecisionModel(provider="google", model=model),
         prompt_template=RUBRIC_PATH.read_text(),
         choices=["pass", "fail", "needs_review"],
-        include_explanation=True,
     )
 ```
 
-A decision model returns a label with per-label probabilities, but no explanation, even when `include_explanation=True`. You trade the judge's written reasoning for lower latency and cost. Other providers work the same way, such as `DecisionModel(provider="typesafe", model="jev-latest")`. To set one up, see [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
+A decision model returns a label with per-label probabilities, but no explanation. (It ignores `include_explanation`, so the judge above leaves it out.) You trade the judge's written reasoning for lower latency and cost. Other providers work the same way, such as `DecisionModel(provider="typesafe", model="jev-latest")`. To set one up, see [Configure the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
 
 <Note>
   The provided `budget_judge.py` uses an `LLM`, so the run commands in this lesson produce a judge with explanations. The decision-model version above shows the one change needed to switch; swapping it in the repository is optional.
