@@ -170,6 +170,7 @@ import {
   PLAYGROUND_PANEL_LAYOUT_ID,
 } from "./playgroundPanelLayout";
 import { PlaygroundRunButton } from "./PlaygroundRunButton";
+import { PlaygroundSessionUsage } from "./PlaygroundSessionUsage";
 import { PlaygroundTaskInstance } from "./PlaygroundTaskInstance";
 import { PlaygroundCompareMenu } from "./TaskMenu";
 import { useCancelPlaygroundRun } from "./useCancelPlaygroundRun";
@@ -247,6 +248,7 @@ export function Playground(
               title="Playground"
               extra={
                 <Flex direction="row" gap="size-100" alignItems="center">
+                  <PlaygroundSessionUsage />
                   <PlaygroundCredentialsDropdown />
                   <PlaygroundConfigButton />
                   <PlaygroundRunButton />

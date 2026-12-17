@@ -18,7 +18,10 @@ import {
   getInitialInstances,
 } from "../playgroundStore";
 import { getPlaygroundMode } from "../playgroundTask";
-import { selectPlaygroundInstanceDecisionPrompt } from "../selectors";
+import {
+  selectPlaygroundInstanceDecisionPrompt,
+  selectSessionUsageTotals,
+} from "../selectors";
 import {
   DEFAULT_TEMPLATE_VARIABLES_PATH,
   DEFAULT_TEMPLATE_VARIABLES_PATH_BY_MODE,
@@ -586,6 +589,63 @@ describe("setRepetitionTraceId", () => {
     expect(store.getState().instances[0].repetitions[1]!.traceId).toBe(
       "trace-abc-123"
     );
+  });
+});
+
+describe("recordSessionRunUsage", () => {
+  it("records one run per span id and replaces it on duplicate delivery", () => {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const instanceId = store.getState().instances[0].id;
+
+    store.getState().recordSessionRunUsage({
+      spanId: "span-1",
+      instanceId,
+      usage: { cost: 0.5, tokenCount: 10 },
+    });
+    store.getState().recordSessionRunUsage({
+      spanId: "span-1",
+      instanceId,
+      usage: { cost: 0.5, tokenCount: 10 },
+    });
+
+    expect(Object.keys(store.getState().sessionRunUsageBySpanId)).toEqual([
+      "span-1",
+    ]);
+    expect(selectSessionUsageTotals(store.getState())).toEqual({
+      costSum: 0.5,
+      costCount: 1,
+      tokenCountSum: 10,
+      tokenCountCount: 1,
+    });
+  });
+
+  it("counts a rerun as a new span and leaves unpriced runs out of the cost", () => {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const instanceId = store.getState().instances[0].id;
+
+    store.getState().recordSessionRunUsage({
+      spanId: "span-1",
+      instanceId,
+      usage: { cost: 0.5, tokenCount: 10 },
+    });
+    store.getState().recordSessionRunUsage({
+      spanId: "span-2",
+      instanceId,
+      usage: { cost: null, tokenCount: 4 },
+    });
+
+    expect(selectSessionUsageTotals(store.getState())).toEqual({
+      costSum: 0.5,
+      costCount: 1,
+      tokenCountSum: 14,
+      tokenCountCount: 2,
+    });
   });
 });
 
