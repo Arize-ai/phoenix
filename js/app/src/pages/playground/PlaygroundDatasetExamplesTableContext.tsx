@@ -64,6 +64,8 @@ export type ExperimentRunAnnotation = {
  */
 export type ExperimentRunCost = {
   instanceId: InstanceId;
+  /** The run span's id; the session ledger keys runs by it. */
+  spanId: string | null;
   latencyMs: number | null;
   tokenCountTotal: number | null;
   cost: number | null;
@@ -533,6 +535,7 @@ export function getExperimentRunCost(
 ): ExperimentRunCost {
   return {
     instanceId,
+    spanId: span?.id ?? null,
     latencyMs: span?.latencyMs ?? null,
     tokenCountTotal: span?.tokenCountTotal ?? null,
     cost: span?.costSummary?.total?.cost ?? null,

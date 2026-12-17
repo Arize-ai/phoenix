@@ -959,6 +959,10 @@ export function PlaygroundDatasetExamplesTable({
     (state) => state.runPlaygroundInstances
   );
 
+  const recordSessionRunUsage = usePlaygroundContext(
+    (state) => state.recordSessionRunUsage
+  );
+
   const updateExampleData = usePlaygroundDatasetExamplesTableContext(
     (state) => state.updateExampleData
   );
@@ -1017,12 +1021,22 @@ export function PlaygroundDatasetExamplesTable({
           pendingExperimentRunCosts.current = [];
           if (costs.length > 0) {
             addRunCosts(costs);
+            for (const { spanId, instanceId, cost, tokenCountTotal } of costs) {
+              if (spanId == null) {
+                continue;
+              }
+              recordSessionRunUsage({
+                spanId,
+                instanceId,
+                usage: { cost, tokenCount: tokenCountTotal },
+              });
+            }
           }
         },
         AGGREGATE_EXPERIMENT_METRICS_THROTTLE_MS,
         { leading: true, trailing: true }
       ),
-    [addRunAnnotations, addRunCosts]
+    [addRunAnnotations, addRunCosts, recordSessionRunUsage]
   );
   const handleExperimentRunAnnotation = useCallback(
     (annotation: ExperimentRunAnnotation) => {

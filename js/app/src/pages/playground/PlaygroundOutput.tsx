@@ -29,7 +29,11 @@ import {
   usePlaygroundStore,
 } from "@phoenix/contexts/PlaygroundContext";
 import { useChatMessageStyles } from "@phoenix/hooks/useChatMessageStyles";
-import type { ChatMessage, PlaygroundRepetition } from "@phoenix/store";
+import type {
+  ChatMessage,
+  PlaygroundRepetition,
+  PlaygroundRunUsage,
+} from "@phoenix/store";
 import { generateMessageId } from "@phoenix/store";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 import { getErrorMessagesFromRelaySubscriptionError } from "@phoenix/utils/errorUtils";
@@ -80,6 +84,29 @@ const getToolCallKey = (
   }
   return JSON.stringify(toolCall);
 };
+
+/**
+ * A finished completion span's cost and token figures, for the session
+ * ledger. Both the result and the error payloads carry this shape.
+ */
+type ChatCompletionUsageSpan = {
+  id: string;
+  tokenCountTotal: number | null;
+  costSummary: { total: { cost: number | null } } | null;
+};
+
+function getRunUsageFromSpan(span: ChatCompletionUsageSpan): {
+  spanId: string;
+  usage: PlaygroundRunUsage;
+} {
+  return {
+    spanId: span.id,
+    usage: {
+      cost: span.costSummary?.total?.cost ?? null,
+      tokenCount: span.tokenCountTotal,
+    },
+  };
+}
 
 function PlaygroundOutputMessage({
   message,
@@ -170,6 +197,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
     addRepetitionPartialToolCall,
     clearRepetitions,
     markPlaygroundInstanceComplete,
+    recordSessionRunUsage,
   } = usePlaygroundContext((state) => ({
     appendRepetitionOutput: state.appendRepetitionOutput,
     setSelectedRepetitionNumber: state.setSelectedRepetitionNumber,
@@ -180,6 +208,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
     addRepetitionPartialToolCall: state.addRepetitionPartialToolCall,
     clearRepetitions: state.clearRepetitions,
     markPlaygroundInstanceComplete: state.markPlaygroundInstanceComplete,
+    recordSessionRunUsage: state.recordSessionRunUsage,
   }));
 
   const environment = useRelayEnvironment();
@@ -272,6 +301,10 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
               chatCompletion.span.trace.traceId
             );
           }
+          recordSessionRunUsage({
+            instanceId,
+            ...getRunUsageFromSpan(chatCompletion.span),
+          });
         }
         return;
       }
@@ -288,12 +321,19 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
           title: "Chat completion failed",
           message: chatCompletion.message,
         });
+        if (chatCompletion.span != null) {
+          recordSessionRunUsage({
+            instanceId,
+            ...getRunUsageFromSpan(chatCompletion.span),
+          });
+        }
       }
     },
     [
       addRepetitionPartialToolCall,
       instanceId,
       appendRepetitionOutput,
+      recordSessionRunUsage,
       setRepetitionSpanId,
       setRepetitionTraceId,
       setRepetitionStatus,
@@ -483,6 +523,12 @@ graphql`
       ... on ChatCompletionSubscriptionResult {
         span {
           id
+          tokenCountTotal
+          costSummary {
+            total {
+              cost
+            }
+          }
           trace {
             traceId
           }
@@ -490,6 +536,15 @@ graphql`
       }
       ... on ChatCompletionSubscriptionError {
         message
+        span {
+          id
+          tokenCountTotal
+          costSummary {
+            total {
+              cost
+            }
+          }
+        }
       }
     }
   }

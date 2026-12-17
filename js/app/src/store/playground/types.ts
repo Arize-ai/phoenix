@@ -423,6 +423,25 @@ export type PlaygroundRepetition = {
   status: PlaygroundRepetitionStatus;
 };
 
+/** Cost and token figures a finished span reported for one run. */
+export type PlaygroundRunUsage = {
+  cost: number | null;
+  tokenCount: number | null;
+};
+
+/** One run's usage in the session ledger, with the instance it belongs to. */
+export type PlaygroundSessionRunUsage = PlaygroundRunUsage & {
+  instanceId: number;
+};
+
+/** Running totals over a set of runs' usage. */
+export type PlaygroundUsageTotals = {
+  costSum: number;
+  costCount: number;
+  tokenCountSum: number;
+  tokenCountCount: number;
+};
+
 /**
  * Tracks progress of experiment runs over a dataset
  */
@@ -750,6 +769,14 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
    * A map of instance id to whether the instance is dirty
    */
   dirtyInstances: Record<number, boolean>;
+
+  /**
+   * The usage of every run in this playground session, keyed by span id so a
+   * rerun of the same repetition is a new entry rather than a replacement.
+   * The source of truth for the session totals in the page header. Never
+   * persisted.
+   */
+  sessionRunUsageBySpanId: Record<string, PlaygroundSessionRunUsage>;
 
   /**
    * A map of dataset id to the playground state for that dataset
@@ -1104,6 +1131,16 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
     repetitionNumber: number,
     traceId: string
   ) => void;
+  /**
+   * Record a finished run's cost and token figures in the session ledger.
+   * Writing the same span id again replaces its entry, so duplicate
+   * deliveries do not inflate the totals.
+   */
+  recordSessionRunUsage: (params: {
+    spanId: string;
+    instanceId: number;
+    usage: PlaygroundRunUsage;
+  }) => void;
   /**
    * Set the status for a repetition
    */
