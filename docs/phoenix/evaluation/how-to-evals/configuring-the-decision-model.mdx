@@ -35,11 +35,11 @@ The output shows which providers are available based on installed dependencies:
 ```
 📦 AVAILABLE DECISION PROVIDERS (sorted by client priority)
 ------------------------------------------------
-Provider | Status      | Client       | Dependencies
+Provider | Status      | Client   | Dependencies
 ------------------------------------------------
-openai   | ✓ Available | openai       | openai
-google   | ✓ Available | google       | google-genai
-typesafe | ✓ Available | typesafe     | typesafe-sdk
+google   | ✓ Available | google   | google-genai
+openai   | ✓ Available | openai   | openai
+typesafe | ✓ Available | typesafe | typesafe-sdk
 ```
 
 Each row's `status` reads "Available" only if that provider's dependency is installed in the active Python environment (for example, `typesafe` requires `typesafe-sdk`). The minimum `openai` version for the Decisions API is enforced when the client is created, not reflected in this table — see the OpenAI Decision Adapter below.
