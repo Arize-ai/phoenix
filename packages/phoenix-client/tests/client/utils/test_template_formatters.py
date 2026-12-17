@@ -1,12 +1,20 @@
-from typing import Any
+import inspect
+import os
+from collections.abc import Iterator
+from types import CoroutineType, GeneratorType
+from typing import Any, Mapping
 
 import pytest
+from pydantic import BaseModel
 
+from phoenix.client.types.prompts import PromptVersion
 from phoenix.client.utils.template_formatters import (
     FStringBaseTemplateFormatter,
     MustacheBaseTemplateFormatter,
     NoOpFormatterBase,
     TemplateFormatter,
+    TemplateFormatterError,
+    TemplateRenderError,
 )
 
 
@@ -136,3 +144,233 @@ def test_formatters_produce_expected_output(
     formatter = formatter_cls()
     output = formatter.format(template, variables=variables)
     assert output == expected_output
+
+
+_CANARY_ENV_VAR = "PHOENIX_CLIENT_TEMPLATE_TEST_CANARY"
+_CANARY_VALUE = "canary-8e2b7f"
+_MODEL_TO_ENVIRON = f"model_dump.__globals__[sys].modules[os].environ[{_CANARY_ENV_VAR}]"
+_SECRET_VALUE = "sk-not-a-format-spec"
+
+
+class _ModuleHolder:
+    def __init__(self) -> None:
+        self.module = os
+
+
+def _yield_once() -> Iterator[int]:
+    yield 1
+
+
+async def _return_one() -> int:
+    return 1
+
+
+def _build_interpreter_state(kind: str) -> Any:
+    if kind == "module":
+        return os
+    if kind == "module-behind-attribute":
+        return _ModuleHolder()
+    if kind == "generator":
+        return _yield_once()
+    if kind == "frame":
+        return inspect.currentframe()
+    if kind == "coroutine":
+        return _return_one()
+    raise ValueError(kind)
+
+
+class _Answer(BaseModel):
+    label: str = "correct"
+
+
+class _Context:
+    _private_note = "private-note-value"
+
+    def read_note(self) -> str:
+        return "method-result-value"
+
+
+def _format_f_string(template: str, variables: Mapping[str, Any]) -> str:
+    return FStringBaseTemplateFormatter().format(template, variables=variables)
+
+
+class TestFStringFieldAccess:
+    @pytest.fixture(autouse=True)
+    def _set_canary(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv(_CANARY_ENV_VAR, _CANARY_VALUE)
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("{answer." + _MODEL_TO_ENVIRON + "}", id="field"),
+            pytest.param("{label:{answer." + _MODEL_TO_ENVIRON + "}}", id="format-spec"),
+        ],
+    )
+    def test_model_value_cannot_reach_process_environment(self, template: str) -> None:
+        with pytest.raises(TemplateRenderError) as exc_info:
+            _format_f_string(template, {"label": "ok", "answer": _Answer()})
+        assert _CANARY_VALUE not in str(exc_info.value)
+
+    def test_prompt_version_rejects_format_spec_chain(self) -> None:
+        prompt_version = PromptVersion(
+            [{"role": "user", "content": "{label:{answer." + _MODEL_TO_ENVIRON + "}}"}],
+            model_name="gpt-4o-mini",
+            template_format="F_STRING",
+        )
+        with pytest.raises(TemplateRenderError) as exc_info:
+            prompt_version.format(
+                variables={"label": "ok", "answer": _Answer()},  # type: ignore[dict-item]
+                sdk="openai",
+            )
+        assert _CANARY_VALUE not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("{}", id="auto-number"),
+            pytest.param("{0}", id="index"),
+            pytest.param("{0[answer]}", id="index-then-key"),
+            pytest.param("{label:{}}", id="auto-number-in-format-spec"),
+            pytest.param("{label:{0[answer]}}", id="index-in-format-spec"),
+        ],
+    )
+    def test_positional_fields_are_rejected(self, template: str) -> None:
+        variables = {"label": "ok", "answer": _Answer(), "api_key": _SECRET_VALUE}
+        with pytest.raises(TemplateRenderError) as exc_info:
+            _format_f_string(template, variables)
+        assert _SECRET_VALUE not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param(
+                "{label:{ctx._private_note}}", {"ctx": _Context()}, id="private-attribute"
+            ),
+            pytest.param(
+                "{label:{answer.__class__}}", {"answer": _Answer()}, id="dunder-attribute"
+            ),
+            pytest.param(
+                "{label:{label.__class__.__base__.__subclasses__}}", {}, id="dunder-on-str"
+            ),
+            pytest.param("{data[_hidden]}", {"data": {"_hidden": "x"}}, id="private-key"),
+            pytest.param("{data._hidden}", {"data": {"_hidden": "x"}}, id="private-dotted-key"),
+        ],
+    )
+    def test_names_starting_with_underscore_are_rejected(
+        self, template: str, variables: dict[str, Any]
+    ) -> None:
+        with pytest.raises(TemplateRenderError) as exc_info:
+            _format_f_string(template, {"label": "ok", **variables})
+        assert "private-note-value" not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{label:{ctx.read_note}}", {"ctx": _Context()}, id="method"),
+            pytest.param("{answer.model_dump}", {"answer": _Answer()}, id="model-method"),
+            pytest.param("{label.upper}", {}, id="builtin-method"),
+            pytest.param("{cls.read_note}", {"cls": _Context}, id="from-class"),
+        ],
+    )
+    def test_steps_into_code_are_rejected(self, template: str, variables: dict[str, Any]) -> None:
+        with pytest.raises(TemplateRenderError) as exc_info:
+            _format_f_string(template, {"label": "ok", **variables})
+        assert "method-result-value" not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "kind, template",
+        [
+            pytest.param("module", "{state.sep}", id="module"),
+            pytest.param(
+                "module-behind-attribute", "{state.module.sep}", id="module-behind-attribute"
+            ),
+            pytest.param("generator", "{state.gi_frame.f_globals}", id="generator"),
+            pytest.param("frame", "{state.f_globals}", id="frame"),
+            pytest.param("coroutine", "{state.cr_frame.f_globals}", id="coroutine"),
+        ],
+    )
+    def test_steps_into_interpreter_state_are_rejected(self, kind: str, template: str) -> None:
+        state = _build_interpreter_state(kind)
+        try:
+            with pytest.raises(TemplateRenderError, match="can only read into data values"):
+                _format_f_string(template, {"state": state})
+        finally:
+            if isinstance(state, (GeneratorType, CoroutineType)):
+                state.close()
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("{label:{secret}}", id="value-as-spec"),
+            pytest.param("{label:>{secret}}", id="value-in-spec"),
+            pytest.param("{label:{secret!r}}", id="repr-as-spec"),
+        ],
+    )
+    def test_format_spec_errors_omit_the_value(self, template: str) -> None:
+        with pytest.raises(TemplateRenderError) as exc_info:
+            _format_f_string(template, {"label": "ok", "secret": _SECRET_VALUE})
+        assert _SECRET_VALUE not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{label:>1001}", {"label": "ok"}, id="width"),
+            pytest.param("{label:0>2000}", {"label": "ok"}, id="width-with-fill"),
+            pytest.param("{score:01001.2f}", {"score": 0.5}, id="zero-padded-width"),
+            pytest.param("{score:.1001f}", {"score": 0.5}, id="precision"),
+            pytest.param("{label:.5000}", {"label": "ok"}, id="string-precision"),
+            pytest.param("{label:>{width}}", {"label": "ok", "width": 1001}, id="nested-width"),
+            pytest.param(
+                "{score:.{digits}f}", {"score": 0.5, "digits": 5000}, id="nested-precision"
+            ),
+        ],
+    )
+    def test_width_and_precision_are_capped(self, template: str, variables: dict[str, Any]) -> None:
+        with pytest.raises(TemplateRenderError, match="larger than 1000"):
+            _format_f_string(template, variables)
+
+    @pytest.mark.parametrize(
+        "template, variables, expected",
+        [
+            pytest.param("{score:.2f}", {"score": 0.123}, "0.12", id="precision"),
+            pytest.param("{label:>6}", {"label": "ok"}, "    ok", id="width"),
+            pytest.param("{label:*^{width}}", {"label": "ok", "width": 6}, "**ok**", id="nested"),
+            pytest.param("{label:>1000}", {"label": "ok"}, " " * 998 + "ok", id="width-at-cap"),
+            pytest.param(
+                "{label!r} {label!s} {label!a}", {"label": "ok"}, "'ok' ok 'ok'", id="conv"
+            ),
+            pytest.param("{answer.label}", {"answer": _Answer()}, "correct", id="model-field"),
+            pytest.param("{user.name}", {"user": {"name": "Ada"}}, "Ada", id="dict-dotted"),
+            pytest.param("{user[name]}", {"user": {"name": "Ada"}}, "Ada", id="dict-key"),
+            pytest.param("{items[1][0]}", {"items": ["a", ["b"]]}, "b", id="list-index"),
+            pytest.param("{pair[1]}", {"pair": ("a", "b")}, "b", id="tuple-index"),
+            pytest.param(
+                "{flag} {count} {empty}",
+                {"flag": True, "count": 3, "empty": None},
+                "True 3 None",
+                id="scalars",
+            ),
+            pytest.param(
+                '{{"debug": true}} {env}', {"env": "prod"}, '{"debug": true} prod', id="json"
+            ),
+        ],
+    )
+    def test_data_fields_render(
+        self, template: str, variables: dict[str, Any], expected: str
+    ) -> None:
+        assert _format_f_string(template, variables) == expected
+
+    @pytest.mark.parametrize(
+        "template, expected_names",
+        [
+            pytest.param("{user.name} {items[0]}", {"user", "items"}, id="roots"),
+            pytest.param("{label:>{width}}", {"label", "width"}, id="format-spec"),
+            pytest.param("{} {0} {label}", {"label"}, id="positional-skipped"),
+        ],
+    )
+    def test_parse_returns_variable_names(self, template: str, expected_names: set[str]) -> None:
+        assert FStringBaseTemplateFormatter().parse(template) == expected_names
+
+    def test_missing_format_spec_variable_is_reported(self) -> None:
+        with pytest.raises(TemplateFormatterError, match="Missing template variable"):
+            _format_f_string("{label:>{width}}", {"label": "ok"})
