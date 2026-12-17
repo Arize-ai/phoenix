@@ -2696,3 +2696,53 @@ async def test_dataset_created_by_is_its_owner_and_updated_by_is_its_latest_vers
     unattributed = nodes["unattributed-dataset"]
     assert unattributed["createdBy"] is None
     assert unattributed["updatedBy"] is None
+
+
+@pytest.fixture
+async def dataset_with_versions_sharing_created_at(db: DbSessionFactory) -> None:
+    """One dataset with three versions written in the same second, as SQLite stores created_at."""
+    async with db() as session:
+        session.add(models.Dataset(id=1, name="dataset-name", description=None, metadata_={}))
+        await session.flush()
+        created_at = datetime(year=2020, month=1, day=1, tzinfo=timezone.utc)
+        for version_id in (1, 2, 3):
+            session.add(
+                models.DatasetVersion(
+                    id=version_id,
+                    dataset_id=1,
+                    description=f"version-{version_id}-description",
+                    metadata_={},
+                    created_at=created_at,
+                )
+            )
+        await session.flush()
+
+
+async def test_versions_without_sort_break_created_at_ties_with_the_id(
+    gql_client: AsyncGraphQLClient,
+    dataset_with_versions_sharing_created_at: None,
+) -> None:
+    """The default version order steps back in insertion order when versions share a second."""
+    query = """
+      query ($datasetId: ID!) {
+        dataset: node(id: $datasetId) {
+          ... on Dataset {
+            versions(first: 50) {
+              edges {
+                version: node { id }
+              }
+            }
+          }
+        }
+      }
+    """
+    response = await gql_client.execute(
+        query=query,
+        variables={"datasetId": str(GlobalID("Dataset", str(1)))},
+    )
+    assert not response.errors
+    assert [edge["version"]["id"] for edge in response.data["dataset"]["versions"]["edges"]] == [
+        str(GlobalID("DatasetVersion", str(3))),
+        str(GlobalID("DatasetVersion", str(2))),
+        str(GlobalID("DatasetVersion", str(1))),
+    ]
