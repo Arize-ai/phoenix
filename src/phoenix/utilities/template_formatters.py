@@ -5,6 +5,15 @@ from argparse import Namespace
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from string import Formatter
+from types import (
+    AsyncGeneratorType,
+    CodeType,
+    CoroutineType,
+    FrameType,
+    GeneratorType,
+    ModuleType,
+    TracebackType,
+)
 from typing import Any, Literal, cast
 
 import pystache
@@ -263,18 +272,39 @@ _FIELD_NAME_PART_RE = re.compile(r"\.([^.\[\]]+)|\[([^\[\]]+)\]")
 
 _LITERAL_BRACE_HINT = "To include a literal brace, double it: '{{' or '}}'."
 
+_CODE_AND_INTERPRETER_TYPES = (
+    type,
+    ModuleType,
+    CodeType,
+    FrameType,
+    TracebackType,
+    GeneratorType,
+    CoroutineType,
+    AsyncGeneratorType,
+)
+
+
+def _is_code_or_interpreter_state(value: Any) -> bool:
+    return callable(value) or isinstance(value, _CODE_AND_INTERPRETER_TYPES)
+
+
+def _build_code_access_error(field_name: str) -> "TemplateFormatterError":
+    return TemplateFormatterError(
+        f"Template variable '{field_name}' can only read data, "
+        "not functions, classes, modules, or interpreter state"
+    )
+
 
 class _SafeFieldFormatter(Formatter):
     """
-    A :class:`string.Formatter` that forbids access to "private" attributes.
+    A :class:`string.Formatter` whose fields can only read data out of the variables.
 
-    Python's ``str.format`` resolves ``{x.attr}`` and ``{x[key]}`` expressions.
-    Without restrictions, a malicious template can walk from a user-supplied
-    value to ``__class__`` / ``__globals__`` / ``__builtins__`` and read process
-    state (environment variables, secrets, etc.). This subclass blocks any
-    attribute access whose name starts with an underscore, which is sufficient
-    to break the traversal chain while preserving normal usage like
-    ``{user.name}`` and ``{items[0].value}``.
+    Python's ``str.format`` resolves ``{x.attr}`` and ``{x[key]}`` on any object, so
+    a template could walk from a variable to module globals and read process state
+    such as environment variables. Not every path needs a ``_`` name: a generator's
+    ``gi_frame.f_globals`` reaches the same place. So a field can't name anything
+    that starts with ``_``, and can't start from or land on code or interpreter
+    state. ``{user.name}`` and ``{items[0].value}`` still work.
     """
 
     def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
@@ -287,7 +317,10 @@ class _SafeFieldFormatter(Formatter):
             )
         try:
             obj = self.get_value(first, args, kwargs)
-            for attr, index in _FIELD_NAME_PART_RE.findall(rest):
+            steps = _FIELD_NAME_PART_RE.findall(rest)
+            if steps and _is_code_or_interpreter_state(obj):
+                raise _build_code_access_error(field_name)
+            for attr, index in steps:
                 if attr:
                     if attr.startswith("_"):
                         raise TemplateFormatterError(
@@ -296,6 +329,8 @@ class _SafeFieldFormatter(Formatter):
                     obj = getattr(obj, attr)
                 else:
                     obj = obj[int(index) if index.lstrip("-").isdigit() else index]
+                if _is_code_or_interpreter_state(obj):
+                    raise _build_code_access_error(field_name)
         except (AttributeError, IndexError, KeyError, TypeError) as exc:
             # The exception text names wrapper classes such as DotDict, so it is not reused.
             raise TemplateFormatterError(

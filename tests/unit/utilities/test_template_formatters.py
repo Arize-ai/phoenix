@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -187,6 +188,20 @@ def test_template_formatters_raise_expected_error_on_missing_variables(
         formatter.format(template)
 
 
+MODULE_SECRET = "module-secret-4f1c"
+
+
+def _yield_once() -> Iterator[int]:
+    yield 1
+
+
+class _Note:
+    text = "note text"
+
+    def read(self) -> str:
+        return self.text
+
+
 class TestFStringFormatStringInjection:
     """Regression tests for the f-string format-string injection vulnerability."""
 
@@ -208,6 +223,34 @@ class TestFStringFormatStringInjection:
         formatter = FStringTemplateFormatter()
         assert formatter.format("{user.name}", user={"name": "Alice"}) == "Alice"
         assert formatter.format("{items[0].value}", items=[{"value": "first"}]) == "first"
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        (
+            pytest.param(
+                "{g.gi_frame.f_globals[MODULE_SECRET]}",
+                {"g": _yield_once()},
+                id="generator-frame-to-module-globals",
+            ),
+            pytest.param("{u.upper}", {"u": "hello"}, id="string-method"),
+            pytest.param("{n.conjugate}", {"n": 3}, id="int-method"),
+            pytest.param("{u.from_dict}", {"u": {"a": 1}}, id="dict-method"),
+            pytest.param("{u[0].upper}", {"u": ["a"]}, id="list-item-method"),
+            pytest.param("{note.read}", {"note": _Note()}, id="object-method"),
+            pytest.param("{cls.text}", {"cls": _Note}, id="from-class"),
+            pytest.param("{label:{u.upper}}", {"label": "ok", "u": "hi"}, id="in-format-spec"),
+        ),
+    )
+    def test_fields_cannot_read_into_code(self, template: str, variables: dict[str, Any]) -> None:
+        formatter = FStringTemplateFormatter()
+        with pytest.raises(TemplateFormatterError, match=r"can only read data") as exc_info:
+            formatter.format(template, **variables)
+        assert MODULE_SECRET not in str(exc_info.value)
+
+    def test_data_attributes_still_render(self) -> None:
+        formatter = FStringTemplateFormatter()
+        assert formatter.format("{n.real}", n=3) == "3"
+        assert formatter.format("{note.text}", note=_Note()) == "note text"
 
     @pytest.mark.parametrize(
         "template",
