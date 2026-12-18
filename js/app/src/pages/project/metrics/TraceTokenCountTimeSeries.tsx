@@ -262,6 +262,7 @@ export function TraceTokenCountTimeSeries({
                 {...defaultTooltipProps}
               />
               <Bar
+                isAnimationActive={false}
                 dataKey="prompt"
                 stackId="a"
                 {...stackedBarSeparatorProps}
@@ -269,6 +270,7 @@ export function TraceTokenCountTimeSeries({
                 hide={isDataKeyHidden("prompt")}
               />
               <Bar
+                isAnimationActive={false}
                 dataKey="completion"
                 stackId="a"
                 {...stackedBarSeparatorProps}
@@ -376,6 +378,7 @@ function TraceTokenDetailsTimeSeries({
                 const dataKey = getTokenDetailDataKey(tokenType);
                 return (
                   <Bar
+                    isAnimationActive={false}
                     dataKey={dataKey}
                     fill={getTokenDetailColor({ colors, index, tokenType })}
                     hide={isDataKeyHidden(dataKey)}

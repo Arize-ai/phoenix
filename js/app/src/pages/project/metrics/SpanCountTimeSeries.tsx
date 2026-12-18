@@ -149,6 +149,7 @@ export function SpanCountTimeSeries({
                 {...defaultTooltipProps}
               />
               <Bar
+                isAnimationActive={false}
                 dataKey="error"
                 stackId="a"
                 {...stackedBarSeparatorProps}
@@ -156,6 +157,7 @@ export function SpanCountTimeSeries({
                 hide={isDataKeyHidden("error")}
               />
               <Bar
+                isAnimationActive={false}
                 dataKey="unset"
                 stackId="a"
                 {...stackedBarSeparatorProps}
@@ -163,6 +165,7 @@ export function SpanCountTimeSeries({
                 hide={isDataKeyHidden("unset")}
               />
               <Bar
+                isAnimationActive={false}
                 dataKey="ok"
                 stackId="a"
                 {...stackedBarSeparatorProps}

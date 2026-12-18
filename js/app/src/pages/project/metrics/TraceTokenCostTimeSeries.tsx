@@ -166,6 +166,7 @@ export function TraceTokenCostTimeSeries({
                 {...defaultTooltipProps}
               />
               <Bar
+                isAnimationActive={false}
                 dataKey="prompt"
                 stackId="a"
                 {...stackedBarSeparatorProps}
@@ -173,6 +174,7 @@ export function TraceTokenCostTimeSeries({
                 hide={isDataKeyHidden("prompt")}
               />
               <Bar
+                isAnimationActive={false}
                 dataKey="completion"
                 stackId="a"
                 {...stackedBarSeparatorProps}
