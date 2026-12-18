@@ -14,6 +14,9 @@
     <a target="_blank" href="https://pypistats.org/packages/arize-phoenix"><img alt="PyPI downloads per month" src="https://img.shields.io/pypi/dm/arize-phoenix?style=flat-square&labelColor=24292f&color=0969da&label=downloads"></a>
     <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/arizephoenix/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=docker&logoColor=white&label=pulls"></a>
     <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=github&logoColor=white&label=stars"></a>
+    <a target="_blank" href="https://twitter.com/ArizePhoenix"><img alt="Follow Arize Phoenix on X" src="https://img.shields.io/badge/-follow-0969da?style=flat-square&labelColor=24292f&logo=x&logoColor=white"></a>
+    <a target="_blank" href="https://www.linkedin.com/showcase/113218220"><img alt="Follow Arize Phoenix on LinkedIn" src="https://img.shields.io/badge/linkedin-follow-0969da?style=flat-square&labelColor=24292f&logo=linkedin&logoColor=white"></a>
+    <a target="_blank" href="https://bsky.app/profile/arize-phoenix.bsky.social"><img alt="Follow Arize Phoenix on Bluesky" src="https://img.shields.io/badge/bluesky-follow-0969da?style=flat-square&labelColor=24292f&logo=bluesky&logoColor=white"></a>
     <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=8e8e8b34-7900-43fa-a38f-1f070bd48c64&page=README.md" />
 </p>
 
@@ -431,14 +434,6 @@ You can opt-out of telemetry by setting the environment variable: `PHOENIX_TELEM
 ## Community
 
 Join our community to connect with thousands of AI builders.
-
-- 📚 Read our [documentation](https://arize.com/docs/phoenix).
-- 🌟 Leave a star on our [GitHub](https://github.com/Arize-ai/phoenix).
-- 🐞 Report bugs with [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
-- 𝕏 Follow us on [𝕏](https://twitter.com/ArizePhoenix).
-- 💼 Follow us on [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🦋 Follow us on [Bluesky](https://bsky.app/profile/arize-phoenix.bsky.social).
-- 🧑‍🏫 Deep dive into everything [Agents](http://arize.com/ai-agents/) and [LLM Evaluations](https://arize.com/llm-evaluation) on Arize's Learning Hubs.
 
 <p>
     <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" height="44" /></picture></a>
