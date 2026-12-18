@@ -867,7 +867,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-client"
-version = "5.1.0"
+version = "5.1.1"
 source = { editable = "packages/phoenix-client" }
 dependencies = [
     { name = "certifi" },
