@@ -1,23 +1,24 @@
 import { css } from "@emotion/react";
 
-import { Flex, ProgressBar, Text } from "@phoenix/components";
+import { Text } from "@phoenix/components";
 import {
-  AnnotationColorSwatch,
   type AnnotationConfig,
   AnnotationScoreText,
-  getAnnotationScoreColorProps,
-  getOptimizationBounds,
-  getOptimizationValueFromConfig,
 } from "@phoenix/components/annotation";
 import { Skeleton } from "@phoenix/components/core/loading";
 import type { ExecutionState } from "@phoenix/components/core/types";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { useWordColor } from "@phoenix/hooks";
-import { calculateAnnotationScorePercentile } from "@phoenix/pages/experiment/utils";
+import { assertUnreachable } from "@phoenix/typeUtils";
 import { floatFormatter } from "@phoenix/utils/numberFormatUtils";
 
 import { indexSummariesByAnnotationName } from "./experimentDeltaUtils";
 import { ExperimentAnnotationMeanDelta } from "./ExperimentMetricDelta";
+import { ExperimentScoreBar } from "./ExperimentScoreBar";
+import {
+  getScoreBarScale,
+  getUnfavorableOptimizationValue,
+} from "./experimentScoreUtils";
 
 /**
  * The shape of annotation summary data needed to render aggregates.
@@ -56,20 +57,37 @@ type ExperimentAnnotationAggregatesProps = {
   baseAnnotationSummaries?: readonly AnnotationSummary[];
 };
 
+// One grid for the whole list, so values and deltas line up across rows
 const listCSS = css`
   display: grid;
-  grid-template-columns:
-    minmax(100px, max-content) minmax(70px, max-content)
-    minmax(100px, 1fr);
+  grid-template-columns: minmax(100px, 1fr) max-content max-content;
   column-gap: var(--global-dimension-size-100);
 `;
 
 const listItemCSS = css`
-  height: var(--global-dimension-size-350);
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
+  // A fixed line height keeps rows aligned across columns with and without deltas
+  grid-template-rows: var(--global-dimension-size-300) auto;
   align-items: center;
+  row-gap: var(--global-dimension-size-25);
+  padding-block: var(--global-dimension-size-25);
+
+  .experiment-annotation-aggregate__value {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--global-dimension-size-100);
+  }
+  .experiment-annotation-aggregate__delta {
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+  }
+  .experiment-annotation-aggregate__bar {
+    grid-column: 1 / -1;
+  }
 `;
 
 const placeholderCSS = css`
@@ -123,8 +141,8 @@ export function ExperimentAnnotationAggregates({
 }
 
 /**
- * Individual annotation aggregate item with color swatch, score text, and progress bar.
- * Extracted to allow useWordColor hook per annotation.
+ * One annotation's average: the name, the value and its delta on one line,
+ * over a bar in the annotation's color that spans the row.
  */
 function ExperimentAnnotationAggregateItem({
   config,
@@ -142,77 +160,32 @@ function ExperimentAnnotationAggregateItem({
   baseMeanScore?: number | null;
 }) {
   const annotationColor = useWordColor(config.name);
-  const { lowerBound, upperBound } = getOptimizationBounds(config);
-  // Default to 0-1 range if bounds not specified
-  const min = lowerBound ?? 0;
-  const max = upperBound ?? 1;
-
-  const optimizationValue = getOptimizationValueFromConfig({
+  const { min, max } = getScoreBarScale({
     config,
-    score: meanScore,
+    fallbackMin: 0,
+    fallbackMax: 1,
   });
-  const { "data-direction": direction, css: scoreColorCSS } =
-    getAnnotationScoreColorProps(optimizationValue);
-
-  const scorePercentile = calculateAnnotationScorePercentile(
-    meanScore ?? 0,
-    min,
-    max
-  );
+  const barLabel = `${config.name} average score`;
 
   return (
     <li css={listItemCSS}>
-      {/* Column 1: Color swatch + annotation name */}
-      <Flex
-        direction="row"
-        gap="size-100"
-        alignItems="center"
-        justifySelf="start"
-        minWidth={0}
-        maxWidth="100%"
-      >
-        <span
-          css={css`
-            flex: none;
-          `}
-        >
-          <AnnotationColorSwatch annotationName={config.name} />
-        </span>
-        <Text color="inherit" minWidth={0} weight="heavy">
-          <Truncate maxWidth="100%">{config.name}</Truncate>
+      <Text color="inherit" minWidth={0} weight="heavy">
+        <Truncate maxWidth="100%">{config.name}</Truncate>
+      </Text>
+      <span className="experiment-annotation-aggregate__value">
+        <Text size="S" fontFamily="mono" color="gray-500">
+          AVG
         </Text>
-      </Flex>
-
-      {/* Column 2: AVG prefix + score value */}
-      {executionState === "idle" ? (
-        <Flex direction="row" gap="size-100" alignItems="center">
-          <Text size="S" fontFamily="mono" color="gray-500">
-            AVG
-          </Text>
-          <Text size="S" fontFamily="mono" color="text-300">
-            --
-          </Text>
-        </Flex>
-      ) : executionState === "running" ? (
-        <Flex direction="row" gap="size-100" alignItems="center">
-          <Text size="S" fontFamily="mono" color="gray-500">
-            AVG
-          </Text>
-          <Skeleton width={40} height="1em" />
-        </Flex>
-      ) : (
-        <Flex direction="row" gap="size-100" alignItems="center">
-          <Text size="S" fontFamily="mono" color="gray-500">
-            AVG
-          </Text>
-          <AnnotationScoreText
-            size="S"
-            fontFamily="mono"
-            optimizationValue={optimizationValue}
-          >
-            <Truncate maxWidth="100%">{floatFormatter(meanScore)}</Truncate>
-          </AnnotationScoreText>
-          {baseMeanScore !== undefined && meanScore != null && (
+        <AggregateValue
+          executionState={executionState}
+          meanScore={meanScore}
+          config={config}
+        />
+      </span>
+      <span className="experiment-annotation-aggregate__delta">
+        {executionState === "complete" &&
+          baseMeanScore !== undefined &&
+          meanScore != null && (
             <ExperimentAnnotationMeanDelta
               annotationName={config.name}
               meanScore={meanScore}
@@ -221,48 +194,61 @@ function ExperimentAnnotationAggregateItem({
               tooltipPlacement="top"
             />
           )}
-        </Flex>
-      )}
-
-      {/* Column 3: Progress bar */}
-      {executionState === "idle" ? (
-        <ProgressBar
-          css={css`
-            align-self: center;
-            --mod-barloader-fill-color: ${annotationColor};
-          `}
-          value={0}
-          height="var(--global-dimension-size-50)"
-          width="100%"
-          aria-label={`${config.name} average score`}
-        />
-      ) : executionState === "running" ? (
-        <Skeleton
-          width="100%"
-          height="var(--global-dimension-size-50)"
-          css={css`
-            align-self: center;
-          `}
-        />
-      ) : (
-        <ProgressBar
-          data-direction={direction}
-          css={css(
-            scoreColorCSS,
-            css`
-              align-self: center;
-              --mod-barloader-fill-color: var(
-                --annotation-score-color,
-                ${annotationColor}
-              );
-            `
-          )}
-          value={meanScore != null ? scorePercentile : 0}
-          height="var(--global-dimension-size-50)"
-          width="100%"
-          aria-label={`${config.name} average score`}
-        />
-      )}
+      </span>
+      <span className="experiment-annotation-aggregate__bar">
+        {executionState === "running" ? (
+          <Skeleton width="100%" height="var(--global-dimension-size-40)" />
+        ) : (
+          <ExperimentScoreBar
+            score={executionState === "complete" ? meanScore : null}
+            min={min}
+            max={max}
+            color={annotationColor}
+            label={barLabel}
+          />
+        )}
+      </span>
     </li>
   );
+}
+
+function AggregateValue({
+  executionState,
+  meanScore,
+  config,
+}: {
+  executionState: ExecutionState;
+  meanScore: number | null | undefined;
+  config: AnnotationConfig;
+}) {
+  const missingValue = (
+    <Text size="S" fontFamily="mono" color="text-300">
+      --
+    </Text>
+  );
+  switch (executionState) {
+    case "running":
+      return <Skeleton width={40} height="1em" />;
+    case "idle":
+      return missingValue;
+    case "complete":
+      if (meanScore == null) {
+        return missingValue;
+      }
+      return (
+        <AnnotationScoreText
+          size="S"
+          fontFamily="mono"
+          optimizationValue={getUnfavorableOptimizationValue({
+            config,
+            score: meanScore,
+          })}
+          hasBackground={false}
+        >
+          {floatFormatter(meanScore)}
+        </AnnotationScoreText>
+      );
+    default:
+      return assertUnreachable(executionState);
+  }
 }
