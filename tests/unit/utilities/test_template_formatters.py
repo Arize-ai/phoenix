@@ -2,7 +2,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import pystache.context as pystache_context  # type: ignore[import-untyped]
 import pytest
+from pystache.parser import _PartialNode  # type: ignore[import-untyped]
 
 from phoenix.utilities.template_formatters import (
     DotDict,
@@ -1371,7 +1373,83 @@ class TestRenderLimits:
         with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
             MustacheTemplateFormatter().format(template, items=list(range(1_000)))
 
-    def test_mustache_sections_nested_past_recursion_limit_are_rejected(self) -> None:
-        template = "{{#items}}" * 400 + "{{/items}}" * 400
+    @pytest.mark.parametrize(
+        "open_tag, close_tag",
+        [
+            pytest.param("{{#items}}", "{{/items}}", id="section"),
+            pytest.param("{{^empty}}", "{{/empty}}", id="inverted-section"),
+        ],
+    )
+    @pytest.mark.parametrize("depth", [101, 400, 1_000, 3_000])
+    def test_mustache_sections_nested_past_limit_are_rejected(
+        self, open_tag: str, close_tag: str, depth: int
+    ) -> None:
+        template = open_tag * depth + close_tag * depth
         with pytest.raises(TemplateFormatterError, match="nested too deeply"):
-            MustacheTemplateFormatter().format(template, items=[1])
+            MustacheTemplateFormatter().format(template, items=[1], empty=[])
+
+    def test_mustache_sections_nested_to_the_limit_render(self) -> None:
+        template = "{{#items}}" * 100 + "{{text}}" + "{{/items}}" * 100
+        assert MustacheTemplateFormatter().format(template, items=[1], text="ok") == "ok"
+
+    @pytest.mark.parametrize("depth", [0, 98])
+    @pytest.mark.parametrize(
+        "lookup",
+        [
+            pytest.param("[m]", id="variable"),
+            pytest.param("[#m][/m]", id="section"),
+            pytest.param("[^m][/m]", id="inverted-section"),
+        ],
+    )
+    def test_mustache_lookups_that_render_nothing_stop_quickly(
+        self, lookup: str, depth: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Each lookup of a missing name searches every enclosing context. Short
+        # delimiters keep the template text, and so the section's charge, small, so
+        # without a charge per lookup this runs millions of searches that render nothing.
+        template = (
+            "{{=[ ]=}}"
+            + "[#outer]" * depth
+            + "[#items]"
+            + lookup * 1_000
+            + "[/items]"
+            + "[/outer]" * depth
+        )
+        search_context = pystache_context._get_value
+        num_context_searches = 0
+
+        def count_context_searches(context: Any, key: str) -> Any:
+            nonlocal num_context_searches
+            num_context_searches += 1
+            return search_context(context, key)
+
+        monkeypatch.setattr(pystache_context, "_get_value", count_context_searches)
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
+        assert num_context_searches < 1_000_000
+
+    @pytest.mark.parametrize("depth", [0, 98])
+    def test_mustache_partials_that_render_nothing_stop_quickly(
+        self, depth: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Every partial renders empty, but each one still parses a template.
+        template = (
+            "{{=[ ]=}}"
+            + "[#outer]" * depth
+            + "[#items]"
+            + "[>m]" * 1_000
+            + "[/items]"
+            + "[/outer]" * depth
+        )
+        render_partial = _PartialNode.render
+        num_partial_renders = 0
+
+        def count_partial_renders(node: Any, engine: Any, context: Any) -> Any:
+            nonlocal num_partial_renders
+            num_partial_renders += 1
+            return render_partial(node, engine, context)
+
+        monkeypatch.setattr(_PartialNode, "render", count_partial_renders)
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
+        assert num_partial_renders < 1_000_000

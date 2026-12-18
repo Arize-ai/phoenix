@@ -130,6 +130,7 @@ class MacCatalogRegion()
 - `id` _str_
 - `default_model` _str_
 - `models` _tuple\[MacCatalogModel, ...\]_
+- `max_reservation_periods` _Optional\[int\] = None_
 
 ## MacCatalogModel
 

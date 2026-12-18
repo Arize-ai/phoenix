@@ -13,6 +13,43 @@ from typing_extensions import Protocol, TypedDict, TypeGuard, runtime_checkable
 
 from phoenix.client.__generated__ import v1
 
+__all__ = [
+    "JSONSerializable",
+    "ExperimentId",
+    "DatasetId",
+    "DatasetVersionId",
+    "RepetitionNumber",
+    "ExperimentRunId",
+    "TraceId",
+    "TaskOutput",
+    "ExampleOutput",
+    "ExampleMetadata",
+    "ExampleInput",
+    "Score",
+    "Label",
+    "Explanation",
+    "EvaluatorName",
+    "EvaluatorKind",
+    "Experiment",
+    "ExperimentRun",
+    "ExperimentEvaluation",
+    "EvaluationResult",
+    "AnnotatorKind",
+    "EvaluationScore",
+    "ScoreResult",
+    "EvalsEvaluator",
+    "ExperimentEvaluationRun",
+    "ExperimentTask",
+    "EvaluatorOutput",
+    "Evaluator",
+    "BaseEvaluator",
+    "RanExperiment",
+    "ExampleProxy",
+    "ExperimentEvaluator",
+    "ExperimentEvaluators",
+    "RateLimitErrors",
+]
+
 # Type aliases
 JSONSerializable = Optional[Union[dict[str, Any], list[Any], str, int, float, bool]]
 ExperimentId = str

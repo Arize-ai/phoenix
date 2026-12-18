@@ -514,7 +514,6 @@ def default_tqdm_progress_bar_formatter(title: str) -> str:
 
 
 __all__ = [
-    "emoji_guard",
     "download_benchmark_dataset",
     # evals 2.0
     "InputMappingType",

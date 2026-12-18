@@ -118,7 +118,7 @@ def _trace_seed(trajectory: Mapping[str, Any]) -> str:
         return _span_seed(trajectory, None)
     standalone_v17 = (
         _schema_minor_version(trajectory) >= 7
-        and "trajectory_id" not in trajectory
+        and _text(trajectory.get("trajectory_id")) is None
         and session_id == _base_session_id(session_id)
         and not trajectory.get("continued_trajectory_ref")
     )
@@ -273,41 +273,63 @@ def _build_subagent_ref_map(
 def _flatten_atif_trajectories(
     trajectories: Sequence[Mapping[str, Any]],
 ) -> List[Mapping[str, Any]]:
-    """Return every trajectory plus its embedded ATIF v1.7 subagents.
+    """List each trajectory followed by the subagents nested inside it.
 
-    An embedded subagent without a ``session_id`` inherits the nearest parent
-    session. Its parent span context is resolved against the containing parent
-    only and stored under a Phoenix-private key, so identical child IDs under
-    different parents do not collide.
+    For a separately supplied trajectory, look up its caller among previously
+    visited trajectories before computing span IDs. This keeps its nested
+    subagents in the caller's trace, including when the trajectory continues
+    an earlier subagent.
+
+    For a nested trajectory, look up the caller only in the containing
+    trajectory. Different parents can reuse the same child ID. A child with
+    a missing or null session ID inherits its parent's session.
     """
     flattened: List[Mapping[str, Any]] = []
+    parent_span_context_by_child_id: Dict[str, _SpanContext] = {}
 
     def visit(
         trajectory: Mapping[str, Any],
         inherited_session_id: Optional[str],
         parent_span_context: Optional[_SpanContext],
+        *,
+        is_nested_inside_parent_trajectory: bool,
     ) -> None:
         document = dict(trajectory)
-        if "session_id" not in document and inherited_session_id:
+        if not _text(document.get("session_id")) and inherited_session_id:
             document["session_id"] = inherited_session_id
-        if parent_span_context is not None:
+            # An embedded subagent that inherits a parent's `-cont-N` session ID
+            # is not itself a continuation unless explicitly marked as one.
+            document.setdefault(_IS_CONTINUATION_KEY, False)
+        if is_nested_inside_parent_trajectory and parent_span_context is not None:
             document[_PARENT_SPAN_CONTEXT_KEY] = parent_span_context
         flattened.append(document)
+
+        resolved_parent_context = (
+            parent_span_context
+            if is_nested_inside_parent_trajectory
+            else _get_parent_span_context(document, parent_span_context_by_child_id)
+        )
+        ids = _trajectory_ids(document, resolved_parent_context)
+        local_parent_span_context_by_child_id: Dict[str, _SpanContext] = {}
+        _register_subagent_refs(local_parent_span_context_by_child_id, document, ids)
+        for child_id, parent_context in local_parent_span_context_by_child_id.items():
+            parent_span_context_by_child_id.setdefault(child_id, parent_context)
 
         children = trajectory.get("subagent_trajectories")
         if not isinstance(children, list):
             return
-        local_ref_map: Dict[str, _SpanContext] = {}
-        _register_subagent_refs(
-            local_ref_map, document, _trajectory_ids(document, parent_span_context)
-        )
-        session_id = _session_id(trajectory, inherited_session_id)
+        session_id = _session_id(document, inherited_session_id)
         for child in children:
             if isinstance(child, Mapping):
-                visit(child, session_id, _get_parent_span_context(child, local_ref_map))
+                visit(
+                    child,
+                    session_id,
+                    _get_parent_span_context(child, local_parent_span_context_by_child_id),
+                    is_nested_inside_parent_trajectory=True,
+                )
 
     for trajectory in trajectories:
-        visit(trajectory, None, None)
+        visit(trajectory, None, None, is_nested_inside_parent_trajectory=False)
     return flattened
 
 
@@ -987,6 +1009,15 @@ def _prepare_document(
     )
 
 
+def _is_trajectory_continuation(trajectory: Mapping[str, Any]) -> bool:
+    """Use the explicit flag when present because a child can inherit a session suffix."""
+    continuation_flag = trajectory.get(_IS_CONTINUATION_KEY)
+    if continuation_flag is not None:
+        return bool(continuation_flag)
+    session_id = trajectory.get("session_id")
+    return isinstance(session_id, str) and session_id != _base_session_id(session_id)
+
+
 def _root_name_and_metadata(doc: _Document) -> tuple[str, Dict[str, Any]]:
     """Return the root span name and the agent metadata it carries."""
     trajectory, agent = doc.trajectory, doc.agent
@@ -1000,11 +1031,7 @@ def _root_name_and_metadata(doc: _Document) -> tuple[str, Dict[str, Any]]:
         metadata["final_metrics"] = trajectory["final_metrics"]
 
     name = str(agent.get("name") or "agent")
-    session_id = trajectory.get("session_id")
-    is_continuation = bool(trajectory.get(_IS_CONTINUATION_KEY)) or (
-        isinstance(session_id, str) and session_id != _base_session_id(session_id)
-    )
-    if is_continuation:
+    if _is_trajectory_continuation(trajectory):
         metadata["is_continuation"] = True
         index = trajectory.get(_CONTINUATION_INDEX_KEY)
         if isinstance(index, int) and index > 0:

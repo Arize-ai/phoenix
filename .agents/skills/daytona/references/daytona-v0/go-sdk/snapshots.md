@@ -567,7 +567,7 @@ _, err := client.Snapshot.List(ctx, &page, &limit)
 
 Activate an inactive snapshot.
 
-Snapshots automatically become inactive after 2 weeks of not being used.
+Daytona v0 snapshots automatically become inactive after 2 weeks of not being used. Daytona v2 has a different rule: an image with a name is kept until it is deleted, and an image without a name is deleted after at most 7 days without a new sandbox created from it. See [anonymous images](https://www.daytona.com/docs/images#anonymous-images) in the Daytona v2 documentation.
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the three dots at the end of the row for the snapshot you want to activate

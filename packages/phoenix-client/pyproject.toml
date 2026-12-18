@@ -71,7 +71,7 @@ dev = [
 ]
 
 [project.entry-points.pytest11]
-phoenix = "phoenix.client.pytest.plugin"
+phoenix = "phoenix.client.pytest._plugin"
 
 # Harbor is opt-in and only imported when selected with ``--plugin arize-phoenix``.
 [project.entry-points."harbor.plugins"]

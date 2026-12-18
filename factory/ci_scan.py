@@ -8,7 +8,8 @@
 """Triage a failed CI run on main into `ci-failure` issues.
 
 Factory CI Scan runs this when a workflow in `SUITES` fails: the Python All Platforms nightly,
-a push-to-main Python CI run, or the Playwright nightly. It keeps the failed jobs that test
+a push-to-main Python CI run, the Playwright nightly, or a push-to-main Docker nightly publish.
+It keeps the failed jobs that test
 `main` (the Python nightly's `version-*` cells are left to their branch's PR), reads their
 failing test IDs, where the workflow's log has them, to skip what an open `ci-failure`
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
@@ -114,6 +115,20 @@ SUITES = {
         tests=None,
         rerun=True,
         reference="playwright.md",
+        dispatch=False,
+    ),
+    # Every push to main publishes the `nightly` image tags. Only the build and publish jobs
+    # are triaged: `Prepare image tags` computes a string, and the Slack job is the alert.
+    # The jobs run no tests, so a failed job is tracked as a whole. Never rerun: a rerun of an
+    # older push's run would publish its commit over the newer push's `nightly` tags, and the
+    # workflow cancels the run in progress on its branch. The ci lane has not been shown to
+    # build or publish images, so its issues are for people.
+    "Publish nightly Docker image": Suite(
+        events=("push",),
+        jobs=r"^(Build|Publish) ",
+        tests=None,
+        rerun=False,
+        reference="docker.md",
         dispatch=False,
     ),
 }

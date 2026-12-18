@@ -20,6 +20,10 @@ from phoenix.client.resources.experiments.types import (
     is_score_result,
 )
 
+__all__ = [
+    "create_evaluator",
+]
+
 
 def _score_to_experiment_evaluation(score: EvaluationScore) -> ExperimentEvaluation:
     result: ExperimentEvaluation = {}

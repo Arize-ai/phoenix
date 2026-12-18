@@ -1,0 +1,9 @@
+{
+  "id": "python-evals",
+  "title": "Phoenix Python Evals API",
+  "extractor": "python-public-api",
+  "renderer": "api",
+  "inputs": {
+    "root": "packages/phoenix-evals"
+  }
+}

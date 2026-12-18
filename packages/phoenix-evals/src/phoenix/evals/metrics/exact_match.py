@@ -1,5 +1,9 @@
 from ..evaluators import Score, create_evaluator
 
+__all__ = [
+    "exact_match",
+]
+
 
 @create_evaluator(name="exact_match", kind="code")
 def exact_match(output: str, expected: str) -> Score:

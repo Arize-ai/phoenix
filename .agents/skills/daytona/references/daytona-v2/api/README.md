@@ -21,6 +21,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `POST` | `/sandboxes` | [Create a sandbox](./sandboxes.md#create-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/batch-wait` | [Wait for sandboxes](./sandboxes.md#wait-for-sandboxes) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/from-snapshot` | [Create a sandbox from a snapshot](./sandboxes.md#create-a-sandbox-from-a-snapshot) | [sandboxes](./sandboxes.md) |
+| `POST` | `/sandboxes/gpu` | [Create a GPU sandbox](./sandboxes.md#create-a-gpu-sandbox) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/macos` | [Create a macOS sandbox](./sandboxes.md#create-a-macos-sandbox) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/search` | [Search sandboxes](./sandboxes.md#search-sandboxes) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}` | [Get a sandbox](./sandboxes.md#get-a-sandbox) | [sandboxes](./sandboxes.md) |
@@ -36,6 +37,9 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/sandboxes/{sandbox_id}/network-policy` | [Get the sandbox network policy](./sandboxes.md#get-the-sandbox-network-policy) | [sandboxes](./sandboxes.md) |
 | `PUT` | `/sandboxes/{sandbox_id}/network-policy` | [Set a sandbox network policy](./sandboxes.md#set-a-sandbox-network-policy) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/pause` | [Pause a sandbox](./sandboxes.md#pause-a-sandbox) | [sandboxes](./sandboxes.md) |
+| `GET` | `/sandboxes/{sandbox_id}/process-exit-action` | [Get the sandbox process exit action](./sandboxes.md#get-the-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
+| `POST` | `/sandboxes/{sandbox_id}/process-exit-action` | [Create a sandbox process exit action](./sandboxes.md#create-a-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
+| `DELETE` | `/sandboxes/{sandbox_id}/process-exit-action` | [Delete the sandbox process exit action](./sandboxes.md#delete-the-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/reset-idle-timer` | [Reset a sandbox idle timer](./sandboxes.md#reset-a-sandbox-idle-timer) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/restart` | [Restart a sandbox](./sandboxes.md#restart-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/resume` | [Resume a sandbox](./sandboxes.md#resume-a-sandbox) | [sandboxes](./sandboxes.md) |

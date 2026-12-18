@@ -2,17 +2,18 @@
 
 The states of a sandbox and the actions that move it between them.
 
-A sandbox lifecycle is the set of states that a sandbox moves through from creation to deletion. A sandbox changes state when a user acts on it, or on its own when a timeout elapses. The actions it accepts, and what it keeps across them, depend on its type.
+A sandbox lifecycle is the set of states that a sandbox moves through from creation to deletion. A sandbox changes state when a user acts on it, or on its own when a timeout elapses.
 
-An ephemeral sandbox cannot be stopped or paused to be used later. Timeouts act on a sandbox without a request, and the action of each timeout decides whether the sandbox keeps its disk and memory.
+The lifecycle of a sandbox is the record of its states that the platform keeps for that sandbox alone, so an action on one sandbox never changes the state of another. Each state decides whether the sandbox holds a processor, memory, and disk.
 
 Use lifecycle actions to free the processor and memory of a sandbox between tasks and to continue its work later. To start new sandboxes from a sandbox that is already set up, capture an [image](./images.md#capture-images) of it instead.
 
-| **Lifecycle**              | [**Linux**](./linux-sandboxes.md) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md) | [**GPU**](../platform/gpu-sandboxes.md) |
+| **Lifecycle**              | **Linux** | **Windows** | **macOS** | **GPU** |
 | -------------------------- | --------- | ----------- | --------- | ------- |
 | [**Stop and start**](#stop--start) | ✓         | ✓           | ✓         | ✗       |
-| [**Pause and resume**](#pause--resume) | ✓         | ✗           | ✓         | ✗       |
-| [**Fork**](#fork) | ✓         | ✗           | ✓         | ✗       |
+| [**Restart**](#restart) | ✓         | ✓           | ✗         | ✓       |
+| [**Pause and resume**](#pause--resume) | ✓         | ✓           | ✓         | ✗       |
+| [**Fork**](#fork) | ✓         | ✓           | ✓         | ✗       |
 | [**Delete**](#delete) | ✓         | ✓           | ✓         | ✓       |
 | [**Spot (Preemption)**](./preemption.md) | ✓ | ✓ | ✗ | ✗ |
 
@@ -21,6 +22,7 @@ Use lifecycle actions to free the processor and memory of a sandbox between task
 - [States](#states)
 - [Wait for state](#wait-for-state)
 - [Stop / start](#stop--start)
+- [Restart](#restart)
 - [Pause / resume](#pause--resume)
 - [Fork](#fork)
 - [Timeouts](#timeouts)
@@ -31,11 +33,9 @@ Use lifecycle actions to free the processor and memory of a sandbox between task
 
 A state is the condition of a sandbox at one point in its lifecycle, such as running or stopped. The state decides which requests the sandbox accepts and which actions can move it to another state.
 
-The state of a sandbox is the single condition that the platform records for it at each moment, from its creation to its deletion. Each move to another state has one trigger, either a request on the sandbox or the platform itself, as when a timeout elapses. A sandbox in a resting state never runs again on its own, and a final state ends its lifecycle.
+The state of a sandbox is the single condition that the platform records for it at each moment. Each move to another state has one trigger, either a request on the sandbox or the platform itself. A sandbox in a resting state never runs again on its own, and a final state ends its lifecycle.
 
-Read the state of a sandbox before you act on it, and [wait for a state](#wait-for-state) when the next step needs one. A state read earlier can be out of date by the time the next request arrives.
-
-**Sandbox states:**
+Read the state of a sandbox before you act on it, and [wait for a state](#wait-for-state) when the next step needs one. Each step of a workflow then acts on a sandbox that is ready for it.
 
 | **State**        | **API status**                 | **Kind**    | **Description**                                                                 |
 | ---------------- | ------------------------------ | ----------- | ------------------------------------------------------------------------------- |
@@ -52,18 +52,16 @@ Read the state of a sandbox before you act on it, and [wait for a state](#wait-f
 | **`error`**      | **`failed`**, **`lost`**       | Final       | The image build, create, or boot failed, or the host or virtual machine of the sandbox was lost. The sandbox refuses a start and a resume, and accepts only a delete. |
 | **`unknown`**    |                                |             | The SDK does not recognize the status the API reports, because the API can add statuses. |
 
-**State transitions:**
-
 | **Initial state** | **Target state** | **Trigger**                                                                        |
 | ----------------- | ---------------- | ---------------------------------------------------------------------------------- |
 | **`queued`**      | **`creating`**   | The image is ready and the create request is published for placement.             |
 | **`creating`**    | **`starting`**   | The host has prepared the image and boots the virtual machine.                             |
 | **`starting`**    | **`started`**    | The sandbox finishes booting and accepts requests.                                 |
-| **`started`**     | **`stopping`**   | A stop or a restart is requested, a timeout with the stop action elapses, or the platform [reclaims](./preemption.md#reclaim-outcomes) a persistent spot sandbox that runs Windows or has a volume attached. |
+| **`started`**     | **`stopping`**   | A stop is requested, a Linux or Windows sandbox restarts, a timeout with the stop action elapses, or the platform [reclaims](./preemption.md#reclaim-outcomes) a persistent spot sandbox that has a volume attached. |
 | **`stopping`**    | **`stopped`**    | The virtual machine has shut down and the disk is kept.                                    |
-| **`started`**     | **`pausing`**    | A pause is requested, a timeout with the pause action elapses, or the platform reclaims a persistent spot sandbox that runs Linux with no volume attached. |
+| **`started`**     | **`pausing`**    | A pause is requested, a timeout with the pause action elapses, or the platform reclaims a persistent spot sandbox with no volume attached. |
 | **`pausing`**     | **`paused`**     | The memory and processes are saved.                                                |
-| **`paused`**      | **`stopping`**   | A stop is requested for a paused macOS sandbox, which discards its saved memory and keeps its disk. |
+| **`paused`**      | **`stopping`**   | A stop is requested for a paused sandbox, which discards its saved memory and keeps its disk. |
 | **`stopped`**, **`paused`** | **`creating`** | A start or a resume is requested.                                        |
 | **`creating`**, **`starting`**, **`started`** | **`destroying`** | A delete is requested, a timeout elapses, or the platform reclaims an ephemeral spot sandbox. |
 | **`queued`**, **`creating`**, **`stopped`**, **`paused`**, **`error`** | **`destroyed`** | A delete is requested for a sandbox with no running virtual machine, so it skips **`destroying`**. |
@@ -76,6 +74,13 @@ Read the state of a sandbox before you act on it, and [wait for a state](#wait-f
 
 Wait for a sandbox to reach a state before a step that needs that state. A wait is a call that blocks until a resource reaches a target state or a time limit passes.
 
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Reaches every state, and reaches `stopped` and `paused` only when it is persistent. |
+| **Windows** | ✓ | Reaches every state, and reaches `stopped` and `paused` only when it is persistent. |
+| **macOS** | ✓ | Reaches every state, and reaches `stopped` and `paused` only when it is persistent. |
+| **GPU** | ✓ | Never reaches `stopping`, `stopped`, `pausing`, or `paused`. |
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -85,10 +90,10 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create({ waitSeconds: 0 })
 
 // Block until the sandbox is started; returns the sandbox
-await sandbox.wait({ until: 'started', timeoutSeconds: 60 })
+await sandbox.wait({ until: 'started', timeoutSeconds: 60 }) // [!code highlight] [!code word:sandbox.wait:1]
 
 // Block until the sandbox is in one of the listed states
-await sandbox.wait({ until: ['starting', 'started'], timeoutSeconds: 60 })
+await sandbox.wait({ until: ['starting', 'started'], timeoutSeconds: 60 }) // [!code highlight] [!code word:sandbox.wait:1]
 ```
 
 | **Parameter** | **Description** |
@@ -96,15 +101,20 @@ await sandbox.wait({ until: ['starting', 'started'], timeoutSeconds: 60 })
 | `timeoutSeconds` | Sets the wait limit in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 | `until` | Sets one state or a list of states, and wait() returns on any of them.<br />**Default:** `'started'`<br />**Value:** `queued`, `starting`, `started`, `pausing`, `paused`, `stopping`, `stopped`, `destroying`, or `destroyed` |
 
+> **Notes:**
+>
+> - **Effects:** The call fails when the timeout passes or the sandbox reaches `error`. It also fails when the sandbox starts to be deleted, unless until holds `destroyed`.
+
 ## Stop / start
 
 Stop a sandbox to shut down its operating system and free its processor and memory, and start it to boot again from the same disk. A stop is a clean shutdown that keeps the disk, unlike a delete.
 
-| **Sandbox type** | **Restart** | **Start**                                                                                                                     | **Reservation**                                                                                                |
-| ---------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Linux**        | ✓           | Boots from the kept disk, and discards the saved memory and processes of a paused sandbox                                     | None                                                                                                           |
-| **Windows**      | ✓           | Boots from the kept disk                                                                                                      | None                                                                                                           |
-| **macOS** | ✗ | Boots on any Mac of the organization that has room, and iCloud asks the user to sign in again after a move to a different Mac. A paused sandbox refuses a start, so resume it, or stop it first to discard its saved memory and keep its disk | A start with no reservation in the region buys one if [auto-reserve](./macos-sandboxes.md#auto-reserve) is on. A stopped sandbox does not keep [automatic renewal](./macos-sandboxes.md#automatic-renewal) going |
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | A start boots a stopped or paused sandbox from the kept disk, and discards the saved memory and processes of a paused sandbox. |
+| **Windows** | ✓ | A start boots a stopped or paused sandbox from the kept disk. |
+| **macOS** | ✓ | A start boots a stopped or paused sandbox from the kept disk on any Mac of the organization that has room, and discards the saved memory and processes of a paused sandbox. |
+| **GPU** | ✗ | A GPU sandbox is always ephemeral, so it runs until it is deleted. |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -117,34 +127,67 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create({ persistent: true })
 
-await sandbox.stop()
-await sandbox.start({ timeoutSeconds: 120 })
-
-// Restart a running Linux or Windows sandbox in one call
-await sandbox.restart({ timeoutSeconds: 120 })
+await sandbox.stop() // [!code highlight] [!code word:stop:1]
+await sandbox.start({ timeoutSeconds: 120 }) // [!code highlight] [!code word:start:1]
 
 // Stop a sandbox by ID, without fetching it first
-await daytona.v2.stop('SANDBOX_ID')
+await daytona.v2.stop('SANDBOX_ID') // [!code highlight] [!code word:stop:1]
 
 // Start a stopped sandbox by ID
-await daytona.v2.start('SANDBOX_ID', { timeoutSeconds: 120 })
-
-// Restart a running Linux or Windows sandbox by ID
-await daytona.v2.restart('SANDBOX_ID', { timeoutSeconds: 120 })
+await daytona.v2.start('SANDBOX_ID', { timeoutSeconds: 120 }) // [!code highlight] [!code word:start:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `timeoutSeconds` | Sets how many seconds the call waits for the sandbox to reach the new state.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be persistent, which is set when it is created. The sandbox must be `stopped` or `paused`, so wait for a stop or a pause to finish first.
+> - **Effects:** After a macOS sandbox starts on a different Mac, iCloud asks the user to sign in again.
+
+## Restart
+
+Restart a sandbox to boot its operating system again in one request. A restart ends every process and clears the memory, and the disk stays as it is.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Stops a running persistent sandbox, and starts it again from the kept disk. |
+| **Windows** | ✓ | Stops a running persistent sandbox, and starts it again from the kept disk. |
+| **macOS** | ✗ | A stop followed by a start takes the place of a restart. |
+| **GPU** | ✓ | Reboots the sandbox in place with the same GPUs, address, and disk, except on a DGX Spark, which cannot restart. |
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v2.create({ persistent: true })
+
+await sandbox.restart({ timeoutSeconds: 120 }) // [!code highlight] [!code word:restart:1]
+
+// Restart a sandbox by ID, without fetching it first
+await daytona.v2.restart('SANDBOX_ID', { timeoutSeconds: 120 }) // [!code highlight] [!code word:restart:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `timeoutSeconds` | Sets how many seconds the call waits for the sandbox to run again.<br />**Default:** `60`<br />**Value:** `0` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be running, and a Linux or Windows sandbox must be persistent, which is set when it is created.
+> - **Effects:** A restart ends the running processes and clears the memory of the sandbox, and keeps its disk.
+
 ## Pause / resume
 
 Pause a sandbox to freeze its processes and save its memory, and resume it to continue where it stopped. A pause keeps running work without the cost of a new boot.
 
-| **Sandbox type** | **Volumes**                                  | **Resume**                                                                                 | **Reservation**                                                      |
-| ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| **Linux**        | A sandbox with volumes attached cannot pause | Continues the processes with the same boot                                                 | None                                                                 |
-| **macOS** | Not supported | Continues from the saved memory, or boots from the disk when the memory cannot be restored, and then reports mac_boot_mode `cold_after_restore_failure` | A paused sandbox keeps its place on the reservation and counts as active, so its reservation keeps renewing |
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | A resume continues the processes with the same boot, and a sandbox with volumes attached cannot pause. |
+| **Windows** | ✓ | A resume continues the processes with the same boot. |
+| **macOS** | ✓ | A resume continues from the saved memory, or boots from the disk when the memory cannot be restored, and then reports mac_boot_mode `cold_after_restore_failure`. |
+| **GPU** | ✗ | A GPU sandbox is always ephemeral, so its memory is never saved. |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -157,28 +200,34 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create({ persistent: true })
 
-await sandbox.pause()
-await sandbox.resume()
+await sandbox.pause() // [!code highlight] [!code word:pause:1]
+await sandbox.resume() // [!code highlight] [!code word:resume:1]
 
 // Pause a sandbox by ID, without fetching it first
-await daytona.v2.pause('SANDBOX_ID')
+await daytona.v2.pause('SANDBOX_ID') // [!code highlight] [!code word:pause:1]
 
 // Resume a paused sandbox by ID
-await daytona.v2.resume('SANDBOX_ID')
+await daytona.v2.resume('SANDBOX_ID') // [!code highlight] [!code word:resume:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `timeoutSeconds` | Sets how many seconds the call waits for the sandbox to reach the new state.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be persistent, which is set when it is created. A pause must finish before a resume, so wait for the paused state first.
+
 ## Fork
 
 Fork a sandbox to copy its disk into a new, independent sandbox. A fork branches the state of a machine so that two copies continue separately.
 
-| **Sandbox type** | **Memory**                                         | **Running source**                                                                                  | **Paused or stopped source**                                                          |
-| ---------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Linux**        | Copied by default, which pauses the source briefly | The fork starts on its own and continues the processes of the source, or boots fresh without memory | The fork stays paused with memory, or stopped without, until it is resumed or started |
-| **macOS**        | Never copied, and a request for memory fails       | The fork boots with a new machine identity                                                          | The fork starts with a copy of the disk                                               |
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Copies the memory by default, so the fork of a running source continues its processes, and the fork of a paused or stopped source stays paused or stopped. |
+| **Windows** | ✓ | Always copies the memory, and forks only a running source. |
+| **macOS** | ✓ | Never copies the memory, so the fork boots from a copy of the disk with a new machine identity. |
+| **GPU** | ✗ | A GPU sandbox is always ephemeral, and only a persistent sandbox forks. |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -190,66 +239,186 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create({ persistent: true })
 
-const fork = await sandbox.fork({ name: 'agent-workspace-2' })
+const fork = await sandbox.fork({ name: 'agent-workspace-2' }) // [!code highlight] [!code word:sandbox.fork:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `memory` | Copies the memory and running processes of the source into the fork.<br />**Default:** `true` on a Linux sandbox |
+| `autoDelete` | Deletes the fork when it is disposed with `await using`.<br />**Default:** `false` |
+| `idempotencyKey` | Makes a retried fork of the same source with the same options return the same fork until the fork is deleted.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
+| `memory` | Copies the memory and running processes of the source into the fork.<br />**Default:** `true` |
 | `name` | Sets the display name of the fork.<br />**Default:** the source name followed by -fork, or a generated name when that is not a valid name<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb- |
 | `waitSeconds` | Sets how many seconds the call waits for the fork to settle.<br />**Default:** `60`<br />**Value:** `0` for no wait |
 
+> **Notes:**
+>
+> - **Prerequisites:** The source must be persistent, which is set when it is created.
+> - **Compatibility:** A sandbox with volumes attached cannot be forked.
+> - **Effects:** The fork copies the timeouts and the wake on request setting of the source, and its lifetime timeout counts from its own creation. The call returns the fork when the wait ends, even before the fork settles, so check its state.
+
 ## Timeouts
 
-Timeouts are timers that act on a sandbox automatically after a set interval, with an action that the sandbox type sets. They keep a sandbox that outlives its work or goes unused from holding resources.
+Timeouts are timers that act on a sandbox automatically after a set interval. They keep a sandbox that outlives its work or goes unused from holding resources. Platforms use them so that forgotten machines stop consuming compute without anyone having to notice them.
 
-| **Timeout**  | **Default**                                                                                     | **Action**                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| **Create**   | 3600 seconds                                                                                    | Delete                                                                                      |
-| **Lifetime** | The project's [lifecycle default](./projects.md#lifecycle-defaults), otherwise 300 seconds, lowered to the organization's maximum | Delete on an ephemeral sandbox, and an action of its type on a persistent one, with the default of its type |
-| **Idle**     | None, unless the project sets one                                                               | Delete on an ephemeral sandbox, and an action of its type on a persistent one, with no default |
+The timeouts of a sandbox are timers that count from an event such as its create request or its last activity. Each timer belongs to one sandbox, and a fired timer acts on that sandbox alone.
 
-| **Sandbox type** | **Delete** | **Stop**   | **Pause**  | **Default for a persistent sandbox**            |
-| ---------------- | ---------- | ---------- | ---------- | ----------------------------------------------- |
-| **Linux**        | ✓          | Persistent | Persistent | Pause                                           |
-| **Windows**      | ✓          | Persistent | ✗          | Stop                                            |
-| **macOS**        | ✓          | Persistent | ✗          | Stop                                            |
-| **GPU**          | ✓          | ✗          | ✗          | None, because a GPU sandbox is always ephemeral |
+Set a lifetime timeout for work of a known length, and an idle timeout for a sandbox that waits for users or agents. To change the timers of a sandbox after it is created, [update it](#update). Each sandbox then holds resources only while its work needs them.
 
-| **Activity**               | **Idle timeout**                                                     | **Lifetime timeout** |
-| -------------------------- | -------------------------------------------------------------------- | -------------------- |
-| **Request or connection**  | Restarts the countdown while it is open                              | No effect            |
-| **Command**                | Restarts the countdown while a request for it, such as a wait, is open | No effect          |
-| **Background command**     | No effect once the request that started it returns                   | No effect            |
-| **Idle timer reset**       | Restarts the countdown                                               | No effect            |
+### Create timeout
+
+A create timeout is a deadline for a new sandbox to finish starting, counted from its create request. It ends a start that never finishes, so a failed start does not hold resources.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Deletes a sandbox that is not running when the timeout passes. |
+| **Windows** | ✓ | Deletes a sandbox that is not running when the timeout passes. |
+| **macOS** | ✓ | Deletes a sandbox that is not running when the timeout passes, and keeps a reservation that the create bought. |
+| **GPU** | ✓ | Deletes a sandbox that is not running when the timeout passes. |
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
-const sandbox = await daytona.v2.create({
-  createTimeoutSeconds: 600,
-  lifecyclePolicy: {
-    timeoutSeconds: 86400,
-    onTimeout: 'delete',
-    idleExpirySeconds: 3600,
-    onIdleTimeout: 'delete',
-  },
-})
+const sandbox = await daytona.v2.create({ createTimeoutSeconds: 600 }) // [!code highlight] [!code word:createTimeoutSeconds:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `createTimeoutSeconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum |
+
+### Lifetime timeout
+
+A lifetime timeout is a limit on how long a sandbox runs, measured in wall-clock time whatever the sandbox does. It ends a sandbox that outlives its work, even one that stays busy.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Deletes an ephemeral sandbox, and pauses, stops, or deletes a persistent one, with pause as the default. |
+| **Windows** | ✓ | Deletes an ephemeral sandbox, and stops, pauses, or deletes a persistent one, with stop as the default. |
+| **macOS** | ✓ | Deletes an ephemeral sandbox, and stops or deletes a persistent one, with stop as the default. |
+| **GPU** | ✓ | Deletes the sandbox, because a GPU sandbox is always ephemeral. |
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+// [!code word:onTimeout:1]
+const sandbox = await daytona.v2.create({ lifecyclePolicy: { timeoutSeconds: 86400, onTimeout: 'delete' } }) // [!code highlight] [!code word:timeoutSeconds:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
 | `lifecyclePolicy` | Sets the timeouts of the sandbox. |
 | `lifecyclePolicy.timeoutSeconds` | Sets the wall-clock lifetime of the sandbox in seconds.<br />**Default:** the project's lifecycle default, otherwise `300`, lowered to the organization's maximum<br />**Minimum:** `1`<br />**Maximum:** `86400`, unless the organization or its plan sets a different maximum |
-| `lifecyclePolicy.onTimeout` | Sets the action when the timeout elapses.<br />**Default:** the project's lifecycle default when timeoutSeconds is not set, otherwise `'delete'`, or `'pause'` for a persistent Linux sandbox and `'stop'` for a persistent Windows or macOS sandbox<br />**Value:** `'delete'`, or `'stop'` for a persistent sandbox, and `'pause'` for a persistent Linux sandbox |
-| `lifecyclePolicy.idleExpirySeconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout |
-| `lifecyclePolicy.onIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Value:** `'delete'`, or `'stop'` for a persistent sandbox, and `'pause'` for a persistent Linux sandbox |
+| `lifecyclePolicy.onTimeout` | Sets the action when the timeout elapses.<br />**Default:** the project's lifecycle default when timeoutSeconds is not set, otherwise `'delete'`, or `'pause'` or `'stop'` for a persistent sandbox<br />**Value:** `delete`, or `stop` or `pause` for a persistent sandbox |
 
-### Reset the idle timer
+> **Notes:**
+>
+> - **Compatibility:** The lifetime timeout cannot be turned off, only set to another length.
+
+### Idle timeout
+
+An idle timeout is a limit on how long a sandbox can go without activity before its action fires. Each new activity restarts the countdown, so the timer runs out only after a full interval with no activity.
+
+| **Activity** | **Effect on the idle timeout** |
+| --- | --- |
+| **Request or connection** | Restarts the countdown while it is open |
+| **Command** | Restarts the countdown while it runs |
+| **Preview WebSocket** | Restarts the countdown only while its client sends data |
+| **Background command** | No effect once the command that started it exits |
+| **Idle timer reset** | Restarts the countdown |
+
+#### Delete when idle
+
+Delete a sandbox when it is idle to free its resources and its storage once nothing uses it.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Deletes an ephemeral or a persistent sandbox when the idle timeout elapses. |
+| **Windows** | ✓ | Deletes an ephemeral or a persistent sandbox when the idle timeout elapses. |
+| **macOS** | ✓ | Deletes an ephemeral or a persistent sandbox when the idle timeout elapses. |
+| **GPU** | ✓ | Deletes the sandbox, which is the only idle action of a GPU sandbox. |
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+// [!code word:delete:1]
+const sandbox = await daytona.v2.create({ lifecyclePolicy: { idleExpirySeconds: 3600, onIdleTimeout: 'delete' } }) // [!code highlight] [!code word:onIdleTimeout:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `lifecyclePolicy` | Sets the timeouts of the sandbox. |
+| `lifecyclePolicy.idleExpirySeconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout<br />**Only with:** lifecyclePolicy.onIdleTimeout |
+| `lifecyclePolicy.onIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Value:** `delete`, or `stop` or `pause` for a persistent sandbox<br />**Only with:** lifecyclePolicy.idleExpirySeconds |
+#### Stop when idle
+
+Stop a sandbox when it is idle to keep its disk for the next start while it holds no processor or memory.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Stops a persistent sandbox, and an ephemeral sandbox cannot take the action. |
+| **Windows** | ✓ | Stops a persistent sandbox, and an ephemeral sandbox cannot take the action. |
+| **macOS** | ✓ | Stops a persistent sandbox, and an ephemeral sandbox cannot take the action. |
+| **GPU** | ✗ | A GPU sandbox is always ephemeral, so its only idle action is delete. |
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v2.create({ // [!code highlight]
+  persistent: true, // [!code highlight]
+  // [!code word:stop:1]
+  lifecyclePolicy: { idleExpirySeconds: 3600, onIdleTimeout: 'stop' }, // [!code highlight] [!code word:onIdleTimeout:1]
+}) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `false` |
+| `lifecyclePolicy` | Sets the timeouts of the sandbox. |
+| `lifecyclePolicy.idleExpirySeconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout<br />**Only with:** lifecyclePolicy.onIdleTimeout |
+| `lifecyclePolicy.onIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Value:** `delete`, or `stop` or `pause` for a persistent sandbox<br />**Only with:** lifecyclePolicy.idleExpirySeconds |
+
+#### Pause when idle
+
+Pause a sandbox when it is idle to keep its memory and running processes for the next resume.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Pauses a persistent sandbox, and an ephemeral sandbox cannot take the action. |
+| **Windows** | ✓ | Pauses a persistent sandbox, and an ephemeral sandbox cannot take the action. |
+| **macOS** | ✗ | A macOS sandbox pauses only on request, so its idle actions are stop and delete. |
+| **GPU** | ✗ | A GPU sandbox is always ephemeral, so its only idle action is delete. |
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v2.create({ // [!code highlight]
+  persistent: true, // [!code highlight]
+  // [!code word:pause:1]
+  lifecyclePolicy: { idleExpirySeconds: 3600, onIdleTimeout: 'pause' }, // [!code highlight] [!code word:onIdleTimeout:1]
+}) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `false` |
+| `lifecyclePolicy` | Sets the timeouts of the sandbox. |
+| `lifecyclePolicy.idleExpirySeconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout<br />**Only with:** lifecyclePolicy.onIdleTimeout |
+| `lifecyclePolicy.onIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Value:** `delete`, or `stop` or `pause` for a persistent sandbox<br />**Only with:** lifecyclePolicy.idleExpirySeconds |
+
+#### Reset the idle timer
 
 Reset the idle timer to count a sandbox as active without sending it a request. An idle timer measures the time since the last activity and fires its action when that time reaches the idle timeout.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Restarts the idle countdown of the sandbox. |
+| **Windows** | ✓ | Restarts the idle countdown of the sandbox. |
+| **macOS** | ✓ | Restarts the idle countdown of the sandbox. |
+| **GPU** | ✓ | Restarts the idle countdown of the sandbox. |
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -257,19 +426,61 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create({ lifecyclePolicy: { idleExpirySeconds: 3600, onIdleTimeout: 'delete' } })
 
-const lifecycle = await sandbox.resetIdleTimer()
+const lifecycle = await sandbox.resetIdleTimer() // [!code highlight] [!code word:resetIdleTimer:1]
 console.log(lifecycle.lastActivityAt, lifecycle.idleTimeoutAt)
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `delete:sandboxes` permission when the idle action of the sandbox is delete.
+> - **Compatibility:** The reset works in every state except `destroying` and `destroyed`, and on a sandbox with no idle timeout.
+> - **Effects:** The reset does not start a stopped or paused sandbox.
+
+### Wake on request
+
+Wake on request is a setting that starts a stopped or paused sandbox when a request for it arrives. It lets a sandbox rest while nothing uses it and come back without a separate start.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Wakes a stopped or paused persistent sandbox when a request for it arrives. |
+| **Windows** | ✗ | A stopped or paused sandbox runs again only after a start or a resume. |
+| **macOS** | ✗ | A stopped or paused sandbox runs again only after a start or a resume. |
+| **GPU** | ✗ | A GPU sandbox never stops or pauses, so it has nothing to wake. |
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v2.create({ // [!code highlight]
+  persistent: true, // [!code highlight]
+  lifecyclePolicy: { idleExpirySeconds: 3600, onIdleTimeout: 'pause', wakeOnRequest: true }, // [!code highlight] [!code word:wakeOnRequest:1]
+}) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `lifecyclePolicy` | Sets the timeouts of the sandbox. |
+| `lifecyclePolicy.wakeOnRequest` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives.<br />**Default:** the project's lifecycle default for a persistent sandbox, otherwise `false`<br />**Value:** `false`, or `true` for a persistent sandbox |
+| `lifecyclePolicy.idleExpirySeconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout |
+| `lifecyclePolicy.onIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Value:** `delete`, or `stop` or `pause` for a persistent sandbox |
+| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `false` |
+
+> **Notes:**
+>
+> - **Compatibility:** A request does not wake a sandbox that is still stopping or pausing, but the next request after it settles does.
+> - **Effects:** A waking request waits until the sandbox runs, and a preview request also waits until the app accepts connections on its port.
+> - **Recovery:** If a waking request fails before the app is ready, send it again, because the wake continues without it.
 
 ## Update
 
 Update a sandbox to change its timeouts after it is created. An update is a partial change to an existing resource: it sets the fields it names and keeps the rest.
 
-| **Sandbox type** | **Actions**                                        | **Wake on request** |
-| ---------------- | -------------------------------------------------- | ------------------- |
-| **Linux**        | Delete, and stop and pause on a persistent sandbox | Persistent          |
-| **Windows**      | Delete, and stop on a persistent sandbox           | ✗                   |
-| **macOS**        | Delete, and stop on a persistent sandbox           | ✗                   |
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Changes the timeouts and their action, and sets stop, pause, and wake on request only on a persistent sandbox. |
+| **Windows** | ✓ | Changes the timeouts and their action, and sets stop and pause only on a persistent sandbox. |
+| **macOS** | ✓ | Changes the timeouts and their action, and sets stop only on a persistent sandbox. |
+| **GPU** | ✓ | Changes the timeouts, and their action is always delete. |
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -279,28 +490,40 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
 // Delete the sandbox after 30 minutes without activity; omitted fields keep their current value
-let lifecycle = await sandbox.updateLifecyclePolicy({ idleExpirySeconds: 1800, onIdleTimeout: 'delete' })
+let lifecycle = await sandbox.updateLifecyclePolicy({ idleExpirySeconds: 1800, onIdleTimeout: 'delete' }) // [!code highlight] [!code word:updateLifecyclePolicy:1]
 console.log(lifecycle.idleExpirySeconds, lifecycle.onIdleTimeout)
 
 // Re-anchor the timeout to 1 hour from now
-lifecycle = await sandbox.updateLifecyclePolicy({ timeoutSeconds: 3600 })
+lifecycle = await sandbox.updateLifecyclePolicy({ timeoutSeconds: 3600 }) // [!code highlight] [!code word:updateLifecyclePolicy:1]
 console.log(lifecycle.timeoutAt)
 
 // Clear the idle timeout
-lifecycle = await sandbox.updateLifecyclePolicy({ idleExpirySeconds: DISABLED })
+lifecycle = await sandbox.updateLifecyclePolicy({ idleExpirySeconds: DISABLED }) // [!code highlight] [!code word:updateLifecyclePolicy:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `idleExpirySeconds` | Sets the seconds without activity before the idle action.<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout |
-| `onIdleTimeout` | Sets the idle action.<br />**Value:** `'delete'`, or `'stop'` for a persistent sandbox, and `'pause'` for a persistent Linux sandbox |
-| `onTimeout` | Sets the timeout action.<br />**Value:** `'delete'`, or `'stop'` for a persistent sandbox, and `'pause'` for a persistent Linux sandbox |
+| `idleExpirySeconds` | Sets the seconds without activity before the idle action.<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout<br />**Only with:** onIdleTimeout on a sandbox with no idle timeout |
+| `onIdleTimeout` | Sets the idle action.<br />**Value:** `delete`, or `stop` or `pause` for a persistent sandbox<br />**Only with:** idleExpirySeconds other than `DISABLED`, or no idleExpirySeconds on a sandbox with an idle timeout |
+| `onTimeout` | Sets the timeout action.<br />**Value:** `delete`, or `stop` or `pause` for a persistent sandbox |
 | `timeoutSeconds` | Sets the seconds until the timeout, counted from now.<br />**Minimum:** `1`<br />**Maximum:** `86400`, unless the organization or its plan sets a different maximum |
-| `wakeOnRequest` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives. |
+| `wakeOnRequest` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives.<br />**Value:** `false`, or `true` for a persistent sandbox |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `delete:sandboxes` permission to set a delete action, or to change a timeout whose current action is delete.
+> - **Effects:** The update does not reset the idle timer. A change to onTimeout alone keeps the current deadline.
 
 ## Delete
 
 Delete a sandbox to remove it and release its resources. Deletion removes a resource permanently, together with the data stored only in it.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✓ | Removes the sandbox and its storage. |
+| **Windows** | ✓ | Removes the sandbox and its storage. |
+| **macOS** | ✓ | Removes the sandbox and its storage. |
+| **GPU** | ✓ | Removes the sandbox and its storage, and frees its GPUs. |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -312,13 +535,17 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
-await sandbox.delete()
+await sandbox.delete() // [!code highlight] [!code word:delete:1]
 
 // Delete by sandbox ID, without fetching the sandbox first
-await daytona.v2.delete('{sandboxId}')
+await daytona.v2.delete('{sandboxId}') // [!code highlight] [!code word:delete:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `sandbox` | Sets the sandbox that daytona.v2.delete() deletes.<br />**Required**<br />**Format:** a sandbox handle or ID |
 | `timeoutSeconds` | Sets how many seconds the call waits for the sandbox to be deleted.<br />**Default:** `60`<br />**Value:** `0` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `delete:sandboxes` permission.

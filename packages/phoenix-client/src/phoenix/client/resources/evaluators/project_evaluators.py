@@ -7,7 +7,7 @@ from typing import List, Literal, Optional, Union, cast
 import httpx
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
     CREATE_PROJECT_EVALUATOR,
     DELETE_PROJECT_EVALUATOR,
     DELETE_PROJECT_EVALUATORS,
@@ -16,12 +16,19 @@ from phoenix.client.constants.server_requirements import (
     PATCH_PROJECT_EVALUATOR,
 )
 from phoenix.client.types.sentinels import NOT_GIVEN, NotGiven
-from phoenix.client.utils.encode_path_param import encode_path_param
-from phoenix.client.utils.problem_details import raise_for_problem
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._encode_path_param import encode_path_param
+from phoenix.client.utils._problem_details import raise_for_problem
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
+
+__all__ = [
+    "EvaluationTarget",
+    "ProjectEvaluators",
+    "AsyncProjectEvaluators",
+]
+
 
 logger = logging.getLogger(__name__)
 
