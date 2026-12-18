@@ -72,6 +72,7 @@ function IntegrationSteps({
       return (
         <CodingAgentSteps
           codingAgent={integration}
+          projectName={projectName}
           generatedApiKey={generatedApiKey}
           onApiKeyGenerated={setGeneratedApiKey}
         />

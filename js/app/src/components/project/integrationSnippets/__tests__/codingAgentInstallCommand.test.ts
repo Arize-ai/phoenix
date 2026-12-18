@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ContentCapture,
   getCodingAgentInstallCommand,
+  getCodingAgentSessionCommand,
 } from "../codingAgentInstallCommand";
 
 const ALL_CONTENT: ContentCapture = {
@@ -118,5 +119,45 @@ describe("getCodingAgentInstallCommand", () => {
     expect(unixCommand).toContain(`${variable}='true'`);
     expect(windowsCommand.match(/= "true"/g)).toHaveLength(1);
     expect(windowsCommand).toContain(`$env:${variable} = "true"`);
+  });
+});
+
+describe("getCodingAgentSessionCommand", () => {
+  it("sets the project for the session on macOS and Linux", () => {
+    expect(
+      getCodingAgentSessionCommand({
+        operatingSystem: "macos-linux",
+        command: 'claude -p "hello"',
+        projectName: "default",
+      })
+    ).toBe(`PHOENIX_PROJECT='default' claude -p "hello"`);
+  });
+
+  it("sets the project before the session on Windows", () => {
+    expect(
+      getCodingAgentSessionCommand({
+        operatingSystem: "windows",
+        command: 'claude -p "hello"',
+        projectName: "default",
+      })
+    ).toBe(`$env:PHOENIX_PROJECT = 'default'\nclaude -p "hello"`);
+  });
+
+  it("quotes a project name that holds quotes and shell characters", () => {
+    const projectName = "it's $HOME";
+    expect(
+      getCodingAgentSessionCommand({
+        operatingSystem: "macos-linux",
+        command: "omp",
+        projectName,
+      })
+    ).toBe(`PHOENIX_PROJECT='it'\\''s $HOME' omp`);
+    expect(
+      getCodingAgentSessionCommand({
+        operatingSystem: "windows",
+        command: "omp",
+        projectName,
+      })
+    ).toBe(`$env:PHOENIX_PROJECT = 'it''s $HOME'\nomp`);
   });
 });

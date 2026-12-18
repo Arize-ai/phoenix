@@ -23,6 +23,7 @@ const meta: Meta<typeof CodingAgentSteps> = {
   tags: ["updated", "complete", "unreviewed"],
   component: CodingAgentSteps,
   args: {
+    projectName: "default",
     generatedApiKey: null,
     onApiKeyGenerated: () => {},
   },

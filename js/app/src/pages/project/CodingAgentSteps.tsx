@@ -1,3 +1,4 @@
+import { css } from "@emotion/react";
 import { useState } from "react";
 
 import {
@@ -11,17 +12,26 @@ import {
 } from "@phoenix/components";
 import { BashBlockWithCopy } from "@phoenix/components/code/BashBlockWithCopy";
 import { CodeWrap } from "@phoenix/components/code/CodeWrap";
+import { AppleSVG, WindowsSVG } from "@phoenix/components/core/icon/Icons";
 import { IS_HOSTED_DEPLOYMENT } from "@phoenix/components/project/hosting";
 import {
   type ContentCapture,
   getCodingAgentInstallCommand,
+  getCodingAgentSessionCommand,
   getPhoenixConnection,
-  type OperatingSystem,
 } from "@phoenix/components/project/integrationSnippets";
+import { usePreferencesContext } from "@phoenix/contexts";
+import { isOperatingSystem, type OperatingSystem } from "@phoenix/types/code";
 
 import { ContentCaptureCheckboxes } from "./ContentCaptureCheckboxes";
 import type { CodingAgentOnboardingIntegration } from "./integrationDefinitions";
 import { OnboardingAPIKeyButton, OnboardingStep } from "./OnboardingSteps";
+
+const operatingSystemTabCSS = css`
+  display: flex;
+  align-items: center;
+  gap: var(--global-dimension-size-100);
+`;
 
 const CODING_HARNESS_TRACING_URL =
   "https://github.com/Arize-ai/coding-harness-tracing";
@@ -34,6 +44,7 @@ const DEFAULT_CONTENT_CAPTURE: ContentCapture = {
 
 function CodingAgentInstallSteps({
   codingAgent,
+  projectName,
   operatingSystem,
   contentCapture,
   onContentCaptureChange,
@@ -41,6 +52,7 @@ function CodingAgentInstallSteps({
   onApiKeyGenerated,
 }: {
   codingAgent: CodingAgentOnboardingIntegration;
+  projectName: string;
   operatingSystem: OperatingSystem;
   contentCapture: ContentCapture;
   onContentCaptureChange: (contentCapture: ContentCapture) => void;
@@ -60,6 +72,16 @@ function CodingAgentInstallSteps({
     contentCapture,
   });
   const { finishStep } = codingAgent;
+  const sessionCommand =
+    finishStep.command != null
+      ? getCodingAgentSessionCommand({
+          operatingSystem,
+          command: finishStep.command,
+          projectName,
+        })
+      : null;
+  const tracesProjectName =
+    sessionCommand != null ? projectName : codingAgent.projectName;
 
   return (
     <View paddingTop="size-200">
@@ -88,13 +110,13 @@ function CodingAgentInstallSteps({
       <OnboardingStep title="Finish">
         <Flex direction="column" gap="size-100">
           <Text>{finishStep.description}</Text>
-          {finishStep.command != null && (
+          {sessionCommand != null && (
             <CodeWrap>
-              <BashBlockWithCopy value={finishStep.command} />
+              <BashBlockWithCopy value={sessionCommand} />
             </CodeWrap>
           )}
           <Text>
-            Traces go to the <code>{codingAgent.projectName}</code> project.
+            Traces go to the <code>{tracesProjectName}</code> project.
           </Text>
         </Flex>
       </OnboardingStep>
@@ -107,18 +129,26 @@ function CodingAgentInstallSteps({
  */
 export function CodingAgentSteps({
   codingAgent,
+  projectName,
   generatedApiKey,
   onApiKeyGenerated,
 }: {
   codingAgent: CodingAgentOnboardingIntegration;
+  /** The Phoenix project the session's traces go to. */
+  projectName: string;
   generatedApiKey: string | null;
   onApiKeyGenerated: (key: string) => void;
 }) {
-  const [operatingSystem, setOperatingSystem] =
-    useState<OperatingSystem>("macos-linux");
+  const { operatingSystem, setOperatingSystem } = usePreferencesContext(
+    (state) => ({
+      operatingSystem: state.operatingSystem,
+      setOperatingSystem: state.setOperatingSystem,
+    })
+  );
   const [contentCapture, setContentCapture] = useState(DEFAULT_CONTENT_CAPTURE);
   const stepsProps = {
     codingAgent,
+    projectName,
     contentCapture,
     onContentCaptureChange: setContentCapture,
     generatedApiKey,
@@ -129,14 +159,24 @@ export function CodingAgentSteps({
     <Tabs
       selectedKey={operatingSystem}
       onSelectionChange={(key) => {
-        if (key === "macos-linux" || key === "windows") {
+        if (isOperatingSystem(key)) {
           setOperatingSystem(key);
         }
       }}
     >
       <TabList>
-        <Tab id="macos-linux">macOS / Linux</Tab>
-        <Tab id="windows">Windows</Tab>
+        <Tab id="macos-linux">
+          <span css={operatingSystemTabCSS}>
+            <AppleSVG />
+            macOS / Linux
+          </span>
+        </Tab>
+        <Tab id="windows">
+          <span css={operatingSystemTabCSS}>
+            <WindowsSVG />
+            Windows
+          </span>
+        </Tab>
       </TabList>
       <TabPanel id="macos-linux">
         <CodingAgentInstallSteps

@@ -49,10 +49,11 @@ export {
 } from "./environmentVariables";
 export {
   getCodingAgentInstallCommand,
+  getCodingAgentSessionCommand,
   type CodingAgentInstallerName,
   type ContentCapture,
-  type OperatingSystem,
 } from "./codingAgentInstallCommand";
 export { getOpenLLMetryCodePython } from "./openllmetry";
 export { getVercelAiSdkCodeTypescript } from "./vercelAiSdk";
 export { getXaiCodePython, getXaiCodeTypescript } from "./xai";
+export { getTypeSafeCodePython, getTypeSafeCodeTypescript } from "./typesafe";

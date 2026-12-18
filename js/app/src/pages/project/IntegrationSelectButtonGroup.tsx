@@ -29,6 +29,16 @@ const integrationSelectorCSS = css`
   flex-direction: column;
   gap: var(--global-dimension-size-100);
 
+  .integration-selector__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--global-dimension-size-100);
+    & > :first-child {
+      flex: 1 1 240px;
+    }
+  }
+
   .integration-selector__group {
     flex-wrap: wrap;
     gap: var(--global-dimension-size-100);
@@ -132,16 +142,18 @@ export function IntegrationSelectButtonGroup({
 
   return (
     <div css={integrationSelectorCSS}>
-      <DebouncedSearch
-        aria-label="Search integrations"
-        placeholder="Search integrations"
-        size="M"
-        onChange={setSearchQuery}
-      />
-      <IntegrationCategoryFilter
-        category={category}
-        onCategoryChange={handleCategoryChange}
-      />
+      <div className="integration-selector__filters">
+        <DebouncedSearch
+          aria-label="Search integrations"
+          placeholder="Search integrations"
+          size="M"
+          onChange={setSearchQuery}
+        />
+        <IntegrationCategoryFilter
+          category={category}
+          onCategoryChange={handleCategoryChange}
+        />
+      </div>
       <ToggleButtonGroup
         aria-label="Integration"
         selectedKeys={[selectedIntegration.id]}

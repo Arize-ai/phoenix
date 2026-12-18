@@ -1,3 +1,4 @@
+import type { OperatingSystem } from "@phoenix/types/code";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
 const INSTALLER_BASE_URL =
@@ -17,8 +18,6 @@ export type CodingAgentInstallerName =
   | "opencode"
   | "devin"
   | "omp";
-
-export type OperatingSystem = "macos-linux" | "windows";
 
 /**
  * Which content the installed hooks record on each span. Each flag sets one
@@ -89,6 +88,44 @@ export function getCodingAgentInstallCommand({
         ...envVars.map(([name, value]) => `$env:${name} = "${value}"`),
         `iwr -useb ${INSTALLER_BASE_URL}/install.bat -OutFile $env:TEMP\\install.bat`,
         `& $env:TEMP\\install.bat ${installerName} --non-interactive`,
+      ].join("\n");
+    default:
+      return assertUnreachable(operatingSystem);
+  }
+}
+
+function quoteForPosixShell(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+function quoteForPowerShell(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+/**
+ * Builds the command that starts a coding agent session whose traces go to
+ * the given Phoenix project. `PHOENIX_PROJECT` overrides the project the
+ * installer saved, for this session only.
+ * @param params.operatingSystem - the shell the command is for
+ * @param params.command - the command that starts the session
+ * @param params.projectName - the Phoenix project the traces go to
+ */
+export function getCodingAgentSessionCommand({
+  operatingSystem,
+  command,
+  projectName,
+}: {
+  operatingSystem: OperatingSystem;
+  command: string;
+  projectName: string;
+}): string {
+  switch (operatingSystem) {
+    case "macos-linux":
+      return `PHOENIX_PROJECT=${quoteForPosixShell(projectName)} ${command}`;
+    case "windows":
+      return [
+        `$env:PHOENIX_PROJECT = ${quoteForPowerShell(projectName)}`,
+        command,
       ].join("\n");
     default:
       return assertUnreachable(operatingSystem);

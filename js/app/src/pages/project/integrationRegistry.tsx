@@ -27,6 +27,11 @@ import {
   MistralAISVG,
   OpenAISVG,
   OpenCodeSVG,
+  GitHubCopilotSVG,
+  KiroSVG,
+  DevinSVG,
+  OhMyPiSVG,
+  TypeSafeSVG,
   OpenRouterSVG,
   PortkeySVG,
   PydanticAISVG,
@@ -70,6 +75,8 @@ import {
   getTogetherCodePython,
   getTogetherCodeTypescript,
   getVercelAiSdkCodeTypescript,
+  getTypeSafeCodePython,
+  getTypeSafeCodeTypescript,
   getXaiCodePython,
   getXaiCodeTypescript,
 } from "@phoenix/components/project/integrationSnippets";
@@ -99,6 +106,9 @@ const TOGETHER_ENV: readonly EnvVar[] = [
 ];
 const XAI_ENV: readonly EnvVar[] = [
   { name: "XAI_API_KEY", value: "<your-xai-api-key>" },
+];
+const TYPESAFE_ENV: readonly EnvVar[] = [
+  { name: "TYPESAFE_API_KEY", value: "<your-typesafe-api-key>" },
 ];
 const BASETEN_ENV: readonly EnvVar[] = [
   { name: "BASETEN_API_KEY", value: "<your-baseten-api-key>" },
@@ -133,50 +143,6 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         githubHref:
           "https://github.com/arize-ai/openinference/tree/main/js/packages/openinference-core",
       },
-    },
-  },
-  {
-    kind: "coding-agent",
-    id: "claude-code",
-    name: "Claude Code",
-    icon: <ClaudeSVG />,
-    installerName: "claude",
-    projectName: "claude-code",
-    docsDirectory: "claude_code",
-    finishStep: {
-      description: "Start a session.",
-      command: 'claude -p "hello"',
-    },
-  },
-  {
-    kind: "coding-agent",
-    id: "codex",
-    name: "Codex",
-    icon: <OpenAISVG />,
-    installerName: "codex",
-    projectName: "codex",
-    docsDirectory: "codex",
-    finishStep: {
-      description: (
-        <>
-          Codex runs new hooks only after you approve them. Start{" "}
-          <code>codex</code>, run <code>/hooks</code>, and approve the{" "}
-          <code>arize-harness hook codex</code> entries. Then run a task.
-        </>
-      ),
-      command: 'codex exec "explain what this file does" path/to/file.py',
-    },
-  },
-  {
-    kind: "coding-agent",
-    id: "cursor",
-    name: "Grok Build",
-    icon: <CursorSVG />,
-    installerName: "cursor",
-    projectName: "cursor",
-    docsDirectory: "cursor",
-    finishStep: {
-      description: "Use Grok Build as usual.",
     },
   },
   {
@@ -254,6 +220,19 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "coding-agent",
+    id: "claude-code",
+    name: "Claude Code",
+    icon: <ClaudeSVG />,
+    installerName: "claude",
+    projectName: "claude-code",
+    docsDirectory: "claude_code",
+    finishStep: {
+      description: "Start a session.",
+      command: 'claude -p "hello"',
+    },
+  },
+  {
     kind: "app",
     id: "openai",
     category: "model-providers",
@@ -312,6 +291,25 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "coding-agent",
+    id: "codex",
+    name: "Codex",
+    icon: <OpenAISVG />,
+    installerName: "codex",
+    projectName: "codex",
+    docsDirectory: "codex",
+    finishStep: {
+      description: (
+        <>
+          Codex runs new hooks only after you approve them. Start{" "}
+          <code>codex</code>, run <code>/hooks</code>, and approve the{" "}
+          <code>arize-harness hook codex</code> entries. Then run a task.
+        </>
+      ),
+      command: 'codex exec "explain what this file does" path/to/file.py',
+    },
+  },
+  {
     kind: "app",
     id: "agno",
     category: "agent-frameworks",
@@ -367,6 +365,18 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai-agents",
       },
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "cursor",
+    name: "Grok Build",
+    icon: <CursorSVG />,
+    installerName: "cursor",
+    projectName: "cursor",
+    docsDirectory: "cursor",
+    finishStep: {
+      description: "Use Grok Build as usual.",
     },
   },
   {
@@ -439,7 +449,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
   {
     kind: "app",
     id: "litellm",
-    category: "model-providers",
+    category: "gateways",
     name: "LiteLLM",
     icon: <LiteLLMSVG />,
     configs: {
@@ -595,7 +605,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
   {
     kind: "app",
     id: "portkey",
-    category: "model-providers",
+    category: "gateways",
     name: "Portkey",
     icon: <PortkeySVG />,
     configs: {
@@ -748,7 +758,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
   {
     kind: "app",
     id: "openrouter",
-    category: "model-providers",
+    category: "gateways",
     name: "OpenRouter",
     icon: <OpenRouterSVG />,
     configs: {
@@ -957,6 +967,41 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
   },
   {
     kind: "app",
+    id: "typesafe",
+    category: "model-providers",
+    name: "TypeSafe AI",
+    icon: <TypeSafeSVG />,
+    configs: {
+      Python: {
+        packages: [
+          "arize-phoenix-otel",
+          "openinference-instrumentation-typesafe",
+          "typesafe-sdk",
+        ],
+        getImplementationCode: getTypeSafeCodePython,
+        envVars: TYPESAFE_ENV,
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
+        githubHref:
+          "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-typesafe",
+      },
+      TypeScript: {
+        packages: [
+          "@arizeai/phoenix-otel",
+          "@arizeai/openinference-instrumentation-typesafe",
+          "@typesafe-ai/sdk",
+        ],
+        getImplementationCode: getTypeSafeCodeTypescript,
+        envVars: TYPESAFE_ENV,
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript",
+        githubHref:
+          "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-typesafe",
+      },
+    },
+  },
+  {
+    kind: "app",
     id: "baseten",
     category: "model-providers",
     name: "Baseten",
@@ -1028,7 +1073,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
   {
     kind: "app",
     id: "cloudflare-ai-gateway",
-    category: "model-providers",
+    category: "gateways",
     name: "Cloudflare AI Gateway",
     icon: <CloudflareSVG />,
     configs: {
@@ -1077,7 +1122,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     kind: "coding-agent",
     id: "github-copilot",
     name: "GitHub Copilot",
-    icon: <Icon svg={<Icons.Console />} />,
+    icon: <GitHubCopilotSVG />,
     installerName: "copilot",
     projectName: "copilot",
     docsDirectory: "copilot",
@@ -1115,7 +1160,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     kind: "coding-agent",
     id: "kiro-cli",
     name: "Kiro CLI",
-    icon: <Icon svg={<Icons.Console />} />,
+    icon: <KiroSVG />,
     installerName: "kiro",
     projectName: "kiro",
     docsDirectory: "kiro",
@@ -1145,7 +1190,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     kind: "coding-agent",
     id: "devin",
     name: "Devin",
-    icon: <Icon svg={<Icons.Console />} />,
+    icon: <DevinSVG />,
     installerName: "devin",
     projectName: "devin",
     docsDirectory: "devin",
@@ -1157,7 +1202,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     kind: "coding-agent",
     id: "oh-my-pi",
     name: "Oh My Pi",
-    icon: <Icon svg={<Icons.Console />} />,
+    icon: <OhMyPiSVG />,
     installerName: "omp",
     projectName: "omp",
     docsDirectory: "omp",

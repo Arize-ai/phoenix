@@ -49,7 +49,8 @@ export type OnboardingTab = ProgrammingLanguage | "Platform";
 export type IntegrationCategory =
   | "coding-agents"
   | "agent-frameworks"
-  | "model-providers";
+  | "model-providers"
+  | "gateways";
 
 type BaseOnboardingIntegration = {
   id: string;
