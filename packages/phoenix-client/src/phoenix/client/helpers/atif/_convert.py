@@ -273,17 +273,16 @@ def _build_subagent_ref_map(
 def _flatten_atif_trajectories(
     trajectories: Sequence[Mapping[str, Any]],
 ) -> List[Mapping[str, Any]]:
-    """Return every trajectory plus its embedded ATIF v1.7 subagents.
+    """List each trajectory followed by the subagents nested inside it.
 
-    An embedded subagent without a ``session_id`` inherits the nearest parent
-    session. Its parent span context is resolved against the containing parent
-    only and stored under a Phoenix-private key, so identical child IDs under
-    different parents do not collide.
+    For a separately supplied trajectory, look up its caller among previously
+    visited trajectories before computing span IDs. This keeps its nested
+    subagents in the caller's trace, including when the trajectory continues
+    an earlier subagent.
 
-    External parent references from earlier documents in ``trajectories`` are
-    tracked as documents are visited so that an externally-linked subagent (or
-    its continuation) derives embedded child parent contexts against its
-    resolved trace ID rather than a standalone trace.
+    For a nested trajectory, look up the caller only in the containing
+    trajectory. Different parents can reuse the same child ID. A child with
+    a missing or null session ID inherits its parent's session.
     """
     flattened: List[Mapping[str, Any]] = []
     parent_span_context_by_child_id: Dict[str, _SpanContext] = {}
@@ -1011,6 +1010,7 @@ def _prepare_document(
 
 
 def _is_trajectory_continuation(trajectory: Mapping[str, Any]) -> bool:
+    """Use the explicit flag when present because a child can inherit a session suffix."""
     continuation_flag = trajectory.get(_IS_CONTINUATION_KEY)
     if continuation_flag is not None:
         return bool(continuation_flag)

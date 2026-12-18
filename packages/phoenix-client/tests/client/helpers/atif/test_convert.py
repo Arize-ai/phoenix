@@ -109,6 +109,22 @@ def user_then_agent(agent_message: str = "done", **agent_fields: Any) -> List[Di
     ]
 
 
+def delegating_step(
+    call_id: str, child_id: str, *, trajectory_path: Optional[str] = None
+) -> Dict[str, Any]:
+    ref: Dict[str, Any] = {"trajectory_id": child_id}
+    if trajectory_path is not None:
+        ref["trajectory_path"] = trajectory_path
+    return {
+        "step_id": 2,
+        "source": "agent",
+        "message": "",
+        "llm_call_count": 0,
+        "tool_calls": [tool_call(call_id, "delegate")],
+        "observation": {"results": [{"source_call_id": call_id, "subagent_trajectory_ref": [ref]}]},
+    }
+
+
 def tool_call(call_id: str, name: str = "bash") -> Dict[str, Any]:
     return {"tool_call_id": call_id, "function_name": name, "arguments": {}}
 
@@ -731,23 +747,6 @@ class TestATIFV17Conversion:
         )
 
     def test_grandchild_embedded_subagent_links_to_nearest_parent_tool(self) -> None:
-        def delegating_step(call_id: str, child_id: str) -> Dict[str, Any]:
-            return {
-                "step_id": 2,
-                "source": "agent",
-                "message": "",
-                "llm_call_count": 0,
-                "tool_calls": [tool_call(call_id, "delegate")],
-                "observation": {
-                    "results": [
-                        {
-                            "source_call_id": call_id,
-                            "subagent_trajectory_ref": [{"trajectory_id": child_id}],
-                        }
-                    ]
-                },
-            }
-
         grandchild = trajectory(
             user_then_agent(),
             session_id=None,
@@ -787,31 +786,14 @@ class TestATIFV17Conversion:
             f"{trace_id}:child-doc:step:2:tool:call_gc"
         )
 
-    def test_external_subagent_with_embedded_grandchild_shares_parent_trace(self) -> None:
-        def delegating_step(
-            call_id: str, child_id: str, *, trajectory_path: Optional[str] = None
-        ) -> Dict[str, Any]:
-            ref: Dict[str, Any] = {"trajectory_id": child_id}
-            if trajectory_path is not None:
-                ref["trajectory_path"] = trajectory_path
-            return {
-                "step_id": 2,
-                "source": "agent",
-                "message": "",
-                "llm_call_count": 0,
-                "tool_calls": [tool_call(call_id, "delegate")],
-                "observation": {
-                    "results": [{"source_call_id": call_id, "subagent_trajectory_ref": [ref]}]
-                },
-            }
-
+    def test_nested_grandchild_of_separate_child_joins_parent_trace(self) -> None:
         grandchild = trajectory(
             user_then_agent(),
             session_id=None,
             trajectory_id="emb-grandchild",
             agent_name="grandchild",
         )
-        ext_child = trajectory(
+        separate_child = trajectory(
             [
                 {"step_id": 1, "source": "user", "message": "subtask"},
                 delegating_step("call_gc", "emb-grandchild"),
@@ -831,7 +813,7 @@ class TestATIFV17Conversion:
             agent_name="parent",
         )
 
-        spans = _convert_atif_trajectories_to_spans([parent, ext_child])
+        spans = _convert_atif_trajectories_to_spans([parent, separate_child])
         trace_id = _sha256_trace_id("run-parent:trace")
         tools = of_kind(spans, "TOOL")
 
@@ -844,31 +826,14 @@ class TestATIFV17Conversion:
         )
         assert attrs(named(spans, "grandchild"))["session.id"] == "run-ext-child"
 
-    def test_embedded_child_linking_external_grandchild_with_embedded_leaf(self) -> None:
-        def delegating_step(
-            call_id: str, child_id: str, *, trajectory_path: Optional[str] = None
-        ) -> Dict[str, Any]:
-            ref: Dict[str, Any] = {"trajectory_id": child_id}
-            if trajectory_path is not None:
-                ref["trajectory_path"] = trajectory_path
-            return {
-                "step_id": 2,
-                "source": "agent",
-                "message": "",
-                "llm_call_count": 0,
-                "tool_calls": [tool_call(call_id, "delegate")],
-                "observation": {
-                    "results": [{"source_call_id": call_id, "subagent_trajectory_ref": [ref]}]
-                },
-            }
-
+    def test_nested_child_links_to_separate_grandchild_with_nested_leaf(self) -> None:
         leaf = trajectory(
             user_then_agent(),
             session_id=None,
             trajectory_id="emb-leaf",
             agent_name="leaf",
         )
-        ext_grandchild = trajectory(
+        separate_grandchild = trajectory(
             [
                 {"step_id": 1, "source": "user", "message": "grandchild task"},
                 delegating_step("call_leaf", "emb-leaf"),
@@ -878,7 +843,7 @@ class TestATIFV17Conversion:
             agent_name="grandchild",
             subagent_trajectories=[leaf],
         )
-        emb_child = trajectory(
+        nested_child = trajectory(
             [
                 {"step_id": 1, "source": "user", "message": "child task"},
                 delegating_step("call_gc", "ext-grandchild", trajectory_path="grandchild.json"),
@@ -895,10 +860,10 @@ class TestATIFV17Conversion:
             session_id="run-mixed",
             trajectory_id="parent-doc",
             agent_name="parent",
-            subagent_trajectories=[emb_child],
+            subagent_trajectories=[nested_child],
         )
 
-        spans = _convert_atif_trajectories_to_spans([parent, ext_grandchild])
+        spans = _convert_atif_trajectories_to_spans([parent, separate_grandchild])
         trace_id = _sha256_trace_id("run-mixed:trace")
         tools = of_kind(spans, "TOOL")
 
@@ -908,7 +873,7 @@ class TestATIFV17Conversion:
         assert named(spans, "grandchild")["parent_id"] == tools[1]["context"]["span_id"]
         assert named(spans, "leaf")["parent_id"] == tools[2]["context"]["span_id"]
 
-    def test_external_subagent_continuation_with_embedded_grandchild(self) -> None:
+    def test_nested_grandchild_of_separate_child_continuation_joins_parent_trace(self) -> None:
         grandchild = trajectory(
             user_then_agent(),
             session_id=None,
@@ -918,59 +883,24 @@ class TestATIFV17Conversion:
         parent = trajectory(
             [
                 {"step_id": 1, "source": "user", "message": "delegate"},
-                {
-                    "step_id": 2,
-                    "source": "agent",
-                    "message": "",
-                    "llm_call_count": 0,
-                    "tool_calls": [tool_call("call_c", "delegate")],
-                    "observation": {
-                        "results": [
-                            {
-                                "source_call_id": "call_c",
-                                "subagent_trajectory_ref": [
-                                    {
-                                        "trajectory_id": "ext-child",
-                                        "trajectory_path": "ext-child.json",
-                                    }
-                                ],
-                            }
-                        ]
-                    },
-                },
+                delegating_step("call_c", "ext-child", trajectory_path="ext-child.json"),
             ],
             session_id="run-parent-cont",
             trajectory_id="parent-doc",
             agent_name="parent",
         )
-        ext_child = trajectory(
+        separate_child = trajectory(
             user_then_agent(),
             session_id="run-ext-child",
             trajectory_id="ext-child",
             agent_name="child",
             continued_trajectory_ref="ext-child-cont.json",
         )
-        ext_child_cont = {
+        child_continuation = {
             **trajectory(
                 [
                     {"step_id": 1, "source": "user", "message": "continued"},
-                    {
-                        "step_id": 2,
-                        "source": "agent",
-                        "message": "",
-                        "llm_call_count": 0,
-                        "tool_calls": [tool_call("call_gc", "delegate")],
-                        "observation": {
-                            "results": [
-                                {
-                                    "source_call_id": "call_gc",
-                                    "subagent_trajectory_ref": [
-                                        {"trajectory_id": "emb-grandchild"}
-                                    ],
-                                }
-                            ]
-                        },
-                    },
+                    delegating_step("call_gc", "emb-grandchild"),
                 ],
                 session_id="run-ext-child-cont-1",
                 trajectory_id="ext-child-cont",
@@ -982,7 +912,7 @@ class TestATIFV17Conversion:
             "_phoenix_continuation_of": "ext-child",
         }
 
-        spans = _convert_atif_trajectories_to_spans([parent, ext_child, ext_child_cont])
+        spans = _convert_atif_trajectories_to_spans([parent, separate_child, child_continuation])
         trace_id = _sha256_trace_id("run-parent-cont:trace")
         tools = of_kind(spans, "TOOL")
 
@@ -991,7 +921,7 @@ class TestATIFV17Conversion:
         assert named(spans, "child (continuation 1)")["parent_id"] == tools[0]["context"]["span_id"]
         assert named(spans, "grandchild")["parent_id"] == tools[1]["context"]["span_id"]
 
-    def test_embedded_subagent_with_explicit_none_session_id_inherits_parent(self) -> None:
+    def test_nested_child_with_null_session_id_inherits_session_only(self) -> None:
         child = {
             **trajectory(
                 user_then_agent(),
@@ -1004,35 +934,29 @@ class TestATIFV17Conversion:
         parent = trajectory(
             [
                 {"step_id": 1, "source": "user", "message": "delegate"},
-                {
-                    "step_id": 2,
-                    "source": "agent",
-                    "message": "",
-                    "llm_call_count": 0,
-                    "tool_calls": [tool_call("call_c", "delegate")],
-                    "observation": {
-                        "results": [
-                            {
-                                "source_call_id": "call_c",
-                                "subagent_trajectory_ref": [{"trajectory_id": "child-doc"}],
-                            }
-                        ]
-                    },
-                },
+                delegating_step("call_c", "child-doc"),
             ],
-            session_id="run-inherited",
+            session_id="run-inherited-cont-1",
             trajectory_id="parent-doc",
             agent_name="parent",
             subagent_trajectories=[child],
         )
 
         spans = _convert_atif_trajectories_to_spans([parent])
-        assert attrs(named(spans, "child"))["session.id"] == "run-inherited"
+        child_root = named(spans, "child")
+        assert attrs(child_root)["session.id"] == "run-inherited-cont-1"
+        assert "is_continuation" not in metadata(child_root)
 
     def test_same_session_with_explicit_none_trajectory_id_gets_distinct_traces(self) -> None:
-        a = {**trajectory(user_then_agent("hi"), session_id="shared"), "trajectory_id": None}
-        b = {**trajectory(user_then_agent("bye"), session_id="shared"), "trajectory_id": None}
-        spans = _convert_atif_trajectories_to_spans([a, b])
+        first_document = {
+            **trajectory(user_then_agent("hi"), session_id="shared"),
+            "trajectory_id": None,
+        }
+        second_document = {
+            **trajectory(user_then_agent("bye"), session_id="shared"),
+            "trajectory_id": None,
+        }
+        spans = _convert_atif_trajectories_to_spans([first_document, second_document])
         roots = [span for span in spans if span.get("parent_id") is None]
         assert len(roots) == 2
         assert roots[0]["context"]["trace_id"] != roots[1]["context"]["trace_id"]
