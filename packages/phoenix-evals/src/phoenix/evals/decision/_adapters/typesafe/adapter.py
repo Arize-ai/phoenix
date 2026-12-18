@@ -12,7 +12,11 @@ from ...types import (
     Name,
     TokenUsage,
 )
-from .factories import create_typesafe_client, get_typesafe_rate_limit_errors
+from ._factories import create_typesafe_client, get_typesafe_rate_limit_errors
+
+__all__ = [
+    "TypeSafeDecisionAdapter",
+]
 
 
 @register_provider(

@@ -15,16 +15,20 @@ from ...prompts import (
 )
 from ...registries import register_provider
 from ...types import BaseLLMAdapter, ObjectGenerationMethod
-from ..json_schema import close_objects
-from ..tool_calling import TOOL_INSTRUCTION, TOOL_NAME
-from .client import LiteLLMClient
-from .factories import (
+from .._json_schema import close_objects
+from .._tool_calling import TOOL_INSTRUCTION, TOOL_NAME
+from ._factories import (
     create_anthropic_client,
     create_bedrock_client,
     create_litellm_client,
     create_openai_client,
     create_vertex_client,
 )
+from .client import LiteLLMClient
+
+__all__ = [
+    "LiteLLMAdapter",
+]
 
 logger = logging.getLogger(__name__)
 

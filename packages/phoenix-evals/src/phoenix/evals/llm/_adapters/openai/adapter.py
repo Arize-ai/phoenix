@@ -16,8 +16,12 @@ from ...prompts import (
 )
 from ...registries import register_adapter, register_provider
 from ...types import BaseLLMAdapter, ObjectGenerationMethod
-from ..json_schema import close_objects
-from .factories import OpenAIClientWrapper, create_azure_openai_client, create_openai_client
+from .._json_schema import close_objects
+from ._factories import OpenAIClientWrapper, create_azure_openai_client, create_openai_client
+
+__all__ = [
+    "OpenAIAdapter",
+]
 
 logger = logging.getLogger(__name__)
 

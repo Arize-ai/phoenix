@@ -14,9 +14,13 @@ from ...prompts import (
 )
 from ...registries import register_adapter, register_provider
 from ...types import BaseLLMAdapter, ObjectGenerationMethod
-from ..json_schema import close_objects, walk_schema
-from ..tool_calling import TOOL_INSTRUCTION, TOOL_NAME
-from .factories import AnthropicClientWrapper, create_anthropic_client
+from .._json_schema import close_objects, walk_schema
+from .._tool_calling import TOOL_INSTRUCTION, TOOL_NAME
+from ._factories import AnthropicClientWrapper, create_anthropic_client
+
+__all__ = [
+    "AnthropicAdapter",
+]
 
 logger = logging.getLogger(__name__)
 
