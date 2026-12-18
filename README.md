@@ -10,10 +10,18 @@
     <sub><b>English</b> · <a href="docs/i18n/README.zh.md">中文</a> · <a href="docs/i18n/README.zh-TW.md">繁體中文</a> · <a href="docs/i18n/README.ja.md">日本語</a> · <a href="docs/i18n/README.pt-PT.md">Português (PT)</a> · <a href="docs/i18n/README.pt-BR.md">Português (BR)</a> · <a href="docs/i18n/README.ko.md">한국어</a> · <a href="docs/i18n/README.es.md">Español</a> · <a href="docs/i18n/README.de.md">Deutsch</a> · <a href="docs/i18n/README.fr.md">Français</a> · <a href="docs/i18n/README.he.md">עברית</a> · <a href="docs/i18n/README.ar.md">العربية</a> · <a href="docs/i18n/README.ru.md">Русский</a> · <a href="docs/i18n/README.pl.md">Polski</a> · <a href="docs/i18n/README.cs.md">Čeština</a> · <a href="docs/i18n/README.nl.md">Nederlands</a> · <a href="docs/i18n/README.tr.md">Türkçe</a> · <a href="docs/i18n/README.uk.md">Українська</a> · <a href="docs/i18n/README.vi.md">Tiếng Việt</a> · <a href="docs/i18n/README.tl.md">Tagalog</a> · <a href="docs/i18n/README.id.md">Indonesia</a> · <a href="docs/i18n/README.th.md">ไทย</a> · <a href="docs/i18n/README.hi.md">हिन्दी</a> · <a href="docs/i18n/README.bn.md">বাংলা</a> · <a href="docs/i18n/README.ur.md">اردو</a> · <a href="docs/i18n/README.ro.md">Română</a> · <a href="docs/i18n/README.sv.md">Svenska</a> · <a href="docs/i18n/README.it.md">Italiano</a> · <a href="docs/i18n/README.el.md">Ελληνικά</a> · <a href="docs/i18n/README.hu.md">Magyar</a> · <a href="docs/i18n/README.fi.md">Suomi</a> · <a href="docs/i18n/README.da.md">Dansk</a> · <a href="docs/i18n/README.no.md">Norsk</a></sub>
     <br/>
     <br/>
-    <a target="_blank" href="https://pypi.org/project/arize-phoenix/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/arize-phoenix?color=blue"></a>
-    <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix/tags"><img alt="Docker image version" src="https://img.shields.io/docker/v/arizephoenix/phoenix?sort=semver&logo=docker&label=image&color=blue"></a>
-    <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers"><img alt="Star Arize Phoenix on GitHub" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=social&label=Star"></a>
+    <a target="_blank" href="https://pypi.org/project/arize-phoenix/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/arize-phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=pypi&logoColor=white&label=pypi"></a>
+    <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/arizephoenix/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=docker&logoColor=white&label=pulls"></a>
+    <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=github&logoColor=white&label=stars"></a>
+    <a target="_blank" href="https://twitter.com/ArizePhoenix"><img alt="Follow Arize Phoenix on X" src="https://img.shields.io/badge/-follow-0969da?style=flat-square&labelColor=24292f&logo=x&logoColor=white"></a>
+    <a target="_blank" href="https://www.linkedin.com/showcase/113218220"><img alt="Follow Arize Phoenix on LinkedIn" src="https://img.shields.io/badge/linkedin-follow-0969da?style=flat-square&labelColor=24292f&logo=linkedin&logoColor=white"></a>
+    <a target="_blank" href="https://bsky.app/profile/arize-phoenix.bsky.social"><img alt="Follow Arize Phoenix on Bluesky" src="https://img.shields.io/badge/bluesky-follow-0969da?style=flat-square&labelColor=24292f&logo=bluesky&logoColor=white"></a>
     <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=8e8e8b34-7900-43fa-a38f-1f070bd48c64&page=README.md" />
+</p>
+
+<p align="center">
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" height="44" /></picture></a>
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" height="44" /></picture></a>
 </p>
 
 <h1 align="center">
@@ -54,7 +62,6 @@ Trace every agent run, and score it with evaluators, human annotation, and user 
 - [Why Arize Phoenix?](#why-arize-phoenix)
 - [For Humans and Coding Agents](#for-humans-and-coding-agents)
 - [Security & Privacy](#security--privacy)
-- [Community](#community)
 
 ## Quickstart
 
@@ -426,18 +433,6 @@ We take data security and privacy very seriously. For more details, see our [Sec
 By default, Phoenix collects basic web analytics (e.g., page views, UI interactions) to help us understand how Phoenix is used and improve the product. **None of your trace data, evaluation results, or any sensitive information is ever collected.**
 
 You can opt-out of telemetry by setting the environment variable: `PHOENIX_TELEMETRY_ENABLED=false`
-
-## Community
-
-Join our community to connect with thousands of AI builders.
-
-- 📚 Read our [documentation](https://arize.com/docs/phoenix).
-- 🌟 Leave a star on our [GitHub](https://github.com/Arize-ai/phoenix).
-- 🐞 Report bugs with [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
-- 𝕏 Follow us on [𝕏](https://twitter.com/ArizePhoenix).
-- 💼 Follow us on [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🦋 Follow us on [Bluesky](https://bsky.app/profile/arize-phoenix.bsky.social).
-- 🧑‍🏫 Deep dive into everything [Agents](http://arize.com/ai-agents/) and [LLM Evaluations](https://arize.com/llm-evaluation) on Arize's Learning Hubs.
 
 ## Breaking Changes
 
