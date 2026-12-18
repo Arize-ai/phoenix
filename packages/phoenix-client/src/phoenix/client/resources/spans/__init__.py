@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import warnings
-from datetime import datetime, timezone, tzinfo
+from datetime import datetime
 from io import StringIO
 from typing import TYPE_CHECKING, Any, Iterable, Literal, Optional, Sequence, Union, cast, overload
 
@@ -40,6 +40,7 @@ from phoenix.client.exceptions import DuplicateSpanInfo, InvalidSpanInfo, SpanCr
 from phoenix.client.helpers.spans import dataframe_to_spans as _dataframe_to_spans
 from phoenix.client.types.spans import SpanQuery
 from phoenix.client.utils.id_handling import is_node_id
+from phoenix.client.utils.normalize_datetime import normalize_datetime as _normalize_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +101,6 @@ SpanDocumentAnnotationResult = v1.AnnotationResult
 SpanNoteData = v1.SpanNoteData
 
 DEFAULT_TIMEOUT_IN_SECONDS = 5
-_LOCAL_TIMEZONE = datetime.now(timezone.utc).astimezone().tzinfo
 _MAX_SPAN_IDS_PER_REQUEST = 100
 
 _AnnotatorKind: TypeAlias = Literal["LLM", "CODE", "HUMAN", "DECISION", "AGENT"]
@@ -513,9 +513,11 @@ class Spans:
             project_identifier (str): The project identifier (name or ID) used in the
                 API path.
             start_time (Optional[datetime]): Optional start time for filtering
-                (inclusive lower bound).
+                (inclusive lower bound). Timezone-naive datetimes are interpreted
+                as local time.
             end_time (Optional[datetime]): Optional end time for filtering
-                (exclusive upper bound).
+                (exclusive upper bound). Timezone-naive datetimes are interpreted
+                as local time.
             trace_ids (Optional[Sequence[str]]): Optional list of trace IDs to filter by.
                 Requires Phoenix server >= 13.9.0.
             span_ids (Optional[Sequence[str]]): Optional list of span IDs to filter by.
@@ -567,6 +569,8 @@ class Spans:
         all_spans: list[v1.Span] = []
         cursor: Optional[str] = None
         page_size = min(100, limit)
+        normalized_start_time = _normalize_datetime(start_time)
+        normalized_end_time = _normalize_datetime(end_time)
 
         while len(all_spans) < limit:
             remaining = limit - len(all_spans)
@@ -576,10 +580,10 @@ class Spans:
                 "limit": current_page_size,
             }
 
-            if start_time:
-                params["start_time"] = start_time.isoformat()
-            if end_time:
-                params["end_time"] = end_time.isoformat()
+            if normalized_start_time is not None:
+                params["start_time"] = normalized_start_time.isoformat()
+            if normalized_end_time is not None:
+                params["end_time"] = normalized_end_time.isoformat()
             if trace_ids:
                 params["trace_id"] = list(trace_ids)
             if span_ids:
@@ -1831,9 +1835,11 @@ class AsyncSpans:
             project_identifier (str): The project identifier (name or ID) used in the
                 API path.
             start_time (Optional[datetime]): Optional start time for filtering
-                (inclusive lower bound).
+                (inclusive lower bound). Timezone-naive datetimes are interpreted
+                as local time.
             end_time (Optional[datetime]): Optional end time for filtering
-                (exclusive upper bound).
+                (exclusive upper bound). Timezone-naive datetimes are interpreted
+                as local time.
             trace_ids (Optional[Sequence[str]]): Optional list of trace IDs to filter by.
                 Requires Phoenix server >= 13.9.0.
             span_ids (Optional[Sequence[str]]): Optional list of span IDs to filter by.
@@ -1885,6 +1891,8 @@ class AsyncSpans:
         all_spans: list[v1.Span] = []
         cursor: Optional[str] = None
         page_size = min(100, limit)
+        normalized_start_time = _normalize_datetime(start_time)
+        normalized_end_time = _normalize_datetime(end_time)
 
         while len(all_spans) < limit:
             remaining = limit - len(all_spans)
@@ -1894,10 +1902,10 @@ class AsyncSpans:
                 "limit": current_page_size,
             }
 
-            if start_time:
-                params["start_time"] = start_time.isoformat()
-            if end_time:
-                params["end_time"] = end_time.isoformat()
+            if normalized_start_time is not None:
+                params["start_time"] = normalized_start_time.isoformat()
+            if normalized_end_time is not None:
+                params["end_time"] = normalized_end_time.isoformat()
             if trace_ids:
                 params["trace_id"] = list(trace_ids)
             if span_ids:
@@ -2779,30 +2787,6 @@ def _decode_df_from_json_string(obj: str) -> "pd.DataFrame":
     df = cast(pd.DataFrame, parse_table_schema(StringIO(obj).read(), False))
     df.index.names = [x.split("_", 1)[1] or None for x in df.index.names]  # type: ignore
     return df.set_axis([x.split("_", 1)[1] for x in df.columns], axis=1)  # type: ignore[override,unused-ignore]
-
-
-def _normalize_datetime(
-    dt: Optional[datetime],
-    tz: Optional[tzinfo] = None,
-) -> Optional[datetime]:
-    """Normalize a datetime to UTC timezone.
-
-    If the input datetime is timezone-naive, it is localized as local timezone
-    unless tzinfo is specified.
-
-    Args:
-        dt (Optional[datetime]): The datetime to normalize.
-        tz (Optional[tzinfo]): Optional timezone to use for naive datetimes.
-            Defaults to local timezone if not provided.
-
-    Returns:
-        Optional[datetime]: The normalized datetime in UTC, or None if input is None.
-    """
-    if not isinstance(dt, datetime):
-        return None
-    if dt.tzinfo is None or dt.tzinfo.utcoffset(dt) is None:
-        dt = dt.replace(tzinfo=tz if tz else _LOCAL_TIMEZONE)
-    return dt.astimezone(timezone.utc)
 
 
 def _process_span_dataframe(response: httpx.Response) -> "pd.DataFrame":
