@@ -17,6 +17,7 @@ _VALUE_FORMAT = r"[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*"
 # A key-value is key=value, with optional whitespace surrounding key and value
 _KEY_VALUE_FORMAT = rf"{_OWS}{_KEY_FORMAT}{_OWS}={_OWS}{_VALUE_FORMAT}{_OWS}"
 
+_KEY_PATTERN = compile(_KEY_FORMAT)
 _HEADER_PATTERN = compile(_KEY_VALUE_FORMAT)
 _DELIMITER_PATTERN = compile(r"[ \t]*,[ \t]*")
 
@@ -39,11 +40,19 @@ def parse_env_headers(s: Optional[str]) -> dict[str, str]:
             continue
         match = _HEADER_PATTERN.fullmatch(header.strip())
         if not match:
-            logger.warning(
-                "Header format invalid! Header values in environment variables must be "
-                "URL encoded: %s",
-                header,
-            )
+            raw_name, separator, _ = header.partition("=")
+            header_name = raw_name.strip()
+            if separator and _KEY_PATTERN.fullmatch(header_name):
+                logger.warning(
+                    "Header format invalid! Header values in environment variables must be "
+                    "URL encoded: %s",
+                    f"{header_name}: ****",
+                )
+            else:
+                logger.warning(
+                    "Header format invalid! Header values in environment variables must be "
+                    "URL encoded and in the form name=value."
+                )
             continue
         # value may contain any number of `=`
         name, value = match.string.split("=", 1)
