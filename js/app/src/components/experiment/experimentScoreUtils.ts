@@ -16,7 +16,10 @@ export type AnnotationScoreRange = {
 /**
  * The range a score bar spans. Each end comes from the annotation config's
  * bounds, so a bar keeps its meaning across experiments, and falls back to
- * the given value when the config does not set it.
+ * the given value when the config does not set it. A missing end reads as 0
+ * for the minimum and 1 for the maximum, as the bar's percentile does. When a
+ * config sets only one bound and the resulting range does not increase, the
+ * fallback range alone is used, so the bar never runs backward.
  */
 export function getScoreBarScale({
   config,
@@ -28,10 +31,12 @@ export function getScoreBarScale({
   fallbackMax?: number | null;
 }): { min: number | null; max: number | null } {
   const { lowerBound, upperBound } = getOptimizationBounds(config);
-  return {
-    min: lowerBound ?? fallbackMin ?? null,
-    max: upperBound ?? fallbackMax ?? null,
-  };
+  const min = lowerBound ?? fallbackMin ?? null;
+  const max = upperBound ?? fallbackMax ?? null;
+  if ((min ?? 0) < (max ?? 1)) {
+    return { min, max };
+  }
+  return { min: fallbackMin ?? null, max: fallbackMax ?? null };
 }
 
 /**

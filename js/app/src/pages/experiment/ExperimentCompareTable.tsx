@@ -12,7 +12,12 @@ import React, {
   useState,
 } from "react";
 import type { PreloadedQuery } from "react-relay";
-import { graphql, usePaginationFragment, usePreloadedQuery } from "react-relay";
+import {
+  graphql,
+  useFragment,
+  usePaginationFragment,
+  usePreloadedQuery,
+} from "react-relay";
 
 import {
   Empty,
@@ -80,6 +85,8 @@ import {
 } from "@phoenix/utils/datasetEvaluatorUtils";
 import { makeSafeColumnId } from "@phoenix/utils/tableUtils";
 
+import type { ExperimentComparePageQueriesCompareGridQuery as ExperimentComparePageQueriesCompareGridQueryType } from "./__generated__/ExperimentComparePageQueriesCompareGridQuery.graphql";
+import type { ExperimentCompareTable_annotationScoreRanges$key } from "./__generated__/ExperimentCompareTable_annotationScoreRanges.graphql";
 import type {
   ExperimentCompareTable_comparisons$data,
   ExperimentCompareTable_comparisons$key,
@@ -95,7 +102,7 @@ import { ExperimentRepetitionSelector } from "./ExperimentRepetitionSelector";
 import { ExperimentRunFilterConditionField } from "./ExperimentRunFilterConditionField";
 
 type ExampleCompareTableProps = {
-  queryRef: PreloadedQuery<ExperimentCompareTableQueryType>;
+  queryRef: PreloadedQuery<ExperimentComparePageQueriesCompareGridQueryType>;
   datasetId: string;
   /**
    * The compared experiments, base experiment first
@@ -194,10 +201,11 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
   );
   const { baseExperimentColor, getExperimentColor } = useExperimentColors();
 
-  const preloadedData = usePreloadedQuery<ExperimentCompareTableQueryType>(
-    ExperimentComparePageQueriesCompareGridQuery,
-    props.queryRef
-  );
+  const preloadedData =
+    usePreloadedQuery<ExperimentComparePageQueriesCompareGridQueryType>(
+      ExperimentComparePageQueriesCompareGridQuery,
+      props.queryRef
+    );
 
   const { data, loadNext, hasNext, isLoadingNext, refetch } =
     usePaginationFragment<
@@ -282,11 +290,6 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
           dataset: node(id: $datasetId) {
             id
             ... on Dataset {
-              experimentAnnotationSummaries(includeEphemeral: true) {
-                annotationName
-                minScore
-                maxScore
-              }
               experiments(
                 first: 1000
                 filterIds: $experimentIds
@@ -361,6 +364,26 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
       `,
       preloadedData
     );
+  // A separate fragment, so paging and filtering do not rerun this
+  // dataset-wide aggregation
+  const scoreRangeData =
+    useFragment<ExperimentCompareTable_annotationScoreRanges$key>(
+      graphql`
+        fragment ExperimentCompareTable_annotationScoreRanges on Query
+        @argumentDefinitions(datasetId: { type: "ID!" }) {
+          dataset: node(id: $datasetId) {
+            ... on Dataset {
+              experimentAnnotationSummaries(includeEphemeral: true) {
+                annotationName
+                minScore
+                maxScore
+              }
+            }
+          }
+        }
+      `,
+      preloadedData
+    );
   const experimentInfoById = useMemo(() => {
     return (
       data.dataset?.experiments?.edges.reduce((acc, edge) => {
@@ -391,14 +414,14 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
   const annotationScoreRangesByName = useMemo(
     () =>
       Object.fromEntries(
-        (data.dataset?.experimentAnnotationSummaries ?? []).map(
+        (scoreRangeData.dataset?.experimentAnnotationSummaries ?? []).map(
           ({ annotationName, minScore, maxScore }) => [
             annotationName,
             { minScore, maxScore },
           ]
         )
       ),
-    [data]
+    [scoreRangeData]
   );
 
   const decisionQuestionsByExperimentId = useMemo(
