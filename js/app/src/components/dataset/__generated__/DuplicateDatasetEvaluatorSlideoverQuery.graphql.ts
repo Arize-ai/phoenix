@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a56bcdef7929bd559884385707cb7dac>>
+ * @generated SignedSource<<b80d405d5c73379c51cd44842dbb1a53>>
  * @lightSyntaxTransform
  */
 
@@ -22,10 +22,7 @@ export type DuplicateDatasetEvaluatorSlideoverQuery$data = {
       readonly evaluator: {
         readonly __typename: string;
         readonly decisionVersion?: {
-          readonly decision: {
-            readonly id: string;
-          };
-          readonly id: string;
+          readonly " $fragmentSpreads": FragmentRefs<"fetchPlaygroundDecision_decisionVersion">;
         };
         readonly description: string | null;
         readonly inputSchema?: any;
@@ -186,10 +183,17 @@ v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "score",
+  "name": "label",
   "storageKey": null
 },
 v10 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "score",
+  "storageKey": null
+},
+v11 = {
   "kind": "InlineFragment",
   "selections": [
     (v4/*:: as any*/),
@@ -203,14 +207,8 @@ v10 = {
       "name": "values",
       "plural": true,
       "selections": [
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "label",
-          "storageKey": null
-        },
-        (v9/*:: as any*/)
+        (v9/*:: as any*/),
+        (v10/*:: as any*/)
       ],
       "storageKey": null
     }
@@ -218,7 +216,7 @@ v10 = {
   "type": "CategoricalAnnotationConfig",
   "abstractKey": null
 },
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "concreteType": null,
@@ -227,32 +225,32 @@ v11 = {
   "plural": true,
   "selections": [
     (v7/*:: as any*/),
-    (v10/*:: as any*/)
+    (v11/*:: as any*/)
   ],
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": "llmInputSchema",
   "args": null,
   "kind": "ScalarField",
   "name": "inputSchema",
   "storageKey": null
 },
-v13 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "templateFormat",
   "storageKey": null
 },
-v14 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "parameters",
   "storageKey": null
 },
-v15 = {
+v16 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -266,66 +264,66 @@ v15 = {
   "type": "PromptToolRaw",
   "abstractKey": null
 },
-v16 = {
+v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v17 = {
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "modelName",
   "storageKey": null
 },
-v18 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "modelProvider",
   "storageKey": null
 },
-v19 = {
+v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "temperature",
   "storageKey": null
 },
-v20 = {
+v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "frequencyPenalty",
   "storageKey": null
 },
-v21 = {
+v22 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "presencePenalty",
   "storageKey": null
 },
-v22 = {
+v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "topP",
   "storageKey": null
 },
-v23 = {
+v24 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "extraBody",
   "storageKey": null
 },
-v24 = {
+v25 = {
   "kind": "InlineFragment",
   "selections": [
-    (v19/*:: as any*/),
+    (v20/*:: as any*/),
     {
       "alias": "openaiMaxTokens",
       "args": null,
@@ -340,9 +338,9 @@ v24 = {
       "name": "maxCompletionTokens",
       "storageKey": null
     },
-    (v20/*:: as any*/),
     (v21/*:: as any*/),
     (v22/*:: as any*/),
+    (v23/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -364,19 +362,19 @@ v24 = {
       "name": "reasoningEffort",
       "storageKey": null
     },
-    (v23/*:: as any*/)
+    (v24/*:: as any*/)
   ],
   "type": "PromptOpenAIInvocationParameters",
   "abstractKey": null
 },
-v25 = {
+v26 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "stopSequences",
   "storageKey": null
 },
-v26 = {
+v27 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -386,9 +384,9 @@ v26 = {
       "name": "maxTokens",
       "storageKey": null
     },
-    (v19/*:: as any*/),
-    (v22/*:: as any*/),
-    (v25/*:: as any*/),
+    (v20/*:: as any*/),
+    (v23/*:: as any*/),
+    (v26/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -468,15 +466,15 @@ v26 = {
       ],
       "storageKey": null
     },
-    (v23/*:: as any*/)
+    (v24/*:: as any*/)
   ],
   "type": "PromptAnthropicInvocationParameters",
   "abstractKey": null
 },
-v27 = {
+v28 = {
   "kind": "InlineFragment",
   "selections": [
-    (v19/*:: as any*/),
+    (v20/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -484,10 +482,10 @@ v27 = {
       "name": "maxOutputTokens",
       "storageKey": null
     },
-    (v25/*:: as any*/),
-    (v21/*:: as any*/),
-    (v20/*:: as any*/),
+    (v26/*:: as any*/),
     (v22/*:: as any*/),
+    (v21/*:: as any*/),
+    (v23/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -531,7 +529,7 @@ v27 = {
   "type": "PromptGoogleInvocationParameters",
   "abstractKey": null
 },
-v28 = {
+v29 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -541,34 +539,35 @@ v28 = {
       "name": "maxTokens",
       "storageKey": null
     },
-    (v19/*:: as any*/),
-    (v22/*:: as any*/),
-    (v25/*:: as any*/)
+    (v20/*:: as any*/),
+    (v23/*:: as any*/),
+    (v26/*:: as any*/)
   ],
   "type": "PromptAwsInvocationParameters",
   "abstractKey": null
 },
-v29 = {
+v30 = [
+  (v17/*:: as any*/),
+  (v4/*:: as any*/)
+],
+v31 = {
   "alias": null,
   "args": null,
   "concreteType": "GenerativeModelCustomProvider",
   "kind": "LinkedField",
   "name": "customProvider",
   "plural": false,
-  "selections": [
-    (v16/*:: as any*/),
-    (v4/*:: as any*/)
-  ],
+  "selections": (v30/*:: as any*/),
   "storageKey": null
 },
-v30 = {
+v32 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "strict",
   "storageKey": null
 },
-v31 = {
+v33 = {
   "alias": null,
   "args": null,
   "concreteType": "PromptResponseFormatJSONSchema",
@@ -593,21 +592,30 @@ v31 = {
           "name": "schema",
           "storageKey": null
         },
-        (v30/*:: as any*/)
+        (v32/*:: as any*/)
       ],
       "storageKey": null
     }
   ],
   "storageKey": null
 },
-v32 = {
+v34 = [
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "text",
+    "storageKey": null
+  }
+],
+v35 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "toolCallId",
   "storageKey": null
 },
-v33 = {
+v36 = {
   "alias": null,
   "args": null,
   "concreteType": null,
@@ -653,15 +661,7 @@ v33 = {
                       "kind": "LinkedField",
                       "name": "text",
                       "plural": false,
-                      "selections": [
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "text",
-                          "storageKey": null
-                        }
-                      ],
+                      "selections": (v34/*:: as any*/),
                       "storageKey": null
                     }
                   ],
@@ -679,7 +679,7 @@ v33 = {
                       "name": "toolCall",
                       "plural": false,
                       "selections": [
-                        (v32/*:: as any*/),
+                        (v35/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,
@@ -717,7 +717,7 @@ v33 = {
                       "name": "toolResult",
                       "plural": false,
                       "selections": [
-                        (v32/*:: as any*/),
+                        (v35/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,
@@ -759,7 +759,7 @@ v33 = {
   ],
   "storageKey": null
 },
-v34 = {
+v37 = {
   "alias": null,
   "args": null,
   "concreteType": "PromptToolChoice",
@@ -784,132 +784,252 @@ v34 = {
   ],
   "storageKey": null
 },
-v35 = {
+v38 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "disableParallelToolCalls",
   "storageKey": null
 },
-v36 = [
-  (v16/*:: as any*/)
-],
-v37 = {
-  "kind": "InlineFragment",
+v39 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "inputSchema",
+  "storageKey": null
+},
+v40 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "DecisionScoringConfig",
+  "kind": "LinkedField",
+  "name": "scoringConfig",
+  "plural": false,
   "selections": [
     {
       "alias": null,
       "args": null,
-      "kind": "ScalarField",
-      "name": "inputSchema",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": "DecisionScoringConfig",
+      "concreteType": null,
       "kind": "LinkedField",
-      "name": "scoringConfig",
-      "plural": false,
+      "name": "questions",
+      "plural": true,
       "selections": [
+        (v7/*:: as any*/),
+        (v4/*:: as any*/),
+        (v8/*:: as any*/),
         {
-          "alias": null,
-          "args": null,
-          "concreteType": null,
-          "kind": "LinkedField",
-          "name": "questions",
-          "plural": true,
+          "kind": "InlineFragment",
           "selections": [
-            (v7/*:: as any*/),
-            (v4/*:: as any*/),
-            (v8/*:: as any*/),
             {
-              "kind": "InlineFragment",
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "threshold",
-                  "storageKey": null
-                }
-              ],
-              "type": "DecisionPredicateScoring",
-              "abstractKey": null
-            },
-            {
-              "kind": "InlineFragment",
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "concreteType": "DecisionChoiceScore",
-                  "kind": "LinkedField",
-                  "name": "scores",
-                  "plural": true,
-                  "selections": [
-                    {
-                      "alias": null,
-                      "args": null,
-                      "kind": "ScalarField",
-                      "name": "choice",
-                      "storageKey": null
-                    },
-                    (v9/*:: as any*/)
-                  ],
-                  "storageKey": null
-                }
-              ],
-              "type": "DecisionChoiceScoring",
-              "abstractKey": null
-            },
-            {
-              "kind": "InlineFragment",
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "includeLabel",
-                  "storageKey": null
-                }
-              ],
-              "type": "DecisionScaleScoring",
-              "abstractKey": null
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "threshold",
+              "storageKey": null
             }
           ],
-          "storageKey": null
-        }
-      ],
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": "DecisionVersion",
-      "kind": "LinkedField",
-      "name": "decisionVersion",
-      "plural": false,
-      "selections": [
-        (v16/*:: as any*/),
+          "type": "DecisionPredicateScoring",
+          "abstractKey": null
+        },
         {
-          "alias": null,
-          "args": null,
-          "concreteType": "Decision",
-          "kind": "LinkedField",
-          "name": "decision",
-          "plural": false,
-          "selections": (v36/*:: as any*/),
-          "storageKey": null
+          "kind": "InlineFragment",
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "DecisionChoiceScore",
+              "kind": "LinkedField",
+              "name": "scores",
+              "plural": true,
+              "selections": [
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "choice",
+                  "storageKey": null
+                },
+                (v10/*:: as any*/)
+              ],
+              "storageKey": null
+            }
+          ],
+          "type": "DecisionChoiceScoring",
+          "abstractKey": null
+        },
+        {
+          "kind": "InlineFragment",
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "includeLabel",
+              "storageKey": null
+            }
+          ],
+          "type": "DecisionScaleScoring",
+          "abstractKey": null
         }
       ],
       "storageKey": null
     }
   ],
-  "type": "DecisionEvaluator",
-  "abstractKey": null
+  "storageKey": null
 },
-v38 = {
+v41 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "instructions",
+  "storageKey": null
+},
+v42 = [
+  (v17/*:: as any*/),
+  (v19/*:: as any*/),
+  (v18/*:: as any*/),
+  (v31/*:: as any*/),
+  (v14/*:: as any*/),
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": null,
+    "kind": "LinkedField",
+    "name": "state",
+    "plural": false,
+    "selections": [
+      (v7/*:: as any*/),
+      {
+        "kind": "InlineFragment",
+        "selections": (v34/*:: as any*/),
+        "type": "DecisionTextState",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "json",
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionJsonState",
+        "abstractKey": null
+      }
+    ],
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": null,
+    "kind": "LinkedField",
+    "name": "questions",
+    "plural": true,
+    "selections": [
+      (v7/*:: as any*/),
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v4/*:: as any*/),
+          (v41/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "DecisionPredicateCriteria",
+            "kind": "LinkedField",
+            "name": "criteria",
+            "plural": false,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "true",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "false",
+                "storageKey": null
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionPredicateQuestion",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v4/*:: as any*/),
+          (v41/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "DecisionChoiceOption",
+            "kind": "LinkedField",
+            "name": "choices",
+            "plural": true,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "value",
+                "storageKey": null
+              },
+              (v5/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionChoiceQuestion",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v4/*:: as any*/),
+          (v41/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "DecisionScaleLevel",
+            "kind": "LinkedField",
+            "name": "levels",
+            "plural": true,
+            "selections": [
+              (v9/*:: as any*/),
+              (v5/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ],
+        "type": "DecisionScaleQuestion",
+        "abstractKey": null
+      }
+    ],
+    "storageKey": null
+  },
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": "Decision",
+    "kind": "LinkedField",
+    "name": "decision",
+    "plural": false,
+    "selections": (v30/*:: as any*/),
+    "storageKey": null
+  }
+],
+v43 = {
   "alias": null,
   "args": null,
   "concreteType": null,
@@ -918,10 +1038,12 @@ v38 = {
   "plural": true,
   "selections": [
     (v7/*:: as any*/),
-    (v10/*:: as any*/),
+    (v11/*:: as any*/),
     {
       "kind": "InlineFragment",
-      "selections": (v36/*:: as any*/),
+      "selections": [
+        (v17/*:: as any*/)
+      ],
       "type": "Node",
       "abstractKey": "__isNode"
     }
@@ -960,7 +1082,7 @@ return {
                   (v4/*:: as any*/),
                   (v5/*:: as any*/),
                   (v6/*:: as any*/),
-                  (v11/*:: as any*/),
+                  (v12/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -974,8 +1096,8 @@ return {
                       {
                         "kind": "InlineFragment",
                         "selections": [
+                          (v13/*:: as any*/),
                           (v12/*:: as any*/),
-                          (v11/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -984,7 +1106,7 @@ return {
                             "name": "promptVersion",
                             "plural": false,
                             "selections": [
-                              (v13/*:: as any*/),
+                              (v14/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -1013,7 +1135,7 @@ return {
                                             "name": "function",
                                             "plural": false,
                                             "selections": [
-                                              (v14/*:: as any*/)
+                                              (v15/*:: as any*/)
                                             ],
                                             "storageKey": null
                                           }
@@ -1021,7 +1143,7 @@ return {
                                         "type": "PromptToolFunction",
                                         "abstractKey": null
                                       },
-                                      (v15/*:: as any*/)
+                                      (v16/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   }
@@ -1032,9 +1154,9 @@ return {
                                 "kind": "InlineDataFragmentSpread",
                                 "name": "fetchPlaygroundPrompt_promptVersionToInstance_promptVersion",
                                 "selections": [
-                                  (v16/*:: as any*/),
                                   (v17/*:: as any*/),
                                   (v18/*:: as any*/),
+                                  (v19/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -1048,10 +1170,10 @@ return {
                                         "name": "PromptInvocationParametersReadableFragment",
                                         "selections": [
                                           (v7/*:: as any*/),
-                                          (v24/*:: as any*/),
-                                          (v26/*:: as any*/),
+                                          (v25/*:: as any*/),
                                           (v27/*:: as any*/),
-                                          (v28/*:: as any*/)
+                                          (v28/*:: as any*/),
+                                          (v29/*:: as any*/)
                                         ],
                                         "args": null,
                                         "argumentDefinitions": []
@@ -1059,9 +1181,9 @@ return {
                                     ],
                                     "storageKey": null
                                   },
-                                  (v29/*:: as any*/),
                                   (v31/*:: as any*/),
                                   (v33/*:: as any*/),
+                                  (v36/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -1092,8 +1214,8 @@ return {
                                                 "selections": [
                                                   (v4/*:: as any*/),
                                                   (v5/*:: as any*/),
-                                                  (v14/*:: as any*/),
-                                                  (v30/*:: as any*/)
+                                                  (v15/*:: as any*/),
+                                                  (v32/*:: as any*/)
                                                 ],
                                                 "storageKey": null
                                               }
@@ -1101,12 +1223,12 @@ return {
                                             "type": "PromptToolFunction",
                                             "abstractKey": null
                                           },
-                                          (v15/*:: as any*/)
+                                          (v16/*:: as any*/)
                                         ],
                                         "storageKey": null
                                       },
-                                      (v34/*:: as any*/),
-                                      (v35/*:: as any*/)
+                                      (v37/*:: as any*/),
+                                      (v38/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   }
@@ -1121,7 +1243,33 @@ return {
                         "type": "LLMEvaluator",
                         "abstractKey": null
                       },
-                      (v37/*:: as any*/)
+                      {
+                        "kind": "InlineFragment",
+                        "selections": [
+                          (v39/*:: as any*/),
+                          (v40/*:: as any*/),
+                          {
+                            "alias": null,
+                            "args": null,
+                            "concreteType": "DecisionVersion",
+                            "kind": "LinkedField",
+                            "name": "decisionVersion",
+                            "plural": false,
+                            "selections": [
+                              {
+                                "kind": "InlineDataFragmentSpread",
+                                "name": "fetchPlaygroundDecision_decisionVersion",
+                                "selections": (v42/*:: as any*/),
+                                "args": null,
+                                "argumentDefinitions": []
+                              }
+                            ],
+                            "storageKey": null
+                          }
+                        ],
+                        "type": "DecisionEvaluator",
+                        "abstractKey": null
+                      }
                     ],
                     "storageKey": null
                   }
@@ -1171,7 +1319,7 @@ return {
                   (v4/*:: as any*/),
                   (v5/*:: as any*/),
                   (v6/*:: as any*/),
-                  (v38/*:: as any*/),
+                  (v43/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -1185,8 +1333,8 @@ return {
                       {
                         "kind": "InlineFragment",
                         "selections": [
-                          (v12/*:: as any*/),
-                          (v38/*:: as any*/),
+                          (v13/*:: as any*/),
+                          (v43/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -1195,7 +1343,7 @@ return {
                             "name": "promptVersion",
                             "plural": false,
                             "selections": [
-                              (v13/*:: as any*/),
+                              (v14/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -1224,10 +1372,10 @@ return {
                                             "name": "function",
                                             "plural": false,
                                             "selections": [
-                                              (v14/*:: as any*/),
+                                              (v15/*:: as any*/),
                                               (v4/*:: as any*/),
                                               (v5/*:: as any*/),
-                                              (v30/*:: as any*/)
+                                              (v32/*:: as any*/)
                                             ],
                                             "storageKey": null
                                           }
@@ -1235,18 +1383,18 @@ return {
                                         "type": "PromptToolFunction",
                                         "abstractKey": null
                                       },
-                                      (v15/*:: as any*/)
+                                      (v16/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   },
-                                  (v34/*:: as any*/),
-                                  (v35/*:: as any*/)
+                                  (v37/*:: as any*/),
+                                  (v38/*:: as any*/)
                                 ],
                                 "storageKey": null
                               },
-                              (v16/*:: as any*/),
                               (v17/*:: as any*/),
                               (v18/*:: as any*/),
+                              (v19/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -1260,16 +1408,16 @@ return {
                                     "kind": "TypeDiscriminator",
                                     "abstractKey": "__isPromptInvocationParameters"
                                   },
-                                  (v24/*:: as any*/),
-                                  (v26/*:: as any*/),
+                                  (v25/*:: as any*/),
                                   (v27/*:: as any*/),
-                                  (v28/*:: as any*/)
+                                  (v28/*:: as any*/),
+                                  (v29/*:: as any*/)
                                 ],
                                 "storageKey": null
                               },
-                              (v29/*:: as any*/),
                               (v31/*:: as any*/),
-                              (v33/*:: as any*/)
+                              (v33/*:: as any*/),
+                              (v36/*:: as any*/)
                             ],
                             "storageKey": null
                           }
@@ -1277,12 +1425,30 @@ return {
                         "type": "LLMEvaluator",
                         "abstractKey": null
                       },
-                      (v37/*:: as any*/),
-                      (v16/*:: as any*/)
+                      {
+                        "kind": "InlineFragment",
+                        "selections": [
+                          (v39/*:: as any*/),
+                          (v40/*:: as any*/),
+                          {
+                            "alias": null,
+                            "args": null,
+                            "concreteType": "DecisionVersion",
+                            "kind": "LinkedField",
+                            "name": "decisionVersion",
+                            "plural": false,
+                            "selections": (v42/*:: as any*/),
+                            "storageKey": null
+                          }
+                        ],
+                        "type": "DecisionEvaluator",
+                        "abstractKey": null
+                      },
+                      (v17/*:: as any*/)
                     ],
                     "storageKey": null
                   },
-                  (v16/*:: as any*/)
+                  (v17/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -1290,23 +1456,23 @@ return {
             "type": "Dataset",
             "abstractKey": null
           },
-          (v16/*:: as any*/)
+          (v17/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "48a1f08d49f13619ab92be0703f27e67",
+    "cacheID": "4af1569b260b9949c94bb2a96ce4ce22",
     "id": null,
     "metadata": {},
     "name": "DuplicateDatasetEvaluatorSlideoverQuery",
     "operationKind": "query",
-    "text": "query DuplicateDatasetEvaluatorSlideoverQuery(\n  $datasetId: ID!\n  $datasetEvaluatorId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      datasetEvaluator(datasetEvaluatorId: $datasetEvaluatorId) {\n        name\n        description\n        inputMapping {\n          literalMapping\n          pathMapping\n        }\n        outputConfigs {\n          __typename\n          ... on CategoricalAnnotationConfig {\n            name\n            description\n            optimizationDirection\n            values {\n              label\n              score\n            }\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        evaluator {\n          __typename\n          description\n          ... on LLMEvaluator {\n            llmInputSchema: inputSchema\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                description\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            promptVersion {\n              templateFormat\n              tools {\n                tools {\n                  __typename\n                  ... on PromptToolFunction {\n                    function {\n                      parameters\n                    }\n                  }\n                  ... on PromptToolRaw {\n                    raw\n                  }\n                }\n              }\n              ...fetchPlaygroundPrompt_promptVersionToInstance_promptVersion\n              id\n            }\n          }\n          ... on DecisionEvaluator {\n            inputSchema\n            scoringConfig {\n              questions {\n                __typename\n                name\n                optimizationDirection\n                ... on DecisionPredicateScoring {\n                  threshold\n                }\n                ... on DecisionChoiceScoring {\n                  scores {\n                    choice\n                    score\n                  }\n                }\n                ... on DecisionScaleScoring {\n                  includeLabel\n                }\n              }\n            }\n            decisionVersion {\n              id\n              decision {\n                id\n              }\n            }\n          }\n          id\n        }\n        id\n      }\n    }\n    id\n  }\n}\n\nfragment PromptInvocationParametersReadableFragment on PromptInvocationParameters {\n  __isPromptInvocationParameters: __typename\n  __typename\n  ... on PromptOpenAIInvocationParameters {\n    temperature\n    openaiMaxTokens: maxTokens\n    maxCompletionTokens\n    frequencyPenalty\n    presencePenalty\n    topP\n    seed\n    stop\n    reasoningEffort\n    extraBody\n  }\n  ... on PromptAnthropicInvocationParameters {\n    anthropicMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n    outputConfig {\n      effort\n    }\n    thinking {\n      __typename\n      ... on PromptAnthropicThinkingDisabled {\n        disabled\n      }\n      ... on PromptAnthropicThinkingEnabled {\n        budgetTokens\n        enabledDisplay: display\n      }\n      ... on PromptAnthropicThinkingAdaptive {\n        adaptiveDisplay: display\n      }\n    }\n    extraBody\n  }\n  ... on PromptGoogleInvocationParameters {\n    temperature\n    maxOutputTokens\n    stopSequences\n    presencePenalty\n    frequencyPenalty\n    topP\n    topK\n    thinkingConfig {\n      thinkingBudget\n      thinkingLevel\n      includeThoughts\n    }\n  }\n  ... on PromptAwsInvocationParameters {\n    awsMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n  }\n}\n\nfragment fetchPlaygroundPrompt_promptVersionToInstance_promptVersion on PromptVersion {\n  id\n  modelName\n  modelProvider\n  invocationParameters {\n    __typename\n    ...PromptInvocationParametersReadableFragment\n  }\n  customProvider {\n    id\n    name\n  }\n  responseFormat {\n    jsonSchema {\n      name\n      description\n      schema\n      strict\n    }\n  }\n  template {\n    __typename\n    ... on PromptChatTemplate {\n      messages {\n        role\n        content {\n          __typename\n          ... on TextContentPart {\n            text {\n              text\n            }\n          }\n          ... on ToolCallContentPart {\n            toolCall {\n              toolCallId\n              toolCall {\n                name\n                arguments\n              }\n            }\n          }\n          ... on ToolResultContentPart {\n            toolResult {\n              toolCallId\n              result\n            }\n          }\n        }\n      }\n    }\n    ... on PromptStringTemplate {\n      template\n    }\n  }\n  tools {\n    tools {\n      __typename\n      ... on PromptToolFunction {\n        function {\n          name\n          description\n          parameters\n          strict\n        }\n      }\n      ... on PromptToolRaw {\n        raw\n      }\n    }\n    toolChoice {\n      type\n      functionName\n    }\n    disableParallelToolCalls\n  }\n}\n"
+    "text": "query DuplicateDatasetEvaluatorSlideoverQuery(\n  $datasetId: ID!\n  $datasetEvaluatorId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      datasetEvaluator(datasetEvaluatorId: $datasetEvaluatorId) {\n        name\n        description\n        inputMapping {\n          literalMapping\n          pathMapping\n        }\n        outputConfigs {\n          __typename\n          ... on CategoricalAnnotationConfig {\n            name\n            description\n            optimizationDirection\n            values {\n              label\n              score\n            }\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        evaluator {\n          __typename\n          description\n          ... on LLMEvaluator {\n            llmInputSchema: inputSchema\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                description\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            promptVersion {\n              templateFormat\n              tools {\n                tools {\n                  __typename\n                  ... on PromptToolFunction {\n                    function {\n                      parameters\n                    }\n                  }\n                  ... on PromptToolRaw {\n                    raw\n                  }\n                }\n              }\n              ...fetchPlaygroundPrompt_promptVersionToInstance_promptVersion\n              id\n            }\n          }\n          ... on DecisionEvaluator {\n            inputSchema\n            scoringConfig {\n              questions {\n                __typename\n                name\n                optimizationDirection\n                ... on DecisionPredicateScoring {\n                  threshold\n                }\n                ... on DecisionChoiceScoring {\n                  scores {\n                    choice\n                    score\n                  }\n                }\n                ... on DecisionScaleScoring {\n                  includeLabel\n                }\n              }\n            }\n            decisionVersion {\n              ...fetchPlaygroundDecision_decisionVersion\n              id\n            }\n          }\n          id\n        }\n        id\n      }\n    }\n    id\n  }\n}\n\nfragment PromptInvocationParametersReadableFragment on PromptInvocationParameters {\n  __isPromptInvocationParameters: __typename\n  __typename\n  ... on PromptOpenAIInvocationParameters {\n    temperature\n    openaiMaxTokens: maxTokens\n    maxCompletionTokens\n    frequencyPenalty\n    presencePenalty\n    topP\n    seed\n    stop\n    reasoningEffort\n    extraBody\n  }\n  ... on PromptAnthropicInvocationParameters {\n    anthropicMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n    outputConfig {\n      effort\n    }\n    thinking {\n      __typename\n      ... on PromptAnthropicThinkingDisabled {\n        disabled\n      }\n      ... on PromptAnthropicThinkingEnabled {\n        budgetTokens\n        enabledDisplay: display\n      }\n      ... on PromptAnthropicThinkingAdaptive {\n        adaptiveDisplay: display\n      }\n    }\n    extraBody\n  }\n  ... on PromptGoogleInvocationParameters {\n    temperature\n    maxOutputTokens\n    stopSequences\n    presencePenalty\n    frequencyPenalty\n    topP\n    topK\n    thinkingConfig {\n      thinkingBudget\n      thinkingLevel\n      includeThoughts\n    }\n  }\n  ... on PromptAwsInvocationParameters {\n    awsMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n  }\n}\n\nfragment fetchPlaygroundDecision_decisionVersion on DecisionVersion {\n  id\n  modelProvider\n  modelName\n  customProvider {\n    id\n    name\n  }\n  templateFormat\n  state {\n    __typename\n    ... on DecisionTextState {\n      text\n    }\n    ... on DecisionJsonState {\n      json\n    }\n  }\n  questions {\n    __typename\n    ... on DecisionPredicateQuestion {\n      name\n      instructions\n      criteria {\n        true\n        false\n      }\n    }\n    ... on DecisionChoiceQuestion {\n      name\n      instructions\n      choices {\n        value\n        description\n      }\n    }\n    ... on DecisionScaleQuestion {\n      name\n      instructions\n      levels {\n        label\n        description\n      }\n    }\n  }\n  decision {\n    id\n    name\n  }\n}\n\nfragment fetchPlaygroundPrompt_promptVersionToInstance_promptVersion on PromptVersion {\n  id\n  modelName\n  modelProvider\n  invocationParameters {\n    __typename\n    ...PromptInvocationParametersReadableFragment\n  }\n  customProvider {\n    id\n    name\n  }\n  responseFormat {\n    jsonSchema {\n      name\n      description\n      schema\n      strict\n    }\n  }\n  template {\n    __typename\n    ... on PromptChatTemplate {\n      messages {\n        role\n        content {\n          __typename\n          ... on TextContentPart {\n            text {\n              text\n            }\n          }\n          ... on ToolCallContentPart {\n            toolCall {\n              toolCallId\n              toolCall {\n                name\n                arguments\n              }\n            }\n          }\n          ... on ToolResultContentPart {\n            toolResult {\n              toolCallId\n              result\n            }\n          }\n        }\n      }\n    }\n    ... on PromptStringTemplate {\n      template\n    }\n  }\n  tools {\n    tools {\n      __typename\n      ... on PromptToolFunction {\n        function {\n          name\n          description\n          parameters\n          strict\n        }\n      }\n      ... on PromptToolRaw {\n        raw\n      }\n    }\n    toolChoice {\n      type\n      functionName\n    }\n    disableParallelToolCalls\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "6bc5a64b8c8d7bcb17f9f77fb9aff062";
+(node as any).hash = "399562f3b32ad688499ec5eec539acb2";
 
 export default node;

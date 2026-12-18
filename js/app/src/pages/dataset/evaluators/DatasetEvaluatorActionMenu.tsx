@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRelayEnvironment } from "react-relay";
 
 import {
   Button,
@@ -22,6 +23,7 @@ import {
   getEvaluatorDuplicateKinds,
 } from "@phoenix/components/evaluators/evaluatorDuplicate";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
+import { refetchEvaluatorCounts } from "@phoenix/pages/evaluators/refetchEvaluatorCounts";
 import type { EvaluatorKind } from "@phoenix/types";
 
 import { DeleteDatasetEvaluatorDialog } from "./DeleteDatasetEvaluatorDialog";
@@ -40,6 +42,7 @@ export function DatasetEvaluatorActionMenu({
   evaluatorName,
   updateConnectionIds,
   onDeleted,
+  onDuplicated,
 }: {
   datasetId: string;
   datasetEvaluatorId: string;
@@ -48,7 +51,10 @@ export function DatasetEvaluatorActionMenu({
   updateConnectionIds?: string[];
   /** For a list outside the given connections, which must be refetched. */
   onDeleted?: () => void;
+  /** For a list outside the given connections, which must be refetched. */
+  onDuplicated?: () => void;
 }) {
+  const environment = useRelayEnvironment();
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [duplicateKind, setDuplicateKind] =
@@ -180,6 +186,10 @@ export function DatasetEvaluatorActionMenu({
             }
           }}
           updateConnectionIds={updateConnectionIds}
+          onEvaluatorCreated={() => {
+            refetchEvaluatorCounts({ environment });
+            onDuplicated?.();
+          }}
         />
       ) : null}
       <DeleteDatasetEvaluatorDialog

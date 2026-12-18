@@ -20,7 +20,8 @@ import {
   getInputDescriptionsFromSchema,
   inferIncludeExplanationFromPrompt,
 } from "@phoenix/components/evaluators/utils";
-import { useFetchedDecisionVersion } from "@phoenix/components/playground/fetchPlaygroundDecision";
+import type { fetchPlaygroundDecision_decisionVersion$key } from "@phoenix/components/playground/__generated__/fetchPlaygroundDecision_decisionVersion.graphql";
+import { readFetchedDecisionVersion } from "@phoenix/components/playground/fetchPlaygroundDecision";
 import type { projectEvaluatorDetailsQuery } from "@phoenix/pages/project/evaluators/__generated__/projectEvaluatorDetailsQuery.graphql";
 import type { ProjectEvaluatorSlideoverRoutesCopyNamesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorSlideoverRoutesCopyNamesQuery.graphql";
 import type { ProjectEvaluatorSlideoverRoutesDuplicateQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorSlideoverRoutesDuplicateQuery.graphql";
@@ -401,6 +402,9 @@ const duplicateProjectEvaluatorQuery = graphql`
           }
           ... on DecisionEvaluator {
             ...decisionEvaluatorFragment_evaluator @relay(mask: false)
+            decisionVersion {
+              ...fetchPlaygroundDecision_decisionVersion
+            }
           }
         }
       }
@@ -454,11 +458,12 @@ export function DuplicateProjectEvaluatorPage() {
   }
   if (evaluator.__typename === "DecisionEvaluator") {
     const decisionEvaluator = readDecisionEvaluatorData(evaluator);
-    if (decisionEvaluator) {
+    if (decisionEvaluator && evaluator.decisionVersion) {
       return (
         <DuplicateDecisionProjectEvaluator
           projectEvaluator={projectEvaluator}
           evaluator={decisionEvaluator}
+          decisionVersionRef={evaluator.decisionVersion}
           kind={kind}
         />
       );
@@ -539,37 +544,25 @@ function DuplicateLlmProjectEvaluator({
 function DuplicateDecisionProjectEvaluator({
   projectEvaluator,
   evaluator,
+  decisionVersionRef,
   kind,
 }: {
   projectEvaluator: DuplicatedProjectEvaluator;
   evaluator: DecisionEvaluatorData;
+  decisionVersionRef: fetchPlaygroundDecision_decisionVersion$key;
   kind: EvaluatorDuplicateKind;
 }) {
-  const onOpenChange = useCloseSlideover();
   const fields = useDuplicateSharedFields({
     projectEvaluator,
     inputSchema: evaluator.inputSchema,
   });
-  const decisionVersion = useFetchedDecisionVersion({
-    decisionId: evaluator.decisionVersion.decision.id,
-    decisionVersionId: evaluator.decisionVersion.id,
-  });
-  if (!decisionVersion) {
-    return (
-      <ProjectEvaluatorSlideoverError
-        title={DUPLICATE_ERROR_TITLE}
-        message="This evaluator's decision version no longer exists."
-        onOpenChange={onOpenChange}
-      />
-    );
-  }
   return (
     <DuplicateProjectEvaluatorRoute
       projectEvaluator={projectEvaluator}
       kind={kind}
       source={readDecisionEvaluatorDraftSource({
         fields,
-        decisionVersion,
+        decisionVersion: readFetchedDecisionVersion(decisionVersionRef),
         scoringConfig: evaluator.scoringConfig,
       })}
     />
