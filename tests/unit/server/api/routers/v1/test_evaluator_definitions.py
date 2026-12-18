@@ -30,6 +30,7 @@ from phoenix.db.types.prompts import (
     PromptTemplateType,
 )
 from phoenix.server import sandbox as sandbox_module
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.api.exceptions import Conflict
 from phoenix.server.api.routers.v1.evaluators import router
 from phoenix.server.api.routers.v1.sandbox_configs import router as sandbox_configs_router
@@ -266,7 +267,10 @@ async def test_version_deploy_rechecks_expected_version_after_a_concurrent_deplo
     other = asyncio.create_task(concurrent_deploy())
     await holding.wait()
     context = EvaluatorServiceContext(
-        db=db, sandbox_runtime=SandboxRuntimeContext(monty=cast(Any, None))
+        db=db,
+        sandbox_runtime=SandboxRuntimeContext(monty=cast(Any, None)),
+        event_bus=EventBus(),
+        principal=None,
     )
     deploy = asyncio.create_task(
         create_code_evaluator_version(

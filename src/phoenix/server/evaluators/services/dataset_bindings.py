@@ -149,6 +149,8 @@ async def create_dataset_llm_evaluator(
                 description=input.description if input.description is not UNSET else None,
                 input_schema=input.input_schema,
                 binding_name=binding.name,
+                event_bus=context.event_bus,
+                principal=context.principal,
             )
             dataset_evaluator = await bind_dataset_evaluator(
                 session, evaluator, binding, dataset=dataset
@@ -253,6 +255,8 @@ async def update_dataset_llm_evaluator(
                 user_id=context.user_id,
                 shared_evaluator_changed=shared_evaluator_changed,
                 input_schema=input.input_schema,
+                event_bus=context.event_bus,
+                principal=context.principal,
             )
             binding_values = DatasetEvaluatorWriteValues(
                 name=evaluator_name,
@@ -303,6 +307,8 @@ async def delete_dataset_evaluators(
             binding_ids=dataset_evaluator_rowids,
             collect_unused_evaluator=True,
             delete_associated_prompt_or_decision=input.delete_associated_prompt_or_decision,
+            event_bus=context.event_bus,
+            principal=context.principal,
         )
     if delete_result.tombstoned_project_ids and context.event_queue is not None:
         tombstoned_ids = tuple(delete_result.tombstoned_project_ids)

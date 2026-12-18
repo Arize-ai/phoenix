@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from secrets import token_hex
-from typing import Any, Literal, Optional, Sequence, Union, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, Optional, Sequence, Union, cast, overload
 
 from pydantic import ValidationError
 from sqlalchemy import func, select
@@ -22,9 +22,11 @@ from phoenix.db.types.annotation_configs import (
 )
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.exceptions import AlreadyExists, BadRequest, Conflict, NotFound
 from phoenix.server.api.helpers.prompts.validation import validate_custom_provider
 from phoenix.server.api.types.node import from_global_id_with_expected_type
+from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.dml_event import DmlEvent
 from phoenix.server.evaluators.input_descriptions import (
     apply_code_input_schema,
@@ -52,11 +54,16 @@ from phoenix.server.evaluators.validation import require_categorical_output_conf
 from phoenix.server.sandbox.types import SandboxRuntimeContext
 from phoenix.server.types import CanPutItem, DbSessionFactory
 
+if TYPE_CHECKING:
+    from phoenix.server.api.events.event_bus import EventBus
+
 
 @dataclass(kw_only=True)
 class EvaluatorServiceContext:
     db: DbSessionFactory
     sandbox_runtime: SandboxRuntimeContext
+    event_bus: "EventBus"
+    principal: Optional[PhoenixUser]
     user_id: int | None = None
     event_queue: Optional[CanPutItem[DmlEvent]] = None
 
@@ -459,6 +466,8 @@ async def create_llm_definition(
     description: Optional[str] = None,
     input_schema: Any = None,
     binding_name: Optional[Identifier] = None,
+    event_bus: "EventBus",
+    principal: Optional[PhoenixUser],
 ) -> models.LLMEvaluator:
     """Create an LLM definition in the caller's transaction, pinned by a tag it owns to the
     version its prompt source names. A create-and-attach passes the binding's name, which
@@ -492,8 +501,14 @@ async def create_llm_definition(
     session.add(evaluator)
     await session.flush()
     await ensure_evaluator_prompt_label(session, prompt_version.prompt_id)
-    evaluator.prompt_version_tag = _evaluator_tag(naming, prompt_version)
-    await session.flush()
+    prompt_version_tag = _evaluator_tag(naming, prompt_version)
+    evaluator.prompt_version_tag = prompt_version_tag
+    await event_bus.record(
+        session,
+        event_type=EventType.PROMPT_VERSION_TAG_CREATED,
+        row=prompt_version_tag,
+        principal=principal,
+    )
     return evaluator
 
 
@@ -542,6 +557,8 @@ async def create_llm_evaluator(
                 user_id=context.user_id,
                 description=input.description,
                 input_schema=input.input_schema,
+                event_bus=context.event_bus,
+                principal=context.principal,
             )
     except (PostgreSQLIntegrityError, SQLiteIntegrityError) as error:
         if is_foreign_key_violation(error):
@@ -567,7 +584,11 @@ async def delete_llm_evaluator(context: EvaluatorServiceContext, evaluator_id: G
         await session.delete(row)
         await session.flush()
         await release_llm_evaluator_prompt(
-            session, prompt_version_tag_id=tag_id, prompt_id=prompt_id
+            session,
+            prompt_version_tag_id=tag_id,
+            prompt_id=prompt_id,
+            event_bus=context.event_bus,
+            principal=context.principal,
         )
 
 
@@ -769,6 +790,8 @@ async def update_llm_definition(
     user_id: int | None,
     shared_evaluator_changed: bool = False,
     input_schema: Any = UNSET,
+    event_bus: "EventBus",
+    principal: Optional[PhoenixUser],
 ) -> None:
     """Apply a definition edit. Without a prompt source the evaluator keeps running what it
     runs: its pinned version, or, for an evaluator without a pin, its prompt's newest version,
@@ -821,8 +844,15 @@ async def update_llm_definition(
     except ValueError as error:
         raise BadRequest(str(error))
     if evaluator.prompt_version_tag_id is None and not keeps_following_latest:
-        evaluator.prompt_version_tag = _evaluator_tag(name, prompt_version)
+        new_tag = _evaluator_tag(name, prompt_version)
+        evaluator.prompt_version_tag = new_tag
         shared_evaluator_changed = True
+        await event_bus.record(
+            session,
+            event_type=EventType.PROMPT_VERSION_TAG_CREATED,
+            row=new_tag,
+            principal=principal,
+        )
     elif evaluator.prompt_version_tag_id is not None:
         prompt_version_tag = await session.get(
             models.PromptVersionTag, evaluator.prompt_version_tag_id
@@ -836,6 +866,12 @@ async def update_llm_definition(
             prompt_version_tag.prompt_id = target_prompt_id
             prompt_version_tag.prompt_version_id = prompt_version.id
             shared_evaluator_changed = True
+            await event_bus.record(
+                session,
+                event_type=EventType.PROMPT_VERSION_TAG_UPDATED,
+                row=prompt_version_tag,
+                principal=principal,
+            )
 
     if shared_evaluator_changed:
         evaluator.user_id = user_id
@@ -886,6 +922,8 @@ async def patch_llm_evaluator(
                 user_id=context.user_id,
                 shared_evaluator_changed=True,
                 input_schema=patch.input_schema,
+                event_bus=context.event_bus,
+                principal=context.principal,
             )
             await session.flush()
     except (PostgreSQLIntegrityError, SQLiteIntegrityError) as error:
