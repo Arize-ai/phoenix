@@ -30,6 +30,7 @@ from phoenix.db.types.prompts import (
     PromptTemplateType,
     TextContentPart,
 )
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.api.exceptions import NotFound
 from phoenix.server.app import _db
 from phoenix.server.cleanup import lifecycle
@@ -50,6 +51,8 @@ def _service_context(
     return EvaluatorServiceContext(
         db=db,
         sandbox_runtime=SandboxRuntimeContext(monty=cast(Any, None)),
+        event_bus=EventBus(),
+        principal=None,
         event_queue=event_queue,
     )
 

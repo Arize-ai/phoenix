@@ -6,8 +6,10 @@ from typing import Any, AsyncIterator, Sequence, cast
 from urllib.parse import quote_plus
 
 import httpx
+import httpx2
 import pytest
 import sqlalchemy as sa
+from fastapi import FastAPI
 from sqlalchemy import select
 from strawberry.relay import GlobalID
 
@@ -33,6 +35,7 @@ from phoenix.db.types.prompts import (
     PromptTools,
     TextContentPart,
 )
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.evaluators.services.dataset_bindings import (
     DeleteDatasetEvaluatorsInput,
     delete_dataset_evaluators,
@@ -43,6 +46,7 @@ from phoenix.server.evaluators.services.definitions import (
 )
 from phoenix.server.sandbox.types import SandboxRuntimeContext
 from phoenix.server.types import DbSessionFactory
+from tests.unit._helpers import _admin_secret_actor, _next_events, _subscribe_to_events
 from tests.unit.graphql import AsyncGraphQLClient
 
 _EVALUATOR_LABELS = ("correct", "incorrect")
@@ -194,6 +198,8 @@ def _evaluator_service_context(db: DbSessionFactory) -> EvaluatorServiceContext:
     return EvaluatorServiceContext(
         db=db,
         sandbox_runtime=SandboxRuntimeContext(monty=cast(Any, None)),
+        event_bus=EventBus(),
+        principal=None,
     )
 
 
@@ -599,3 +605,117 @@ async def test_an_edit_choosing_a_version_after_its_tag_was_deleted_runs_that_ve
     response = await httpx_client.get(f"v1/evaluators/{evaluator_gid}")
     assert response.status_code == 200, response.text
     assert response.json()["data"]["prompt"]["resolved_prompt_version_id"] == chosen_version
+
+
+@pytest.mark.parametrize("deletes_prompt", [False, True])
+@pytest.mark.parametrize("binding", ["dataset", "project"])
+async def test_changes_to_the_tag_an_evaluator_owns_publish_events(
+    auth_app: FastAPI,
+    admin_secret_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    binding: str,
+    deletes_prompt: bool,
+) -> None:
+    events = _subscribe_to_events(auth_app)
+    gql_client = AsyncGraphQLClient(admin_secret_client)
+    evaluator_id, mutation, update_input = await _undescribed_evaluator(gql_client, db, binding)
+    update_input = _change_llm_definition(update_input)
+    result = await gql_client.execute(mutation, {"input": update_input})
+    assert result.data and not result.errors, result.errors
+    created, updated = await _next_events(events, num_events=2)
+    assert (created["type"], updated["type"]) == (
+        "prompt_version_tag.created",
+        "prompt_version_tag.updated",
+    )
+    tag = updated["data"]["prompt_version_tag"]
+    assert tag["id"] == created["data"]["prompt_version_tag"]["id"]
+    assert tag["prompt_version_id"] != created["data"]["prompt_version_tag"]["prompt_version_id"]
+
+    response = await admin_secret_client.delete(
+        f"v1/prompt_versions/{tag['prompt_version_id']}/tags/{tag['name']}"
+    )
+    assert response.status_code == 204, response.text
+    result = await gql_client.execute(
+        mutation, {"input": {**update_input, "promptVersionId": tag["prompt_version_id"]}}
+    )
+    assert result.data and not result.errors, result.errors
+    deleted, recreated = await _next_events(events, num_events=2)
+    assert (deleted["type"], recreated["type"]) == (
+        "prompt_version_tag.deleted",
+        "prompt_version_tag.created",
+    )
+    assert deleted["data"] == updated["data"]
+    assert recreated["data"]["prompt_version"] == updated["data"]["prompt_version"]
+    assert recreated["data"]["prompt"] == updated["data"]["prompt"]
+
+    type_name = f"{binding.capitalize()}Evaluator"
+    result = await gql_client.execute(
+        f"""
+        mutation($input: Delete{type_name}sInput!) {{
+          delete{type_name}s(input: $input) {{ __typename }}
+        }}
+        """,
+        {
+            "input": {
+                f"{binding}EvaluatorIds": [update_input[f"{binding}EvaluatorId"]],
+                "deleteAssociatedPromptOrDecision": deletes_prompt,
+            }
+        },
+    )
+    assert result.data and not result.errors, result.errors
+    async with db() as session:
+        assert await session.get(models.LLMEvaluator, evaluator_id) is None
+        prompt_id = int(GlobalID.from_id(recreated["data"]["prompt"]["id"]).node_id)
+        assert (await session.get(models.Prompt, prompt_id) is None) == deletes_prompt
+    (deleted_with_evaluator,) = await _next_events(events, num_events=1)
+    assert deleted_with_evaluator["type"] == "prompt_version_tag.deleted"
+    assert deleted_with_evaluator["data"] == recreated["data"]
+    for event in (created, updated, recreated, deleted_with_evaluator):
+        assert event["actor"] == _admin_secret_actor()
+
+
+async def test_changes_to_the_tag_an_unbound_evaluator_owns_publish_events(
+    auth_app: FastAPI,
+    admin_secret_client: httpx2.AsyncClient,
+    pinned: _Fixture,
+) -> None:
+    events = _subscribe_to_events(auth_app)
+
+    def definition(version: models.PromptVersion, labels: Sequence[str]) -> dict[str, Any]:
+        prompt_version_id = str(GlobalID("PromptVersion", str(version.id)))
+        return {
+            "type": "llm",
+            "prompt": {"selector": {"type": "version", "prompt_version_id": prompt_version_id}},
+            "output_configs": [_output_config(labels).model_dump(mode="json")],
+        }
+
+    response = await admin_secret_client.post(
+        "v1/evaluators",
+        json={"name": "unbound", **definition(pinned.pinned_version, _EVALUATOR_LABELS)},
+    )
+    assert response.status_code == 201, response.text
+    evaluator_path = f"v1/evaluators/{quote_plus(response.json()['data']['id'])}"
+    response = await admin_secret_client.patch(
+        evaluator_path, json=definition(pinned.newest_version, ("good", "bad"))
+    )
+    assert response.status_code == 200, response.text
+    response = await admin_secret_client.delete(evaluator_path)
+    assert response.status_code == 204, response.text
+
+    payloads = await _next_events(events, num_events=3)
+    assert [
+        (payload["type"], payload["data"]["prompt_version"]["id"], payload["actor"])
+        for payload in payloads
+    ] == [
+        (
+            f"prompt_version_tag.{action}",
+            str(GlobalID("PromptVersion", str(version.id))),
+            _admin_secret_actor(),
+        )
+        for action, version in [
+            ("created", pinned.pinned_version),
+            ("updated", pinned.newest_version),
+            ("deleted", pinned.newest_version),
+        ]
+    ]
+    assert len({payload["data"]["prompt_version_tag"]["id"] for payload in payloads}) == 1
