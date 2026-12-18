@@ -111,26 +111,99 @@ describe("formatPromptMessages", () => {
       });
     });
 
-    it("should handle escaped mustache syntax", () => {
+    it("should insert triple-brace tags without escaping", () => {
       const messages: PromptChatMessage[] = [
         {
           role: "user",
-          content: [
-            {
-              type: "text",
-              text: "Hello {{name}}, use {{{escaped}}} {{name}}",
-            },
-          ],
+          content: "Hello {{name}}, use {{{markup}}} and {{markup}}",
         },
       ];
 
       const formatted = formatPromptMessages("MUSTACHE", messages, {
         name: "World",
+        markup: "<b>&</b>",
       });
-      expect(formatted?.[0]?.content?.[0]).toEqual({
-        type: "text",
-        text: "Hello World, use {{{escaped}}} World",
+      expect(formatted?.[0]?.content).toEqual(
+        "Hello World, use <b>&</b> and <b>&</b>"
+      );
+    });
+
+    it("should read nested values with dotted names", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "Answer {{ input.query }}" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        input: { query: "hello" },
       });
+      expect(formatted?.[0]?.content).toEqual("Answer hello");
+    });
+
+    it("should not render template syntax inside a variable value", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "{{ question }}" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        question: "What does {{ answer }} mean?",
+        answer: "42",
+      });
+      expect(formatted?.[0]?.content).toEqual("What does {{ answer }} mean?");
+    });
+
+    it("should render sections and inverted sections", () => {
+      const messages: PromptChatMessage[] = [
+        {
+          role: "user",
+          content: "{{#items}}[{{name}}]{{/items}}{{^empty}}none{{/empty}}",
+        },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        items: [{ name: "a" }, { name: "b" }],
+        empty: [],
+      });
+      expect(formatted?.[0]?.content).toEqual("[a][b]none");
+    });
+
+    it("should render a missing nested key as an empty string", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "[{{ input.missing }}]" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        input: { query: "hello" },
+      });
+      expect(formatted?.[0]?.content).toEqual("[]");
+    });
+
+    it("should render partials as empty strings", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "a{{> toString}}{{> secret}}b" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {});
+      expect(formatted?.[0]?.content).toEqual("ab");
+    });
+
+    it("should throw when a top-level variable is missing", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "{{ input.query }} {{ toString }}" },
+      ];
+
+      expect(() => formatPromptMessages("MUSTACHE", messages, {})).toThrow(
+        "Missing template variable(s): input, toString"
+      );
+    });
+
+    it("should not fill a dotted tag from a flat dotted key", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "{{ input.query }}" },
+      ];
+
+      expect(() =>
+        formatPromptMessages("MUSTACHE", messages, { "input.query": "hello" })
+      ).toThrow("Missing template variable(s): input");
     });
 
     it("should ignore whitespace in variable names", () => {

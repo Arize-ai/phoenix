@@ -14,6 +14,8 @@ from types import (
 )
 from typing import Any, Mapping, NamedTuple, Protocol, cast
 
+import pystache  # type: ignore[import-untyped]  # pyright: ignore[reportMissingTypeStubs]
+import pystache.parser as pystache_parser  # type: ignore[import-untyped]  # pyright: ignore[reportMissingTypeStubs]
 from typing_extensions import assert_never
 
 from phoenix.client.__generated__ import v1
@@ -33,7 +35,7 @@ class TemplateFormatter(Protocol):
         template: str,
         /,
         *,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
     ) -> str: ...
 
 
@@ -55,13 +57,13 @@ class BaseTemplateFormatter(ABC):
         template: str,
         /,
         *,
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
         """Format the template with the given variables.
 
         Args:
             template (str): The template string to format.
-            variables (Mapping[str, str]): A mapping of variable names to their values.
+            variables (Mapping[str, Any]): A mapping of variable names to their values.
 
         Returns:
             str: The formatted template string.
@@ -81,7 +83,7 @@ class BaseTemplateFormatter(ABC):
         self,
         template: str,
         variable_names: Iterable[str],
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
         raise NotImplementedError
 
@@ -318,36 +320,99 @@ class FStringBaseTemplateFormatter(BaseTemplateFormatter):
         self,
         template: str,
         variable_names: Iterable[str],
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
         return _render_f_string(template=template, variables=variables, nesting_depth=0)
 
 
-class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
-    """Mustache-style template formatter using double curly braces.
+# The pystache parse-tree nodes for tags that read a variable: sections, inverted sections,
+# and escaped and unescaped variable tags. Partial, comment, and delimiter tags read none.
+_MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
+    pystache_parser._SectionNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+    pystache_parser._InvertedNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+    pystache_parser._EscapeNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+    pystache_parser._LiteralNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+)
 
-    This formatter uses Mustache-style syntax with double curly braces
-    and optional whitespace to substitute variables in templates.
+
+def _get_mustache_root_name(tag_key: str) -> str:
+    """Returns the variable that a Mustache tag reads first, such as `input` for `input.query`."""
+    return tag_key.split(".")[0]
+
+
+def _list_mustache_root_names(parsed_template: Any) -> Iterator[str]:
+    """Yields the variables that a template's top-level tags read.
+
+    Tags inside a section are left out, because Mustache can resolve them from the
+    section's value. The implicit iterator `{{.}}` reads no variable.
+    """
+    for node in parsed_template._parse_tree:
+        if isinstance(node, _MUSTACHE_VARIABLE_NODE_TYPES):
+            tag_key = getattr(node, "key", None)
+            if isinstance(tag_key, str) and tag_key and tag_key != ".":
+                yield _get_mustache_root_name(tag_key)
+
+
+def _parse_mustache(template: str) -> Any:
+    """Parses a Mustache template with pystache.
+
+    Raises:
+        TemplateFormatterError: If the template has an unclosed or mismatched section.
+    """
+    try:
+        parsed_template: Any = pystache.parse(template, raise_on_mismatch=True)  # pyright: ignore[reportUnknownMemberType]
+    except pystache_parser.ParsingError as error:  # pyright: ignore[reportUnknownMemberType]
+        raise TemplateFormatterError(str(error)) from error
+    return parsed_template
+
+
+def _render_value_unescaped(text: str) -> str:
+    return text
+
+
+class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
+    """Mustache template formatter that renders templates the way the Phoenix server does.
+
+    Templates are rendered with pystache, the library the server uses, so they support
+    the full Mustache syntax: dotted names such as `{{ input.query }}`, sections,
+    inverted sections, and comments. Values are inserted as they are, with no HTML
+    escaping, and a value that contains `{{...}}` is never rendered as a template.
+    Every partial, such as `{{> name}}`, renders as an empty string, so a template
+    can't read files. A variable that a top-level tag reads must be supplied, but a
+    missing key inside it, such as `query` in `{{ input.query }}`, renders as an
+    empty string.
 
     Example::
 
         formatter = MustacheBaseTemplateFormatter()
-        result = formatter.format("{{ hello }}", variables={"hello": "world"})
-        # result == "world"
+        result = formatter.format(
+            "{{ input.query }}", variables={"input": {"query": "hello"}}
+        )
+        # result == "hello"
     """
 
-    PATTERN = re.compile(r"(?<!\\){{\s*(\w+)\s*}}")
+    def __init__(self) -> None:
+        # Without a partials mapping, pystache loads `{{> name}}` from the filesystem.
+        # An empty mapping renders every partial as an empty string.
+        self._renderer: Any = pystache.Renderer(escape=_render_value_unescaped, partials={})
 
     def parse(self, template: str) -> set[str]:
-        return set(match for match in re.findall(self.PATTERN, template))
+        """Returns the variables that the template's top-level tags read.
+
+        A dotted tag such as `{{ input.query }}` reads the variable `input`.
+
+        Raises:
+            TemplateFormatterError: If the template has an unclosed or mismatched section.
+        """
+        return set(_list_mustache_root_names(_parse_mustache(template)))
 
     def _format(
         self,
         template: str,
         variable_names: Iterable[str],
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
-        return self.PATTERN.sub(repl=lambda match: variables[match.group(1)], string=template)
+        return cast(str, self._renderer.render(_parse_mustache(template), dict(variables)))
 
 
 class TemplateFormatterError(Exception):

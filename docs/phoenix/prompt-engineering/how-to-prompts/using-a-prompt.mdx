@@ -244,6 +244,45 @@ The Phoenix client libraries transform prompts to the format of your SDK. You do
 
 </Tabs>
 
+### Pass nested variables to Mustache prompts
+
+The Python and TypeScript clients render Mustache prompts the same way the Phoenix server does. A dotted name such as `{{ input.query }}` reads `query` inside the `input` variable, so pass nested values:
+
+<Tabs>
+
+  <Tab title="Python" icon="python">
+
+    ```python
+    formatted_prompt = prompt.format(variables={"input": {"query": "hello"}})
+    ```
+
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+
+    ```typescript
+    const openaiParameters = toSDK({
+      sdk: "openai",
+      prompt,
+      variables: { input: { query: "hello" } },
+    });
+    ```
+
+  </Tab>
+
+</Tabs>
+
+The clients render Mustache prompts with these rules:
+
+* A top-level variable that the template reads, such as `input` in `{{ input.query }}`, must be in `variables`. Otherwise formatting raises an error.
+* A missing key inside a variable, such as `query` in `{{ input.query }}`, renders as an empty string.
+* Values are inserted as they are, with no HTML escaping. A value that contains `{{...}}` is inserted as text and isn't rendered as a template.
+* Sections, inverted sections, and comments follow the Mustache spec. Partials, such as `{{> name}}`, render as empty strings.
+
+<Note>
+  Earlier client versions filled `{{ input.query }}` only from a flat `"input.query"` key in TypeScript and left it unrendered in Python. Clients that render Mustache like the server ignore flat dotted keys. To migrate, replace `{"input.query": "hello"}` with `{"input": {"query": "hello"}}`.
+</Note>
+
 The Python and TypeScript SDKs can transform your prompts to these SDKs. You do not need a proprietary SDK.
 
 * Python - OpenAI, Anthropic, Gemini

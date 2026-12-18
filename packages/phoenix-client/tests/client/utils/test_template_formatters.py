@@ -60,8 +60,8 @@ from phoenix.client.utils.template_formatters import (
             MustacheBaseTemplateFormatter,
             r"\{{ hello }}",
             {"hello": "world"},
-            r"\{{ hello }}",
-            id="mustache-escaped-sequence-is-not-replaced",
+            r"\world",
+            id="mustache-backslash-before-tag-is-literal-text",
         ),
         pytest.param(
             MustacheBaseTemplateFormatter,
@@ -97,6 +97,55 @@ from phoenix.client.utils.template_formatters import (
             {"hello": "world", "world": "hello"},
             "world, hello",
             id="mustache-value-is-variable-name",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "{{ input.query }}",
+            {"input": {"query": "hello"}},
+            "hello",
+            id="mustache-dotted-name-reads-nested-value",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "{{ question }}",
+            {"question": "What does {{ answer }} mean?", "answer": "42"},
+            "What does {{ answer }} mean?",
+            id="mustache-value-with-tag-syntax-is-not-rendered",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "{{#items}}- {{name}}\n{{/items}}",
+            {"items": [{"name": "a"}, {"name": "b"}]},
+            "- a\n- b\n",
+            id="mustache-section-iterates-list",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "{{^items}}none{{/items}}",
+            {"items": []},
+            "none",
+            id="mustache-inverted-section-renders-for-empty-list",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "[{{ input.missing }}]",
+            {"input": {"query": "hello"}},
+            "[]",
+            id="mustache-missing-nested-key-renders-empty",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "{{ html }}",
+            {"html": "<b>&</b>"},
+            "<b>&</b>",
+            id="mustache-values-are-not-html-escaped",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "a{{> partial }}b",
+            {},
+            "ab",
+            id="mustache-partial-renders-empty",
         ),
         pytest.param(
             FStringBaseTemplateFormatter,
@@ -144,6 +193,42 @@ def test_formatters_produce_expected_output(
     formatter = formatter_cls()
     output = formatter.format(template, variables=variables)
     assert output == expected_output
+
+
+class TestMustacheTemplateFormatter:
+    def test_partial_doesnt_read_files(
+        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "secret.mustache").write_text("file-contents")
+        monkeypatch.chdir(tmp_path)
+        output = MustacheBaseTemplateFormatter().format("[{{> secret}}]", variables={})
+        assert output == "[]"
+
+    def test_parse_returns_root_names_of_top_level_tags(self) -> None:
+        template = "{{ input.query }} {{#items}}{{ name }}{{/items}} {{{ raw }}} {{! note }}"
+        assert MustacheBaseTemplateFormatter().parse(template) == {"input", "items", "raw"}
+
+    def test_missing_root_variable_raises(self) -> None:
+        with pytest.raises(TemplateFormatterError, match="input"):
+            MustacheBaseTemplateFormatter().format("{{ input.query }}", variables={})
+
+    def test_flat_dotted_key_doesnt_fill_dotted_tag(self) -> None:
+        with pytest.raises(TemplateFormatterError, match="input"):
+            MustacheBaseTemplateFormatter().format(
+                "{{ input.query }}", variables={"input.query": "hello"}
+            )
+
+    def test_unclosed_section_raises(self) -> None:
+        with pytest.raises(TemplateFormatterError):
+            MustacheBaseTemplateFormatter().format("{{#items}}", variables={"items": []})
+
+    def test_prompt_version_formats_nested_variables(self) -> None:
+        prompt_version = PromptVersion(
+            [{"role": "user", "content": "Answer {{ input.query }}"}],
+            model_name="gpt-4o-mini",
+        )
+        formatted = prompt_version.format(variables={"input": {"query": "hello"}}, sdk="openai")
+        assert formatted.messages == [{"role": "user", "content": "Answer hello"}]
 
 
 _CANARY_ENV_VAR = "PHOENIX_CLIENT_TEMPLATE_TEST_CANARY"
@@ -219,7 +304,7 @@ class TestFStringFieldAccess:
         )
         with pytest.raises(TemplateRenderError) as exc_info:
             prompt_version.format(
-                variables={"label": "ok", "answer": _Answer()},  # type: ignore[dict-item]
+                variables={"label": "ok", "answer": _Answer()},
                 sdk="openai",
             )
         assert _CANARY_VALUE not in str(exc_info.value)
