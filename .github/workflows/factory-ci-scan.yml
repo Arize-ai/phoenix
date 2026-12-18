@@ -1,13 +1,14 @@
 name: Factory CI Scan
 
 # When a workflow in factory/ci_scan.py's SUITES table fails on main (the Python All Platforms
-# and Playwright nightlies, Python CI on a push), run the ci-triage agent on the failed jobs
-# that test main. It files or updates one ci-failure issue per cause, and ci_scan.py labels the
-# new deterministic and intermittent ones `factory` as the factory's GitHub App, since a label
-# applied by GITHUB_TOKEN would not start factory-dispatch.yml. Playwright issues get no
-# `factory` label: no lane runs Playwright yet. When a job failed on infrastructure,
-# ci_scan.py reruns the run's failed jobs once, and this workflow runs again when that attempt
-# ends: on a pass it only posts the result to Slack.
+# and Playwright nightlies, Python CI and the nightly Docker publish on a push), run the
+# ci-triage agent on the failed jobs that test main. It files or updates one ci-failure issue
+# per cause, and ci_scan.py labels the new deterministic and intermittent ones `factory` as the
+# factory's GitHub App, since a label applied by GITHUB_TOKEN would not start
+# factory-dispatch.yml. Playwright and Docker issues get no `factory` label: no lane runs
+# Playwright or publishes images yet. When a job failed on infrastructure, ci_scan.py reruns
+# the run's failed jobs once (not the Docker publish's: see its SUITES entry), and this
+# workflow runs again when that attempt ends: on a pass it only posts the result to Slack.
 on:
   # Safe as a workflow_run trigger: the job checks out this repo's main, never the run's head,
   # and passes the agent only the run's ID; the job's `if` drops a fork's runs, and ci_scan.py
@@ -15,7 +16,7 @@ on:
   # zizmor: ignore[dangerous-triggers]
   workflow_run:
     # The keys of SUITES in factory/ci_scan.py; a test fails when the two differ.
-    workflows: [Python All Platforms, Python CI, Playwright Tests]
+    workflows: [Python All Platforms, Python CI, Playwright Tests, Publish nightly Docker image]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -52,7 +53,9 @@ jobs:
         (github.event.workflow_run.name == 'Python CI' &&
          contains(fromJSON('["push"]'), github.event.workflow_run.event)) ||
         (github.event.workflow_run.name == 'Playwright Tests' &&
-         contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event.workflow_run.event))))
+         contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event.workflow_run.event)) ||
+        (github.event.workflow_run.name == 'Publish nightly Docker image' &&
+         contains(fromJSON('["push"]'), github.event.workflow_run.event))))
     # The workflow and event pairs above are SUITES' events in factory/ci_scan.py; a test fails
     # when the two differ. One triage at a time, so two scans never file the same failure
     # twice. Set on the job, not the workflow, so the completed runs the `if` skips (a green
