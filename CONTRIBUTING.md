@@ -2,18 +2,16 @@
 
 ## Read This First
 
-We are not actively accepting feature contributions right now.
+We accept outside contributions only for documentation and for issues labeled both `bug` and `ready for work`. We are not accepting feature contributions right now.
 
-You can still open an issue or PR, but please do so knowing there is a good chance we close it or never get to it.
+You can still open an issue for anything, but a PR for any other issue is closed. See [Issues First](#issues-first).
 
 We appreciate the impulse to contribute. This project is used by many people and we are trying to keep scope, quality, and direction tightly controlled. Limiting what we accept is how we do that.
 
 ## What We Are Most Likely To Accept
 
-- Small, focused bug fixes.
-- Small reliability fixes.
-- Small performance improvements.
-- Tightly scoped maintenance work that clearly improves the project without changing its direction.
+- Small, focused fixes for issues labeled `bug` and `ready for work`.
+- Documentation changes: PRs that change only Markdown files, files under `docs/` and `docs.json`, or that resolve an issue labeled `documentation`.
 
 ## What We Are Least Likely To Accept
 
@@ -51,7 +49,7 @@ If you are thinking about a non-trivial change, open an issue first.
 
 That does not guarantee we will want the PR, but it gives us a chance to align before you invest the effort.
 
-An open issue is not an invitation to submit a PR. Even if an issue is labeled or acknowledged, please wait for explicit confirmation from a maintainer before starting work on it. We track many issues we are not yet ready to address, and unsolicited PRs for them will likely be closed.
+Every community PR must resolve an open issue that is labeled `documentation`, or labeled both `bug` and `ready for work`. For a bug, the `ready for work` label must come from our triage process, which runs on each new issue and labels a bug `ready for work` once it reproduces it. Maintainers apply the `documentation` label. A bug that a person labeled `ready for work`, or an enhancement, does not count. A PR that changes only Markdown files, files under `docs/` and `docs.json` does not need an issue. We close a community PR that does not put `resolves #<issue-number>` for such an issue in its description, with a comment saying how to get it reviewed. If you open the issue and the PR together, we wait up to 3 hours for triage to finish with the issue, and label the PR `awaiting-triage` meanwhile. Once the issue is ready, add the line and reopen the PR or open a new one.
 
 If someone else is assigned to an issue, or has asked on it to work on it, leave it to them and do not open a PR for it. Pick another issue, or, if the earlier contributor has gone quiet, ask on the issue whether they are still working on it and wait for a maintainer to reassign it. We close PRs for an issue that another contributor claimed first.
 
@@ -107,7 +105,7 @@ Before submitting a pull request, please make sure the following is done:
 A PR description is a public record of what change is being made and why it was made. It will become a permanent part of our version control history, and will possibly be read by many people other than your reviewers over the years. Follow the following guidelines when writing a PR description:
 
 - Title: The title must conform to [conventional commit](https://www.conventionalcommits.org/en/v1.0.0/#summary) format and must sufficiently describe the change. Since PR titles are used to form release notes, titles with generic or non-descriptive content ("Fix build.", "Add patch.") are not allowed. Use release-triggering commit types such as `feat` and `fix` only for shipped, user-facing changes; use `chore` for internal work such as Factory automation.
-- Issue: The first line of the description should contain a reference to the issue that the PR is solving. For example, `fixes #1234` or `resolves #1234`. While this is not required for urgent fixes, it is required for all other PRs so that the issue is clearly tracked and triaged by a core team member.
+- Issue: The first line of the description should contain a reference to the issue that the PR is solving. For example, `fixes #1234` or `resolves #1234`. It is required for all PRs so that the issue is clearly tracked and triaged. For a community PR, the issue must be labeled `documentation`, or `bug` and `ready for work`, as [Issues First](#issues-first) describes.
 - Description: The first line should be a short, focused summary, while the rest of the description should fill in the details and include any supplemental information a reader needs to understand the change holistically. It might include a brief description of the problem that's being solved, and why this is the best approach. If there are any shortcomings to the approach, they should be mentioned.
 - Videos and screenshots: Required for UI changes, as [UI Changes](#ui-changes) describes. These should be supplemental to the text description, not a replacement for it.
 - Code Snippets: If the PR is changing an API, include code snippets to highlight the changes. This will expedite a reader's ability to construct the right API calls if they are interested in doing so. These should be supplemental to the text description, not a replacement for it.
