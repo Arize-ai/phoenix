@@ -74,10 +74,18 @@ jobs:
     env:
       REGISTRY: arizephoenix
     steps:
-      - name: Check out the repo
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
+      # Publishing needs only the composite action from the commit that built the images.
+      - &fetch-publish-action
+        name: Fetch the publish action
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=.github/actions/docker-publish-image/action.yml
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --create-dirs \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github.raw+json" \
+            --output "$file" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA"
 
       - name: Add registry namespace to shared tags
         id: tags
@@ -115,10 +123,7 @@ jobs:
     env:
       REGISTRY: ghcr.io/arize-ai
     steps:
-      - name: Check out the repo
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
+      - *fetch-publish-action
 
       - name: Add registry namespace to shared tags
         id: tags
