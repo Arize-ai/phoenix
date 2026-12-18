@@ -527,6 +527,40 @@ version objects, including `metadata`, and preserve the original timestamp strin
 
 ---
 
+### `px dataset export <dataset-identifier>`
+
+Export a dataset's examples as the file Phoenix renders for them. The identifier is a dataset name or its ID as shown in the UI. Output goes to stdout unless `--output` names a file.
+
+```bash
+px dataset export my-dataset                              # JSONL to stdout
+px dataset export my-dataset --format csv --output data.csv
+px dataset export my-dataset --format openai-ft           # OpenAI fine-tuning JSONL
+px dataset export my-dataset --format openai-evals --version <version-id>
+px dataset export RGF0YXNldDox --no-progress | head -5    # by ID, piped
+```
+
+| Option              | Description                                              | Default             |
+| ------------------- | -------------------------------------------------------- | ------------------- |
+| `--format <format>` | `csv`, `jsonl`, `openai-evals`, or `openai-ft`           | `jsonl`             |
+| `--output <path>`   | Write the export to a file; `-` writes to stdout         | stdout              |
+| `--version <id>`    | Export a specific version; it must belong to the dataset | Latest version      |
+| `--endpoint <url>`  | Phoenix API endpoint                                     | Configured endpoint |
+| `--api-key <key>`   | Phoenix API key                                          | Configured API key  |
+| `--no-progress`     | Suppress progress output                                 | Progress enabled    |
+
+The body is written exactly as the server returns it, so `> data.csv` and `--output data.csv` produce the same file. CSV columns are `id`, `node_id`, `input.*`, `output.*`, and `metadata.*`, plus `splits` when the dataset has splits. To copy a dataset, upload the export again and name its own columns (here a dataset with a `question` input, an `answer` output, and a `source` metadata field):
+
+```bash
+px dataset export my-dataset --format csv --output data.csv
+px dataset upload data.csv --name my-dataset-copy \
+  --input-keys input.question --output-keys output.answer \
+  --metadata-keys metadata.source --split-key splits
+```
+
+Leave out `--split-key splits` when the dataset has no splits. Columns you do not name are not copied.
+
+---
+
 ### `px dataset-labels list|add|remove|replace --dataset <name-or-id>`
 
 Manage assignments of existing labels to a dataset. These commands require Phoenix server 17.16.0 or later.
