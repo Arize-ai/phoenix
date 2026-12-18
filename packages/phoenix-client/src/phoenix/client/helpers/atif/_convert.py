@@ -286,7 +286,7 @@ def _flatten_atif_trajectories(
     resolved trace ID rather than a standalone trace.
     """
     flattened: List[Mapping[str, Any]] = []
-    external_ref_map: Dict[str, _SpanContext] = {}
+    parent_span_context_by_child_id: Dict[str, _SpanContext] = {}
 
     def visit(
         trajectory: Mapping[str, Any],
@@ -308,13 +308,13 @@ def _flatten_atif_trajectories(
         resolved_parent_context = (
             parent_span_context
             if is_embedded
-            else _get_parent_span_context(document, external_ref_map)
+            else _get_parent_span_context(document, parent_span_context_by_child_id)
         )
         ids = _trajectory_ids(document, resolved_parent_context)
-        local_ref_map: Dict[str, _SpanContext] = {}
-        _register_subagent_refs(local_ref_map, document, ids)
-        for key, ctx in local_ref_map.items():
-            external_ref_map.setdefault(key, ctx)
+        local_parent_span_context_by_child_id: Dict[str, _SpanContext] = {}
+        _register_subagent_refs(local_parent_span_context_by_child_id, document, ids)
+        for child_id, parent_context in local_parent_span_context_by_child_id.items():
+            parent_span_context_by_child_id.setdefault(child_id, parent_context)
 
         children = trajectory.get("subagent_trajectories")
         if not isinstance(children, list):
@@ -325,7 +325,7 @@ def _flatten_atif_trajectories(
                 visit(
                     child,
                     session_id,
-                    _get_parent_span_context(child, local_ref_map),
+                    _get_parent_span_context(child, local_parent_span_context_by_child_id),
                     is_embedded=True,
                 )
 
@@ -1010,6 +1010,14 @@ def _prepare_document(
     )
 
 
+def _is_trajectory_continuation(trajectory: Mapping[str, Any]) -> bool:
+    continuation_flag = trajectory.get(_IS_CONTINUATION_KEY)
+    if continuation_flag is not None:
+        return bool(continuation_flag)
+    session_id = trajectory.get("session_id")
+    return isinstance(session_id, str) and session_id != _base_session_id(session_id)
+
+
 def _root_name_and_metadata(doc: _Document) -> tuple[str, Dict[str, Any]]:
     """Return the root span name and the agent metadata it carries."""
     trajectory, agent = doc.trajectory, doc.agent
@@ -1023,13 +1031,7 @@ def _root_name_and_metadata(doc: _Document) -> tuple[str, Dict[str, Any]]:
         metadata["final_metrics"] = trajectory["final_metrics"]
 
     name = str(agent.get("name") or "agent")
-    session_id = trajectory.get("session_id")
-    explicit_continuation = trajectory.get(_IS_CONTINUATION_KEY)
-    if explicit_continuation is not None:
-        is_continuation = bool(explicit_continuation)
-    else:
-        is_continuation = isinstance(session_id, str) and session_id != _base_session_id(session_id)
-    if is_continuation:
+    if _is_trajectory_continuation(trajectory):
         metadata["is_continuation"] = True
         index = trajectory.get(_CONTINUATION_INDEX_KEY)
         if isinstance(index, int) and index > 0:
