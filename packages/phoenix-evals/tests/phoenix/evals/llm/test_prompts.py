@@ -139,6 +139,11 @@ class TestFStringFormatterExtractVariablesWithTypes:
         result = formatter.extract_variables_with_types("{score:.2f} by {name} on turn {turn:03d}")
         assert result == {"score": "section", "name": "string", "turn": "section"}
 
+    def test_conversion_vars_keep_their_value(self) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types("{doc!r} for {name}")
+        assert result == {"doc": "section", "name": "string"}
+
     def test_format_spec_takes_precedence_over_plain_field(self) -> None:
         formatter = FStringFormatter()
         result = formatter.extract_variables_with_types("{score} rounds to {score:.2f}")
@@ -446,6 +451,21 @@ class TestNonStringValuesRenderAsJson:
             "{score:.2f} ({score}), turn {turn:03d}", {"score": 0.87654, "turn": 7}
         )
         assert rendered == "0.88 (0.87654), turn 007"
+
+    @pytest.mark.parametrize(
+        "value, expected",
+        [
+            pytest.param({"a": 1}, '|{"a": 1}  |', id="dict"),
+            pytest.param([1, 2], "|[1, 2]    |", id="list"),
+            pytest.param(None, "|null      |", id="none"),
+            pytest.param("text", "|text      |", id="string"),
+            pytest.param(7, "|7         |", id="int"),
+        ],
+    )
+    def test_f_string_format_spec_on_json_value_formats_its_json(
+        self, value: Any, expected: str
+    ) -> None:
+        assert FStringFormatter().render("|{value:<10}|", {"value": value}) == expected
 
     def test_f_string_conversion_uses_python_value(self) -> None:
         rendered = FStringFormatter().render("{doc!r}", {"doc": {"a": 1}})

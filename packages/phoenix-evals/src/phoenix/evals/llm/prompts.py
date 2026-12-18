@@ -594,6 +594,10 @@ def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_dep
         _check_format_spec_size(
             field_name=field_name, format_spec=format_spec or "", rendered_spec=rendered_spec
         )
+        if type(value).__format__ is object.__format__:
+            # Values such as dicts, lists, and None accept no format spec, so the
+            # spec applies to the JSON text they render as without one.
+            value = serialize_variable_value(value)
         try:
             rendered_parts.append(format(value, rendered_spec))
         except (TypeError, ValueError):
@@ -614,7 +618,8 @@ class FStringFormatter(TemplateFormatter):
 
     A field without a format spec or conversion renders a non-string value as
     JSON. A field with one, such as `{score:.2f}`, formats the value as
-    `str.format` does.
+    `str.format` does, except that a value with no format spec support, such
+    as a dict or `None`, is formatted as its JSON text.
     """
 
     def render(self, template: str, variables: Dict[str, Any]) -> str:
@@ -658,9 +663,9 @@ class FStringFormatter(TemplateFormatter):
     ) -> Dict[str, Literal["string", "section"]]:
         """Extract variable names with type info from an f-string template.
 
-        A variable with a format spec, such as `{score:.2f}`, is typed as
-        "section" so that it keeps its value for the spec to format. All other
-        variables are typed as "string".
+        A variable with a format spec or a conversion, such as `{score:.2f}` or
+        `{doc!r}`, is typed as "section" so that it keeps its value for the spec
+        or conversion to format. All other variables are typed as "string".
 
         Args:
             template (str): The f-string template to analyze.
@@ -669,10 +674,10 @@ class FStringFormatter(TemplateFormatter):
             Dict mapping each variable name to "string" or "section".
         """
         variable_types: Dict[str, Literal["string", "section"]] = {}
-        for _, field_name, format_spec, _ in Formatter().parse(template):
+        for _, field_name, format_spec, conversion in Formatter().parse(template):
             if field_name is None:
                 continue
-            if format_spec:
+            if format_spec or conversion:
                 variable_types[field_name] = "section"
             else:
                 variable_types.setdefault(field_name, "string")

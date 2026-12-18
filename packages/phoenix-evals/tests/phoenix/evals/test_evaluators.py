@@ -2671,6 +2671,11 @@ class TestLLMEvaluatorStructuredInputEndToEnd:
         rendered = self._render_prompt(template, {"similarity": 0.87654, "turn": 7})
         assert rendered == "Similarity: 0.88 (0.87654), turn 007"
 
+    def test_f_string_conversion_matches_direct_render(self) -> None:
+        template = PromptTemplate(template="Doc: {doc!r}", template_format="f-string")
+        rendered = self._render_prompt(template, {"doc": {"a": 1}})
+        assert rendered == "Doc: {'a': 1}"
+
     def test_inverted_section_var_reaches_prompt(self) -> None:
         template = "{{^urgent}}Customer: {{customer_name}}{{/urgent}}"
         rendered = self._render_prompt(template, {"urgent": False, "customer_name": "Ada"})
@@ -2693,6 +2698,16 @@ class TestClassificationEvaluatorTemplateInputs:
             choices={"good": 1.0, "bad": 0.0},
         )
         scores = evaluator.evaluate({"similarity": 0.87654, "turn": 7})
+        assert scores[0].label == "good"
+
+    def test_f_string_string_spec_on_dict_evaluates(self) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template=PromptTemplate(template="Doc: {doc:>20}", template_format="f-string"),
+            choices={"good": 1.0, "bad": 0.0},
+        )
+        scores = evaluator.evaluate({"doc": {"a": 1}})
         assert scores[0].label == "good"
 
     def test_inverted_section_var_is_an_input(self) -> None:
