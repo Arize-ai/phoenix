@@ -1,7 +1,7 @@
 import { css } from "@emotion/react";
 import { useState } from "react";
 
-import { Flex, ProgressCircle, Text } from "@phoenix/components";
+import { Flex, Link, ProgressCircle, Text } from "@phoenix/components";
 import { usePreferencesContext } from "@phoenix/contexts";
 import { useStreamState } from "@phoenix/contexts/StreamStateContext";
 import { assertUnreachable } from "@phoenix/typeUtils";
@@ -10,6 +10,8 @@ import { AppIntegrationSteps } from "./AppIntegrationSteps";
 import { CodingAgentSteps } from "./CodingAgentSteps";
 import {
   getOnboardingTabs,
+  getProjectRedirectPath,
+  getTracesProjectName,
   type OnboardingIntegration,
   type OnboardingTab,
 } from "./integrationDefinitions";
@@ -40,6 +42,37 @@ const awaitingTracesCSS = css`
   background-color: var(--global-color-gray-100);
   border-radius: var(--global-rounding-medium);
 `;
+
+function AwaitingTracesMessage({
+  isStreaming,
+  integrationName,
+  tracesProjectName,
+  projectName,
+}: {
+  isStreaming: boolean;
+  integrationName: string;
+  tracesProjectName: string;
+  projectName: string;
+}) {
+  if (tracesProjectName !== projectName) {
+    return (
+      <Text>
+        {integrationName} sends traces to the{" "}
+        <Link to={getProjectRedirectPath(tracesProjectName)}>
+          {tracesProjectName}
+        </Link>{" "}
+        project.
+      </Text>
+    );
+  }
+  return (
+    <Text>
+      {isStreaming
+        ? "Waiting for traces to arrive..."
+        : "Follow the steps below to start sending traces"}
+    </Text>
+  );
+}
 
 function IntegrationSteps({
   integration,
@@ -95,20 +128,24 @@ export function ProjectOnboarding({ projectName }: { projectName: string }) {
   const [selectedTab, setSelectedTab] = useState<OnboardingTab>(
     preferredProgrammingLanguage
   );
+  const tracesProjectName = getTracesProjectName({ integration, projectName });
+  const isWaitingForTracesHere =
+    isStreaming && tracesProjectName === projectName;
 
   return (
     <div css={onboardingCSS}>
       <div css={onboardingInnerCSS}>
         <Flex direction="column" gap="size-200">
           <div css={awaitingTracesCSS}>
-            {isStreaming ? (
+            {isWaitingForTracesHere ? (
               <ProgressCircle isIndeterminate size="S" aria-label="loading" />
             ) : null}
-            <Text>
-              {isStreaming
-                ? "Waiting for traces to arrive..."
-                : "Follow the steps below to start sending traces"}
-            </Text>
+            <AwaitingTracesMessage
+              isStreaming={isStreaming}
+              integrationName={integration.name}
+              tracesProjectName={tracesProjectName}
+              projectName={projectName}
+            />
           </div>
           <IntegrationSelectButtonGroup
             selectedIntegration={integration}

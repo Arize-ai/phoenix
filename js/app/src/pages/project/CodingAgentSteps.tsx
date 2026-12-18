@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import {
   Flex,
+  Link,
   Tab,
   TabList,
   TabPanel,
@@ -24,7 +25,11 @@ import { usePreferencesContext } from "@phoenix/contexts";
 import { isOperatingSystem, type OperatingSystem } from "@phoenix/types/code";
 
 import { ContentCaptureCheckboxes } from "./ContentCaptureCheckboxes";
-import type { CodingAgentOnboardingIntegration } from "./integrationDefinitions";
+import {
+  type CodingAgentOnboardingIntegration,
+  getProjectRedirectPath,
+  getTracesProjectName,
+} from "./integrationDefinitions";
 import { OnboardingAPIKeyButton, OnboardingStep } from "./OnboardingSteps";
 
 const operatingSystemTabCSS = css`
@@ -72,6 +77,10 @@ function CodingAgentInstallSteps({
     contentCapture,
   });
   const { finishStep } = codingAgent;
+  const tracesProjectName = getTracesProjectName({
+    integration: codingAgent,
+    projectName,
+  });
   const sessionCommand =
     finishStep.command != null
       ? getCodingAgentSessionCommand({
@@ -112,14 +121,17 @@ function CodingAgentInstallSteps({
               <BashBlockWithCopy value={sessionCommand} />
             </CodeWrap>
           )}
-          {sessionCommand != null ? (
+          {tracesProjectName === projectName ? (
             <Text>
               Traces go to the <code>{projectName}</code> project.
             </Text>
           ) : (
             <Text>
-              Traces go to the <code>{codingAgent.projectName}</code> project,
-              not this one, so this page keeps waiting.
+              Traces go to the{" "}
+              <Link to={getProjectRedirectPath(tracesProjectName)}>
+                {tracesProjectName}
+              </Link>{" "}
+              project, not this one.
             </Text>
           )}
         </Flex>

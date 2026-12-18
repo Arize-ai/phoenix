@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterOnboardingIntegrations,
   getCategoryChange,
+  getTracesProjectName,
   type OnboardingIntegration,
 } from "../integrationDefinitions";
 
@@ -146,5 +147,31 @@ describe("getCategoryChange", () => {
         collapsedCount: 3,
       })
     ).toEqual({ integrationToSelect: null, shouldExpand: false });
+  });
+});
+
+describe("getTracesProjectName", () => {
+  it("sends app integrations to the onboarded project", () => {
+    expect(
+      getTracesProjectName({ integration: LANGCHAIN, projectName: "default" })
+    ).toBe("default");
+  });
+
+  it("sends a coding agent with a start command to the onboarded project", () => {
+    expect(
+      getTracesProjectName({
+        integration: {
+          ...CLAUDE_CODE,
+          finishStep: { description: "Start a session.", command: "claude" },
+        },
+        projectName: "default",
+      })
+    ).toBe("default");
+  });
+
+  it("keeps a coding agent without a start command on its own project", () => {
+    expect(
+      getTracesProjectName({ integration: CLAUDE_CODE, projectName: "default" })
+    ).toBe("claude-code");
   });
 });

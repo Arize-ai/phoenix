@@ -306,7 +306,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
           <code>arize-harness hook codex</code> entries. Then run a task.
         </>
       ),
-      command: 'codex exec "explain what this file does" path/to/file.py',
+      command: 'codex exec "Say hello"',
     },
   },
   {

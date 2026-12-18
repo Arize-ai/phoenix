@@ -202,3 +202,37 @@ export function getCategoryChange({
     ) ?? null;
   return { integrationToSelect: firstIntegrationInCategory, shouldExpand };
 }
+
+/**
+ * The project an integration's traces go to. A coding agent with a start
+ * command sends to the onboarded project through `PHOENIX_PROJECT`; one
+ * without keeps the project the installer saved for it.
+ * @param params.integration - the selected integration
+ * @param params.projectName - the project being onboarded
+ */
+export function getTracesProjectName({
+  integration,
+  projectName,
+}: {
+  integration: OnboardingIntegration;
+  projectName: string;
+}): string {
+  switch (integration.kind) {
+    case "app":
+      return projectName;
+    case "coding-agent":
+      return integration.finishStep.command != null
+        ? projectName
+        : integration.projectName;
+    default:
+      return assertUnreachable(integration);
+  }
+}
+
+/**
+ * The path that opens a project by name, as the project redirect route
+ * resolves it.
+ */
+export function getProjectRedirectPath(projectName: string): string {
+  return `/redirects/projects/${encodeURIComponent(projectName)}`;
+}
