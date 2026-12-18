@@ -51,17 +51,29 @@ Environment variables are named values that a process inherits from the process 
 DAYTONA_API_KEY=YOUR_API_KEY
 ```
 
+> **Notes:**
+>
+> - **Compatibility:** The SDKs and the CLI do not read a `.env` file, so load it into the environment of the program first, for example with a dotenv library.
+
 **Bash/Zsh:**
 
 ```bash
 export DAYTONA_API_KEY=YOUR_API_KEY
 ```
 
+> **Notes:**
+>
+> - **Effects:** The variable holds only in the current shell session and the processes it starts, so add the line to a shell profile such as `~/.zshrc` to keep it.
+
 **Windows PowerShell:**
 
 ```powershell
 $env:DAYTONA_API_KEY="YOUR_API_KEY"
 ```
+
+> **Notes:**
+>
+> - **Effects:** The variable holds only in the current PowerShell session and the processes it starts, so add the line to your PowerShell profile to keep it.
 
 ## Connect to the API
 
@@ -92,6 +104,10 @@ func main() {
 }
 ```
 
+> **Notes:**
+>
+> - **Compatibility:** SDK 2.x ignores the DAYTONA_API_URL environment variable of SDK 0.x and connects to `https://api.daytona.com`.
+
 ## Authenticate the SDK
 
 Authenticate the SDK to send every call of a program with its credential. A client library reads the address and the credential of a service once, and attaches the credential to each request that it sends.
@@ -112,14 +128,14 @@ func main() {
 	ctx := context.Background()
 
 	// Using environment variables
-	client, err := daytona.New()
+	client, err := daytona.New() // [!code highlight] [!code word:New:1]
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer client.Close()
 
 	// Using explicit configuration
-	clientWithConfig, err := daytona.New(daytona.WithAPIKey("YOUR_API_KEY"))
+	clientWithConfig, err := daytona.New(daytona.WithAPIKey("YOUR_API_KEY")) // [!code highlight] [!code word:WithAPIKey:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -135,11 +151,16 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `WithAPIKey` | Sets the API key that authenticates the client.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `WithJWTToken` | Sets the OIDC token of a signed-in user in place of an API key.<br />**Default:** the DAYTONA_JWT_TOKEN environment variable |
 | `WithProjectID` | Sets the project that the JWT is scoped to.<br />**Default:** the DAYTONA_PROJECT_ID environment variable |
 | `WithRequestTimeout` | Sets the time limit of one request.<br />**Default:** `60*time.Second`<br />**Value:** `daytona.NoTimeout` for no limit |
+
+> **Notes:**
+>
+> - **Compatibility:** The client takes exactly one credential, an API key or a JWT. A credential set in the configuration replaces the environment variable of the other kind.
+> - **Effects:** With a JWT, the client exchanges it for a project token and renews that token before it expires.
 
 ### Close the client
 
@@ -169,12 +190,16 @@ func run(ctx context.Context) error {
 		return err
 	}
 	// Close the client when run returns
-	defer client.Close()
+	defer client.Close() // [!code highlight] [!code word:Close:1]
 
 	_, err = client.Create(ctx, "", nil)
 	return err
 }
 ```
+
+> **Notes:**
+>
+> - **Effects:** After the client closes, its sandbox handles reject new requests, and its sandboxes keep running.
 
 ## Authenticate the CLI
 
@@ -214,9 +239,15 @@ daytona sandbox create --api-key YOUR_API_KEY --api-url https://api.daytona.com
 | --- | --- |
 | `--api-key` | Sends a static credential in place of the saved login.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `--api-url` | Sets the API base URL.<br />**Default:** the DAYTONA_V2_API_URL environment variable, then the URL saved in the profile, then `https://api.daytona.com` |
+| `--browser` | Signs in through the browser inside an SSH session.<br />**Only with:** a callback port forwarded over SSH, and no --device or --token |
 | `--device` | Signs in with a device code on a host without a browser. |
 | `--profile` | Selects a saved profile other than the active one.<br />**Default:** the DAYTONA_PROFILE environment variable, then the active profile, then the profile named default<br />**Format:** 1 to 64 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period |
 | `--token` | Stores a static credential in the profile in place of a sign-in. |
+
+> **Notes:**
+>
+> - **Compatibility:** Without a terminal or inside an SSH session, `daytona login` signs in with a device code on its own. The commands that manage the organization, such as billing, members, projects, and keys, need a sign-in or a sign-in access token, not an API key stored with `--token`.
+> - **Effects:** The first browser or device sign-in selects your personal organization and its default project. `daytona logout` attempts to revoke the project keys that the sign-in created and the CLI still holds, not a credential stored with `--token`.
 
 ### Profiles
 
@@ -243,7 +274,12 @@ daytona profile delete work
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<name>` | Sets the saved profile to use or delete.<br />**Required**<br />**Format:** a saved profile name |
 | `--profile` | Selects a saved profile other than the active one.<br />**Default:** the DAYTONA_PROFILE environment variable, then the active profile, then the profile named default<br />**Format:** 1 to 64 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period |
+
+> **Notes:**
+>
+> - **Effects:** Deleting a profile attempts to revoke the project keys that its sign-ins created. Deleting the active profile makes the profile named `default` active when it exists, otherwise no profile.
 
 ### Confirmation prompts
 
@@ -264,7 +300,13 @@ daytona config path
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<key>` | Sets the setting to read or change.<br />**Required**<br />**Value:** `confirm` |
+| `<value>` | Sets the new value of the setting.<br />**Required**<br />**Value:** `true` or `false` |
 | `confirm` | Sets whether destructive and billable commands ask for confirmation at a terminal.<br />**Default:** `true` |
+
+> **Notes:**
+>
+> - **Compatibility:** The setting changes only the prompts at a terminal. Without a terminal, with `--output json` or `--output yaml`, or in CI, the commands that confirm need `--yes` or `DAYTONA_YES=1`.
 
 ## Authenticate API requests
 
@@ -273,7 +315,7 @@ Authenticate API requests to prove which caller sends each of them. A bearer tok
 **API:**
 
 ```bash
-curl 'https://api.daytona.com/sandboxes' \
+curl 'https://api.daytona.com/sandboxes/search' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 

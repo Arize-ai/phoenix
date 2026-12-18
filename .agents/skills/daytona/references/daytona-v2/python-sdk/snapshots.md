@@ -4,11 +4,11 @@ Captures of the sandbox's memory and disk that new sandboxes resume from.
 
 Snapshots are saved copies of a sandbox at one point in time. A new sandbox starts from a snapshot instead of a clean install, so the setup that many sandboxes share runs only once.
 
-Daytona saves a snapshot as a running sandbox frozen at one moment, apart from the sandbox it came from. A sandbox restored from it is a new sandbox whose processes and memory resume where they stopped. The snapshot belongs to the project and outlives its source sandbox.
+Daytona saves a snapshot as a running sandbox frozen at one moment, apart from the sandbox it came from. A sandbox restored from it is a new sandbox whose processes and memory resume where they stopped. The snapshot belongs to the project rather than to its source sandbox.
 
-Use snapshots to start sandboxes with a slow-loading program already running, or to branch several sandboxes from one state. To save only the filesystem of a sandbox, [capture an image](./images.md#capture-images) instead. A snapshot is taken only from a running sandbox.
+Use snapshots to start sandboxes with a slow-loading program already running, or to branch several sandboxes from one state. To save only the filesystem of a sandbox, [capture an image](./images.md#capture-images) instead. Each sandbox started this way picks up the work at the moment of the capture.
 
-| **Snapshots** | [**Linux**](./linux-sandboxes.md) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md) | [**GPU**](../platform/gpu-sandboxes.md) |
+| **Snapshots** | **Linux** | **Windows** | **macOS** | **GPU** |
 | --- | --- | --- | --- | --- |
 | [**Image capture**](./images.md#capture-images) | ✓ | ✓ | ✓ | ✗ |
 | [**Full snapshot**](#full-snapshot) | ✓ | ✗ | ✗ | ✗ |
@@ -26,15 +26,15 @@ Use snapshots to start sandboxes with a slow-loading program already running, or
 
 Snapshots let a new sandbox resume a running state without booting and repeating its setup.
 
-- **Checkpoints of running work.** A [full snapshot](#full-snapshot) saves running work, and a restore continues it. The capture runs in the background, and the source sandbox keeps running if the capture fails.
+- **Checkpoints of running work.** A full snapshot saves running work, and a restore continues it.
 
-- **Fast starts for slow-booting programs.** A full snapshot taken after a server, a kernel, or a model has loaded restores with that program already running. New sandboxes skip the load time. The program must run in a Linux sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox.
+- **Fast starts for slow-booting programs.** A full snapshot taken after a server, a kernel, or a model has loaded restores with that program already running. New sandboxes skip the load time.
 
-- **Evaluation and reinforcement learning (RL).** Each test case or episode resumes from the same snapshot. Results do not depend on another run. Every restored sandbox keeps the CPU, memory, and disk of the source, so each run gets the same resources.
+- **Evaluation and reinforcement learning (RL).** Each test case or episode resumes from the same snapshot. Results do not depend on another run.
 
-- **Long GPU jobs.** A checkpoint saves a GPU job together with its GPU memory. A new GPU sandbox resumes the job from the point it was saved. The checkpoint restores on any GPU host in the region that meets the restore requirements.
+- **Long GPU jobs.** A checkpoint saves a GPU job together with its GPU memory. A new GPU sandbox resumes the job from the point it was saved.
 
-- **Parallel attempts from one state.** Several sandboxes restore from the same snapshot, and each continues on its own. An agent tries several approaches from one point without repeating the setup. The snapshot cannot be deleted while a sandbox restored from it exists.
+- **Parallel attempts from one state.** Several sandboxes restore from the same snapshot, and each continues on its own. An agent tries several approaches from one point without repeating the setup.
 
 ## Create snapshots
 
@@ -57,21 +57,27 @@ daytona = Daytona()
 # A sandbox created from the default image can be captured
 sandbox = daytona.v2.create()
 
-snapshot = sandbox.create_snapshot("my-snapshot")
+snapshot = sandbox.create_snapshot("my-snapshot")  # [!code highlight] [!code word:create_snapshot:1]
 print(snapshot.id, snapshot.kind, snapshot.status)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the snapshot name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search |
+| `name` | Sets the snapshot name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the name search, and unique among the image and snapshot names of the project |
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be running.
+> - **Compatibility:** A full snapshot works only for a sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. A sandbox with a volume attached cannot be snapshotted.
+> - **Limits:** The snapshot lasts until it is deleted, also after its source sandbox is deleted, and does not expire when unused.
 
 ### Checkpoint
 
-A checkpoint is a saved copy of a running GPU workload together with its GPU memory. It freezes the processes on the CPU and the GPU at one moment, so a long job continues from that moment instead of from the start. A failure or a stop then costs only the work done since the last checkpoint.
+A checkpoint is a saved copy of a running GPU workload together with its GPU memory. It freezes the processes on the CPU and the GPU at one moment, so a long job continues from that moment instead of from the start. A failure then costs only the work done since the last checkpoint.
 
-A checkpoint of a GPU sandbox is a capture that records the resources of its source, and a restore gets exactly those resources, never a resized set. The checkpoint belongs to the region of its source and restores only in a new GPU sandbox there, on a host whose GPUs and driver match it.
+A checkpoint of a sandbox is a capture of the whole running workload, the memory of its GPUs included. A sandbox restored from it is a new sandbox whose job resumes at the captured moment. The checkpoint belongs to the project and to the region of its source sandbox.
 
-Create a checkpoint during a long GPU job, then resume the job in a new [GPU sandbox](../platform/gpu-sandboxes.md) from that point. The request is the same as for a [full snapshot](#full-snapshot), sent for a GPU sandbox. A GPU sandbox with volumes attached cannot be checkpointed.
+Create a checkpoint during a long GPU job, then resume the job in a new sandbox from that point. Take it with the same request as a [full snapshot](#full-snapshot). The GPU time that the job has already used is then never spent twice.
 
 ## Create sandboxes from snapshots
 
@@ -87,20 +93,31 @@ from daytona import Daytona
 
 daytona = Daytona()
 
-sandbox = daytona.v2.create_from_snapshot("my-snapshot")
+sandbox = daytona.v2.create_from_snapshot("my-snapshot")  # [!code highlight] [!code word:create_from_snapshot:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `snapshot` | Sets the snapshot to restore from.<br />**Required**<br />**Format:** a snapshot name or ID |
 | `create_timeout_seconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum |
-| `idempotency_key` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII |
+| `idempotency_key` | Makes a retried create return the same sandbox until the sandbox is deleted.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
 | `labels` | Attaches key-value metadata to the sandbox.<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each |
-| `lifecycle_policy` | Sets the timeouts of the sandbox.<br />**Format:** timeout_seconds and on_timeout, idle_expiry_seconds and on_idle_timeout, and wake_on_request |
-| `name` | Sets the display name of the sandbox.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_ |
+| `lifecycle_policy` | Sets the timeouts of the sandbox. |
+| `lifecycle_policy.timeout_seconds` | Sets the wall-clock lifetime of the sandbox in seconds.<br />**Default:** the project's lifecycle default, otherwise `300`, lowered to the organization's maximum<br />**Minimum:** `1`<br />**Maximum:** `86400`, unless the organization or its plan sets a different maximum |
+| `lifecycle_policy.on_timeout` | Sets the action when the timeout elapses.<br />**Default:** the project's lifecycle default when timeout_seconds is not set, otherwise `"delete"`, or `"pause"` when the source sandbox of the snapshot was persistent<br />**Value:** `delete`, or `stop` or `pause` when the source sandbox of the snapshot was persistent |
+| `lifecycle_policy.idle_expiry_seconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout<br />**Only with:** lifecycle_policy.on_idle_timeout |
+| `lifecycle_policy.on_idle_timeout` | Sets the action when the idle timeout elapses.<br />**Value:** `delete`, or `stop` or `pause` when the source sandbox of the snapshot was persistent<br />**Only with:** lifecycle_policy.idle_expiry_seconds, or a project idle timeout |
+| `lifecycle_policy.wake_on_request` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives.<br />**Default:** the project's lifecycle default when the source sandbox of the snapshot was persistent, otherwise `False`<br />**Only with:** a snapshot of a persistent sandbox |
+| `name` | Sets the display name of the sandbox.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb- |
 | `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp` |
 | `region` | Sets the region of the sandbox.<br />**Default:** the snapshot's home region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `wait_seconds` | Sets how many seconds the call waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait |
+
+> **Notes:**
+>
+> - **Prerequisites:** The snapshot must be ready.
+> - **Compatibility:** A checkpoint restores only in a new sandbox in its region, on a host with the same GPU model, GPU count, and driver version.
+> - **Effects:** The sandbox gets the CPU, memory, and disk of the source sandbox, and is persistent only when the source sandbox was.
 
 ## Operations
 
@@ -117,13 +134,14 @@ List snapshots to see the snapshots in a project and the status of each. A pagin
 | `id`           | Snapshot ID.                                                                                                                               |
 | `name`         | Unique name within the project. Used for restore.                                                                                          |
 | `class`        | `linux`. The SDKs name it `sandbox_class` in Python and `sandboxClass` in TypeScript.                                         |
-| `kind`         | `full` for Linux, or `checkpoint` for GPU.                                                                                             |
+| `kind`         | `full` or `checkpoint`.                                                                                             |
 | `status`       | `pending`, `building`, `ready`, or `failed`.                                                                                               |
 | `sandbox_id`   | The ID of the source sandbox. It stays after the source sandbox is deleted, and becomes `null` once Daytona purges the record of the deleted sandbox. |
 | `region_id`    | Home region. The SDKs name it `region`.                                                                                                    |
 | `region_ids`   | The home region, followed by every other region that holds a copy of the snapshot. The SDKs name it `available_in` in Python and `availableIn` in TypeScript. |
-| `bytes`        | Always `null`, because the size of the captured disk is not returned.                                                                      |
+| `bytes`        | Always `null`. The size of the captured disk is in `disk_bytes`.                                                                      |
 | `memory_bytes` | Size of the captured memory in bytes, set when a `full` snapshot is `ready` and `null` for a `checkpoint` snapshot. The SDKs name it `memoryBytes` in TypeScript. |
+| `disk_bytes`   | Size of the captured disk data in bytes, set when a `full` snapshot is `ready`, and `null` for a `checkpoint` snapshot or when no disk data was measured. |
 | `error`        | Failure reason when `status` is `failed`.                                                                                                  |
 | `created_at`   | Time the snapshot was created.                                                                                                             |
 | `updated_at`   | Time of the last change to the snapshot.                                                                                                   |
@@ -134,7 +152,7 @@ from daytona import Daytona
 
 daytona = Daytona()
 
-page = daytona.v2.snapshots.list()
+page = daytona.v2.snapshots.list()  # [!code highlight] [!code word:snapshots.list:1]
 for snapshot in page.items:
     print(snapshot.name, snapshot.kind, snapshot.status)
 ```
@@ -155,9 +173,43 @@ from daytona import Daytona
 
 daytona = Daytona()
 
-for snapshot in daytona.v2.snapshots.iter():
+for snapshot in daytona.v2.snapshots.iter():  # [!code highlight] [!code word:snapshots.iter:1]
     print(snapshot.name, snapshot.kind, snapshot.status)
 ```
+
+### Search snapshots
+
+Search snapshots to find the ones that match a text query or a set of filters. A search matches stored resources against the query and filters and returns them sorted, one page at a time.
+
+1. Go to [Daytona Snapshots ↗](https://app.daytona.com/dashboard/snapshots)
+2. Enter the query in the search field
+
+**API:**
+
+```bash
+# Free text over the snapshot name, or an exact snapshot ID
+curl 'https://api.daytona.com/snapshots/search?q=my-snapshot' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `class` | Filters by the sandbox class of the snapshot.<br />**Format:** a comma-separated list<br />**Value:** `linux`, `windows`, or `gpu` |
+| `created_end_at` | Filters by creation time, exclusive upper bound.<br />**Format:** an RFC 3339 time |
+| `created_start_at` | Filters by creation time, inclusive lower bound.<br />**Format:** an RFC 3339 time |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of a previous page with the same filters and sort |
+| `kind` | Filters by snapshot kind.<br />**Format:** a comma-separated list<br />**Value:** `full` |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `name` | Filters by an exact snapshot name. |
+| `name_prefix` | Filters by the start of the snapshot name, case-sensitive. |
+| `order` | Sets the sort order.<br />**Default:** `"desc"`<br />**Value:** `asc` or `desc` |
+| `q` | Matches free text against any part of the name, ignoring letter case, or one snapshot ID exactly. |
+| `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `sandbox_id` | Filters by the sandbox that the snapshot was captured from.<br />**Format:** a sandbox ID |
+| `sort` | Sets the sort field.<br />**Default:** `"created_at"`<br />**Value:** `created_at`, `updated_at`, `name`, or `bytes` |
+| `status` | Filters by capture status.<br />**Format:** a comma-separated list<br />**Value:** `pending`, `building`, `ready`, or `failed` |
+| `updated_end_at` | Filters by last-modified time, exclusive upper bound.<br />**Format:** an RFC 3339 time |
+| `updated_start_at` | Filters by last-modified time, inclusive lower bound.<br />**Format:** an RFC 3339 time |
 
 ### Get a snapshot
 
@@ -171,14 +223,14 @@ from daytona import Daytona
 
 daytona = Daytona()
 
-snapshot = daytona.v2.snapshots.get("{snapshotId}")
+snapshot = daytona.v2.snapshots.get("{snapshotId}")  # [!code highlight] [!code word:snapshots.get:1]
 print(snapshot.kind, snapshot.status, snapshot.memory_bytes)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `snapshot_id` | Sets the snapshot to get.<br />**Required**<br />**Format:** a snapshot ID, or a snapshot name other than search |
-| `wait` | Holds the request until the snapshot is ready or failed.<br />**Value:** `"ready"` |
+| `wait` | Holds the request until the snapshot is ready or failed.<br />**Value:** `ready` |
 
 ### Delete snapshots
 
@@ -193,12 +245,16 @@ from daytona import Daytona
 
 daytona = Daytona()
 
-daytona.v2.snapshots.delete("{snapshotId}")
+daytona.v2.snapshots.delete("{snapshotId}")  # [!code highlight] [!code word:snapshots.delete:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `snapshot_id` | Sets the snapshot to delete.<br />**Required**<br />**Format:** a snapshot name or ID |
+
+> **Notes:**
+>
+> - **Prerequisites:** Every sandbox created from the snapshot must be deleted first.
 
 ## Permissions
 

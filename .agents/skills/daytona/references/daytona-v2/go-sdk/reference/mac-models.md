@@ -137,6 +137,9 @@ type MacCatalogRegion struct {
 	ID string
 	// DefaultModel is the region's default model slug.
 	DefaultModel string
+	// MaxReservationPeriods is the most periods one request can buy or add.
+	// Zero means the API did not report a limit.
+	MaxReservationPeriods int64
 	// Models contains model availability and prices.
 	Models []MacCatalogModel
 }

@@ -50,10 +50,10 @@ func main() {
 	defer client.Close()
 
 	// Using explicit configuration
-	configured, err := daytona.New(
-		daytona.WithAPIKey("YOUR_API_KEY"),
-		daytona.WithRequestTimeout(30*time.Second),
-	)
+	configured, err := daytona.New( // [!code highlight]
+		daytona.WithAPIKey("YOUR_API_KEY"), // [!code highlight] [!code word:WithAPIKey:1]
+		daytona.WithRequestTimeout(30*time.Second), // [!code highlight] [!code word:WithRequestTimeout:1]
+	) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func run(ctx context.Context) error {
 	defer client.Close()
 
 	// Create a new sandbox from the default image
-	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{Wait: 60 * time.Second})
+	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{Wait: 60 * time.Second}) // [!code highlight] [!code word:client.Create:1]
 	if sandbox != nil {
 		defer sandbox.Delete(context.WithoutCancel(ctx), nil)
 	}
@@ -151,6 +151,8 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Desktop](./reference/desktop.md)
+- [GpuCreate](./reference/gpu-create.md)
 - [Registry](./reference/registry.md)
 - [RegistryModel](./reference/registry-model.md)
 - [Errors](./reference/errors.md)

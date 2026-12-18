@@ -73,7 +73,7 @@ const configured = new Daytona({ apiKey: 'YOUR_API_KEY' })
 const sandbox = await configured.v0.create({ target: 'us' })
 ```
 
-For more information on configuring the Daytona SDK, see [API keys](../platform/api-keys.md#authentication).
+For more information on configuring the Daytona SDK, see [authentication](./authentication.md#authenticate-the-sdk).
 
 ## Real-time state updates
 

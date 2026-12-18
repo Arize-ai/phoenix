@@ -6,7 +6,7 @@ Code execution is the running of untrusted or AI-generated code in an isolated s
 
 Daytona runs code in a sandbox through a language kernel, a process inside the sandbox that keeps state between runs. Code that the kernel runs sees the files and the network of the sandbox, not those of the application that sent it.
 
-Use code execution to run code that an agent writes and to feed its output and errors back into the next attempt. To run shell commands, see [process execution](./process-execution.md), and to follow a run as it happens, see [log streaming](./log-streaming.md). A sandbox reaches the internet by default, and [network limits](./network-limits.md) restrict the destinations that untrusted code can reach.
+Use code execution to run code that an agent writes and to feed its output and errors back into the next attempt. To run shell commands, see [process execution](./process-execution.md), and to follow a run as it happens, see [log streaming](./log-streaming.md).
 
 ## Contents
 
@@ -18,17 +18,17 @@ Use code execution to run code that an agent writes and to feed its output and e
 
 ## Use cases
 
-Code execution is used when an application runs Python, TypeScript, or JavaScript code that it did not write or does not trust, as in the following cases:
+Code execution is used when an application runs code that it did not write or does not trust, as in the following cases:
 
-- **AI-generated code.** An agent writes code, runs it in a sandbox, reads the output, and decides what to do next. The code runs isolated from the application. The response also holds the exit code of the process when the sandbox reports it.
+- **AI-generated code.** An agent writes code, runs it in a sandbox, reads the output, and decides what to do next. The code runs isolated from the application.
 
-- **Data analysis.** The kernel keeps data, imports, and functions in memory between runs, so each step builds on the previous one, as in a notebook. Runs without a context share one kernel per language, so later runs in that language see the same data. The first run in a language installs the kernel, so that run can take longer than later ones.
+- **Data analysis.** The kernel keeps data, imports, and functions in memory between runs, so each step builds on the previous one, as in a notebook.
 
-- **Charts and tables.** Runs that plot or display data return charts and tables as artifacts with the result. Each artifact is keyed by MIME type, so an application renders it in the right format. A flag on each result tells the value of the last expression apart from displayed outputs.
+- **Charts and tables.** Runs that plot or display data return charts and tables as artifacts with the result.
 
-- **Code interpreters for users.** Each user or conversation gets its own interpreter context, so state from one does not reach another. A context has its own kernel, working directory, and environment. Its kernel uses memory even while idle, until the application deletes the context.
+- **Code interpreters for users.** Each user or conversation gets its own interpreter context, so state from one does not reach another. A context has its own kernel, working directory, and environment.
 
-- **One-off runs.** An isolated kernel runs code with no state from earlier runs. The session is deleted after the run, so nothing the code defines reaches other runs. An isolated run cannot be combined with an interpreter context.
+- **One-off runs.** An isolated kernel runs code with no state from earlier runs. The session is deleted after the run, so nothing the code defines reaches other runs.
 
 ## Run code
 
@@ -40,6 +40,7 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
+# [!code highlight:6] [!code word:run_code:1]
 response = sandbox.run_code('''
 def greet(name):
     return f"Hello, {name}!"
@@ -52,12 +53,17 @@ print(response.logs.stdout)
 | **Parameter** | **Description** |
 | --- | --- |
 | `code` | Sets the code to run.<br />**Required** |
-| `context` | Runs the code in an [interpreter context](#interpreter-contexts).<br />**Format:** a context handle, a saved to_json() dict, or a context ID |
-| `cwd` | Sets the working directory of the shared kernel when this run starts it.<br />**Default:** the default working directory of the sandbox |
-| `env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values |
-| `isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `False` |
-| `language` | Sets the language of the code.<br />**Default:** `"python"`, or the language of context<br />**Value:** `python`, `typescript`, or `javascript` |
+| `context` | Runs the code in an [interpreter context](#interpreter-contexts).<br />**Format:** a context handle, a saved to_json() dict, or a context ID<br />**Only with:** language for a context ID, and no env or isolated |
+| `cwd` | Sets the working directory of the shared kernel when this run starts it.<br />**Default:** the sandbox's default working directory |
+| `env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values<br />**Only with:** no context, and the same variables once the shared kernel runs |
+| `isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `False`<br />**Only with:** no context |
+| `language` | Sets the language of the code.<br />**Default:** `"python"`, or the language of context<br />**Value:** `python`, `typescript`, or `javascript`, the same as the language of context when both are set |
 | `timeout` | Sets how many seconds the call waits for the run, including the time queued behind other runs in the same kernel.<br />**Default:** no limit<br />**Value:** `0` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** A sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for Python, or `dl.deno.land` for TypeScript and JavaScript, unless its image ships ipykernel or Deno.
+> - **Effects:** When timeout ends during the run, the call interrupts the kernel and returns the output so far, so the call can take about 15 seconds longer than timeout.
 
 ### Artifacts
 
@@ -82,12 +88,16 @@ plt.title("Sine wave")
 plt.show()
 '''
 
-response = sandbox.run_code(code)
+response = sandbox.run_code(code)  # [!code highlight] [!code word:run_code:1]
 if response.error:
     print(response.error.name, response.error.value)
-for result in response.results:
+for result in response.results:  # [!code highlight] [!code word:response.results:1]
     print(list(result.data))  # MIME types, for example ['image/png', 'text/plain']
 ```
+
+> **Notes:**
+>
+> - **Effects:** Each result holds is_main_result, which is true only for the value of the last expression, so an application can tell that value apart from displayed outputs.
 
 ## Run code in an isolated kernel
 
@@ -102,16 +112,20 @@ sandbox = daytona.v2.create()
 sandbox.run_code("value = 42")
 
 # The isolated kernel does not see variables from the shared kernel
-response = sandbox.run_code("print(value)", isolated=True)
+response = sandbox.run_code("print(value)", isolated=True)  # [!code highlight] [!code word:isolated:1]
 if response.error:
     print(response.error.name)  # NameError
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cwd` | Sets the working directory of the temporary kernel.<br />**Default:** the default working directory of the sandbox |
+| `cwd` | Sets the working directory of the temporary kernel.<br />**Default:** the sandbox's default working directory |
 | `env` | Sets environment variables of the temporary kernel.<br />**Format:** variable names mapped to string values |
-| `isolated` | Runs the code in a temporary kernel.<br />**Default:** `False` |
+| `isolated` | Runs the code in a temporary kernel.<br />**Default:** `False`<br />**Only with:** no context |
+
+> **Notes:**
+>
+> - **Effects:** timeout also counts the time to start the temporary kernel, and the call deletes the kernel after the run.
 
 ## Interpreter contexts
 
@@ -127,7 +141,7 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-ctx = sandbox.interpreter.create_context(language="python", env={"STAGE": "dev"})
+ctx = sandbox.interpreter.create_context(language="python", env={"STAGE": "dev"})  # [!code highlight] [!code word:interpreter.create_context:1]
 try:
     ctx.run("value = 'stored in ctx'")
     result = sandbox.run_code("print(value)", context=ctx)
@@ -140,12 +154,18 @@ finally:
 | --- | --- |
 | `language` | Sets the language of the context.<br />**Required**<br />**Value:** `python`, `typescript`, or `javascript` |
 | `context_id` | Sets the ID of the context.<br />**Default:** a generated ID<br />**Format:** 1 to 128 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period |
-| `cwd` | Sets the working directory of the kernel.<br />**Default:** the default working directory of the sandbox |
+| `cwd` | Sets the working directory of the kernel.<br />**Default:** the sandbox's default working directory |
 | `env` | Sets environment variables of the kernel.<br />**Format:** variable names mapped to string values |
+
+> **Notes:**
+>
+> - **Prerequisites:** A sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for Python, or `dl.deno.land` for TypeScript and JavaScript, unless its image ships ipykernel or Deno.
+> - **Compatibility:** Runs in the context cannot set env, so set every variable that the context needs when you create it.
+> - **Effects:** The kernel of the context uses memory even while idle, so delete the context when you no longer need it.
 
 ### List contexts
 
-List contexts to see which interpreter states a sandbox holds. Each entry of a listing names one interpreter, with the ID and the language that identify it.
+List contexts to see which interpreter states a sandbox holds. A listing is a snapshot of the interpreters of a sandbox at one moment.
 
 ```python
 from daytona import Daytona
@@ -155,13 +175,17 @@ sandbox = daytona.v2.create()
 
 sandbox.interpreter.create_context(language="python", context_id="my-context")
 
-for ctx in sandbox.interpreter.list_contexts():
+for ctx in sandbox.interpreter.list_contexts():  # [!code highlight] [!code word:interpreter.list_contexts:1]
     print(f"Context: {ctx.context_id}, Language: {ctx.language}")
 ```
 
+> **Notes:**
+>
+> - **Effects:** The listing also holds the shared kernel of each language that ran code without a context, with the ID `code-python`, `code-typescript`, or `code-javascript`.
+
 ### Reconnect to a context
 
-Reconnect to a context to run code in it from another worker or process. A context is addressed by its ID, so its state does not depend on the client that created it.
+Reconnect to a context to run code in it from another worker or process. A context is addressed by its identifier, so its state does not depend on the client that created it.
 
 ```python
 from daytona import Daytona
@@ -170,23 +194,27 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 
 # Worker A: create a context with a known ID
-ctx = sandbox.interpreter.create_context(language="python", context_id="my-context")
+ctx = sandbox.interpreter.create_context(language="python", context_id="my-context")  # [!code highlight] [!code word:context_id:1]
 ctx.run("x = 42")
 
 # Worker B: reconnect to the context by ID
-context = sandbox.interpreter.connect_context("my-context", language="python")
+context = sandbox.interpreter.connect_context("my-context", language="python")  # [!code highlight] [!code word:interpreter.connect_context:1]
 response = context.run("print(x)")
 print(response.logs.stdout)  # 42
 
 # Or persist the context in worker A and reconnect from the saved dict, which carries the language
-saved = ctx.to_json()  # {"sandboxId": "...", "contextId": "my-context", "language": "python"}
-context = sandbox.interpreter.connect_context(saved)
+saved = ctx.to_json()  # {"sandboxId": "...", "contextId": "my-context", "language": "python"}  # [!code highlight] [!code word:to_json:1]
+context = sandbox.interpreter.connect_context(saved)  # [!code highlight] [!code word:interpreter.connect_context:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `context` | Selects the context to reconnect to.<br />**Required**<br />**Format:** a context handle, a saved to_json() dict, or a context ID |
-| `language` | Sets the language of the context.<br />**Value:** `python`, `typescript`, or `javascript` |
+| `context` | Selects the context to reconnect to.<br />**Required**<br />**Format:** a context handle, a saved to_json() dict, or a context ID, of a context in the same sandbox<br />**Only with:** language for a context ID |
+| `language` | Sets the language of the context.<br />**Value:** `python`, `typescript`, or `javascript`, the same as the language of context when both are set |
+
+> **Notes:**
+>
+> - **Effects:** The call sends no request, so it does not check that the context still exists.
 
 ### Delete a context
 
@@ -202,12 +230,16 @@ ctx = sandbox.interpreter.create_context(language="python")
 try:
     ctx.run("data = list(range(10_000_000))")
 finally:
-    sandbox.interpreter.delete_context(ctx)
+    sandbox.interpreter.delete_context(ctx)  # [!code highlight] [!code word:interpreter.delete_context:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `context` | Selects the context to delete.<br />**Required**<br />**Format:** a context handle, a saved to_json() dict, or a context ID |
+| `context` | Selects the context to delete.<br />**Required**<br />**Format:** a context handle, a saved to_json() dict, or a context ID, of a context in the same sandbox |
+
+> **Notes:**
+>
+> - **Effects:** The request also stops a run in progress in the context and removes the logs of its runs.
 
 ## Permissions
 

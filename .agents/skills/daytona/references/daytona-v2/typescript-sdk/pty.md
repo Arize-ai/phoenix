@@ -4,7 +4,7 @@ Interact with pseudo terminal sessions in your sandboxes.
 
 A pseudo terminal (PTY) is an interactive terminal session inside a sandbox, with a window size and live input and output, as in a local terminal. Shells and editors that need a real terminal run in it, so an agent or a person drives them interactively.
 
-Daytona runs each PTY session as a process under a virtual terminal in a sandbox, like the other processes of [process execution](./process-execution.md). The program in it sees a real terminal and receives a signal each time the window size changes. The session keeps running when a client disconnects, until its program exits or it is killed.
+Daytona runs each PTY session as a process under a virtual terminal in a sandbox, like the other processes of [process execution](./process-execution.md). The program in it sees a real terminal and receives a signal each time the window size changes.
 
 Use PTY sessions to run programs that expect a real terminal, such as REPLs and editors, or to give an agent one shell that keeps its state between commands. To run a command to completion and get its exit code without a terminal, use [process execution](./process-execution.md#execute-commands) instead.
 
@@ -17,30 +17,26 @@ Use PTY sessions to run programs that expect a real terminal, such as REPLs and 
 - [Connect to PTY session](#connect-to-pty-session)
 - [List PTY sessions](#list-pty-sessions)
 - [Get PTY session info](#get-pty-session-info)
-- [Kill PTY session](#kill-pty-session)
+- [Delete PTY session](#delete-pty-session)
 - [Resize PTY session](#resize-pty-session)
 - [Send input](#send-input)
-- [Read output](#read-output)
-- [Replay output from a cursor](#replay-output-from-a-cursor)
-- [Wait for completion](#wait-for-completion)
 - [Interactive commands](#interactive-commands)
 - [Long-running processes](#long-running-processes)
-- [Resource management](#resource-management)
 - [Permissions](#permissions)
 
 ## Use cases
 
 PTY sessions are used when a program expects a real terminal.
 
-- **Interactive development.** REPLs, debuggers, and editors that read keystrokes and redraw the screen run in a PTY session. The virtual terminal gives them a terminal size and line discipline, as a real terminal does. The terminal starts at 80 columns by 24 rows unless the start request sets a size.
+- **Interactive development.** REPLs, debuggers, and editors that read keystrokes and redraw the screen run in a PTY session. The virtual terminal gives them a terminal size and line discipline, as a real terminal does.
 
-- **Terminals in web applications.** A browser terminal connects to a PTY session, sends keystrokes, and resizes the session with the window. On each resize, the program in the terminal receives a window size change signal and can redraw. Browsers authenticate the WebSocket connection with the daytona_token query parameter.
+- **Terminals in web applications.** A browser terminal connects to a PTY session, sends keystrokes, and resizes the session with the window. On each resize, the program in the terminal receives a window size change signal and can redraw.
 
-- **Builds and tests.** A PTY session runs compilers, test runners, and deploy tools that show progress or colors only when attached to a terminal. A wait for completion returns its exit code, and the CLI exits with the same code. If the wait time elapses first, the result reports a timeout with no exit code, and the session keeps running.
+- **Builds and tests.** A PTY session runs compilers, test runners, and deploy tools that show progress or colors only when attached to a terminal.
 
-- **Reconnects.** A client that reconnects replays the output from a cursor and sees what it missed. Every output frame carries a cursor, and a read with a cursor returns only the frames after it. Retention can evict old output, and a cursor into evicted output fails.
+- **Reconnects.** A client that reconnects replays the output from a cursor and sees what it missed.
 
-- **Terminal agents.** An agent works in one interactive shell that keeps its working directory and variables between commands. It reads the output as a terminal shows it, including escape sequences. When a session timeout elapses, the session is killed and reports that it timed out.
+- **Terminal agents.** An agent works in one interactive shell that keeps its working directory and variables between commands. It reads the output as a terminal shows it, including escape sequences.
 
 ## Start PTY session
 
@@ -58,9 +54,13 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
 // Without a command the PTY runs an interactive shell; the terminal defaults to 80x24
-const handle = await sandbox.pty.start()
+const handle = await sandbox.pty.start() // [!code highlight] [!code word:pty.start:1]
 console.log(handle.id)
 ```
+
+> **Notes:**
+>
+> - **Effects:** The request starts the session without connecting to its terminal, so [connect to it](#connect-to-pty-session) to send keystrokes and read output. The program sees TERM `xterm-256color` unless env sets it.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -68,19 +68,29 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
-const handle = await sandbox.pty.start('python3 -i', {
-  terminal: { cols: 100, rows: 40 },
-})
+const handle = await sandbox.pty.start('python3 -i', { // [!code highlight] [!code word:pty.start:1]
+  terminal: { cols: 100, rows: 40 }, // [!code highlight]
+}) // [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `command` | Sets the command that runs in the terminal.<br />**Default:** an interactive shell |
-| `cwd` | Sets the working directory of the command. |
+| `cwd` | Sets the working directory of the command.<br />**Default:** the WORKDIR of the image, or the home directory of the sandbox's default user when the image sets none or `/` |
 | `env` | Sets environment variables for the command. |
-| `keepLogs` | Sets how long the record and output are kept after the session exits.<br />**Default:** `'until_cleanup'`<br />**Value:** `'until_cleanup'`, `'on_exit_ttl'`, or `'none'` |
+| `executionTimeoutSeconds` | Sets how many seconds the session can run before Daytona kills it.<br />**Value:** `0` for no limit |
+| `keepLogs` | Sets how long the sandbox keeps the process record and its log.<br />**Default:** `'until_cleanup'`<br />**Value:** `until_cleanup`, `on_exit_ttl`, or `none` |
+| `login` | Starts the shell as a login shell. |
 | `name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd |
-| `terminal` | Sets the terminal size in columns and rows.<br />**Default:** `{ cols: 80, rows: 24 }`<br />**Minimum:** `1` for cols and rows<br />**Maximum:** `65535` for cols and rows, or `32767` on Windows |
+| `shell` | Sets the shell that runs the session.<br />**Default:** the login shell of the user, or the first of `'bash'`, `'zsh'`, and `'sh'` in the image<br />**Format:** a path, or a name looked up on PATH |
+| `stdin` | Sets whether the session accepts input after it starts.<br />**Default:** `'open'`<br />**Value:** `open` or `closed` |
+| `tag` | Groups the session with others for listing and stopping by tag.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period |
+| `terminal` | Sets the terminal size in columns and rows.<br />**Default:** `{ cols: 80, rows: 24 }`<br />**Minimum:** `1` for cols and rows<br />**Maximum:** `65535` for cols and rows |
+| `user` | Sets the OS user that the session runs as. |
+
+> **Notes:**
+>
+> - **Effects:** The request starts the session without connecting to its terminal, so [connect to it](#connect-to-pty-session) to send keystrokes and read output. The program sees TERM `xterm-256color` unless env sets it.
 
 ## Name PTY session
 
@@ -92,7 +102,7 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
-const handle = await sandbox.pty.start(undefined, { name: 'dev-shell' })
+const handle = await sandbox.pty.start(undefined, { name: 'dev-shell' }) // [!code highlight] [!code word:name:1]
 
 // Names are unique among live processes and resolve wherever an ID is accepted
 const info = await sandbox.process.get('dev-shell')
@@ -101,6 +111,10 @@ const info = await sandbox.process.get('dev-shell')
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd |
+
+> **Notes:**
+>
+> - **Effects:** The name stops resolving when the session exits, so use the session ID to read its result and log.
 
 ## Configure shell, user, and timeout
 
@@ -112,17 +126,19 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
-const handle = await sandbox.pty.start(undefined, {
-  shell: '/bin/bash', // default: login shell, then bash, zsh, sh (Windows: pwsh.exe, then powershell.exe)
-  user: 'root', // run as another user
-  executionTimeoutSeconds: 600, // SIGKILL after 10 minutes; wait() reports reason 'timed_out'
-})
+const handle = await sandbox.pty.start(undefined, { // [!code highlight]
+  shell: '/bin/bash', // default: login shell, then bash, zsh, sh (Windows: pwsh.exe, then powershell.exe) // [!code highlight] [!code word:shell\::1]
+  login: true, // pass -l to the shell // [!code highlight] [!code word:login:1]
+  user: 'root', // run as another user // [!code highlight] [!code word:user\::1]
+  executionTimeoutSeconds: 600, // SIGKILL after 10 minutes; wait() reports reason 'timed_out' // [!code highlight] [!code word:executionTimeoutSeconds:1]
+}) // [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `executionTimeoutSeconds` | Sets how many seconds the session can run before Daytona kills it.<br />**Value:** `0` for no limit |
-| `shell` | Sets the shell that runs the session.<br />**Default:** on Linux and macOS, the login shell of the user, or the first of `bash`, `zsh`, and `sh` in the image, and on Windows, `pwsh.exe`, or `powershell.exe` when PowerShell 7 is missing<br />**Format:** a path, or a name looked up on PATH |
+| `login` | Starts the shell as a login shell. |
+| `shell` | Sets the shell that runs the session.<br />**Default:** the login shell of the user, or the first of `'bash'`, `'zsh'`, and `'sh'` in the image<br />**Format:** a path, or a name looked up on PATH |
 | `user` | Sets the OS user that the session runs as. |
 
 ## Connect to PTY session
@@ -136,8 +152,8 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 const processId = (await sandbox.pty.start()).id
 
-const handle = sandbox.pty.connect(processId)
-const connection = await handle.attach()
+const handle = sandbox.pty.connect(processId) // [!code highlight] [!code word:pty.connect:1]
+const connection = await handle.attach() // [!code highlight] [!code word:attach:1]
 
 const decoder = new TextDecoder()
 ;(async () => {
@@ -156,6 +172,10 @@ connection.close()
 | --- | --- |
 | `process` | Sets the PTY session that connect() reconnects to.<br />**Required**<br />**Format:** the object from toJSON(), a process ID, or the name of a running process |
 
+> **Notes:**
+>
+> - **Effects:** The connection carries only output written after it opens, so read earlier output from the [session log](./log-streaming.md#retrieve-all-existing-logs).
+
 ## List PTY sessions
 
 List PTY sessions to find the terminals of a sandbox. A process list shows the processes of a sandbox with their state, so a program can pick one to inspect or stop.
@@ -169,7 +189,7 @@ const sandbox = await daytona.v2.create()
 // Start a session so that the list has an entry
 await sandbox.pty.start()
 
-const processes = await sandbox.pty.list()
+const processes = await sandbox.pty.list() // [!code highlight] [!code word:pty.list:1]
 for (const info of processes.items) {
   console.log(`PTY: ${info.id} (${info.state})`)
   if (info.terminal) {
@@ -178,6 +198,10 @@ for (const info of processes.items) {
   console.log(`  Working directory: ${info.cwd}`)
 }
 ```
+
+> **Notes:**
+>
+> - **Effects:** The list also holds exited sessions whose records the sandbox still keeps, so check the state before you connect.
 
 ## Get PTY session info
 
@@ -190,7 +214,7 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 const handle = await sandbox.pty.start()
 
-const info = await handle.get()
+const info = await handle.get() // [!code highlight] [!code word:get:1]
 console.log(`PTY: ${info.id}`)
 console.log(`State: ${info.state}`)
 console.log(`PID: ${info.pid}`)
@@ -201,33 +225,9 @@ if (info.state === 'terminal') {
 }
 ```
 
-## Kill PTY session
+## Delete PTY session
 
-Kill a PTY session to stop its processes and remove it. A signal stops a process, or asks the process to stop and leaves the choice to its program.
-
-```typescript
-import { Daytona } from '@daytona/sdk'
-
-const daytona = new Daytona()
-const sandbox = await daytona.v2.create()
-const handle = await sandbox.pty.start()
-
-// Sends SIGTERM, then SIGKILL after 5 seconds if the session is still running
-await handle.kill({ escalateAfterSeconds: 5 })
-
-// Removes the process record and logs
-await handle.delete()
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `escalateAfterSeconds` | Sets how many seconds to wait before sending the escalation signal to a session that still runs.<br />**Minimum:** `0`<br />**Maximum:** `600` |
-| `escalateTo` | Sets the escalation signal.<br />**Default:** `'KILL'`<br />**Value:** `'TERM'`, `'KILL'`, `'INT'`, `'HUP'`, `'QUIT'`, `'USR1'`, or `'USR2'` |
-| `signal` | Sets the signal to send.<br />**Default:** `'TERM'`<br />**Value:** `'TERM'`, `'KILL'`, `'INT'`, `'HUP'`, `'QUIT'`, `'USR1'`, or `'USR2'` |
-
-### Delete a PTY session
-
-Delete a PTY session to stop it and remove its record in one step. A delete combines the stop of a process with the removal of what the sandbox kept about it.
+Delete a PTY session to stop it and remove its record in one step. Deletion removes a resource permanently, together with the data stored only in it.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -241,12 +241,17 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 const handle = await sandbox.pty.start()
 
-await sandbox.pty.delete(handle.id)
+await sandbox.pty.delete(handle.id) // [!code highlight] [!code word:pty.delete:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `process` | Sets the PTY session to delete.<br />**Required**<br />**Format:** the object from toJSON(), a process ID, or the name of a running process |
+
+> **Notes:**
+>
+> - **Compatibility:** pty.delete() works only on PTY sessions.
+> - **Effects:** The request also deletes the log of the session, so read its output before you delete it.
 
 ## Resize PTY session
 
@@ -259,13 +264,18 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 const handle = await sandbox.pty.start()
 
-await handle.resize(150, 40)
+await handle.resize(150, 40) // [!code highlight] [!code word:resize:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cols` | Sets the number of terminal columns.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows |
-| `rows` | Sets the number of terminal rows.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows |
+| `cols` | Sets the number of terminal columns.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535` |
+| `rows` | Sets the number of terminal rows.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535` |
+
+> **Notes:**
+>
+> - **Compatibility:** Resize works only on PTY sessions, not on other processes.
+> - **Effects:** The program in the terminal receives a window size change signal, and the session info shows the new size.
 
 ## Send input
 
@@ -278,83 +288,16 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 const handle = await sandbox.pty.start()
 
-await handle.writeStdin('ls -la\n')
+await handle.writeStdin('ls -la\n') // [!code highlight] [!code word:writeStdin:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `data` | Sets the input to send to the terminal.<br />**Required**<br />**Format:** a string, or a Uint8Array |
 
-## Read output
-
-Read output to get what a PTY session wrote to its terminal. Terminal output is a stream of bytes that holds text and the escape sequences that set colors and move the cursor.
-
-```typescript
-import { Daytona } from '@daytona/sdk'
-
-const daytona = new Daytona()
-const sandbox = await daytona.v2.create()
-const handle = await sandbox.pty.start()
-
-const page = await handle.logs()
-for (const frame of page.items) {
-  process.stdout.write(frame.data)
-}
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `encoding` | Sets the encoding of the frame data.<br />**Default:** `'text'`<br />**Value:** `'text'` or `'base64'` |
-| `limit` | Sets the number of log frames in a page.<br />**Default:** `1000`<br />**Value:** `1` to `5000`, with other values clamped to that range |
-
-## Replay output from a cursor
-
-Replay output from a cursor to continue reading where an earlier read stopped. A cursor marks a position in a stream, so a reader that stores it resumes there instead of from the start.
-
-```typescript
-import { Daytona } from '@daytona/sdk'
-
-const daytona = new Daytona()
-const sandbox = await daytona.v2.create()
-const handle = await sandbox.pty.start('ls -la')
-await handle.wait({ timeoutSeconds: 30 })
-
-// Read the first frame and keep its cursor
-let cursor = (await handle.logs({ limit: 1 })).items[0].cursor
-
-// Every frame carries a cursor; reading resumes strictly after it. An empty page means the read has caught up
-for (;;) {
-  const page = await handle.logs({ cursor })
-  if (page.items.length === 0) break
-  for (const frame of page.items) {
-    process.stdout.write(frame.data)
-    cursor = frame.cursor
-  }
-}
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `cursor` | Sets the cursor that the read continues after.<br />**Format:** a log cursor |
-
-## Wait for completion
-
-Wait for completion to block until a PTY session exits. A program that waits for a process learns when the process ended and how, from its exit code or from the signal that stopped it.
-
-```typescript
-import { Daytona } from '@daytona/sdk'
-
-const daytona = new Daytona()
-const sandbox = await daytona.v2.create()
-const handle = await sandbox.pty.start('ls -la')
-
-const result = await handle.wait({ timeoutSeconds: 30 })
-console.log(result.reason, result.exitCode)
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `timeoutSeconds` | Sets how many seconds wait() waits for the session to exit.<br />**Default:** no limit<br />**Value:** `0` for no limit |
+> **Notes:**
+>
+> - **Compatibility:** A PTY session cannot close its input, so send `\x04` (Ctrl+D) as data to end input at the start of a line.
 
 ## Interactive commands
 
@@ -366,7 +309,7 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
-const { handle, connection } = await sandbox.pty.attach()
+const { handle, connection } = await sandbox.pty.attach() // [!code highlight] [!code word:pty.attach:1]
 
 const decoder = new TextDecoder()
 const reader = (async () => {
@@ -382,7 +325,7 @@ for (const command of [
   "python3 -c 'print(2 + 2)'",
   'exit',
 ]) {
-  connection.write(command + '\n')
+  connection.write(command + '\n') // [!code highlight] [!code word:write:1]
 }
 
 const result = await handle.wait()
@@ -412,10 +355,10 @@ const decoder = new TextDecoder()
   }
 })()
 
-connection.write('for i in $(seq 1 100); do echo "Line $i"; sleep 1; done\n')
+connection.write('for i in $(seq 1 100); do echo "Line $i"; sleep 1; done\n') // [!code highlight] [!code word:write:1]
 
 await new Promise((resolve) => setTimeout(resolve, 5000))
-connection.write('\x03') // Ctrl+C
+connection.write('\x03') // Ctrl+C // [!code highlight] [!code word:write:1]
 connection.write('exit\n')
 
 const result = await handle.wait()
@@ -423,27 +366,6 @@ if (result.reason === 'exited') {
   console.log(`\nExit code: ${result.exitCode}`)
 }
 await handle.delete()
-```
-
-## Resource management
-
-Resource management is the release of what a program holds once the program no longer needs it, such as memory and files. A resource that is never released stays reserved, and leaks of this kind add up until no space is left.
-
-```typescript
-import { Daytona } from '@daytona/sdk'
-
-const daytona = new Daytona()
-const sandbox = await daytona.v2.create()
-
-const { handle, connection } = await sandbox.pty.attach()
-try {
-  connection.write('echo hello\n')
-  connection.write('exit\n')
-  await handle.wait({ timeoutSeconds: 10 })
-} finally {
-  connection.close()
-  await handle.delete()
-}
 ```
 
 ## Permissions

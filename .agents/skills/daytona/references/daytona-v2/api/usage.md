@@ -6,7 +6,7 @@ Read project usage.
 
 `GET /sandboxes/{sandbox_id}/usage`
 
-Returns the latest resource measurements for a running sandbox.
+Deprecated: this endpoint is retired and always answers `410 GONE` for a well-formed sandbox ID. Read a sandbox's resource use from the analytics API instead (its base URL is the `analytics_url` field of `GET /config`), passing a `from` and a `to` RFC 3339 timestamp. `GET /orgs/{org_id}/sandboxes/{sandbox_id}/telemetry/metrics` returns its CPU, memory and disk readings over time where the deployment collects sandbox telemetry, for an organization API key that can read telemetry; `GET /usage/spending/sandboxes/{sandbox_id}` returns its billed usage, for a project API key that can read spending.
 
 **Auth:** `api_key` (`read:sandboxes`), `platform_token` (`read:sandboxes`)
 
@@ -20,12 +20,11 @@ Returns the latest resource measurements for a running sandbox.
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 200 | The sandbox usage | [SandboxUsage](./schemas.md#sandboxusage) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 410 | The endpoint is retired. The error's message names the analytics routes that replace it, and its replacement field carries the telemetry metrics URL when the deployment advertises an analytics base URL (`GONE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 502 | Current usage is unavailable (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 

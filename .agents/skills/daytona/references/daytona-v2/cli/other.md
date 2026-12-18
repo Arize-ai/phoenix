@@ -225,7 +225,8 @@ Change a setting.
 confirm true|false: whether the commands that confirm ask at a terminal: every delete, remove,
 revoke and leave command, Mac reservation purchases (reservation create, sandbox create-macos
 without a reservation, a macOS sandbox start that auto-reserves), reservation renew,
-reservation update --auto-renew=true, org region proxy-token rotate with no or a zero --overlap,
+reservation update --auto-renew=true or --auto-renew-when-empty=true,
+org region proxy-token rotate with no or a zero --overlap,
 billing plan set and billing automatic-top-up set.
 It affects prompts only: in non-interactive mode (no terminal, --output json or yaml, or CI)
 those commands always need --yes or DAYTONA_YES=1. --dry-run previews and every other
@@ -274,9 +275,6 @@ Cursor: {"mcpServers":{"daytona":{"url":"https://mcp.daytona.com/mcp"}}}
 Local clients: command daytona, arguments mcp
 ```
 
-The hosted URL answers once the platform rolls it out; until then, connect
-clients locally with the command above.
-
 ```shell
 daytona mcp [flags]
 ```
@@ -287,6 +285,7 @@ __Flags__
 | :--- | :---- | :--- | :------ | :---------- |
 | `--allow-private-dial` |  | `stringArray` |  | private proxy CIDR to admit (repeatable) |
 | `--api-writes` |  | `bool` |  | offer API operations that change resources |
+| `--no-api` |  | `bool` |  | leave out the API tools: daytona_api_search and daytona_api_read |
 | `--sandbox` |  | `string` |  | serve only this sandbox's tools and links |
 
 __Commands__
@@ -320,7 +319,7 @@ Serve the Daytona MCP over HTTP using each request's bearer
 
 Serve stateless Streamable HTTP. Every request supplies its own API key or hosted OAuth token; the local sign-in is never used.
 
-Hosted operator settings (outside the client stability promise): DAYTONA_MCP_OAUTH_ISSUER, DAYTONA_MCP_OAUTH_CLIENT_ID, DAYTONA_MCP_OAUTH_CLIENT_SECRET, DAYTONA_MCP_API_RESOURCE, DAYTONA_MCP_RELAY_SECRET.
+Hosted operator settings (outside the client stability promise): DAYTONA_MCP_OAUTH_ISSUER, DAYTONA_MCP_OAUTH_CLIENT_ID, DAYTONA_MCP_OAUTH_CLIENT_SECRET, DAYTONA_MCP_API_RESOURCE, DAYTONA_MCP_OAUTH_ADVERTISE_SCOPE, DAYTONA_MCP_RELAY_SECRET, DAYTONA_MCP_POSTHOG_TOKEN, DAYTONA_MCP_POSTHOG_HOST, DAYTONA_MCP_OPENAI_APPS_CHALLENGE.
 
 With --sandbox-token-issuer, it serves the Sandbox MCP instead, beside a toolbox proxy: POST /toolbox/\<sandbox id\>/mcp with a sandbox access token, which it verifies against --sandbox-token-jwks-url and forwards to the proxy named by --toolbox-upstream. It then serves nothing of the Daytona MCP and needs no API URL.
 
@@ -336,9 +335,6 @@ VS Code: MCP: Add Server → HTTP → https://mcp.daytona.com/mcp
 Cursor: {"mcpServers":{"daytona":{"url":"https://mcp.daytona.com/mcp"}}}
 Local clients: command daytona, arguments mcp
 ```
-
-The hosted URL answers once the platform rolls it out; until then, connect
-clients locally with the command above.
 
 ```shell
 daytona mcp serve [flags]
@@ -372,6 +368,7 @@ __Flags__
 | :--- | :---- | :--- | :------ | :---------- |
 | `--allow-private-dial` |  | `stringArray` |  | private proxy CIDR to admit (repeatable) |
 | `--api-writes` |  | `bool` |  | offer API operations that change resources |
+| `--no-api` |  | `bool` |  | leave out the API tools: daytona_api_search and daytona_api_read |
 | `--sandbox` |  | `string` |  | serve only this sandbox's tools and links |
 
 ## daytona upgrade

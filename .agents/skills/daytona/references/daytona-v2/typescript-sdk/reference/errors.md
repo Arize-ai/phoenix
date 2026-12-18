@@ -404,7 +404,7 @@ new SandboxCreateRequestTimeoutError(
 
 ## SandboxTerminalStateError
 
-A lifecycle wait (`wait()`, `start()`, `stop()`, ...) saw the sandbox reach a terminal state first.
+A create or lifecycle wait (`wait()`, `start()`, `stop()`, ...) saw the sandbox reach a terminal state first.
 `state` is the observed public sandbox state (e.g. `'destroyed'`). It can be
 a state the operation fell back to rather than its target: a `pause()` that
 fails reports `started`, and a `resume()` that cannot finish reports
@@ -412,11 +412,12 @@ fails reports `started`, and a `resume()` that cannot finish reports
 
 **Properties**:
 
+- `sandboxId` _string_ - The sandbox id, usable to retrieve or delete the sandbox after a failed create.
 - `state` _SandboxState_
-- `rawState?` _string_
+- `rawState?` _string_ - The wire status verbatim, or `undefined` when unknown (for example after disappearance).
 - `reason?` _string_ - The server's explanation of `state`, when it gave one (for example why a
   deletion did not finish); the message ends with it.
-- `operation?` _string_ - The call whose wait ended: `'start'`, `'stop'`, `'pause'`, `'resume'`,
+- `operation?` _string_ - The call that observed the terminal state: `'create'`, `'start'`, `'stop'`, `'pause'`, `'resume'`,
   `'restart'`, `'delete'` or `'wait'`, and the message reads
   `pause did not complete: sandbox <id> is started`. `undefined` on an
   error built without one, whose message reads
@@ -1118,6 +1119,6 @@ Options of `SandboxTerminalStateError` beyond its sandbox id and state.
 
 **Properties**:
 
-- `rawState?` _string_ - The state string the server sent, when it differs from the public `state`.
+- `rawState?` _string_ - The wire status verbatim, or `undefined` when unknown (for example after disappearance).
 - `reason?` _string_ - The server's explanation of the state (for example why a deletion did not finish).
-- `operation?` _string_ - The call whose wait ended (`'start'`, `'stop'`, `'pause'`, `'resume'`, `'restart'`, `'delete'` or `'wait'`).
+- `operation?` _string_ - The call that observed the terminal state (`'create'`, `'start'`, `'stop'`, `'pause'`, `'resume'`, `'restart'`, `'delete'` or `'wait'`).

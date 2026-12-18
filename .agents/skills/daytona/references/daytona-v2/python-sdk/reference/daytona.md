@@ -21,6 +21,7 @@
 - [NamedImageSource](#namedimagesource)
 - [ManifestImageSource](#manifestimagesource)
 - [ListSandboxesOptions](#listsandboxesoptions)
+- [GpuType](#gputype)
 - [MacosResources](#macosresources)
 - [OutboundProxyInput](#outboundproxyinput)
 - [OutboundProxy](#outboundproxy)
@@ -275,11 +276,13 @@ def create(image: Optional[str] = None,
            env: Optional[Mapping[str, str]] = None,
            labels: Optional[Mapping[str, str]] = None,
            resources: Optional[Resources] = None,
+           desktop: DesktopConfig | None = None,
            ports: Optional[Sequence[PortMapping]] = None,
            volumes: Optional[Sequence[VolumeMount]] = None,
            secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
            spot: Optional[bool] = None,
            persistent: Optional[bool] = None,
+           kvm: Optional[bool] = None,
            user: Optional[str] = None,
            lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
            network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -311,15 +314,46 @@ a project lifecycle default overrides it, the platform lifetime timeout
 pauses persistent Linux sandboxes after 300 seconds (not an idle timeout);
 delete erases their writable state.
 
+`desktop` (`DesktopConfig`) provisions a Linux desktop;
+`{}` asks for the server's default, XFCE at 1280x720. Whether desktop
+creates are available depends on the deployment: where they are not,
+the create raises `FeatureNotEnabledError` (403
+`FEATURE_NOT_ENABLED`). The sandbox's limits (`Resources.cpu_max` /
+`memory_max_mib`, or their defaults) must be at least 1 core and 2048 MiB
+for XFCE, 2 cores and 8192 MiB for GNOME; lower limits raise
+`BadRequestError`. Read the settings back with
+`sandbox.desktop` after `Sandbox.refresh_data`.
+
+`kvm=True` creates the sandbox with nested virtualization: it boots
+with `/dev/kvm`, so it can run virtual machines of its own (an
+Android emulator, a nested hypervisor). Omitted or `None` uses the
+server default (false). The organization must have kvm sandboxes
+enabled; otherwise the create raises `FeatureNotEnabledError`
+(403 `FEATURE_NOT_ENABLED`). A kvm sandbox cannot be persistent and
+cannot have volumes, project secrets, a desktop or a network policy;
+the API refuses such a create with `BadRequestError`.
+`sandbox.kvm` reports the setting.
+
 **Waiting.** The server holds this create briefly, so a sandbox that
 reaches `started` within that hold returns in one round trip; the SDK
-waits for any remainder of `wait_seconds` (whole seconds, default 60;
-`0` returns as soon as the API accepts the create).
+waits for any remainder of `wait_seconds` (whole seconds, default 60).
+HTTP 503 (any code) and HTTP 429 other
+than `LIMIT_EXCEEDED` retry with the same idempotency key and body,
+using the server's retry hint or 1-second backoff doubling to 10 seconds.
+`0` disables retries and skips waiting after checking the create response;
+above about 24.8 days retries and waits have no deadline. Only refused
+attempts and retry pauses reduce readiness, along with the server's
+reported hold; with no refusal the existing wait budget is unchanged.
+A retry that cannot fit raises the last refusal unchanged.
+Connection failures and client timeouts are never retried.
 `create_timeout_seconds` is the server's own budget for reaching
-`started` before it deletes the sandbox. `create()` never raises
-because of how its wait ended: when the budget runs out, or the sandbox
-reaches `error`, it returns the handle — check `sandbox.state`. It
-raises when the request itself fails (validation, authentication,
+`started` before it deletes the sandbox. A response or wait reporting
+`error`, `destroying` or `destroyed` raises
+`SandboxTerminalStateError`, even with `wait_seconds=0`.
+A sandbox no longer found during the wait raises the same error with
+state `destroyed`. Its `sandbox_id` permits recovery.
+A spent budget or a failed state read still returns the handle — check
+`sandbox.state`. The call also raises when the request fails (validation, authentication,
 limits, `SandboxCreateRequestTimeoutError`,
 `SandboxCreateConnectionError`).
 
@@ -330,24 +364,27 @@ unless `idempotency_key` is given, derives its idempotency key from
 the name. A repeated or retried `create(image, name="example-user")`
 at one regional API endpoint is therefore a get-or-create: the same
 sandbox comes back, not a second one — until the first is deleted,
-which releases the key. This is permanent behaviour of `name=`. The
+which releases the key. A failed sandbox keeps the key until deleted;
+repeating the same request (same options) at the same regional API
+endpoint raises again while it remains terminal.
+This is permanent behaviour of `name=`. The
 guarantee is scoped to a regional API endpoint (creates of one end user
 that reach two regional API endpoints make two sandboxes; pin them to
 one region), per class, and exact: a same-name create with different
 arguments is a 409, never a silent replay of the first sandbox's
 parameters. An explicit `idempotency_key` always wins.
 
-**Visible resources.** `resources` sizes the sandbox (cores and GiB;
+**Visible resources.** `resources` sizes the sandbox (cores and integer MiB;
 see `Resources`). A sandbox boots with its CPU limit,
 `resources.cpu_max * 2` vCPUs (the deployment cap when omitted), so
 `nproc` reports that, not the guaranteed `cpu`. Tools that
 size themselves from the CPU count (`pytest -n auto`,
 `make -j$(nproc)`) start one worker per visible CPU; pass an explicit
 worker count when you need the guarantee instead of the limit. Memory
-can instead start small and grow on demand up to `memory_max` (the
+can instead start small and grow on demand up to `memory_max_mib` (the
 deployment cap when omitted):
 `/proc/meminfo` and `free` then show the memory present now (about
-the guaranteed `memory` plus some headroom at first), not the limit,
+the guaranteed `memory_mib` plus some headroom at first), not the limit,
 while `Sandbox.metrics` reports the limit as the total.
 Programs that size themselves from total memory at startup (a JVM's
 default heap, for example) see the smaller figure; size them
@@ -357,12 +394,13 @@ explicitly.
 reports (id, name, state, image, reservation, and the lifecycle policy
 when the response carries one) plus what the request fixed (the class,
 the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
-`memory`, `disk` and their limits, `labels`, `user`, ...) is
-`None` (unknown, not empty) until a detail read. A create returns
+`memory_mib`, `disk_mib` and their limits, `labels`, `user`, ...) is
+`None` (unknown, not empty) until a detail read. After checking for
+terminal failure, a create returns
 with no wait and no read when its response already reports the sandbox
 started, when `wait_seconds=0`, or when the server's hold
-(`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
-it waits as every wait does (the README's "How waits work"): a target
+(`wait_cap_seconds`) and any retry time used up the finite budget.
+Otherwise it waits as every wait does (the README's "How waits work"): a target
 state the sandbox events stream reports ends it with no further
 request, except that a macOS sandbox seen reaching `started` is read
 once more for its boot mode and reservation; a terminal report is confirmed by a first read only while
@@ -379,15 +417,15 @@ that ends the wait with `AuthenticationError` or the API's own
 error, with no batched reads; a plain read it makes (a confirming read made alone) fills these
 fields in, while a batched read (confirming reads made together
 included) updates only the fields its item carries. Once the create
-request has been accepted, the call returns the handle whenever the
-wait ends with an SDK error (a `DaytonaError`): a terminal
-state, a spent budget or a failed read (refused credentials, a closed
-client and a missing sandbox included); the error is not raised. The
+request has been accepted, a terminal state or a missing sandbox raises
+`SandboxTerminalStateError` with `operation="create"`.
+A spent budget or another failed read (refused credentials and a closed
+client included) returns the handle. The
 fallback batch rounds retry a transient failure within the budget;
 the confirming reads and the final check's read do not. Cancellation
 and an unexpected error that is not a `DaytonaError`
-propagate; otherwise only the create request's own failures raise. So call `Sandbox.refresh_data` before
-reading them. The same holds
+propagate. Call `Sandbox.refresh_data` before reading metadata
+not yet reported. The same holds
 for `create_from_snapshot`, `create_from_build` and
 `create_macos`.
 
@@ -395,7 +433,7 @@ for `create_from_snapshot`, `create_from_build` and
 (`None` sends an explicit "no policy"); change it later with
 `Sandbox.update_network_policy`. Its `outbound_proxy`
 (`OutboundProxyInput`) sends web egress through an HTTP or HTTPS
-forward proxy; macOS sandboxes refuse it.
+forward proxy where outbound proxy support is enabled.
 
 `secrets` accepts project secret names or `SandboxSecretAttachment`
 objects with `name` and an optional `env` alias.
@@ -415,11 +453,13 @@ def create_from_build(builder: ImageBuilder,
                       env: Optional[Mapping[str, str]] = None,
                       labels: Optional[Mapping[str, str]] = None,
                       resources: Optional[Resources] = None,
+                      desktop: DesktopConfig | None = None,
                       ports: Optional[Sequence[PortMapping]] = None,
                       volumes: Optional[Sequence[VolumeMount]] = None,
                       secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                       spot: Optional[bool] = None,
                       persistent: Optional[bool] = None,
+                      kvm: Optional[bool] = None,
                       user: Optional[str] = None,
                       lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                       network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -449,12 +489,33 @@ build (image status `failed` or `error`) raises
 `build_timeout` raises `ImageBuildTimeoutError` (a
 `RequestTimeoutError`); both carry the image's `image_id`, and
 in both cases no sandbox exists (the timed-out build keeps running).
+Exhausting `create_timeout_seconds` while the image is pending, or
+finding less than one second left when it is ready, also raises
+`ImageBuildTimeoutError` with `image_id` and creates no sandbox.
 A suspended organization (`OrgSuspendedError`) or a project at
 its monthly budget (`ProjectBudgetExceededError`) refuses a new
 Dockerfile build; a bare registry builder is an import, not refused
-there, and only the sandbox create can refuse it. Then the sandbox is created exactly as by `create` with the same
-keywords — `wait_seconds` is the create's
-own wait, and the create never raises because of how that wait ended.
+there, and only the sandbox create can refuse it. Then the sandbox is
+created as by `create`, except that an explicit positive
+`create_timeout_seconds` on a Dockerfile build is replaced by the
+remaining budget. `wait_seconds` is the create's own wait. A terminal
+create response or wait raises `SandboxTerminalStateError` with
+`operation="create"`; a spent create wait budget or a failed state
+read returns the handle.
+Only the sandbox create retries HTTP 503 and 429 other than
+`LIMIT_EXCEEDED`, within `wait_seconds` with the same key and body
+as on `create`; the build submission is not capacity-retried.
+
+For a Dockerfile build, an explicit positive `create_timeout_seconds`
+is one budget for waiting for a builder and then for sandbox capacity.
+The build's reported run time is not counted; when the image reports
+no last build, the whole image wait counts. The clock starts after the
+build is submitted and its first status is read. Omitted or `None` leaves
+the server default, and `-1` the server maximum, for the sandbox step
+only. An explicit `0` raises `BadRequestError` before build
+submission, for any builder.
+For a bare registry import, only `build_timeout` bounds the image
+wait; the full create timeout applies to the sandbox step.
 
 `persistent=True` keeps disk across stop/start and memory and processes
 across pause/resume. Linux stop/start, pause/resume and fork
@@ -468,7 +529,8 @@ after 300 idle seconds.
 `idle_expiry_seconds` is the anonymous image's idle-retention window
 (see `images.build`). `region` and `cpu_arch` apply to both the
 build and the create: a Dockerfile-built image boots only in its own
-region, so it is built where the sandbox will run.
+region, so it is built where the sandbox will run. `desktop` and
+`kvm` behave as on `create`.
 
 #### DaytonaV2Client.create\_from\_snapshot
 
@@ -491,13 +553,81 @@ Create a Linux sandbox that resumes a memory snapshot (name or `snap_…` id).
 The sandbox continues from the snapshot's memory and disk, so its size,
 environment and attachments are the snapshot's own. `name`,
 `idempotency_key`, `wait_seconds` and `create_timeout_seconds`
-behave as on `create`, and like `create` this never raises
-because of how its wait ended.
+behave as on `create`, including terminal failures raising
+`SandboxTerminalStateError` with `operation="create"`.
+HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
+`wait_seconds` with the same key and body, as on `create`.
 
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
 `403` `FEATURE_NOT_ENABLED` (raised as
 `FeatureNotEnabledError`).
+
+#### DaytonaV2Client.create\_gpu
+
+```python
+def create_gpu(image: str,
+               /,
+               *,
+               gpu_type: Optional[Union[GpuType, str, Sequence[Union[GpuType, str]]]] = None,
+               gpu_count: int = 1,
+               name: Optional[str] = None,
+               env: Optional[Mapping[str, str]] = None,
+               labels: Optional[Mapping[str, str]] = None,
+               resources: Optional[Resources] = None,
+               ports: Optional[Sequence[PortMapping]] = None,
+               volumes: Optional[Sequence[VolumeMount]] = None,
+               secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
+               user: Optional[str] = None,
+               lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
+               network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
+               region: Optional[str] = None,
+               idempotency_key: Optional[str] = None,
+               wait_seconds: int = 60,
+               create_timeout_seconds: Optional[int] = None) -> Sandbox
+```
+
+Create a GPU sandbox from a registered image name or `img_…` id.
+
+`gpu_type` picks the accelerator: a `GpuType` such as
+`GpuType.GB10`, any other type name as a string (sent unchanged, so
+a type newer than this SDK works without an upgrade), or a list of
+them in order of preference. Omitted, the platform's default type is
+used. `gpu_count` is the number of GPUs to attach (default 1).
+Only their shape is checked locally (an integer count; type names
+that are strings with no lone surrogate); the API validates the
+values and answers `400` with the valid ones.
+
+`GpuType.GB10` takes a whole NVIDIA DGX Spark. The API currently
+refuses with `400` (`BadRequestError`) a GB10 create whose
+`gpu_count` is not 1, whose `gpu_type` lists GB10 beside another
+type, whose image was not imported from a registry, or that sets
+`env`, `secrets`, `user`, `ports` or `volumes`. A Spark runs
+one sandbox at a time: when every Spark in the region holds one, the
+create raises `ServiceUnavailableError`, which is retryable.
+
+The handle's `Sandbox.sandbox_class` stays `None` until
+a read of the sandbox reports it (`refresh_data()`, or a read made by
+the wait): the class can depend on the type the API picked (a GB10
+sandbox is expected to report `"linux"`). A waiting `fork()` reads it
+first, as it does for any handle whose class is not known.
+
+GPU sandboxes are never persistent and run on fixed hardware, so this
+method has no `persistent`, `spot`, `cpu_arch` or `cpu_type`;
+`stop()`, `start()` and `pause()` do not apply to the sandbox,
+and a lifecycle policy with `on_timeout="stop"` or `"pause"` is
+refused. Every other option, the wait, and the returned handle behave
+as on `create`.
+HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
+`wait_seconds` with the same key and body, as on `create`.
+
+Creating GPU sandboxes requires GPU access enabled for the
+organization; otherwise the API answers `403`
+`FEATURE_NOT_ENABLED` (raised as `FeatureNotEnabledError`).
+While its GPU access is under review the API answers `403`
+`GPU_ACCESS_UNDER_REVIEW` (`ForbiddenError`), and without a
+paid balance that covers GPU usage `402` `INSUFFICIENT_BALANCE`
+(a `DaytonaError` with that `code`).
 
 #### DaytonaV2Client.create\_macos
 
@@ -526,11 +656,11 @@ def create_macos(image: str,
 Create a macOS sandbox on a reserved Mac from a macOS image name.
 
 `resources` sizes the sandbox (`MacosResources`: physical CPU
-cores, at least 4; memory in GiB, at least 4; disk in GiB, at least 80,
-macOS included; memory and disk must convert to whole MiB). Each
+cores, at least 4; `memory_mib` at least 4096; `disk_mib` at least 81920,
+macOS included; both integer MiB). Each
 omitted value uses the Mac model's default size (`default_size` in
-`mac_models.list()`); a create from a captured image that omits `disk` gets the
-image's disk size, and a smaller `disk` is refused. The size is fixed
+`mac_models.list()`); a create from a captured image that omits `disk_mib` gets the
+image's disk size, and a smaller `disk_mib` is refused. The size is fixed
 at creation, and the sandbox reports it once a Mac takes the sandbox.
 
 `persistent` keeps the sandbox's disk and machine across stop and start, and its memory across pause and resume. A start can run on any Mac of the organization; after a start on a different Mac, iCloud asks the user to sign in again. Delete erases the disk. A reservation end or a Mac failure stops a persistent sandbox that has started and never deletes it; a Mac failure can lose its most recent writes. An ephemeral sandbox ends with its reservation, or with its Mac when that Mac fails.
@@ -549,7 +679,10 @@ to use it raises `ConflictError` (`NO_ACTIVE_RESERVATION`,
 `NO_FREE_SLOT`, `MAC_DISK_FULL`, `AUTO_RESERVE_LIMIT_REACHED`,
 `NO_MAC_AVAILABLE`). `name`, `idempotency_key`, `wait_seconds`
 and `create_timeout_seconds` behave as on `create`, and like
-`create` this never raises because of how its wait ended.
+`create` this raises `SandboxTerminalStateError` for a
+terminal response or wait, with `operation="create"`.
+HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
+`wait_seconds` with the same key and body, as on `create`.
 A reservation it buys (`reservation="new"` or auto-reserve) raises
 `LimitExceededError` (a `RateLimitError`) with
 `limit == "max_mac_reservations"` when the organization holds its Mac reservation limit.
@@ -909,11 +1042,13 @@ async def create(image: Optional[str] = None,
                  env: Optional[Mapping[str, str]] = None,
                  labels: Optional[Mapping[str, str]] = None,
                  resources: Optional[Resources] = None,
+                 desktop: DesktopConfig | None = None,
                  ports: Optional[Sequence[PortMapping]] = None,
                  volumes: Optional[Sequence[VolumeMount]] = None,
                  secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                  spot: Optional[bool] = None,
                  persistent: Optional[bool] = None,
+                 kvm: Optional[bool] = None,
                  user: Optional[str] = None,
                  lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                  network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -945,15 +1080,46 @@ a project lifecycle default overrides it, the platform lifetime timeout
 pauses persistent Linux sandboxes after 300 seconds (not an idle timeout);
 delete erases their writable state.
 
+`desktop` (`DesktopConfig`) provisions a Linux desktop;
+`{}` asks for the server's default, XFCE at 1280x720. Whether desktop
+creates are available depends on the deployment: where they are not,
+the create raises `FeatureNotEnabledError` (403
+`FEATURE_NOT_ENABLED`). The sandbox's limits (`Resources.cpu_max` /
+`memory_max_mib`, or their defaults) must be at least 1 core and 2048 MiB
+for XFCE, 2 cores and 8192 MiB for GNOME; lower limits raise
+`BadRequestError`. Read the settings back with
+`sandbox.desktop` after `AsyncSandbox.refresh_data`.
+
+`kvm=True` creates the sandbox with nested virtualization: it boots
+with `/dev/kvm`, so it can run virtual machines of its own (an
+Android emulator, a nested hypervisor). Omitted or `None` uses the
+server default (false). The organization must have kvm sandboxes
+enabled; otherwise the create raises `FeatureNotEnabledError`
+(403 `FEATURE_NOT_ENABLED`). A kvm sandbox cannot be persistent and
+cannot have volumes, project secrets, a desktop or a network policy;
+the API refuses such a create with `BadRequestError`.
+`sandbox.kvm` reports the setting.
+
 **Waiting.** The server holds this create briefly, so a sandbox that
 reaches `started` within that hold returns in one round trip; the SDK
-waits for any remainder of `wait_seconds` (whole seconds, default 60;
-`0` returns as soon as the API accepts the create).
+waits for any remainder of `wait_seconds` (whole seconds, default 60).
+HTTP 503 (any code) and HTTP 429 other
+than `LIMIT_EXCEEDED` retry with the same idempotency key and body,
+using the server's retry hint or 1-second backoff doubling to 10 seconds.
+`0` disables retries and skips waiting after checking the create response;
+above about 24.8 days retries and waits have no deadline. Only refused
+attempts and retry pauses reduce readiness, along with the server's
+reported hold; with no refusal the existing wait budget is unchanged.
+A retry that cannot fit raises the last refusal unchanged.
+Connection failures and client timeouts are never retried.
 `create_timeout_seconds` is the server's own budget for reaching
-`started` before it deletes the sandbox. `create()` never raises
-because of how its wait ended: when the budget runs out, or the sandbox
-reaches `error`, it returns the handle — check `sandbox.state`. It
-raises when the request itself fails (validation, authentication,
+`started` before it deletes the sandbox. A response or wait reporting
+`error`, `destroying` or `destroyed` raises
+`SandboxTerminalStateError`, even with `wait_seconds=0`.
+A sandbox no longer found during the wait raises the same error with
+state `destroyed`. Its `sandbox_id` permits recovery.
+A spent budget or a failed state read still returns the handle — check
+`sandbox.state`. The call also raises when the request fails (validation, authentication,
 limits, `SandboxCreateRequestTimeoutError`,
 `SandboxCreateConnectionError`).
 
@@ -964,24 +1130,27 @@ unless `idempotency_key` is given, derives its idempotency key from
 the name. A repeated or retried `create(image, name="example-user")`
 at one regional API endpoint is therefore a get-or-create: the same
 sandbox comes back, not a second one — until the first is deleted,
-which releases the key. This is permanent behaviour of `name=`. The
+which releases the key. A failed sandbox keeps the key until deleted;
+repeating the same request (same options) at the same regional API
+endpoint raises again while it remains terminal.
+This is permanent behaviour of `name=`. The
 guarantee is scoped to a regional API endpoint (creates of one end user
 that reach two regional API endpoints make two sandboxes; pin them to
 one region), per class, and exact: a same-name create with different
 arguments is a 409, never a silent replay of the first sandbox's
 parameters. An explicit `idempotency_key` always wins.
 
-**Visible resources.** `resources` sizes the sandbox (cores and GiB;
+**Visible resources.** `resources` sizes the sandbox (cores and integer MiB;
 see `Resources`). A sandbox boots with its CPU limit,
 `resources.cpu_max * 2` vCPUs (the deployment cap when omitted), so
 `nproc` reports that, not the guaranteed `cpu`. Tools that
 size themselves from the CPU count (`pytest -n auto`,
 `make -j$(nproc)`) start one worker per visible CPU; pass an explicit
 worker count when you need the guarantee instead of the limit. Memory
-can instead start small and grow on demand up to `memory_max` (the
+can instead start small and grow on demand up to `memory_max_mib` (the
 deployment cap when omitted):
 `/proc/meminfo` and `free` then show the memory present now (about
-the guaranteed `memory` plus some headroom at first), not the limit,
+the guaranteed `memory_mib` plus some headroom at first), not the limit,
 while `AsyncSandbox.metrics` reports the limit as the total.
 Programs that size themselves from total memory at startup (a JVM's
 default heap, for example) see the smaller figure; size them
@@ -991,12 +1160,13 @@ explicitly.
 reports (id, name, state, image, reservation, and the lifecycle policy
 when the response carries one) plus what the request fixed (the class,
 the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
-`memory`, `disk` and their limits, `labels`, `user`, ...) is
-`None` (unknown, not empty) until a detail read. A create returns
+`memory_mib`, `disk_mib` and their limits, `labels`, `user`, ...) is
+`None` (unknown, not empty) until a detail read. After checking for
+terminal failure, a create returns
 with no wait and no read when its response already reports the sandbox
 started, when `wait_seconds=0`, or when the server's hold
-(`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
-it waits as every wait does (the README's "How waits work"): a target
+(`wait_cap_seconds`) and any retry time used up the finite budget.
+Otherwise it waits as every wait does (the README's "How waits work"): a target
 state the sandbox events stream reports ends it with no further
 request, except that a macOS sandbox seen reaching `started` is read
 once more for its boot mode and reservation; a terminal report is confirmed by a first read only while
@@ -1013,15 +1183,15 @@ that ends the wait with `AuthenticationError` or the API's own
 error, with no batched reads; a plain read it makes (a confirming read made alone) fills these
 fields in, while a batched read (confirming reads made together
 included) updates only the fields its item carries. Once the create
-request has been accepted, the call returns the handle whenever the
-wait ends with an SDK error (a `DaytonaError`): a terminal
-state, a spent budget or a failed read (refused credentials, a closed
-client and a missing sandbox included); the error is not raised. The
+request has been accepted, a terminal state or a missing sandbox raises
+`SandboxTerminalStateError` with `operation="create"`.
+A spent budget or another failed read (refused credentials and a closed
+client included) returns the handle. The
 fallback batch rounds retry a transient failure within the budget;
 the confirming reads and the final check's read do not. Cancellation
 and an unexpected error that is not a `DaytonaError`
-propagate; otherwise only the create request's own failures raise. So call `AsyncSandbox.refresh_data` before
-reading them. The same holds
+propagate. Call `AsyncSandbox.refresh_data` before reading metadata
+not yet reported. The same holds
 for `create_from_snapshot`, `create_from_build` and
 `create_macos`.
 
@@ -1029,7 +1199,7 @@ for `create_from_snapshot`, `create_from_build` and
 (`None` sends an explicit "no policy"); change it later with
 `AsyncSandbox.update_network_policy`. Its `outbound_proxy`
 (`OutboundProxyInput`) sends web egress through an HTTP or HTTPS
-forward proxy; macOS sandboxes refuse it.
+forward proxy where outbound proxy support is enabled.
 
 `secrets` accepts project secret names or `SandboxSecretAttachment`
 objects with `name` and an optional `env` alias.
@@ -1060,8 +1230,10 @@ Create a Linux sandbox that resumes a memory snapshot (name or `snap_…` id).
 The sandbox continues from the snapshot's memory and disk, so its size,
 environment and attachments are the snapshot's own. `name`,
 `idempotency_key`, `wait_seconds` and `create_timeout_seconds`
-behave as on `create`, and like `create` this never raises
-because of how its wait ended.
+behave as on `create`, including terminal failures raising
+`SandboxTerminalStateError` with `operation="create"`.
+HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
+`wait_seconds` with the same key and body, as on `create`.
 
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
@@ -1095,11 +1267,11 @@ async def create_macos(image: str,
 Create a macOS sandbox on a reserved Mac from a macOS image name.
 
 `resources` sizes the sandbox (`MacosResources`: physical CPU
-cores, at least 4; memory in GiB, at least 4; disk in GiB, at least 80,
-macOS included; memory and disk must convert to whole MiB). Each
+cores, at least 4; `memory_mib` at least 4096; `disk_mib` at least 81920,
+macOS included; both integer MiB). Each
 omitted value uses the Mac model's default size (`default_size` in
-`mac_models.list()`); a create from a captured image that omits `disk` gets the
-image's disk size, and a smaller `disk` is refused. The size is fixed
+`mac_models.list()`); a create from a captured image that omits `disk_mib` gets the
+image's disk size, and a smaller `disk_mib` is refused. The size is fixed
 at creation, and the sandbox reports it once a Mac takes the sandbox.
 
 `persistent` keeps the sandbox's disk and machine across stop and start, and its memory across pause and resume. A start can run on any Mac of the organization; after a start on a different Mac, iCloud asks the user to sign in again. Delete erases the disk. A reservation end or a Mac failure stops a persistent sandbox that has started and never deletes it; a Mac failure can lose its most recent writes. An ephemeral sandbox ends with its reservation, or with its Mac when that Mac fails.
@@ -1118,7 +1290,10 @@ to use it raises `ConflictError` (`NO_ACTIVE_RESERVATION`,
 `NO_FREE_SLOT`, `MAC_DISK_FULL`, `AUTO_RESERVE_LIMIT_REACHED`,
 `NO_MAC_AVAILABLE`). `name`, `idempotency_key`, `wait_seconds`
 and `create_timeout_seconds` behave as on `create`, and like
-`create` this never raises because of how its wait ended.
+`create` this raises `SandboxTerminalStateError` for a
+terminal response or wait, with `operation="create"`.
+HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
+`wait_seconds` with the same key and body, as on `create`.
 A reservation it buys (`reservation="new"` or auto-reserve) raises
 `LimitExceededError` (a `RateLimitError`) with
 `limit == "max_mac_reservations"` when the organization holds its Mac reservation limit.
@@ -1142,6 +1317,72 @@ To select a regional API endpoint, set `DAYTONA_V2_API_URL` before
 creating the client. An API that does not serve the region answers
 `ConflictError`; the SDK does not reroute.
 
+#### AsyncDaytonaV2Client.create\_gpu
+
+```python
+async def create_gpu(image: str,
+                     /,
+                     *,
+                     gpu_type: Optional[Union[GpuType, str, Sequence[Union[GpuType, str]]]] = None,
+                     gpu_count: int = 1,
+                     name: Optional[str] = None,
+                     env: Optional[Mapping[str, str]] = None,
+                     labels: Optional[Mapping[str, str]] = None,
+                     resources: Optional[Resources] = None,
+                     ports: Optional[Sequence[PortMapping]] = None,
+                     volumes: Optional[Sequence[VolumeMount]] = None,
+                     secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
+                     user: Optional[str] = None,
+                     lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
+                     network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
+                     region: Optional[str] = None,
+                     idempotency_key: Optional[str] = None,
+                     wait_seconds: int = 60,
+                     create_timeout_seconds: Optional[int] = None) -> AsyncSandbox
+```
+
+Create a GPU sandbox from a registered image name or `img_…` id.
+
+`gpu_type` picks the accelerator: a `GpuType` such as
+`GpuType.GB10`, any other type name as a string (sent unchanged, so
+a type newer than this SDK works without an upgrade), or a list of
+them in order of preference. Omitted, the platform's default type is
+used. `gpu_count` is the number of GPUs to attach (default 1).
+Only their shape is checked locally (an integer count; type names
+that are strings with no lone surrogate); the API validates the
+values and answers `400` with the valid ones.
+
+`GpuType.GB10` takes a whole NVIDIA DGX Spark. The API currently
+refuses with `400` (`BadRequestError`) a GB10 create whose
+`gpu_count` is not 1, whose `gpu_type` lists GB10 beside another
+type, whose image was not imported from a registry, or that sets
+`env`, `secrets`, `user`, `ports` or `volumes`. A Spark runs
+one sandbox at a time: when every Spark in the region holds one, the
+create raises `ServiceUnavailableError`, which is retryable.
+
+The handle's `AsyncSandbox.sandbox_class` stays `None` until
+a read of the sandbox reports it (`refresh_data()`, or a read made by
+the wait): the class can depend on the type the API picked (a GB10
+sandbox is expected to report `"linux"`). A waiting `fork()` reads it
+first, as it does for any handle whose class is not known.
+
+GPU sandboxes are never persistent and run on fixed hardware, so this
+method has no `persistent`, `spot`, `cpu_arch` or `cpu_type`;
+`stop()`, `start()` and `pause()` do not apply to the sandbox,
+and a lifecycle policy with `on_timeout="stop"` or `"pause"` is
+refused. Every other option, the wait, and the returned handle behave
+as on `create`.
+HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
+`wait_seconds` with the same key and body, as on `create`.
+
+Creating GPU sandboxes requires GPU access enabled for the
+organization; otherwise the API answers `403`
+`FEATURE_NOT_ENABLED` (raised as `FeatureNotEnabledError`).
+While its GPU access is under review the API answers `403`
+`GPU_ACCESS_UNDER_REVIEW` (`ForbiddenError`), and without a
+paid balance that covers GPU usage `402` `INSUFFICIENT_BALANCE`
+(a `DaytonaError` with that `code`).
+
 #### AsyncDaytonaV2Client.create\_from\_build
 
 ```python
@@ -1152,11 +1393,13 @@ async def create_from_build(builder: ImageBuilder,
                             env: Optional[Mapping[str, str]] = None,
                             labels: Optional[Mapping[str, str]] = None,
                             resources: Optional[Resources] = None,
+                            desktop: DesktopConfig | None = None,
                             ports: Optional[Sequence[PortMapping]] = None,
                             volumes: Optional[Sequence[VolumeMount]] = None,
                             secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                             spot: Optional[bool] = None,
                             persistent: Optional[bool] = None,
+                            kvm: Optional[bool] = None,
                             user: Optional[str] = None,
                             lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                             network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -1186,12 +1429,33 @@ build (image status `failed` or `error`) raises
 `build_timeout` raises `ImageBuildTimeoutError` (a
 `RequestTimeoutError`); both carry the image's `image_id`, and
 in both cases no sandbox exists (the timed-out build keeps running).
+Exhausting `create_timeout_seconds` while the image is pending, or
+finding less than one second left when it is ready, also raises
+`ImageBuildTimeoutError` with `image_id` and creates no sandbox.
 A suspended organization (`OrgSuspendedError`) or a project at
 its monthly budget (`ProjectBudgetExceededError`) refuses a new
 Dockerfile build; a bare registry builder is an import, not refused
-there, and only the sandbox create can refuse it. Then the sandbox is created exactly as by `create` with the same
-keywords — `wait_seconds` is the create's
-own wait, and the create never raises because of how that wait ended.
+there, and only the sandbox create can refuse it. Then the sandbox is
+created as by `create`, except that an explicit positive
+`create_timeout_seconds` on a Dockerfile build is replaced by the
+remaining budget. `wait_seconds` is the create's own wait. A terminal
+create response or wait raises `SandboxTerminalStateError` with
+`operation="create"`; a spent create wait budget or a failed state
+read returns the handle.
+Only the sandbox create retries HTTP 503 and 429 other than
+`LIMIT_EXCEEDED`, within `wait_seconds` with the same key and body
+as on `create`; the build submission is not capacity-retried.
+
+For a Dockerfile build, an explicit positive `create_timeout_seconds`
+is one budget for waiting for a builder and then for sandbox capacity.
+The build's reported run time is not counted; when the image reports
+no last build, the whole image wait counts. The clock starts after the
+build is submitted and its first status is read. Omitted or `None` leaves
+the server default, and `-1` the server maximum, for the sandbox step
+only. An explicit `0` raises `BadRequestError` before build
+submission, for any builder.
+For a bare registry import, only `build_timeout` bounds the image
+wait; the full create timeout applies to the sandbox step.
 
 `persistent=True` keeps disk across stop/start and memory and processes
 across pause/resume. Linux stop/start, pause/resume and fork
@@ -1205,7 +1469,8 @@ after 300 idle seconds.
 `idle_expiry_seconds` is the anonymous image's idle-retention window
 (see `images.build`). `region` and `cpu_arch` apply to both the
 build and the create: a Dockerfile-built image boots only in its own
-region, so it is built where the sandbox will run.
+region, so it is built where the sandbox will run. `desktop` and
+`kvm` behave as on `create`.
 
 #### AsyncDaytonaV2Client.get
 
@@ -1616,18 +1881,18 @@ def __init__(*, items: Iterable[T], next_cursor: Optional[str] = None) -> None
 class Resources()
 ```
 
-Linux sandbox resources; CPU is cores (1 core = 2 vCPUs), memory and disk are GiB.
+Linux/GPU resources; CPU is cores (1 core = 2 vCPUs), sizes are integer MiB.
 
-`cpu`/`memory`/`disk` are the request: what is reserved and billed as a
-floor. `cpu_max`/`memory_max`/`disk_max` are the limits, the system
-cap when omitted: the sandbox boots with `cpu_max * 2` vCPUs, while its memory can
-start smaller and grow on demand up to `memory_max` (see
-`AsyncDaytona.create`, "Visible resources"). Set each limit equal to its
-request for a fixed shape. Requests below the platform minimums are raised
+`cpu`/`memory_mib`/`disk_mib` are the request: what is reserved and billed as a
+floor. `cpu_max`/`memory_max_mib`/`disk_max_mib` are the limits, the system
+cap when omitted: the sandbox boots with `cpu_max * 2` vCPUs. Linux memory can
+start smaller and grow on demand up to `memory_max_mib` (see
+`AsyncDaytona.create`, "Visible resources"). A GPU sandbox holds all its
+memory from boot; `memory_max_mib`, when given, equals `memory_mib`.
+Set each limit equal to its request for a fixed shape. Requests below the platform minimums are raised
 to them, so a fixed shape below a minimum is refused. `cpu_max` is a
 multiple of 0.5 cores: the sandbox boots `cpu_max * 2` vCPUs. A memory or
-disk value must convert to a whole number of MiB (`value * 1024`);
-anything else raises `BadRequestError`.
+disk MiB value must be an integer between 1 and 2147483647.
 
 **Attributes**:
 
@@ -1637,6 +1902,10 @@ anything else raises `BadRequestError`.
 - `memory_max` _Optional\[float\] = None_
 - `disk` _Optional\[float\] = None_
 - `disk_max` _Optional\[float\] = None_
+- `memory_mib` _Optional\[int\] = None_
+- `memory_max_mib` _Optional\[int\] = None_
+- `disk_mib` _Optional\[int\] = None_
+- `disk_max_mib` _Optional\[int\] = None_
 
 ## NetworkPolicyInput
 
@@ -1802,6 +2071,25 @@ Every `Daytona.list()` / `iter()` parameter: one page of sandboxes.
 - `cursor` _Optional\[str\] = None_
 - `limit` _Optional\[int\] = None_
 
+## GpuType
+
+```python
+class GpuType(str, Enum)
+```
+
+GPU types the platform offers, for `AsyncDaytona.create_gpu` and
+to compare with a sandbox's `gpu_type`.
+
+Open: a `str` enum, so `GpuType.GB10 == "gb10"`, and `create_gpu`
+also takes any other type name as a plain string, sent unchanged. A type
+the platform adds later works before this SDK lists it, and a sandbox
+reports it as the plain string.
+
+**Attributes**:
+
+- `GB10` _'gb10'_ - NVIDIA DGX Spark (GB10): a whole Spark, one GPU.
+- `H100` _'h100'_ - NVIDIA H100.
+
 ## MacosResources
 
 ```python
@@ -1812,10 +2100,10 @@ class MacosResources()
 macOS sandbox size; each omitted value uses the Mac model's default size.
 
 `cpu` is physical Mac CPU cores (Apple Silicon has no SMT), at least 4.
-`memory` is GiB, at least 4; `disk` is GiB, at least 80, macOS included.
-Memory and disk must convert to a whole number of MiB (`value * 1024`).
+`memory_mib` is integer MiB, at least 4096; `disk_mib` is integer MiB,
+at least 81920, macOS included. Both are at most 2147483647.
 Omitted values use the model's `default_size` (`mac_models.list()`); a
-create from a captured image that omits `disk` gets the image's disk size. The size is fixed
+create from a captured image that omits disk sizing gets the image's disk size. The size is fixed
 at creation.
 
 **Attributes**:
@@ -1823,6 +2111,8 @@ at creation.
 - `cpu` _Optional\[int\] = None_
 - `memory` _Optional\[float\] = None_
 - `disk` _Optional\[float\] = None_
+- `memory_mib` _Optional\[int\] = None_
+- `disk_mib` _Optional\[int\] = None_
 
 ## OutboundProxyInput
 
@@ -1837,8 +2127,7 @@ The HTTP or HTTPS forward proxy a network policy sends web egress through.
 `username:password`, sent to the proxy as basic proxy authorization; it
 needs an `https` URL, and the secret's `allowed_domains` must include
 the proxy host (`["*"]` for an IP address host). Omitting it, or passing
-`None` or `""`, uses the proxy without credentials. macOS sandboxes
-refuse an outbound proxy.
+`None` or `""`, uses the proxy without credentials.
 
 **Attributes**:
 
