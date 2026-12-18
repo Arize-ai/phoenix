@@ -1,0 +1,10 @@
+{
+  "id": "graphql-schema",
+  "title": "Phoenix GraphQL Schema",
+  "extractor": "graphql-schema",
+  "renderer": "api",
+  "inputs": {
+    "paths": ["js/app/schema.graphql"]
+  },
+  "comparator": "api-compatibility"
+}
