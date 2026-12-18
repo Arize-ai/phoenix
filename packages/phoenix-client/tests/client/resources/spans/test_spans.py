@@ -1,5 +1,8 @@
 import json
+import time
 import warnings
+from collections.abc import Iterator
+from datetime import datetime
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -609,6 +612,62 @@ class TestGetSpansDataframeRootSpansOnlyDeprecation:
         )
         with pytest.warns(DeprecationWarning, match="root_spans_only is deprecated"):
             await AsyncSpans(client).get_spans_dataframe(root_spans_only=False)
+
+
+@pytest.fixture
+def local_time_zone(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    if not hasattr(time, "tzset"):
+        pytest.skip("time.tzset is not available on this platform")
+    monkeypatch.setenv("TZ", request.param)
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.parametrize(
+    ("local_time_zone", "naive_time", "expected_utc_time"),
+    [
+        pytest.param(
+            "America/Los_Angeles",
+            datetime(2026, 1, 15, 12),
+            "2026-01-15T20:00:00+00:00",
+            id="standard-time",
+        ),
+        pytest.param(
+            "America/Los_Angeles",
+            datetime(2026, 7, 15, 12),
+            "2026-07-15T19:00:00+00:00",
+            id="daylight-time",
+        ),
+        pytest.param(
+            "America/Los_Angeles",
+            pd.Timestamp("2026-07-15 12:00"),
+            "2026-07-15T19:00:00+00:00",
+            id="daylight-time-pandas-timestamp",
+        ),
+        pytest.param("UTC", datetime.min, "0001-01-01T00:00:00+00:00", id="datetime-min"),
+    ],
+    indirect=["local_time_zone"],
+)
+@pytest.mark.usefixtures("local_time_zone")
+def test_get_spans_dataframe_reads_naive_times_with_the_local_offset_of_their_date(
+    naive_time: datetime,
+    expected_utc_time: str,
+) -> None:
+    sent_bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent_bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": []})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+    Spans(client).get_spans_dataframe(start_time=naive_time, end_time=naive_time)
+
+    assert sent_bodies[0]["start_time"] == expected_utc_time
+    assert sent_bodies[0]["end_time"] == expected_utc_time
 
 
 class TestGetSpansSort:
