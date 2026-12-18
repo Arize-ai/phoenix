@@ -22,6 +22,8 @@ def test_is_node_id_accepts_matching_type_and_numeric_id() -> None:
         (encode("Dataset:"), "Dataset"),
         (encode("Dataset:123:extra"), "Dataset"),
         (encode("Project:123"), "Dataset"),
+        (encode("Dataset:²"), "Dataset"),
+        (encode("Dataset:٢"), "Dataset"),
     ],
 )
 def test_is_node_id_rejects_non_node_ids(value: str, node_type: str) -> None:

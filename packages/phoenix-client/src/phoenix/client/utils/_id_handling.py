@@ -12,6 +12,6 @@ def is_node_id(s: str, node_type: str) -> bool:
     try:
         decoded = base64.b64decode(s, validate=True).decode("utf-8")
         prefix, _, node_id = decoded.partition(":")
-        return prefix == node_type and node_id.isdigit()
+        return prefix == node_type and node_id.isascii() and node_id.isdigit()
     except Exception:
         return False
