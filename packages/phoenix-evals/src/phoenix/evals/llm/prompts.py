@@ -594,7 +594,7 @@ def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_dep
         _check_format_spec_size(
             field_name=field_name, format_spec=format_spec or "", rendered_spec=rendered_spec
         )
-        if type(value).__format__ is object.__format__:
+        if getattr(type(value), "__format__", None) is object.__format__:
             # Values such as dicts, lists, and None accept no format spec, so the
             # spec applies to the JSON text they render as without one.
             value = serialize_variable_value(value)
