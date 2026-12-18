@@ -25,19 +25,15 @@ export const newLlmProjectEvaluatorPath = (projectRootPath: string) =>
 export const newCodeProjectEvaluatorPath = (projectRootPath: string) =>
   `${projectEvaluatorsPath(projectRootPath)}/new/code`;
 
-/**
- * Where a duplicate of a project evaluator is created, under its project's
- * evaluators. Without `kind`, the duplicate is the source's own kind.
- */
+/** Where a duplicate of a project evaluator, as `kind`, is created under its project's evaluators. */
 function getDuplicateProjectEvaluatorSegment({
   projectEvaluatorId,
   kind,
 }: {
   projectEvaluatorId: string;
-  kind?: EvaluatorDuplicateKind;
+  kind: EvaluatorDuplicateKind;
 }): string {
-  const segment = `duplicate/${encodeURIComponent(projectEvaluatorId)}`;
-  return kind ? `${segment}/${kind.toLowerCase()}` : segment;
+  return `duplicate/${encodeURIComponent(projectEvaluatorId)}/${kind.toLowerCase()}`;
 }
 
 /** The duplicate slideover over a project's evaluator list. */
@@ -48,19 +44,17 @@ export const duplicateProjectEvaluatorPath = ({
 }: {
   projectRootPath: string;
   projectEvaluatorId: string;
-  kind?: EvaluatorDuplicateKind;
+  kind: EvaluatorDuplicateKind;
 }) =>
   `${projectEvaluatorsPath(projectRootPath)}/new/${getDuplicateProjectEvaluatorSegment(
     { projectEvaluatorId, kind }
   )}`;
 
-/** The kind a duplicate route's `duplicateKind` segment names, if any. */
+/** The kind a duplicate route's `duplicateKind` segment names; null for any other segment. */
 export function parseDuplicateKindSegment(
   segment: string | undefined
-): EvaluatorDuplicateKind | null | undefined {
+): EvaluatorDuplicateKind | null {
   switch (segment) {
-    case undefined:
-      return undefined;
     case "llm":
       return "LLM";
     case "decision":
@@ -81,7 +75,7 @@ export type ProjectEvaluatorCreationPaths = {
   attach: (evaluatorId: string) => string;
   duplicate: (args: {
     projectEvaluatorId: string;
-    kind?: EvaluatorDuplicateKind;
+    kind: EvaluatorDuplicateKind;
   }) => string;
 };
 
@@ -219,7 +213,7 @@ export function useProjectEvaluatorCreationPaths(): ProjectEvaluatorCreationPath
         creation(`attach/${encodeURIComponent(evaluatorId)}`),
       duplicate: (args: {
         projectEvaluatorId: string;
-        kind?: EvaluatorDuplicateKind;
+        kind: EvaluatorDuplicateKind;
       }) => creation(getDuplicateProjectEvaluatorSegment(args)),
     };
   }, [parentPath, search]);

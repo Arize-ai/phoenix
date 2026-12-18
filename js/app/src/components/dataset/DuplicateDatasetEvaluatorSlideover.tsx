@@ -14,7 +14,6 @@ import type {
 } from "@phoenix/components/dataset/__generated__/DuplicateDatasetEvaluatorSlideoverQuery.graphql";
 import type { DuplicateDatasetEvaluatorSlideoverTakenNamesQuery } from "@phoenix/components/dataset/__generated__/DuplicateDatasetEvaluatorSlideoverTakenNamesQuery.graphql";
 import { CreateDatasetEvaluatorDialog } from "@phoenix/components/dataset/CreateDatasetEvaluatorDialog";
-import { readDecisionEvaluatorData } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { getEvaluatorCopyName } from "@phoenix/components/evaluators/evaluatorCopyName";
 import {
   type EvaluatorDraftSource,
@@ -140,7 +139,32 @@ function DuplicateDatasetEvaluator({
                   }
                 }
                 ... on DecisionEvaluator {
-                  ...decisionEvaluatorFragment_evaluator @relay(mask: false)
+                  inputSchema
+                  scoringConfig {
+                    questions {
+                      __typename
+                      name
+                      optimizationDirection
+                      ... on DecisionPredicateScoring {
+                        threshold
+                      }
+                      ... on DecisionChoiceScoring {
+                        scores {
+                          choice
+                          score
+                        }
+                      }
+                      ... on DecisionScaleScoring {
+                        includeLabel
+                      }
+                    }
+                  }
+                  decisionVersion {
+                    id
+                    decision {
+                      id
+                    }
+                  }
                 }
               }
             }
@@ -291,8 +315,13 @@ function DuplicateDecisionDatasetEvaluator({
   datasetEvaluator,
   ...props
 }: DuplicateSourceProps) {
-  const evaluator = readDecisionEvaluatorData(datasetEvaluator.evaluator);
-  invariant(evaluator, "The decision evaluator's definition is required");
+  const { evaluator } = datasetEvaluator;
+  invariant(
+    evaluator.__typename === "DecisionEvaluator" &&
+      evaluator.scoringConfig &&
+      evaluator.decisionVersion,
+    "The decision evaluator's definition is required"
+  );
   const fields = useDuplicateSharedFields({
     datasetId,
     datasetEvaluator,

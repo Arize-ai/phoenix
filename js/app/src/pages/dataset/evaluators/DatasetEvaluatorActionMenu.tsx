@@ -16,11 +16,11 @@ import { EditBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/datase
 import { EditCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditCodeDatasetEvaluatorSlideover";
 import { EditDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditDecisionDatasetEvaluatorSlideover";
 import { EditLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditLLMDatasetEvaluatorSlideover";
-import type { EvaluatorDuplicateKind } from "@phoenix/components/evaluators/evaluatorDuplicate";
 import {
+  type EvaluatorDuplicateKind,
   getDuplicateAsKindLabel,
   getEvaluatorDuplicateKinds,
-} from "@phoenix/components/evaluators/evaluatorDuplicateKinds";
+} from "@phoenix/components/evaluators/evaluatorDuplicate";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import type { EvaluatorKind } from "@phoenix/types";
 
