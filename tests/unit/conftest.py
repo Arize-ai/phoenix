@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import os
+import sys
 import threading
 from asyncio import AbstractEventLoop
 from copy import copy
@@ -701,7 +702,8 @@ def _widened_app_lifespan_budgets(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def widened(self: Any, app: Any, *args: Any, **kwargs: Any) -> None:
         if not args:
-            kwargs.setdefault("startup_timeout", 30)
+            # On loaded macOS runners, even trivial fixtures can stall for 70 seconds.
+            kwargs.setdefault("startup_timeout", 120 if sys.platform == "darwin" else 30)
             kwargs.setdefault("shutdown_timeout", 30)
         original(self, app, *args, **kwargs)
 

@@ -19,7 +19,8 @@ _BASH_FIXTURE_TESTS = {
 def test_bash_fixture_tests_are_skipped_on_windows(tmp_path: Path) -> None:
     # On the Windows runners `bash` is the WSL launcher, which exits 1 when no Linux
     # distribution is installed. Run the real module in a child pytest where `bash` behaves
-    # like that launcher and sys.platform reports win32 once plugins are loaded.
+    # like that launcher. Only collection needs win32 to evaluate the skip markers.
+    # During fixture setup, asyncio uses sys.platform to select the native event loop.
     launcher = tmp_path / "bin/bash"
     launcher.parent.mkdir()
     launcher.write_text(
@@ -27,7 +28,17 @@ def test_bash_fixture_tests_are_skipped_on_windows(tmp_path: Path) -> None:
     )
     launcher.chmod(0o755)
     (tmp_path / "windows_platform.py").write_text(
-        "import sys\n\n\ndef pytest_configure(config):\n    sys.platform = 'win32'\n"
+        """import sys
+
+import pytest
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "platform", "win32")
+        return (yield)
+"""
     )
     report = tmp_path / "report.xml"
     child = subprocess.run(
