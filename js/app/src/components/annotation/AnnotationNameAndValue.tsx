@@ -138,6 +138,12 @@ interface AnnotationNameAndValueProps {
    * @default false
    */
   isValueEndAligned?: boolean;
+  /**
+   * Whether a colored score paints its tinted background. Turn it off to
+   * color only the text.
+   * @default true
+   */
+  hasScoreBackground?: boolean;
 }
 export function AnnotationNameAndValue({
   annotation,
@@ -150,6 +156,7 @@ export function AnnotationNameAndValue({
   truncateNameFirst = false,
   displayName,
   isValueEndAligned = false,
+  hasScoreBackground = true,
 }: AnnotationNameAndValueProps) {
   const valueParts = getAnnotationValueParts(annotation, displayPreference);
   const name = displayName === undefined ? annotation.name : displayName;
@@ -195,6 +202,7 @@ export function AnnotationNameAndValue({
           <AnnotationScoreText
             optimizationValue={optimizationValue}
             size={size}
+            hasBackground={hasScoreBackground}
           >
             <span css={valuePartsCSS}>
               {valueParts.map((part, index) => (

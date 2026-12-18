@@ -172,6 +172,20 @@ const metricCellCSS = css`
     align-items: center;
     justify-content: flex-end;
   }
+  .metric-cell__main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--global-dimension-size-50);
+    min-width: 0;
+  }
+  &[data-has-bar] .metric-cell__main {
+    justify-self: stretch;
+    align-items: stretch;
+    .metric-cell__figure {
+      align-self: flex-end;
+    }
+  }
   .metric-cell__figure {
     display: inline-flex;
     align-items: center;
@@ -193,10 +207,11 @@ const tooltipLineCSS = css`
 /**
  * A right-aligned table cell for a numeric value. The value is the figure a
  * reader scans for, so it sits at the cell's end with its delta tucked right
- * after it in a smaller, fixed-width token; a bar or leading indicator sits
- * further left as supporting visuals. Each slot is rendered only when given,
- * except the delta slot, which `hasDeltaSlot` keeps open on rows without a
- * delta (such as the baseline row) so values stay on one right edge.
+ * after it in a smaller, fixed-width token. A bar runs under the value and
+ * delta across the rest of the cell, and a leading indicator sits at the
+ * start. Each slot is rendered only when given, except the delta slot, which
+ * `hasDeltaSlot` keeps open on rows without a delta (such as the baseline
+ * row) so values stay on one right edge.
  */
 export function ExperimentMetricCell({
   leading,
@@ -208,7 +223,7 @@ export function ExperimentMetricCell({
 }: {
   /** An indicator before everything else, such as a missing-data marker */
   leading?: ReactNode;
-  /** A bar or other visual that supports the value; omit it in narrow columns */
+  /** A thin bar under the value that shows where it lands on its scale */
   bar?: ReactNode;
   value: ReactNode;
   /** The delta token, when this row has one; pass it at `deltaSize` */
@@ -219,23 +234,28 @@ export function ExperimentMetricCell({
   deltaSize?: DeltaSize;
 }) {
   const showsDeltaSlot = hasDeltaSlot || delta != null;
-  const slotCount = 1 + (leading != null ? 1 : 0) + (bar != null ? 1 : 0);
-  const gridTemplateColumns = `repeat(${slotCount}, auto)`;
+  const hasBar = bar != null;
+  const mainColumn = hasBar ? "minmax(0, 1fr)" : "auto";
+  const gridTemplateColumns =
+    leading != null ? `auto ${mainColumn}` : mainColumn;
   return (
     <div
       className="metric-cell"
       css={metricCellCSS}
       style={{ gridTemplateColumns }}
+      data-has-bar={hasBar || undefined}
     >
       {leading != null ? (
         <span className="metric-cell__slot">{leading}</span>
       ) : null}
-      {bar != null ? <span className="metric-cell__slot">{bar}</span> : null}
-      <span className="metric-cell__figure">
-        <span className="metric-cell__value">{value}</span>
-        {showsDeltaSlot
-          ? (delta ?? <ExperimentMetricDeltaPlaceholder size={deltaSize} />)
-          : null}
+      <span className="metric-cell__main">
+        <span className="metric-cell__figure">
+          <span className="metric-cell__value">{value}</span>
+          {showsDeltaSlot
+            ? (delta ?? <ExperimentMetricDeltaPlaceholder size={deltaSize} />)
+            : null}
+        </span>
+        {bar}
       </span>
     </div>
   );
