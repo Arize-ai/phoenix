@@ -2,7 +2,7 @@
 
 Newer Phoenix server features (routes, parameters) are declared as
 ``CapabilityRequirement`` constants in
-``phoenix.client.constants.server_requirements``. Before calling a
+``phoenix.client._constants._server_requirements``. Before calling a
 gated feature, resource classes pass the requirement to a
 ``ServerVersionGuard`` (or its async counterpart), which lazily
 fetches the server version via ``GET /arize_phoenix_version`` and

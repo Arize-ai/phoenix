@@ -17,7 +17,7 @@ from openinference.semconv.trace import SpanAttributes
 from typing_extensions import NotRequired, TypedDict
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
     ANNOTATE_SESSIONS,
     DELETE_SESSION,
     DELETE_SESSIONS,
@@ -25,16 +25,27 @@ from phoenix.client.constants.server_requirements import (
     LIST_PROJECT_SESSIONS,
     LIST_SESSIONS_FILTER_EXPRESSION,
 )
-from phoenix.client.utils.annotation_helpers import (
+from phoenix.client.utils._annotation_helpers import (
     _chunk_session_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
     _create_session_annotation,  # pyright: ignore[reportPrivateUsage]
     _validate_session_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
 )
-from phoenix.client.utils.encode_path_param import encode_path_param
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._encode_path_param import encode_path_param
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
+
+__all__ = [
+    "SessionTurnIO",
+    "SessionTurn",
+    "InsertedSessionAnnotation",
+    "SessionAnnotationData",
+    "SessionData",
+    "Sessions",
+    "AsyncSessions",
+]
+
 
 DEFAULT_TIMEOUT_IN_SECONDS = 5
 _MAX_TRACE_IDS_PER_BATCH = 50

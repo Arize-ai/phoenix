@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Mapping, Optional, Sequence, cast
 
 if TYPE_CHECKING:
-    from .tracing import SpanHandle, SuiteTracer
+    from ._tracing import SpanHandle, SuiteTracer
+
 
 logger = logging.getLogger(__name__)
 

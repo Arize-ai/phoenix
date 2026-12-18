@@ -18,6 +18,14 @@ from typing_extensions import assert_never
 
 from phoenix.client.__generated__ import v1
 
+__all__ = [
+    "TemplateFormatter",
+    "BaseTemplateFormatter",
+    "FStringBaseTemplateFormatter",
+    "MustacheBaseTemplateFormatter",
+    "TemplateFormatterError",
+]
+
 
 class TemplateFormatter(Protocol):
     def format(

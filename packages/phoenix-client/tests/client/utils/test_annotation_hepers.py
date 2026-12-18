@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.utils.annotation_helpers import (
+from phoenix.client.utils._annotation_helpers import (
     _DOCUMENT_ID_CONFIG,
     _SPAN_ID_CONFIG,
     _chunk_annotations_dataframe,

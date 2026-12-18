@@ -13,16 +13,16 @@ from phoenix.client.resources.experiments import (
     _TracerBundle,  # pyright: ignore[reportPrivateUsage]
 )
 
-from .config import PhoenixTestConfig
-from .context import (
+from ._config import PhoenixTestConfig
+from ._context import (
     _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
     _as_evaluator,  # pyright: ignore[reportPrivateUsage]
     _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
     _iter_scores,  # pyright: ignore[reportPrivateUsage]
     _RunRecord,  # pyright: ignore[reportPrivateUsage]
 )
-from .marker import REPETITION_PARAM, resolve_evaluators
-from .tracing import (
+from ._marker import REPETITION_PARAM, resolve_evaluators
+from ._tracing import (
     SpanHandle,
     SuiteTracer,
     build_evaluator_bundle,
@@ -32,6 +32,7 @@ from .tracing import (
 
 if TYPE_CHECKING:
     from _pytest.nodes import Item
+
 
 logger = logging.getLogger(__name__)
 

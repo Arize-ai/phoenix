@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._server_requirements import (
     ParameterRequirement,
     RouteRequirement,
     Version,
