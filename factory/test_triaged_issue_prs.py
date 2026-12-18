@@ -117,6 +117,10 @@ def test_leaves_pr_open_when_it_resolves_a_triaged_ready_bug(
         ),
         pytest.param(build_issue(labelers=(None,)), id="labeled by a deleted account"),
         pytest.param(build_issue(state="CLOSED"), id="issue closed"),
+        pytest.param(
+            build_issue(state="CLOSED", labels=(triaged_issue_prs.DOCUMENTATION_LABEL,)),
+            id="documentation issue closed",
+        ),
     ],
 )
 def test_closes_pr_without_a_triaged_ready_issue(
@@ -129,6 +133,18 @@ def test_closes_pr_without_a_triaged_ready_issue(
     assert comment.args[:4] == (COMMENTS, "--method", "POST", "-f")
     assert triaged_issue_prs.CLOSURE_NOTICE in comment.args[4]
     assert close == call(PULL, "--method", "PATCH", "-f", "state=closed")
+
+
+def test_leaves_pr_open_when_it_resolves_a_documentation_issue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    github = stub_github(
+        monkeypatch=monkeypatch,
+        issue=build_issue(labels=(triaged_issue_prs.DOCUMENTATION_LABEL,), labelers=()),
+    )
+
+    assert not run_check()
+    assert writes(github) == []
 
 
 def test_closes_pr_that_links_no_issue(monkeypatch: pytest.MonkeyPatch) -> None:

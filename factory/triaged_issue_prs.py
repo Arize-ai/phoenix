@@ -1,4 +1,4 @@
-"""Close a community pull request that does not resolve a bug Factory Triage marked ready.
+"""Close a community pull request that resolves neither a ready bug nor a documentation issue.
 
 Runs when a pull request is opened or reopened. A maintainer who reopens a closed pull request
 overrides the check.
@@ -21,9 +21,11 @@ from feature_branches import github_api
 
 BUG_LABEL = "bug"
 READY_LABEL = "ready for work"
+DOCUMENTATION_LABEL = "documentation"
 CLOSURE_NOTICE = (
     "Thanks for contributing to Phoenix! Every community pull request needs to resolve a "
-    f"`{BUG_LABEL}` issue that our triage process has labeled `{READY_LABEL}`. This "
+    f"`{DOCUMENTATION_LABEL}` issue, or a `{BUG_LABEL}` issue that our triage process has "
+    f"labeled `{READY_LABEL}`. This "
     "pull request doesn't link one yet, so we're closing it for now."
 )
 
@@ -32,9 +34,10 @@ def build_closure_comment(*, repo: str) -> str:
     return (
         f"{CLOSURE_NOTICE}\n\n"
         "To get it reviewed:\n\n"
-        "1. Find or open a bug report for the change. Triage runs on every new issue, and "
-        f"labels a bug `{READY_LABEL}` once it reproduces it.\n"
-        f"2. Once the issue is labeled `{READY_LABEL}`, add `resolves #<issue-number>` to this "
+        "1. Find or open an issue for the change. Triage runs on every new issue, and labels a "
+        f"bug `{READY_LABEL}` once it reproduces it. Maintainers label documentation issues "
+        f"`{DOCUMENTATION_LABEL}`.\n"
+        "2. Once the issue has one of those labels, add `resolves #<issue-number>` to this "
         "pull request's description.\n"
         "3. Reopen this pull request, or open a new one.\n\n"
         f"See [Issues First](https://github.com/{repo}/blob/main/CONTRIBUTING.md#issues-first) "
@@ -46,8 +49,9 @@ def normalize_login(login: str) -> str:
     return login.removesuffix("[bot]")
 
 
-def is_triaged_ready_issue(*, repo: str, number: int, factory_login: str) -> bool:
-    """Whether the issue is an open bug whose `ready for work` label came from Factory Triage."""
+def is_open_to_contributors(*, repo: str, number: int, factory_login: str) -> bool:
+    """Whether the issue is open and labeled `documentation`, or is a bug whose `ready for work`
+    label came from Factory Triage."""
     owner, name = repo.split("/", 1)
     try:
         response = github_api(
@@ -71,7 +75,11 @@ def is_triaged_ready_issue(*, repo: str, number: int, factory_login: str) -> boo
         raise
     issue = response["data"]["repository"]["issue"]
     label_names = {label["name"] for label in issue["labels"]["nodes"]}
-    if issue["state"] != "OPEN" or not {BUG_LABEL, READY_LABEL} <= label_names:
+    if issue["state"] != "OPEN":
+        return False
+    if DOCUMENTATION_LABEL in label_names:
+        return True
+    if not {BUG_LABEL, READY_LABEL} <= label_names:
         return False
     ready_events = [
         event for event in issue["timelineItems"]["nodes"] if event["label"]["name"] == READY_LABEL
@@ -102,7 +110,7 @@ def close_untriaged_pr(
         repo=repo, body=pull["body"] or ""
     )
     if any(
-        is_triaged_ready_issue(repo=repo, number=issue_number, factory_login=factory_login)
+        is_open_to_contributors(repo=repo, number=issue_number, factory_login=factory_login)
         for issue_number in sorted(issue_numbers)
     ):
         return False
