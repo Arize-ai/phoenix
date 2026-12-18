@@ -46,6 +46,7 @@ import {
 } from "./ExperimentMetricDelta";
 import { ExperimentScoreBar } from "./ExperimentScoreBar";
 import {
+  type AnnotationScoreRange,
   getScoreBarScale,
   getUnfavorableOptimizationValue,
 } from "./experimentScoreUtils";
@@ -209,6 +210,12 @@ export type ExperimentRunCellAnnotationsListProps = {
    * per-run means.
    */
   baseAnnotationSummaries?: readonly AnnotationSummary[];
+  /**
+   * Each annotation's score range across the dataset's experiments, keyed by
+   * annotation name. A bar spans it when the config sets no bounds; without
+   * it, the bar spans 0 to 1.
+   */
+  annotationScoreRangesByName?: Readonly<Record<string, AnnotationScoreRange>>;
 };
 
 /**
@@ -304,6 +311,7 @@ export function ExperimentRunCellAnnotationsList(
     showDeltas = false,
     baseAnnotations,
     baseAnnotationSummaries,
+    annotationScoreRangesByName,
   } = props;
   const baseAnnotationByName = useMemo(
     () => indexAnnotationsByName(baseAnnotations),
@@ -513,6 +521,7 @@ export function ExperimentRunCellAnnotationsList(
                 annotationName={annotation.name}
                 score={annotation.score}
                 config={annotationConfig}
+                scoreRange={annotationScoreRangesByName?.[annotation.name]}
               />
             )}
           </li>
@@ -524,22 +533,24 @@ export function ExperimentRunCellAnnotationsList(
 
 /**
  * The bar under a scored annotation row, in the annotation's color and on the
- * config's scale
+ * config's scale, or the annotation's score range when the config has none
  */
 function AnnotationScoreBar({
   annotationName,
   score,
   config,
+  scoreRange,
 }: {
   annotationName: string;
   score: number;
   config: AnnotationConfig | undefined;
+  scoreRange: AnnotationScoreRange | undefined;
 }) {
   const annotationColor = useWordColor(annotationName);
   const { min, max } = getScoreBarScale({
     config,
-    fallbackMin: 0,
-    fallbackMax: 1,
+    fallbackMin: scoreRange?.minScore,
+    fallbackMax: scoreRange?.maxScore,
   });
   return (
     <span className="experiment-run-annotations__bar">

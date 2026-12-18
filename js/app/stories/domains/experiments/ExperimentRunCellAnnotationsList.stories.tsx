@@ -6,7 +6,12 @@ import type { AnnotationConfig } from "@phoenix/components/annotation";
 import type { AnnotationWithTrace } from "@phoenix/components/experiment";
 import { ExperimentRunCellAnnotationsList } from "@phoenix/components/experiment";
 
-import { experimentScoreConfigs } from "../../constants/experimentScoreFixtures";
+import {
+  experimentScoreConfigs,
+  experimentScoreConfigsByName,
+  experimentScoreRangesByName,
+  unboundedRatingConfig,
+} from "../../constants/experimentScoreFixtures";
 import { OptionGrid } from "../../utils/OptionGrid";
 
 function RunCell({ children }: { children: ReactNode }) {
@@ -82,6 +87,7 @@ export const Default: Story = {
       <ExperimentRunCellAnnotationsList
         annotations={baseRunAnnotations}
         annotationConfigs={experimentScoreConfigs}
+        annotationScoreRangesByName={experimentScoreRangesByName}
         renderFilters
       />
     </RunCell>
@@ -106,6 +112,7 @@ export const Columns: Story = {
                 column.isCompare ? compareRunAnnotations : baseRunAnnotations
               }
               annotationConfigs={experimentScoreConfigs}
+              annotationScoreRangesByName={experimentScoreRangesByName}
               showDeltas={column.isCompare}
               baseAnnotations={
                 column.isCompare ? baseRunAnnotations : undefined
@@ -150,6 +157,7 @@ export const ItemKinds: Story = {
           },
         ]}
         annotationConfigs={[...experimentScoreConfigs, verdictConfig]}
+        annotationScoreRangesByName={experimentScoreRangesByName}
         executionState="running"
         renderFilters
       />
@@ -164,6 +172,7 @@ export const Repetitions: Story = {
       <ExperimentRunCellAnnotationsList
         annotations={baseRunAnnotations}
         annotationConfigs={experimentScoreConfigs}
+        annotationScoreRangesByName={experimentScoreRangesByName}
         annotationSummaries={[
           { annotationName: "correctness", meanScore: 0.67 },
           { annotationName: "hallucination", meanScore: 0.31 },
@@ -175,5 +184,57 @@ export const Repetitions: Story = {
         renderFilters
       />
     </RunCell>
+  ),
+};
+
+const boundedRatingConfig = experimentScoreConfigsByName.get("rating_1_to_5")!;
+const ratingAnnotation: AnnotationWithTrace[] = [
+  {
+    id: "rating_1_to_5-4",
+    name: "rating_1_to_5",
+    score: 4,
+    label: null,
+    trace,
+  },
+];
+
+/**
+ * A bar spans the config's bounds. Without bounds it spans the annotation's
+ * score range across experiments, here 2 to 5, and without that range it
+ * spans 0 to 1.
+ */
+export const ScaleWithoutBounds: Story = {
+  name: "Scale Without Bounds",
+  tags: ["!dev"],
+  render: () => (
+    <OptionGrid
+      rows={[
+        {
+          label: "Config bounds 1 to 5",
+          config: boundedRatingConfig,
+          annotationScoreRangesByName: experimentScoreRangesByName,
+        },
+        {
+          label: "No bounds, score range 2 to 5",
+          config: unboundedRatingConfig,
+          annotationScoreRangesByName: experimentScoreRangesByName,
+        },
+        {
+          label: "No bounds, no score range",
+          config: unboundedRatingConfig,
+          annotationScoreRangesByName: undefined,
+        },
+      ]}
+      renderCell={(row) => (
+        <RunCell>
+          <ExperimentRunCellAnnotationsList
+            annotations={ratingAnnotation}
+            annotationConfigs={[row.config]}
+            annotationScoreRangesByName={row.annotationScoreRangesByName}
+            renderFilters
+          />
+        </RunCell>
+      )}
+    />
   ),
 };

@@ -25,9 +25,20 @@ afterEach(() => {
   container.remove();
 });
 
+type ExperimentRunOutputProps = Parameters<typeof ExperimentRunOutput>[0];
+
 async function renderOutput(
   error: string | null,
-  output: object = { message: "normal output retained" }
+  output: object = { message: "normal output retained" },
+  {
+    annotations = { edges: [] },
+    annotationScoreRangesByName,
+  }: Partial<
+    Pick<
+      ExperimentRunOutputProps,
+      "annotations" | "annotationScoreRangesByName"
+    >
+  > = {}
 ) {
   await act(async () => {
     root.render(
@@ -36,7 +47,8 @@ async function renderOutput(
           id="run-1"
           error={error}
           output={output}
-          annotations={{ edges: [] }}
+          annotations={annotations}
+          annotationScoreRangesByName={annotationScoreRangesByName}
           costSummary={{ total: { cost: null, tokens: null } }}
           latencyMs={0}
           repetitionNumber={1}
@@ -126,5 +138,48 @@ describe("ExperimentRunOutput", () => {
     await renderOutput(null);
     expect(container.querySelector('[aria-label="Error"]')).toBeNull();
     expect(container.textContent).toContain("normal output retained");
+  });
+
+  describe("annotation score bar without config bounds", () => {
+    const ratingAnnotations: ExperimentRunOutputProps["annotations"] = {
+      edges: [
+        {
+          annotation: {
+            id: "annotation-1",
+            name: "rating",
+            score: 4,
+            label: null,
+            annotatorKind: "CODE",
+            explanation: null,
+            metadata: {},
+            trace: null,
+            decision: null,
+          },
+        },
+      ],
+    };
+
+    function readRatingBarFill() {
+      const bar = container.querySelector(
+        '[role="progressbar"][aria-label="rating score"]'
+      );
+      expect(bar).not.toBeNull();
+      return Number(bar!.getAttribute("aria-valuenow"));
+    }
+
+    it("spans the annotation's score range across experiments", async () => {
+      await renderOutput(null, undefined, {
+        annotations: ratingAnnotations,
+        annotationScoreRangesByName: {
+          rating: { minScore: 2, maxScore: 5 },
+        },
+      });
+      expect(readRatingBarFill()).toBeCloseTo(66.67, 1);
+    });
+
+    it("spans 0 to 1 when no score range is known", async () => {
+      await renderOutput(null, undefined, { annotations: ratingAnnotations });
+      expect(readRatingBarFill()).toBe(100);
+    });
   });
 });

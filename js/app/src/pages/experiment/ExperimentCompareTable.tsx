@@ -49,6 +49,7 @@ import {
   getDecisionTaskQuestions,
 } from "@phoenix/components/experiment/decisionRunOutput";
 import { ExperimentActionMenu } from "@phoenix/components/experiment/ExperimentActionMenu";
+import type { AnnotationScoreRange } from "@phoenix/components/experiment/experimentScoreUtils";
 import {
   CellTop,
   PaddedCell,
@@ -281,6 +282,11 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
           dataset: node(id: $datasetId) {
             id
             ... on Dataset {
+              experimentAnnotationSummaries(includeEphemeral: true) {
+                annotationName
+                minScore
+                maxScore
+              }
               experiments(
                 first: 1000
                 filterIds: $experimentIds
@@ -381,6 +387,19 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
         ) ?? [],
     });
   }, [data]);
+
+  const annotationScoreRangesByName = useMemo(
+    () =>
+      Object.fromEntries(
+        (data.dataset?.experimentAnnotationSummaries ?? []).map(
+          ({ annotationName, minScore, maxScore }) => [
+            annotationName,
+            { minScore, maxScore },
+          ]
+        )
+      ),
+    [data]
+  );
 
   const decisionQuestionsByExperimentId = useMemo(
     () =>
@@ -548,6 +567,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                 baseAnnotationSummaries={
                   deltaBaseExperiment?.annotationSummaries ?? undefined
                 }
+                annotationScoreRangesByName={annotationScoreRangesByName}
               />
             </Flex>
           );
@@ -581,6 +601,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
               onOpenExample={() => openExampleFromTable(row.original.id)}
               annotationSummaries={annotationSummaries}
               annotationConfigs={annotationConfigs}
+              annotationScoreRangesByName={annotationScoreRangesByName}
               decisionQuestions={
                 decisionQuestionsByExperimentId.get(experimentId) ?? null
               }
@@ -592,6 +613,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
     );
   }, [
     annotationConfigs,
+    annotationScoreRangesByName,
     areDeltasVisible,
     baseExperiment,
     baseExperimentId,
@@ -964,6 +986,10 @@ export function ExperimentRunOutput(
     onOpenTraceDetails: (details: SelectedTraceDetails) => void;
     annotationSummaries: readonly AnnotationSummary[];
     annotationConfigs: readonly AnnotationConfig[];
+    /** Each annotation's score range across the dataset's experiments */
+    annotationScoreRangesByName?: Readonly<
+      Record<string, AnnotationScoreRange>
+    >;
     /** The experiment's decision questions, or null for other tasks. */
     decisionQuestions: readonly DecisionQuestionDraft[] | null;
     height: number;
@@ -985,6 +1011,7 @@ export function ExperimentRunOutput(
     repetitionNumber,
     baseRepeatedRunGroup,
     decisionQuestions,
+    annotationScoreRangesByName,
   } = props;
 
   if (error) {
@@ -1022,6 +1049,7 @@ export function ExperimentRunOutput(
         showDeltas={baseRepeatedRunGroup !== undefined}
         baseAnnotations={baseAnnotationsList}
         baseAnnotationSummaries={baseRepeatedRunGroup?.annotationSummaries}
+        annotationScoreRangesByName={annotationScoreRangesByName}
         onTraceClick={({ traceId, projectId, annotationName }) => {
           onOpenTraceDetails({
             traceId,
@@ -1055,6 +1083,7 @@ function ExperimentRunOutputCell({
   onOpenExample,
   annotationSummaries,
   annotationConfigs,
+  annotationScoreRangesByName,
   decisionQuestions,
   height,
 }: {
@@ -1070,6 +1099,7 @@ function ExperimentRunOutputCell({
   onOpenExample: () => void;
   annotationSummaries: readonly AnnotationSummary[];
   annotationConfigs: readonly AnnotationConfig[];
+  annotationScoreRangesByName: Readonly<Record<string, AnnotationScoreRange>>;
   decisionQuestions: readonly DecisionQuestionDraft[] | null;
   height: number;
 }) {
@@ -1166,6 +1196,7 @@ function ExperimentRunOutputCell({
           onOpenTraceDetails={onOpenTraceDetails}
           annotationSummaries={annotationSummaries}
           annotationConfigs={annotationConfigs}
+          annotationScoreRangesByName={annotationScoreRangesByName}
           decisionQuestions={decisionQuestions}
           height={height}
           baseRepeatedRunGroup={baseRepeatedRunGroup}

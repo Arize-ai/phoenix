@@ -1,9 +1,10 @@
 import type { AnnotationConfig } from "@phoenix/components/annotation";
+import type { AnnotationScoreRange } from "@phoenix/components/experiment/experimentScoreUtils";
 
 /**
  * Evaluator configs for experiment score stories: one per scale a score bar
  * meets in production. `relevance` has no config, so its value never turns
- * red and its bar falls back to the default scale.
+ * red and its bar spans its score range across experiments.
  */
 export const experimentScoreConfigs: readonly AnnotationConfig[] = [
   {
@@ -35,6 +36,24 @@ export const experimentScoreConfigs: readonly AnnotationConfig[] = [
     upperBound: 5,
   },
 ];
+
+/** `rating_1_to_5` as an evaluator that sets no bounds */
+export const unboundedRatingConfig: AnnotationConfig = {
+  name: "rating_1_to_5",
+  annotationType: "CONTINUOUS",
+  optimizationDirection: "MAXIMIZE",
+};
+
+/** Each annotation's lowest and highest run score across the experiments */
+export const experimentScoreRangesByName: Readonly<
+  Record<string, AnnotationScoreRange>
+> = {
+  correctness: { minScore: 0, maxScore: 1 },
+  hallucination: { minScore: 0.04, maxScore: 0.91 },
+  quality_0_to_100: { minScore: 12.5, maxScore: 100 },
+  rating_1_to_5: { minScore: 2, maxScore: 5 },
+  relevance: { minScore: 0.21, maxScore: 1 },
+};
 
 export const experimentScoreConfigsByName = new Map(
   experimentScoreConfigs.map((config) => [config.name, config])
