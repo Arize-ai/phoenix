@@ -21,7 +21,7 @@ OPEN_PULL = {
 def build_issue(
     *,
     state: str = "OPEN",
-    labels: tuple[str, ...] = (triaged_issue_prs.READY_LABEL,),
+    labels: tuple[str, ...] = (triaged_issue_prs.BUG_LABEL, triaged_issue_prs.READY_LABEL),
     labelers: tuple[Optional[str], ...] = ("arize-phoenix-factory",),
 ) -> dict[str, Any]:
     return {
@@ -91,7 +91,7 @@ def writes(github: Mock) -> list[Any]:
     return [entry for entry in github.call_args_list if "--method" in entry.args]
 
 
-def test_leaves_pr_open_when_it_resolves_a_triaged_ready_issue(
+def test_leaves_pr_open_when_it_resolves_a_triaged_ready_bug(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     github = stub_github(monkeypatch=monkeypatch, issue=build_issue())
@@ -105,6 +105,11 @@ def test_leaves_pr_open_when_it_resolves_a_triaged_ready_issue(
     [
         pytest.param(None, id="no such issue"),
         pytest.param(build_issue(labels=()), id="not labeled"),
+        pytest.param(build_issue(labels=("bug",)), id="bug not ready"),
+        pytest.param(
+            build_issue(labels=("enhancement", triaged_issue_prs.READY_LABEL)),
+            id="ready enhancement",
+        ),
         pytest.param(build_issue(labelers=("maintainer",)), id="labeled by a person"),
         pytest.param(
             build_issue(labelers=("arize-phoenix-factory", "maintainer")),

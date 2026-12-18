@@ -1,4 +1,4 @@
-"""Close a community pull request that does not resolve an issue Factory Triage marked ready.
+"""Close a community pull request that does not resolve a bug Factory Triage marked ready.
 
 Runs when a pull request is opened or reopened. A maintainer who reopens a closed pull request
 overrides the check.
@@ -19,10 +19,11 @@ from feature_branch_prs import (
 )
 from feature_branches import github_api
 
+BUG_LABEL = "bug"
 READY_LABEL = "ready for work"
 CLOSURE_NOTICE = (
-    "Thanks for contributing to Phoenix! Every community pull request needs to resolve an "
-    f"issue that has been through our triage process and is labeled `{READY_LABEL}`. This "
+    "Thanks for contributing to Phoenix! Every community pull request needs to resolve a "
+    f"`{BUG_LABEL}` issue that our triage process has labeled `{READY_LABEL}`. This "
     "pull request doesn't link one yet, so we're closing it for now."
 )
 
@@ -31,8 +32,8 @@ def build_closure_comment(*, repo: str) -> str:
     return (
         f"{CLOSURE_NOTICE}\n\n"
         "To get it reviewed:\n\n"
-        "1. Find or open an issue for the change. Triage runs on every new issue, and labels it "
-        f"`{READY_LABEL}` once a bug is reproduced or an enhancement has a clear outcome.\n"
+        "1. Find or open a bug report for the change. Triage runs on every new issue, and "
+        f"labels a bug `{READY_LABEL}` once it reproduces it.\n"
         f"2. Once the issue is labeled `{READY_LABEL}`, add `resolves #<issue-number>` to this "
         "pull request's description.\n"
         "3. Reopen this pull request, or open a new one.\n\n"
@@ -46,7 +47,7 @@ def normalize_login(login: str) -> str:
 
 
 def is_triaged_ready_issue(*, repo: str, number: int, factory_login: str) -> bool:
-    """Whether the issue is open and its `ready for work` label came from Factory Triage."""
+    """Whether the issue is an open bug whose `ready for work` label came from Factory Triage."""
     owner, name = repo.split("/", 1)
     try:
         response = github_api(
@@ -69,9 +70,8 @@ def is_triaged_ready_issue(*, repo: str, number: int, factory_login: str) -> boo
             return False
         raise
     issue = response["data"]["repository"]["issue"]
-    if issue["state"] != "OPEN" or not any(
-        label["name"] == READY_LABEL for label in issue["labels"]["nodes"]
-    ):
+    label_names = {label["name"] for label in issue["labels"]["nodes"]}
+    if issue["state"] != "OPEN" or not {BUG_LABEL, READY_LABEL} <= label_names:
         return False
     ready_events = [
         event for event in issue["timelineItems"]["nodes"] if event["label"]["name"] == READY_LABEL
