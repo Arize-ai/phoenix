@@ -1,5 +1,11 @@
 # @arizeai/phoenix-evals
 
+## 2.9.1
+
+### Patch Changes
+
+- ab46816: Remove the roadmap link from the README.
+
 ## 2.9.0
 
 ### Minor Changes
