@@ -162,6 +162,7 @@ const metricCellCSS = css`
   justify-content: end;
   justify-items: end;
   column-gap: var(--global-dimension-size-150);
+  row-gap: var(--global-dimension-size-50);
   width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -172,19 +173,11 @@ const metricCellCSS = css`
     align-items: center;
     justify-content: flex-end;
   }
-  .metric-cell__main {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: var(--global-dimension-size-50);
-    min-width: 0;
-  }
-  &[data-has-bar] .metric-cell__main {
+  /* The bar spans every column, so a leading indicator does not shorten its scale */
+  .metric-cell__bar {
+    grid-column: 1 / -1;
     justify-self: stretch;
-    align-items: stretch;
-    .metric-cell__figure {
-      align-self: flex-end;
-    }
+    min-width: 0;
   }
   .metric-cell__figure {
     display: inline-flex;
@@ -207,9 +200,8 @@ const tooltipLineCSS = css`
 /**
  * A right-aligned table cell for a numeric value. The value is the figure a
  * reader scans for, so it sits at the cell's end with its delta tucked right
- * after it in a smaller, fixed-width token. A bar runs under the value and
- * delta across the rest of the cell, and a leading indicator sits at the
- * start. Each slot is rendered only when given, except the delta slot, which
+ * after it in a smaller, fixed-width token. A leading indicator sits before
+ * the value, and a bar runs under both across the full cell. Each slot is rendered only when given, except the delta slot, which
  * `hasDeltaSlot` keeps open on rows without a delta (such as the baseline
  * row) so values stay on one right edge.
  */
@@ -248,15 +240,13 @@ export function ExperimentMetricCell({
       {leading != null ? (
         <span className="metric-cell__slot">{leading}</span>
       ) : null}
-      <span className="metric-cell__main">
-        <span className="metric-cell__figure">
-          <span className="metric-cell__value">{value}</span>
-          {showsDeltaSlot
-            ? (delta ?? <ExperimentMetricDeltaPlaceholder size={deltaSize} />)
-            : null}
-        </span>
-        {bar}
+      <span className="metric-cell__figure">
+        <span className="metric-cell__value">{value}</span>
+        {showsDeltaSlot
+          ? (delta ?? <ExperimentMetricDeltaPlaceholder size={deltaSize} />)
+          : null}
       </span>
+      {hasBar ? <span className="metric-cell__bar">{bar}</span> : null}
     </div>
   );
 }

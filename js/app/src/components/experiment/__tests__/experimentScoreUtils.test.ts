@@ -55,6 +55,38 @@ describe("getScoreBarScale", () => {
     ).toEqual({ min: -1, max: 2 });
   });
 
+  it("uses the fallback range when a lone lower bound is not below the fallback maximum", () => {
+    expect(
+      getScoreBarScale({
+        config: {
+          annotationType: "CONTINUOUS",
+          optimizationDirection: "MAXIMIZE",
+          lowerBound: 1,
+        },
+        fallbackMin: 0.2,
+        fallbackMax: 0.9,
+      })
+    ).toEqual({ min: 0.2, max: 0.9 });
+  });
+
+  it("drops a lone lower bound that is not below the default maximum of 1", () => {
+    expect(
+      getScoreBarScale({
+        config: {
+          annotationType: "CONTINUOUS",
+          optimizationDirection: "MAXIMIZE",
+          lowerBound: 1,
+        },
+      })
+    ).toEqual({ min: null, max: null });
+  });
+
+  it("keeps a single-value fallback range when there is no config", () => {
+    expect(
+      getScoreBarScale({ config: undefined, fallbackMin: 3, fallbackMax: 3 })
+    ).toEqual({ min: 3, max: 3 });
+  });
+
   it("has no bounds without a config or a fallback", () => {
     expect(getScoreBarScale({ config: undefined })).toEqual({
       min: null,

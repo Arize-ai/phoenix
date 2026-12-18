@@ -2,6 +2,7 @@ import { css } from "@emotion/react";
 
 import { ProgressBar } from "@phoenix/components";
 import { calculateAnnotationScorePercentile } from "@phoenix/pages/experiment/utils";
+import { floatFormatter } from "@phoenix/utils/numberFormatUtils";
 
 const scoreBarCSS = (color: string) => css`
   display: block;
@@ -11,10 +12,17 @@ const scoreBarCSS = (color: string) => css`
   --mod-barloader-fill-color: ${color};
 `;
 
+const emptyScoreBarCSS = css`
+  display: block;
+  width: 100%;
+  height: var(--global-dimension-size-40);
+`;
+
 /**
  * A thin bar that sits under a score and fills to where the score lands
  * between `min` and `max`. A score outside the range clamps to an empty or a
- * full bar, and a missing score shows the empty track.
+ * full bar. A missing score draws no bar but keeps its space, so its value
+ * stays in line with the values around it.
  */
 export function ExperimentScoreBar({
   score,
@@ -31,12 +39,14 @@ export function ExperimentScoreBar({
   /** What the bar measures, for assistive technology */
   label: string;
 }) {
-  const percentile =
-    score != null ? calculateAnnotationScorePercentile(score, min, max) : 0;
+  if (score == null) {
+    return <span css={emptyScoreBarCSS} aria-hidden="true" />;
+  }
   return (
     <ProgressBar
       css={scoreBarCSS(color)}
-      value={percentile}
+      value={calculateAnnotationScorePercentile(score, min, max)}
+      valueLabel={floatFormatter(score)}
       width="100%"
       height="var(--global-dimension-size-40)"
       aria-label={label}

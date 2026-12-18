@@ -1249,10 +1249,14 @@ export function ExperimentCompareListPage({
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => {
       const numExperiments = experiments.length;
+      // Annotation columns are the tallest: each experiment's score line is a
+      // 20px value over a 2px gap and a 3px bar, with 2px between lines.
+      // Other columns stack 20px lines with 4px between them.
+      const hasAnnotationColumns = (annotationSummaries?.length ?? 0) > 0;
+      const lineHeight = hasAnnotationColumns ? 25 : 20;
+      const lineGap = hasAnnotationColumns ? 2 : 4;
       // 29px [cell padding + border]
-      // + 20px * numExperiments [line height per experiment metric line]
-      // + 4px * (numExperiments - 1) [gap between experiment metric lines]
-      return 29 + numExperiments * 20 + 4 * (numExperiments - 1);
+      return 29 + numExperiments * lineHeight + lineGap * (numExperiments - 1);
     },
     overscan: 10,
   });
@@ -1490,17 +1494,13 @@ function ScoreLine({
           {value}
         </AnnotationScoreText>
       </span>
-      {score != null ? (
-        <ExperimentScoreBar
-          score={score}
-          min={min}
-          max={max}
-          color={barColor}
-          label={barLabel}
-        />
-      ) : (
-        <ProgressBarPlaceholder />
-      )}
+      <ExperimentScoreBar
+        score={score}
+        min={min}
+        max={max}
+        color={barColor}
+        label={barLabel}
+      />
     </li>
   );
 }
@@ -1749,15 +1749,6 @@ const textOverflowCSS = css`
 
 function TextOverflow({ children }: { children: React.ReactNode }) {
   return <div css={textOverflowCSS}>{children}</div>;
-}
-
-const progressBarPlaceholderCSS = css`
-  width: 100%;
-  height: var(--global-dimension-size-40);
-`;
-
-function ProgressBarPlaceholder() {
-  return <div css={progressBarPlaceholderCSS} />;
 }
 
 /**

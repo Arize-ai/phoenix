@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ce738f3e118f5e73f27057ac00c2ba5c>>
+ * @generated SignedSource<<ee1f3184dd17c1717e108f2bda82600d>>
  * @lightSyntaxTransform
  */
 
@@ -147,11 +147,6 @@ export type ExperimentCompareTable_comparisons$data = {
         };
       }>;
     };
-    readonly experimentAnnotationSummaries?: ReadonlyArray<{
-      readonly annotationName: string;
-      readonly maxScore: number | null;
-      readonly minScore: number | null;
-    }>;
     readonly experiments?: {
       readonly edges: ReadonlyArray<{
         readonly experiment: {
@@ -207,15 +202,14 @@ v1 = {
   "name": "id",
   "storageKey": null
 },
-v2 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
-  "name": "annotationName",
-  "storageKey": null
-},
-v3 = [
-  (v2/*:: as any*/),
+v2 = [
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "annotationName",
+    "storageKey": null
+  },
   {
     "alias": null,
     "args": null,
@@ -224,7 +218,7 @@ v3 = [
     "storageKey": null
   }
 ],
-v4 = {
+v3 = {
   "alias": null,
   "args": null,
   "concreteType": "Trace",
@@ -249,42 +243,42 @@ v4 = {
   ],
   "storageKey": null
 },
-v5 = {
+v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "tokens",
   "storageKey": null
 },
-v6 = {
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "cost",
   "storageKey": null
 },
-v7 = {
+v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v8 = {
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "value",
   "storageKey": null
 },
-v9 = {
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "description",
   "storageKey": null
 },
-v10 = {
+v9 = {
   "alias": null,
   "args": null,
   "concreteType": "DecisionChoiceOption",
@@ -292,19 +286,19 @@ v10 = {
   "name": "choices",
   "plural": true,
   "selections": [
-    (v8/*:: as any*/),
-    (v9/*:: as any*/)
+    (v7/*:: as any*/),
+    (v8/*:: as any*/)
   ],
   "storageKey": null
 },
-v11 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "label",
   "storageKey": null
 },
-v12 = {
+v11 = {
   "alias": null,
   "args": null,
   "concreteType": "DecisionScaleLevel",
@@ -312,76 +306,71 @@ v12 = {
   "name": "levels",
   "plural": true,
   "selections": [
-    (v11/*:: as any*/),
-    (v9/*:: as any*/)
+    (v10/*:: as any*/),
+    (v8/*:: as any*/)
   ],
   "storageKey": null
 },
-v13 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v14 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "probability",
   "storageKey": null
 },
-v15 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "confidence",
   "storageKey": null
 },
-v16 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "score",
   "storageKey": null
 },
-v17 = {
+v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "metadata",
   "storageKey": null
 },
-v18 = {
-  "kind": "Literal",
-  "name": "includeEphemeral",
-  "value": true
-},
-v19 = [
+v17 = [
   (v1/*:: as any*/)
 ],
-v20 = {
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "instructions",
   "storageKey": null
 },
-v21 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "optimizationDirection",
   "storageKey": null
 },
-v22 = {
+v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "lowerBound",
   "storageKey": null
 },
-v23 = {
+v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -555,7 +544,7 @@ return {
                       "kind": "LinkedField",
                       "name": "annotationSummaries",
                       "plural": true,
-                      "selections": (v3/*:: as any*/),
+                      "selections": (v2/*:: as any*/),
                       "storageKey": null
                     },
                     {
@@ -602,7 +591,7 @@ return {
                           "name": "error",
                           "storageKey": null
                         },
-                        (v4/*:: as any*/),
+                        (v3/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,
@@ -619,8 +608,8 @@ return {
                               "name": "total",
                               "plural": false,
                               "selections": [
-                                (v5/*:: as any*/),
-                                (v6/*:: as any*/)
+                                (v4/*:: as any*/),
+                                (v5/*:: as any*/)
                               ],
                               "storageKey": null
                             }
@@ -680,7 +669,7 @@ return {
                                           "name": "question",
                                           "plural": false,
                                           "selections": [
-                                            (v7/*:: as any*/),
+                                            (v6/*:: as any*/),
                                             {
                                               "alias": null,
                                               "args": null,
@@ -688,8 +677,8 @@ return {
                                               "name": "type",
                                               "storageKey": null
                                             },
-                                            (v10/*:: as any*/),
-                                            (v12/*:: as any*/)
+                                            (v9/*:: as any*/),
+                                            (v11/*:: as any*/)
                                           ],
                                           "storageKey": null
                                         },
@@ -701,11 +690,11 @@ return {
                                           "name": "answer",
                                           "plural": false,
                                           "selections": [
-                                            (v13/*:: as any*/),
+                                            (v12/*:: as any*/),
                                             {
                                               "kind": "InlineFragment",
                                               "selections": [
-                                                (v14/*:: as any*/)
+                                                (v13/*:: as any*/)
                                               ],
                                               "type": "PredicateAnswer",
                                               "abstractKey": null
@@ -720,7 +709,7 @@ return {
                                                   "name": "choice",
                                                   "storageKey": null
                                                 },
-                                                (v15/*:: as any*/),
+                                                (v14/*:: as any*/),
                                                 {
                                                   "alias": "choiceProbabilities",
                                                   "args": null,
@@ -729,8 +718,8 @@ return {
                                                   "name": "probabilities",
                                                   "plural": true,
                                                   "selections": [
-                                                    (v8/*:: as any*/),
-                                                    (v14/*:: as any*/)
+                                                    (v7/*:: as any*/),
+                                                    (v13/*:: as any*/)
                                                   ],
                                                   "storageKey": null
                                                 }
@@ -748,7 +737,7 @@ return {
                                                   "name": "expectedLevel",
                                                   "storageKey": null
                                                 },
-                                                (v15/*:: as any*/),
+                                                (v14/*:: as any*/),
                                                 {
                                                   "alias": "levelProbabilities",
                                                   "args": null,
@@ -764,7 +753,7 @@ return {
                                                       "name": "level",
                                                       "storageKey": null
                                                     },
-                                                    (v14/*:: as any*/)
+                                                    (v13/*:: as any*/)
                                                   ],
                                                   "storageKey": null
                                                 }
@@ -800,9 +789,9 @@ return {
                                       "storageKey": null
                                     },
                                     (v1/*:: as any*/),
-                                    (v7/*:: as any*/),
-                                    (v16/*:: as any*/),
-                                    (v11/*:: as any*/),
+                                    (v6/*:: as any*/),
+                                    (v15/*:: as any*/),
+                                    (v10/*:: as any*/),
                                     {
                                       "alias": null,
                                       "args": null,
@@ -817,8 +806,8 @@ return {
                                       "name": "explanation",
                                       "storageKey": null
                                     },
-                                    (v17/*:: as any*/),
-                                    (v4/*:: as any*/)
+                                    (v16/*:: as any*/),
+                                    (v3/*:: as any*/)
                                   ],
                                   "storageKey": null
                                 }
@@ -852,7 +841,7 @@ return {
               "name": "node",
               "plural": false,
               "selections": [
-                (v13/*:: as any*/)
+                (v12/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -908,34 +897,6 @@ return {
             {
               "alias": null,
               "args": [
-                (v18/*:: as any*/)
-              ],
-              "concreteType": "DatasetExperimentAnnotationSummary",
-              "kind": "LinkedField",
-              "name": "experimentAnnotationSummaries",
-              "plural": true,
-              "selections": [
-                (v2/*:: as any*/),
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "minScore",
-                  "storageKey": null
-                },
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "maxScore",
-                  "storageKey": null
-                }
-              ],
-              "storageKey": "experimentAnnotationSummaries(includeEphemeral:true)"
-            },
-            {
-              "alias": null,
-              "args": [
                 {
                   "kind": "Variable",
                   "name": "filterIds",
@@ -946,7 +907,11 @@ return {
                   "name": "first",
                   "value": 1000
                 },
-                (v18/*:: as any*/)
+                {
+                  "kind": "Literal",
+                  "name": "includeEphemeral",
+                  "value": true
+                }
               ],
               "concreteType": "ExperimentConnection",
               "kind": "LinkedField",
@@ -970,7 +935,7 @@ return {
                       "plural": false,
                       "selections": [
                         (v1/*:: as any*/),
-                        (v7/*:: as any*/),
+                        (v6/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,
@@ -992,7 +957,7 @@ return {
                           "name": "isEphemeral",
                           "storageKey": null
                         },
-                        (v17/*:: as any*/),
+                        (v16/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,
@@ -1000,7 +965,7 @@ return {
                           "kind": "LinkedField",
                           "name": "datasetVersion",
                           "plural": false,
-                          "selections": (v19/*:: as any*/),
+                          "selections": (v17/*:: as any*/),
                           "storageKey": null
                         },
                         {
@@ -1010,7 +975,7 @@ return {
                           "kind": "LinkedField",
                           "name": "project",
                           "plural": false,
-                          "selections": (v19/*:: as any*/),
+                          "selections": (v17/*:: as any*/),
                           "storageKey": null
                         },
                         {
@@ -1029,8 +994,8 @@ return {
                               "name": "total",
                               "plural": false,
                               "selections": [
-                                (v6/*:: as any*/),
-                                (v5/*:: as any*/)
+                                (v5/*:: as any*/),
+                                (v4/*:: as any*/)
                               ],
                               "storageKey": null
                             }
@@ -1072,7 +1037,7 @@ return {
                           "kind": "LinkedField",
                           "name": "annotationSummaries",
                           "plural": true,
-                          "selections": (v3/*:: as any*/),
+                          "selections": (v2/*:: as any*/),
                           "storageKey": null
                         },
                         {
@@ -1095,7 +1060,7 @@ return {
                                   "name": "taskConfig",
                                   "plural": false,
                                   "selections": [
-                                    (v13/*:: as any*/),
+                                    (v12/*:: as any*/),
                                     {
                                       "kind": "InlineFragment",
                                       "selections": [
@@ -1107,12 +1072,12 @@ return {
                                           "name": "questions",
                                           "plural": true,
                                           "selections": [
-                                            (v13/*:: as any*/),
+                                            (v12/*:: as any*/),
                                             {
                                               "kind": "InlineFragment",
                                               "selections": [
-                                                (v7/*:: as any*/),
-                                                (v20/*:: as any*/),
+                                                (v6/*:: as any*/),
+                                                (v18/*:: as any*/),
                                                 {
                                                   "alias": null,
                                                   "args": null,
@@ -1145,9 +1110,9 @@ return {
                                             {
                                               "kind": "InlineFragment",
                                               "selections": [
-                                                (v7/*:: as any*/),
-                                                (v20/*:: as any*/),
-                                                (v10/*:: as any*/)
+                                                (v6/*:: as any*/),
+                                                (v18/*:: as any*/),
+                                                (v9/*:: as any*/)
                                               ],
                                               "type": "DecisionChoiceQuestion",
                                               "abstractKey": null
@@ -1155,9 +1120,9 @@ return {
                                             {
                                               "kind": "InlineFragment",
                                               "selections": [
-                                                (v7/*:: as any*/),
-                                                (v20/*:: as any*/),
-                                                (v12/*:: as any*/)
+                                                (v6/*:: as any*/),
+                                                (v18/*:: as any*/),
+                                                (v11/*:: as any*/)
                                               ],
                                               "type": "DecisionScaleQuestion",
                                               "abstractKey": null
@@ -1218,7 +1183,7 @@ return {
                       "name": "node",
                       "plural": false,
                       "selections": [
-                        (v7/*:: as any*/),
+                        (v6/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,
@@ -1227,12 +1192,12 @@ return {
                           "name": "outputConfigs",
                           "plural": true,
                           "selections": [
-                            (v13/*:: as any*/),
+                            (v12/*:: as any*/),
                             {
                               "kind": "InlineFragment",
                               "selections": [
-                                (v7/*:: as any*/),
-                                (v21/*:: as any*/),
+                                (v6/*:: as any*/),
+                                (v19/*:: as any*/),
                                 {
                                   "alias": null,
                                   "args": null,
@@ -1241,8 +1206,8 @@ return {
                                   "name": "values",
                                   "plural": true,
                                   "selections": [
-                                    (v11/*:: as any*/),
-                                    (v16/*:: as any*/)
+                                    (v10/*:: as any*/),
+                                    (v15/*:: as any*/)
                                   ],
                                   "storageKey": null
                                 }
@@ -1253,10 +1218,10 @@ return {
                             {
                               "kind": "InlineFragment",
                               "selections": [
-                                (v7/*:: as any*/),
-                                (v21/*:: as any*/),
-                                (v22/*:: as any*/),
-                                (v23/*:: as any*/)
+                                (v6/*:: as any*/),
+                                (v19/*:: as any*/),
+                                (v20/*:: as any*/),
+                                (v21/*:: as any*/)
                               ],
                               "type": "ContinuousAnnotationConfig",
                               "abstractKey": null
@@ -1264,8 +1229,8 @@ return {
                             {
                               "kind": "InlineFragment",
                               "selections": [
-                                (v7/*:: as any*/),
-                                (v21/*:: as any*/),
+                                (v6/*:: as any*/),
+                                (v19/*:: as any*/),
                                 {
                                   "alias": null,
                                   "args": null,
@@ -1273,8 +1238,8 @@ return {
                                   "name": "threshold",
                                   "storageKey": null
                                 },
-                                (v22/*:: as any*/),
-                                (v23/*:: as any*/)
+                                (v20/*:: as any*/),
+                                (v21/*:: as any*/)
                               ],
                               "type": "FreeformAnnotationConfig",
                               "abstractKey": null
@@ -1304,6 +1269,6 @@ return {
 };
 })();
 
-(node as any).hash = "568b59e466fec28c3c77245bc873ee33";
+(node as any).hash = "fa3d6b6a5fc36d2d5f6302304411400f";
 
 export default node;

@@ -46,7 +46,7 @@ export function ExperimentAnnotationMeanCell({
   hasDeltaSlot = false,
 }: {
   annotationName: string;
-  /** The experiment's mean score; null shows `--` over an empty bar */
+  /** The experiment's mean score; null shows `--` with no bar */
   meanScore: number | null;
   /** The lowest mean score across experiments, the bar's floor when the config has no lower bound */
   minScore?: number | null;
