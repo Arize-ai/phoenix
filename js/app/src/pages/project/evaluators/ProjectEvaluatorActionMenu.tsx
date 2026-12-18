@@ -11,11 +11,11 @@ import {
   Popover,
   Text,
 } from "@phoenix/components";
-import type { EvaluatorDuplicateKind } from "@phoenix/components/evaluators/evaluatorDuplicate";
 import {
+  type EvaluatorDuplicateKind,
   getDuplicateAsKindLabel,
   getEvaluatorDuplicateKinds,
-} from "@phoenix/components/evaluators/evaluatorDuplicateKinds";
+} from "@phoenix/components/evaluators/evaluatorDuplicate";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import { DeleteProjectEvaluatorDialog } from "@phoenix/pages/project/evaluators/DeleteProjectEvaluatorDialog";
 import type { EvaluatorKind } from "@phoenix/types";

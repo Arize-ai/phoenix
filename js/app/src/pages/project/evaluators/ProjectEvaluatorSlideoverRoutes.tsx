@@ -419,8 +419,8 @@ const DUPLICATE_ERROR_TITLE = "Cannot duplicate evaluator";
 
 /**
  * A duplicate of a project evaluator: its definition, input mapping and
- * scope, under a copy of its name. The optional `duplicateKind` segment
- * creates it as the other kind, converted from the source.
+ * scope, under a copy of its name, as the kind the `duplicateKind` segment
+ * names. A duplicate of the other kind is converted from the source.
  */
 export function DuplicateProjectEvaluatorPage() {
   const { projectEvaluatorId, duplicateKind } = useParams();
@@ -448,7 +448,7 @@ export function DuplicateProjectEvaluatorPage() {
       <DuplicateLlmProjectEvaluator
         projectEvaluator={projectEvaluator}
         evaluator={evaluator}
-        kind={kind ?? "LLM"}
+        kind={kind}
       />
     );
   }
@@ -459,7 +459,7 @@ export function DuplicateProjectEvaluatorPage() {
         <DuplicateDecisionProjectEvaluator
           projectEvaluator={projectEvaluator}
           evaluator={decisionEvaluator}
-          kind={kind ?? "DECISION"}
+          kind={kind}
         />
       );
     }

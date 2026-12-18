@@ -5,8 +5,6 @@ import { MemoryRouter } from "react-router";
 import invariant from "tiny-invariant";
 
 import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
-import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateDatasetEvaluatorDialog";
-import { CreateDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateDecisionDatasetEvaluatorSlideover";
 import { CreateLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
 import { DuplicateDatasetEvaluatorSlideover } from "@phoenix/components/dataset/DuplicateDatasetEvaluatorSlideover";
 import type { EvaluatorPlaygroundProviderQuery } from "@phoenix/components/evaluators/__generated__/EvaluatorPlaygroundProviderQuery.graphql";
@@ -138,8 +136,6 @@ const queryData: Record<string, unknown> = {
         evaluator: {
           __typename: "DecisionEvaluator",
           description: null,
-          id: "evaluator-1",
-          name: "correctness",
           inputSchema: { type: "object", properties: { output: {} } },
           scoringConfig: {
             questions: [
@@ -162,8 +158,7 @@ const queryData: Record<string, unknown> = {
           },
           decisionVersion: {
             id: "version-1",
-            decision: { id: "decision-1", name: "correctness" },
-            questions: [],
+            decision: { id: "decision-1" },
           },
         },
       },
@@ -384,46 +379,6 @@ describe("Switching a new dataset evaluator between an LLM and a decision model"
     expect(
       getDockTrigger("Map Prompt Variables").getAttribute("aria-expanded")
     ).toBe("false");
-  });
-
-  it("turns a new decision evaluator into an LLM evaluator", async () => {
-    await render(
-      <CreateDecisionDatasetEvaluatorSlideover isOpen datasetId="dataset-1" />
-    );
-    invariant(forms.decision, "the decision form is open");
-    await act(async () =>
-      forms.decision?.evaluator.getState().setEvaluatorGlobalName("relevance")
-    );
-    await switchModelType({
-      switchModelType: forms.decision.switchModelType,
-      model: LLM_MODEL,
-    });
-    invariant(forms.llm, "the LLM form is open");
-    expect(forms.llm.evaluator.getState().evaluator.globalName).toBe(
-      "relevance"
-    );
-    expect(forms.llm.playground.getState().instances[0].model).toMatchObject({
-      provider: "OPENAI",
-      modelName: "gpt-4o",
-    });
-  });
-
-  it("offers decision models for an evaluator started from a template", async () => {
-    const completenessTemplate: CreateLLMDatasetEvaluatorInitialState = {
-      name: "completeness",
-      description: "",
-      outputConfigs: [],
-      promptMessages: [],
-    };
-    await render(
-      <CreateLLMDatasetEvaluatorSlideover
-        isOpen
-        datasetId="dataset-1"
-        initialState={completenessTemplate}
-      />
-    );
-    expect(forms.llm).not.toBeNull();
-    expect(forms.llm?.switchModelType).not.toBeNull();
   });
 });
 

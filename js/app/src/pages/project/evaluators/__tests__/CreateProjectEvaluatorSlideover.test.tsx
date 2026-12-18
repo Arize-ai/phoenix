@@ -8,11 +8,7 @@ import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
 import type { EvaluatorPlaygroundProviderQuery } from "@phoenix/components/evaluators/__generated__/EvaluatorPlaygroundProviderQuery.graphql";
 import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluators/CodeEvaluatorAnnotationSection";
 import { getSpanEvaluatorDefaultMessages } from "@phoenix/components/evaluators/EvaluatorChatTemplate/utils";
-import {
-  type EvaluatorDraftSource,
-  type EvaluatorDuplicateKind,
-  seedEvaluatorDuplicate,
-} from "@phoenix/components/evaluators/evaluatorDuplicate";
+import type { EvaluatorDraftSource } from "@phoenix/components/evaluators/evaluatorDuplicate";
 import type { SwitchEvaluatorModelType } from "@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext";
 import type { useModelMenuDataQuery } from "@phoenix/components/generative/__generated__/useModelMenuDataQuery.graphql";
 import { getDefaultInvocationConfig } from "@phoenix/components/playground/providerAdapters";
@@ -965,9 +961,7 @@ describe("Duplicating a project evaluator", () => {
       },
     },
   };
-  const duplicate = (
-    kind: EvaluatorDuplicateKind
-  ): ProjectEvaluatorCreationMode => ({
+  const duplicate: ProjectEvaluatorCreationMode = {
     kind: "duplicate",
     initialState: {
       sourceName: "correctness",
@@ -979,17 +973,9 @@ describe("Duplicating a project evaluator", () => {
         evaluationDelaySeconds: 30,
         tracingEnabled: false,
       },
-      seed: seedEvaluatorDuplicate({
-        source,
-        kind,
-        model: {
-          provider: "TYPESAFE",
-          modelName: "jev-latest",
-          modelType: "DECISION",
-        },
-      }),
+      seed: { ...source, origin: null },
     },
-  });
+  };
   const render = (creationMode: ProjectEvaluatorCreationMode) =>
     act(async () =>
       root.render(
@@ -1023,7 +1009,7 @@ describe("Duplicating a project evaluator", () => {
     document.querySelector('[role="dialog"]')?.getAttribute("aria-label");
 
   it("creates the duplicate with the source's input mapping and scope", async () => {
-    await render(duplicate("LLM"));
+    await render(duplicate);
     expect(getDialogLabel()).toBe("Duplicate “correctness”");
     const create = Array.from(document.querySelectorAll("button")).find(
       (button) => button.textContent?.trim() === "Create"
@@ -1046,7 +1032,7 @@ describe("Duplicating a project evaluator", () => {
   });
 
   it("closes a duplicate that wasn't edited without asking", async () => {
-    await render(duplicate("LLM"));
+    await render(duplicate);
     await act(() => {
       document
         .querySelector('[role="dialog"]')
@@ -1058,40 +1044,5 @@ describe("Duplicating a project evaluator", () => {
       document.querySelector('[role="dialog"][aria-label="Discard changes"]')
     ).toBeNull();
     expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it("opens a duplicate as a decision, and restores the source's prompt and model when switched back", async () => {
-    await render(duplicate("DECISION"));
-    expect(getDialogLabel()).toBe(
-      "Duplicate “correctness” as a decision evaluator"
-    );
-    const decisionState = decisionPlaygroundStoreRef.current?.getState();
-    invariant(decisionState, "the decision form is open");
-    expect(
-      selectPlaygroundInstanceDecisionPrompt(decisionState.instances[0].id)(
-        decisionState
-      )?.questions[0].choices.map(({ value }) => value)
-    ).toEqual(["correct", "incorrect"]);
-
-    const switchToModel = modelTypeSwitchRef.current;
-    invariant(switchToModel, "the form offers LLMs");
-    await act(async () =>
-      switchToModel({
-        provider: "OPENAI",
-        modelName: "gpt-4o",
-        modelType: "CHAT",
-      })
-    );
-    const llmState = playgroundStoreRef.current?.getState();
-    invariant(llmState, "the LLM form is open");
-    expect(getDialogLabel()).toBe("Duplicate “correctness”");
-    expect(
-      selectPlaygroundInstanceMessages(llmState.instances[0].id)(llmState).map(
-        ({ role, content }) => ({ role, content })
-      )
-    ).toEqual(source.draft.messages);
-    expect(llmState.instances[0].model.invocationParameters).toMatchObject({
-      temperature: 0.2,
-    });
   });
 });

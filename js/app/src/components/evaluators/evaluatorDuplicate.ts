@@ -28,6 +28,7 @@ import {
 } from "@phoenix/constants/generativeConstants";
 import { usePreferencesContext } from "@phoenix/contexts";
 import type { AnnotationConfig } from "@phoenix/store/evaluatorStore";
+import type { EvaluatorKind } from "@phoenix/types";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
@@ -45,6 +46,31 @@ export type EvaluatorDraftSource =
     };
 
 export type EvaluatorDuplicateKind = EvaluatorDraftSource["kind"];
+
+/**
+ * The kinds an evaluator can be duplicated as: its own, and the other of LLM
+ * and decision. Null for kinds that can't be duplicated.
+ */
+export function getEvaluatorDuplicateKinds(evaluatorKind: EvaluatorKind): {
+  sameKind: EvaluatorDuplicateKind;
+  otherKind: EvaluatorDuplicateKind;
+} | null {
+  switch (evaluatorKind) {
+    case "LLM":
+      return { sameKind: "LLM", otherKind: "DECISION" };
+    case "DECISION":
+      return { sameKind: "DECISION", otherKind: "LLM" };
+    default:
+      return null;
+  }
+}
+
+/** The menu label of the action that duplicates an evaluator as `kind`. */
+export function getDuplicateAsKindLabel(kind: EvaluatorDuplicateKind): string {
+  return kind === "LLM"
+    ? "Duplicate as LLM evaluator"
+    : "Duplicate as decision evaluator";
+}
 
 /** The heading of a duplicate of `sourceName`, created as `kind`. */
 export function getDuplicateEvaluatorTitle({
