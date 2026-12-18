@@ -1,0 +1,32 @@
+name: Factory Awaiting Triage PRs
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: factory-awaiting-triage-prs
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    if: github.repository == 'Arize-ai/phoenix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Recheck community PRs waiting on triage
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          FACTORY_GITHUB_LOGIN: ${{ vars.FACTORY_GITHUB_LOGIN }}
+        run: python3 factory/triaged_issue_prs.py sweep
