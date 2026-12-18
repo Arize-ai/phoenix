@@ -23,6 +23,13 @@ This means you have complete control over:
 
 By default, Phoenix collects basic web analytics (e.g., page views, UI interactions) to help us understand how the product is used. **None of your trace data, evaluation results, or any sensitive information is ever collected.** The telemetry is limited to understanding how users interact with the Phoenix web interface.
 
+The web interface loads these analytics services:
+
+- A Scarf tracking pixel (`static.scarf.sh`). This is an image and does not run code.
+- A Reo.dev script (`static.reo.dev`). This script runs in the browser with the same access to the page as the Phoenix web interface.
+
+If your security policy does not allow third-party scripts in the web interface, [disable telemetry](#how-can-i-opt-out).
+
 ### Why does Phoenix collect telemetry?
 
 Telemetry helps us to:
