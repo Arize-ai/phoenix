@@ -122,6 +122,18 @@ def set_refresh_token_cookie(
     )
 
 
+def set_qr_sign_in_claim_cookie(
+    *, response: ResponseType, claim_token: str, max_age: timedelta
+) -> ResponseType:
+    return _set_cookie(
+        response=response,
+        cookie_name=PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME,
+        cookie_max_age=max_age,
+        samesite="strict",
+        value=claim_token,
+    )
+
+
 def set_oauth2_state_cookie(
     *, response: ResponseType, state: str, max_age: timedelta
 ) -> ResponseType:
@@ -197,6 +209,11 @@ def delete_access_token_cookie(response: ResponseType) -> ResponseType:
 
 def delete_refresh_token_cookie(response: ResponseType) -> ResponseType:
     response.delete_cookie(key=PHOENIX_REFRESH_TOKEN_COOKIE_NAME, path=get_env_cookies_path())
+    return response
+
+
+def delete_qr_sign_in_claim_cookie(response: ResponseType) -> ResponseType:
+    response.delete_cookie(key=PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME, path=get_env_cookies_path())
     return response
 
 
@@ -345,6 +362,8 @@ PHOENIX_ACCESS_TOKEN_COOKIE_NAME = "phoenix-access-token"
 """The name of the cookie that stores the Phoenix access token."""
 PHOENIX_REFRESH_TOKEN_COOKIE_NAME = "phoenix-refresh-token"
 """The name of the cookie that stores the Phoenix refresh token."""
+PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME = "phoenix-qr-sign-in-claim"
+"""The name of the cookie that identifies the device that claimed a QR code sign-in request."""
 PHOENIX_OAUTH2_STATE_COOKIE_NAME = "phoenix-oauth2-state"
 """The name of the cookie that stores the state used for the OAuth2 authorization code flow."""
 PHOENIX_OAUTH2_LOGIN_CONTEXT_COOKIE_NAME = "phoenix-oauth2-login-context"

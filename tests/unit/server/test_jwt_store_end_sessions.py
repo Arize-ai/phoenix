@@ -17,6 +17,7 @@ _CredentialTable: TypeAlias = Union[
     models.AccessToken,
     models.RefreshToken,
     models.OAuth2AuthorizationCode,
+    models.QrSignInRequest,
     models.OAuth2Grant,
     models.ApiKey,
     models.PasswordResetToken,
@@ -80,6 +81,12 @@ async def _add_oauth2_authorization_code(session: AsyncSession, user_id: int) ->
     )
 
 
+async def _add_qr_sign_in_request(session: AsyncSession, user_id: int) -> None:
+    session.add(
+        models.QrSignInRequest(code_hash=token_hex(16), user_id=user_id, expires_at=_EXPIRES_AT)
+    )
+
+
 # Every table that holds a credential for a user, with what end_sessions does to it. A
 # credential table is one with a foreign key to users and an expires_at column. Adding such a
 # table fails test_every_credential_table_is_classified until it is classified here.
@@ -90,6 +97,7 @@ _CREDENTIAL_TABLES: dict[
     models.AccessToken: ("deleted", _add_access_and_refresh_token),
     models.RefreshToken: ("deleted", _add_access_and_refresh_token),
     models.OAuth2AuthorizationCode: ("deleted", _add_oauth2_authorization_code),
+    models.QrSignInRequest: ("deleted", _add_qr_sign_in_request),
     models.OAuth2Grant: ("revoked", _add_oauth2_grants),
     # An API key is a credential the user manages separately from signing in.
     models.ApiKey: ("kept", _add_api_key),
@@ -168,6 +176,7 @@ async def test_end_browser_sessions_keeps_oauth2_sessions(db: DbSessionFactory) 
         for owner_id in (user_id, other_user_id):
             await _add_access_and_refresh_token(session, owner_id)
             await _add_oauth2_authorization_code(session, owner_id)
+            await _add_qr_sign_in_request(session, owner_id)
             grant = models.OAuth2Grant(user_id=owner_id, oauth2_client_id=await _client_id(session))
             session.add(grant)
             await session.flush()
@@ -214,9 +223,14 @@ async def test_end_browser_sessions_keeps_oauth2_sessions(db: DbSessionFactory) 
                 select(models.RefreshToken).where(models.RefreshToken.user_id == other_user_id)
             )
         ).all()
+        qr_sign_in_request_user_ids = (
+            await session.scalars(select(models.QrSignInRequest.user_id))
+        ).all()
     # Only the grant's tokens remain, and the grant and the pending code are untouched.
     assert [token.oauth2_grant_id for token in refresh_tokens] == [grants[0].id]
     assert [token.refresh_token_id for token in access_tokens] == [refresh_tokens[0].id]
     assert [grant.revoked_at for grant in grants] == [None]
     assert len(codes) == 1
     assert len(other_refresh_tokens) == 2
+    # Redeeming a QR code sign-in request would start a new browser session.
+    assert qr_sign_in_request_user_ids == [other_user_id]

@@ -195,7 +195,7 @@ async def _login(request: Request) -> Response:
                 "password_reset_token": token,
             },
         )
-    return await _create_auth_response(request, user)
+    return await create_auth_response(request, user)
 
 
 async def _logout(request: Request) -> Response:
@@ -261,7 +261,7 @@ async def _refresh_tokens(request: Request) -> Response:
         ) is None:
             raise HTTPException(status_code=404, detail="User not found")
 
-    return await _create_auth_response(request, user)
+    return await create_auth_response(request, user)
 
 
 async def _issue_password_reset_token(request: Request, user: models.User) -> PasswordResetToken:
@@ -383,10 +383,10 @@ async def _ldap_login(request: Request) -> Response:
         user = await get_or_create_ldap_user(session, user_info, authenticator.config)
 
     _record_brute_force_success(lockout_key)
-    return await _create_auth_response(request, user)
+    return await create_auth_response(request, user)
 
 
-async def _create_auth_response(request: Request, user: models.User) -> Response:
+async def create_auth_response(request: Request, user: models.User) -> Response:
     """
     Creates access and refresh tokens for the user and sets them as cookies in the response.
     """

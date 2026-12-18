@@ -2113,6 +2113,46 @@ CREATE INDEX ix_llm_evaluators_prompt_version_tag_id ON public.llm_evaluators
     USING btree (prompt_version_tag_id);
 
 
+-- Table: qr_sign_in_requests
+-- --------------------------
+CREATE TABLE public.qr_sign_in_requests (
+    id bigserial NOT NULL,
+    code_hash VARCHAR NOT NULL,
+    user_id BIGINT NOT NULL,
+    previous_code_hash VARCHAR,
+    claim_token_hash VARCHAR,
+    confirmation_code VARCHAR,
+    claimant_user_agent VARCHAR,
+    claimant_ip_address VARCHAR,
+    oauth2_client_id BIGINT,
+    approved_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    CONSTRAINT pk_qr_sign_in_requests PRIMARY KEY (id),
+    CONSTRAINT fk_qr_sign_in_requests_oauth2_client_id_oauth2_clients
+        FOREIGN KEY (oauth2_client_id)
+        REFERENCES public.oauth2_clients (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_qr_sign_in_requests_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES public.users (id)
+        ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX ix_qr_sign_in_requests_claim_token_hash ON public.qr_sign_in_requests
+    USING btree (claim_token_hash);
+CREATE UNIQUE INDEX ix_qr_sign_in_requests_code_hash ON public.qr_sign_in_requests
+    USING btree (code_hash);
+CREATE INDEX ix_qr_sign_in_requests_expires_at ON public.qr_sign_in_requests
+    USING btree (expires_at);
+CREATE INDEX ix_qr_sign_in_requests_oauth2_client_id ON public.qr_sign_in_requests
+    USING btree (oauth2_client_id);
+CREATE INDEX ix_qr_sign_in_requests_previous_code_hash ON public.qr_sign_in_requests
+    USING btree (previous_code_hash);
+CREATE INDEX ix_qr_sign_in_requests_user_id ON public.qr_sign_in_requests
+    USING btree (user_id);
+
+
 -- Table: refresh_tokens
 -- ---------------------
 CREATE TABLE public.refresh_tokens (

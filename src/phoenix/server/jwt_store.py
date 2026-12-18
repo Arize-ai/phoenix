@@ -55,11 +55,11 @@ async def end_sessions(
     """End every session the user has, in the caller's transaction.
 
     A session is anything that grants access because the user signed in: access and refresh
-    tokens, unredeemed OAuth2 authorization codes, which could otherwise be exchanged for new
-    tokens, and OAuth2 grants, which are revoked rather than deleted so that the record of
-    authorized clients is kept. API keys and password reset tokens are left in place: an API key
-    is a credential the user manages separately, and a password reset token does not grant
-    access by itself.
+    tokens, unredeemed OAuth2 authorization codes and QR code sign-in requests, which could
+    otherwise be exchanged for new tokens, and OAuth2 grants, which are revoked rather than
+    deleted so that the record of authorized clients is kept. API keys and password reset tokens
+    are left in place: an API key is a credential the user manages separately, and a password
+    reset token does not grant access by itself.
 
     Returns the ids of the deleted access and refresh tokens, for callers that cache them.
     """
@@ -68,6 +68,7 @@ async def end_sessions(
             models.OAuth2AuthorizationCode.user_id == user_id
         )
     )
+    await _delete_qr_sign_in_requests(session, user_id)
     await session.execute(
         update(models.OAuth2Grant)
         .where(models.OAuth2Grant.user_id == user_id, models.OAuth2Grant.revoked_at.is_(None))
@@ -100,12 +101,14 @@ async def end_browser_sessions(
     """End the user's browser sessions, in the caller's transaction, and nothing else.
 
     A browser session is a refresh token issued by signing in to Phoenix, which has no OAuth2
-    grant, together with the access tokens issued from it. OAuth2 grants, such as a CLI or MCP
+    grant, together with the access tokens issued from it. QR code sign-in requests end too,
+    because redeeming one starts a browser session. OAuth2 grants, such as a CLI or MCP
     client's, and their tokens are left in place; they end when they expire, when they are
     revoked, or when end_sessions runs.
 
     Returns the ids of the deleted access and refresh tokens, for callers that cache them.
     """
+    await _delete_qr_sign_in_requests(session, user_id)
     browser_refresh_token_ids = (
         select(models.RefreshToken.id)
         .where(
@@ -135,6 +138,12 @@ async def end_browser_sessions(
         )
     ]
     return access_token_ids, refresh_token_ids
+
+
+async def _delete_qr_sign_in_requests(session: AsyncSession, user_id: int) -> None:
+    await session.execute(
+        delete(models.QrSignInRequest).where(models.QrSignInRequest.user_id == user_id)
+    )
 
 
 def _scopes_tuple(scopes: Optional[list[str]]) -> Optional[tuple[str, ...]]:
@@ -788,13 +797,17 @@ class _RefreshTokenStore(
 
     async def _update(self) -> None:
         await super()._update()
-        # Sweep expired authorization codes alongside the refresh-token cache reload.
+        # Sweep expired authorization codes and QR code sign-in requests alongside the
+        # refresh-token cache reload.
         now = datetime.now(timezone.utc)
         async with self._db() as session:
             await session.execute(
                 delete(models.OAuth2AuthorizationCode).where(
                     models.OAuth2AuthorizationCode.expires_at <= now
                 )
+            )
+            await session.execute(
+                delete(models.QrSignInRequest).where(models.QrSignInRequest.expires_at <= now)
             )
         if get_env_enable_prometheus():
             from phoenix.server.prometheus import JWT_STORE_TOKENS_ACTIVE
