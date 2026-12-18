@@ -213,12 +213,15 @@ class TestFStringFormatStringInjection:
             "{u.__class__.__bases__[0].__init__.__globals__}",
             "{u.__init__.__globals__[os].environ}",
             "{u[x].__class__}",
+            "{u[_secret]}",
+            "{u[__init__]}",
         ),
     )
     def test_dunder_attribute_access_is_blocked(self, template: str) -> None:
         formatter = FStringTemplateFormatter()
-        with pytest.raises(TemplateFormatterError, match=r"not permitted in templates"):
-            formatter.format(template, u={"x": 1})
+        with pytest.raises(TemplateFormatterError, match=r"not permitted in templates") as exc_info:
+            formatter.format(template, u={"x": 1, "_secret": "top-secret-value"})
+        assert "top-secret-value" not in str(exc_info.value)
 
     def test_legitimate_attribute_and_index_access_still_works(self) -> None:
         formatter = FStringTemplateFormatter()
@@ -1115,6 +1118,23 @@ class TestDotDict:
         assert '"name"' in result
         assert '"Alice"' in result
 
+    def test_internal_and_non_string_keys_do_not_clobber_dotdict(self) -> None:
+        """Keys like '_data', '__class__', '__dict__', or ints must not corrupt DotDict."""
+        raw: dict[Any, Any] = {
+            "name": "Alice",
+            "_data": "not-a-dict",
+            "__class__": "x",
+            "__dict__": "y",
+            1: "one",
+        }
+        dd = DotDict.from_dict(raw)
+        assert dd.name == "Alice"
+        assert dd["name"] == "Alice"
+        assert dd[1] == "one"
+        assert '"name": "Alice"' in str(dd)
+        with pytest.raises(AttributeError):
+            _ = getattr(dd, "_secret")
+
 
 class TestListWrapper:
     """Tests for the ListWrapper class."""
@@ -1212,6 +1232,42 @@ class TestFStringTemplateErrors:
                 {"count": 3},
                 "Template variable 'count[0]' could not be resolved",
                 id="index-on-number",
+            ),
+            pytest.param(
+                "{items[--1]}",
+                {"items": [1, 2]},
+                "Template variable 'items[--1]' could not be resolved",
+                id="double-minus-index",
+            ),
+            pytest.param(
+                "{items[\u00b2]}",
+                {"items": [1, 2]},
+                "Template variable 'items[\u00b2]' could not be resolved",
+                id="unicode-superscript-index",
+            ),
+            pytest.param(
+                "{items[" + "9" * 5000 + "]}",
+                {"items": [1, 2]},
+                "Template variable 'items[" + "9" * 5000 + "]' could not be resolved",
+                id="index-past-int-limit",
+            ),
+            pytest.param(
+                "{user.}",
+                {"user": {"name": "Alice"}},
+                "Template variable 'user.' is not a valid field name",
+                id="trailing-dot",
+            ),
+            pytest.param(
+                "{user..name}",
+                {"user": {"name": "Alice"}},
+                "Template variable 'user..name' is not a valid field name",
+                id="double-dot",
+            ),
+            pytest.param(
+                "{user[]}",
+                {"user": {"name": "Alice"}},
+                "Template variable 'user[]' is not a valid field name",
+                id="empty-brackets",
             ),
             pytest.param(
                 "{text:{width}}",
