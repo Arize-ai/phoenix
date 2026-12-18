@@ -44,6 +44,35 @@ def get_openai_langchain_rate_limit_errors() -> list[Type[Exception]]:
     return [OpenAIRateLimitError]
 
 
+def _generated_text(response: Any) -> str:
+    """Returns the text of a LangChain response.
+
+    The content of a message is either a string or a list of blocks, for example when an
+    Anthropic reply contains thinking or an OpenAI reply comes from the Responses API. The text
+    blocks of a list are joined, skipping thinking and other blocks.
+
+    Raises:
+        ValueError: If the content is a list that holds no text block.
+    """
+    if not hasattr(response, "content"):
+        return str(response)
+    content = response.content
+    if not isinstance(content, list):
+        return str(content)
+    texts: List[str] = []
+    for block in content:  # pyright: ignore
+        text = block.get("text") if _is_text_block(block) else block  # pyright: ignore
+        if isinstance(text, str):
+            texts.append(text)
+    if not texts:
+        raise ValueError(f"The LangChain model returned no text: {content}")
+    return "".join(texts)
+
+
+def _is_text_block(block: Any) -> bool:
+    return isinstance(block, dict) and block.get("type") == "text"  # pyright: ignore
+
+
 @register_adapter(
     identifier=identify_langchain_client,
     name="langchain",
@@ -86,12 +115,7 @@ class LangChainModelAdapter(BaseLLMAdapter):
         else:
             response = self.client(prompt_input, **kwargs)
 
-        if hasattr(response, "content"):
-            return str(response.content)  # pyright: ignore
-        elif isinstance(response, str):
-            return response
-        else:
-            return str(response)
+        return _generated_text(response)
 
     async def async_generate_text(self, prompt: PromptLike, **kwargs: Any) -> str:
         prompt_input = self._build_prompt(prompt)
@@ -103,12 +127,7 @@ class LangChainModelAdapter(BaseLLMAdapter):
         else:
             response = self.generate_text(prompt, **kwargs)
 
-        if hasattr(response, "content"):
-            return str(response.content)  # pyright: ignore
-        elif isinstance(response, str):
-            return response
-        else:
-            return str(response)
+        return _generated_text(response)
 
     def generate_object(
         self,
