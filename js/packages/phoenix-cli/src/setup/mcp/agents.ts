@@ -24,6 +24,7 @@ export type McpAgentId =
   | "gemini"
   | "cursor"
   | "opencode"
+  | "rolit"
   | "vscode";
 
 export type McpScope = "global" | "local";
@@ -331,6 +332,31 @@ export const MCP_AGENTS: readonly McpAgent[] = [
         displayPath: () => "opencode.json",
         createDefaults: OPENCODE_DEFAULTS,
         patch: opencodePatch,
+      },
+    },
+  },
+  {
+    id: "rolit",
+    label: "Rolit",
+    binary: "rolit",
+    install: {
+      // `rolit mcp local add` with no scope flag writes the entry to Rolit's
+      // laptop-wide MCP table in its per-user database; there is no
+      // repo-scoped config, so only `global` is offered.
+      global: {
+        kind: "cli",
+        binary: "rolit",
+        addArgs: (url, headers) => [
+          "mcp",
+          "local",
+          "add",
+          PHOENIX_MCP_SERVER_NAME,
+          "--url",
+          url,
+          ...headerFlags(headers),
+        ],
+        removeArgs: ["mcp", "local", "remove", PHOENIX_MCP_SERVER_NAME],
+        verifyArgs: ["mcp", "local", "list"],
       },
     },
   },

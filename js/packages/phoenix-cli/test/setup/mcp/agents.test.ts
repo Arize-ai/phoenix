@@ -229,6 +229,41 @@ describe("MCP agent registry", () => {
     });
   });
 
+  describe("rolit", () => {
+    it("has no repo-scoped install", () => {
+      expect(agent("rolit").install.local).toBeUndefined();
+    });
+
+    it("registers over http with the rolit mcp local add command", () => {
+      const global = cli(agent("rolit").install.global);
+      expect(global.binary).toBe("rolit");
+      expect(global.addArgs(URL, NO_HEADERS)).toEqual([
+        "mcp",
+        "local",
+        "add",
+        "phoenix",
+        "--url",
+        URL,
+      ]);
+      expect(global.addArgs(URL, BEARER)).toEqual([
+        "mcp",
+        "local",
+        "add",
+        "phoenix",
+        "--url",
+        URL,
+        "--header",
+        "Authorization: Bearer ${PHOENIX_API_KEY}",
+      ]);
+    });
+
+    it("removes and lists through the same local table", () => {
+      const global = cli(agent("rolit").install.global);
+      expect(global.removeArgs).toEqual(["mcp", "local", "remove", "phoenix"]);
+      expect(global.verifyArgs).toEqual(["mcp", "local", "list"]);
+    });
+  });
+
   describe("vscode", () => {
     it("uses the code CLI globally and a workspace file locally", () => {
       const global = cli(agent("vscode").install.global);

@@ -221,11 +221,13 @@ px setup mcp --agent codex          # configure one agent
 px setup mcp --agent claude --local # write this repo's config (.mcp.json)
 ```
 
-Supported agents: `claude`, `codex`, `gemini`, `cursor`, `opencode`, `vscode`.
+Supported agents: `claude`, `codex`, `gemini`, `cursor`, `opencode`, `rolit`, `vscode`.
 Where an agent ships an `mcp add` (Claude, Codex, Gemini, VS Code global) the
 CLI drives it; the rest get a merge into their config file (`~/.cursor/mcp.json`,
-`~/.config/opencode/opencode.json`, `.vscode/mcp.json`). Scope is `--global`
-(user-wide, the default) or `--local` (this repo — Codex is global-only).
+`~/.config/opencode/opencode.json`, `.vscode/mcp.json`). Rolit is configured
+with its own `rolit mcp local add` command. Scope is `--global`
+(user-wide, the default) or `--local` (this repo — Codex and Rolit are
+global-only).
 
 Auth defaults to **OAuth**: the config is URL-only and the agent opens Phoenix's
 browser login on first use. For headless clients, pass an API-key bearer header
