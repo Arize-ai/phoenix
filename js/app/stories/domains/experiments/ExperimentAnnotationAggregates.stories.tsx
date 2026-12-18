@@ -7,8 +7,11 @@ import { ExperimentAnnotationAggregates } from "@phoenix/components/experiment";
 
 import {
   experimentScoreConfigs,
+  experimentScoreConfigsByName,
   experimentScoreFixtures,
+  experimentScoreRangesByName,
   getExperimentScoreSummaries,
+  unboundedRatingConfig,
 } from "../../constants/experimentScoreFixtures";
 import { OptionGrid } from "../../utils/OptionGrid";
 
@@ -59,6 +62,7 @@ export const Default: Story = {
         executionState="complete"
         annotationConfigs={experimentScoreConfigs}
         annotationSummaries={getExperimentScoreSummaries(baseExperiment)}
+        annotationScoreRangesByName={experimentScoreRangesByName}
       />
     </ColumnHeader>
   ),
@@ -94,6 +98,7 @@ export const ExecutionStates: Story = {
                   ? getExperimentScoreSummaries(baseExperiment)
                   : undefined
               }
+              annotationScoreRangesByName={experimentScoreRangesByName}
             />
           </ColumnHeader>
         ) : null
@@ -114,5 +119,48 @@ export const ReferenceColumn: Story = {
         isPlaceholder
       />
     </ColumnHeader>
+  ),
+};
+
+const boundedRatingConfig = experimentScoreConfigsByName.get("rating_1_to_5")!;
+
+/**
+ * A bar spans the config's bounds. Without bounds it spans the annotation's
+ * score range across experiments, here 2 to 5, and without that range it
+ * spans 0 to 1.
+ */
+export const ScaleWithoutBounds: Story = {
+  name: "Scale Without Bounds",
+  tags: ["!dev"],
+  render: () => (
+    <OptionGrid
+      rows={[
+        {
+          label: "Config bounds 1 to 5",
+          config: boundedRatingConfig,
+          annotationScoreRangesByName: experimentScoreRangesByName,
+        },
+        {
+          label: "No bounds, score range 2 to 5",
+          config: unboundedRatingConfig,
+          annotationScoreRangesByName: experimentScoreRangesByName,
+        },
+        {
+          label: "No bounds, no score range",
+          config: unboundedRatingConfig,
+          annotationScoreRangesByName: undefined,
+        },
+      ]}
+      renderCell={(row) => (
+        <ColumnHeader>
+          <ExperimentAnnotationAggregates
+            executionState="complete"
+            annotationConfigs={[row.config]}
+            annotationSummaries={getExperimentScoreSummaries(baseExperiment)}
+            annotationScoreRangesByName={row.annotationScoreRangesByName}
+          />
+        </ColumnHeader>
+      )}
+    />
   ),
 };

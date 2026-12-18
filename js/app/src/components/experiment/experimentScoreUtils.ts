@@ -5,6 +5,15 @@ import {
 } from "@phoenix/components/annotation";
 
 /**
+ * The lowest and highest score an annotation received across a dataset's
+ * experiments; a bar's scale when the annotation config sets no bounds.
+ */
+export type AnnotationScoreRange = {
+  minScore: number | null;
+  maxScore: number | null;
+};
+
+/**
  * The range a score bar spans. Each end comes from the annotation config's
  * bounds, so a bar keeps its meaning across experiments, and falls back to
  * the given value when the config does not set it.

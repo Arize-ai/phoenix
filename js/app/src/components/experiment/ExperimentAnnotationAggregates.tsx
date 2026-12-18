@@ -16,6 +16,7 @@ import { indexSummariesByAnnotationName } from "./experimentDeltaUtils";
 import { ExperimentAnnotationMeanDelta } from "./ExperimentMetricDelta";
 import { ExperimentScoreBar } from "./ExperimentScoreBar";
 import {
+  type AnnotationScoreRange,
   getScoreBarScale,
   getUnfavorableOptimizationValue,
 } from "./experimentScoreUtils";
@@ -55,6 +56,12 @@ type ExperimentAnnotationAggregatesProps = {
    * Omitted on the base column and when deltas are hidden.
    */
   baseAnnotationSummaries?: readonly AnnotationSummary[];
+  /**
+   * Each annotation's score range across the dataset's experiments, keyed by
+   * annotation name. A bar spans it when the config sets no bounds; without
+   * it, the bar spans 0 to 1.
+   */
+  annotationScoreRangesByName?: Readonly<Record<string, AnnotationScoreRange>>;
 };
 
 // One grid for the whole list, so values and deltas line up across rows
@@ -104,6 +111,7 @@ export function ExperimentAnnotationAggregates({
   annotationSummaries,
   isPlaceholder = false,
   baseAnnotationSummaries,
+  annotationScoreRangesByName,
 }: ExperimentAnnotationAggregatesProps) {
   const summaryByName = indexSummariesByAnnotationName(annotationSummaries);
   const baseSummaryByName =
@@ -128,6 +136,7 @@ export function ExperimentAnnotationAggregates({
             config={config}
             meanScore={meanScore}
             executionState={executionState}
+            scoreRange={annotationScoreRangesByName?.[config.name]}
             baseMeanScore={
               baseSummaryByName
                 ? (baseSummaryByName[config.name]?.meanScore ?? null)
@@ -148,11 +157,13 @@ function ExperimentAnnotationAggregateItem({
   config,
   meanScore,
   executionState,
+  scoreRange,
   baseMeanScore,
 }: {
   config: AnnotationConfig;
   meanScore: number | null | undefined;
   executionState: ExecutionState;
+  scoreRange: AnnotationScoreRange | undefined;
   /**
    * The base experiment's mean score; `null` when the base has none and
    * `undefined` when no delta is shown.
@@ -162,8 +173,8 @@ function ExperimentAnnotationAggregateItem({
   const annotationColor = useWordColor(config.name);
   const { min, max } = getScoreBarScale({
     config,
-    fallbackMin: 0,
-    fallbackMax: 1,
+    fallbackMin: scoreRange?.minScore,
+    fallbackMax: scoreRange?.maxScore,
   });
   const barLabel = `${config.name} average score`;
 
