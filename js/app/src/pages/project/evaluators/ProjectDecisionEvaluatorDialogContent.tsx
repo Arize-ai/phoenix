@@ -25,6 +25,13 @@ import {
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
+import {
+  type DecisionEvaluatorDraftSnapshot,
+  type EvaluatorKindSharedFields,
+  pickEvaluatorKindSharedFields,
+  readDecisionEvaluatorDraft,
+} from "@phoenix/components/evaluators/evaluatorKindSwitch";
+import { EvaluatorModelTypeSwitchProvider } from "@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext";
 import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evaluators/EvaluatorPreviewOutputConfigsContext";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
 import {
@@ -32,13 +39,17 @@ import {
   selectPreviewEvaluatorName,
   toDecisionPreview,
 } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
+import type { ModelMenuValue } from "@phoenix/components/generative";
 import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
-import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
+import {
+  usePlaygroundContext,
+  usePlaygroundStore,
+} from "@phoenix/contexts/PlaygroundContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
 import type { ProjectDecisionEvaluatorDialogContentCreateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentCreateMutation.graphql";
 import type { ProjectDecisionEvaluatorDialogContentUpdateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentUpdateMutation.graphql";
@@ -206,10 +217,26 @@ function ProjectDecisionEvaluatorLayout({
 }
 
 export function CreateProjectDecisionEvaluatorDialogContent(
-  props: DialogProps & { sourceEvaluator?: DecisionEvaluatorData }
+  props: DialogProps & {
+    sourceEvaluator?: DecisionEvaluatorData;
+    /** Starts the form on this draft and scoring instead of the starter. */
+    initialDraft?: DecisionEvaluatorDraftSnapshot;
+    /**
+     * Called when an LLM is picked for the draft. Without it, the model menu
+     * offers only decision models.
+     */
+    onSwitchToLlm?: (args: {
+      draft: DecisionEvaluatorDraftSnapshot;
+      fields: EvaluatorKindSharedFields;
+      model: ModelMenuValue;
+    }) => void;
+  }
 ) {
   return (
-    <DecisionEvaluatorDraftProvider surface="project">
+    <DecisionEvaluatorDraftProvider
+      surface="project"
+      initialDraft={props.initialDraft}
+    >
       <CreateProjectDecisionEvaluatorForm {...props} />
     </DecisionEvaluatorDraftProvider>
   );
@@ -223,12 +250,18 @@ function CreateProjectDecisionEvaluatorForm({
   onSuccess,
   registerDirtyCheck,
   sourceEvaluator,
+  initialDraft,
+  onSwitchToLlm,
 }: Parameters<typeof CreateProjectDecisionEvaluatorDialogContent>[0]) {
   const store = useEvaluatorStoreInstance();
+  const playground = usePlaygroundStore();
   const environment = useRelayEnvironment();
   const { timeRange } = useTimeRange();
   const [filter] = useFilterSearchParam(EVALUATOR_FILTER_PARAM);
-  const draft = useDecisionEvaluatorDraft({ sourceEvaluator });
+  const draft = useDecisionEvaluatorDraft({
+    sourceEvaluator,
+    initialPolicy: initialDraft?.policy ?? undefined,
+  });
   const { buildCreateInput } = useDecisionEvaluatorSave(draft);
   const [create] =
     useMutation<ProjectDecisionEvaluatorDialogContentCreateMutation>(
@@ -310,9 +343,20 @@ function CreateProjectDecisionEvaluatorForm({
     draft,
     submit: onSubmit,
   });
+  const switchToLlm = onSwitchToLlm
+    ? (model: ModelMenuValue) =>
+        onSwitchToLlm({
+          draft: readDecisionEvaluatorDraft({
+            playgroundState: playground.getState(),
+            policy: draft.policy,
+          }),
+          fields: pickEvaluatorKindSharedFields(store.getState().evaluator),
+          model,
+        })
+    : null;
 
   return (
-    <>
+    <EvaluatorModelTypeSwitchProvider value={switchToLlm}>
       {hasLoaded ? (
         <DecisionDirtyCheck
           draft={draft}
@@ -347,7 +391,7 @@ function CreateProjectDecisionEvaluatorForm({
           />
         }
       />
-    </>
+    </EvaluatorModelTypeSwitchProvider>
   );
 }
 

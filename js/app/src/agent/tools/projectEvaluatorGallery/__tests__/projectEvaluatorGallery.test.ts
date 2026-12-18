@@ -139,6 +139,7 @@ describe("evaluators.project.gallery.open", () => {
       : undefined;
     expect(next).toContain("evaluators.llm.submit");
     expect(next).toContain("evaluators.project.bench.run");
+    expect(next).toContain("Decision tab");
   });
 
   it("opens a custom code evaluator's attach form", async () => {

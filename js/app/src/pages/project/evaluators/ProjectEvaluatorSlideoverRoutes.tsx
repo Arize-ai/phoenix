@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { useLocation, useNavigate, useParams } from "react-router";
 import invariant from "tiny-invariant";
@@ -8,8 +8,22 @@ import {
   readDecisionEvaluatorData,
 } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { getEvaluatorCopyName } from "@phoenix/components/evaluators/evaluatorCopyName";
+import {
+  type EvaluatorDraftSource,
+  type EvaluatorDuplicateKind,
+  readDecisionEvaluatorDraftSource,
+  readLlmEvaluatorDraftSource,
+  useEvaluatorDuplicateSeed,
+} from "@phoenix/components/evaluators/evaluatorDuplicate";
+import type { EvaluatorKindSharedFields } from "@phoenix/components/evaluators/evaluatorKindSwitch";
+import {
+  getInputDescriptionsFromSchema,
+  inferIncludeExplanationFromPrompt,
+} from "@phoenix/components/evaluators/utils";
+import { useFetchedDecisionVersion } from "@phoenix/components/playground/fetchPlaygroundDecision";
 import type { projectEvaluatorDetailsQuery } from "@phoenix/pages/project/evaluators/__generated__/projectEvaluatorDetailsQuery.graphql";
 import type { ProjectEvaluatorSlideoverRoutesCopyNamesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorSlideoverRoutesCopyNamesQuery.graphql";
+import type { ProjectEvaluatorSlideoverRoutesDuplicateQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorSlideoverRoutesDuplicateQuery.graphql";
 import type { projectEvaluatorTemplatesQuery as ProjectEvaluatorTemplatesQueryType } from "@phoenix/pages/project/evaluators/__generated__/projectEvaluatorTemplatesQuery.graphql";
 import {
   CreateProjectEvaluatorSlideover,
@@ -22,12 +36,16 @@ import {
   buildCopyCodeCreationMode,
   buildCopyLlmCreationMode,
   type CodeProjectEvaluatorDetails,
+  convertProjectEvaluatorOutputConfigs,
   type LlmProjectEvaluatorDetails,
   projectEvaluatorDetailsQueryNode,
   readProjectEvaluatorDetails,
   UNSUPPORTED_PROMPT_TEMPLATE_ERROR,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorOptions";
-import { useProjectEvaluatorPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
+import {
+  parseDuplicateKindSegment,
+  useProjectEvaluatorPaths,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorSlideoverError } from "@phoenix/pages/project/evaluators/ProjectEvaluatorSlideoverError";
 import {
   buildTemplateCreationMode,
@@ -314,6 +332,276 @@ function CopyDecisionProjectEvaluatorRoute({
       }}
     />
   );
+}
+
+const duplicateProjectEvaluatorQuery = graphql`
+  query ProjectEvaluatorSlideoverRoutesDuplicateQuery(
+    $projectEvaluatorId: ID!
+  ) {
+    projectEvaluator: node(id: $projectEvaluatorId) {
+      __typename
+      ... on ProjectEvaluator {
+        id
+        name
+        evaluationTarget
+        filterCondition
+        samplingRate
+        evaluationDelaySeconds
+        tracingEnabled
+        inputMapping {
+          pathMapping
+          literalMapping
+        }
+        evaluator {
+          __typename
+          description
+          ... on LLMEvaluator {
+            llmInputSchema: inputSchema
+            outputConfigs {
+              __typename
+              ... on CategoricalAnnotationConfig {
+                name
+                optimizationDirection
+                values {
+                  label
+                  score
+                }
+              }
+              ... on ContinuousAnnotationConfig {
+                name
+                optimizationDirection
+                lowerBound
+                upperBound
+              }
+              ... on FreeformAnnotationConfig {
+                name
+                optimizationDirection
+                threshold
+                lowerBound
+                upperBound
+              }
+            }
+            promptVersion {
+              templateFormat
+              tools {
+                tools {
+                  __typename
+                  ... on PromptToolFunction {
+                    function {
+                      parameters
+                    }
+                  }
+                  ... on PromptToolRaw {
+                    raw
+                  }
+                }
+              }
+              ...fetchPlaygroundPrompt_promptVersionToInstance_promptVersion
+            }
+          }
+          ... on DecisionEvaluator {
+            ...decisionEvaluatorFragment_evaluator @relay(mask: false)
+          }
+        }
+      }
+    }
+  }
+`;
+
+type DuplicatedProjectEvaluator = Extract<
+  NonNullable<
+    ProjectEvaluatorSlideoverRoutesDuplicateQuery["response"]["projectEvaluator"]
+  >,
+  { __typename: "ProjectEvaluator" }
+>;
+
+const DUPLICATE_ERROR_TITLE = "Cannot duplicate evaluator";
+
+/**
+ * A duplicate of a project evaluator: its definition, input mapping and
+ * scope, under a copy of its name. The optional `duplicateKind` segment
+ * creates it as the other kind, converted from the source.
+ */
+export function DuplicateProjectEvaluatorPage() {
+  const { projectEvaluatorId, duplicateKind } = useParams();
+  invariant(projectEvaluatorId, "projectEvaluatorId is required");
+  const onOpenChange = useCloseSlideover();
+  const data = useLazyLoadQuery<ProjectEvaluatorSlideoverRoutesDuplicateQuery>(
+    duplicateProjectEvaluatorQuery,
+    { projectEvaluatorId },
+    { fetchPolicy: "network-only" }
+  );
+  const projectEvaluator = data.projectEvaluator;
+  const kind = parseDuplicateKindSegment(duplicateKind);
+  if (projectEvaluator?.__typename !== "ProjectEvaluator" || kind === null) {
+    return (
+      <ProjectEvaluatorSlideoverError
+        title={DUPLICATE_ERROR_TITLE}
+        message="This link does not name a project evaluator to duplicate."
+        onOpenChange={onOpenChange}
+      />
+    );
+  }
+  const { evaluator } = projectEvaluator;
+  if (evaluator.__typename === "LLMEvaluator") {
+    return (
+      <DuplicateLlmProjectEvaluator
+        projectEvaluator={projectEvaluator}
+        evaluator={evaluator}
+        kind={kind ?? "LLM"}
+      />
+    );
+  }
+  if (evaluator.__typename === "DecisionEvaluator") {
+    const decisionEvaluator = readDecisionEvaluatorData(evaluator);
+    if (decisionEvaluator) {
+      return (
+        <DuplicateDecisionProjectEvaluator
+          projectEvaluator={projectEvaluator}
+          evaluator={decisionEvaluator}
+          kind={kind ?? "DECISION"}
+        />
+      );
+    }
+  }
+  return (
+    <ProjectEvaluatorSlideoverError
+      title={DUPLICATE_ERROR_TITLE}
+      message="Only LLM and decision evaluators can be duplicated."
+      onOpenChange={onOpenChange}
+    />
+  );
+}
+
+/** The fields a duplicate keeps of every kind of source, under a copy of its name. */
+function useDuplicateSharedFields({
+  projectEvaluator,
+  inputSchema,
+}: {
+  projectEvaluator: DuplicatedProjectEvaluator;
+  inputSchema: unknown;
+}): EvaluatorKindSharedFields {
+  const takenNames = useTakenCopyNames(projectEvaluator.name);
+  return {
+    globalName: getEvaluatorCopyName(projectEvaluator.name, takenNames),
+    description: projectEvaluator.evaluator.description ?? "",
+    inputMapping: {
+      pathMapping: { ...projectEvaluator.inputMapping.pathMapping },
+      literalMapping: { ...projectEvaluator.inputMapping.literalMapping },
+    },
+    inputDescriptions: getInputDescriptionsFromSchema(inputSchema),
+  };
+}
+
+function DuplicateLlmProjectEvaluator({
+  projectEvaluator,
+  evaluator,
+  kind,
+}: {
+  projectEvaluator: DuplicatedProjectEvaluator;
+  evaluator: DuplicatedProjectEvaluator["evaluator"];
+  kind: EvaluatorDuplicateKind;
+}) {
+  const onOpenChange = useCloseSlideover();
+  const fields = useDuplicateSharedFields({
+    projectEvaluator,
+    inputSchema: evaluator.llmInputSchema,
+  });
+  const { promptVersion } = evaluator;
+  if (!promptVersion) {
+    return (
+      <ProjectEvaluatorSlideoverError
+        title={DUPLICATE_ERROR_TITLE}
+        message={UNSUPPORTED_PROMPT_TEMPLATE_ERROR}
+        onOpenChange={onOpenChange}
+      />
+    );
+  }
+  return (
+    <DuplicateProjectEvaluatorRoute
+      projectEvaluator={projectEvaluator}
+      kind={kind}
+      source={readLlmEvaluatorDraftSource({
+        fields,
+        promptVersionRef: promptVersion,
+        templateFormat: promptVersion.templateFormat,
+        outputConfigs: convertProjectEvaluatorOutputConfigs(
+          evaluator.outputConfigs ?? []
+        ),
+        includeExplanation: inferIncludeExplanationFromPrompt(
+          promptVersion.tools
+        ),
+      })}
+    />
+  );
+}
+
+function DuplicateDecisionProjectEvaluator({
+  projectEvaluator,
+  evaluator,
+  kind,
+}: {
+  projectEvaluator: DuplicatedProjectEvaluator;
+  evaluator: DecisionEvaluatorData;
+  kind: EvaluatorDuplicateKind;
+}) {
+  const onOpenChange = useCloseSlideover();
+  const fields = useDuplicateSharedFields({
+    projectEvaluator,
+    inputSchema: evaluator.inputSchema,
+  });
+  const decisionVersion = useFetchedDecisionVersion({
+    decisionId: evaluator.decisionVersion.decision.id,
+    decisionVersionId: evaluator.decisionVersion.id,
+  });
+  if (!decisionVersion) {
+    return (
+      <ProjectEvaluatorSlideoverError
+        title={DUPLICATE_ERROR_TITLE}
+        message="This evaluator's decision version no longer exists."
+        onOpenChange={onOpenChange}
+      />
+    );
+  }
+  return (
+    <DuplicateProjectEvaluatorRoute
+      projectEvaluator={projectEvaluator}
+      kind={kind}
+      source={readDecisionEvaluatorDraftSource({
+        fields,
+        decisionVersion,
+        scoringConfig: evaluator.scoringConfig,
+      })}
+    />
+  );
+}
+
+function DuplicateProjectEvaluatorRoute({
+  projectEvaluator,
+  source,
+  kind,
+}: {
+  projectEvaluator: DuplicatedProjectEvaluator;
+  source: EvaluatorDraftSource;
+  kind: EvaluatorDuplicateKind;
+}) {
+  const seed = useEvaluatorDuplicateSeed({ source, kind });
+  const [creationMode] = useState<ProjectEvaluatorCreationMode>(() => ({
+    kind: "duplicate",
+    initialState: {
+      sourceName: projectEvaluator.name,
+      sourceKind: source.kind,
+      scope: {
+        targetType: projectEvaluator.evaluationTarget,
+        filterCondition: projectEvaluator.filterCondition,
+        samplingRate: projectEvaluator.samplingRate,
+        evaluationDelaySeconds: projectEvaluator.evaluationDelaySeconds,
+        tracingEnabled: projectEvaluator.tracingEnabled,
+      },
+      seed,
+    },
+  }));
+  return <CreateProjectEvaluatorRoute creationMode={creationMode} />;
 }
 
 export function EditProjectEvaluatorPage() {

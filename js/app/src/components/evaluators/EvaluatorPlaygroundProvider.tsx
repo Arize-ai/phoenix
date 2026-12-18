@@ -3,7 +3,10 @@ import { useMemo } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
 import type { EvaluatorPlaygroundProviderQuery } from "@phoenix/components/evaluators/__generated__/EvaluatorPlaygroundProviderQuery.graphql";
-import { makeLLMEvaluatorInstance } from "@phoenix/components/evaluators/EvaluatorChatTemplate/utils";
+import {
+  makeLLMEvaluatorInstance,
+  type StartingLlmModel,
+} from "@phoenix/components/evaluators/EvaluatorChatTemplate/utils";
 import type { fetchPlaygroundPrompt_promptVersionToInstance_promptVersion$key } from "@phoenix/components/playground/__generated__/fetchPlaygroundPrompt_promptVersionToInstance_promptVersion.graphql";
 import { promptVersionToInstance } from "@phoenix/components/playground/fetchPlaygroundPrompt";
 import { NoInstalledProvider } from "@phoenix/components/playground/NoInstalledProvider";
@@ -24,6 +27,7 @@ export const EvaluatorPlaygroundProvider = ({
   promptName,
   promptId,
   defaultMessages,
+  defaultModel,
   templateFormat = TemplateFormats.Mustache,
 }: PropsWithChildren<{
   promptId?: string;
@@ -31,6 +35,8 @@ export const EvaluatorPlaygroundProvider = ({
   promptVersionRef?: fetchPlaygroundPrompt_promptVersionToInstance_promptVersion$key;
   promptVersionTag?: string;
   defaultMessages?: PlaygroundChatTemplate["messages"];
+  /** The model a new prompt starts on, in place of the default provider's. */
+  defaultModel?: StartingLlmModel;
   templateFormat?: TemplateFormat;
 }>) => {
   const { modelProviders } = useLazyLoadQuery<EvaluatorPlaygroundProviderQuery>(
@@ -67,7 +73,11 @@ export const EvaluatorPlaygroundProvider = ({
         },
       ];
     }
-    return makeLLMEvaluatorInstance({ modelConfigByProvider, defaultMessages });
+    return makeLLMEvaluatorInstance({
+      modelConfigByProvider,
+      defaultMessages,
+      model: defaultModel,
+    });
   }, [
     modelConfigByProvider,
     promptId,
@@ -75,6 +85,7 @@ export const EvaluatorPlaygroundProvider = ({
     promptVersionRef,
     promptVersionTag,
     defaultMessages,
+    defaultModel,
   ]);
 
   if (!hasInstalledProvider) {
