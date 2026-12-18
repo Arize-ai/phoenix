@@ -10,9 +10,10 @@
     <sub><b>English</b> · <a href="docs/i18n/README.zh.md">中文</a> · <a href="docs/i18n/README.zh-TW.md">繁體中文</a> · <a href="docs/i18n/README.ja.md">日本語</a> · <a href="docs/i18n/README.pt-PT.md">Português (PT)</a> · <a href="docs/i18n/README.pt-BR.md">Português (BR)</a> · <a href="docs/i18n/README.ko.md">한국어</a> · <a href="docs/i18n/README.es.md">Español</a> · <a href="docs/i18n/README.de.md">Deutsch</a> · <a href="docs/i18n/README.fr.md">Français</a> · <a href="docs/i18n/README.he.md">עברית</a> · <a href="docs/i18n/README.ar.md">العربية</a> · <a href="docs/i18n/README.ru.md">Русский</a> · <a href="docs/i18n/README.pl.md">Polski</a> · <a href="docs/i18n/README.cs.md">Čeština</a> · <a href="docs/i18n/README.nl.md">Nederlands</a> · <a href="docs/i18n/README.tr.md">Türkçe</a> · <a href="docs/i18n/README.uk.md">Українська</a> · <a href="docs/i18n/README.vi.md">Tiếng Việt</a> · <a href="docs/i18n/README.tl.md">Tagalog</a> · <a href="docs/i18n/README.id.md">Indonesia</a> · <a href="docs/i18n/README.th.md">ไทย</a> · <a href="docs/i18n/README.hi.md">हिन्दी</a> · <a href="docs/i18n/README.bn.md">বাংলা</a> · <a href="docs/i18n/README.ur.md">اردو</a> · <a href="docs/i18n/README.ro.md">Română</a> · <a href="docs/i18n/README.sv.md">Svenska</a> · <a href="docs/i18n/README.it.md">Italiano</a> · <a href="docs/i18n/README.el.md">Ελληνικά</a> · <a href="docs/i18n/README.hu.md">Magyar</a> · <a href="docs/i18n/README.fi.md">Suomi</a> · <a href="docs/i18n/README.da.md">Dansk</a> · <a href="docs/i18n/README.no.md">Norsk</a></sub>
     <br/>
     <br/>
-    <a target="_blank" href="https://pypi.org/project/arize-phoenix/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/arize-phoenix?color=blue"></a>
-    <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix/tags"><img alt="Docker image version" src="https://img.shields.io/docker/v/arizephoenix/phoenix?sort=semver&logo=docker&label=image&color=blue"></a>
-    <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers"><img alt="Star Arize Phoenix on GitHub" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=social&label=Star"></a>
+    <a target="_blank" href="https://pypi.org/project/arize-phoenix/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/arize-phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=pypi&logoColor=white&label=pypi"></a>
+    <a target="_blank" href="https://pypistats.org/packages/arize-phoenix"><img alt="PyPI downloads per month" src="https://img.shields.io/pypi/dm/arize-phoenix?style=flat-square&labelColor=24292f&color=0969da&label=downloads"></a>
+    <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/arizephoenix/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=docker&logoColor=white&label=pulls"></a>
+    <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=github&logoColor=white&label=stars"></a>
     <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=8e8e8b34-7900-43fa-a38f-1f070bd48c64&page=README.md" />
 </p>
 
@@ -438,6 +439,11 @@ Join our community to connect with thousands of AI builders.
 - 💼 Follow us on [LinkedIn](https://www.linkedin.com/showcase/113218220).
 - 🦋 Follow us on [Bluesky](https://bsky.app/profile/arize-phoenix.bsky.social).
 - 🧑‍🏫 Deep dive into everything [Agents](http://arize.com/ai-agents/) and [LLM Evaluations](https://arize.com/llm-evaluation) on Arize's Learning Hubs.
+
+<p>
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" height="44" /></picture></a>
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" height="44" /></picture></a>
+</p>
 
 ## Breaking Changes
 
