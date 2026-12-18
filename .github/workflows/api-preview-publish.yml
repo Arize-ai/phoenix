@@ -1,0 +1,25 @@
+name: Publish API preview
+
+on:
+  # The trusted workflow renders the comparisons without checking out pull request code.
+  workflow_run: # zizmor: ignore[dangerous-triggers] The pinned publisher consumes extraction data only.
+    workflows: [API preview]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  # Keep each base snapshot available to pull requests waiting for it.
+  group: api-preview-publish-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
+  cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
+
+jobs:
+  publish:
+    if: github.repository == 'Arize-ai/phoenix' && github.event.workflow_run.conclusion == 'success'
+    uses: githubnext/projections/.github/workflows/pull-request.yml@b826870ee5f6543bb0ba02a5178a302c4e9cffb5 # v0.9.0
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    with:
+      pr-artifacts: true
