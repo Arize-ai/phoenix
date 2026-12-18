@@ -1,7 +1,6 @@
 import logging
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum
 from itertools import chain
 from typing import Any, Optional, cast
@@ -147,24 +146,6 @@ async def insert_dataset_version(
     return cast(DatasetVersionId, id_)
 
 
-async def insert_dataset_example(
-    session: AsyncSession,
-    dataset_id: DatasetId,
-    span_rowid: Optional[SpanRowId] = None,
-    external_id: Optional[str] = None,
-) -> DatasetExampleId:
-    id_ = await session.scalar(
-        insert(models.DatasetExample)
-        .values(
-            dataset_id=dataset_id,
-            span_rowid=span_rowid,
-            external_id=external_id,
-        )
-        .returning(models.DatasetExample.id)
-    )
-    return cast(DatasetExampleId, id_)
-
-
 async def insert_dataset_example_revision(
     session: AsyncSession,
     dataset_version_id: DatasetVersionId,
@@ -196,7 +177,6 @@ async def bulk_insert_dataset_examples(
     dataset_id: DatasetId,
     span_rowids: Sequence[Optional[SpanRowId]],
     external_ids: Optional[Sequence[Optional[str]]] = None,
-    created_at: Optional[datetime] = None,
     batch_size: int = DEFAULT_BATCH_SIZE,
 ) -> list[DatasetExampleId]:
     """
@@ -207,7 +187,6 @@ async def bulk_insert_dataset_examples(
         dataset_id: The dataset to add examples to
         span_rowids: List of span row IDs (or None) for each example, in order
         external_ids: Optional list of external IDs (or None) for each example, in order
-        created_at: Timestamp for all examples
         batch_size: Number of records per batch insert
 
     Returns:
@@ -229,16 +208,15 @@ async def bulk_insert_dataset_examples(
                 "external_id": batch_external_ids[batch_idx]
                 if batch_external_ids is not None
                 else None,
-                "created_at": created_at,
             }
             for batch_idx, span_rowid in enumerate(batch)
         ]
 
-        # Use INSERT ... RETURNING to get IDs in order
+        # IDs are allocated in VALUES order, but RETURNING does not guarantee its row order
         result = await session.execute(
             insert(models.DatasetExample).values(records).returning(models.DatasetExample.id)
         )
-        batch_ids = [row[0] for row in result.fetchall()]
+        batch_ids = sorted(row[0] for row in result.fetchall())
         all_ids.extend(batch_ids)
 
     return all_ids
@@ -250,7 +228,6 @@ async def bulk_insert_dataset_example_revisions(
     example_ids: Sequence[DatasetExampleId],
     examples: Sequence[ExampleWithHash],
     revision_kind: RevisionKind = RevisionKind.CREATE,
-    created_at: Optional[datetime] = None,
     batch_size: int = DEFAULT_BATCH_SIZE,
 ) -> list[DatasetExampleRevisionId]:
     """
@@ -262,7 +239,6 @@ async def bulk_insert_dataset_example_revisions(
         example_ids: List of example IDs (must match order of examples)
         examples: List of examples with pre-computed content hashes
         revision_kind: The kind of revision (CREATE, PATCH, DELETE)
-        created_at: Timestamp for all revisions
         batch_size: Number of records per batch insert
 
     Returns:
@@ -292,7 +268,6 @@ async def bulk_insert_dataset_example_revisions(
                 "metadata_": example.content.metadata,
                 "content_hash": example.content_hash,
                 "revision_kind": revision_kind.value,
-                "created_at": created_at,
             }
             for example_id, example in zip(batch_example_ids, batch_examples)
         ]
@@ -947,40 +922,46 @@ async def _write_revisions_for_changes(
     span_id_to_rowid = await resolve_span_ids_to_rowids(
         session, [r.content.span_id for r in diff.create_examples]
     )
-    for new_revision in diff.create_examples:
-        content = new_revision.content
-        span_rowid = span_id_to_rowid.get(content.span_id) if content.span_id else None
-        existing_example_id = (
-            external_id_to_existing_example_id.get(content.external_id)
-            if content.external_id is not None
-            else None
-        )
-        if existing_example_id is not None:
-            example_id = existing_example_id
-        else:
-            example_id = await insert_dataset_example(
-                session=session,
-                dataset_id=dataset_id,
-                span_rowid=span_rowid,
-                external_id=content.external_id,
-            )
-        await insert_dataset_example_revision(
+    existing_example_ids = [
+        external_id_to_existing_example_id.get(example.content.external_id)
+        if example.content.external_id is not None
+        else None
+        for example in diff.create_examples
+    ]
+    examples_needing_rows = [
+        example.content
+        for example, existing_example_id in zip(diff.create_examples, existing_example_ids)
+        if existing_example_id is None
+    ]
+    new_example_ids = iter(
+        await bulk_insert_dataset_examples(
             session=session,
-            dataset_version_id=dataset_version_id,
-            dataset_example_id=example_id,
-            input=content.input,
-            output=content.output,
-            metadata=content.metadata,
-            revision_kind=RevisionKind.CREATE,
-            content_hash=new_revision.content_hash,
+            dataset_id=dataset_id,
+            span_rowids=[
+                span_id_to_rowid.get(content.span_id) if content.span_id else None
+                for content in examples_needing_rows
+            ],
+            external_ids=[content.external_id for content in examples_needing_rows],
         )
-        created_examples.append(
-            ExampleWithExternalID(
-                content=content,
-                example_id=example_id,
-                content_hash=new_revision.content_hash,
-            )
+    )
+    example_ids = [
+        existing_example_id if existing_example_id is not None else next(new_example_ids)
+        for existing_example_id in existing_example_ids
+    ]
+    await bulk_insert_dataset_example_revisions(
+        session=session,
+        dataset_version_id=dataset_version_id,
+        example_ids=example_ids,
+        examples=diff.create_examples,
+    )
+    created_examples.extend(
+        ExampleWithExternalID(
+            content=example.content,
+            example_id=example_id,
+            content_hash=example.content_hash,
         )
+        for example, example_id in zip(diff.create_examples, example_ids)
+    )
     return created_examples
 
 
