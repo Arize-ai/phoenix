@@ -417,7 +417,11 @@ export interface paths {
         get: operations["getDatasetExamples"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Permanently delete examples from a dataset
+         * @description Permanently delete examples and all of their revisions from every version of the dataset. The experiment runs on these examples, their evaluations, their task and evaluator traces, and their experiment logs are deleted too. The dataset, its versions, its experiments, and its other examples are kept. This cannot be undone. Example IDs that are not in the dataset are skipped, so a repeated request succeeds. Wait for experiments on the dataset to finish first, because runs and traces that arrive after the request are kept.
+         */
+        delete: operations["deleteDatasetExamples"];
         options?: never;
         head?: never;
         patch?: never;
@@ -519,6 +523,269 @@ export interface paths {
         };
         /** Download dataset examples as OpenAI evals JSONL file */
         get: operations["getDatasetJSONLOpenAIEvals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evaluators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evaluators
+         * @description List evaluator definitions, newest first, whether or not anything binds them.
+         *
+         *     Items are identified by their own typed ids, and the cursor is a separate value:
+         *     pass `next_cursor` back as is.
+         */
+        get: operations["getEvaluators"];
+        put?: never;
+        /**
+         * Create Evaluator
+         * @description Create an evaluator definition that nothing binds yet.
+         *
+         *     An LLM evaluator runs an existing prompt version; a code evaluator is created with its
+         *     first version. The name must be unique among evaluators: a clash is refused with 409
+         *     `already_exists`, whose `existing_id` names the evaluator holding it.
+         */
+        post: operations["createEvaluator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evaluators/{evaluator_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evaluator
+         * @description Read a definition, including its current code or the prompt version it runs.
+         *
+         *     Built-in definitions are read-only.
+         */
+        get: operations["getEvaluator"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Evaluator
+         * @description Delete a definition that nothing binds; a missing evaluator is ignored.
+         *
+         *     A definition still bound by a project or dataset is refused with 409; delete those
+         *     bindings first. Deleting an LLM evaluator removes the tag that pins its version and keeps
+         *     the prompt. Built-in evaluators cannot be deleted.
+         */
+        delete: operations["deleteEvaluator"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Evaluator
+         * @description Edit a definition; the change applies to every binding that references it.
+         *
+         *     Omitted fields keep their values. Code is appended through the versions endpoint and
+         *     prompt content through the prompts API; this route only moves pointers to them.
+         */
+        patch: operations["patchEvaluator"];
+        trace?: never;
+    };
+    "/v1/evaluators/{evaluator_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Code Evaluator Versions
+         * @description List a code evaluator's versions, newest first. Only code evaluators have versions.
+         */
+        get: operations["listCodeEvaluatorVersions"];
+        put?: never;
+        /**
+         * Create Code Evaluator Version
+         * @description Append immutable code, returning 200 when it matches the current version.
+         *
+         *     Configuration sent alongside (sandbox, input mapping, outputs, description) is applied in
+         *     the same transaction, so bindings never see new code with the old configuration. Pass
+         *     `expected_current_version_id` to be refused with 409 if another deployment landed first.
+         *     Deduplication compares against the current version only, so restoring older source
+         *     creates another version.
+         */
+        post: operations["createCodeEvaluatorVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_identifier}/evaluators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Evaluators
+         * @description List evaluator bindings in a project. The identifier is decoded as a GlobalID first and
+         *     otherwise treated as a name.
+         */
+        get: operations["getProjectEvaluators"];
+        put?: never;
+        /**
+         * Create Project Evaluator
+         * @description Bind an existing LLM, code, or decision evaluator definition to a project.
+         *
+         *     The project identifier is decoded as a GlobalID first and otherwise treated as a name.
+         *     SPAN evaluators run on matching sampled spans. TRACE and SESSION evaluators run once per
+         *     trace or session, after the first quiet period following the evaluation delay. A name the
+         *     project already uses is refused with 409 `already_exists` and that binding's
+         *     `existing_id`.
+         */
+        post: operations["createProjectEvaluator"];
+        /**
+         * Delete Project Evaluators
+         * @description Delete up to 1000 of a project's bindings in one transaction.
+         *
+         *     Missing bindings are ignored; a binding of another project is refused with 422 before
+         *     any change. Each deleted binding's trace project and recorded traces are removed; evaluator
+         *     definitions and prompts are kept.
+         */
+        delete: operations["deleteProjectEvaluators"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project_evaluators/{project_evaluator_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Evaluator
+         * @description Fetch binding settings. Use evaluator_id to retrieve the shared definition.
+         */
+        get: operations["getProjectEvaluator"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Project Evaluator
+         * @description Delete a binding; a missing binding is ignored.
+         *
+         *     The binding's trace project and recorded traces are deleted. Its evaluator definition and
+         *     prompt are kept. Delete a definition that nothing binds with
+         *     DELETE /v1/evaluators/{evaluator_id}.
+         */
+        delete: operations["deleteProjectEvaluator"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Project Evaluator
+         * @description Update only binding settings. Evaluation target and evaluator kind are immutable.
+         */
+        patch: operations["patchProjectEvaluator"];
+        trace?: never;
+    };
+    "/v1/datasets/{dataset_identifier}/evaluators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dataset Evaluators
+         * @description List dataset bindings with their stored overrides and an opaque pagination cursor.
+         */
+        get: operations["getDatasetEvaluators"];
+        put?: never;
+        /**
+         * Create Dataset Evaluator
+         * @description Bind an existing evaluator definition to a dataset.
+         *
+         *     The dataset identifier is decoded as a GlobalID first and otherwise treated as a name.
+         *     Binding descriptions and output configurations override the shared definition; null
+         *     inherits it. Decision bindings always inherit their output configurations.
+         *     Input mappings are always dataset-specific. A name the dataset already uses
+         *     is refused with 409 `already_exists` and that binding's `existing_id`. This registers an
+         *     evaluator and does not run an experiment.
+         */
+        post: operations["createDatasetEvaluator"];
+        /**
+         * Delete Dataset Evaluators
+         * @description Delete up to 1000 of a dataset's bindings in one transaction.
+         *
+         *     Missing bindings are ignored; a binding of another dataset is refused with 422 before
+         *     any change. Each deleted binding's trace project and recorded traces are removed; evaluator
+         *     definitions and prompts are kept.
+         */
+        delete: operations["deleteDatasetEvaluators"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dataset_evaluators/{dataset_evaluator_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dataset Evaluator
+         * @description Fetch binding settings. Null description/output configs inherit the shared definition.
+         */
+        get: operations["getDatasetEvaluator"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Dataset Evaluator
+         * @description Delete a binding; a missing binding is ignored.
+         *
+         *     The binding's trace project and recorded traces are deleted. Its evaluator definition and
+         *     prompt are kept. Delete a definition that nothing binds with
+         *     DELETE /v1/evaluators/{evaluator_id}.
+         */
+        delete: operations["deleteDatasetEvaluator"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Dataset Evaluator
+         * @description Update only the binding. Dataset and evaluator references are immutable.
+         *
+         *     LLM output overrides must be categorical. Decision bindings always inherit their
+         *     output configs. Use /evaluators/{evaluator_id} to modify a shared definition.
+         */
+        patch: operations["patchDatasetEvaluator"];
+        trace?: never;
+    };
+    "/v1/sandbox_configs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sandbox Configs
+         * @description List sandbox configurations, newest first. Provider credentials are not returned.
+         */
+        get: operations["getSandboxConfigs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -764,7 +1031,7 @@ export interface paths {
         post?: never;
         /**
          * Delete traces from a project
-         * @description Delete traces from a project without deleting the project or its configuration. Only traces whose start time is within the required `[start_time, end_time)` interval are deleted. Associated spans are cascade deleted, and project sessions left with no remaining traces are also deleted. Naive datetimes are interpreted as UTC.
+         * @description Delete traces from a project without deleting the project or its configuration. Only traces whose start time is within the required `[start_time, end_time)` interval are deleted. Associated spans are cascade deleted, and project sessions left with no remaining traces are also deleted. Naive datetimes are interpreted as UTC. Traces are deleted in batches, each committed on its own. Returns 409 when some traces stay in use by another operation; part of the clear may already be done, and the same request can be run again to finish it.
          */
         delete: operations["deleteProjectTraces"];
         options?: never;
@@ -941,7 +1208,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get a single span by span_identifier
+         * @description Fetch a single span by identifier. The identifier may be either a Global ID or an OpenTelemetry span_id. Returns the span in the same shape as the elements of the list-spans endpoint.
+         */
+        get: operations["getSpan"];
         put?: never;
         post?: never;
         /**
@@ -980,8 +1251,8 @@ export interface paths {
         get: operations["getPrompts"];
         put?: never;
         /**
-         * Create a new prompt
-         * @description Create a new prompt and its initial version. A prompt can have multiple versions.
+         * Create a prompt or add a version
+         * @description Create a prompt with its initial version. If a prompt with `prompt.name` already exists, add the version to it instead. Either way a version is created: the response is 201 with its URL in `Location`, and a `version_number` of 1 means the prompt was created too.
          */
         post: operations["postPromptVersion"];
         delete?: never;
@@ -1089,7 +1360,7 @@ export interface paths {
         put?: never;
         /**
          * Add tag to prompt version
-         * @description Add a new tag to a specific prompt version. Tags help identify and categorize different versions of a prompt.
+         * @description Point a tag at a prompt version. Tag names are unique within a prompt: if the version's prompt already has a tag of this name, it moves to this version. Returns 201 with the tag when it was created, or 200 when an existing tag moved.
          */
         post: operations["createPromptVersionTag"];
         delete?: never;
@@ -1118,6 +1389,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/prompts/{prompt_identifier}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clone a prompt
+         * @description Clone a prompt and all of its versions. Tags are not copied. Returns 409 if a prompt with the given name already exists.
+         */
+        post: operations["clonePrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/prompts/{prompt_identifier}": {
         parameters: {
             query?: never;
@@ -1130,7 +1421,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a prompt
-         * @description Delete a prompt and all its versions, tags, and labels by identifier.
+         * @description Delete a prompt and all its versions, tags, and labels by identifier. Returns 409 if one or more LLM evaluators use the prompt.
          */
         delete: operations["deletePrompt"];
         options?: never;
@@ -1140,6 +1431,306 @@ export interface paths {
          * @description Update a prompt's description and metadata by identifier.
          */
         patch: operations["patchPrompt"];
+        trace?: never;
+    };
+    "/v1/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List decisions
+         * @description Retrieve a paginated list of saved decisions, newest first, optionally filtered by name or label. A decision can have multiple versions.
+         */
+        get: operations["getDecisions"];
+        put?: never;
+        /**
+         * Create a decision or add a version
+         * @description Create a decision with its initial version. If a decision with `decision.name` already exists, add the version to it instead; that decision's description and metadata change only when given. Optional `tags` are set on the new version, moving any tag of that name from another version of the decision.
+         */
+        post: operations["postDecisionVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decisions/{decision_identifier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a decision
+         * @description Retrieve a decision's name, description, and metadata by GlobalID or name. Its versions are listed by `GET /v1/decisions/{decision_identifier}/versions`.
+         */
+        get: operations["getDecision"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a decision
+         * @description Delete a decision with all its versions, tags, and labels, by GlobalID or name. A decision run by an evaluator is refused with 409; delete the evaluator first. Experiments that ran a deleted version keep their results.
+         */
+        delete: operations["deleteDecision"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a decision
+         * @description Update a decision's description and/or metadata by GlobalID or name. An omitted field is left unchanged; a null description clears it, and metadata is replaced as a whole. At least one field is required.
+         */
+        patch: operations["patchDecision"];
+        trace?: never;
+    };
+    "/v1/decisions/{decision_identifier}/clones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clone a decision
+         * @description Create a new decision that copies a decision's version history, by GlobalID or name. Each copied version keeps its author; tags are not copied. The copy's `source_decision_id` names the source. A name that is taken is refused with 409.
+         */
+        post: operations["cloneDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decisions/{decision_identifier}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List decision versions
+         * @description Retrieve a paginated list of a decision's versions, newest first.
+         */
+        get: operations["listDecisionVersions"];
+        put?: never;
+        /**
+         * Create a decision version
+         * @description Add a version to an existing decision, by GlobalID or name. Optional `tags` are set on the new version, moving any tag of that name from another version.
+         */
+        post: operations["createDecisionVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decisions/{decision_identifier}/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the latest decision version
+         * @description Retrieve the most recent version of a decision, by GlobalID or name.
+         */
+        get: operations["getDecisionVersionLatest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decisions/{decision_identifier}/tags/{tag_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a decision version by tag
+         * @description Retrieve the version of a decision that a tag, such as `production`, points to.
+         */
+        get: operations["getDecisionVersionByTagName"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decision_versions/{decision_version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a decision version by ID
+         * @description Retrieve a specific decision version by its GlobalID.
+         */
+        get: operations["getDecisionVersionByDecisionVersionId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decision_versions/{decision_version_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List decision version tags
+         * @description Retrieve a paginated list of the tags that point to a decision version.
+         */
+        get: operations["getDecisionVersionTags"];
+        put?: never;
+        /**
+         * Tag a decision version
+         * @description Point a tag at a decision version. Tag names are unique within a decision: if the version's decision already has a tag of this name, it moves to this version and keeps its description unless a new one is given. Returns 201 with the tag when it was created, or 200 when an existing tag moved.
+         */
+        post: operations["createDecisionVersionTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decision_versions/{decision_version_id}/tags/{tag_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a decision version tag
+         * @description Delete a tag by name. The tag is resolved within the decision of the given version.
+         */
+        delete: operations["deleteDecisionVersionTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decision_labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List decision labels
+         * @description Retrieve a paginated list of decision labels, newest first.
+         */
+        get: operations["listDecisionLabels"];
+        put?: never;
+        /**
+         * Create a decision label
+         * @description Create a decision label. Label names are unique; a taken name is refused with 409.
+         */
+        post: operations["createDecisionLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decision_labels/{decision_label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a decision label
+         * @description Retrieve a decision label by its GlobalID.
+         */
+        get: operations["getDecisionLabel"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a decision label
+         * @description Delete a decision label. It is removed from every decision it is applied to.
+         */
+        delete: operations["deleteDecisionLabel"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a decision label
+         * @description Update a decision label's name, color, and/or description. An omitted field is left unchanged; at least one is required. A taken name is refused with 409.
+         */
+        patch: operations["patchDecisionLabel"];
+        trace?: never;
+    };
+    "/v1/decisions/{decision_identifier}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a decision's labels
+         * @description Retrieve the labels applied to a decision, by GlobalID or name.
+         */
+        get: operations["listDecisionLabelsForDecision"];
+        /**
+         * Replace a decision's labels
+         * @description Replace the set of labels applied to a decision: listed labels not yet applied are added, and applied labels not listed are removed. An empty list removes all labels.
+         */
+        put: operations["setDecisionLabels"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decisions/{decision_identifier}/labels/{decision_label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Apply a label to a decision
+         * @description Apply a label to a decision. Applying a label that is already applied changes nothing.
+         */
+        put: operations["addDecisionLabelToDecision"];
+        post?: never;
+        /**
+         * Remove a label from a decision
+         * @description Remove a label from a decision without deleting the label. Removing a label that is not applied changes nothing.
+         */
+        delete: operations["removeDecisionLabelFromDecision"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/projects": {
@@ -1223,7 +1814,7 @@ export interface paths {
         };
         /**
          * List built-in model provider families
-         * @description Retrieve the built-in model provider families available to this deployment. Built-in families are a fixed enum rather than stored records, so this list is not paginated; it is narrowed by the PHOENIX_ALLOWED_PROVIDERS environment variable when that is set. User-defined providers are listed separately by `GET /v1/custom_model_providers`.
+         * @description Retrieve the built-in model provider families available to this deployment. Built-in families are a fixed enum rather than stored records, so this list is not paginated; it is narrowed by the PHOENIX_ALLOWED_PROVIDERS environment variable when that is set. By default, or with `model_type=CHAT`, only providers that offer chat models are listed, because that list feeds chat-only surfaces such as prompts and `POST /v1/chat/completions`. With `model_type=DECISION`, the providers that offer decision models are listed instead, for `/v1/decisions`. User-defined providers are listed separately by `GET /v1/custom_model_providers`.
          */
         get: operations["getModelProviders"];
         put?: never;
@@ -1613,7 +2204,7 @@ export interface paths {
         };
         /**
          * Logout
-         * @description Log out user by revoking tokens and clearing cookies.
+         * @description Log out of every browser session by revoking its tokens, and clear the cookies.
          */
         get: operations["_logout_auth_logout_get"];
         put?: never;
@@ -1953,7 +2544,1008 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    "project.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["projectCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["projectUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["projectDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["datasetCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["datasetUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["datasetDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_version.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset version created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["datasetVersionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "experiment.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Experiment created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["experimentCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "experiment.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Experiment updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["experimentUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "experiment.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Experiment deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["experimentDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prompt created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["promptCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prompt updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["promptUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prompt deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["promptDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prompt version created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["promptVersionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version_tag.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prompt version tag created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["promptVersionTagCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version_tag.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prompt version tag updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["promptVersionTagUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version_tag.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prompt version tag deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["promptVersionTagDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decision created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["decisionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decision updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["decisionUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decision deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["decisionDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decision version created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["decisionVersionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version_tag.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decision version tag created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["decisionVersionTagCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version_tag.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decision version tag updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["decisionVersionTagUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version_tag.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decision version tag deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["decisionVersionTagDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "evaluator.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluator created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["evaluatorCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "evaluator.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluator updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["evaluatorUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "evaluator.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluator deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["evaluatorDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project_evaluator.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project evaluator created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["projectEvaluatorCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project_evaluator.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project evaluator updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["projectEvaluatorUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project_evaluator.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project evaluator deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["projectEvaluatorDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_evaluator.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset evaluator created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["datasetEvaluatorCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_evaluator.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset evaluator updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["datasetEvaluatorUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_evaluator.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset evaluator deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["datasetEvaluatorDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "annotation_config.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annotation config created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["annotationConfigCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "annotation_config.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annotation config updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["annotationConfigUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "annotation_config.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annotation config deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["annotationConfigDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * User created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["userCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * User updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["userUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * User deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["userDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user_api_key.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * User api key created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["userApiKeyCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user_api_key.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * User api key deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["userApiKeyDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "system_api_key.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * System api key created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["systemApiKeyCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "system_api_key.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * System api key deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["systemApiKeyDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "custom_model_provider.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Custom model provider created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["customModelProviderCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "custom_model_provider.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Custom model provider updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["customModelProviderUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "custom_model_provider.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Custom model provider deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["customModelProviderDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sandbox_config.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sandbox config created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["sandboxConfigCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sandbox_config.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sandbox config updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["sandboxConfigUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sandbox_config.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sandbox config deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["sandboxConfigDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "webhook.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webhook test
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["webhookTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         /** AddDatasetLabelToDatasetResponseBody */
@@ -2095,6 +3687,49 @@ export interface components {
             /** Data */
             data: components["schemas"]["InsertedTraceAnnotation"][];
         };
+        /**
+         * AnnotationConfigEvent
+         * @description An annotation config was created, updated, or deleted.
+         */
+        AnnotationConfigEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "annotation_config.created" | "annotation_config.updated" | "annotation_config.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "annotation_config";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["AnnotationConfigEventData"];
+        };
+        /** AnnotationConfigEventData */
+        AnnotationConfigEventData: {
+            /** Annotation Config */
+            annotation_config: components["schemas"]["CategoricalAnnotationConfig"] | components["schemas"]["ContinuousAnnotationConfig"] | components["schemas"]["FreeformAnnotationConfig"];
+        };
         /** AnnotationResult */
         AnnotationResult: {
             /**
@@ -2209,9 +3844,30 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BuiltInEvaluatorDefinition */
+        BuiltInEvaluatorDefinition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "builtin";
+            /** Id */
+            id: string;
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description: string | null;
+            /** Key */
+            key: string;
+            /** Input Schema */
+            input_schema: {
+                [key: string]: unknown;
+            };
+            /** Output Configs */
+            output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
+        };
         /** BuiltInModelProvider */
         BuiltInModelProvider: {
-            /** @description The provider family identifier, accepted wherever a built-in model provider is specified (e.g. 'OPENAI'). */
+            /** @description The provider family identifier, accepted wherever a built-in model provider of the listed model type is specified (e.g. 'OPENAI'): prompts and chat completions for CHAT, decisions for DECISION. */
             provider: components["schemas"]["ModelProvider"];
             /**
              * Name
@@ -2473,6 +4129,88 @@ export interface components {
              */
             value: string;
         };
+        /** ChoiceScoring */
+        ChoiceScoring: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+            /** Scores */
+            scores?: {
+                [key: string]: number;
+            };
+            /** @default NONE */
+            optimization_direction?: components["schemas"]["OptimizationDirection"];
+        };
+        /**
+         * CloneDecisionRequestBody
+         * @description The new decision's name, and optionally its own description and metadata.
+         */
+        CloneDecisionRequestBody: {
+            /** @description The new decision's name. It must not be taken. */
+            name: components["schemas"]["Identifier"];
+            /**
+             * Description
+             * @description The copy's description. Omit to copy the source's.
+             */
+            description?: string | null;
+            /**
+             * Metadata
+             * @description The copy's metadata. Omit to copy the source's.
+             */
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        /** CloneDecisionResponseBody */
+        CloneDecisionResponseBody: {
+            data: components["schemas"]["Decision"];
+        };
+        /** ClonePromptRequestBody */
+        ClonePromptRequestBody: {
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description?: string | null;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ClonePromptResponseBody */
+        ClonePromptResponseBody: {
+            data: components["schemas"]["Prompt"];
+        };
+        /** CodeEvaluatorDefinition */
+        CodeEvaluatorDefinition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "code";
+            /** Id */
+            id: string;
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description: string | null;
+            language: components["schemas"]["LanguageName"];
+            /** Sandbox Config Id */
+            sandbox_config_id: string | null;
+            input_mapping: components["schemas"]["InputMapping"] | null;
+            /** Output Configs */
+            output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
+            /** Current Version Id */
+            current_version_id: string | null;
+            /** Source Code */
+            source_code: string | null;
+            /**
+             * Input Schema
+             * @description The parameters of the current version's evaluate function, with a description on each the author described. Null without a version.
+             */
+            input_schema: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** CodeEvaluatorUIContext */
         CodeEvaluatorUIContext: {
             /**
@@ -2482,6 +4220,61 @@ export interface components {
             type: "code_evaluator";
             /** Evaluatornodeid */
             evaluatorNodeId?: string | null;
+        };
+        /** CodeEvaluatorVersion */
+        CodeEvaluatorVersion: {
+            /** Id */
+            id: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /** Source Code */
+            source_code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CodeEvaluatorVersionRequest */
+        CodeEvaluatorVersionRequest: {
+            /** Source Code */
+            source_code: string;
+            /**
+             * Expected Current Version Id
+             * @description GlobalID of the version the caller believes is current. When another version has been appended since, the request is refused with 409 instead of deploying over it.
+             */
+            expected_current_version_id?: string | null;
+            /**
+             * Description
+             * @description Configuration applied together with the new code. Omit to keep.
+             */
+            description?: string | null;
+            /**
+             * Sandbox Config Id
+             * @description Sandbox to run the new code in. Omit to keep; null clears it.
+             */
+            sandbox_config_id?: string | null;
+            /** @description Default input mapping for the new code's arguments. Omit to keep. */
+            input_mapping?: components["schemas"]["InputMapping"];
+            /**
+             * Output Configs
+             * @description Outputs the new code produces. Omit to keep.
+             */
+            output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
+            /**
+             * Input Schema
+             * @description Describes the evaluator's inputs, in the shape input_schema is returned. Only each property's description is stored; the inputs themselves come from the prompt's variables or the code's parameters, and describing one they do not declare is refused with 422. Omit to keep the stored descriptions of the parameters the new code still declares; null clears them.
+             */
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** CodeEvaluatorVersionsResponseBody */
+        CodeEvaluatorVersionsResponseBody: {
+            /** Data */
+            data: components["schemas"]["CodeEvaluatorVersion"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /**
          * CompactAgentSessionRequestBody
@@ -2631,6 +4424,58 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** CreateCodeEvaluatorRequest */
+        CreateCodeEvaluatorRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "code";
+            /** @description Unique among evaluators. */
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description?: string | null;
+            /** Source Code */
+            source_code: string;
+            language: components["schemas"]["LanguageName"];
+            /** Sandbox Config Id */
+            sandbox_config_id: string;
+            /** @description Default mapping from record fields to the function's arguments. */
+            input_mapping: components["schemas"]["InputMapping"];
+            /**
+             * Output Configs
+             * @description Outputs the code produces.
+             */
+            output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
+            /**
+             * Input Schema
+             * @description Describes the evaluator's inputs, in the shape input_schema is returned. Only each property's description is stored; the inputs themselves come from the prompt's variables or the code's parameters, and describing one they do not declare is refused with 422.
+             */
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** CreateDatasetEvaluatorRequest */
+        CreateDatasetEvaluatorRequest: {
+            /** @description Unique among this dataset's evaluators. */
+            name: components["schemas"]["Identifier"];
+            /**
+             * Evaluator Id
+             * @description GlobalID of the LLM, code, built-in, or decision evaluator definition to run. Create a definition through POST /v1/evaluators first.
+             */
+            evaluator_id: string;
+            input_mapping: components["schemas"]["InputMapping"];
+            /**
+             * Description
+             * @description Binding override. Null inherits the shared description.
+             */
+            description?: string | null;
+            /**
+             * Output Configs
+             * @description Omit or set to null to inherit the evaluator's output configs. An override needs at least one config with a unique name for each output. LLM bindings accept only categorical configs. Decision bindings always inherit their configs and reject non-null overrides.
+             */
+            output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
+        };
         /** CreateDatasetLabelRequestBody */
         CreateDatasetLabelRequestBody: {
             /**
@@ -2686,6 +4531,45 @@ export interface components {
         /** CreateDatasetSplitResponseBody */
         CreateDatasetSplitResponseBody: {
             data: components["schemas"]["DatasetSplit"];
+        };
+        /** CreateDecisionEvaluatorRequest */
+        CreateDecisionEvaluatorRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "decision";
+            name: components["schemas"]["Identifier"];
+            /** @description The decision version to run. */
+            decision: components["schemas"]["DecisionEvaluatorDecisionInput"];
+            /** Description */
+            description?: string | null;
+            scoring_config?: components["schemas"]["DecisionScoringConfig"];
+        };
+        /** CreateDecisionRequestBody */
+        CreateDecisionRequestBody: {
+            decision: components["schemas"]["DecisionData"];
+            version: components["schemas"]["DecisionVersionData"];
+            /** Tags */
+            tags?: components["schemas"]["DecisionVersionTagData"][] | null;
+        };
+        /** CreateDecisionResponseBody */
+        CreateDecisionResponseBody: {
+            data: components["schemas"]["DecisionVersion"];
+        };
+        /** CreateDecisionVersionRequestBody */
+        CreateDecisionVersionRequestBody: {
+            version: components["schemas"]["DecisionVersionData"];
+            /** Tags */
+            tags?: components["schemas"]["DecisionVersionTagData"][] | null;
+        };
+        /** CreateDecisionVersionResponseBody */
+        CreateDecisionVersionResponseBody: {
+            data: components["schemas"]["DecisionVersion"];
+        };
+        /** CreateDecisionVersionTagResponseBody */
+        CreateDecisionVersionTagResponseBody: {
+            data: components["schemas"]["DecisionVersionTag"];
         };
         /**
          * CreateExperimentRequestBody
@@ -2782,6 +4666,65 @@ export interface components {
              */
             id: string;
         };
+        /** CreateLLMEvaluatorRequest */
+        CreateLLMEvaluatorRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "llm";
+            /** @description Unique among evaluators. */
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description?: string | null;
+            /** @description The prompt version to run. Create the prompt and its version through the prompts API first. */
+            prompt: components["schemas"]["LLMEvaluatorPromptInput"];
+            /** Output Configs */
+            output_configs: components["schemas"]["CategoricalAnnotationConfigData"][];
+            /**
+             * Input Schema
+             * @description Describes the evaluator's inputs, in the shape input_schema is returned. Only each property's description is stored; the inputs themselves come from the prompt's variables or the code's parameters, and describing one they do not declare is refused with 422.
+             */
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** CreateProjectEvaluatorRequest */
+        CreateProjectEvaluatorRequest: {
+            /** @description Unique among this project's evaluators. */
+            name: components["schemas"]["Identifier"];
+            /**
+             * Evaluator Id
+             * @description GlobalID of the LLM, code, or decision evaluator definition to run. Create a definition through POST /v1/evaluators first.
+             */
+            evaluator_id: string;
+            evaluation_target: components["schemas"]["EvaluationTarget"];
+            /** Sampling Rate */
+            sampling_rate: number;
+            /**
+             * Filter Condition
+             * @default
+             */
+            filter_condition?: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled?: boolean;
+            /**
+             * Tracing Enabled
+             * @description Whether each evaluation writes a trace to the project evaluator's trace project. A trace records the evaluator's inputs, outputs, latency, and token cost. With tracing off, evaluations still write their annotations but no trace: that saves storage, but the evaluator's cost and evaluation time are no longer measured. Changing it applies to evaluations that start afterwards and does not re-evaluate anything.
+             * @default true
+             */
+            tracing_enabled?: boolean;
+            /** @description Null uses the evaluator's mapping. LLM evaluators have none, so only variables rooted at input, output, or metadata bind (for example {{metadata.turns}}); anything else needs input_mapping. */
+            input_mapping?: components["schemas"]["InputMapping"] | null;
+            /**
+             * Evaluation Delay Seconds
+             * @description Quiet period in seconds before a TRACE or SESSION evaluator runs. Null stores the server default. SPAN evaluators reject a non-null delay and store 0.
+             */
+            evaluation_delay_seconds?: number | null;
+        };
         /** CreateProjectRequestBody */
         CreateProjectRequestBody: {
             /** Name */
@@ -2797,6 +4740,8 @@ export interface components {
         CreatePromptRequestBody: {
             prompt: components["schemas"]["PromptData"];
             version: components["schemas"]["PromptVersionData"];
+            /** Tags */
+            tags?: components["schemas"]["PromptVersionTagData"][] | null;
         };
         /** CreatePromptResponseBody */
         CreatePromptResponseBody: {
@@ -2811,6 +4756,10 @@ export interface components {
         /** CreatePromptVersionResponseBody */
         CreatePromptVersionResponseBody: {
             data: components["schemas"]["PromptVersion"];
+        };
+        /** CreatePromptVersionTagResponseBody */
+        CreatePromptVersionTagResponseBody: {
+            data: components["schemas"]["PromptVersionTag"];
         };
         /** CreateSessionNoteRequestBody */
         CreateSessionNoteRequestBody: {
@@ -2898,6 +4847,29 @@ export interface components {
              */
             key: string;
         };
+        /** CreatedCodeEvaluatorVersion */
+        CreatedCodeEvaluatorVersion: {
+            /** Id */
+            id: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /** Source Code */
+            source_code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Was Created
+             * @description False when the source matched the current version, which is returned instead.
+             */
+            was_created: boolean;
+        };
+        /** CreatedCodeEvaluatorVersionResponseBody */
+        CreatedCodeEvaluatorVersionResponseBody: {
+            data: components["schemas"]["CreatedCodeEvaluatorVersion"];
+        };
         /** CustomModelProvider */
         CustomModelProvider: {
             /**
@@ -2925,7 +4897,7 @@ export interface components {
              * @description The SDK used to communicate with the custom provider.
              * @enum {string}
              */
-            sdk: "openai" | "azure_openai" | "anthropic" | "google_genai" | "aws_bedrock";
+            sdk: "openai" | "azure_openai" | "anthropic" | "google_genai" | "aws_bedrock" | "typesafe";
             /**
              * Created At
              * Format: date-time
@@ -2938,6 +4910,50 @@ export interface components {
              * @description The time the custom provider was last updated.
              */
             updated_at: string;
+        };
+        /**
+         * CustomModelProviderEvent
+         * @description A custom model provider was created, updated, or deleted.
+         *
+         *     The payload never contains the provider's credentials.
+         */
+        CustomModelProviderEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "custom_model_provider.created" | "custom_model_provider.updated" | "custom_model_provider.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "custom_model_provider";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["CustomModelProviderEventData"];
+        };
+        /** CustomModelProviderEventData */
+        CustomModelProviderEventData: {
+            custom_model_provider: components["schemas"]["CustomModelProvider"];
         };
         /**
          * CustomProviderModelSelection
@@ -2990,6 +5006,131 @@ export interface components {
             updated_at: string;
             /** Example Count */
             example_count: number;
+        };
+        /** DatasetEvaluator */
+        DatasetEvaluator: {
+            /** Id */
+            id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /**
+             * Evaluator Type
+             * @enum {string}
+             */
+            evaluator_type: "llm" | "code" | "builtin" | "decision";
+            /** Trace Project Id */
+            trace_project_id: string;
+            name: components["schemas"]["Identifier"];
+            input_mapping: components["schemas"]["InputMapping"];
+            /**
+             * Description
+             * @description This binding's description override; null means it inherits the evaluator's description.
+             */
+            description: string | null;
+            /**
+             * Output Configs
+             * @description This binding's output config override; null means it inherits the evaluator's output configs.
+             */
+            output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
+        };
+        /**
+         * DatasetEvaluatorEvent
+         * @description A dataset evaluator was created, updated, or deleted.
+         */
+        DatasetEvaluatorEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset_evaluator.created" | "dataset_evaluator.updated" | "dataset_evaluator.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "dataset_evaluator";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DatasetEvaluatorEventData"];
+        };
+        /** DatasetEvaluatorEventData */
+        DatasetEvaluatorEventData: {
+            dataset_evaluator: components["schemas"]["DatasetEvaluator"];
+            dataset: components["schemas"]["NamedParentReference"];
+            evaluator: components["schemas"]["NamedParentReference"];
+        };
+        /** DatasetEvaluatorResponseBody */
+        DatasetEvaluatorResponseBody: {
+            data: components["schemas"]["DatasetEvaluator"];
+        };
+        /** DatasetEvaluatorsResponseBody */
+        DatasetEvaluatorsResponseBody: {
+            /** Data */
+            data: components["schemas"]["DatasetEvaluator"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * DatasetEvent
+         * @description A dataset was created, updated, or deleted.
+         */
+        DatasetEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset.created" | "dataset.updated" | "dataset.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "dataset";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DatasetEventData"];
+        };
+        /** DatasetEventData */
+        DatasetEventData: {
+            dataset: components["schemas"]["Dataset"];
         };
         /** DatasetExample */
         DatasetExample: {
@@ -3089,6 +5230,49 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * DatasetVersionEvent
+         * @description A dataset version was created because examples were added, changed, or removed.
+         */
+        DatasetVersionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "dataset_version.created";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "dataset_version";
+            /**
+             * Action
+             * @constant
+             */
+            action: "created";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DatasetVersionEventData"];
+        };
+        /** DatasetVersionEventData */
+        DatasetVersionEventData: {
+            dataset_version: components["schemas"]["DatasetVersion"];
+            dataset: components["schemas"]["NamedParentReference"];
+        };
         /** DatasetWithExampleCount */
         DatasetWithExampleCount: {
             /** Id */
@@ -3113,6 +5297,524 @@ export interface components {
             updated_at: string;
             /** Example Count */
             example_count: number;
+        };
+        /**
+         * Decision
+         * @description A saved decision: a named, versioned typed function that apps fetch by tag.
+         */
+        Decision: {
+            /**
+             * Id
+             * @description The GlobalID of the decision.
+             */
+            id: string;
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description?: string | null;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Source Decision Id
+             * @description The GlobalID of the decision this one was cloned from, if any.
+             */
+            source_decision_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** DecisionChoiceOption */
+        DecisionChoiceOption: {
+            /** Value */
+            value: string;
+            /** Description */
+            description?: string | null;
+        };
+        /**
+         * DecisionChoiceQuestion
+         * @description One option from a fixed set of 2–255.
+         */
+        DecisionChoiceQuestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+            /**
+             * Name
+             * @description The name the answer is returned under.
+             */
+            name: string;
+            /** Instructions */
+            instructions: string;
+            /** Choices */
+            choices: components["schemas"]["DecisionChoiceOption"][];
+        };
+        /**
+         * DecisionData
+         * @description The decision to create, or to add a version to when one with this name exists.
+         *
+         *     When the decision exists, an omitted description or metadata leaves it unchanged.
+         */
+        DecisionData: {
+            name: components["schemas"]["Identifier"];
+            /**
+             * Description
+             * @description The decision's description. Omit to keep an existing decision's.
+             */
+            description?: string | null;
+            /**
+             * Metadata
+             * @description The decision's metadata object. Omit to keep an existing decision's.
+             */
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        /** DecisionEvaluatorDecision */
+        DecisionEvaluatorDecision: {
+            /**
+             * Decision Id
+             * @description GlobalID of the decision whose version the evaluator runs.
+             */
+            decision_id: string;
+            /**
+             * Selector
+             * @description How the version is chosen. version: pinned to one version. latest: the decision's newest version, for evaluators whose pin was removed; writes accept version only. Treat an unrecognized type as not pinned.
+             */
+            selector: components["schemas"]["DecisionVersionSelector"] | components["schemas"]["LatestDecisionVersionSelector"];
+            /**
+             * Resolved Decision Version Id
+             * @description GlobalID of the version the evaluator runs now.
+             */
+            resolved_decision_version_id: string;
+        };
+        /** DecisionEvaluatorDecisionInput */
+        DecisionEvaluatorDecisionInput: {
+            /** @description Which decision version to run. */
+            selector: components["schemas"]["DecisionVersionSelector"];
+        };
+        /** DecisionEvaluatorDefinition */
+        DecisionEvaluatorDefinition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "decision";
+            /** Id */
+            id: string;
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description: string | null;
+            decision: components["schemas"]["DecisionEvaluatorDecision"];
+            scoring_config: components["schemas"]["DecisionScoringConfig"];
+            /** Output Configs */
+            output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
+        };
+        /**
+         * DecisionEvent
+         * @description A decision was created, updated, or deleted.
+         */
+        DecisionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "decision.created" | "decision.updated" | "decision.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "decision";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DecisionEventData"];
+        };
+        /** DecisionEventData */
+        DecisionEventData: {
+            decision: components["schemas"]["Decision"];
+        };
+        /**
+         * DecisionJsonState
+         * @description The state is JSON: any JSON value whose string leaves are templates.
+         *
+         *     A string leaf that is exactly one variable tag is replaced by the variable's value with its
+         *     JSON type kept; any other string leaf renders as text. Object keys are literal.
+         */
+        DecisionJsonState: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "json";
+            /**
+             * Template
+             * @description An object, a list, or a string whose string leaves are templates.
+             */
+            template: unknown;
+        };
+        /**
+         * DecisionLabel
+         * @description A label for organizing decisions, such as ``support`` or ``billing``.
+         */
+        DecisionLabel: {
+            /**
+             * Id
+             * @description The GlobalID of the decision label.
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Color
+             * @description A lowercase hex color code used to display the label.
+             */
+            color?: string | null;
+        };
+        /** DecisionLabelData */
+        DecisionLabelData: {
+            /**
+             * Name
+             * @description The label's name, unique among decision labels.
+             */
+            name: string;
+            /**
+             * Color
+             * @description A lowercase hex color code (e.g. '#00cc88') used to display the label.
+             */
+            color: string;
+            /** Description */
+            description?: string | null;
+        };
+        /** DecisionLabelResponseBody */
+        DecisionLabelResponseBody: {
+            data: components["schemas"]["DecisionLabel"];
+        };
+        /** DecisionLabelsResponseBody */
+        DecisionLabelsResponseBody: {
+            /** Data */
+            data: components["schemas"]["DecisionLabel"][];
+        };
+        /**
+         * DecisionPredicateCriteria
+         * @description What counts as true and as false; either may be omitted.
+         */
+        DecisionPredicateCriteria: {
+            /** True */
+            true?: string | null;
+            /** False */
+            false?: string | null;
+        };
+        /**
+         * DecisionPredicateQuestion
+         * @description A statement or yes/no question, answered with the probability that it is true.
+         */
+        DecisionPredicateQuestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "predicate";
+            /**
+             * Name
+             * @description The name the answer is returned under.
+             */
+            name: string;
+            /** Instructions */
+            instructions: string;
+            criteria?: components["schemas"]["DecisionPredicateCriteria"] | null;
+        };
+        /** DecisionScaleLevel */
+        DecisionScaleLevel: {
+            /** Label */
+            label: string;
+            /** Description */
+            description?: string | null;
+        };
+        /**
+         * DecisionScaleQuestion
+         * @description 2–10 ordered levels; a level's position, from zero, is its value.
+         */
+        DecisionScaleQuestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "scale";
+            /**
+             * Name
+             * @description The name the answer is returned under.
+             */
+            name: string;
+            /** Instructions */
+            instructions: string;
+            /** Levels */
+            levels: components["schemas"]["DecisionScaleLevel"][];
+        };
+        /**
+         * DecisionScoringConfig
+         * @description Question thresholds, choice scores, scale labels, and comparison direction.
+         */
+        DecisionScoringConfig: {
+            /** Questions */
+            questions?: {
+                [key: string]: components["schemas"]["PredicateScoring"] | components["schemas"]["ChoiceScoring"] | components["schemas"]["ScaleScoring"];
+            };
+        };
+        /**
+         * DecisionTextState
+         * @description The state is text: a template rendered with the version's template format.
+         */
+        DecisionTextState: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+            /** Template */
+            template: string;
+        };
+        /**
+         * DecisionVersion
+         * @description An immutable version of a decision.
+         */
+        DecisionVersion: {
+            /**
+             * Id
+             * @description The GlobalID of the decision version.
+             */
+            id: string;
+            /**
+             * Decision Id
+             * @description The GlobalID of the decision this version belongs to.
+             */
+            decision_id: string;
+            /** @description The name of the decision. */
+            decision_name: components["schemas"]["Identifier"];
+            /**
+             * Version Number
+             * @description The version's position in its decision's history, from 1. A version numbered 1 is the decision's first, so a create-or-append that returns 1 created the decision.
+             */
+            version_number: number;
+            /**
+             * Tag Names
+             * @description The names of the tags pointing at this version.
+             */
+            tag_names: string[];
+            /** Description */
+            description?: string | null;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            template_format: components["schemas"]["PromptTemplateFormat"];
+            /** State */
+            state: components["schemas"]["DecisionTextState"] | components["schemas"]["DecisionJsonState"];
+            /** Questions */
+            questions: (components["schemas"]["DecisionPredicateQuestion"] | components["schemas"]["DecisionChoiceQuestion"] | components["schemas"]["DecisionScaleQuestion"])[];
+            /**
+             * Variables
+             * @description The variables the state and questions use, by root name, in first-appearance order. A call must supply each of them.
+             */
+            variables: string[];
+            model_provider: components["schemas"]["ModelProvider"];
+            /** Model Name */
+            model_name: string;
+            /** Custom Provider Id */
+            custom_provider_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * DecisionVersionData
+         * @description A decision version to save: its template format, state template, questions, and the
+         *     model that answers. Saved versions are immutable; saving again adds a version.
+         */
+        DecisionVersionData: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Metadata
+             * @description Arbitrary JSON metadata for the decision version.
+             */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /** @description How variable tags are read in the state and the question fields. */
+            template_format: components["schemas"]["PromptTemplateFormat"];
+            /** State */
+            state: components["schemas"]["DecisionTextState"] | components["schemas"]["DecisionJsonState"];
+            /** Questions */
+            questions: (components["schemas"]["DecisionPredicateQuestion"] | components["schemas"]["DecisionChoiceQuestion"] | components["schemas"]["DecisionScaleQuestion"])[];
+            /** @description The provider whose decision API answers; it must offer decision models. For a custom provider, the API its SDK speaks (e.g. OPENAI or TYPESAFE). */
+            model_provider: components["schemas"]["ModelProvider"];
+            /** Model Name */
+            model_name: string;
+            /**
+             * Custom Provider Id
+             * @description GlobalID of a custom model provider for this version, or null for the built-in provider. The provider must serve decision models and speak model_provider's API.
+             */
+            custom_provider_id?: string | null;
+        };
+        /**
+         * DecisionVersionEvent
+         * @description A decision version was created.
+         */
+        DecisionVersionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "decision_version.created";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "decision_version";
+            /**
+             * Action
+             * @constant
+             */
+            action: "created";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DecisionVersionEventData"];
+        };
+        /** DecisionVersionEventData */
+        DecisionVersionEventData: {
+            decision_version: components["schemas"]["DecisionVersion"];
+            decision: components["schemas"]["NamedParentReference"];
+        };
+        /** DecisionVersionSelector */
+        DecisionVersionSelector: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "version";
+            /**
+             * Decision Version Id
+             * @description GlobalID of the decision version the evaluator runs. An update must name a version of the evaluator's own decision.
+             */
+            decision_version_id: string;
+        };
+        /**
+         * DecisionVersionTag
+         * @description A movable name for one of a decision's versions, such as ``production``.
+         */
+        DecisionVersionTag: {
+            /**
+             * Id
+             * @description The GlobalID of the tag.
+             */
+            id: string;
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description?: string | null;
+            /**
+             * Decision Version Id
+             * @description The GlobalID of the version the tag points to.
+             */
+            decision_version_id: string;
+        };
+        /** DecisionVersionTagData */
+        DecisionVersionTagData: {
+            name: components["schemas"]["Identifier"];
+            /**
+             * Description
+             * @description The tag's description. When moving an existing tag, null keeps its own.
+             */
+            description?: string | null;
+        };
+        /**
+         * DecisionVersionTagEvent
+         * @description A decision version tag was created, moved to another version, or deleted.
+         */
+        DecisionVersionTagEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "decision_version_tag.created" | "decision_version_tag.updated" | "decision_version_tag.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "decision_version_tag";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DecisionVersionTagEventData"];
+        };
+        /** DecisionVersionTagEventData */
+        DecisionVersionTagEventData: {
+            decision_version_tag: components["schemas"]["DecisionVersionTag"];
+            decision_version: components["schemas"]["ParentReference"];
+            decision: components["schemas"]["NamedParentReference"];
         };
         /** DeleteAnnotationConfigResponseBody */
         DeleteAnnotationConfigResponseBody: {
@@ -3271,6 +5973,63 @@ export interface components {
             /** Approval */
             approval?: components["schemas"]["ToolApprovalRequested"] | components["schemas"]["ToolApprovalResponded"] | null;
         };
+        /** @enum {string} */
+        EvaluationTarget: "SPAN" | "TRACE" | "SESSION";
+        /** EvaluatorDefinitionResponseBody */
+        EvaluatorDefinitionResponseBody: {
+            /** Data */
+            data: components["schemas"]["CodeEvaluatorDefinition"] | components["schemas"]["LLMEvaluatorDefinition"] | components["schemas"]["BuiltInEvaluatorDefinition"] | components["schemas"]["DecisionEvaluatorDefinition"];
+        };
+        /** EvaluatorDefinitionsResponseBody */
+        EvaluatorDefinitionsResponseBody: {
+            /** Data */
+            data: (components["schemas"]["CodeEvaluatorDefinition"] | components["schemas"]["LLMEvaluatorDefinition"] | components["schemas"]["BuiltInEvaluatorDefinition"] | components["schemas"]["DecisionEvaluatorDefinition"])[];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * EvaluatorEvent
+         * @description An evaluator was created, updated, or deleted.
+         */
+        EvaluatorEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "evaluator.created" | "evaluator.updated" | "evaluator.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "evaluator";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["EvaluatorEventData"];
+        };
+        /** EvaluatorEventData */
+        EvaluatorEventData: {
+            /** Evaluator */
+            evaluator: components["schemas"]["CodeEvaluatorDefinition"] | components["schemas"]["LLMEvaluatorDefinition"] | components["schemas"]["BuiltInEvaluatorDefinition"] | components["schemas"]["DecisionEvaluatorDefinition"];
+        };
         /** Experiment */
         Experiment: {
             /**
@@ -3365,6 +6124,49 @@ export interface components {
              * @description Explanation of the evaluation result
              */
             explanation?: string | null;
+        };
+        /**
+         * ExperimentEvent
+         * @description An experiment was created, updated, or deleted.
+         */
+        ExperimentEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "experiment.created" | "experiment.updated" | "experiment.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "experiment";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["ExperimentEventData"];
+        };
+        /** ExperimentEventData */
+        ExperimentEventData: {
+            experiment: components["schemas"]["Experiment"];
+            dataset: components["schemas"]["NamedParentReference"];
         };
         /** ExperimentRun */
         ExperimentRun: {
@@ -3548,6 +6350,42 @@ export interface components {
         GetDatasetResponseBody: {
             data: components["schemas"]["DatasetWithExampleCount"];
         };
+        /** GetDecisionLabelsResponseBody */
+        GetDecisionLabelsResponseBody: {
+            /** Data */
+            data: components["schemas"]["DecisionLabel"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** GetDecisionResponseBody */
+        GetDecisionResponseBody: {
+            data: components["schemas"]["Decision"];
+        };
+        /** GetDecisionVersionResponseBody */
+        GetDecisionVersionResponseBody: {
+            data: components["schemas"]["DecisionVersion"];
+        };
+        /** GetDecisionVersionTagsResponseBody */
+        GetDecisionVersionTagsResponseBody: {
+            /** Data */
+            data: components["schemas"]["DecisionVersionTag"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** GetDecisionVersionsResponseBody */
+        GetDecisionVersionsResponseBody: {
+            /** Data */
+            data: components["schemas"]["DecisionVersion"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** GetDecisionsResponseBody */
+        GetDecisionsResponseBody: {
+            /** Data */
+            data: components["schemas"]["Decision"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** GetExperimentResponseBody */
         GetExperimentResponseBody: {
             data: components["schemas"]["Experiment"];
@@ -3625,6 +6463,10 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** GetSpanResponseBody */
+        GetSpanResponseBody: {
+            data: components["schemas"]["Span"];
+        };
         /** GetTracesResponseBody */
         GetTracesResponseBody: {
             /** Data */
@@ -3692,6 +6534,17 @@ export interface components {
              * @description List of repetition numbers that need to be run
              */
             repetition_numbers: number[];
+        };
+        /** InputMapping */
+        InputMapping: {
+            /** Literal Mapping */
+            literal_mapping: {
+                [key: string]: unknown;
+            };
+            /** Path Mapping */
+            path_mapping: {
+                [key: string]: string;
+            };
         };
         /** InsertedSessionAnnotation */
         InsertedSessionAnnotation: {
@@ -3770,6 +6623,70 @@ export interface components {
              * @enum {string}
              */
             auth_method: "LDAP";
+        };
+        /** LLMEvaluatorDefinition */
+        LLMEvaluatorDefinition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "llm";
+            /** Id */
+            id: string;
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description: string | null;
+            prompt: components["schemas"]["LLMEvaluatorPrompt"];
+            /** Output Configs */
+            output_configs: components["schemas"]["CategoricalAnnotationConfigData"][];
+            /**
+             * Input Schema
+             * @description The variables of the prompt version the evaluator runs, with a description on each the author described. Null when that version cannot be resolved or its template cannot be parsed.
+             */
+            input_schema: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** LLMEvaluatorPrompt */
+        LLMEvaluatorPrompt: {
+            /**
+             * Prompt Id
+             * @description GlobalID of the prompt whose version the evaluator runs.
+             */
+            prompt_id: string;
+            /**
+             * Selector
+             * @description How the version is chosen. version: pinned to one version. latest: the prompt's newest version, for evaluators whose pin was removed; writes accept version only. Treat an unrecognized type as not pinned.
+             */
+            selector: components["schemas"]["PromptVersionSelector"] | components["schemas"]["LatestPromptVersionSelector"];
+            /**
+             * Resolved Prompt Version Id
+             * @description GlobalID of the version the evaluator runs now; null if the prompt has none.
+             */
+            resolved_prompt_version_id: string | null;
+        };
+        /** LLMEvaluatorPromptInput */
+        LLMEvaluatorPromptInput: {
+            /** @description Which prompt version to run. */
+            selector: components["schemas"]["PromptVersionSelector"];
+        };
+        /** @enum {string} */
+        LanguageName: "PYTHON" | "TYPESCRIPT";
+        /** LatestDecisionVersionSelector */
+        LatestDecisionVersionSelector: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "latest";
+        };
+        /** LatestPromptVersionSelector */
+        LatestPromptVersionSelector: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "latest";
         };
         /**
          * LegacyAssistantMessageMetadata
@@ -4023,8 +6940,6 @@ export interface components {
              * @enum {string}
              */
             auth_method: "LOCAL";
-            /** Password */
-            password?: string;
             /** Password Needs Reset */
             password_needs_reset: boolean;
         };
@@ -4060,7 +6975,23 @@ export interface components {
          * ModelProvider
          * @enum {string}
          */
-        ModelProvider: "OPENAI" | "AZURE_OPENAI" | "ANTHROPIC" | "GOOGLE" | "DEEPSEEK" | "XAI" | "OLLAMA" | "AWS" | "CEREBRAS" | "FIREWORKS" | "GROQ" | "MOONSHOT" | "MINIMAX" | "PERPLEXITY" | "TOGETHER" | "ZAI" | "META";
+        ModelProvider: "OPENAI" | "AZURE_OPENAI" | "ANTHROPIC" | "GOOGLE" | "DEEPSEEK" | "XAI" | "OLLAMA" | "AWS" | "CEREBRAS" | "FIREWORKS" | "GROQ" | "MOONSHOT" | "MINIMAX" | "PERPLEXITY" | "TOGETHER" | "ZAI" | "META" | "TYPESAFE";
+        /**
+         * NamedParentReference
+         * @description A resource the object belongs to, by ID and name.
+         */
+        NamedParentReference: {
+            /**
+             * Id
+             * @description The GlobalID of the resource.
+             */
+            id: string;
+            /**
+             * Name
+             * @description The resource's name when the event was built.
+             */
+            name: string;
+        };
         /** OAuth2User */
         OAuth2User: {
             /** Id */
@@ -4326,6 +7257,17 @@ export interface components {
             message?: string | null;
         };
         /**
+         * ParentReference
+         * @description A resource the object belongs to, by ID. Used for versions, which have no name.
+         */
+        ParentReference: {
+            /**
+             * Id
+             * @description The GlobalID of the resource.
+             */
+            id: string;
+        };
+        /**
          * PatchAgentSessionRequestBody
          * @description Fields to update on a persisted session. Omit a field to leave it unchanged.
          */
@@ -4341,6 +7283,139 @@ export interface components {
         /** PatchAgentSessionResponseBody */
         PatchAgentSessionResponseBody: {
             data: components["schemas"]["AgentSessionData"];
+        };
+        /** PatchCodeEvaluatorRequest */
+        PatchCodeEvaluatorRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "code";
+            name?: components["schemas"]["Identifier"];
+            /** Description */
+            description?: string | null;
+            /** Sandbox Config Id */
+            sandbox_config_id?: string | null;
+            input_mapping?: components["schemas"]["InputMapping"];
+            /** Output Configs */
+            output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
+            /**
+             * Input Schema
+             * @description Describes the evaluator's inputs, in the shape input_schema is returned. Only each property's description is stored; the inputs themselves come from the prompt's variables or the code's parameters, and describing one they do not declare is refused with 422. Omit to keep the stored descriptions of the inputs still declared; null clears them.
+             */
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** PatchDatasetEvaluatorRequest */
+        PatchDatasetEvaluatorRequest: {
+            name?: components["schemas"]["Identifier"];
+            input_mapping?: components["schemas"]["InputMapping"];
+            /**
+             * Description
+             * @description Omit to preserve; null restores inheritance.
+             */
+            description?: string | null;
+            /**
+             * Output Configs
+             * @description Omit to keep the current setting. Null restores inheritance. An override needs at least one config with a unique name for each output. LLM bindings accept only categorical configs. Decision bindings always inherit their configs and reject non-null overrides.
+             */
+            output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
+        };
+        /** PatchDecisionEvaluatorRequest */
+        PatchDecisionEvaluatorRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "decision";
+            name?: components["schemas"]["Identifier"];
+            /** @description Move the evaluator to another version of its decision. Omit to keep it. */
+            decision?: components["schemas"]["DecisionEvaluatorDecisionInput"];
+            /** Description */
+            description?: string | null;
+            scoring_config?: components["schemas"]["DecisionScoringConfig"];
+        };
+        /**
+         * PatchDecisionLabelRequestBody
+         * @description Fields to update on a decision label. Omit a field to leave it unchanged.
+         */
+        PatchDecisionLabelRequestBody: {
+            /**
+             * Name
+             * @description The label's new name.
+             */
+            name?: string;
+            /**
+             * Color
+             * @description The label's new color.
+             */
+            color?: string;
+            /**
+             * Description
+             * @description The label's new description (null clears it).
+             */
+            description?: string | null;
+        };
+        /**
+         * PatchDecisionRequestBody
+         * @description Fields to update on a decision. Omit a field to leave it unchanged.
+         */
+        PatchDecisionRequestBody: {
+            /** Description */
+            description?: string | null;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        /** PatchDecisionResponseBody */
+        PatchDecisionResponseBody: {
+            data: components["schemas"]["Decision"];
+        };
+        /** PatchLLMEvaluatorRequest */
+        PatchLLMEvaluatorRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "llm";
+            name?: components["schemas"]["Identifier"];
+            /** Description */
+            description?: string | null;
+            /** @description Move the evaluator to another prompt version. Omit to keep it. */
+            prompt?: components["schemas"]["LLMEvaluatorPromptInput"];
+            /** Output Configs */
+            output_configs?: components["schemas"]["CategoricalAnnotationConfigData"][];
+            /**
+             * Input Schema
+             * @description Describes the evaluator's inputs, in the shape input_schema is returned. Only each property's description is stored; the inputs themselves come from the prompt's variables or the code's parameters, and describing one they do not declare is refused with 422. Omit to keep the stored descriptions of the inputs still declared; null clears them.
+             */
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** PatchProjectEvaluatorRequest */
+        PatchProjectEvaluatorRequest: {
+            name?: components["schemas"]["Identifier"];
+            /** Sampling Rate */
+            sampling_rate?: number;
+            /** Filter Condition */
+            filter_condition?: string;
+            /** Enabled */
+            enabled?: boolean;
+            /**
+             * Tracing Enabled
+             * @description Whether each evaluation writes a trace to the project evaluator's trace project. A trace records the evaluator's inputs, outputs, latency, and token cost. With tracing off, evaluations still write their annotations but no trace: that saves storage, but the evaluator's cost and evaluation time are no longer measured. Changing it applies to evaluations that start afterwards and does not re-evaluate anything.
+             */
+            tracing_enabled?: boolean;
+            /** @description Omit to preserve. Null clears the binding's mapping, so the evaluator's applies. */
+            input_mapping?: components["schemas"]["InputMapping"] | null;
+            /**
+             * Evaluation Delay Seconds
+             * @description Omit to preserve. Null resets a TRACE or SESSION delay to the server default. SPAN evaluators reject a non-null delay.
+             */
+            evaluation_delay_seconds?: number | null;
         };
         /**
          * PatchPromptRequestBody
@@ -4456,6 +7531,29 @@ export interface components {
             /** Modelname */
             modelName: string;
         };
+        /**
+         * PlaygroundEvaluatorTaskUIContext
+         * @description An evaluator draft judged over the dataset; its judge prompt is the instance's prompt.
+         */
+        PlaygroundEvaluatorTaskUIContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "evaluator";
+            /**
+             * Evaluatorkind
+             * @enum {string}
+             */
+            evaluatorKind: "LLM" | "CODE";
+            /** Name */
+            name: string;
+            /**
+             * Isdirty
+             * @default false
+             */
+            isDirty?: boolean;
+        };
         /** PlaygroundEvaluatorUIContext */
         PlaygroundEvaluatorUIContext: {
             /** Datasetevaluatorid */
@@ -4466,7 +7564,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "LLM" | "CODE" | "BUILTIN";
+            kind: "LLM" | "CODE" | "BUILTIN" | "DECISION";
             /** Isbuiltin */
             isBuiltin: boolean;
             /** Isapplied */
@@ -4492,6 +7590,16 @@ export interface components {
             model?: (components["schemas"]["PlaygroundBuiltinModelUIContext"] | components["schemas"]["PlaygroundCustomProviderModelUIContext"]) | null;
             /** Experimentid */
             experimentId?: string | null;
+            /** Task */
+            task?: (components["schemas"]["PlaygroundPromptTaskUIContext"] | components["schemas"]["PlaygroundEvaluatorTaskUIContext"]) | null;
+        };
+        /** PlaygroundPromptTaskUIContext */
+        PlaygroundPromptTaskUIContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "prompt";
         };
         /** PlaygroundUIContext */
         PlaygroundUIContext: {
@@ -4500,6 +7608,12 @@ export interface components {
              * @enum {string}
              */
             type: "playground";
+            /**
+             * Taskkind
+             * @default prompt
+             * @enum {string}
+             */
+            taskKind?: "prompt" | "evaluator";
             /**
              * Recordexperiments
              * @default true
@@ -4516,6 +7630,21 @@ export interface components {
             /** Evaluators */
             evaluators?: components["schemas"]["PlaygroundEvaluatorUIContext"][];
         };
+        /** PredicateScoring */
+        PredicateScoring: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "predicate";
+            /**
+             * Threshold
+             * @default 0.5
+             */
+            threshold?: number;
+            /** @default NONE */
+            optimization_direction?: components["schemas"]["OptimizationDirection"];
+        };
         /** Project */
         Project: {
             /** Name */
@@ -4524,6 +7653,142 @@ export interface components {
             description?: string | null;
             /** Id */
             id: string;
+        };
+        /** ProjectEvaluator */
+        ProjectEvaluator: {
+            /** Id */
+            id: string;
+            /** Project Id */
+            project_id: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /**
+             * Evaluator Type
+             * @enum {string}
+             */
+            evaluator_type: "llm" | "code" | "builtin" | "decision";
+            /** Trace Project Id */
+            trace_project_id: string;
+            name: components["schemas"]["Identifier"];
+            evaluation_target: components["schemas"]["EvaluationTarget"];
+            /** Sampling Rate */
+            sampling_rate: number;
+            /**
+             * Filter Condition
+             * @description Written in the filter language of the target: span, trace, or session.
+             */
+            filter_condition: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Tracing Enabled
+             * @description Whether each evaluation writes a trace to the project evaluator's trace project. A trace records the evaluator's inputs, outputs, latency, and token cost. With tracing off, evaluations still write their annotations but no trace: that saves storage, but the evaluator's cost and evaluation time are no longer measured. Changing it applies to evaluations that start afterwards and does not re-evaluate anything.
+             */
+            tracing_enabled: boolean;
+            /** @description The binding's own input mapping; null means the evaluator's mapping applies (LLM evaluators have none). */
+            input_mapping: components["schemas"]["InputMapping"] | null;
+            /**
+             * Evaluation Delay Seconds
+             * @description Quiet period for TRACE and SESSION evaluators; 0 for SPAN, which evaluates spans as they arrive.
+             */
+            evaluation_delay_seconds: number;
+        };
+        /**
+         * ProjectEvaluatorEvent
+         * @description A project evaluator was created, updated, or deleted.
+         */
+        ProjectEvaluatorEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "project_evaluator.created" | "project_evaluator.updated" | "project_evaluator.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "project_evaluator";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["ProjectEvaluatorEventData"];
+        };
+        /** ProjectEvaluatorEventData */
+        ProjectEvaluatorEventData: {
+            project_evaluator: components["schemas"]["ProjectEvaluator"];
+            project: components["schemas"]["NamedParentReference"];
+            evaluator: components["schemas"]["NamedParentReference"];
+        };
+        /** ProjectEvaluatorResponseBody */
+        ProjectEvaluatorResponseBody: {
+            data: components["schemas"]["ProjectEvaluator"];
+        };
+        /** ProjectEvaluatorsResponseBody */
+        ProjectEvaluatorsResponseBody: {
+            /** Data */
+            data: components["schemas"]["ProjectEvaluator"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * ProjectEvent
+         * @description A project was created, updated, or deleted.
+         */
+        ProjectEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "project.created" | "project.updated" | "project.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "project";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["ProjectEventData"];
+        };
+        /** ProjectEventData */
+        ProjectEventData: {
+            project: components["schemas"]["Project"];
         };
         /** ProjectRetentionPolicyData */
         ProjectRetentionPolicyData: {
@@ -4784,6 +8049,48 @@ export interface components {
             extra_body?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * PromptEvent
+         * @description A prompt was created, updated, or deleted.
+         */
+        PromptEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "prompt.created" | "prompt.updated" | "prompt.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "prompt";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["PromptEventData"];
+        };
+        /** PromptEventData */
+        PromptEventData: {
+            prompt: components["schemas"]["Prompt"];
         };
         /** PromptFireworksInvocationParameters */
         PromptFireworksInvocationParameters: {
@@ -5287,8 +8594,30 @@ export interface components {
             tools?: components["schemas"]["PromptTools"] | null;
             /** Response Format */
             response_format?: components["schemas"]["PromptResponseFormatJSONSchema"] | null;
+            /**
+             * Custom Provider Id
+             * @description GlobalID of a custom model provider for this version, or null for the built-in provider. The provider's SDK must be compatible with model_provider.
+             */
+            custom_provider_id?: string | null;
             /** Id */
             id: string;
+            /**
+             * Prompt Id
+             * @description The GlobalID of the prompt this version belongs to.
+             */
+            prompt_id?: string | null;
+            /** @description The name of the prompt. */
+            prompt_name?: components["schemas"]["Identifier"] | null;
+            /**
+             * Version Number
+             * @description The version's position in its prompt's history, from 1. A version numbered 1 is the prompt's first, so a create-or-append that returns 1 created the prompt.
+             */
+            version_number?: number | null;
+            /**
+             * Tag Names
+             * @description The names of the tags pointing at this version.
+             */
+            tag_names?: string[] | null;
             /**
              * Created At
              * Format: date-time
@@ -5296,7 +8625,10 @@ export interface components {
              */
             created_at: string;
         };
-        /** PromptVersionData */
+        /**
+         * PromptVersionData
+         * @description Prompt content shared by prompt and evaluator APIs.
+         */
         PromptVersionData: {
             /** Description */
             description?: string | null;
@@ -5319,6 +8651,67 @@ export interface components {
             tools?: components["schemas"]["PromptTools"] | null;
             /** Response Format */
             response_format?: components["schemas"]["PromptResponseFormatJSONSchema"] | null;
+            /**
+             * Custom Provider Id
+             * @description GlobalID of a custom model provider for this version, or null for the built-in provider. The provider's SDK must be compatible with model_provider.
+             */
+            custom_provider_id?: string | null;
+        };
+        /**
+         * PromptVersionEvent
+         * @description A prompt version was created.
+         */
+        PromptVersionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "prompt_version.created";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "prompt_version";
+            /**
+             * Action
+             * @constant
+             */
+            action: "created";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["PromptVersionEventData"];
+        };
+        /** PromptVersionEventData */
+        PromptVersionEventData: {
+            prompt_version: components["schemas"]["PromptVersion"];
+            prompt: components["schemas"]["NamedParentReference"];
+        };
+        /** PromptVersionSelector */
+        PromptVersionSelector: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "version";
+            /**
+             * Prompt Version Id
+             * @description GlobalID of the prompt version the evaluator runs. Prompt content is created through the prompts API; a version of another prompt moves the evaluator to it.
+             */
+            prompt_version_id: string;
         };
         /** PromptVersionTag */
         PromptVersionTag: {
@@ -5327,12 +8720,61 @@ export interface components {
             description?: string | null;
             /** Id */
             id: string;
+            /**
+             * Prompt Version Id
+             * @description The GlobalID of the version the tag points to. Always sent; optional in the schema for compatibility with types generated before it existed.
+             */
+            prompt_version_id?: string | null;
         };
         /** PromptVersionTagData */
         PromptVersionTagData: {
             name: components["schemas"]["Identifier"];
             /** Description */
             description?: string | null;
+        };
+        /**
+         * PromptVersionTagEvent
+         * @description A prompt version tag was created, moved to another version, or deleted.
+         */
+        PromptVersionTagEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "prompt_version_tag.created" | "prompt_version_tag.updated" | "prompt_version_tag.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "prompt_version_tag";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["PromptVersionTagEventData"];
+        };
+        /** PromptVersionTagEventData */
+        PromptVersionTagEventData: {
+            prompt_version_tag: components["schemas"]["PromptVersionTag"];
+            prompt_version: components["schemas"]["ParentReference"];
+            prompt: components["schemas"]["NamedParentReference"];
         };
         /** PromptVersionUIContext */
         PromptVersionUIContext: {
@@ -5458,6 +8900,89 @@ export interface components {
         ResponseBody_UpsertOrDeleteSecretsResult_: {
             data: components["schemas"]["UpsertOrDeleteSecretsResult"];
         };
+        /** SandboxConfig */
+        SandboxConfig: {
+            /**
+             * Id
+             * @description GlobalID to pass as a code evaluator's sandbox_config_id.
+             */
+            id: string;
+            name: components["schemas"]["Identifier"];
+            /** Description */
+            description: string | null;
+            language: components["schemas"]["LanguageName"];
+            /** Backend Type */
+            backend_type: string;
+            /**
+             * Is Usable
+             * @description Whether code evaluators can be created or deployed in it now: the configuration and its provider are both enabled.
+             */
+            is_usable: boolean;
+        };
+        /**
+         * SandboxConfigEvent
+         * @description A sandbox config was created, updated, or deleted.
+         */
+        SandboxConfigEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "sandbox_config.created" | "sandbox_config.updated" | "sandbox_config.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "sandbox_config";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["SandboxConfigEventData"];
+        };
+        /** SandboxConfigEventData */
+        SandboxConfigEventData: {
+            sandbox_config: components["schemas"]["SandboxConfig"];
+        };
+        /** SandboxConfigsResponseBody */
+        SandboxConfigsResponseBody: {
+            /** Data */
+            data: components["schemas"]["SandboxConfig"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ScaleScoring */
+        ScaleScoring: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "scale";
+            /**
+             * Include Label
+             * @default false
+             */
+            include_label?: boolean;
+            /** @default NONE */
+            optimization_direction?: components["schemas"]["OptimizationDirection"];
+        };
         /**
          * SecretKeyValue
          * @description A single secret entry specifying a key and a required nullable value.
@@ -5502,7 +9027,7 @@ export interface components {
              * @description The kind of annotator used for the annotation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /** @description The result of the annotation */
             result?: components["schemas"]["AnnotationResult"] | null;
             /**
@@ -5536,7 +9061,7 @@ export interface components {
              * @description The kind of annotator used for the annotation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /** @description The result of the annotation */
             result?: components["schemas"]["AnnotationResult"] | null;
             /**
@@ -5664,6 +9189,14 @@ export interface components {
              * @description The complete set of dataset label GlobalIDs to apply to the dataset. Labels not in this list are removed from the dataset; an empty list removes all labels.
              */
             dataset_label_ids?: string[];
+        };
+        /** SetDecisionLabelsRequestBody */
+        SetDecisionLabelsRequestBody: {
+            /**
+             * Decision Label Ids
+             * @description The complete set of decision label GlobalIDs to apply. Labels not in this list are removed from the decision; an empty list removes all labels.
+             */
+            decision_label_ids: string[];
         };
         /** SetExperimentTagRequestBody */
         SetExperimentTagRequestBody: {
@@ -5868,7 +9401,7 @@ export interface components {
              * @description The kind of annotator used for the annotation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /** @description The result of the annotation */
             result?: components["schemas"]["AnnotationResult"] | null;
             /**
@@ -5902,7 +9435,7 @@ export interface components {
              * @description The kind of annotator used for the annotation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /** @description The result of the annotation */
             result?: components["schemas"]["AnnotationResult"] | null;
             /**
@@ -5962,7 +9495,7 @@ export interface components {
              * @description The kind of annotator used for the annotation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /** @description The result of the annotation */
             result?: components["schemas"]["AnnotationResult"] | null;
             /**
@@ -6129,6 +9662,80 @@ export interface components {
          */
         SubmitAgentSessionToolOutputsResponseBody: {
             data: components["schemas"]["PhoenixUIMessage"];
+        };
+        /**
+         * SystemActor
+         * @description Phoenix made the change on its own, such as in a retention job.
+         */
+        SystemActor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "system";
+        };
+        /**
+         * SystemApiKeyActor
+         * @description A request authenticated with a system API key made the change.
+         */
+        SystemApiKeyActor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "system_api_key";
+            /**
+             * Id
+             * @description The GlobalID of the system API key.
+             */
+            id: string;
+            /**
+             * Name
+             * @description The key's name when the change was made.
+             */
+            name: string;
+        };
+        /**
+         * SystemApiKeyEvent
+         * @description A system API key was created or deleted. The payload never contains the key itself.
+         */
+        SystemApiKeyEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "system_api_key.created" | "system_api_key.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "system_api_key";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["SystemApiKeyEventData"];
+        };
+        /** SystemApiKeyEventData */
+        SystemApiKeyEventData: {
+            system_api_key: components["schemas"]["ApiKey"];
         };
         /** TextContentPart */
         TextContentPart: {
@@ -6384,7 +9991,7 @@ export interface components {
              * @description The kind of annotator used for the annotation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /** @description The result of the annotation */
             result?: components["schemas"]["AnnotationResult"] | null;
             /**
@@ -6418,7 +10025,7 @@ export interface components {
              * @description The kind of annotator used for the annotation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /** @description The result of the annotation */
             result?: components["schemas"]["AnnotationResult"] | null;
             /**
@@ -6739,7 +10346,7 @@ export interface components {
              * @description The kind of annotator used for the evaluation
              * @enum {string}
              */
-            annotator_kind: "LLM" | "CODE" | "HUMAN";
+            annotator_kind: "LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT";
             /**
              * Start Time
              * Format: date-time
@@ -6802,6 +10409,27 @@ export interface components {
             /** Deleted Keys */
             deleted_keys: string[];
         };
+        /**
+         * UserActor
+         * @description A user made the change, in the UI or with one of their API keys.
+         */
+        UserActor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "user";
+            /**
+             * Id
+             * @description The GlobalID of the user.
+             */
+            id: string;
+            /**
+             * Username
+             * @description The user's username when the change was made.
+             */
+            username: string;
+        };
         /** UserApiKey */
         UserApiKey: {
             /** Id */
@@ -6818,6 +10446,91 @@ export interface components {
             /** Expires At */
             expires_at?: string | null;
             user: components["schemas"]["ApiKeyUser"];
+        };
+        /**
+         * UserApiKeyEvent
+         * @description A user API key was created or deleted. The payload never contains the key itself.
+         */
+        UserApiKeyEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user_api_key.created" | "user_api_key.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "user_api_key";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["UserApiKeyEventData"];
+        };
+        /** UserApiKeyEventData */
+        UserApiKeyEventData: {
+            user_api_key: components["schemas"]["UserApiKey"];
+        };
+        /**
+         * UserEvent
+         * @description A user was created, updated, or deleted.
+         */
+        UserEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user.created" | "user.updated" | "user.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "user";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["UserEventData"];
+        };
+        /** UserEventData */
+        UserEventData: {
+            /** User */
+            user: components["schemas"]["LocalUser"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"];
         };
         /** ValidationError */
         ValidationError: {
@@ -6845,6 +10558,49 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /**
+         * WebhookTestEvent
+         * @description A test event, sent to check that a receiver verifies signatures.
+         */
+        WebhookTestEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "webhook.test";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "webhook";
+            /**
+             * Action
+             * @constant
+             */
+            action: "test";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["WebhookTestEventData"];
+        };
+        /**
+         * WebhookTestEventData
+         * @description Empty: a test event carries no resource.
+         */
+        WebhookTestEventData: Record<string, unknown>;
         /**
          * DynamicToolInputStreamingPart
          * @description Dynamic tool part in input-streaming state.
@@ -7333,6 +11089,13 @@ export interface components {
             /** Errortext */
             errorText: string;
         };
+        /** BindingCounts */
+        BindingCounts: {
+            /** Project */
+            project: number;
+            /** Dataset */
+            dataset: number;
+        };
         /**
          * PhoenixToolCallCallbackProviderMetadata
          * @description Shape of the ``phoenix`` namespace the browser returns in
@@ -7383,6 +11146,75 @@ export interface components {
              * @default null
              */
             toolInputEmittedAt?: string | null;
+        };
+        /** ProblemDetail */
+        ProblemDetail: {
+            /**
+             * Type
+             * @description urn:phoenix:problem:<code>, e.g. urn:phoenix:problem:conflict.
+             */
+            type: string;
+            /**
+             * Title
+             * @description A fixed title for `code`, e.g. 'Already exists'.
+             */
+            title: string;
+            /** Status */
+            status: number;
+            /**
+             * Detail
+             * @description What went wrong and, where possible, how to fix it.
+             */
+            detail: string;
+            /**
+             * Code
+             * @description Stable machine-readable code: validation_error, invalid_argument, not_found, already_exists, conflict, forbidden, insufficient_storage, or error. A future code is additive; treat one you don't recognize by `status`.
+             */
+            code: string;
+            /**
+             * Reason
+             * @description A finer condition under `code`, e.g. still_bound or version_mismatch. New reasons may appear; treat one you don't recognize by `code`.
+             * @default null
+             */
+            reason?: string | null;
+            /**
+             * Errors
+             * @description Every invalid input, for validation_error.
+             * @default null
+             */
+            errors?: components["schemas"]["ProblemFieldError"][] | null;
+            /**
+             * Existing Id
+             * @description For already_exists: the GlobalID of the resource that holds the name.
+             * @default null
+             */
+            existing_id?: string | null;
+            /**
+             * Current Version Id
+             * @description For version_mismatch: the GlobalID of the version actually current, or null when the evaluator has none yet. Re-read the evaluator and reconcile before retrying; don't replace the expected version blindly.
+             * @default null
+             */
+            current_version_id?: string | null;
+            /**
+             * @description For still_bound: how many project and dataset bindings still refuse the delete.
+             * @default null
+             */
+            binding_counts?: components["schemas"]["BindingCounts"] | null;
+        };
+        /** ProblemFieldError */
+        ProblemFieldError: {
+            /**
+             * Field
+             * @description Normalized dotted path of the offending input: body, query, or path, followed by the field's own path (array indices are numeric segments). Discriminated-union tags and validator wrapper names are stripped, e.g. body.name rather than body.code.name.
+             */
+            field: string;
+            /**
+             * Code
+             * @description One of missing, unknown_field, wrong_type, pattern, too_short, too_long, out_of_range, invalid_choice, or invalid.
+             */
+            code: string;
+            /** Message */
+            message: string;
         };
         /**
          * SessionSummaryChunk
@@ -7948,7 +11780,7 @@ export interface operations {
                 /** @description Optional annotation identifier. When provided, must be non-empty and narrows the delete to annotations with that identifier. */
                 identifier?: string | null;
                 /** @description Optional annotator kind. When provided, narrows the delete to annotations produced by this annotator kind. */
-                annotator_kind?: ("LLM" | "CODE" | "HUMAN") | null;
+                annotator_kind?: ("LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT") | null;
                 /** @description Optional inclusive lower bound on `created_at` (>=). Naive datetimes are interpreted as UTC. */
                 start_time?: string | null;
                 /** @description Optional exclusive upper bound on `created_at` (<). Naive datetimes are interpreted as UTC. */
@@ -8072,7 +11904,7 @@ export interface operations {
                 /** @description Optional annotation identifier. When provided, must be non-empty and narrows the delete to annotations with that identifier. */
                 identifier?: string | null;
                 /** @description Optional annotator kind. When provided, narrows the delete to annotations produced by this annotator kind. */
-                annotator_kind?: ("LLM" | "CODE" | "HUMAN") | null;
+                annotator_kind?: ("LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT") | null;
                 /** @description Optional inclusive lower bound on `created_at` (>=). Naive datetimes are interpreted as UTC. */
                 start_time?: string | null;
                 /** @description Optional exclusive upper bound on `created_at` (<). Naive datetimes are interpreted as UTC. */
@@ -8196,7 +12028,7 @@ export interface operations {
                 /** @description Optional annotation identifier. When provided, must be non-empty and narrows the delete to annotations with that identifier. */
                 identifier?: string | null;
                 /** @description Optional annotator kind. When provided, narrows the delete to annotations produced by this annotator kind. */
-                annotator_kind?: ("LLM" | "CODE" | "HUMAN") | null;
+                annotator_kind?: ("LLM" | "CODE" | "HUMAN" | "DECISION" | "AGENT") | null;
                 /** @description Optional inclusive lower bound on `created_at` (>=). Naive datetimes are interpreted as UTC. */
                 start_time?: string | null;
                 /** @description Optional exclusive upper bound on `created_at` (<). Naive datetimes are interpreted as UTC. */
@@ -8842,6 +12674,15 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description The dataset is in use by another operation; retry the delete */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Invalid dataset ID */
             422: {
                 headers: {
@@ -9039,6 +12880,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteDatasetExamples: {
+        parameters: {
+            query: {
+                /** @description Identifiers of the examples to delete: dataset example IDs (GlobalIDs) or user-provided IDs. To delete more examples, send more requests. */
+                example_ids: string[];
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the dataset */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Dataset not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Invalid dataset ID, no example IDs, or too many example IDs */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
         };
@@ -9452,6 +13344,1124 @@ export interface operations {
             };
         };
     };
+    getEvaluators: {
+        parameters: {
+            query?: {
+                /** @description Return one kind only. */
+                type?: ("llm" | "code" | "builtin" | "decision") | null;
+                /** @description Return the evaluator with this name. */
+                name?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorDefinitionsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLLMEvaluatorRequest"] | components["schemas"]["CreateCodeEvaluatorRequest"] | components["schemas"]["CreateDecisionEvaluatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorDefinitionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorDefinitionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    patchEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchLLMEvaluatorRequest"] | components["schemas"]["PatchCodeEvaluatorRequest"] | components["schemas"]["PatchDecisionEvaluatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorDefinitionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listCodeEvaluatorVersions: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeEvaluatorVersionsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createCodeEvaluatorVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeEvaluatorVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Source matches the current version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCodeEvaluatorVersionResponseBody"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCodeEvaluatorVersionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getProjectEvaluators: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEvaluatorsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createProjectEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectEvaluatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEvaluatorResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteProjectEvaluators: {
+        parameters: {
+            query: {
+                /** @description GlobalIDs of this project's bindings to delete; repeat for each. */
+                project_evaluator_id: string[];
+            };
+            header?: never;
+            path: {
+                project_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getProjectEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEvaluatorResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteProjectEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    patchProjectEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchProjectEvaluatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEvaluatorResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDatasetEvaluators: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                dataset_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetEvaluatorsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createDatasetEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDatasetEvaluatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetEvaluatorResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteDatasetEvaluators: {
+        parameters: {
+            query: {
+                /** @description GlobalIDs of this dataset's bindings to delete; repeat for each. */
+                dataset_evaluator_id: string[];
+            };
+            header?: never;
+            path: {
+                dataset_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDatasetEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetEvaluatorResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteDatasetEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    patchDatasetEvaluator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchDatasetEvaluatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetEvaluatorResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getSandboxConfigs: {
+        parameters: {
+            query?: {
+                /** @description Return configurations for this language only. */
+                language?: components["schemas"]["LanguageName"] | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxConfigsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     listExperiments: {
         parameters: {
             query?: {
@@ -9631,6 +14641,15 @@ export interface operations {
             };
             /** @description Experiment not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description The experiment is in use by another operation; retry the delete */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10367,6 +15386,15 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description Some traces are in use by another operation; retry the request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -10585,10 +15613,14 @@ export interface operations {
     spanSearch: {
         parameters: {
             query?: {
-                /** @description Pagination cursor (Span Global ID) */
+                /** @description Pagination cursor: the next_cursor of a previous response with the same sort */
                 cursor?: string | null;
                 /** @description Maximum number of spans to return */
                 limit?: number;
+                /** @description Sort field. 'id' orders by insertion; every other field breaks ties by id. */
+                sort?: "id" | "start_time" | "end_time" | "latency_ms" | "name" | "cumulative_llm_token_count_total" | "status_code";
+                /** @description Sort direction */
+                order?: "asc" | "desc";
                 /** @description Inclusive lower bound time */
                 start_time?: string | null;
                 /** @description Exclusive upper bound time */
@@ -10660,8 +15692,8 @@ export interface operations {
                 cursor?: string | null;
                 /** @description Maximum number of spans to return */
                 limit?: number;
-                /** @description Sort field. 'id' orders by insertion; 'start_time' orders by when the span started, breaking ties by id. */
-                sort?: "id" | "start_time";
+                /** @description Sort field. 'id' orders by insertion; every other field breaks ties by id. */
+                sort?: "id" | "start_time" | "end_time" | "latency_ms" | "name" | "cumulative_llm_token_count_total" | "status_code";
                 /** @description Sort direction */
                 order?: "asc" | "desc";
                 /** @description Inclusive lower bound time */
@@ -10907,12 +15939,62 @@ export interface operations {
             };
         };
     };
+    getSpan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The span identifier: either a Global ID or OpenTelemetry span_id */
+                span_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetSpanResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     deleteSpan: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The span identifier: either a relay GlobalID or OpenTelemetry span_id */
+                /** @description The span identifier: either a Global ID or OpenTelemetry span_id */
                 span_identifier: string;
             };
             cookie?: never;
@@ -10984,7 +16066,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -10993,7 +16075,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11012,7 +16094,7 @@ export interface operations {
         };
         responses: {
             /** @description The newly created prompt version */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11026,7 +16108,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11035,7 +16126,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11072,7 +16163,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11081,7 +16172,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11090,7 +16181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11126,7 +16217,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11135,7 +16226,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11144,7 +16235,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11176,7 +16267,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11185,7 +16276,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11194,7 +16285,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11228,7 +16319,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11237,7 +16328,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11246,7 +16337,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11278,7 +16369,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11287,7 +16378,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11296,7 +16387,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11333,7 +16424,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11342,7 +16433,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11351,7 +16442,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11372,12 +16463,23 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No content returned on successful tag creation */
-            204: {
+            /** @description An existing tag moved to this version */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CreatePromptVersionTagResponseBody"];
+                };
+            };
+            /** @description The tag was created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatePromptVersionTagResponseBody"];
+                };
             };
             /** @description Forbidden */
             403: {
@@ -11385,7 +16487,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11394,7 +16496,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11403,7 +16505,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11435,7 +16537,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11444,7 +16546,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11453,7 +16555,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clonePrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the prompt to clone, i.e. name or ID. */
+                prompt_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClonePromptRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The cloned prompt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClonePromptResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11483,7 +16648,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11492,7 +16657,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11501,7 +16675,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11537,7 +16711,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not Found */
@@ -11546,7 +16720,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -11555,7 +16729,1300 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDecisions: {
+        parameters: {
+            query?: {
+                /** @description Cursor for pagination (a Decision GlobalID) */
+                cursor?: string | null;
+                /** @description The max number of decisions to return at a time. */
+                limit?: number;
+                /** @description Only decisions whose name contains this text, ignoring case. */
+                name?: string | null;
+                /** @description Only decisions with any of these labels, each given by its name or its DecisionLabel GlobalID. Repeat the parameter for more than one. */
+                label?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A list of decisions with pagination information */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    postDecisionVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDecisionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The newly created decision version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateDecisionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    patchDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchDecisionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The updated decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatchDecisionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cloneDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloneDecisionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The new decision */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloneDecisionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listDecisionVersions: {
+        parameters: {
+            query?: {
+                /** @description Cursor for pagination (a DecisionVersion GlobalID) */
+                cursor?: string | null;
+                /** @description The max number of decision versions to return at a time. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A list of decision versions with pagination information */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionVersionsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createDecisionVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDecisionVersionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The created decision version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateDecisionVersionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDecisionVersionLatest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest version of the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionVersionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDecisionVersionByTagName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+                /** @description The name of the tag. */
+                tag_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decision version the tag points to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionVersionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDecisionVersionByDecisionVersionId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The GlobalID of the decision version. */
+                decision_version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested decision version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionVersionResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDecisionVersionTags: {
+        parameters: {
+            query?: {
+                /** @description Cursor for pagination (a DecisionVersionTag GlobalID) */
+                cursor?: string | null;
+                /** @description The max number of tags to return at a time. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The GlobalID of the decision version. */
+                decision_version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A list of the version's tags with pagination information */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionVersionTagsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createDecisionVersionTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The GlobalID of the decision version. */
+                decision_version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionTagData"];
+            };
+        };
+        responses: {
+            /** @description An existing tag moved to this version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateDecisionVersionTagResponseBody"];
+                };
+            };
+            /** @description The tag was created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateDecisionVersionTagResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteDecisionVersionTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The GlobalID of the decision version. */
+                decision_version_id: string;
+                /** @description The name of the tag to delete. */
+                tag_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listDecisionLabels: {
+        parameters: {
+            query?: {
+                /** @description Cursor for pagination (a DecisionLabel GlobalID) */
+                cursor?: string | null;
+                /** @description The max number of labels to return at a time. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A list of decision labels with pagination information */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetDecisionLabelsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createDecisionLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionLabelData"];
+            };
+        };
+        responses: {
+            /** @description The created decision label */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLabelResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDecisionLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The GlobalID of the decision label. */
+                decision_label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested decision label */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLabelResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteDecisionLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The GlobalID of the decision label. */
+                decision_label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    patchDecisionLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The GlobalID of the decision label. */
+                decision_label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchDecisionLabelRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The updated decision label */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLabelResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listDecisionLabelsForDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The labels applied to the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLabelsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    setDecisionLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDecisionLabelsRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The labels now applied to the decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLabelsResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    addDecisionLabelToDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+                /** @description The GlobalID of the decision label. */
+                decision_label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The applied label */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLabelResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    removeDecisionLabelFromDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of the decision: its GlobalID or name. */
+                decision_identifier: string;
+                /** @description The GlobalID of the decision label. */
+                decision_label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -11571,6 +18038,8 @@ export interface operations {
                 include_experiment_projects?: boolean;
                 /** @description Include dataset evaluator projects in the response. Dataset evaluator projects are created when running experiments with persisted evaluators. */
                 include_dataset_evaluator_projects?: boolean;
+                /** @description Include project evaluator trace projects in the response. These projects hold the execution traces of online evaluators and are created with each evaluator. */
+                include_project_evaluator_trace_projects?: boolean;
                 /** @description Return only projects whose name contains this substring (case-insensitive). */
                 name_contains?: string | null;
             };
@@ -11633,6 +18102,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11792,6 +18270,15 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description The project is in use by another operation (retry the delete), or it holds an evaluator's traces (delete the evaluator instead) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -11859,7 +18346,10 @@ export interface operations {
     };
     getModelProviders: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The kind of model the listed providers offer. Defaults to CHAT. */
+                model_type?: ("CHAT" | "DECISION") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11882,6 +18372,15 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -13156,6 +19655,7 @@ export interface operations {
             };
             cookie: {
                 "phoenix-oauth2-state": string;
+                "phoenix-oauth2-login-context"?: string | null;
                 "phoenix-oauth2-nonce": string;
                 "phoenix-oauth2-code-verifier"?: string | null;
             };
@@ -14031,6 +20531,1806 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    projectCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvent"] & {
+                    /** @constant */
+                    type: "project.created";
+                    /** @constant */
+                    resource_type: "project";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvent"] & {
+                    /** @constant */
+                    type: "project.updated";
+                    /** @constant */
+                    resource_type: "project";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvent"] & {
+                    /** @constant */
+                    type: "project.deleted";
+                    /** @constant */
+                    resource_type: "project";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvent"] & {
+                    /** @constant */
+                    type: "dataset.created";
+                    /** @constant */
+                    resource_type: "dataset";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvent"] & {
+                    /** @constant */
+                    type: "dataset.updated";
+                    /** @constant */
+                    resource_type: "dataset";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvent"] & {
+                    /** @constant */
+                    type: "dataset.deleted";
+                    /** @constant */
+                    resource_type: "dataset";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetVersionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetVersionEvent"] & {
+                    /** @constant */
+                    type: "dataset_version.created";
+                    /** @constant */
+                    resource_type: "dataset_version";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    experimentCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentEvent"] & {
+                    /** @constant */
+                    type: "experiment.created";
+                    /** @constant */
+                    resource_type: "experiment";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    experimentUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentEvent"] & {
+                    /** @constant */
+                    type: "experiment.updated";
+                    /** @constant */
+                    resource_type: "experiment";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    experimentDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentEvent"] & {
+                    /** @constant */
+                    type: "experiment.deleted";
+                    /** @constant */
+                    resource_type: "experiment";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptEvent"] & {
+                    /** @constant */
+                    type: "prompt.created";
+                    /** @constant */
+                    resource_type: "prompt";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptEvent"] & {
+                    /** @constant */
+                    type: "prompt.updated";
+                    /** @constant */
+                    resource_type: "prompt";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptEvent"] & {
+                    /** @constant */
+                    type: "prompt.deleted";
+                    /** @constant */
+                    resource_type: "prompt";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionEvent"] & {
+                    /** @constant */
+                    type: "prompt_version.created";
+                    /** @constant */
+                    resource_type: "prompt_version";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionTagCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionTagEvent"] & {
+                    /** @constant */
+                    type: "prompt_version_tag.created";
+                    /** @constant */
+                    resource_type: "prompt_version_tag";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionTagUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionTagEvent"] & {
+                    /** @constant */
+                    type: "prompt_version_tag.updated";
+                    /** @constant */
+                    resource_type: "prompt_version_tag";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionTagDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionTagEvent"] & {
+                    /** @constant */
+                    type: "prompt_version_tag.deleted";
+                    /** @constant */
+                    resource_type: "prompt_version_tag";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionEvent"] & {
+                    /** @constant */
+                    type: "decision.created";
+                    /** @constant */
+                    resource_type: "decision";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionEvent"] & {
+                    /** @constant */
+                    type: "decision.updated";
+                    /** @constant */
+                    resource_type: "decision";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionEvent"] & {
+                    /** @constant */
+                    type: "decision.deleted";
+                    /** @constant */
+                    resource_type: "decision";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionEvent"] & {
+                    /** @constant */
+                    type: "decision_version.created";
+                    /** @constant */
+                    resource_type: "decision_version";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionTagCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
+                    /** @constant */
+                    type: "decision_version_tag.created";
+                    /** @constant */
+                    resource_type: "decision_version_tag";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionTagUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
+                    /** @constant */
+                    type: "decision_version_tag.updated";
+                    /** @constant */
+                    resource_type: "decision_version_tag";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionTagDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
+                    /** @constant */
+                    type: "decision_version_tag.deleted";
+                    /** @constant */
+                    resource_type: "decision_version_tag";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluatorCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorEvent"] & {
+                    /** @constant */
+                    type: "evaluator.created";
+                    /** @constant */
+                    resource_type: "evaluator";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluatorUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorEvent"] & {
+                    /** @constant */
+                    type: "evaluator.updated";
+                    /** @constant */
+                    resource_type: "evaluator";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluatorDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorEvent"] & {
+                    /** @constant */
+                    type: "evaluator.deleted";
+                    /** @constant */
+                    resource_type: "evaluator";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectEvaluatorCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "project_evaluator.created";
+                    /** @constant */
+                    resource_type: "project_evaluator";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectEvaluatorUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "project_evaluator.updated";
+                    /** @constant */
+                    resource_type: "project_evaluator";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectEvaluatorDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "project_evaluator.deleted";
+                    /** @constant */
+                    resource_type: "project_evaluator";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetEvaluatorCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "dataset_evaluator.created";
+                    /** @constant */
+                    resource_type: "dataset_evaluator";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetEvaluatorUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "dataset_evaluator.updated";
+                    /** @constant */
+                    resource_type: "dataset_evaluator";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetEvaluatorDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "dataset_evaluator.deleted";
+                    /** @constant */
+                    resource_type: "dataset_evaluator";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    annotationConfigCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationConfigEvent"] & {
+                    /** @constant */
+                    type: "annotation_config.created";
+                    /** @constant */
+                    resource_type: "annotation_config";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    annotationConfigUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationConfigEvent"] & {
+                    /** @constant */
+                    type: "annotation_config.updated";
+                    /** @constant */
+                    resource_type: "annotation_config";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    annotationConfigDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationConfigEvent"] & {
+                    /** @constant */
+                    type: "annotation_config.deleted";
+                    /** @constant */
+                    resource_type: "annotation_config";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEvent"] & {
+                    /** @constant */
+                    type: "user.created";
+                    /** @constant */
+                    resource_type: "user";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEvent"] & {
+                    /** @constant */
+                    type: "user.updated";
+                    /** @constant */
+                    resource_type: "user";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEvent"] & {
+                    /** @constant */
+                    type: "user.deleted";
+                    /** @constant */
+                    resource_type: "user";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userApiKeyCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserApiKeyEvent"] & {
+                    /** @constant */
+                    type: "user_api_key.created";
+                    /** @constant */
+                    resource_type: "user_api_key";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userApiKeyDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserApiKeyEvent"] & {
+                    /** @constant */
+                    type: "user_api_key.deleted";
+                    /** @constant */
+                    resource_type: "user_api_key";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    systemApiKeyCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemApiKeyEvent"] & {
+                    /** @constant */
+                    type: "system_api_key.created";
+                    /** @constant */
+                    resource_type: "system_api_key";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    systemApiKeyDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemApiKeyEvent"] & {
+                    /** @constant */
+                    type: "system_api_key.deleted";
+                    /** @constant */
+                    resource_type: "system_api_key";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customModelProviderCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomModelProviderEvent"] & {
+                    /** @constant */
+                    type: "custom_model_provider.created";
+                    /** @constant */
+                    resource_type: "custom_model_provider";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customModelProviderUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomModelProviderEvent"] & {
+                    /** @constant */
+                    type: "custom_model_provider.updated";
+                    /** @constant */
+                    resource_type: "custom_model_provider";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customModelProviderDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomModelProviderEvent"] & {
+                    /** @constant */
+                    type: "custom_model_provider.deleted";
+                    /** @constant */
+                    resource_type: "custom_model_provider";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sandboxConfigCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxConfigEvent"] & {
+                    /** @constant */
+                    type: "sandbox_config.created";
+                    /** @constant */
+                    resource_type: "sandbox_config";
+                    /** @constant */
+                    action: "created";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sandboxConfigUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxConfigEvent"] & {
+                    /** @constant */
+                    type: "sandbox_config.updated";
+                    /** @constant */
+                    resource_type: "sandbox_config";
+                    /** @constant */
+                    action: "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sandboxConfigDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxConfigEvent"] & {
+                    /** @constant */
+                    type: "sandbox_config.deleted";
+                    /** @constant */
+                    resource_type: "sandbox_config";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    webhookTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookTestEvent"] & {
+                    /** @constant */
+                    type: "webhook.test";
+                    /** @constant */
+                    resource_type: "webhook";
+                    /** @constant */
+                    action: "test";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

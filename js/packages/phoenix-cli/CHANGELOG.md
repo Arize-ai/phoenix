@@ -1,5 +1,160 @@
 # @arizeai/phoenix-cli
 
+## 1.28.0
+
+### Minor Changes
+
+- 20e9aec: Add `px dataset evaluator list|get|create|update|delete` for managing the evaluators bound to a dataset (Phoenix server >= 23.0.0). `create` requires `--evaluator-id` (an existing LLM, code, or built-in evaluator definition; find one with `px evaluator list`) and `--input-mapping`; there is no inline `--evaluator` or `--evaluator-file`. `update` changes only the flags given and can drop a binding's overrides with `--inherit-description` and `--inherit-output-configs`. `delete` accepts several IDs at once behind `--dataset` and remains gated behind `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES`. It removes each binding's dedicated evaluator trace project and its recorded evaluator traces while keeping the shared definition, prompt, and dataset; there is no `--delete-prompt`. Its `--format` controls how a refusal is rendered. `px evaluator list --type builtin` lists the read-only built-in definitions this layer's dataset bindings can now reference.
+- 20e9aec: Add `px decision list|get|delete` for saved decisions. `list` shows decisions newest first, filters by `--name` (substring, any case) and a repeatable `--label` that takes a label's name or ID, and caps results with `--limit`. `get <decision-identifier>` shows the latest version, the version a `--tag` points to, or a specific `--version`, which must belong to the named decision; `--tag` and `--version` are mutually exclusive. The pretty output shows the state template, each question with its criteria, choices, or levels, the variables a call must supply, the model, and the version's number and tags. `delete` removes a decision with its versions, tags, and labels behind the deletes gate. A decision an evaluator runs is refused, and in `raw`/`json` mode the refusal on stderr carries `problem_code: conflict` and `problem_reason: referenced_by_evaluator`.
+- 20e9aec: Add `px evaluator list|get|create|update|delete`, `px evaluator version list|create`, and `px sandbox-config list` for shared evaluator definitions (Phoenix server >= 23.0.0). `list` filters by `--type llm|code` and `--name` and caps results with `--limit`. `create --type llm|code` makes a definition that nothing binds yet: an LLM evaluator pins an existing prompt version with `--prompt-version-id`, a code evaluator is created with its first version, and `--if-not-exists` prints the evaluator already holding a taken name instead of failing. `update` takes only the field flags to change, clears fields with `--clear-description` and `--clear-sandbox-config`, moves an LLM evaluator between prompt versions with `--prompt-version-id`, and rejects flags that belong to the other kind before calling the server. `delete` removes an unbound LLM or code evaluator behind the deletes gate, keeping an LLM evaluator's prompt. `version create` appends immutable code from `--file` or `--source-code`, can apply the sandbox, input mapping, outputs, or description the new code needs in the same request, and refuses to race another deploy with `--expected-current-version`. Every command checks the server version before calling it and validates `--format`; a refusal on stderr in `raw`/`json` mode carries `status`, `problem_code`, a finer `problem_reason` when the server sends one, and the full `problem` body.
+- 20e9aec: Add `px project evaluator list|get|create|update|delete` for managing the evaluators that run on a project's incoming traces (Phoenix server >= 23.0.0). `create` requires `--evaluator-id` (an existing LLM or code evaluator; find one with `px evaluator list`) plus the evaluation target and sampling rate, with optional filter, `--disabled`, input mapping, and evaluation delay -- there is no inline evaluator. `update` pauses or retunes a binding with only the flags you pass and can fall back to the definition's input mapping or the server's default delay with `--inherit-input-mapping` and `--default-evaluation-delay`. `delete` accepts several IDs behind `--project` and remains gated behind `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES`. It removes each binding's dedicated evaluator trace project and its recorded evaluator traces while keeping the shared definition, prompt, source project, and its original traces; there is no `--delete-prompt`. Its `--format` controls how a refusal is rendered. `create` and `update` take `--tracing` / `--no-tracing` to choose whether each evaluation writes a trace (on by default), and the pretty output shows a tracing column.
+
+### Patch Changes
+
+- 20e9aec: Decision evaluator definitions describe their version as `decision: { decision_id, selector, resolved_decision_version_id }`, the same shape LLM evaluators use for `prompt`. `px evaluator list|get` shows a decision evaluator's version, or `latest (<id>)` when it runs the decision's newest version.
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+  - @arizeai/phoenix-client@8.2.0
+
+## 1.27.0
+
+### Minor Changes
+
+- 89fd938: feat(cli): add `px experiment export` to export an experiment's runs as CSV or JSON
+
+### Patch Changes
+
+- a5aa850: Accept base64 GlobalIDs (e.g. `RGF0YXNldDox`) as dataset identifiers in every command that takes a dataset name or ID: `px dataset get`, `px dataset delete`, `px dataset-versions list`, and `px experiment list --dataset`. The server returns dataset IDs as Relay GlobalIDs, but the CLI previously only recognized hex strings as IDs, so every real dataset ID fell through to name resolution and failed. Hex identifiers remain supported.
+
+## 1.26.0
+
+### Minor Changes
+
+- 7f907c2: Add `px dataset upload <file>` to create a dataset from a CSV, JSONL, JSON, or Arrow file, or to add examples to one with `--append`. The format is detected from the file extension and can be overridden with `--file-format`. A file with no rows is refused instead of creating an empty dataset, an append that matches only existing examples says so, and progress output shows the row count, file size, and elapsed time.
+- bac887a: feat(cli): add `px prompt create`, which creates a prompt version from a `PromptVersionData` file (such as `px prompt get --format json` output) or from message, invocation-parameter, tools and response-format flags, with `--if-not-exists`
+- 1c9f6f0: Add `--error` and `--no-error` flags to `px trace list` to fetch only traces that contain an ERROR span, or only traces with none. Filtering runs on the server, so `--limit` counts matching traces. The flags are mutually exclusive and require Phoenix server >= 20.12.0. `px trace list --format json` and `raw` now print `[]` when no traces match, instead of nothing, so `| jq length` prints 0.
+
+### Patch Changes
+
+- Updated dependencies [78526fd]
+- Updated dependencies [d4c40ea]
+- Updated dependencies [c55e498]
+- Updated dependencies [97b94d2]
+- Updated dependencies [d8b20d4]
+- Updated dependencies [88ad514]
+- Updated dependencies [da8995e]
+- Updated dependencies [2639a86]
+- Updated dependencies [83af35d]
+- Updated dependencies [1757995]
+  - @arizeai/phoenix-client@8.1.0
+
+## 1.25.0
+
+### Minor Changes
+
+- d3eafcb: Add `px project create --name <name>` to create a Phoenix project. It prints the new project's ID on success.
+- 697aaca: Add `px setup doctor`, which checks config, server connectivity, server version, and authentication, and prints pass/fail/skip for each with a fix hint.
+
+### Patch Changes
+
+- 697aaca: `px auth status` now sends the profile's custom headers when it retries expired OAuth credentials as anonymous access, so the retry works behind a header-gated proxy.
+- Updated dependencies [264ff3c]
+- Updated dependencies [c822820]
+  - @arizeai/phoenix-client@8.0.4
+
+## 1.24.1
+
+### Patch Changes
+
+- Updated dependencies [ea5a688]
+  - @arizeai/phoenix-client@8.0.3
+
+## 1.24.0
+
+### Minor Changes
+
+- 0b821b2: Add `px dataset-labels list`, `add`, `remove`, and `replace` commands to manage existing label assignments by dataset name or GlobalID, including explicitly clearing all assignments.
+
+### Patch Changes
+
+- 4270bce: Limit PXI to two recommended models per provider: Claude Fable 5.2 and Opus 5.5, GPT-6.2 Sol and GPT-6.1 Terra, and Gemini 4 Carbon and Neon.
+- 02ed180: Remove Slack community links from the package README
+- Updated dependencies [02ed180]
+  - @arizeai/phoenix-client@8.0.2
+  - @arizeai/phoenix-config@0.5.2
+
+## 1.23.0
+
+### Minor Changes
+
+- 5160fd5: Add `px prompt tag <prompt-version-id> --tag <name> [--description <text>]` to create a prompt version tag or move an existing one. Omitting `--description` clears the tag's existing description.
+
+## 1.22.1
+
+### Patch Changes
+
+- @arizeai/phoenix-client@8.0.1
+
+## 1.22.0
+
+### Minor Changes
+
+- 80bac51: Move `@arizeai/phoenix-otel` to OpenTelemetry JS 3 (`@opentelemetry/sdk-trace` 3.x, `@opentelemetry/api` 1.10) so spans created by apps on OpenTelemetry JS 3 are recorded after `register()`. `register()` now returns the `@opentelemetry/sdk-trace` `TracerProvider` (still exported as the `NodeTracerProvider` type), which no longer has a `register()` method. Custom `spanProcessors` must come from `@opentelemetry/sdk-trace` and take an options object, e.g. `new BatchSpanProcessor({ exporter })`; `BatchSpanProcessor` and `SimpleSpanProcessor` are now re-exported from `@arizeai/phoenix-otel`. See the package's `MIGRATION.md`. A `tracerProvider` passed to `@arizeai/phoenix-client` `evaluateExperiment()` must now be an `@opentelemetry/sdk-trace` 3.x `TracerProvider`. `register()` no longer applies the `OTEL_TRACES_SAMPLER`, `OTEL_SPAN_*`, `OTEL_ATTRIBUTE_*`, or `OTEL_BSP_*` environment variables. Node.js 22.15 or newer is now required.
+
+### Patch Changes
+
+- Updated dependencies [80bac51]
+  - @arizeai/phoenix-client@8.0.0
+
+## 1.21.0
+
+### Minor Changes
+
+- 1e47750: Add `px dataset-versions list <dataset-identifier>` with cursor pagination, optional limits, and pretty, JSON, and raw output.
+
+## 1.20.1
+
+### Patch Changes
+
+- Updated dependencies [6e6e101]
+  - @arizeai/phoenix-client@7.18.2
+
+## 1.20.0
+
+### Minor Changes
+
+- 974be43: Add `px prompt-versions list <prompt-identifier>` with cursor pagination, optional limits, and pretty, JSON, and raw output. Show creation dates when supported by the server.
+
+## 1.19.2
+
+### Patch Changes
+
+- Updated dependencies [6a60c71]
+- Updated dependencies [491ae7a]
+  - @arizeai/phoenix-client@7.18.1
+
+## 1.19.1
+
+### Patch Changes
+
+- Updated dependencies [ead7dd8]
+  - @arizeai/phoenix-client@7.18.0
+
+## 1.19.0
+
+### Minor Changes
+
+- 9e7a797: Accept `DECISION` and `AGENT` as annotator kinds for span, document, trace, session and experiment run annotations. In `px`, `--annotator-kind` on `annotate` and the `*-annotations delete` commands accepts both. Phoenix servers that predate these kinds reject them.
+
+### Patch Changes
+
+- Updated dependencies [9e7a797]
+  - @arizeai/phoenix-client@7.17.0
+
 ## 1.18.10
 
 ### Patch Changes

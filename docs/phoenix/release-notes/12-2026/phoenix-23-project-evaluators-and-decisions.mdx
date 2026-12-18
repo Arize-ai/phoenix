@@ -1,0 +1,110 @@
+---
+title: "Phoenix 23: Project evaluators and decisions"
+---
+
+Phoenix 23 evaluates new spans, traces, and sessions as they arrive, with project evaluators. It also adds saved decisions, an evaluator playground, and evaluator management through REST, the Python and TypeScript clients, and `px`.
+
+# Breaking changes
+
+**Breaking change in arize-phoenix 23.0.0**
+
+Read the [migration guide](https://github.com/Arize-ai/phoenix/blob/main/MIGRATION.md) before you upgrade. It covers:
+
+- The PostgreSQL lock during the database upgrade, which stops ingestion until it finishes
+- Playground keys with a custom **Base URL**
+- Changed REST API responses
+- Removed GraphQL fields
+- New minimum versions of pydantic, google-genai, and arize-phoenix-evals
+
+# Project evaluators
+
+**Available in arize-phoenix 23.0.0+**
+
+Add evaluators on the **Evaluators** tab of a project. Phoenix runs them on new spans, traces, or sessions and saves each result as an annotation.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/release-notes/12-2026/project-evaluators-tab.webp" alt="The Evaluators tab of the support-agent project, with queue stats, charts of added and completed evaluations, queue size and lag, and a table of six evaluators" />
+</Frame>
+
+- **LLM, code, and decision evaluators.** Start from **Browse eval gallery**, or write your own.
+- **Filter, sampling rate, and evaluation delay** select what each evaluator runs on and when.
+- **Status, queue, lag, failure rate, and cost** of each evaluator show on the **Evaluators** tab.
+- **New data only.** An evaluator runs on data that arrives after you turn it on.
+
+<CardGroup cols={2}>
+  <Card title="Project evaluators" icon="gauge" href="/docs/phoenix/evaluation/project-evaluators/overview">
+    Targets, evaluation delay, and cost
+  </Card>
+  <Card title="Add a project evaluator" icon="plus" href="/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator">
+    Targets, filters, sampling, and input mapping
+  </Card>
+</CardGroup>
+
+# Decisions
+
+**Available in arize-phoenix 23.0.0+**
+
+A decision asks a decision model typed questions about a state: yes or no, a choice, or a scale. Save decisions on the **Decisions** tab of **Prompts**, with versions, tags, and labels. Run a decision in the playground, or use it as an evaluator.
+
+- **TypeSafe** is a new built-in provider for decision models.
+- **Custom AI providers** list the chat models and the decision models that they serve.
+
+# Evaluator playground
+
+**Available in arize-phoenix 23.0.0+**
+
+Select **Playground** on an LLM or code evaluator to run it over a dataset. Compare up to four evaluators side by side, record the expected output of each example, and edit examples in place.
+
+# Evaluators in the clients and CLI
+
+**Available in arize-phoenix 23.0.0+**
+
+The Python client, the TypeScript client, and `px` create, list, update, and delete evaluators, project evaluators, and dataset evaluators. These calls need Phoenix 23.0.0 or later.
+
+```python
+from phoenix.client import Client
+
+client = Client()
+evaluator = client.evaluators.list(name="task-completed")[0]
+client.evaluators.project_evaluators.create(
+    project="support-agent",
+    name="task-completed",
+    evaluator_id=evaluator["id"],
+    evaluation_target="TRACE",
+    sampling_rate=0.25,
+)
+```
+
+```ts
+import {
+  createProjectEvaluator,
+  getEvaluators,
+} from "@arizeai/phoenix-client/evaluators";
+
+const [evaluator] = await getEvaluators({ name: "task-completed" });
+if (!evaluator) throw new Error("No evaluator named task-completed");
+await createProjectEvaluator({
+  project: { projectName: "support-agent" },
+  name: "task-completed",
+  evaluatorId: evaluator.id,
+  evaluationTarget: "TRACE",
+  samplingRate: 0.25,
+});
+```
+
+| Interface | Entry point |
+| --- | --- |
+| Python client | `client.evaluators`, `client.evaluators.project_evaluators`, `client.evaluators.dataset_evaluators` |
+| TypeScript client | `@arizeai/phoenix-client/evaluators` |
+| CLI | `px evaluator`, `px project evaluator`, `px dataset evaluator`, `px decision`, `px sandbox-config list` |
+
+# REST API
+
+**Available in arize-phoenix 23.0.0+**
+
+- **Evaluators:** `/v1/evaluators`, `/v1/projects/{project_identifier}/evaluators`, `/v1/project_evaluators/{project_evaluator_id}`, `/v1/datasets/{dataset_identifier}/evaluators`, `/v1/dataset_evaluators/{dataset_evaluator_id}`, and `/v1/sandbox_configs`. See [Evaluators](/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators).
+- **Decisions:** `/v1/decisions`, `/v1/decision_versions`, and `/v1/decision_labels`. See [Decisions](/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions).
+
+# Additional improvements
+
+- **Faster deletes.** Deleting a project or a project evaluator returns at once. Phoenix removes the data in the background, and the name is free right away.

@@ -6,7 +6,7 @@ import httpx
 import pandas as pd
 import pytest
 
-from phoenix.client import Client
+from phoenix.client import AsyncClient, Client
 from phoenix.client.__generated__ import v1
 from phoenix.client.resources.spans import AsyncSpans, Spans
 
@@ -95,6 +95,60 @@ def test_log_span_annotations_dataframe_omits_missing_cells(column: str, missing
             **{key: values[key] for key in ("metadata", "identifier") if key != column},
         }
     ]
+
+
+@pytest.mark.parametrize(
+    ("columns", "expected_message"),
+    [
+        pytest.param(
+            {"name": ["quality"]},
+            r"DataFrame must contain columns: \{'annotator_kind'\}",
+            id="missing-annotator-kind",
+        ),
+        pytest.param(
+            {"annotator_kind": ["HUMAN"]},
+            "DataFrame must contain either 'name' or 'annotation_name' column",
+            id="missing-name",
+        ),
+    ],
+)
+def test_log_span_annotations_dataframe_requires_name_and_annotator_kind(
+    columns: dict[str, list[str]],
+    expected_message: str,
+) -> None:
+    dataframe = pd.DataFrame({"span_id": ["span1"], "label": ["good"], **columns})
+    transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+    with httpx.Client(transport=transport, base_url="http://test") as http_client:
+        client = Client(http_client=http_client)
+        with pytest.raises(ValueError, match=expected_message):
+            client.spans.log_span_annotations_dataframe(dataframe=dataframe)
+
+
+@pytest.mark.parametrize(
+    ("columns", "expected_message"),
+    [
+        pytest.param(
+            {"name": ["quality"]},
+            r"DataFrame must contain columns: \{'annotator_kind'\}",
+            id="missing-annotator-kind",
+        ),
+        pytest.param(
+            {"annotator_kind": ["HUMAN"]},
+            "DataFrame must contain either 'name' or 'annotation_name' column",
+            id="missing-name",
+        ),
+    ],
+)
+async def test_async_log_span_annotations_dataframe_requires_name_and_annotator_kind(
+    columns: dict[str, list[str]],
+    expected_message: str,
+) -> None:
+    dataframe = pd.DataFrame({"span_id": ["span1"], "label": ["good"], **columns})
+    transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http_client:
+        client = AsyncClient(http_client=http_client)
+        with pytest.raises(ValueError, match=expected_message):
+            await client.spans.log_span_annotations_dataframe(dataframe=dataframe)
 
 
 def _make_span(
@@ -454,7 +508,7 @@ class _GuardSentinel(Exception):
 
 
 def test_get_spans_with_attributes_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_BY_ATTRIBUTE
+    from phoenix.client._constants._server_requirements import GET_SPANS_BY_ATTRIBUTE
 
     class _Guard:
         def require(self, requirement: object) -> None:
@@ -471,7 +525,7 @@ def test_get_spans_with_attributes_calls_guard_before_request() -> None:
 
 @pytest.mark.anyio
 async def test_async_get_spans_with_attributes_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_BY_ATTRIBUTE
+    from phoenix.client._constants._server_requirements import GET_SPANS_BY_ATTRIBUTE
 
     class _Guard:
         async def require(self, requirement: object) -> None:
@@ -487,7 +541,7 @@ async def test_async_get_spans_with_attributes_calls_guard_before_request() -> N
 
 
 def test_get_spans_with_span_ids_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_SPAN_IDS
+    from phoenix.client._constants._server_requirements import GET_SPANS_SPAN_IDS
 
     class _Guard:
         def require(self, requirement: object) -> None:
@@ -504,7 +558,7 @@ def test_get_spans_with_span_ids_calls_guard_before_request() -> None:
 
 @pytest.mark.anyio
 async def test_async_get_spans_with_span_ids_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_SPAN_IDS
+    from phoenix.client._constants._server_requirements import GET_SPANS_SPAN_IDS
 
     class _Guard:
         async def require(self, requirement: object) -> None:

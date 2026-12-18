@@ -1,5 +1,143 @@
 # Changelog
 
+## [5.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v5.0.0...arize-phoenix-client-v5.1.0) (2026-12-17)
+
+
+### Features
+
+* **api:** define webhook event schemas in OpenAPI ([#18778](https://github.com/Arize-ai/phoenix/issues/18778)) ([7b780dd](https://github.com/Arize-ai/phoenix/commit/7b780dd2b42fea371d751ab06a667e00b5351837))
+* **api:** expose opt-in project costs on existing REST routes ([#18441](https://github.com/Arize-ai/phoenix/issues/18441)) ([3074529](https://github.com/Arize-ai/phoenix/commit/3074529afcecb6234cd42c75bd0e4ff0b1cdbb9d))
+
+
+### Bug Fixes
+
+* **client:** insert mustache prompt variable values verbatim ([#17748](https://github.com/Arize-ai/phoenix/issues/17748)) ([c62c9b0](https://github.com/Arize-ai/phoenix/commit/c62c9b06ec5c7b3ed71e0e8bf96ac04fafc78852))
+* **evals,client:** restrict f-string template fields to data ([#18910](https://github.com/Arize-ai/phoenix/issues/18910)) ([dfc1593](https://github.com/Arize-ai/phoenix/commit/dfc15936f90cb4242c176d2111247dd793a036c9))
+
+## [5.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v4.0.0...arize-phoenix-client-v5.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989))
+
+### Features
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989)) ([20e9aec](https://github.com/Arize-ai/phoenix/commit/20e9aecb140b6fbd03c726e6112b03f2e7d409e1))
+* **server:** add prompt clone REST endpoint ([#18442](https://github.com/Arize-ai/phoenix/issues/18442)) ([ad9ea5e](https://github.com/Arize-ai/phoenix/commit/ad9ea5e81c11666b9153499d840e134fadc7364f))
+
+
+### Bug Fixes
+
+* **client:** reject nonpositive AsyncExecutor concurrency ([5619196](https://github.com/Arize-ai/phoenix/commit/56191967167d1cc8d2ca148d3a7967325a9e9b4b)), closes [#18655](https://github.com/Arize-ai/phoenix/issues/18655)
+* **client:** stop experiment status output from crashing on Windows ([#18412](https://github.com/Arize-ai/phoenix/issues/18412)) ([9bca080](https://github.com/Arize-ai/phoenix/commit/9bca08046f3fdef73f1ad6b556cbeedc86465ec6))
+
+
+### Documentation
+
+* remove roadmap links from READMEs ([#18685](https://github.com/Arize-ai/phoenix/issues/18685)) ([ab46816](https://github.com/Arize-ai/phoenix/commit/ab46816e11e878f5b5838b64cd9abdc4b0bef5bf))
+
+## [4.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.8.0...arize-phoenix-client-v4.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **evals:** multiple choices in evaluators ([#17947](https://github.com/Arize-ai/phoenix/issues/17947))
+
+### Features
+
+* **api:** add GET /spans/{span_identifier} endpoint to fetch a single span ([#18229](https://github.com/Arize-ai/phoenix/issues/18229)) ([88ad514](https://github.com/Arize-ai/phoenix/commit/88ad5143b577ba19613fcb1dcabb8952965eb95e))
+* **evals:** multiple choices in evaluators ([#17947](https://github.com/Arize-ai/phoenix/issues/17947)) ([57913c1](https://github.com/Arize-ai/phoenix/commit/57913c1b7a8df8b5e281939771900f3adeaab220))
+* **prompts:** create prompt versions with tags atomically ([#18185](https://github.com/Arize-ai/phoenix/issues/18185)) ([78526fd](https://github.com/Arize-ai/phoenix/commit/78526fdd1233531370343aa286215384a55095dd))
+
+
+### Bug Fixes
+
+* **client:** accept NumPy scalar results from experiment evaluators ([#18400](https://github.com/Arize-ai/phoenix/issues/18400)) ([12e1e66](https://github.com/Arize-ai/phoenix/commit/12e1e66b07f01aed388f1469c4b44956c89caf18))
+* **client:** count only completed runs and attempted evaluations in experiment warnings ([#16757](https://github.com/Arize-ai/phoenix/issues/16757)) ([5b4f626](https://github.com/Arize-ai/phoenix/commit/5b4f626cebdff6c7314121c2e9f67ecf3f164f8d))
+* **client:** exclude str, bytes, and range from evaluation result type guards ([#18595](https://github.com/Arize-ai/phoenix/issues/18595)) ([7589bae](https://github.com/Arize-ai/phoenix/commit/7589bae15f824c07c16e6a201b17087418c0bf70))
+* **client:** keep every score from multi-score phoenix-evals evaluators ([#17795](https://github.com/Arize-ai/phoenix/issues/17795)) ([67d3d87](https://github.com/Arize-ai/phoenix/commit/67d3d879a2ee64fc284611e0563b0effdcd691e2))
+* **client:** preserve Anthropic server and custom tools in create_prompt_version_from_anthropic ([#18516](https://github.com/Arize-ai/phoenix/issues/18516)) ([4fad88b](https://github.com/Arize-ai/phoenix/commit/4fad88b785b3718f3c4cca5ea858b004594b9878))
+* **client:** read Harbor trajectory files as UTF-8 ([#18584](https://github.com/Arize-ai/phoenix/issues/18584)) ([b3aa605](https://github.com/Arize-ai/phoenix/commit/b3aa60589bc6a5b8364719ab21712253f2a96cf2)), closes [#18583](https://github.com/Arize-ai/phoenix/issues/18583)
+* **client:** report the designed ValueError when annotation ID columns hold non-strings ([#17042](https://github.com/Arize-ai/phoenix/issues/17042)) ([4a2c0d8](https://github.com/Arize-ai/phoenix/commit/4a2c0d82daf7fe4deb79e1b487f7ac322ab3fab8))
+* **evals,client:** settle owned tasks and restore the signal handler when AsyncExecutor.execute is cancelled ([#17623](https://github.com/Arize-ai/phoenix/issues/17623)) ([5ae5d11](https://github.com/Arize-ai/phoenix/commit/5ae5d11141b2571eec0ca6754baeab08b1aff4c7))
+
+
+### Documentation
+
+* **client:** fix PromptVersion and get_traces examples in README ([#18129](https://github.com/Arize-ai/phoenix/issues/18129)) ([e0b90fe](https://github.com/Arize-ai/phoenix/commit/e0b90fef1eb25925d383c49833bf95e49d583525))
+* document duplicate project-name status in the Python client ([#18505](https://github.com/Arize-ai/phoenix/issues/18505)) ([860a9e6](https://github.com/Arize-ai/phoenix/commit/860a9e686899bc00fd2d704821d0249a3392944b))
+
+## [3.8.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.7.0...arize-phoenix-client-v3.8.0) (2026-11-23)
+
+
+### Features
+
+* **client:** add secrets resource to the Python client ([#17447](https://github.com/Arize-ai/phoenix/issues/17447)) ([fe8ed61](https://github.com/Arize-ai/phoenix/commit/fe8ed61fe92ea6b3019fdce4f8079ade66eb2f62))
+
+
+### Bug Fixes
+
+* **client:** serialize harbor agent path kwargs as posix paths ([#17960](https://github.com/Arize-ai/phoenix/issues/17960)) ([a111c1d](https://github.com/Arize-ai/phoenix/commit/a111c1d4bfdf82829587f86c9911d41b2369a284))
+
+
+### Documentation
+
+* remove Slack community links from READMEs ([#18109](https://github.com/Arize-ai/phoenix/issues/18109)) ([02ed180](https://github.com/Arize-ai/phoenix/commit/02ed1808d9fb82263e85479e6ae80310883fcc2b))
+
+## [3.7.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.6.0...arize-phoenix-client-v3.7.0) (2026-11-05)
+
+
+### Features
+
+* **harbor:** record model parameters and agent settings in experiment metadata ([#17457](https://github.com/Arize-ai/phoenix/issues/17457)) ([2b2b9fb](https://github.com/Arize-ai/phoenix/commit/2b2b9fb2159f698a9d63c991e122b3e2daf9d361))
+
+
+### Bug Fixes
+
+* **client:** validate required name and annotator_kind columns in annotation dataframes ([#17433](https://github.com/Arize-ai/phoenix/issues/17433)) ([3146086](https://github.com/Arize-ai/phoenix/commit/3146086b08e1a9e6596bd40ae54dee345bfa2d51))
+
+## [3.6.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.5.0...arize-phoenix-client-v3.6.0) (2026-10-30)
+
+
+### Features
+
+* **annotations:** add DECISION and AGENT kinds ([#17306](https://github.com/Arize-ai/phoenix/issues/17306)) ([9e7a797](https://github.com/Arize-ai/phoenix/commit/9e7a7976eb455d1047a5290b7f2ba2b3a3a677a9))
+* **api:** expose prompt version creation timestamps ([#17188](https://github.com/Arize-ai/phoenix/issues/17188)) ([87a9934](https://github.com/Arize-ai/phoenix/commit/87a9934710ad232b238ad27ceefe07a703197bd1))
+* **client:** expose trace and session filter expressions ([#16078](https://github.com/Arize-ai/phoenix/issues/16078)) ([dab09f1](https://github.com/Arize-ai/phoenix/commit/dab09f17b0ac80357e27888b083766559fe45f8b))
+* **client:** sort get_spans by start_time ([#16386](https://github.com/Arize-ai/phoenix/issues/16386)) ([9f44910](https://github.com/Arize-ai/phoenix/commit/9f44910e0447fa0cee0caf8b4904b4d6d497ed93))
+* **harbor:** prompt hill-climb task on a text-to-SQL dataset ([#16458](https://github.com/Arize-ai/phoenix/issues/16458)) ([bd78550](https://github.com/Arize-ai/phoenix/commit/bd78550e3ec698fc57b7640a195223114605b909))
+* load optional Harbor task reference outputs ([#16656](https://github.com/Arize-ai/phoenix/issues/16656)) ([7556cee](https://github.com/Arize-ai/phoenix/commit/7556cee07aa7ec4272ddb88ef9a6dc5a3105249d))
+* record Harbor agent responses as run output ([#16645](https://github.com/Arize-ai/phoenix/issues/16645)) ([c739243](https://github.com/Arize-ai/phoenix/commit/c739243e9676450ed0bc01536831918c9f93f852))
+
+
+### Bug Fixes
+
+* **client:** format string system messages in anthropic adapter ([#16316](https://github.com/Arize-ai/phoenix/issues/16316)) ([435de9b](https://github.com/Arize-ai/phoenix/commit/435de9b7eb38d552c2be6c812691ac4e059b63cf))
+* **client:** handle the between_tools thinking type in the anthropic helper ([#16725](https://github.com/Arize-ai/phoenix/issues/16725)) ([bcec2c5](https://github.com/Arize-ai/phoenix/commit/bcec2c5e0a16567557213a95a2af93c1a3f6bf3e))
+* **client:** keep a label of 0 when logging annotation dataframes ([#17208](https://github.com/Arize-ai/phoenix/issues/17208)) ([f74341f](https://github.com/Arize-ai/phoenix/commit/f74341ff0f7f806bc474b37e8ce9e684bab3a0f1))
+* **client:** keep tools when anthropic tool_choice is none ([#16535](https://github.com/Arize-ai/phoenix/issues/16535)) ([8ce05ec](https://github.com/Arize-ai/phoenix/commit/8ce05ecd5342a8665891eddd13b01f4d1afa68b0))
+* **client:** normalize IPv6 PHOENIX_HOST values into valid URLs ([0a2583f](https://github.com/Arize-ai/phoenix/commit/0a2583ffd96158caf6735442958f63bae5a2a6c2))
+* **client:** omit missing annotation dataframe cells ([#16593](https://github.com/Arize-ai/phoenix/issues/16593)) ([b438233](https://github.com/Arize-ai/phoenix/commit/b438233ce47db6fd94c77674ca37bbf51413eb8b))
+* **client:** preserve Anthropic prompt extra_body ([#17270](https://github.com/Arize-ai/phoenix/issues/17270)) ([deb0731](https://github.com/Arize-ai/phoenix/commit/deb0731a4606b77c786d86953301ecca39916829))
+* **client:** preserve JSON string span attribute filters ([#17295](https://github.com/Arize-ai/phoenix/issues/17295)) ([057de00](https://github.com/Arize-ai/phoenix/commit/057de0098aba65b95bc18a540bbc6b2e65a370ae))
+* **client:** reject anchored Harbor reference paths on Windows ([#16884](https://github.com/Arize-ai/phoenix/issues/16884)) ([34f73f9](https://github.com/Arize-ai/phoenix/commit/34f73f977e168d890fa20fb6d16f406a294c7d3d))
+* **client:** return empty list from Sessions.list when limit &lt;= 0 ([#17074](https://github.com/Arize-ai/phoenix/issues/17074)) ([e554217](https://github.com/Arize-ai/phoenix/commit/e554217fb39fbc05b6732462dc57371ca64b5e6e))
+* **client:** treat developer role as system for Anthropic and Google prompt formatting ([#17320](https://github.com/Arize-ai/phoenix/issues/17320)) ([4e93c4b](https://github.com/Arize-ai/phoenix/commit/4e93c4b5a1d48b8ea3e5b7d7760c89399d1a2bc4))
+* **deps:** require certifi 2026.10.18 to distrust the compromised emSign root ([#17093](https://github.com/Arize-ai/phoenix/issues/17093)) ([9056a4a](https://github.com/Arize-ai/phoenix/commit/9056a4a297476c646cfc6ed6851c1fcd96440674))
+* **evals:** retry RateLimitError in SyncExecutor instead of failing the whole run ([#16376](https://github.com/Arize-ai/phoenix/issues/16376)) ([56e9a89](https://github.com/Arize-ai/phoenix/commit/56e9a8994e9074eb9958dfe77e4552e7a8b6d38c))
+* **otel, client, config:** parse .env.phoenix the same way in Python and TypeScript ([#17075](https://github.com/Arize-ai/phoenix/issues/17075)) ([67cc379](https://github.com/Arize-ai/phoenix/commit/67cc379f25062fa42f0d7d7f845f1fe9719116ba)), closes [#17048](https://github.com/Arize-ai/phoenix/issues/17048)
+* stop dropping evaluator metadata nested under `result` ([#16902](https://github.com/Arize-ai/phoenix/issues/16902)) ([d927595](https://github.com/Arize-ai/phoenix/commit/d927595cb8ee91aacdb7af8fff3fca1d095cf2eb))
+
+
+### Documentation
+
+* **client:** drop the phantom concurrency param from evaluate_experiment ([#16268](https://github.com/Arize-ai/phoenix/issues/16268)) ([6f03f90](https://github.com/Arize-ai/phoenix/commit/6f03f903b8d3eddffe11e6b695c1c24e244f946a))
+* close gaps from the 2026-09-23 docs gap audit ([#17193](https://github.com/Arize-ai/phoenix/issues/17193)) ([e62d1bb](https://github.com/Arize-ai/phoenix/commit/e62d1bb312655b8d4e2d14b3f1bb7c0087f24d4d))
+* fix dead Read the Docs links ([#16967](https://github.com/Arize-ai/phoenix/issues/16967)) ([0fed1f4](https://github.com/Arize-ai/phoenix/commit/0fed1f431c65cf24f52ca8153d5ffd63ce04a1b2))
+* index notebooks and remove unreferenced examples ([#16370](https://github.com/Arize-ai/phoenix/issues/16370)) ([04996d2](https://github.com/Arize-ai/phoenix/commit/04996d268630734d70a3a9e44e47dc3921eeed95))
+* remove contribute, environments, and non-competitive FAQ pages ([#17423](https://github.com/Arize-ai/phoenix/issues/17423)) ([843bfc7](https://github.com/Arize-ai/phoenix/commit/843bfc7c333e81907c6d96bf8f7ee9e786c84d6f))
+
 ## [3.5.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v3.4.0...arize-phoenix-client-v3.5.0) (2026-09-08)
 
 

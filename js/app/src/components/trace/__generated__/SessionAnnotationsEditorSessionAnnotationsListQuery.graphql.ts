@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<cac09a85331e7c7f46081ca0f096b414>>
+ * @generated SignedSource<<efb4b62a0a470e2d06596b3f7e23db6e>>
  * @lightSyntaxTransform
  */
 
@@ -115,7 +115,13 @@ v8 = {
   "selections": [
     {
       "alias": null,
-      "args": null,
+      "args": [
+        {
+          "kind": "Literal",
+          "name": "first",
+          "value": 1000
+        }
+      ],
       "concreteType": "AnnotationConfigConnection",
       "kind": "LinkedField",
       "name": "annotationConfigs",
@@ -234,7 +240,7 @@ v8 = {
           "storageKey": null
         }
       ],
-      "storageKey": null
+      "storageKey": "annotationConfigs(first:1000)"
     }
   ],
   "type": "Project",
@@ -400,16 +406,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "6c2575972528a692f4e89a0097356f1a",
+    "cacheID": "4db46ef4064f666a5ea6c77ea490a3b8",
     "id": null,
     "metadata": {},
     "name": "SessionAnnotationsEditorSessionAnnotationsListQuery",
     "operationKind": "query",
-    "text": "query SessionAnnotationsEditorSessionAnnotationsListQuery(\n  $projectId: ID!\n  $sessionId: ID!\n) {\n  project: node(id: $projectId) {\n    __typename\n    id\n    ... on Project {\n      annotationConfigs {\n        configs: edges {\n          config: node {\n            __typename\n            ... on Node {\n              __isNode: __typename\n              id\n            }\n            ... on AnnotationConfigBase {\n              __isAnnotationConfigBase: __typename\n              name\n              annotationType\n              description\n            }\n            ... on CategoricalAnnotationConfig {\n              optimizationDirection\n              values {\n                label\n                score\n              }\n            }\n            ... on ContinuousAnnotationConfig {\n              lowerBound\n              upperBound\n              optimizationDirection\n            }\n            ... on FreeformAnnotationConfig {\n              name\n              optimizationDirection\n              threshold\n            }\n          }\n        }\n      }\n    }\n  }\n  session: node(id: $sessionId) {\n    __typename\n    id\n    ... on ProjectSession {\n      ...SessionAnnotationsEditor_sessionAnnotations\n    }\n  }\n}\n\nfragment SessionAnnotationsEditor_sessionAnnotations on ProjectSession {\n  id\n  sessionAnnotations {\n    id\n    name\n    annotatorKind\n    score\n    label\n    explanation\n    createdAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n  }\n}\n"
+    "text": "query SessionAnnotationsEditorSessionAnnotationsListQuery(\n  $projectId: ID!\n  $sessionId: ID!\n) {\n  project: node(id: $projectId) {\n    __typename\n    id\n    ... on Project {\n      annotationConfigs(first: 1000) {\n        configs: edges {\n          config: node {\n            __typename\n            ... on Node {\n              __isNode: __typename\n              id\n            }\n            ... on AnnotationConfigBase {\n              __isAnnotationConfigBase: __typename\n              name\n              annotationType\n              description\n            }\n            ... on CategoricalAnnotationConfig {\n              optimizationDirection\n              values {\n                label\n                score\n              }\n            }\n            ... on ContinuousAnnotationConfig {\n              lowerBound\n              upperBound\n              optimizationDirection\n            }\n            ... on FreeformAnnotationConfig {\n              name\n              optimizationDirection\n              threshold\n            }\n          }\n        }\n      }\n    }\n  }\n  session: node(id: $sessionId) {\n    __typename\n    id\n    ... on ProjectSession {\n      ...SessionAnnotationsEditor_sessionAnnotations\n    }\n  }\n}\n\nfragment SessionAnnotationsEditor_sessionAnnotations on ProjectSession {\n  id\n  sessionAnnotations {\n    id\n    name\n    annotatorKind\n    score\n    label\n    explanation\n    createdAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "26722e9c60d0f8ec1cb65584fec658c6";
+(node as any).hash = "a992fd51da030328d76ad79a87354541";
 
 export default node;

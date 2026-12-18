@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<384b20b940c81d6100238d1c3578bf43>>
+ * @generated SignedSource<<9ed053f613d67fe3628dd596ab50dc47>>
  * @lightSyntaxTransform
  */
 
@@ -10,7 +10,7 @@
 import { ReaderFragment } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type PlaygroundEvaluatorSelect_query$data = {
-  readonly " $fragmentSpreads": FragmentRefs<"AddEvaluatorMenu_codeEvaluatorTemplates" | "AddEvaluatorMenu_llmEvaluatorTemplates">;
+  readonly " $fragmentSpreads": FragmentRefs<"AddDatasetEvaluatorMenu_codeEvaluatorTemplates" | "AddDatasetEvaluatorMenu_llmEvaluatorTemplates">;
   readonly " $fragmentType": "PlaygroundEvaluatorSelect_query";
 };
 export type PlaygroundEvaluatorSelect_query$key = {
@@ -27,18 +27,18 @@ const node: ReaderFragment = {
     {
       "args": null,
       "kind": "FragmentSpread",
-      "name": "AddEvaluatorMenu_codeEvaluatorTemplates"
+      "name": "AddDatasetEvaluatorMenu_codeEvaluatorTemplates"
     },
     {
       "args": null,
       "kind": "FragmentSpread",
-      "name": "AddEvaluatorMenu_llmEvaluatorTemplates"
+      "name": "AddDatasetEvaluatorMenu_llmEvaluatorTemplates"
     }
   ],
   "type": "Query",
   "abstractKey": null
 };
 
-(node as any).hash = "c69daa9760dd776c96e0bde191e2d872";
+(node as any).hash = "364c74b53df36f34b01e61b2ff7131aa";
 
 export default node;

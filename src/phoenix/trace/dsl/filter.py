@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import sqlalchemy
 from sqlalchemy import case, literal
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Mapped, aliased
 from sqlalchemy.orm.util import AliasedClass
 from sqlalchemy.sql.expression import ColumnElement, Select
@@ -127,9 +128,6 @@ _STRING_NAMES: typing.Mapping[str, sqlalchemy.SQLColumnExpression[typing.Any]] =
 _FLOAT_NAMES: typing.Mapping[str, sqlalchemy.SQLColumnExpression[typing.Any]] = MappingProxyType(
     {
         "latency_ms": models.Span.latency_ms,
-        "cumulative_llm_token_count_completion": models.Span.cumulative_llm_token_count_completion,
-        "cumulative_llm_token_count_prompt": models.Span.cumulative_llm_token_count_prompt,
-        "cumulative_llm_token_count_total": models.Span.cumulative_llm_token_count_total,
     }
 )
 _DATETIME_NAMES: typing.Mapping[str, sqlalchemy.SQLColumnExpression[typing.Any]] = MappingProxyType(
@@ -152,9 +150,6 @@ _BACKWARD_COMPATIBILITY_REPLACEMENTS: typing.Mapping[str, str] = MappingProxyTyp
         # for backward-compatibility
         "context.span_id": "span_id",
         "context.trace_id": "trace_id",
-        "cumulative_token_count.completion": "cumulative_llm_token_count_completion",
-        "cumulative_token_count.prompt": "cumulative_llm_token_count_prompt",
-        "cumulative_token_count.total": "cumulative_llm_token_count_total",
     }
 )
 
@@ -1095,6 +1090,10 @@ def _compile_condition(
                     aliased_annotation._identifier_attribute_alias,
                 )
             ),
+            float_keywords=(
+                aliased_annotation._score_attribute_alias
+                for aliased_annotation in aliased_annotation_relations
+            ),
         )
         translated = translator.visit(root)
         ast.fix_missing_locations(translated)
@@ -1106,6 +1105,14 @@ def _compile_condition(
         # a malformed filter like any other rather than escaping as a crash
         # from whichever stage happened to run out first.
         raise SyntaxError("filter condition is nested too deeply") from None
+    except IndexError as error:
+        # Belt-and-suspenders alongside the line-offset table's own
+        # universal-newline handling: a lineno/col_offset the table doesn't
+        # have an entry for is a malformed-filter condition to the caller, not
+        # a crash. Converted here rather than at a grain's boundary so every
+        # grain compiling through this function gets it -- `SessionFilter`
+        # and `TraceFilter` raise out of this function directly.
+        raise SyntaxError("invalid filter condition") from error
     aliased_annotation_attributes = {
         alias: attribute
         for aliased_annotation in aliased_annotation_relations
@@ -1298,12 +1305,6 @@ class SpanFilter:
             raise SpanFilterError("filter condition is nested too deeply") from None
         except SyntaxError as error:
             raise SpanFilterError(_format_syntax_error(error)) from error
-        except IndexError as error:
-            # Belt-and-suspenders alongside the line-offset table's own
-            # universal-newline handling: a lineno/col_offset the table
-            # doesn't have an entry for is a malformed-filter condition to
-            # the caller, not a 500.
-            raise SpanFilterError("invalid filter condition") from error
 
     def _initialize(self) -> None:
         object.__setattr__(self, "root_scope", None)
@@ -1493,6 +1494,16 @@ def root_span_scope(condition: str) -> typing.Optional[RootSpanScope]:
     return _scope_or_none(body)
 
 
+def is_root_span_predicate(condition: str) -> bool:
+    """Whether `condition` is one root predicate (`parent_id is None` or `parent_span is
+    None`) and nothing else."""
+    try:
+        body = ast.parse(condition.strip(), mode="eval").body
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    return _root_predicate_scope(body) is not None
+
+
 def _scope_or_none(body: ast.expr) -> typing.Optional[RootSpanScope]:
     """`_scope` with stack exhaustion folded into the unrecognized case."""
     try:
@@ -1608,6 +1619,13 @@ def _root_predicate_scope(
         if isinstance(name, ast.Name) and name.id in _ROOT_PREDICATE_SCOPES:
             return _ROOT_PREDICATE_SCOPES[name.id] if _is_none_constant(other) else None
     return None
+
+
+def validate_span_filter_condition(condition: str) -> None:
+    span_filter = SpanFilter(condition=condition)
+    stmt = span_filter(sqlalchemy.select(models.Span))
+    stmt.compile(dialect=sqlite.dialect())
+    stmt.compile(dialect=postgresql.dialect())  # type: ignore[no-untyped-call]
 
 
 _VALID_PROJECTION_NODE_TYPES: tuple[type, ...] = (
@@ -2485,10 +2503,12 @@ class _FilterTranslator(_ProjectionTranslator):
         self,
         reserved_keywords: typing.Iterable[str] = (),
         string_keywords: typing.Iterable[str] = (),
+        float_keywords: typing.Iterable[str] = (),
         bindings: _FilterBindings = SPAN_BINDINGS,
     ) -> None:
         super().__init__(reserved_keywords, bindings)
         self._string_keywords = frozenset(string_keywords)
+        self._float_keywords = frozenset(float_keywords)
         self.literal_bindings: dict[str, typing.Any] = {}
         self.referenced_deferred_numbers: set[str] = set()
 
@@ -2512,6 +2532,8 @@ class _FilterTranslator(_ProjectionTranslator):
         if node.id in self._bindings.deferred_number_names:
             self.referenced_deferred_numbers.add(node.id)
             return ast.Name(id=_span_cost_binding(node.id), ctx=ast.Load())
+        if node.id in self._float_keywords:
+            return _cast_as("Float", node)
         return super().visit_Name(node)
 
     def visit_Attribute(self, node: ast.Attribute) -> typing.Any:

@@ -9,11 +9,11 @@ def _skip_server_version_check() -> Iterator[None]:
     """Bypass server-version gating in unit tests."""
     with (
         patch(
-            "phoenix.client.utils.server_requirements.ServerVersionGuard.require",
+            "phoenix.client.utils._server_requirements.ServerVersionGuard.require",
             return_value=None,
         ),
         patch(
-            "phoenix.client.utils.server_requirements.AsyncServerVersionGuard.require",
+            "phoenix.client.utils._server_requirements.AsyncServerVersionGuard.require",
             new=AsyncMock(return_value=None),
         ),
     ):

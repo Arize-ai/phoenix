@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.utils.annotation_helpers import (
+from phoenix.client.utils._annotation_helpers import (
     _DOCUMENT_ID_CONFIG,
     _SPAN_ID_CONFIG,
     _chunk_annotations_dataframe,
@@ -192,6 +192,27 @@ class TestAnnotationDataFrameValidation:
         )
         with pytest.raises(ValueError, match="DataFrame must have ALL required ID columns"):
             _validate_document_annotations_dataframe(dataframe=df_incomplete_index)
+
+    def test_non_string_id_column_reports_type_error_not_attribute_error(self) -> None:
+        """A str-typed ID column holding non-string values reports the designed
+        ValueError instead of an AttributeError from the .str accessor."""
+        # All values non-string
+        df = pd.DataFrame({"span_id": [12345], "label": ["positive"]})
+        with pytest.raises(ValueError, match="span_id values must be strings"):
+            _validate_span_annotations_dataframe(dataframe=df)
+
+        # A mixed column that also holds an empty string is the case where the
+        # empty-string check and the type check disagree; the type error must win.
+        df = pd.DataFrame({"span_id": ["", 1], "label": ["positive", "negative"]})
+        with pytest.raises(ValueError, match="span_id values must be strings"):
+            _validate_span_annotations_dataframe(dataframe=df)
+
+    def test_non_string_id_index_level_reports_type_error_not_attribute_error(self) -> None:
+        """A str-typed ID index level holding non-string values reports the designed
+        ValueError instead of an AttributeError from the .str accessor."""
+        df = pd.DataFrame({"label": ["positive"]}, index=pd.Index([999], name="span_id"))
+        with pytest.raises(ValueError, match="Index level 'span_id' values must be strings"):
+            _validate_span_annotations_dataframe(dataframe=df)
 
 
 class TestAnnotationDataFrameChunking:

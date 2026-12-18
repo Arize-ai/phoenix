@@ -1,13 +1,16 @@
 from datetime import datetime
 from typing import Any, Iterable, Mapping, Optional
 
-from openinference.semconv.trace import SpanAttributes
 from typing_extensions import TypeAlias
 
 from phoenix.datetime_utils import is_timezone_aware
 from phoenix.db import models
 from phoenix.server.cost_tracking import regex_specificity
-from phoenix.trace.attributes import get_attribute_value
+from phoenix.server.cost_tracking.helpers import (
+    get_model_names,
+    get_priced_model_type,
+    get_provider,
+)
 
 _RegexPatternStr: TypeAlias = str
 _RegexSpecificityScore: TypeAlias = int
@@ -82,9 +85,12 @@ class CostModelLookup:
         Args:
             start_time: The timestamp for which to find a model. Must be timezone-aware.
                 Models with start_time greater than this value will be excluded.
-            attributes: A mapping containing span attributes. Must include:
-                - SpanAttributes.LLM_MODEL_NAME: The name of the LLM model to match
-                - SpanAttributes.LLM_PROVIDER: (Optional) The provider of the LLM model
+            attributes: A mapping containing span attributes. The span kind
+                (`openinference.span.kind`) picks the model type: DECISION spans match
+                only DECISION models, EMBEDDING spans only EMBEDDING models, and all
+                other spans only LLM models. The span is priced by the first of its
+                model names (see `get_model_names`) that a model matches. The provider
+                (see `get_provider`) is optional; EMBEDDING spans usually have none.
 
         Raises:
             TypeError: If start_time is not timezone-aware (tzinfo is None)
@@ -94,10 +100,12 @@ class CostModelLookup:
             suitable model is found.
 
         Model Selection Logic:
-            1. **Input Validation**: Returns None if model name is empty or whitespace-only
-            2. **Time and Regex Filtering**: Only models that satisfy both conditions:
+            1. **Input Validation**: Returns None if the span has no model name
+            2. **Type, Time and Regex Filtering**: Only models that satisfy all conditions,
+               for the first of the span's model names that any model matches:
+               - type matches the span kind (no fallback across types)
                - start_time <= start_time or start_time=None (active models)
-               - name_pattern regex matches the model name from attributes
+               - name_pattern regex matches that model name
             3. **Early Return Optimization**: If only one candidate remains, return it immediately
             4. **Two-Tier Priority System**: Models are processed in tiers:
                - User-defined models (is_built_in=False) are processed first
@@ -128,19 +136,20 @@ class CostModelLookup:
         if not is_timezone_aware(start_time):
             raise TypeError("start_time must be timezone-aware")
 
-        model_name = str(
-            get_attribute_value(attributes, SpanAttributes.LLM_MODEL_NAME) or ""
-        ).strip()
-        if not model_name:
-            return None
+        model_type = get_priced_model_type(attributes)
 
-        # 2. only include models that are active and match the regex pattern
-        candidates = [
-            model
-            for model in self._models_by_id.values()
-            if (not model.start_time or model.start_time <= start_time)
-            and model.name_pattern.search(model_name)
-        ]
+        # 2. only include models of the span's type that are active and match the regex pattern
+        candidates: list[models.GenerativeModel] = []
+        for model_name in get_model_names(attributes):
+            candidates = [
+                model
+                for model in self._models_by_id.values()
+                if model.type == model_type
+                and (not model.start_time or model.start_time <= start_time)
+                and model.name_pattern.search(model_name)
+            ]
+            if candidates:
+                break
         if not candidates:
             return None
 
@@ -148,7 +157,7 @@ class CostModelLookup:
         if len(candidates) == 1:
             return candidates[0]
 
-        provider = str(get_attribute_value(attributes, SpanAttributes.LLM_PROVIDER) or "").strip()
+        provider = get_provider(attributes)
 
         # 4. priority-based selection: user-defined models first, then built-in models
         for is_built_in in (False, True):  # False = user-defined, True = built-in

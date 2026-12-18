@@ -34,7 +34,7 @@ export function PromptIndexPageContent({
   const data = useFragment<PromptIndexPage__main$key>(
     graphql`
       fragment PromptIndexPage__main on Prompt {
-        promptVersions {
+        promptVersions(first: 1) {
           edges {
             node {
               ...PromptInvocationParameters__main

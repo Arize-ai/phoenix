@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How variables fill a prompt template to make the prompt</title>
+<meta name="description" content="A prompt template has three lines: You are a support bot. Policy: followed by the placeholder policy. Question: followed by the placeholder question. At runtime, the variables are filled with data: policy is Clothing only, and question is Can I return a helmet? Each value replaces its placeholder, and the result is the prompt that goes to the LLM: You are a support bot. Policy: Clothing only. Question: Can I return a helmet? The template does not change.">
+<meta name="diagram-wide" content="680x146">
+<meta name="diagram-narrow" content="340x478">
+<meta name="diagram-stills" content="0.6,2.2,4.6,7">
+<link rel="stylesheet" href="base.css">
+<style>
+  .flow { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow { fill: var(--t3); }
+  .packet { fill: var(--accent); }
+  .slot { fill: var(--chip); }
+  .slot-active { fill: var(--accent-soft); }
+  .plus { font-size: 14px; fill: var(--t3); }
+  svg .active-text { fill: var(--accent); }
+  svg .kicker.active-text { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp } = Diagram;
+
+const INTRO = "You are a support bot.";
+const VARIABLES = [
+  { key: "policy", prefix: "Policy:", value: "Clothing only" },
+  { key: "question", prefix: "Question:", value: "Can I return a helmet?" },
+];
+// When each variable fills its placeholder: [start, end].
+const T = [[0.6, 2.2], [2.8, 4.4]];
+const DURATION = 7;
+
+const PAD = 16;
+const KICKER_GAP = 10;
+const ARROW_GAP = 4;
+const LINE_H = 28;
+const SLOT_H = 20;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    // Content starts 10 px down, so the pause control in the top-right corner never covers it.
+    svg = el("g", { transform: "translate(0 10)" }, svg);
+    const text = (attrs, parent = svg) => el("text", attrs, parent);
+    const measure = (cls, value) => {
+      const node = text({ class: cls, text: value });
+      const length = node.getComputedTextLength();
+      node.remove();
+      return length;
+    };
+
+    const prefixW = Math.max(...VARIABLES.map((v) => measure("body", v.prefix)));
+    const tokenW = (v) => measure("chip-text", `{{${v.key}}}`) + 16;
+    const valueW = (v) => measure("body", v.value) + 16;
+    const lineW = (slotWidth) => Math.max(measure("body", INTRO), ...VARIABLES.map((v) => prefixW + 8 + slotWidth(v)));
+    const templateW = lineW(tokenW) + 2 * PAD;
+    const promptW = lineW(valueW) + 2 * PAD;
+    const variablesW = Math.max(...VARIABLES.map((v) => Math.max(measure("body", v.value), measure("kicker", v.key)))) + 2 * PAD;
+    const BOX_H = PAD + 3 * LINE_H - 8 + PAD;
+    const VAR_H = BOX_H;
+    const top = 28;
+
+    const box = {};
+    if (narrow) {
+      const gap = 52;
+      box.template = { x: 0, y: top, w: width, h: BOX_H };
+      box.variables = { x: 0, y: box.template.y + BOX_H + gap, w: width, h: VAR_H };
+      box.prompt = { x: 0, y: box.variables.y + VAR_H + gap, w: width, h: BOX_H };
+    } else {
+      const gutter = (width - templateW - variablesW - promptW) / 2;
+      box.template = { x: 0, y: top, w: templateW, h: BOX_H };
+      box.variables = { x: templateW + gutter, y: top, w: variablesW, h: VAR_H };
+      box.prompt = { x: width - promptW, y: top, w: promptW, h: BOX_H };
+    }
+
+    const frame = (b, kicker) => {
+      const k = text({ class: "kicker", x: b.x, y: b.y - KICKER_GAP, text: kicker });
+      el("rect", { class: "box", x: b.x + 0.5, y: b.y + 0.5, width: b.w - 1, height: b.h - 1, rx: 10 }, svg);
+      return k;
+    };
+
+    // A template-like box: an intro line, then one line per variable with a slot.
+    const lines = (b, filled) => {
+      text({ class: "body", x: b.x + PAD, y: b.y + PAD + 14, text: INTRO });
+      return VARIABLES.map((v, i) => {
+        const y = b.y + PAD + (i + 1) * LINE_H;
+        text({ class: "body", x: b.x + PAD, y: y + 14, text: v.prefix });
+        const slotX = b.x + PAD + prefixW + 8;
+        const empty = el("g", {}, svg);
+        const token = el("rect", { class: "slot", x: slotX, y: y, width: tokenW(v), height: SLOT_H, rx: 4 }, empty);
+        const tokenText = text({ class: "chip-text", x: slotX + 8, y: y + 13.5, text: `{{${v.key}}}` }, empty);
+        if (!filled) return { token, tokenText };
+        const full = el("g", { opacity: 0 }, svg);
+        el("rect", { class: "slot", x: slotX, y, width: valueW(v), height: SLOT_H, rx: 4 }, full);
+        const active = el("rect", { class: "slot-active", x: slotX, y, width: valueW(v), height: SLOT_H, rx: 4 }, full);
+        const valueText = text({ class: "body", x: slotX + 8, y: y + 14, text: v.value }, full);
+        return { empty, full, active, valueText };
+      });
+    };
+
+    frame(box.template, "PROMPT TEMPLATE");
+    const templateSlots = lines(box.template, false);
+    frame(box.prompt, "PROMPT");
+    const promptSlots = lines(box.prompt, true);
+
+    frame(box.variables, "VARIABLES");
+    const vb = box.variables;
+    const varRows = VARIABLES.map((v, i) => {
+      const y = vb.y + PAD + i * 44;
+      const name = text({ class: "kicker", x: vb.x + PAD, y: y + 9, text: v.key });
+      const value = text({ class: "body", x: vb.x + PAD, y: y + 28, text: v.value });
+      return { name, value };
+    });
+
+    // Connectors.
+    const link = (points) => {
+      el("path", { class: "flow", d: "M" + points.map((point) => point.join(" ")).join(" L") }, svg);
+      const [x1, y1] = points[points.length - 2];
+      const [x2, y2] = points[points.length - 1];
+      const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+      el("path", { class: "arrow", d: "M0 0 L-7 -4 L-7 4 Z", transform: `translate(${x2} ${y2}) rotate(${angle})` }, svg);
+      return points;
+    };
+    let path;
+    if (narrow) {
+      const t = box.template, v = box.variables, p = box.prompt;
+      text({ class: "plus", x: width / 2, y: (t.y + t.h + v.y) / 2 + 10, "text-anchor": "middle", text: "+" });
+      path = link([[width / 2, v.y + v.h + ARROW_GAP], [width / 2, p.y - ARROW_GAP]]);
+    } else {
+      const t = box.template, v = box.variables, p = box.prompt;
+      text({ class: "plus", x: (t.x + t.w + v.x) / 2, y: top + BOX_H / 2 + 5, "text-anchor": "middle", text: "+" });
+      path = link([[v.x + v.w + ARROW_GAP, top + BOX_H / 2], [p.x - ARROW_GAP, top + BOX_H / 2]]);
+    }
+    const packet = el("circle", { class: "packet", r: 4, opacity: 0 }, svg);
+
+    const setActive = (node, on) => node.classList.toggle("active-text", on);
+
+    return (t) => {
+      let packetShown = false;
+      VARIABLES.forEach((v, i) => {
+        const [start, end] = T[i];
+        // The variable and its placeholder are accent while the value travels.
+        const live = t >= start && t < end + 0.4;
+        setActive(varRows[i].name, live);
+        setActive(varRows[i].value, live);
+        setActive(templateSlots[i].tokenText, live);
+        templateSlots[i].token.setAttribute("class", live ? "slot-active" : "slot");
+
+        const travel = seg(t, start + 0.3, end - 0.3);
+        if (t >= start + 0.3 && t < end - 0.3) {
+          const [[x1, y1], [x2, y2]] = path;
+          packet.setAttribute("cx", lerp(x1, x2, ease(travel)));
+          packet.setAttribute("cy", lerp(y1, y2, ease(travel)));
+          packetShown = true;
+        }
+
+        const landed = seg(t, end - 0.3, end);
+        promptSlots[i].empty.setAttribute("opacity", 1 - landed);
+        promptSlots[i].full.setAttribute("opacity", landed);
+        // A value stays accent in the prompt until the next one lands; the last one holds.
+        const next = T[i + 1];
+        const fade = next ? seg(t, next[1] - 0.3, next[1]) : 0;
+        promptSlots[i].active.setAttribute("opacity", 1 - fade);
+        setActive(promptSlots[i].valueText, landed > 0.5 && fade < 0.5);
+      });
+      packet.setAttribute("opacity", packetShown ? 1 : 0);
+    };
+  },
+});
+</script>
+</body>
+</html>

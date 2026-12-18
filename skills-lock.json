@@ -1,48 +1,61 @@
 {
-  "version": 1,
   "skills": {
     "create-task": {
-      "source": "harbor-framework/harbor",
-      "sourceType": "github",
+      "commit": "ec6aeab7fe0eb51df52b4e72c524daf5ea9cc5f4",
+      "computedHash": "e80a865b0f17943e5bad6f783a745d32094114392eba75c4b837b6f936acb4e3",
       "skillPath": "skills/create-task/SKILL.md",
-      "computedHash": "431d3c060b697a7e2112729c7278758026be1c77768b7eaa8785aeeb3c37a29c"
+      "source": "harbor-framework/harbor",
+      "sourceType": "github"
     },
     "daytona": {
-      "source": "daytona/skills",
-      "sourceType": "github",
+      "commit": "e0a31f2c1787b4723c9991b111b77203f7e044d0",
+      "computedHash": "3c37985568d319cce9804e8cf62aa0a113de25cb5f1b9455953222785b206664",
       "skillPath": "skills/daytona/SKILL.md",
-      "computedHash": "d8dd2ff2edb38d2db403b9d342449753be6815e4d99f39a043634f997abdeb98"
+      "source": "daytona/skills",
+      "sourceType": "github"
     },
     "gh-stack": {
-      "source": "github/gh-stack",
-      "sourceType": "github",
+      "commit": "b1bfce9e51d0cd92fc23efd6ecb37ff68139e7db",
+      "computedHash": "4ff26e30a0103af77552e5eebbabfbf80734fd23b1485f0c513a0b35a3126613",
       "skillPath": "skills/gh-stack/SKILL.md",
-      "computedHash": "e54bf50370987f13ca2803b3be829f36350b68a79dc36ffd3b27350bc6d2fde1"
+      "source": "github/gh-stack",
+      "sourceType": "github"
     },
     "harbor-exec": {
-      "source": "harbor-framework/harbor",
-      "sourceType": "github",
+      "commit": "a24266b4c248cfe73c33f9d30aa939e087e54131",
+      "computedHash": "e3402316b5f535c94e22b9a9bdef387a80fb59f2bdb1ff9fc31038737023c183",
       "skillPath": "skills/harbor-exec/SKILL.md",
-      "computedHash": "be02912ed459ea5d13af0c7edca969000f78aeeec4f3930ea1a2172617568e1c"
+      "source": "harbor-framework/harbor",
+      "sourceType": "github"
     },
     "mintlify": {
+      "computedHash": "d6f008b7c67a4ea215129f07b5a868b30ab2a00a3f142fbc3a7515cf1d188624",
       "source": "mintlify.com",
-      "sourceUrl": "https://mintlify.com/docs",
       "sourceType": "well-known",
-      "computedHash": "9167e4668a5f98a5d4f5bf821dc33d7bdb5c4b0dffd7ac2338b8be9b65204044",
-      "wellKnownDigest": "sha256:cf52f2852b90beef89e1c34f0f073c08480904c8d2dd59d014082897545e5edc"
+      "sourceUrl": "https://mintlify.com/docs",
+      "wellKnownDigest": "sha256:8bbd71773e65895c4ac40a1453f4d38bb89c372fc236cfc6bd339161c988094f"
+    },
+    "relay-best-practices": {
+      "commit": "bdf1d9cecda20e13efac1503d779715be068f28c",
+      "computedHash": "a4f7f587563a591ffc3e5da05534a719a9e035a27b1bcfece527b7383cfc656f",
+      "skillPath": "skills/relay-best-practices/SKILL.md",
+      "source": "meta/relay",
+      "sourceType": "github"
     },
     "rewardkit": {
-      "source": "harbor-framework/harbor",
-      "sourceType": "github",
+      "commit": "ec6aeab7fe0eb51df52b4e72c524daf5ea9cc5f4",
+      "computedHash": "d9b9086ab710f4abbd8e563b6204a8d3daa067a6ea660fdcb3960fb7b1d5a040",
       "skillPath": "skills/rewardkit/SKILL.md",
-      "computedHash": "b502e8f6053cbba4f0d29d409537b38e5ff7b1a0936b00c452d256ddf371b980"
+      "source": "harbor-framework/harbor",
+      "sourceType": "github"
     },
     "vercel-react-best-practices": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
       "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "ca7b0c0c6e5f2750043f7f0cd72d16ac4e2abc48f9b5500d047a4b77a2506212"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

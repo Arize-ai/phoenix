@@ -15,7 +15,7 @@ from strawberry.types import Info
 from phoenix.config import get_env_phoenix_agents_assistant_project_name
 from phoenix.db import models
 from phoenix.db.types.data_stream_protocol import PhoenixUIMessage
-from phoenix.server.agents.exceptions import ProviderNotFoundError
+from phoenix.server.agents.exceptions import ProviderNotFoundError, ProviderUnsupportedError
 from phoenix.server.agents.model_selection import (
     AgentModelSelection as AgentModelSelectionModel,
 )
@@ -43,6 +43,7 @@ from phoenix.server.api.helpers.agent_sessions import (
 )
 from phoenix.server.api.input_types.AgentModelSelectionInput import AgentModelSelectionInput
 from phoenix.server.api.queries import Query
+from phoenix.server.api.redaction import Redacted
 from phoenix.server.api.types.AgentSession import AgentSession, to_gql_agent_session
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 
@@ -50,7 +51,7 @@ from phoenix.server.api.types.node import from_global_id_with_expected_type
 @strawberry.input
 class CreateAgentSessionInput:
     model: AgentModelSelectionInput
-    title: str = strawberry.field(
+    title: Redacted[str] = strawberry.field(
         default="",
         description=("Optional initial title."),
     )
@@ -113,7 +114,7 @@ class DeleteAgentSessionInput:
 @strawberry.input
 class PatchAgentSessionInput:
     id: GlobalID
-    title: Optional[str] = strawberry.field(
+    title: Redacted[Optional[str]] = strawberry.field(
         default=UNSET,
         description="New title. Omitted leaves the title unchanged.",
     )
@@ -155,6 +156,8 @@ class AgentSessionMutationMixin:
                 routing = await resolve_model_routing(session, _to_model_selection(input.model))
             except ProviderNotFoundError as exc:
                 raise NotFound(str(exc)) from exc
+            except ProviderUnsupportedError as exc:
+                raise BadRequest(str(exc)) from exc
             agent_session = models.AgentSession(
                 user_id=info.context.user_id,
                 title=title,
@@ -330,6 +333,8 @@ class AgentSessionMutationMixin:
                     )
                 except ProviderNotFoundError as exc:
                     raise NotFound(str(exc)) from exc
+                except ProviderUnsupportedError as exc:
+                    raise BadRequest(str(exc)) from exc
         return PatchAgentSessionMutationPayload(
             agent_session=to_gql_agent_session(agent_session),
             query=Query(),

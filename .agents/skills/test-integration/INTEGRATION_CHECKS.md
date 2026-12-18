@@ -22,10 +22,16 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Anthropic Python | `docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Anthropic Javascript | `docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Anthropic Go | `docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Groq Python | `docs/phoenix/integrations/llm-providers/groq/groq-tracing.mdx` | Uses `GROQ_API_KEY`, checks output and an LLM span. |
+| Enabled | Mistral Python | `docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing.mdx` | Uses `MISTRAL_API_KEY`, checks output and an LLM span. |
+| Enabled | Claude Agent SDK Python | `docs/phoenix/integrations/python/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
+| Enabled | Claude Agent SDK TypeScript | `docs/phoenix/integrations/typescript/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
 | Enabled | Ollama Python | `docs/phoenix/integrations/llm-providers/ollama/ollama-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ollama Javascript | `docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ollama Go | `docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk.mdx` | Checks documented output and Phoenix spans. |
 | Lint-only | Amazon Bedrock Python Lint | `docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing.mdx` | Installs dependencies and syntax-checks the example. |
+| Lint-only | Amazon Bedrock JavaScript Lint | `docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js.mdx` | Matches AX policy for short-lived AWS credentials; installs dependencies and syntax-checks the example. |
+| Lint-only | Qdrant Python | `docs/phoenix/integrations/vector-databases/qdrant.mdx` | Installs dependencies and syntax-checks the example; CI does not provision Qdrant Cloud. |
 | Lint-only | Strands Agents Python Lint | `docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Cohere Python Lint | `docs/phoenix/integrations/llm-providers/cohere/cohere-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Together Python Lint | `docs/phoenix/integrations/llm-providers/together/together-tracing.mdx` | Installs dependencies and syntax-checks the example. |
@@ -88,7 +94,6 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Oh My Pi | `docs/phoenix/integrations/coding-agents/oh-my-pi.mdx` | Requires an interactive terminal session; no deterministic CI run. |
 | Always skip | OpenCode | `docs/phoenix/integrations/coding-agents/opencode.mdx` | Requires an interactive session; no deterministic CI run. |
 | Always skip | Dify | `docs/phoenix/integrations/platforms/dify/dify-tracing.mdx` | UI configuration; no self-contained runnable example. |
-| Always skip | Flowise | `docs/phoenix/integrations/platforms/flowise/flowise-tracing.mdx` | UI configuration; no self-contained runnable example. |
 | Always skip | Langflow | `docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx` | UI configuration; no self-contained runnable example. |
 | Always skip | Prompt Flow | `docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx` | Configuration guide; no self-contained runnable example. |
 | Always skip | NVIDIA NeMo Agent Toolkit | `docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx` | External workflow/configuration setup; no self-contained runnable example. |
@@ -98,6 +103,11 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Open WebUI | `docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx` | Requires a deployed app and collector. |
 | Always skip | LiveKit Agents | `docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx` | Requires live session and media traffic. |
 
+| Enabled | Google GenAI Python | `docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
+| Enabled | Google ADK Python | `docs/phoenix/integrations/python/google-adk/google-adk-tracing.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
+| Enabled | Google ADK Provider Python | `docs/phoenix/integrations/llm-providers/google-adk/google-adk-tracing.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
+| Enabled | Gemini Go SDK | `docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and the emitted GenAI model attribute. |
+| Enabled | Google ADK Java | `docs/phoenix/integrations/java/google-adk/google-adk-tracing.mdx` | Uses `DOCS_GEMINI_API_KEY`; runs ADK with the published OpenInference Java agent and verifies an LLM span. |
 Add integrations after the runner supports their language and example shape,
 credentials are declared, and the verifier checks the behavior the page promises.
 Keep this inventory aligned with the harness configuration.

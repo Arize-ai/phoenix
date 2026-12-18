@@ -1,10 +1,10 @@
 ---
 name: issue-triage
-description: Run open-source triage on Arize-ai/phoenix issues — classify type, check sufficiency, apply component and complexity labels, flag work that already shipped, investigate complex bugs, tidy formatting, then gate against a contributor policy such as "good student issue". Runs incrementally or as a configurable backlog sweep. Use when triaging issues, auditing triage quality, or refining triage criteria.
+description: Run open-source triage on Arize-ai/phoenix issues — classify type, check sufficiency, apply component and complexity labels, flag work that already shipped, investigate complex bugs, tidy formatting, then gate against a contributor policy such as "factory-candidate". Runs incrementally or as a configurable backlog sweep. Use when triaging issues, auditing triage quality, or refining triage criteria.
 license: Apache-2.0
 metadata:
   author: oss@arize.com
-  version: "4.2.0"
+  version: "4.5.0"
   internal: true
 ---
 
@@ -34,11 +34,16 @@ does, and it changes both the size and the gate.
 
 Never close an issue, never touch a pull request, never run git.
 
+Before stage 1, an issue from outside the team can be **normalized**: checked
+for a duplicate, typed, and split when it holds independent pieces of work. The
+procedure and the decision it returns are in
+[references/normalize.md](references/normalize.md). Follow it when asked to
+normalize an issue, or to test how normalization decides on a set of issues.
+
 ## Gate policies
 
 | Policy | Gate label |
 | --- | --- |
-| [good-student-issue](references/good-student-issue.md) | `good student issue` |
 | [factory-candidate](references/factory-candidate.md) | `factory-candidate` |
 
 Policies are self-contained and removable — deleting one leaves stages 1–6
@@ -81,14 +86,17 @@ The caller sets the scope; defaults apply to anything left unspecified.
 
 | Parameter | Default | Notes |
 | --- | --- | --- |
+| `issue` | none | Triage one issue by number. The other parameters are ignored and the regression pass is skipped |
 | `created` | none (whole backlog) | GitHub date range: `2025-01-01..2025-12-31`, `>=2026-01-01`, `<2025-07-01` |
 | `limit` | `25` | Issues fetched per pass |
 | `sort` | `updated-asc` | `created-asc` when sweeping a `created` window |
 | `stages` | `1-7` | Restrict to a subset, e.g. `1-4` for labels only. The already-shipped check runs with 4 |
 | regression | on | Re-triage issues already carrying a gate label |
 
-Three shapes cover most runs:
+Four shapes cover most runs:
 
+- **Single issue** — `issue` set. The workflow runs this when an issue is
+  opened. All seven stages run on that one issue and nothing else is touched.
 - **Incremental** — the defaults. Oldest-updated 25, no date filter. What the
   scheduled workflow does. Seven stages per issue is a lot of judgment to hold at
   once; a larger `limit` does not improve the quality of any single issue, so
@@ -124,6 +132,9 @@ gh issue list --repo Arize-ai/phoenix --state open \
   --jq '.[] | {number, title, labels: [.labels[].name],
         assignees: [.assignees[].login], body: ((.body // "")[:600])}'
 ```
+
+For a single issue, skip the listing and read the issue in full with
+`gh issue view`.
 
 If one truncated body leaves sufficiency genuinely unclear, read **that** issue
 in full. Never widen the truncation for the whole slice to settle one case.

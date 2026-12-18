@@ -47,6 +47,7 @@ from .._helpers import (
     _VIEWER_ALLOWED_WRITE_OPERATIONS,
     _VIEWER_BLOCKED_WRITE_OPERATIONS,
     _AccessToken,
+    _admin_auth,
     _AdminSecret,
     _ApiKey,
     _AppInfo,
@@ -58,6 +59,7 @@ from .._helpers import (
     _Expectation,
     _extract_html,
     _GetUser,
+    _gql_subscription,
     _GqlId,
     _Headers,
     _httpx_client,
@@ -182,7 +184,7 @@ class TestLogIn:
         _app: _AppInfo,
     ) -> None:
         user = _get_user(_app, role_or_user)
-        _delete_users(_app, _app.admin_secret, users=[user])
+        _delete_users(_app, _admin_auth(_app), users=[user])
         with _EXPECTATION_401:
             user.log_in(_app)
 
@@ -351,7 +353,7 @@ class TestPasswordReset:
         u = _get_user(_app, role_or_user)
         logged_in_user = u.log_in(_app)
         logged_in_user.visit(_app)
-        _DEFAULT_ADMIN.delete_users(_app, u)
+        _app.default_admin.delete_users(_app, u)
         assert not u.initiate_password_reset(_app, _smtpd, should_receive_email=False)
 
     @pytest.mark.parametrize("role_or_user", list(UserRoleInput))
@@ -369,7 +371,7 @@ class TestPasswordReset:
         assert (token := u.initiate_password_reset(_app, _smtpd))
         new_password = next(_passwords)
         assert new_password != u.password
-        _DEFAULT_ADMIN.delete_users(_app, u)
+        _app.default_admin.delete_users(_app, u)
         with _EXPECTATION_401:
             token.reset(_app, new_password)
 
@@ -458,7 +460,7 @@ class TestLoggedInTokens:
         logged_in_user.log_out(_app)
 
     def test_corrupt_tokens_are_not_accepted(self, _app: _AppInfo) -> None:
-        parts = _DEFAULT_ADMIN.log_in(_app).tokens.access_token.split(".")
+        parts = _app.default_admin.log_in(_app).tokens.access_token.split(".")
         # delete last 3 characters because base64 could have up to 2 padding characters
         bad_headers = _AccessToken(f"{parts[0][:-3]}.{parts[1]}.{parts[2]}")
         with _EXPECTATION_401:
@@ -527,7 +529,7 @@ class TestCreateUser:
     @pytest.mark.parametrize("role", list(UserRoleInput))
     def test_only_admin_can_create_user(
         self,
-        role_or_user: UserRoleInput,
+        role_or_user: _RoleOrUser,
         role: UserRoleInput,
         expectation: AbstractContextManager[Optional[Unauthorized]],
         _get_user: _GetUser,
@@ -670,7 +672,7 @@ class TestPatchUser:
         u = _get_user(_app, role_or_user)
         logged_in_user = u.log_in(_app)
         with pytest.raises(Exception, match="role"):
-            logged_in_user.patch_user(_app, _DEFAULT_ADMIN, new_role=new_role)
+            logged_in_user.patch_user(_app, _app.default_admin, new_role=new_role)
 
     def test_admin_cannot_change_role_for_self(
         self,
@@ -723,7 +725,7 @@ class TestPatchUser:
     @pytest.mark.parametrize("role", list(UserRoleInput))
     def test_only_admin_can_change_password_for_non_self(
         self,
-        role_or_user: UserRoleInput,
+        role_or_user: _RoleOrUser,
         role: UserRoleInput,
         expectation: AbstractContextManager[Optional[Unauthorized]],
         _get_user: _GetUser,
@@ -813,7 +815,7 @@ class TestPatchUser:
         logged_in_user.visit(_app)
 
         # Admin changes user's role
-        _patch_user(_app, user, _app.admin_secret, new_role=new_role)
+        _patch_user(_app, user, _admin_auth(_app), new_role=new_role)
 
         # Old tokens should no longer work (user should be logged out)
         logged_in_user.visit(_app, 401)
@@ -841,7 +843,7 @@ class TestDeleteUsers:
     )
     def test_cannot_delete_system_user(
         self,
-        role_or_user: UserRoleInput,
+        role_or_user: _RoleOrUser,
         expectation: _Expectation,
         _get_user: _GetUser,
         _app: _AppInfo,
@@ -869,8 +871,8 @@ class TestDeleteUsers:
         u = _get_user(_app, role_or_user)
         logged_in_user = u.log_in(_app)
         with expectation:
-            logged_in_user.delete_users(_app, _DEFAULT_ADMIN)
-        _DEFAULT_ADMIN.log_in(_app)
+            logged_in_user.delete_users(_app, _app.default_admin)
+        _app.default_admin.log_in(_app)
 
     @pytest.mark.parametrize(
         "role_or_user,expectation",
@@ -929,7 +931,7 @@ class TestDeleteUsers:
         logged_in_user = user.log_in(_app)
         tokens = logged_in_user.tokens
         logged_in_user.visit(_app)
-        _delete_users(_app, _app.admin_secret, users=[user])
+        _delete_users(_app, _admin_auth(_app), users=[user])
         with _EXPECTATION_401:
             tokens.refresh(_app)
         logged_in_user.visit(_app, 401)
@@ -955,7 +957,7 @@ class TestGraphQLQuery:
         u = _get_user(_app, role_or_user)
         logged_in_user = u.log_in(_app)
         with expectation:
-            logged_in_user.gql(_app, "query{users{edges{node{id}}}}")
+            logged_in_user.gql(_app, "query{users(first:50){edges{node{id}}}}")
 
     @pytest.mark.parametrize("role_or_user", list(UserRoleInput) + [_DEFAULT_ADMIN])
     def test_can_query_user_node_for_self(
@@ -997,7 +999,7 @@ class TestGraphQLQuery:
 
 class TestSandboxAndCodeEvaluatorPermissions:
     # Tier 1 (admin-only): sandbox-config mutations + updateSandboxProvider.
-    # Tier 2 (IsNotViewer): code-evaluator mutations + evaluatorPreviews.
+    # Tier 2 (IsNotViewer): code-evaluator mutations + evaluator previews (subscription, mutation).
     # Tier 3 (unrestricted): sandbox/provider/config reads + code-evaluator source.
 
     QUERY = """
@@ -1039,10 +1041,12 @@ class TestSandboxAndCodeEvaluatorPermissions:
         createCodeEvaluatorVersion(input: $input) { wasCreated }
       }
 
-      mutation EvaluatorPreviews($input: EvaluatorPreviewsInput!) {
-        evaluatorPreviews(input: $input) {
-          results { evaluatorName }
-        }
+      subscription EvaluatorPreview($input: EvaluatorPreviewInput!) {
+        evaluatorPreview(input: $input) { key }
+      }
+
+      mutation PreviewEvaluator($input: EvaluatorPreviewInput!) {
+        previewEvaluator(input: $input) { results { key } }
       }
 
       mutation CreateDataset($input: CreateDatasetInput!) {
@@ -1095,6 +1099,9 @@ class TestSandboxAndCodeEvaluatorPermissions:
 
     _SOURCE = "def evaluate(output):\n    return {'score': 1.0}"
     _INPUT_MAPPING: dict[str, dict[str, Any]] = {"literalMapping": {}, "pathMapping": {}}
+    _OUTPUT_CONFIGS: list[dict[str, Any]] = [
+        {"continuous": {"name": "score", "optimizationDirection": "MAXIMIZE"}}
+    ]
 
     @pytest.mark.parametrize(
         "role_or_user",
@@ -1111,7 +1118,7 @@ class TestSandboxAndCodeEvaluatorPermissions:
         is_viewer = role_or_user is _VIEWER
 
         def admin_gql(operation: str, variables: dict[str, Any]) -> dict[str, Any]:
-            response, _ = _DEFAULT_ADMIN.gql(
+            response, _ = _app.default_admin.gql(
                 _app, query=self.QUERY, operation_name=operation, variables=variables
             )
             data: dict[str, Any] = response["data"]
@@ -1137,6 +1144,7 @@ class TestSandboxAndCodeEvaluatorPermissions:
                     "sourceCode": self._SOURCE,
                     "sandboxConfigId": sandbox_config_id,
                     "inputMapping": self._INPUT_MAPPING,
+                    "outputConfigs": self._OUTPUT_CONFIGS,
                 }
             },
         )["createCodeEvaluator"]["evaluator"]["id"]
@@ -1150,7 +1158,7 @@ class TestSandboxAndCodeEvaluatorPermissions:
             {
                 "input": {
                     "datasetId": dataset_id,
-                    "evaluatorId": code_evaluator_id,
+                    "source": {"evaluatorId": code_evaluator_id},
                     "name": f"auth_dataset_eval_{token_hex(8)}",
                     "inputMapping": self._INPUT_MAPPING,
                 }
@@ -1200,6 +1208,7 @@ class TestSandboxAndCodeEvaluatorPermissions:
                     "sourceCode": self._SOURCE,
                     "sandboxConfigId": sandbox_config_id,
                     "inputMapping": self._INPUT_MAPPING,
+                    "outputConfigs": self._OUTPUT_CONFIGS,
                 }
             },
         )
@@ -1224,7 +1233,7 @@ class TestSandboxAndCodeEvaluatorPermissions:
             {
                 "input": {
                     "datasetId": dataset_id,
-                    "evaluatorId": code_evaluator_id,
+                    "source": {"evaluatorId": code_evaluator_id},
                     "name": f"auth_dataset_eval_{token_hex(8)}",
                     "inputMapping": self._INPUT_MAPPING,
                 }
@@ -1241,8 +1250,32 @@ class TestSandboxAndCodeEvaluatorPermissions:
                 }
             },
         )
-        # Empty previews list exercises the IsNotViewer gate without a live backend.
-        check(members_allowed, "EvaluatorPreviews", {"input": {"previews": []}})
+        # No subjects exercises the IsNotViewer gate without a live backend.
+        preview_variables = {
+            "input": {
+                "evaluator": {"codeEvaluatorId": code_evaluator_id},
+                "inputMapping": self._INPUT_MAPPING,
+                "subjects": [],
+            }
+        }
+        check(members_allowed, "PreviewEvaluator", preview_variables)
+        if members_allowed:
+            _gql_subscription(
+                _app,
+                user,
+                query=self.QUERY,
+                operation_name="EvaluatorPreview",
+                variables=preview_variables,
+            )
+        else:
+            with pytest.raises(Unauthorized):
+                _gql_subscription(
+                    _app,
+                    user,
+                    query=self.QUERY,
+                    operation_name="EvaluatorPreview",
+                    variables=preview_variables,
+                )
 
         # Tier 3 — unrestricted reads (succeed for every role, viewers included)
         sandbox_read, _ = user.gql(_app, query=self.QUERY, operation_name="SandboxReadAccess")
@@ -1333,7 +1366,7 @@ class TestSpanExporters:
         headers: Optional[_Headers] = None
         api_key: Optional[_ApiKey] = None
         if use_api_key:
-            api_key = _DEFAULT_ADMIN.create_api_key(_app, "System", expires_at=expires_at)
+            api_key = _app.default_admin.create_api_key(_app, "System", expires_at=expires_at)
             # Must use all lower case for `authorization` because
             # otherwise it would crash the gRPC receiver.
             headers = dict(authorization=f"Bearer {api_key}")
@@ -1341,7 +1374,7 @@ class TestSpanExporters:
         for _ in range(2):
             assert export(_spans) is expected
         if api_key and expected is SpanExportResult.SUCCESS:
-            _DEFAULT_ADMIN.delete_api_key(_app, api_key)
+            _app.default_admin.delete_api_key(_app, api_key)
             assert export(_spans) is SpanExportResult.FAILURE
 
     @pytest.mark.parametrize(
@@ -1358,6 +1391,7 @@ class TestSpanExporters:
         _span_exporter: _SpanExporterFactory,
         _spans: Sequence[ReadableSpan],
         _app: _AppInfo,
+        _requires_configured_secret: None,
     ) -> None:
         if use_admin_secret:
             assert (api_key := _app.admin_secret)
@@ -1386,7 +1420,7 @@ class TestPrompts:
               mutation CreateChatPromptMutation($input: CreateChatPromptInput!) {
                 createChatPrompt(input: $input) {
                   id
-                  promptVersions {
+                  promptVersions(first: 50) {
                     edges {
                       promptVersion: node {
                         user {
@@ -1433,7 +1467,7 @@ class TestPrompts:
             query="""
               mutation CreateChatPromptVersionMutation($input: CreateChatPromptVersionInput!) {
                 createChatPromptVersion(input: $input) {
-                  promptVersions {
+                  promptVersions(first: 50) {
                     edges {
                       promptVersion: node {
                         user {
@@ -1909,12 +1943,9 @@ class TestSecretsCRUDAndValueVisibility:
         assert secret["value"]["__typename"] == "DecryptedSecret"
         # Server emits the value as a RedactedString token — un-redact before
         # comparing against the original plaintext.
-        from pydantic import SecretStr
+        from .._helpers import _redactor_for_app
 
-        from phoenix.server.redaction import Redactor
-
-        _redactor = Redactor(secret=SecretStr(_app.env["PHOENIX_SECRET"]))
-        assert _redactor.unredact(secret["value"]["value"]) == secret_value
+        assert _redactor_for_app(_app).unredact(secret["value"]["value"]) == secret_value
 
         # Member and Viewer should get Unauthorized when accessing secret value field
         for logged_in_user in [logged_in_member, logged_in_viewer]:
@@ -2233,7 +2264,7 @@ class TestVercelChatStreamRouterAuth:
             "id": "test-msg-id",
             "headless": False,
             "message": {
-                "id": "msg-1",
+                "id": "00000000-0000-4000-8000-000000000001",
                 "role": "user",
                 "parts": [{"type": "text", "text": "hi"}],
             },

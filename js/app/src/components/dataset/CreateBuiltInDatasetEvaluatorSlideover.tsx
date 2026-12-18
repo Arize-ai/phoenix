@@ -49,7 +49,7 @@ export function CreateBuiltInDatasetEvaluatorSlideover({
   return (
     <ViewportModalOverlay {...props}>
       <ViewportModal size="fullscreen">
-        <Dialog aria-label="Add evaluator to dataset">
+        <Dialog aria-label="Add built-in evaluator">
           {({ close }) => (
             <DialogContent
               css={css`
@@ -118,6 +118,7 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
               outputConfigs {
                 ... on CategoricalAnnotationConfig {
                   name
+                  description
                   annotationType
                   optimizationDirection
                   values {
@@ -127,6 +128,7 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
                 }
                 ... on ContinuousAnnotationConfig {
                   name
+                  description
                   annotationType
                   optimizationDirection
                   lowerBound
@@ -155,6 +157,11 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
                 edgeTypeName: "DatasetEvaluatorEdge"
               ) {
               id
+              # The dataset's Evaluators tab counts its evaluators.
+              dataset {
+                id
+                evaluatorCount
+              }
               ...PlaygroundDatasetSection_evaluator
               ...DatasetEvaluatorsTable_row
             }
@@ -231,7 +238,6 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
         onEvaluatorCreated?.(createdId);
         notifySuccess({
           title: "Evaluator created",
-          message: "The evaluator has been added to the dataset.",
         });
         onClose();
       },

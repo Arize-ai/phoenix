@@ -68,17 +68,18 @@ export function NewModelButton({
       }}
     >
       <Button
+        data-testid="create-model-button"
         variant="primary"
         size="S"
         leadingVisual={<Icon svg={<Icons.Plus />} />}
-        aria-label="Create a new model"
+        aria-label="Add a model cost"
         onPress={() => {
           setError(null);
           setIsOpen(true);
         }}
         isDisabled={isCommitting}
       >
-        {isCommitting ? "Adding Model..." : "Add Model"}
+        {isCommitting ? "Adding Model Cost..." : "Add Model Cost"}
       </Button>
       <ViewportModalOverlay>
         <ViewportModal>
@@ -94,11 +95,11 @@ export function NewModelButton({
               <ModelForm
                 onSubmit={(params) => {
                   setError(null);
-                  setIsOpen(false);
                   commit({
                     variables: {
                       input: {
                         name: params.name,
+                        modelType: params.modelType,
                         provider: params.provider,
                         namePattern: params.namePattern,
                         startTime: params.startTime
@@ -118,6 +119,7 @@ export function NewModelButton({
                       connectionId,
                     },
                     onCompleted: () => {
+                      setIsOpen(false);
                       if (onModelCreated) {
                         onModelCreated(params);
                       }
@@ -133,7 +135,7 @@ export function NewModelButton({
                     },
                   });
                 }}
-                isSubmitting={false}
+                isSubmitting={isCommitting}
                 submitButtonText="Create Model"
                 formMode="create"
               />

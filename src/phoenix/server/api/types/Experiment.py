@@ -11,7 +11,7 @@ from strawberry.types import Info
 from phoenix.config import EPHEMERAL_EXPERIMENT_TIME_TO_LIVE_HOURS
 from phoenix.db import models
 from phoenix.server.api.context import Context
-from phoenix.server.api.exceptions import BadRequest
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.input_types.ExperimentRunSort import (
     ExperimentRunSort,
     add_order_by_and_page_start_to_query,
@@ -31,8 +31,6 @@ from phoenix.server.api.types.pagination import (
 )
 from phoenix.server.api.types.SpanCostDetailSummaryEntry import SpanCostDetailSummaryEntry
 from phoenix.server.api.types.SpanCostSummary import SpanCostSummary
-
-_DEFAULT_EXPERIMENT_RUNS_PAGE_SIZE = 50
 
 if TYPE_CHECKING:
     from .Dataset import Dataset
@@ -233,17 +231,15 @@ class Experiment(Node):
             self.cached_sequence_number = seq_num
         return self.cached_sequence_number
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def runs(
         self,
         info: Info[Context, None],
-        first: Optional[int] = _DEFAULT_EXPERIMENT_RUNS_PAGE_SIZE,
+        first: int,
         after: Optional[CursorString] = UNSET,
         sort: Optional[ExperimentRunSort] = UNSET,
     ) -> Connection[ExperimentRun]:
-        if first is not None and first <= 0:
-            raise BadRequest("first must be a positive integer if set")
-        page_size = first or _DEFAULT_EXPERIMENT_RUNS_PAGE_SIZE
+        page_size = first
         experiment_runs_query: Select[models.ExperimentRun, *tuple[Any, ...]] = (
             select(models.ExperimentRun)
             .where(models.ExperimentRun.experiment_id == self.id)
@@ -411,15 +407,18 @@ class Experiment(Node):
                 async for token_type, is_prompt, cost, tokens in data
             ]
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def dataset_splits(
         self,
         info: Info[Context, None],
+        first: int,
+        after: Optional[CursorString] = UNSET,
     ) -> Connection[DatasetSplit]:
         """Returns the dataset splits associated with this experiment."""
         splits = await info.context.data_loaders.experiment_dataset_splits.load(self.id)
         return connection_from_list(
-            [DatasetSplit(id=split.id, db_record=split) for split in splits], ConnectionArgs()
+            [DatasetSplit(id=split.id, db_record=split) for split in splits],
+            ConnectionArgs(first=first, after=after if isinstance(after, CursorString) else None),
         )
 
     @strawberry.field

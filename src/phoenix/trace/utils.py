@@ -26,7 +26,15 @@ def download_json_traces_fixture(
 def json_lines_to_df(lines: list[str]) -> pd.DataFrame:
     """
     Convert a list of JSON line strings to a Pandas DataFrame.
+
+    Raises:
+        ValueError: If the input contains no non-blank lines.
     """
+    if not any(line.strip() for line in lines):
+        raise ValueError(
+            "JSONL input contains no records. Provide at least one non-blank JSON line."
+        )
+
     data = []
 
     for line in lines:

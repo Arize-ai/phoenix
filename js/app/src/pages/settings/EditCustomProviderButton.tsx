@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import type { PreloadedQuery } from "react-relay";
 import {
   graphql,
@@ -23,7 +23,6 @@ import {
   Loading,
   ViewportModal,
   ViewportModalOverlay,
-  View,
 } from "@phoenix/components";
 import { useNotifySuccess } from "@phoenix/contexts";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
@@ -32,7 +31,6 @@ import type { EditCustomProviderButtonPatchMutation } from "./__generated__/Edit
 import type { EditCustomProviderButtonQuery } from "./__generated__/EditCustomProviderButtonQuery.graphql";
 import { ProviderForm, type ProviderFormData } from "./CustomProviderForm";
 import {
-  createDefaultFormData,
   transformConfigToFormValues,
   transformToPatchInput,
 } from "./customProviderFormUtils";
@@ -54,6 +52,14 @@ const ProviderQuery = graphql`
           username
           profilePictureUrl
         }
+        models {
+          chat {
+            names
+          }
+          decision {
+            names
+          }
+        }
         config {
           ... on UnparsableConfig {
             parseError
@@ -67,7 +73,10 @@ const ProviderQuery = graphql`
               baseUrl
               organization
               project
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AzureOpenAICustomProviderConfig {
@@ -84,7 +93,10 @@ const ProviderQuery = graphql`
             }
             azureOpenaiClientKwargs {
               azureEndpoint
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AnthropicCustomProviderConfig {
@@ -93,7 +105,22 @@ const ProviderQuery = graphql`
             }
             anthropicClientKwargs {
               baseUrl
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
+            }
+          }
+          ... on TypeSafeCustomProviderConfig {
+            typesafeAuthenticationMethod {
+              apiKey
+            }
+            typesafeClientKwargs {
+              baseUrl
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AWSBedrockCustomProviderConfig {
@@ -117,7 +144,10 @@ const ProviderQuery = graphql`
             googleGenaiClientKwargs {
               httpOptions {
                 baseUrl
-                headers
+                headers {
+                  name
+                  value
+                }
               }
             }
           }
@@ -153,10 +183,15 @@ function EditCustomProviderDialogContent({
         patchGenerativeModelCustomProvider(input: $input) {
           provider {
             id
+            # Keeps an open details drawer in sync with the saved settings
+            ...CustomProviderDetailsDrawer_provider
             name
             description
             sdk
             provider
+            modelTypes
+            modelNames
+            decisionModelNames: modelNames(modelType: DECISION)
             createdAt
             updatedAt
             user {
@@ -183,16 +218,7 @@ function EditCustomProviderDialogContent({
     (formData: ProviderFormData) => {
       if (!providerData) return;
 
-      // When config has a parse error, use default form values as the baseline
-      // so that transformToPatchInput will include all the new config fields
-      const originalValues = providerData.config?.parseError
-        ? {
-            ...createDefaultFormData(providerData.sdk),
-            name: providerData.name,
-            description: providerData.description || "",
-            provider: providerData.provider,
-          }
-        : transformConfigToFormValues(providerData);
+      const originalValues = transformConfigToFormValues(providerData);
       const input = transformToPatchInput(
         formData,
         providerData.id,
@@ -200,6 +226,7 @@ function EditCustomProviderDialogContent({
       );
       const providerName = formData.name;
 
+      setError(null);
       commit({
         variables: {
           input,
@@ -230,46 +257,46 @@ function EditCustomProviderDialogContent({
     onClose();
   }, [shouldShowConfirmation, onClose]);
 
-  if (!providerData) {
+  const initialValues = useMemo(
+    () => (providerData ? transformConfigToFormValues(providerData) : null),
+    [providerData]
+  );
+
+  if (!providerData || !initialValues) {
     return <Alert variant="danger">Provider not found</Alert>;
   }
 
   // Check if config has a parse error (corrupted/invalid config)
-  // In this case, show a blank form with default values for the SDK type
   const hasParseError = Boolean(providerData.config?.parseError);
-  const initialValues = hasParseError
-    ? {
-        ...createDefaultFormData(providerData.sdk),
-        name: providerData.name,
-        description: providerData.description || "",
-        provider: providerData.provider,
-      }
-    : transformConfigToFormValues(providerData);
 
   return (
-    <View padding="size-200">
+    <>
       {hasParseError && (
-        <View paddingBottom="size-200">
-          <Alert variant="warning">
-            This provider&apos;s configuration could not be parsed. Please enter
-            a new configuration below.
-            {providerData.config?.parseError && (
-              <div style={{ marginTop: 8, fontSize: "0.875em" }}>
-                Error: {providerData.config.parseError}
-              </div>
-            )}
-          </Alert>
-        </View>
+        <Alert variant="warning" banner>
+          This provider&apos;s configuration could not be parsed. Please enter a
+          new configuration below.
+          {providerData.config?.parseError && (
+            <div style={{ marginTop: 8, fontSize: "0.875em" }}>
+              Error: {providerData.config.parseError}
+            </div>
+          )}
+        </Alert>
       )}
-      {error && <Alert variant="danger">{error}</Alert>}
+      {error && (
+        <Alert variant="danger" banner>
+          {error}
+        </Alert>
+      )}
+      {/* The form's sections run edge to edge, so it brings its own padding. */}
       <ProviderForm
         onSubmit={handleSubmit}
         onCancel={handleCancel}
         initialValues={initialValues}
+        providerId={providerData.id}
         isSubmitting={isCommitting}
         onDirtyChange={setShouldShowConfirmation}
       />
-    </View>
+    </>
   );
 }
 

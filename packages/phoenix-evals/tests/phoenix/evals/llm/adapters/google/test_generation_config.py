@@ -8,7 +8,7 @@ import pytest
 
 genai = pytest.importorskip("google.genai")
 
-from phoenix.evals.llm.adapters.google.adapter import GoogleGenAIAdapter  # noqa: E402
+from phoenix.evals.llm._adapters.google.adapter import GoogleGenAIAdapter  # noqa: E402
 from phoenix.evals.llm.types import ObjectGenerationMethod  # noqa: E402
 
 SIMPLE_SCHEMA = {
@@ -122,7 +122,9 @@ async def test_tool_calling_merges_a_caller_config(config_type: str, is_async: b
 @pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
 async def test_auto_fallback_rebuilds_the_config_for_tool_calling(is_async: bool) -> None:
     adapter = _make_adapter(
-        RuntimeError("no structured output"), _tool_response(), is_async=is_async
+        genai.errors.APIError(code=400, response_json={"error": {"message": "no structured output"}}),
+        _tool_response(),
+        is_async=is_async,
     )
     config = dict(CALLER_CONFIG)
 

@@ -19,7 +19,12 @@ from pydantic import SecretStr
 
 from phoenix.server.app import create_app
 from phoenix.server.bearer_auth import INTERNAL_PRINCIPAL_SCOPE_KEY, PhoenixUser
-from phoenix.server.mcp.skills import PXI_SKILLS_ROOT, SHARED_SKILLS_ROOT, load_skills
+from phoenix.server.mcp.skills import (
+    MCP_SKILLS_ROOT,
+    PXI_PUBLIC_SKILLS_ROOT,
+    PXI_SKILLS_ROOT,
+    load_skills,
+)
 from phoenix.server.mcp_server import (
     MCP_MOUNT_PATH,
     MountPathNormalizer,
@@ -109,7 +114,47 @@ async def test_mcp_server_advertises_the_phoenix_version(
         assert client.server_info.version == phoenix_version
 
 
-async def test_the_mount_serves_the_shared_skills_and_not_the_agents_own(
+async def test_mcp_server_advertises_no_change_notifications(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Phoenix never sends list-changed or resource-updated notifications.
+
+    Advertising them would have a client hold a ``subscriptions/listen`` stream
+    open that never carries an event.
+    """
+    monkeypatch.setattr("phoenix.server.mcp_server.get_env_mcp_code_mode", lambda: False)
+    import fastmcp
+    from fastmcp import Client
+    from fastmcp.client.transports import StreamableHttpTransport
+
+    mcp_app, _ = create_phoenix_mcp_app(FastAPI(), db=_unused_db())
+
+    def _factory(
+        headers: dict[str, str] | None = None,
+        timeout: httpx2.Timeout | None = None,
+        auth: httpx2.Auth | None = None,
+        follow_redirects: bool = True,
+    ) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=mcp_app),
+            base_url="http://testserver",
+            headers=headers,
+            follow_redirects=follow_redirects,
+        )
+
+    transport = StreamableHttpTransport(url="http://testserver/", httpx_client_factory=_factory)
+    async with LifespanManager(mcp_app), Client(transport) as client:
+        capabilities = client.server_capabilities
+    assert capabilities is not None
+    assert capabilities.tools is not None and not capabilities.tools.list_changed
+    assert capabilities.prompts is not None and not capabilities.prompts.list_changed
+    assert capabilities.resources is not None
+    assert not capabilities.resources.list_changed
+    assert not capabilities.resources.subscribe
+    assert fastmcp.settings.enable_subscriptions_listen, "other servers keep the default"
+
+
+async def test_the_mount_serves_the_mcp_skills_and_not_the_agents_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("phoenix.server.mcp_server.get_env_mcp_code_mode", lambda: False)
@@ -137,7 +182,7 @@ async def test_the_mount_serves_the_shared_skills_and_not_the_agents_own(
         tool_names = {tool.name for tool in await client.list_tools()}
 
     assert instructions is not None
-    for skill in load_skills((SHARED_SKILLS_ROOT,)):
+    for skill in load_skills((MCP_SKILLS_ROOT,)):
         assert f"<name>{skill.name}</name>" in instructions
     for skill in load_skills((PXI_SKILLS_ROOT,)):
         assert f"<name>{skill.name}</name>" not in instructions
@@ -160,8 +205,12 @@ async def test_the_agents_own_server_adds_the_pxi_skills(
 
     instructions = app.state.pxi_mcp_server.instructions
     assert "<name>phoenix-graphql</name>" in instructions
-    for skill in load_skills((SHARED_SKILLS_ROOT,)):
-        assert f"<name>{skill.name}</name>" in instructions
+    public = {skill.name for skill in load_skills((PXI_PUBLIC_SKILLS_ROOT,))}
+    for name in public:
+        assert f"<name>{name}</name>" in instructions
+    for skill in load_skills((MCP_SKILLS_ROOT,)):
+        if skill.name not in public:
+            assert f"<name>{skill.name}</name>" not in instructions
 
 
 async def test_fixture_app_does_not_generate_the_openapi_document(app: FastAPI) -> None:

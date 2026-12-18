@@ -36,10 +36,14 @@ def send_message_multi_turn() -> tuple[str, str]:
     response2 = chat.send_message("Why is the sky blue?")
 
     return response1.text or "", response2.text or ""
+
+if __name__ == "__main__":
+    print(*send_message_multi_turn(), sep="\n")
+    tracer_provider.force_flush(timeout_millis=10000)
 ```
 
 <Info>
-This instrumentation will support tool calling soon. Refer to [this page](https://pypi.org/project/openinference-instrumentation-google-genai/#description) for the status.
+This instrumentation will support tool calling soon. For the status, see the [`openinference-instrumentation-google-genai` package description](https://pypi.org/project/openinference-instrumentation-google-genai/#description).
 
 </Info>
 

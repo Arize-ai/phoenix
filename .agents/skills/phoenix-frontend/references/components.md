@@ -13,6 +13,19 @@ New features MUST compose from existing core primitives before creating new low-
 
 Existing flex and view layout primitives SHOULD be used for consistent spacing and alignment. Explore `components/core/` for what's available before writing ad-hoc layout wrappers.
 
+## Choose primitives by interaction contract
+
+Choose a component based on its behavior and semantics before its visual treatment:
+
+| Interaction contract | Phoenix primitive |
+|----------------------|-------------------|
+| Read-only content rows | `List` / `ListItem` |
+| Single- or multi-selection without nested controls | `ListBox` / `ListBoxItem` |
+| Selectable rows containing nested interactive controls | `GridList` / `GridListItem` |
+| Independent actions that do not represent collection selection | `Button` / `LinkButton` |
+
+Prefer the shared primitive that owns the required semantics, keyboard behavior, and interaction states. Add local styling only for requirements that the primitive does not already handle.
+
 ## Storybook
 
 New core components MUST include Storybook stories. Load the `phoenix-storybook` skill before writing or changing any story; it defines placement, tags, and how to show a component's options and states.
@@ -23,7 +36,7 @@ Explore a few existing components to match the established file structure (compo
 
 ## Memoization
 
-React Compiler is enabled — do NOT use `useMemo`, `useCallback`, or `React.memo`. The compiler handles memoization automatically. This includes callback props passed to children; define them inline without wrapping in `useCallback`.
+React Compiler is enabled and memoizes most components and hooks, so most new code needs no manual memoization. `useMemo` and `useCallback` remain valid where a value's identity matters, as [React recommends](https://react.dev/learn/react-compiler/introduction#what-should-i-do-about-usememo-usecallback-and-reactmemo): effect dependencies, values passed to code the compiler doesn't compile, and components the compiler skips. The build runs with `panicThreshold: "none"`, so a component the compiler can't compile is skipped without a build error. Don't remove existing memoization without testing the behavior that depends on it.
 
 ## Conditional class names
 
@@ -53,11 +66,42 @@ Name callback props after the **event** (`onProjectCreated`, `onDismiss`), not t
 
 ## Avoid useEffect
 
-Prefer declarative React and React Aria patterns over imperative `useEffect`. Reach for `useEffect` only when there is no declarative alternative.
+Prefer declarative React and React Aria patterns over imperative `useEffect`. Reach for `useEffect` only when there is no declarative alternative. [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) lists the alternatives.
+
+An effect synchronizes a component with an external system, such as a timer, a subscription or the browser history. Add a comment that names that system. If there is none, the effect is not needed:
+
+- A request or state change that a user action causes runs in the event handler. Do NOT set trigger state, such as a counter, for an effect to watch.
+- State that must start again for a new item resets with a `key` on the component.
+- Timers and polling use the hooks in `@phoenix/hooks`, such as `useInterval`, which also stops while the tab is hidden. Do NOT hand-roll `setInterval`.
+- Time-based visuals, such as a countdown ring, use a CSS animation. Do NOT keep state that changes on each tick.
+
+```tsx
+// Good: the action that needs the request sends it
+<DialogTrigger onOpenChange={handleDialogOpenChange}>
+
+// Avoid: the request runs because the component mounted or a counter changed
+useEffect(() => {
+  void createRequest();
+}, [numRequestsStarted]);
+```
 
 For debounced search/filter inputs, compose the shared `DebouncedSearch` field instead of hand-rolling `useEffect` + `setTimeout`.
 
 For expensive context-driven updates (tree filtering, list filtering, global expand/collapse), keep transition policy with the state owner: expose context actions whose provider wraps the underlying state update in `startTransition`, and let consumers call those actions directly.
+
+## Keep logic out of layout
+
+A component that sends requests, tracks a multi-step state, runs timers and renders layout is hard to read and to review. Split it by concern, next to the component:
+
+- **Requests**: typed functions in a module (`createThing()`, `fetchThingStatus(thingId)`). Each function maps the response to a typed result, so status codes and `snake_case` fields do not reach the component.
+- **Lifecycle**: a custom hook (`useThingRequest()`) that owns the state, refs, polling and timers, and returns the state and the actions of the user. A hook with one call site is fine when it separates logic from layout.
+- **Views**: one component for each distinct view, such as a form or a status panel.
+
+Within the logic:
+
+- When three or more updates of one state value each check the current state first, use `useReducer` with named actions (`requestClaimed`, `codeReplaced`). The reducer holds each transition and its guard in one place.
+- Do NOT nest ternaries in JSX or in state updates. Render a discriminated state with a `switch` that ends in `assertUnreachable`.
+- Give an inline JSX handler of more than one statement a name (`handleDialogOpenChange`).
 
 ## Overlays: Drawer vs. Modal
 

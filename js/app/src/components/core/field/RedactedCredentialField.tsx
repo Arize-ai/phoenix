@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { FieldError, Input as AriaInput, Label } from "react-aria-components";
 
 import { Text } from "@phoenix/components/core/content";
@@ -8,7 +7,9 @@ import { isRedacted, redactedPreviewText } from "@phoenix/utils/redactionUtils";
 import { TextField } from "./TextField";
 
 export interface RedactedCredentialFieldProps {
-  label: string;
+  /** Omit only when `aria-label` names the field, e.g. in a row of fields. */
+  label?: string;
+  "aria-label"?: string;
   placeholder?: string;
   description?: string;
   value: string | null | undefined;
@@ -33,6 +34,7 @@ export interface RedactedCredentialFieldProps {
  */
 export function RedactedCredentialField({
   label,
+  "aria-label": ariaLabel,
   placeholder,
   description,
   value,
@@ -44,34 +46,28 @@ export function RedactedCredentialField({
   errorMessage,
   size = "M",
 }: RedactedCredentialFieldProps) {
-  const [hasEdited, setHasEdited] = useState(false);
-  const showRedactedPlaceholder = !hasEdited && isRedacted(value);
+  const showRedactedPlaceholder = isRedacted(value);
   const displayValue = showRedactedPlaceholder ? "" : (value ?? "");
   const inputPlaceholder = showRedactedPlaceholder
     ? (redactedPreviewText(value) ?? "••••••••")
     : placeholder;
-
-  const handleChange = (next: string) => {
-    if (!hasEdited) {
-      setHasEdited(true);
-    }
-    onChange(next);
-  };
 
   return (
     <TextField
       type="password"
       size={size}
       name={name}
+      aria-label={ariaLabel}
       value={displayValue}
-      onChange={handleChange}
+      onChange={onChange}
       onBlur={onBlur}
       isDisabled={isDisabled}
       isRequired={isRequired}
       isInvalid={Boolean(errorMessage)}
+      validationBehavior="aria"
       autoComplete="off"
     >
-      <Label>{label}</Label>
+      {label ? <Label>{label}</Label> : null}
       <AriaInput placeholder={inputPlaceholder} />
       {errorMessage ? (
         <FieldError>{errorMessage}</FieldError>

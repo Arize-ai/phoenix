@@ -10,7 +10,9 @@ from deepdiff.diff import DeepDiff
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql as postgresql_dialect
 from sqlalchemy.dialects import sqlite as sqlite_dialect
-from sqlalchemy.orm import selectinload
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import RelationshipDirection, selectinload
+from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
 
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect
@@ -23,6 +25,7 @@ from phoenix.db.types.annotation_configs import (
     OptimizationDirection,
     OutputConfigType,
 )
+from phoenix.db.types.evaluator_definition import InlineCodeEvaluatorDefinition
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.model_provider import ModelProvider
@@ -34,6 +37,7 @@ from phoenix.db.types.prompts import (
     PromptTemplateType,
 )
 from phoenix.server.types import DbSessionFactory
+from tests.unit._helpers import _add_project
 
 
 async def test_projects_with_session_injection(
@@ -780,6 +784,80 @@ class TestNumDocuments:
                 )
 
 
+class TestSpanCostPerToken:
+    """The cost-per-token hybrids agree in Python and SQL for missing, $0 and priced costs."""
+
+    async def test_span_cost_per_token_hybrids_agree(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        start_time = datetime.fromisoformat("2024-01-01T00:00:00+00:00")
+        # (cost, tokens, expected cost per token)
+        test_cases: list[tuple[float | None, float | None, float | None]] = [
+            (None, 100, None),  # no price applies
+            (0.0, 100, 0.0),  # $0 rate
+            (0.5, 100, 0.005),
+        ]
+        async with db() as session:
+            project = models.Project(name=f"test_project_{token_hex(4)}")
+            session.add(project)
+            await session.flush()
+            trace = models.Trace(
+                project_rowid=project.id,
+                trace_id=f"test-trace-{token_hex(4)}",
+                start_time=start_time,
+                end_time=start_time,
+            )
+            session.add(trace)
+            await session.flush()
+            span = models.Span(
+                trace_rowid=trace.id,
+                span_id=f"span-{token_hex(4)}",
+                name="test-span",
+                span_kind="LLM",
+                start_time=start_time,
+                end_time=start_time,
+                attributes={},
+                events=[],
+                status_code="OK",
+                status_message="",
+                cumulative_error_count=0,
+                cumulative_llm_token_count_prompt=0,
+                cumulative_llm_token_count_completion=0,
+            )
+            session.add(span)
+            await session.flush()
+
+            for i, (cost, tokens, expected) in enumerate(test_cases):
+                span_cost = models.SpanCost(
+                    span_rowid=span.id,
+                    trace_rowid=trace.id,
+                    span_start_time=start_time,
+                    total_cost=cost,
+                    total_tokens=tokens,
+                    prompt_cost=cost,
+                    prompt_tokens=tokens,
+                    completion_cost=cost,
+                    completion_tokens=tokens,
+                )
+                session.add(span_cost)
+                await session.flush()
+
+                python_values = (
+                    span_cost.total_cost_per_token,
+                    span_cost.prompt_cost_per_token,
+                    span_cost.completion_cost_per_token,
+                )
+                stmt = select(
+                    models.SpanCost.total_cost_per_token,
+                    models.SpanCost.prompt_cost_per_token,
+                    models.SpanCost.completion_cost_per_token,
+                ).where(models.SpanCost.id == span_cost.id)
+                sql_values = tuple((await session.execute(stmt)).one())
+                assert python_values == pytest.approx((expected,) * 3), f"Case {i} (Python)"
+                assert sql_values == pytest.approx((expected,) * 3), f"Case {i} (SQL)"
+
+
 @pytest.mark.pristine_db
 class TestEvaluatorPolymorphism:
     """Test polymorphic evaluator models with dataset relationships.
@@ -1110,6 +1188,11 @@ class TestEvaluatorPolymorphism:
 
         # ===== DELETE: Remove an evaluator =====
         async with db() as session:
+            await session.execute(
+                sa.delete(models.DatasetEvaluators).where(
+                    models.DatasetEvaluators.evaluator_id == new_eval_id
+                )
+            )
             # Delete the newly created evaluator
             evaluator_to_delete = await session.get(models.LLMEvaluator, new_eval_id)
             assert evaluator_to_delete is not None
@@ -1137,7 +1220,7 @@ class TestEvaluatorPolymorphism:
 
         # ===== RESTRICT: Cannot delete prompt in use by evaluators =====
         # Attempt to delete prompt that is being used by eval_1
-        with pytest.raises(Exception):
+        with pytest.raises(Exception, match=r"(?i)foreign key"):
             async with db() as session:
                 prompt_to_delete = await session.get(models.Prompt, new_prompt.id)
                 assert prompt_to_delete is not None
@@ -1175,6 +1258,7 @@ class TestPromptVersion:
             "tools": None,
             "response_format": None,
             "model_provider": ModelProvider.OPENAI,
+            "custom_provider_id": None,
             "model_name": "gpt-4",
             "metadata_": {"key": "value"},
         }
@@ -1221,6 +1305,10 @@ class TestPromptVersion:
                 id="model-provider-differs",
             ),
             pytest.param(
+                {"custom_provider_id": 7},
+                id="custom-provider-differs",
+            ),
+            pytest.param(
                 {"model_name": "gpt-3.5-turbo"},
                 id="model-name-differs",
             ),
@@ -1251,6 +1339,7 @@ class TestPromptVersion:
             "tools": None,
             "response_format": None,
             "model_provider": ModelProvider.OPENAI,
+            "custom_provider_id": None,
             "model_name": "gpt-4",
             "metadata_": {"key": "value"},
         }
@@ -1774,7 +1863,14 @@ class TestExperimentJobPolymorphism:
                 repetitions=1,
                 metadata_={},
             )
-            session.add_all([exp1, exp2])
+            exp3 = models.Experiment(
+                dataset_id=dataset.id,
+                dataset_version_id=version.id,
+                name=f"evaluator-exp-{token_hex(6)}",
+                repetitions=1,
+                metadata_={},
+            )
+            session.add_all([exp1, exp2, exp3])
             await session.flush()
 
             session.add(
@@ -1791,13 +1887,42 @@ class TestExperimentJobPolymorphism:
                 )
             )
             session.add(models.ExperimentEvalOnlyConfig(id=exp2.id))
+            length_config = ContinuousOutputConfig(
+                type="CONTINUOUS",
+                name="length",
+                optimization_direction=OptimizationDirection.MAXIMIZE,
+                description=None,
+                lower_bound=0.0,
+                upper_bound=None,
+            )
+            definition = InlineCodeEvaluatorDefinition(
+                type="inline_code_evaluator",
+                name="answer-length",
+                description=None,
+                language="PYTHON",
+                source_code="def evaluate(output):\n    return len(output)",
+                sandbox_config_id=1,
+                output_configs=[length_config],
+            )
+            session.add(
+                models.ExperimentEvaluatorTask(
+                    id=exp3.id,
+                    name=Identifier("answer-length"),
+                    evaluator_kind="CODE",
+                    definition=definition,
+                    input_mapping=InputMapping(
+                        literal_mapping={}, path_mapping={"output": "$.output"}
+                    ),
+                    output_configs=[length_config],
+                )
+            )
             await session.flush()
-            exp1_id, exp2_id = exp1.id, exp2.id
+            exp1_id, exp2_id, exp3_id = exp1.id, exp2.id, exp3.id
 
         # Query base class returns correct subclass types
         async with db() as session:
             configs = (await session.scalars(select(models.ExperimentJob))).all()
-            assert len(configs) == 2
+            assert len(configs) == 3
             by_id = {c.id: c for c in configs}
 
             prompt_config = by_id[exp1_id]
@@ -1810,6 +1935,17 @@ class TestExperimentJobPolymorphism:
             assert isinstance(eval_config, models.ExperimentEvalOnlyConfig)
             assert not isinstance(eval_config, models.ExperimentPromptTask)
             assert eval_config.type == "EVAL_ONLY"
+
+            evaluator_task = by_id[exp3_id]
+            assert isinstance(evaluator_task, models.ExperimentEvaluatorTask)
+            assert not isinstance(evaluator_task, models.ExperimentPromptTask)
+            assert evaluator_task.type == "EVALUATOR"
+            await session.refresh(evaluator_task)
+            assert evaluator_task.name == Identifier("answer-length")
+            assert evaluator_task.evaluator_kind == "CODE"
+            assert evaluator_task.definition == definition
+            assert evaluator_task.input_mapping.path_mapping == {"output": "$.output"}
+            assert evaluator_task.output_configs == [length_config]
 
 
 class TestJSONBReflection:
@@ -1846,3 +1982,86 @@ class TestJSONBReflection:
             column = models.Base.metadata.tables[table_name].columns[column_name]
             actual = column.type.compile(dialect)
             assert actual == expected, f"{table_name}.{column_name} -> {actual}"
+
+
+# Relationships where the ORM deliberately does not follow the FK rule.
+# users.user_role_id is ON DELETE CASCADE; following it would delete every user in a deleted role.
+_ORM_DELETE_EXCEPTIONS = {("UserRole", "users")}
+
+
+def test_orm_delete_behavior_agrees_with_foreign_keys() -> None:
+    """`session.delete(parent)` must do what the FK's ON DELETE rule says.
+
+    A one-to-many relationship left at SQLAlchemy's defaults loads its children and nulls
+    their foreign keys before deleting the parent, so the database's CASCADE or RESTRICT
+    never runs. A relationship either matches the FK (delete cascade for CASCADE, nulling
+    for SET NULL) or sets passive_deletes="all" and leaves the children to the database.
+    """
+    mismatches = []
+    for mapper in models.Base.registry.mappers:
+        for rel in mapper.relationships:
+            if rel.parent is not mapper or rel.direction is not RelationshipDirection.ONETOMANY:
+                continue  # inherited properties are checked on the mapper that defines them
+            if (mapper.class_.__name__, rel.key) in _ORM_DELETE_EXCEPTIONS:
+                continue
+            if rel.passive_deletes == "all":
+                continue
+            orm = "CASCADE" if rel.cascade.delete else "SET NULL"
+            for col in rel.remote_side:
+                for fk in col.foreign_keys:
+                    if fk.column.table not in mapper.tables:
+                        continue  # an FK to some other table, not this relationship's parent
+                    db = (fk.ondelete or "NO ACTION").upper()
+                    if db != orm:
+                        mismatches.append(f"{mapper.class_.__name__}.{rel.key}: FK {db}, ORM {orm}")
+    assert not mismatches, "\n".join(sorted(mismatches))
+
+
+@pytest.mark.parametrize("binding_kind", ["project", "dataset"])
+async def test_deleting_an_evaluator_a_live_binding_references_is_restricted(
+    db: DbSessionFactory, binding_kind: str
+) -> None:
+    async with db() as session:
+        owner = await _add_project(session, name=f"owner-{token_hex(4)}")
+        trace_project = await _add_project(session, name=f"sink-{token_hex(4)}")
+        evaluator = models.BuiltinEvaluator(
+            name=Identifier(root=f"builtin-{token_hex(4)}"),
+            kind="BUILTIN",
+            key=token_hex(8),
+            input_schema={},
+            output_configs=[],
+        )
+        dataset = models.Dataset(name=f"ds-{token_hex(4)}", metadata_={})
+        session.add_all([evaluator, dataset])
+        await session.flush()
+        if binding_kind == "project":
+            session.add(
+                models.ProjectEvaluator(
+                    project_id=owner.id,
+                    evaluator_id=evaluator.id,
+                    trace_project_id=trace_project.id,
+                    name=Identifier(root="binding"),
+                    evaluation_target="SPAN",
+                    sampling_rate=1.0,
+                )
+            )
+        else:
+            session.add(
+                models.DatasetEvaluators(
+                    dataset_id=dataset.id,
+                    evaluator_id=evaluator.id,
+                    project_id=trace_project.id,
+                    name=Identifier(root="binding"),
+                    input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                )
+            )
+        await session.flush()
+        evaluator_id = evaluator.id
+
+    async with db() as session:
+        with pytest.raises((IntegrityError, SQLiteIntegrityError)) as raised:
+            await session.execute(
+                sa.delete(models.Evaluator).where(models.Evaluator.id == evaluator_id)
+            )
+    # A live binding must keep its evaluator; SET NULL would only trip the lifecycle CHECK.
+    assert "foreign key" in str(raised.value).lower()

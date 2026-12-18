@@ -14,6 +14,11 @@ import { assertDeletesEnabled, confirmOrExit } from "../confirm";
 import { ExitCode, getExitCodeForError } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
 import {
+  describeRequestError,
+  outputPathProblem,
+  writeExport,
+} from "../rawExport";
+import {
   formatExperimentJsonOutput,
   type OutputFormat,
 } from "./formatExperiment";
@@ -59,26 +64,71 @@ interface ExperimentListOptions extends CommonOptions<ExperimentsOutputFormat> {
 }
 
 /**
- * Download experiment JSON data
+ * Options for `px experiment export <experiment-id>`.
  */
-async function downloadExperimentJson(
+interface ExperimentExportOptions extends CommonOptions<"csv" | "json"> {
+  /**
+   * `--output <path>`: Write the export to a file instead of stdout.
+   *
+   * @example "./experiment.csv"
+   */
+  output?: string;
+}
+
+/**
+ * Download an experiment's runs as text in the requested format.
+ *
+ * Keeps the two typed `client.GET` calls so the generated OpenAPI types still
+ * narrow each path. A non-2xx response never returns here: the client throws
+ * `HttpError`, which the handlers report with the server's reason.
+ */
+async function downloadExperiment(
   client: PhoenixClient,
-  experimentId: string
+  experimentId: string,
+  format: "csv" | "json"
 ): Promise<string> {
-  const response = await client.GET("/v1/experiments/{experiment_id}/json", {
-    params: {
-      path: {
-        experiment_id: experimentId,
-      },
-    },
-    parseAs: "text",
-  });
+  const response =
+    format === "csv"
+      ? await client.GET("/v1/experiments/{experiment_id}/csv", {
+          params: { path: { experiment_id: experimentId } },
+          parseAs: "text",
+        })
+      : await client.GET("/v1/experiments/{experiment_id}/json", {
+          params: { path: { experiment_id: experimentId } },
+          parseAs: "text",
+        });
 
-  if (response.error || response.data === undefined) {
-    throw new Error(`Failed to download experiment: ${response.error}`);
+  return response.data ?? "";
+}
+
+/**
+ * An unset shell variable (`"$EXP_ID"`) arrives as an empty ID, which would request
+ * `/v1/experiments//json` and get the web app's HTML back; reject it up front.
+ */
+function exitOnEmptyExperimentId(experimentId: string): void {
+  if (!experimentId.trim()) {
+    writeError({ message: "Experiment ID is empty." });
+    process.exit(ExitCode.INVALID_ARGUMENT);
   }
+}
 
-  return response.data as string;
+/**
+ * Validate and normalize the `--format` flag for `experiment export`.
+ *
+ * Defaults to `"json"` when unset, lower-cases and trims the input, and throws
+ * a clear error for anything other than `csv` or `json` so the handler can turn
+ * it into an INVALID_ARGUMENT exit instead of a confusing downstream failure.
+ */
+function normalizeExperimentExportFormat(
+  format: string | undefined
+): "csv" | "json" {
+  const normalized = (format ?? "json").trim().toLowerCase();
+  if (normalized === "csv" || normalized === "json") {
+    return normalized;
+  }
+  throw new Error(
+    `Invalid --format "${format}". Supported formats: csv, json.`
+  );
 }
 
 /**
@@ -145,7 +195,7 @@ async function writeExperimentsToDirectory(
         noProgress: options.noProgress,
       });
 
-      const jsonData = await downloadExperimentJson(client, experiment.id);
+      const jsonData = await downloadExperiment(client, experiment.id, "json");
 
       const filename = `${experiment.id}.json`;
       const filepath = path.join(directory, filename);
@@ -172,6 +222,7 @@ async function experimentGetHandler(
   experimentId: string,
   options: ExperimentGetOptions
 ): Promise<void> {
+  exitOnEmptyExperimentId(experimentId);
   try {
     const userSpecifiedFormat =
       process.argv.includes("--format") ||
@@ -203,7 +254,7 @@ async function experimentGetHandler(
     });
 
     // Download experiment JSON
-    const jsonData = await downloadExperimentJson(client, experimentId);
+    const jsonData = await downloadExperiment(client, experimentId, "json");
 
     writeProgress({
       message: `Downloaded experiment data`,
@@ -238,7 +289,73 @@ async function experimentGetHandler(
     }
   } catch (error) {
     writeError({
-      message: `Error fetching experiment: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Error fetching experiment: ${await describeRequestError(error)}`,
+    });
+    process.exit(getExitCodeForError(error));
+  }
+}
+
+/**
+ * Handler for `experiment export`
+ */
+async function experimentExportHandler(
+  experimentId: string,
+  options: ExperimentExportOptions
+): Promise<void> {
+  let format: "csv" | "json";
+  try {
+    format = normalizeExperimentExportFormat(options.format);
+  } catch (error) {
+    writeError({
+      message: error instanceof Error ? error.message : String(error),
+    });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  exitOnEmptyExperimentId(experimentId);
+
+  const outputProblem = outputPathProblem(options.output);
+  if (outputProblem) {
+    writeError({ message: outputProblem });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  try {
+    const config = resolveConfig({
+      cliOptions: {
+        endpoint: options.endpoint,
+        apiKey: options.apiKey,
+      },
+    });
+
+    const validation = validateConfig({ config, projectRequired: false });
+    if (!validation.valid) {
+      writeError({
+        message: getConfigErrorMessage({ errors: validation.errors }),
+      });
+      process.exit(ExitCode.INVALID_ARGUMENT);
+    }
+
+    const client = createPhoenixClient({ config });
+
+    writeProgress({
+      message: `Exporting experiment ${experimentId} as ${format}...`,
+      noProgress: !options.progress,
+    });
+
+    const data = await downloadExperiment(client, experimentId, format);
+
+    // The body is written exactly as the server returned it, so a stdout
+    // redirect and `--output` produce the same file.
+    if (writeExport({ data, output: options.output }) === "file") {
+      writeProgress({
+        message: `Wrote experiment ${experimentId} to ${options.output}`,
+        noProgress: !options.progress,
+      });
+    }
+  } catch (error) {
+    writeError({
+      message: `Error exporting experiment: ${await describeRequestError(error)}`,
     });
     process.exit(getExitCodeForError(error));
   }
@@ -364,6 +481,21 @@ export function createExperimentGetCommand(): Command {
     .action(experimentGetHandler);
 }
 
+export function createExperimentExportCommand(): Command {
+  return new Command("export")
+    .description("Export an experiment's runs as CSV or JSON")
+    .argument("<experiment-id>", "Experiment identifier")
+    .option("--endpoint <url>", "Phoenix API endpoint")
+    .option("--api-key <key>", "Phoenix API key for authentication")
+    .option("--format <format>", "Export format: csv or json", "json")
+    .option(
+      "--output <path>",
+      "Write the export to a file instead of stdout (- for stdout)"
+    )
+    .option("--no-progress", "Disable progress indicators")
+    .action(experimentExportHandler);
+}
+
 export function createExperimentListCommand(): Command {
   return new Command("list")
     .description("List experiments for a dataset")
@@ -453,6 +585,7 @@ export function createExperimentCommand(): Command {
   command.description("Manage Phoenix experiments");
   command.addCommand(createExperimentListCommand());
   command.addCommand(createExperimentGetCommand());
+  command.addCommand(createExperimentExportCommand());
   command.addCommand(createExperimentDeleteCommand());
   return command;
 }

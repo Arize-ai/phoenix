@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import Field, SecretStr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
 from sqlalchemy.orm import joinedload
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
@@ -33,8 +33,16 @@ from phoenix.server.api.routers.v1.utils import (
     add_errors_to_responses,
 )
 from phoenix.server.api.types.node import from_global_id_with_expected_type
-from phoenix.server.authorization import is_not_locked, require_admin
+from phoenix.server.authorization import is_not_locked, require_admin, require_auth_enabled
 from phoenix.server.bearer_auth import PhoenixUser
+from phoenix.server.types import (
+    AccessTokenId,
+    ApiKeyId,
+    PasswordResetTokenId,
+    RefreshTokenId,
+    TokenId,
+    TokenStore,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +76,9 @@ class DbUser(V1RoutesBaseModel):
     updated_at: IsoDatetime
 
 
-class LocalUser(LocalUserData, DbUser):
+# Not built on LocalUserData, so that no response can carry a password.
+class LocalUser(UserData, DbUser):
+    auth_method: Literal["LOCAL"]
     password_needs_reset: bool
 
 
@@ -211,7 +221,7 @@ async def get_viewer(
             422,
         ],
     ),
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_auth_enabled), Depends(require_admin)],
     response_model_by_alias=True,
     response_model_exclude_unset=True,
     response_model_exclude_defaults=True,
@@ -259,7 +269,7 @@ async def list_users(
             422,
         ]
     ),
-    dependencies=[Depends(require_admin), Depends(is_not_locked)],
+    dependencies=[Depends(require_auth_enabled), Depends(require_admin), Depends(is_not_locked)],
     response_model_by_alias=True,
     response_model_exclude_unset=True,
     response_model_exclude_defaults=True,
@@ -341,8 +351,7 @@ async def create_user(
         try:
             await request.app.state.email_sender.send_welcome_email(user.email, user.username)
         except Exception as error:
-            # Log the error but do not raise it
-            logger.error(f"Failed to send welcome email: {error}")
+            logger.error("Failed to send welcome email (%s)", type(error).__name__)
     return CreateUserResponseBody(data=data)
 
 
@@ -363,7 +372,7 @@ async def create_user(
             },
         ]
     ),
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_auth_enabled), Depends(require_admin)],
     response_model_by_alias=True,
     response_model_exclude_unset=True,
     response_model_exclude_defaults=True,
@@ -390,5 +399,36 @@ async def delete_user(
             raise HTTPException(
                 status_code=403, detail="Cannot delete the default admin or system user"
             )
-        await session.delete(user)
+        # The delete cascades to the user's tokens, so their ids are collected first; the
+        # token store would otherwise keep serving cached ones until its next reload.
+        token_ids: list[TokenId] = [
+            *map(
+                PasswordResetTokenId,
+                await session.scalars(
+                    select(models.PasswordResetToken.id).where(
+                        models.PasswordResetToken.user_id == id_
+                    )
+                ),
+            ),
+            *map(
+                AccessTokenId,
+                await session.scalars(
+                    select(models.AccessToken.id).where(models.AccessToken.user_id == id_)
+                ),
+            ),
+            *map(
+                RefreshTokenId,
+                await session.scalars(
+                    select(models.RefreshToken.id).where(models.RefreshToken.user_id == id_)
+                ),
+            ),
+            *map(
+                ApiKeyId,
+                await session.scalars(select(models.ApiKey.id).where(models.ApiKey.user_id == id_)),
+            ),
+        ]
+        await session.execute(delete(models.User).where(models.User.id == id_))
+    if token_ids:
+        token_store: TokenStore = request.app.state.get_token_store()
+        await token_store.revoke(*token_ids)
     return None

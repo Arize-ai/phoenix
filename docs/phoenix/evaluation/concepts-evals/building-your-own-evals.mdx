@@ -2,18 +2,20 @@
 title: "Custom Task Evaluation"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 
 ## Customize Your Own Eval Templates
 
 The LLM Evals library is designed to support the building of any custom Eval templates.
 
-<Frame>
-    ![](https://storage.googleapis.com/arize-phoenix-assets/assets/images/How_Do_Evals_Work_Diagram.png)
-</Frame>
+An eval template has variables. The evaluator fills them with values from each record, such as the input and output of a span. The judge LLM reads the rendered prompt and returns a label and an explanation. The evaluator's choices map the label to a score. When you log the result to Phoenix, it becomes an annotation on the span.
+
+<Diagram name="llm-judge" title="How an LLM judge turns a span into an annotation" wide="680x292" narrow="340x694" version="94bbdfc50d464464" />
 
 ## Steps to Building Your Own Eval
 
-Follow the following steps to easily build your own Eval with Phoenix
+To build your own eval with Phoenix, follow these steps:
 
 ### 1. Choose a Metric
 
@@ -35,16 +37,21 @@ df = dataset.to_dataframe()
 df.head()
 ```
 
-### 3. Decide Which LLM to use For Evaluation
+### 3. Decide Which Model to use For Evaluation
 
-Then you need to decide **which LLM** you want to use for evaluation. This could be a different LLM from the one you are using for your application. For example, you may be using Llama for your application and GPT-4 for your eval. Often this choice is influenced by questions of cost and accuracy.
+Then you need to decide **which judge model** you want to use for evaluation. This could be a different model from the one you are using for your application. For example, you may be using Llama for your application and a different model for your eval. Often this choice is influenced by questions of cost and accuracy.
+
+The judge can be a **language model** (`LLM`), which returns a label with an explanation, or a **decision model** (`DecisionModel`), which returns a label with per-label probabilities (and a confidence when the provider reports one) but no explanation.
 
 ```python
+from phoenix.evals import DecisionModel
 from phoenix.evals.llm import LLM
 
-llm = LLM(
-    provider="openai", model="gpt-5.6-luna"
-)
+# A language-model judge: returns a label with an explanation
+llm = LLM(provider="openai", model="gpt-5.6-luna")
+
+# Or a decision-model judge: returns a label with per-label probabilities, no explanation
+decision_model = DecisionModel(provider="openai", model="gpt-6-luna")
 ```
 
 ### 4. Build the Eval Template
@@ -79,6 +86,8 @@ MY_CUSTOM_TEMPLATE = '''
 
 The above template shows an example creation of an easy to use string template. The Phoenix Eval templates support both strings and objects.
 
+The `ClassificationEvaluator` below is backed by the `llm` judge, but it accepts either judge: pass `decision_model` in place of `llm` to run the same eval through a decision model (returning per-label probabilities instead of an explanation).
+
 ### 5. Run Eval on your Golden Dataset and Benchmark Performance
 
 This example shows a use of the custom created template on the `df` dataframe.
@@ -96,14 +105,10 @@ tone_evaluator = ClassificationEvaluator(
 
 
 results_df = await async_evaluate_dataframe(
-    dataframe=data,
+    dataframe=df,
     evaluators=[tone_evaluator],
 )
 results_df.head()
 ```
-
-<Frame>
-    ![](https://storage.googleapis.com/arize-phoenix-assets/assets/images/concepts-evals-datasets.png)
-</Frame>
 
 First, you need to run the eval across your golden dataset. Then you can **generate metrics** (overall accuracy, precision, recall, F1, etc.) to determine the benchmark. It is important to look at more than just overall accuracy.

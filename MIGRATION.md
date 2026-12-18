@@ -1,5 +1,120 @@
 # Migrations
 
+## v22.x to v23.0.0
+
+Phoenix 23 adds [project evaluators](https://arize.com/docs/phoenix/evaluation/project-evaluators/overview), decisions, and the evaluator playground.
+
+### Database upgrade
+
+- **On PostgreSQL, Phoenix is unavailable during the upgrade.** No Phoenix server can ingest spans or load projects, datasets, traces, or sessions until it finishes. This includes servers that still run v22. The time grows with the number of traces, sessions, and annotations. `PHOENIX_MIGRATE_INDEX_CONCURRENTLY` does not prevent the lock. Plan a maintenance window for a large database.
+- **PostgreSQL needs free disk space** of about the size of the span, trace, and document annotation tables. The upgrade rewrites these tables.
+- **SQLite copies the annotation tables**, so the first start takes longer on a large database.
+
+### Project evaluators
+
+- Nothing runs until someone adds a project evaluator. Admins and members can add them.
+- LLM and decision evaluators call a model for each matching span, trace, or session. They use the API keys saved in Phoenix or set on the server.
+- Two new settings control them: `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` and `PHOENIX_ONLINE_EVAL_RETENTION_SECONDS`. See [Server settings](https://arize.com/docs/phoenix/evaluation/project-evaluators/reference#server-settings).
+
+### Playground keys with a custom Base URL
+
+In the playground, a custom **Base URL** or Azure OpenAI **Endpoint** gets only a key that you enter in the playground. Keys saved in Phoenix, keys set on the server, and default Azure credentials are not sent to it. Enter a key under **API Keys**, or ask an admin to add a [custom AI provider](https://arize.com/docs/phoenix/settings/custom-ai-providers).
+
+### Custom AI provider headers
+
+Header values of custom AI providers are now secret, like API keys. If you change the base URL, endpoint, or headers of a provider, enter its API key and header values again.
+
+### REST API
+
+| Route | Change |
+| --- | --- |
+| `POST /v1/prompts` | Returns `201`, not `200`, with the URL of the new version in `Location`. |
+| `POST /v1/prompt_versions/{prompt_version_id}/tags` | Returns the tag: `201` when it is new, `200` when an existing tag moves. It returned `204` with no body. |
+| `/v1/prompts` and `/v1/prompt_versions` routes | Errors are `application/problem+json` with a `code` field, not `text/plain`. |
+| `GET /v1/projects` | Leaves out the projects that hold evaluator traces. To include them, set `include_project_evaluator_trace_projects=true`. |
+| `DELETE /v1/projects/{project_identifier}`, `DELETE /v1/projects/{project_identifier}/traces`, `DELETE /v1/datasets/{id}`, `DELETE /v1/experiments/{experiment_id}` | Can return `409` when another operation uses the data. Send the request again. |
+
+### GraphQL
+
+The `evaluatorPreviews` mutation is removed; use `previewEvaluator`. The `chatCompletionOverDataset` subscription is removed; use `experimentsOverDataset`. The inputs of the new fields are different.
+
+### Python dependencies
+
+`arize-phoenix` 23 requires `pydantic>=2.12`, `google-genai>=3.2,<4`, `arize-phoenix-client>=4.0`, and `arize-phoenix-evals>=4.0`. `arize-phoenix-evals` 4.0 removes `generate_classification` from `LLM` and `DecisionModel` (use `generate_classifications`) and the `labels` and `label_score_map` attributes of `ClassificationEvaluator`.
+
+## v21.x to v22.0.0
+
+No manual steps are needed. v22 calculates costs for decision and embedding spans.
+
+## v20.x to v21.0.0
+
+### Bind address and authentication
+
+- **The default bind address is loopback.** `PHOENIX_HOST` defaults to `127.0.0.1` for HTTP, gRPC, and Prometheus.
+  To accept connections from other machines, set `PHOENIX_HOST=0.0.0.0` or `::`.
+- **Authentication follows the bind address.** When `PHOENIX_ENABLE_AUTH` is unset, authentication is enabled for
+  non-loopback addresses and disabled for loopback. An explicit `PHOENIX_ENABLE_AUTH` setting takes precedence.
+- **Docker requires authentication by default.** The image sets `PHOENIX_HOST=::`. Create an API key and configure
+  trace exporters and other API clients to use it. Unauthenticated requests are rejected with HTTP 401 or gRPC
+  unauthenticated errors. To keep authentication disabled, set `PHOENIX_ENABLE_AUTH=false`.
+  Helm already enables authentication explicitly; its authentication default is unchanged.
+- **Notebooks now honor authentication settings.** `launch_app` previously disabled authentication regardless of
+  `PHOENIX_ENABLE_AUTH`. It now honors that setting and otherwise follows the bind-address rule above, including
+  an explicit `host` argument. When authentication is enabled, configure `PHOENIX_API_KEY` for `register()`,
+  `px.Client()`, and other notebook clients. Databricks defaults to `0.0.0.0`, so authentication is enabled there
+  by default. Set `PHOENIX_ENABLE_AUTH=false` to restore the previous behavior.
+
+### Replace `phoenix serve --host` with `PHOENIX_HOST`
+
+The `--host` option is removed. Set the bind address through `PHOENIX_HOST` instead.
+
+**Before:**
+
+```shell
+phoenix serve --host 0.0.0.0 --port 6006
+```
+
+**After:**
+
+```shell
+PHOENIX_HOST=0.0.0.0 phoenix serve --port 6006
+```
+
+### Default-admin credentials
+
+The initial admin account is `admin@localhost`. Set `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` to an unpredictable
+password before starting Phoenix. Otherwise, the default password is `admin`, which must be changed before
+opening a session. Scripted logins with this default receive HTTP 403 and a reset token; use
+`POST /auth/password-reset` to change the password. A custom initial password does not require this reset.
+
+On an existing database, startup applies `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` only if the local admin
+still requires a password reset and its password is still `admin`. Customized credentials are preserved;
+this variable is not a general password-rotation mechanism. Replacing the default password revokes existing
+browser and OAuth2 sessions and invalidates pending password-reset tokens and OAuth2 authorization codes.
+API keys remain valid. Review the admin account's API keys and revoke any you do not recognize.
+
+**To invalidate old sessions immediately during this credential replacement, stop all replicas first.**
+Running replicas can continue accepting cached tokens until they stop. Configure the same initial password
+on all replacement replicas, then start v21. Verify login with the configured password before restoring
+external traffic. This stop requirement does not apply to upgrades that preserve customized admin credentials.
+
+### `PHOENIX_SECRET` and saved credentials
+
+`PHOENIX_SECRET` is now optional for authentication. Without it, anyone with a copy of the database can decrypt
+saved credentials, including provider API keys, workspace secrets, and GitHub tokens.
+Set `PHOENIX_SECRET` to protect these credentials.
+
+**Setting or changing `PHOENIX_SECRET` makes previously saved credentials unreadable.** Re-enter credentials
+you still need, or delete unused ones, in **Settings → Secrets**, custom model settings, or sandbox provider
+settings, as applicable.
+
+### Browser sign-out no longer ends OAuth2 sessions
+
+Signing out of the Phoenix UI still ends the user's sessions in every browser. It no longer ends OAuth2
+sessions used by the CLI or MCP clients. To end an OAuth2 session, run `px auth logout` or revoke the client
+from the user's authorized applications. Password changes, password resets, and role changes still end
+both browser and OAuth2 sessions.
+
 ## v19.x to v20.0.0
 
 The upgrade from v19.x to v20.0.0 needs no manual steps, but it introduces persisted agent sessions, which carry a

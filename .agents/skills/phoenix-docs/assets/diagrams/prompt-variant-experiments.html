@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two experiments that differ only in the prompt</title>
+<meta name="description" content="Two experiments run on the same version of the wonder-toys-shopping dataset, which holds three shopping requests: toys under 25 dollars, under 1 dollar, and under 35 dollars. Each experiment runs the same task, the complete Wonder Toys agent, twice on every request, so it has six runs. Then the same evaluator, budget_compliance_judge, records a result on every run. The only difference is the prompt: wonder-toys-baseline uses the original prompt, and wonder-toys-budget-rule uses the original prompt plus the budget-rule instruction. Because everything else is the same, a difference in the results comes from the prompt change.">
+<meta name="diagram-wide" content="680x288">
+<meta name="diagram-narrow" content="340x606">
+<meta name="diagram-stills" content="1.4,3.4,6.3,9.4">
+<link rel="stylesheet" href="base.css">
+<style>
+  .cell { fill: var(--surface); stroke: var(--line-soft); stroke-width: 1; }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .cell-on { fill: var(--accent-soft); stroke: var(--accent-soft); stroke-width: 1; }
+  .value { font-size: 13px; fill: var(--t1); }
+  svg .value-on { fill: var(--accent); }
+  .tag { fill: var(--chip); }
+  .tag-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  svg .tag-on-g .chip-text { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease } = Diagram;
+
+const REQUESTS = ["Toys under $25", "Toys under $1", "Toys under $35"];
+const EXPERIMENTS = [
+  { name: "wonder-toys-baseline", prompt: "prompt: original" },
+  { name: "wonder-toys-budget-rule", prompt: "prompt: original + budget rule" },
+];
+const REPS = 2;
+
+// Each experiment runs the task on every request, then the judge on every run.
+const STEP = 0.6;
+const PASSES = [];
+EXPERIMENTS.forEach((_, e) => {
+  const base = 0.6 + e * 4.4;
+  PASSES.push({ experiment: e, op: "task", starts: REQUESTS.map((_, i) => base + i * STEP) });
+  PASSES.push({ experiment: e, op: "evaluator", starts: REQUESTS.map((_, i) => base + 2.0 + i * STEP) });
+});
+const PROMPT_ON = 4.6;
+const DURATION = 9.4;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 12;
+    const GUTTER = 24;
+    const CELL_GAP = 6;
+    const rowH = narrow ? 32 : 36;
+    const rowGap = narrow ? 6 : 8;
+    const MARK = 5;
+
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+
+    const tag = ({ x, y, text }) => {
+      const g = el("g", {}, svg);
+      const label = el("text", { class: "chip-text", x: 0, y: y + 13.5, "text-anchor": "middle", text }, g);
+      const w = Math.ceil(label.getComputedTextLength() + 16);
+      label.setAttribute("x", x + w / 2);
+      const rect = el("rect", { class: "tag", x, y, width: w, height: 20, rx: 4 });
+      g.insertBefore(rect, label);
+      const set = (on) => {
+        rect.setAttribute("class", on ? "tag-on" : "tag");
+        g.setAttribute("class", on ? "tag-on-g" : "");
+      };
+      return { g, rect, w, set };
+    };
+
+    const status = el("text", { class: "body", x: 0, y: 17, text: "" }, svg);
+
+    const reqContent = Math.max(...REQUESTS.map((r) => measure("value", r)));
+    const answerContent = measure("value", "answer") + 8 + MARK * 2;
+
+    // Returns the cells of one block of rows: a request column and, per experiment, a run per repetition.
+    const makeCell = ({ x, y, w, text }) => {
+      const rect = el("rect", { class: "cell", x: x + 0.5, y: y + 0.5, width: w - 1, height: rowH - 1, rx: 6 }, svg);
+      const label = el("text", { class: "value", x: x + PAD, y: y + rowH / 2 + 4.5, text }, svg);
+      return { rect, label, x, y, w };
+    };
+    const makeRun = ({ x, y, w }) => {
+      const cell = makeCell({ x, y, w, text: "answer" });
+      const mark = Diagram.marker({ cx: x + w - PAD - MARK, cy: y + rowH / 2, size: MARK, parent: svg });
+      return { ...cell, mark };
+    };
+
+    const requestCells = REQUESTS.map(() => []);
+    const runCells = EXPERIMENTS.map(() => REQUESTS.map(() => []));
+    const headers = [];
+
+    if (!narrow) {
+      const reqW = Math.ceil(Math.max(reqContent + 2 * PAD, measure("chip-text", "wonder-toys-shopping") + 16));
+      const expW = (width - reqW - 2 * GUTTER) / 2;
+      const runW = (expW - CELL_GAP) / 2;
+      const expX = (e) => reqW + GUTTER + e * (expW + GUTTER);
+      const kickerY = 44;
+      const rowA = 56;
+      const rowB = 84;
+      const rowC = 112;
+      const rowsTop = 164;
+      const rowY = (i) => rowsTop + i * (rowH + rowGap);
+
+      el("text", { class: "kicker", x: 0, y: kickerY, text: "DATASET" }, svg);
+      tag({ x: 0, y: rowA, text: "wonder-toys-shopping" });
+      el("text", { class: "body", x: 0, y: rowB + 14, text: "Same version" }, svg);
+      el("text", { class: "body", x: 0, y: rowC + 14, text: "2 repetitions" }, svg);
+      el("text", { class: "kicker", x: PAD, y: rowsTop - 10, text: "REQUEST" }, svg);
+      REQUESTS.forEach((request, i) => requestCells[i].push(makeCell({ x: 0, y: rowY(i), w: reqW, text: request })));
+
+      EXPERIMENTS.forEach((experiment, e) => {
+        const x = expX(e);
+        el("text", { class: "kicker", x, y: kickerY, text: "EXPERIMENT" }, svg);
+        tag({ x, y: rowA, text: experiment.name });
+        const prompt = tag({ x, y: rowB, text: experiment.prompt });
+        const task = tag({ x, y: rowC, text: "task" });
+        const evaluator = tag({ x: x + task.w + 8, y: rowC, text: "budget_compliance_judge" });
+        headers.push({ prompt, task, evaluator });
+        for (let r = 0; r < REPS; r += 1) {
+          el("text", { class: "kicker", x: x + r * (runW + CELL_GAP) + PAD, y: rowsTop - 10, text: `REP ${r + 1}` }, svg);
+        }
+        REQUESTS.forEach((_, i) => {
+          for (let r = 0; r < REPS; r += 1) runCells[e][i].push(makeRun({ x: x + r * (runW + CELL_GAP), y: rowY(i), w: runW }));
+        });
+      });
+    } else {
+      const runW = Math.ceil(answerContent + 2 * PAD + 8);
+      const reqW = width - REPS * (runW + CELL_GAP);
+      el("text", { class: "kicker", x: 0, y: 50, text: "DATASET" }, svg);
+      const dataset = tag({ x: 0, y: 60, text: "wonder-toys-shopping" });
+      el("text", { class: "body", x: dataset.w + 10, y: 74, text: "same version, 2 reps" }, svg);
+      let top = 112;
+      EXPERIMENTS.forEach((experiment, e) => {
+        el("text", { class: "kicker", x: 0, y: top, text: "EXPERIMENT" }, svg);
+        tag({ x: 0, y: top + 10, text: experiment.name });
+        const prompt = tag({ x: 0, y: top + 38, text: experiment.prompt });
+        const task = tag({ x: 0, y: top + 66, text: "task" });
+        const evaluator = tag({ x: task.w + 8, y: top + 66, text: "budget_compliance_judge" });
+        headers.push({ prompt, task, evaluator });
+        const rowsTop = top + 122;
+        el("text", { class: "kicker", x: PAD, y: rowsTop - 10, text: "REQUEST" }, svg);
+        for (let r = 0; r < REPS; r += 1) {
+          el("text", { class: "kicker", x: reqW + r * (runW + CELL_GAP) + CELL_GAP + PAD, y: rowsTop - 10, text: `REP ${r + 1}` }, svg);
+        }
+        REQUESTS.forEach((request, i) => {
+          const y = rowsTop + i * (rowH + rowGap);
+          requestCells[i].push(makeCell({ x: 0, y, w: reqW, text: request }));
+          for (let r = 0; r < REPS; r += 1) runCells[e][i].push(makeRun({ x: reqW + CELL_GAP + r * (runW + CELL_GAP), y, w: runW }));
+        });
+        top = rowsTop + REQUESTS.length * (rowH + rowGap) - rowGap + 34;
+      });
+    }
+
+    const setCell = (cell, { filled, on }) => {
+      cell.rect.setAttribute("class", on ? "cell-on" : filled ? "cell" : "slot");
+      cell.label.setAttribute("class", on ? "value value-on" : "value");
+    };
+
+    return (t) => {
+      let activeRow = -1;
+      let activeExperiment = -1;
+      let activeOp = null;
+      PASSES.forEach((pass) => {
+        const end = pass.starts[pass.starts.length - 1] + STEP;
+        if (t >= pass.starts[0] && t < end) {
+          activeExperiment = pass.experiment;
+          activeOp = pass.op;
+          pass.starts.forEach((start, i) => { if (t >= start) activeRow = i; });
+        }
+      });
+
+      headers.forEach((header, e) => {
+        header.task.set(activeExperiment === e && activeOp === "task");
+        header.evaluator.set(activeExperiment === e && activeOp === "evaluator");
+        header.prompt.set(e === 1 && t >= PROMPT_ON);
+      });
+
+      EXPERIMENTS.forEach((_, e) => {
+        const [taskPass, evalPass] = PASSES.filter((pass) => pass.experiment === e);
+        REQUESTS.forEach((_, i) => {
+          const answered = ease(seg(t, taskPass.starts[i] + 0.25, taskPass.starts[i] + 0.5));
+          const judged = ease(seg(t, evalPass.starts[i] + 0.25, evalPass.starts[i] + 0.5));
+          const on = activeExperiment === e && activeRow === i;
+          runCells[e][i].forEach((cell) => {
+            setCell(cell, { filled: answered > 0, on });
+            cell.label.setAttribute("opacity", answered);
+            cell.mark.setAttribute("opacity", judged);
+          });
+        });
+      });
+
+      requestCells.forEach((cells, i) => {
+        cells.forEach((cell, block) => {
+          const on = activeRow === i && (cells.length === 1 || block === activeExperiment);
+          setCell(cell, { filled: true, on });
+        });
+      });
+
+      const total = REQUESTS.length * REPS;
+      const countOf = (e, op) => {
+        const pass = PASSES.find((p) => p.experiment === e && p.op === op);
+        return pass.starts.filter((start) => t >= start + 0.25).length * REPS;
+      };
+      if (activeExperiment >= 0) {
+        const name = EXPERIMENTS[activeExperiment].name;
+        status.textContent = activeOp === "task"
+          ? `${name}: ${countOf(activeExperiment, "task")} of ${total} answers`
+          : `${name}: ${countOf(activeExperiment, "evaluator")} of ${total} judged`;
+      } else if (t < PASSES[0].starts[0]) status.textContent = `3 requests × 2 repetitions = ${total} runs each`;
+      else if (t < PASSES[2].starts[0]) status.textContent = `${EXPERIMENTS[0].name}: ${total} of ${total} judged`;
+      else status.textContent = `Both experiments: ${total} runs judged`;
+    };
+  },
+});
+</script>
+</body>
+</html>

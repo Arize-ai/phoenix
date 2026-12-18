@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from typing import Any, Generator, Optional
+from typing import Any, Generator, Literal, Optional, Type, Union
 from unittest.mock import MagicMock, Mock, patch
 from urllib.parse import urlparse
 
@@ -36,6 +36,12 @@ def _get_exporter_from_processor(span_processor: Any) -> Optional[SpanExporter]:
     return getattr(getattr(span_processor, "_batch_processor", None), "_exporter", None) or getattr(
         span_processor, "span_exporter", None
     )
+
+
+def _get_batch_attr(span_processor: _BatchSpanProcessor, attr_name: str) -> Any:
+    """Read a batch configuration attribute across OpenTelemetry SDK versions."""
+    target = getattr(span_processor, "_batch_processor", span_processor)
+    return getattr(target, f"_{attr_name}", getattr(target, attr_name, None))
 
 
 @pytest.fixture(autouse=True)
@@ -473,6 +479,51 @@ class TestSpanProcessors:
         assert isinstance(exporter, GRPCSpanExporter)
         assert exporter._endpoint == endpoint
 
+    def test_batch_span_processor_forwards_batch_config(self) -> None:
+        endpoint = "http://localhost:4318/v1/traces"
+        processor = BatchSpanProcessor(
+            endpoint=endpoint,
+            max_queue_size=2048,
+            schedule_delay_millis=5000,
+            max_export_batch_size=512,
+            export_timeout_millis=15000,
+        )
+        try:
+            assert _get_batch_attr(processor, "max_queue_size") == 2048
+            assert _get_batch_attr(processor, "schedule_delay_millis") == 5000
+            assert _get_batch_attr(processor, "max_export_batch_size") == 512
+            assert _get_batch_attr(processor, "export_timeout_millis") == 15000
+        finally:
+            processor.shutdown()
+
+    def test_batch_span_processor_validates_batch_config(self) -> None:
+        mock_exporter = MagicMock(spec=SpanExporter)
+        with pytest.raises(
+            ValueError, match="max_export_batch_size must be less than or equal to max_queue_size"
+        ):
+            BatchSpanProcessor(
+                span_exporter=mock_exporter,
+                max_queue_size=10,
+                max_export_batch_size=20,
+            )
+
+    def test_batch_span_processor_preserves_env_defaults(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OTEL_BSP_MAX_QUEUE_SIZE", "1024")
+        monkeypatch.setenv("OTEL_BSP_SCHEDULE_DELAY", "2500")
+        monkeypatch.setenv("OTEL_BSP_MAX_EXPORT_BATCH_SIZE", "256")
+        monkeypatch.setenv("OTEL_BSP_EXPORT_TIMEOUT", "12000")
+        mock_exporter = MagicMock(spec=SpanExporter)
+        processor = BatchSpanProcessor(span_exporter=mock_exporter)
+        try:
+            assert _get_batch_attr(processor, "max_queue_size") == 1024
+            assert _get_batch_attr(processor, "schedule_delay_millis") == 2500
+            assert _get_batch_attr(processor, "max_export_batch_size") == 256
+            assert _get_batch_attr(processor, "export_timeout_millis") == 12000
+        finally:
+            processor.shutdown()
+
 
 class TestSpanExporters:
     @patch("phoenix.otel.otel.get_env_client_headers")
@@ -526,6 +577,28 @@ class TestSpanExporters:
         if exporter._headers:
             headers_dict = {h[0].lower(): h[1] for h in exporter._headers}
             assert headers_dict.get("custom-header") == "custom-value"
+
+    def test_grpc_span_exporter_targets_ipv6_collector_host_with_brackets(self) -> None:
+        with patch.dict(os.environ, {"PHOENIX_COLLECTOR_ENDPOINT": "http://[::1]:6006"}):
+            exporter = GRPCSpanExporter()
+
+        assert exporter._endpoint == "[::1]:4317"
+
+    def test_grpc_span_exporter_targets_host_port_env_endpoint_without_scheme(self) -> None:
+        # A bare `host:port` value in the environment must resolve to the real host
+        # instead of being parsed as `scheme:path` and rendered as `None:4317`.
+        with patch.dict(os.environ, {"PHOENIX_COLLECTOR_ENDPOINT": "localhost:6006"}):
+            exporter = GRPCSpanExporter()
+
+        assert exporter._endpoint == "localhost:4317"
+
+    def test_grpc_span_exporter_targets_bare_host_env_endpoint(self) -> None:
+        # A bare host without a port follows the same authority parsing and uses
+        # the gRPC port from PHOENIX_GRPC_PORT (4317 under the test fixture).
+        with patch.dict(os.environ, {"PHOENIX_COLLECTOR_ENDPOINT": "my-phoenix.internal"}):
+            exporter = GRPCSpanExporter()
+
+        assert exporter._endpoint == "my-phoenix.internal:4317"
 
     def test_explicit_headers_with_file_endpoint_warns_and_continues(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture
@@ -591,6 +664,31 @@ class TestEndpointNormalization:
                 assert parsed.scheme == "http"
                 assert parsed.netloc == "localhost:4317"
 
+    def test_normalized_endpoint_grpc_keeps_ipv6_brackets(self) -> None:
+        from phoenix.otel.otel import _normalized_endpoint
+
+        with patch(
+            "phoenix.otel.otel.get_env_collector_endpoint", return_value="http://[::1]:6006"
+        ):
+            parsed, endpoint = _normalized_endpoint(None, use_http=False)
+
+        assert endpoint == "http://[::1]:4317"
+        assert parsed.hostname == "::1"
+        assert parsed.port == 4317
+
+    def test_normalized_endpoint_env_host_port_without_scheme(self) -> None:
+        from phoenix.otel.otel import _normalized_endpoint
+
+        with patch(
+            "phoenix.otel.otel.get_env_collector_endpoint",
+            return_value="localhost:6006",
+        ):
+            with patch("phoenix.otel.otel.get_env_grpc_port", return_value=4317):
+                parsed, _endpoint = _normalized_endpoint(None, use_http=False)
+
+        assert parsed.hostname == "localhost"
+        assert parsed.netloc == "localhost:4317"
+
     def test_construct_http_endpoint_preserves_path_prefix(self) -> None:
         parsed = urlparse("http://example.com/phoenix")
 
@@ -625,6 +723,151 @@ class TestEndpointNormalization:
         result = _construct_http_endpoint(parsed)
 
         assert result.geturl() == "http://example.com/phoenix/v1/traces"
+
+
+class TestProtocolInference:
+    @pytest.mark.parametrize(
+        "env_endpoint, protocol, exporter_cls, expected_endpoint",
+        [
+            pytest.param(
+                "http://localhost:6006",
+                None,
+                GRPCSpanExporter,
+                "localhost:4317",
+                id="bare-origin-uses-grpc",
+            ),
+            pytest.param(
+                "http://localhost:6006/",
+                None,
+                GRPCSpanExporter,
+                "localhost:4317",
+                id="trailing-slash-is-bare-origin",
+            ),
+            pytest.param(
+                "http://localhost:6006/v1/traces",
+                None,
+                HTTPSpanExporter,
+                "http://localhost:6006/v1/traces",
+                id="v1-traces-path-keeps-http-port",
+            ),
+            pytest.param(
+                "http://example.com/phoenix",
+                None,
+                HTTPSpanExporter,
+                "http://example.com/phoenix/v1/traces",
+                id="path-prefix-uses-http",
+            ),
+            pytest.param(
+                "http://example.com/phoenix/v1/traces",
+                None,
+                HTTPSpanExporter,
+                "http://example.com/phoenix/v1/traces",
+                id="path-prefix-with-v1-traces-uses-http",
+            ),
+            pytest.param(
+                "http://localhost:6006/v1/traces",
+                "grpc",
+                GRPCSpanExporter,
+                "localhost:4317",
+                id="explicit-grpc-beats-path",
+            ),
+            pytest.param(
+                "http://localhost:6006",
+                "http/protobuf",
+                HTTPSpanExporter,
+                "http://localhost:6006/v1/traces",
+                id="explicit-http-beats-bare-origin",
+            ),
+            pytest.param(
+                "http://localhost:4317",
+                None,
+                GRPCSpanExporter,
+                "localhost:4317",
+                id="grpc-port-uses-grpc",
+            ),
+            pytest.param(
+                "https://app.phoenix.arize.com/s/myspace",
+                None,
+                HTTPSpanExporter,
+                "https://app.phoenix.arize.com/s/myspace/v1/traces",
+                id="phoenix-cloud-space-uses-http",
+            ),
+        ],
+    )
+    @pytest.mark.parametrize("batch", [False, True], ids=["simple", "batch"])
+    def test_register_with_env_endpoint(
+        self,
+        env_endpoint: str,
+        protocol: Optional[Literal["http/protobuf", "grpc"]],
+        exporter_cls: Type[Union[HTTPSpanExporter, GRPCSpanExporter]],
+        expected_endpoint: str,
+        batch: bool,
+        monkeypatch: pytest.MonkeyPatch,
+        recwarn: pytest.WarningsRecorder,
+    ) -> None:
+        monkeypatch.setenv("PHOENIX_COLLECTOR_ENDPOINT", env_endpoint)
+
+        tracer_provider = register(
+            protocol=protocol, batch=batch, verbose=False, set_global_tracer_provider=False
+        )
+
+        (processor,) = tracer_provider._active_span_processor._span_processors
+        exporter = _get_exporter_from_processor(processor)
+        tracer_provider.shutdown()
+        assert isinstance(exporter, exporter_cls)
+        assert exporter._endpoint == expected_endpoint
+        assert not recwarn.list
+
+    @pytest.mark.parametrize(
+        "endpoint, exporter_cls, expected_endpoint",
+        [
+            pytest.param(
+                "http://example.com/phoenix/v1/traces",
+                HTTPSpanExporter,
+                "http://example.com/phoenix/v1/traces",
+                id="path-prefix-uses-http",
+            ),
+            pytest.param(
+                "https://app.phoenix.arize.com/s/myspace/v1/traces",
+                HTTPSpanExporter,
+                "https://app.phoenix.arize.com/s/myspace/v1/traces",
+                id="phoenix-cloud-space-uses-http",
+            ),
+            pytest.param(
+                "http://localhost:4317",
+                GRPCSpanExporter,
+                "localhost:4317",
+                id="grpc-port-uses-grpc",
+            ),
+            pytest.param(
+                "http://localhost:9999",
+                GRPCSpanExporter,
+                "localhost:9999",
+                id="bare-origin-uses-grpc-as-given",
+            ),
+        ],
+    )
+    def test_explicit_endpoint(
+        self,
+        endpoint: str,
+        exporter_cls: Type[Union[HTTPSpanExporter, GRPCSpanExporter]],
+        expected_endpoint: str,
+        recwarn: pytest.WarningsRecorder,
+    ) -> None:
+        tracer_provider = TracerProvider(endpoint=endpoint, verbose=False)
+        batch_processor = BatchSpanProcessor(endpoint=endpoint)
+        batch_processor.shutdown()
+        processors = (
+            *tracer_provider._active_span_processor._span_processors,
+            SimpleSpanProcessor(endpoint=endpoint),
+            batch_processor,
+        )
+
+        for processor in processors:
+            exporter = _get_exporter_from_processor(processor)
+            assert isinstance(exporter, exporter_cls)
+            assert exporter._endpoint == expected_endpoint
+        assert not recwarn.list
 
 
 class TestPhoenixCloudEndpoint:

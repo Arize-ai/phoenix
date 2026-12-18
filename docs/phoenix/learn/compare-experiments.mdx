@@ -1,0 +1,97 @@
+---
+title: "Compare results and agent steps"
+description: "Use scores, answers, and traces to explain what a change improved and what still needs attention."
+---
+
+You now have results from the original and revised [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) agent. A higher average budget score may look promising, but you still need to check which answers improved and whether the agent introduced other problems.
+
+You'll compare the answers and follow their traces to see what the agent did differently. By the end, you'll be able to explain whether the budget instruction is worth testing further or needs another revision.
+
+## Before you start
+
+Complete [Run a Phoenix dataset experiment](/docs/phoenix/learn/run-experiment). Open `wonder-toys-shopping` in **Datasets & Experiments** and select its **Experiments** tab.
+
+## Step 1: Open the two experiments together
+
+Open `wonder-toys-baseline`. Under **comparisons**, select `wonder-toys-budget-rule`. Keep the original version first so you can see how the revised version compares with it.
+
+<Frame caption="Add the revised version to the original experiment's comparison.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the wonder-toys-baseline comparison, the comparisons selector opens and wonder-toys-budget-rule is added, so its column and chart bars appear beside the baseline" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/compare-open.mp4" type="video/mp4" />
+    The comparisons selector adds wonder-toys-budget-rule beside wonder-toys-baseline
+  </video>
+</Frame>
+
+## Step 2: Check that the results are complete
+
+Before comparing scores, open each experiment's **… → View details** menu and check:
+
+- **Runs:** Both experiments completed the expected number, such as 6 out of 6.
+- **Configuration:** Both use the same repetitions, `model`, and `rubric_version`. The model and rubric version appear in **Metadata**.
+- **Errors:** The [experiment commands](/docs/phoenix/learn/run-experiment) reported no task or evaluation errors. Investigate any errors before drawing a conclusion.
+
+Also confirm that both commands used the same dataset version. The added prompt instruction should be the intended difference between the versions.
+
+<Frame caption="Experiment details show completed runs, repetitions, errors, and the saved configuration.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/compare-coverage-2026-12.webp" alt="Wonder Toys baseline experiment details showing 6 of 6 runs, 2 repetitions, a zero error rate, and model and rubric metadata" />
+</Frame>
+
+Use your browser's **Back** button to return to the comparison. A `needs_review` judgment has no score, so check those answers separately rather than treating them as passes.
+
+## Step 3: Read what changed for each request
+
+Compare both versions' answers to the same request to see whether the instruction helped. Start where the answers or scores differ:
+
+- Read the shopper's request and both answers. Use **Expand** to see the full answer.
+- Use the arrows beside **1 / 2** to read each repetition, another attempt at the same request.
+- Hover over the `budget_compliance_judge` label to read its explanation. Check whether the judgment matches the answer and your budget criteria.
+
+<Frame caption="Compare both answers to the same request, then check the judge’s explanation.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="The comparison scrolls to the 25 dollar request. Expand shows the original answer recommending the 27.99 dollar Dinosaur Explorer Kit and the revised answer recommending two products under 25 dollars. Hovering over the revised answer's budget_compliance_judge label shows its pass explanation." width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/compare-answers.mp4" type="video/mp4" />
+    Both answers to the 25 dollar request are expanded, then the judge's explanation is shown
+  </video>
+</Frame>
+
+For more room, select **View example run details**, the expand icon above an answer. Check requests the original version handled correctly too, even when the scores haven't changed.
+
+<Accordion title="What does the recorded example show?">
+  The judge passed all 6 attempts from the revised agent. Yet this answer praises the \$27.99 kit while asking the shopper to raise their \$25 budget. Its explanation treats that as asking a question rather than making a recommendation.
+
+  That decision deserves review against your rubric. Your results may differ, so use the answers you actually see.
+</Accordion>
+
+A budget pass only checks the budget. Problems with the requested theme, age suitability, or product facts need their own evaluations.
+
+## Step 4: Follow the trace behind a result
+
+To see how the agent produced an answer, select **View run trace**, the trace icon above that answer. Use the agent's [trace](/docs/phoenix/tracing/concepts-tracing/what-are-traces) to inspect:
+
+- **Search arguments and results:** Select `search-products` in the trace tree and read its **Input** and **Output**.
+- **The final answer:** Select the top task span to read the agent's response alongside its earlier steps.
+- **Additional calls:** Check whether the revised agent searched again and used those results in its answer.
+
+<Frame caption="Open the trace from the answer, then select its product-search step.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="View run trace above the revised answer opens its experiment run trace with an OK status, then search-products is selected to show its Input and Output" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/compare-trace-open.mp4" type="video/mp4" />
+    View run trace opens the agent trace, then search-products is selected
+  </video>
+</Frame>
+
+Compare the same request's trace from the original version. Point to the steps that explain any difference in the answers. The judge's explanation from Step 3 is a separate evaluation of that answer.
+
+## Step 5: Decide what to test next
+
+Use the answers and traces to decide what to do with the instruction:
+
+- **Keep testing it** if the answers show improvements and the previously correct cases still work. Check more requests before relying on the change.
+- **Revise it** if the budget problem remains or the instruction causes another problem. Use the affected answers and traces to guide the next edit.
+- **Investigate first** if missing runs or questionable judge decisions prevent a useful comparison.
+
+Check latency and, where available, tokens and estimated cost too. Better answers may require more model calls, and timing from a few local runs can vary.
+
+In **Grid** view, each experiment's token and estimated-cost totals for an example include all its repetitions. Open a run's trace to inspect that run's usage.
+
+You should now be able to explain what changed, which agent steps support that explanation, and what still needs testing.
+
+You've compared the agent's recommendations. Testing an action, such as placing an order, also means checking what the application saved. An earlier test can leave behind orders or inventory changes that affect the next result, so each attempt needs a fresh starting state. In [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests), you'll learn how Harbor manages these environments and runs checks on the completed task, using a Wonder Toys purchase as the example.
