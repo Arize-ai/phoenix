@@ -1493,7 +1493,8 @@
             "pages": [
               "docs/phoenix/learn/choose-evals",
               "docs/phoenix/learn/code-checks",
-              "docs/phoenix/learn/llm-judge"
+              "docs/phoenix/learn/llm-judge",
+              "docs/phoenix/learn/multiple-criteria"
             ]
           },
           {
