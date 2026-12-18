@@ -14,8 +14,14 @@ from strawberry.types import Info
 
 from phoenix.db import models
 from phoenix.server.api.context import Context
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.types.Evaluator import DatasetEvaluator
-from phoenix.server.api.types.ExperimentTaskConfig import PromptTaskConfig
+from phoenix.server.api.types.ExperimentTaskConfig import (
+    DecisionTaskConfig,
+    EvaluatorTaskConfig,
+    ExperimentTaskConfig,
+    PromptTaskConfig,
+)
 from phoenix.server.api.types.pagination import ConnectionArgs, CursorString, connection_from_list
 
 if TYPE_CHECKING:
@@ -74,22 +80,21 @@ class ExperimentJob(Node):
             return None
         return ExperimentLog.from_orm(row)
 
-    @strawberry.field(description="Errors recorded during experiment execution, most recent first.")  # type: ignore[untyped-decorator]
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
+        description="Errors recorded during experiment execution, most recent first.",
+    )  # type: ignore[untyped-decorator]
     async def errors(
         self,
         info: Info[Context, None],
-        first: int | None = 50,
-        last: int | None = UNSET,
+        first: int,
         after: CursorString | None = UNSET,
-        before: CursorString | None = UNSET,
     ) -> Connection[Annotated["ExperimentLog", strawberry.lazy(".ExperimentLog")]]:
         from .ExperimentLog import ExperimentLog
 
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         poly = with_polymorphic(models.ExperimentLog, "*")
         async with info.context.db.read() as session:
@@ -113,34 +118,45 @@ class ExperimentJob(Node):
         return val
 
     @strawberry.field(  # type: ignore[untyped-decorator]
-        description="Task configuration snapshot. "
-        "Use to rehydrate the playground with the exact settings used for this experiment.",
+        description="Snapshot of the task this experiment ran: a prompt, a decision, or an "
+        "evaluator. "
+        "Use to rehydrate the playground with the exact settings used for this experiment. "
+        "Null for eval-only experiments.",
     )
-    async def task_config(self, info: Info[Context, None]) -> PromptTaskConfig | None:
+    async def task_config(self, info: Info[Context, None]) -> ExperimentTaskConfig | None:
+        # A loaded job knows its kind but not its subclass columns, which load separately.
+        record = self.db_record
+        if isinstance(record, models.ExperimentEvalOnlyConfig):
+            return None
         async with info.context.db.read() as session:
-            config = await session.get(models.ExperimentPromptTask, self.id)
-            if config is None:
-                return None
-            return PromptTaskConfig.from_orm(config)
+            if isinstance(record, models.ExperimentDecisionTask) or record is None:
+                if decision_task := await session.get(models.ExperimentDecisionTask, self.id):
+                    return DecisionTaskConfig.from_orm(decision_task)
+            if not isinstance(record, models.ExperimentEvaluatorTask) and (
+                prompt_task := await session.get(models.ExperimentPromptTask, self.id)
+            ):
+                return PromptTaskConfig.from_orm(prompt_task)
+            if not isinstance(record, models.ExperimentPromptTask) and (
+                evaluator_task := await session.get(models.ExperimentEvaluatorTask, self.id)
+            ):
+                return EvaluatorTaskConfig.from_orm(evaluator_task)
+        return None
 
     @strawberry.field(  # type: ignore[untyped-decorator]
+        extensions=[RequireForwardPaginationExtension()],
         description="Dataset evaluators attached to this experiment job.",
     )
     async def dataset_evaluators(
         self,
         info: Info[Context, None],
-        first: int | None = 50,
-        last: int | None = UNSET,
+        first: int,
         after: CursorString | None = UNSET,
-        before: CursorString | None = UNSET,
     ) -> Connection[Annotated["DatasetEvaluator", strawberry.lazy(".Evaluator")]]:
         from phoenix.server.api.types.Evaluator import DatasetEvaluator
 
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             result = await session.scalars(
@@ -150,7 +166,10 @@ class ExperimentJob(Node):
                     models.DatasetEvaluators.id
                     == models.ExperimentDatasetEvaluator.dataset_evaluator_id,
                 )
-                .where(models.ExperimentDatasetEvaluator.experiment_id == self.id)
+                .where(
+                    models.ExperimentDatasetEvaluator.experiment_id == self.id,
+                    models.DatasetEvaluators.deleted_at.is_(None),
+                )
             )
             data = [DatasetEvaluator(id=row.id, db_record=row) for row in result.all()]
         return connection_from_list(data=data, args=args)

@@ -31,6 +31,7 @@ Describes the API key presented on this request.
 | 200 | The project API key | [ProjectApiKeyWithContext](./schemas.md#projectapikeywithcontext) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -45,7 +46,7 @@ Describes the API key presented on this request.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -57,6 +58,7 @@ Describes the API key presented on this request.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -81,7 +83,7 @@ Only some organization permissions can be held by an organization API key, and o
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `expires_at` | string (date-time) \| null | No | Optional expiry; must be in the future. Absent means it never expires. |
-| `name` | string | Yes | The key's display name. |
+| `name` | string | Yes | The key's display name: at most 128 characters after trimming, with no control characters. |
 | `org_permissions` | array of string | Yes | The organization permissions the key holds. Required, with at least one entry: a key never gets a default or implied permission set. A project permission is not a valid value here. |
 
 ### Responses
@@ -93,7 +95,7 @@ Only some organization permissions can be held by an organization API key, and o
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 429 | The request was rate limited, the service is overloaded, or a limit was reached (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -119,6 +121,7 @@ Describes the organization API key presented on this request, with the permissio
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization API key not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -143,6 +146,7 @@ Describes the organization API key presented on this request, with the permissio
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization API key not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -167,6 +171,7 @@ Describes the organization API key presented on this request, with the permissio
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization API key not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -181,7 +186,7 @@ Describes the organization API key presented on this request, with the permissio
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `project_id` | path | string | Yes | The project ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -193,6 +198,7 @@ Describes the organization API key presented on this request, with the permissio
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Project not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -217,7 +223,7 @@ The requested project permissions must be grantable by the current member. A ser
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `expires_at` | string (date-time) \| null | No | Optional expiry; must be in the future. Absent means it never expires. |
-| `name` | string \| null | No | The key's display name. |
+| `name` | string \| null | No | The key's display name: at most 128 characters after trimming, with no control characters. Absent or blank names the key `default`. |
 | `project_permissions` | array of string | Yes | The project permissions the key holds. Required, with at least one entry: a key never gets a default or implied permission set. |
 | `service_account_id` | string (uuid) \| null | No | The service account that owns this key, or `null` for the current user. |
 | `sync_to_v0` | boolean \| null | No | Whether the v0 ↔ v2 key sync may copy this key to Daytona v0. Absent = `true`. Only a key a person mints in the organization's `default` project is ever copied; elsewhere the field is ignored and the response says `false`. A Daytona v0 copy can read every sandbox, snapshot and registry of the organization on Daytona v0, which has no read permissions; `false` keeps the key on this platform only. Change it later by updating the API key. |
@@ -232,7 +238,7 @@ The requested project permissions must be grantable by the current member. A ser
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Project not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The service account is archived (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 429 | The request was rate limited, the service is overloaded, or a limit was reached (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -257,6 +263,7 @@ The requested project permissions must be grantable by the current member. A ser
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Project API key not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -293,6 +300,7 @@ Changes whether this key is configured to be copied to Daytona v0. The copy itse
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Project API key not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The key was imported from Daytona v0 and is always synced (`IMPORTED_KEY_ALWAYS_SYNCED`). The key is not eligible for Daytona v0 sync (`KEY_SYNC_NOT_APPLICABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -317,5 +325,6 @@ Changes whether this key is configured to be copied to Daytona v0. The copy itse
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Project API key not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---

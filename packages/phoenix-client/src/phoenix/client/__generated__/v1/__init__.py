@@ -118,6 +118,18 @@ class CodeEvaluatorUIContext(TypedDict):
     evaluatorNodeId: NotRequired[str]
 
 
+class CodeEvaluatorVersion(TypedDict):
+    id: str
+    evaluator_id: str
+    source_code: str
+    created_at: str
+
+
+class CodeEvaluatorVersionsResponseBody(TypedDict):
+    data: Sequence[CodeEvaluatorVersion]
+    next_cursor: Optional[str]
+
+
 class CreateApiKeyRequestBody(TypedDict):
     data: ApiKeyData
 
@@ -182,14 +194,30 @@ class CreatedApiKey(TypedDict):
     expires_at: NotRequired[str]
 
 
+class CreatedCodeEvaluatorVersion(TypedDict):
+    id: str
+    evaluator_id: str
+    source_code: str
+    created_at: str
+    was_created: bool
+
+
+class CreatedCodeEvaluatorVersionResponseBody(TypedDict):
+    data: CreatedCodeEvaluatorVersion
+
+
 class CustomModelProvider(TypedDict):
     id: str
     name: str
     provider: str
-    sdk: Literal["openai", "azure_openai", "anthropic", "google_genai", "aws_bedrock"]
+    sdk: Literal["openai", "azure_openai", "anthropic", "google_genai", "aws_bedrock", "typesafe"]
     created_at: str
     updated_at: str
     description: NotRequired[str]
+
+
+class CustomModelProviderEventData(TypedDict):
+    custom_model_provider: CustomModelProvider
 
 
 class CustomProviderModelSelection(TypedDict):
@@ -212,6 +240,10 @@ class Dataset(TypedDict):
     created_at: str
     updated_at: str
     example_count: int
+
+
+class DatasetEventData(TypedDict):
+    dataset: Dataset
 
 
 class DatasetExampleSource(TypedDict):
@@ -258,6 +290,78 @@ class DatasetWithExampleCount(TypedDict):
     created_at: str
     updated_at: str
     example_count: int
+
+
+class DecisionChoiceOption(TypedDict):
+    value: str
+    description: NotRequired[str]
+
+
+class DecisionChoiceQuestion(TypedDict):
+    type: Literal["choice"]
+    name: str
+    instructions: str
+    choices: Sequence[DecisionChoiceOption]
+
+
+class DecisionJsonState(TypedDict):
+    type: Literal["json"]
+    template: Any
+
+
+class DecisionLabel(TypedDict):
+    id: str
+    name: str
+    description: NotRequired[str]
+    color: NotRequired[str]
+
+
+class DecisionLabelData(TypedDict):
+    name: str
+    color: str
+    description: NotRequired[str]
+
+
+class DecisionLabelResponseBody(TypedDict):
+    data: DecisionLabel
+
+
+class DecisionLabelsResponseBody(TypedDict):
+    data: Sequence[DecisionLabel]
+
+
+class DecisionPredicateCriteria(TypedDict):
+    true: NotRequired[str]
+    false: NotRequired[str]
+
+
+class DecisionPredicateQuestion(TypedDict):
+    type: Literal["predicate"]
+    name: str
+    instructions: str
+    criteria: NotRequired[DecisionPredicateCriteria]
+
+
+class DecisionScaleLevel(TypedDict):
+    label: str
+    description: NotRequired[str]
+
+
+class DecisionScaleQuestion(TypedDict):
+    type: Literal["scale"]
+    name: str
+    instructions: str
+    levels: Sequence[DecisionScaleLevel]
+
+
+class DecisionTextState(TypedDict):
+    type: Literal["text"]
+    template: str
+
+
+class DecisionVersionSelector(TypedDict):
+    type: Literal["version"]
+    decision_version_id: str
 
 
 class DeleteSessionsRequestBody(TypedDict):
@@ -335,6 +439,11 @@ class GetDatasetResponseBody(TypedDict):
     data: DatasetWithExampleCount
 
 
+class GetDecisionLabelsResponseBody(TypedDict):
+    data: Sequence[DecisionLabel]
+    next_cursor: Optional[str]
+
+
 class GetExperimentResponseBody(TypedDict):
     data: Experiment
 
@@ -342,6 +451,11 @@ class GetExperimentResponseBody(TypedDict):
 class GraphQLContext(TypedDict):
     type: Literal["graphql"]
     mutationsEnabled: bool
+
+
+class InputMapping(TypedDict):
+    literal_mapping: Mapping[str, Any]
+    path_mapping: Mapping[str, str]
 
 
 class InsertedSessionAnnotation(TypedDict):
@@ -371,6 +485,14 @@ class LDAPUser(LDAPUserData):
     id: str
     created_at: str
     updated_at: str
+
+
+class LatestDecisionVersionSelector(TypedDict):
+    type: Literal["latest"]
+
+
+class LatestPromptVersionSelector(TypedDict):
+    type: Literal["latest"]
 
 
 class ListAgentSessionsResponseBody(TypedDict):
@@ -416,6 +538,17 @@ class LlmEvaluatorUIContext(TypedDict):
     evaluatorNodeId: NotRequired[str]
 
 
+class LocalUser(TypedDict):
+    id: str
+    created_at: str
+    updated_at: str
+    email: str
+    username: str
+    role: Literal["SYSTEM", "ADMIN", "MEMBER", "VIEWER"]
+    auth_method: Literal["LOCAL"]
+    password_needs_reset: bool
+
+
 class LocalUserData(TypedDict):
     email: str
     username: str
@@ -424,11 +557,9 @@ class LocalUserData(TypedDict):
     password: NotRequired[str]
 
 
-class LocalUser(LocalUserData):
+class NamedParentReference(TypedDict):
     id: str
-    created_at: str
-    updated_at: str
-    password_needs_reset: bool
+    name: str
 
 
 class OAuth2UserData(TypedDict):
@@ -452,6 +583,31 @@ class OtlpStatus(TypedDict):
     message: NotRequired[str]
 
 
+class ParentReference(TypedDict):
+    id: str
+
+
+class PatchDecisionLabelRequestBody(TypedDict):
+    name: NotRequired[str]
+    color: NotRequired[str]
+    description: NotRequired[str]
+
+
+class PatchDecisionRequestBody(TypedDict):
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+
+
+class PatchProjectEvaluatorRequest(TypedDict):
+    name: NotRequired[str]
+    sampling_rate: NotRequired[float]
+    filter_condition: NotRequired[str]
+    enabled: NotRequired[bool]
+    tracing_enabled: NotRequired[bool]
+    input_mapping: NotRequired[InputMapping]
+    evaluation_delay_seconds: NotRequired[int]
+
+
 class PatchPromptRequestBody(TypedDict):
     description: NotRequired[str]
     metadata: NotRequired[Mapping[str, Any]]
@@ -471,10 +627,17 @@ class PlaygroundCustomProviderModelUIContext(TypedDict):
     modelName: str
 
 
+class PlaygroundEvaluatorTaskUIContext(TypedDict):
+    evaluatorKind: Literal["LLM", "CODE"]
+    name: str
+    kind: NotRequired[Literal["evaluator"]]
+    isDirty: NotRequired[bool]
+
+
 class PlaygroundEvaluatorUIContext(TypedDict):
     datasetEvaluatorId: str
     name: str
-    kind: Literal["LLM", "CODE", "BUILTIN"]
+    kind: Literal["LLM", "CODE", "BUILTIN", "DECISION"]
     isBuiltin: bool
     isApplied: bool
 
@@ -485,27 +648,55 @@ class PlaygroundExperimentScaffoldUIContext(TypedDict):
     hasMetadata: NotRequired[bool]
 
 
-class PlaygroundInstanceUIContext(TypedDict):
-    instanceId: int
-    model: NotRequired[
-        Union[PlaygroundBuiltinModelUIContext, PlaygroundCustomProviderModelUIContext]
-    ]
-    experimentId: NotRequired[str]
+class PlaygroundPromptTaskUIContext(TypedDict):
+    kind: NotRequired[Literal["prompt"]]
 
 
-class PlaygroundUIContext(TypedDict):
-    type: Literal["playground"]
-    recordExperiments: NotRequired[bool]
-    repetitions: NotRequired[int]
-    nextExperimentScaffold: NotRequired[PlaygroundExperimentScaffoldUIContext]
-    instances: NotRequired[Sequence[PlaygroundInstanceUIContext]]
-    evaluators: NotRequired[Sequence[PlaygroundEvaluatorUIContext]]
+class PredicateScoring(TypedDict):
+    type: Literal["predicate"]
+    threshold: NotRequired[float]
+    optimization_direction: NotRequired[Literal["MINIMIZE", "MAXIMIZE", "NONE"]]
 
 
 class Project(TypedDict):
     name: str
     id: str
     description: NotRequired[str]
+
+
+class ProjectEvaluator(TypedDict):
+    id: str
+    project_id: str
+    evaluator_id: str
+    evaluator_type: Literal["llm", "code", "builtin", "decision"]
+    trace_project_id: str
+    name: str
+    evaluation_target: Literal["SPAN", "TRACE", "SESSION"]
+    sampling_rate: float
+    filter_condition: str
+    enabled: bool
+    tracing_enabled: bool
+    input_mapping: Optional[InputMapping]
+    evaluation_delay_seconds: int
+
+
+class ProjectEvaluatorEventData(TypedDict):
+    project_evaluator: ProjectEvaluator
+    project: NamedParentReference
+    evaluator: NamedParentReference
+
+
+class ProjectEvaluatorResponseBody(TypedDict):
+    data: ProjectEvaluator
+
+
+class ProjectEvaluatorsResponseBody(TypedDict):
+    data: Sequence[ProjectEvaluator]
+    next_cursor: Optional[str]
+
+
+class ProjectEventData(TypedDict):
+    project: Project
 
 
 class ProjectRetentionPolicyData(TypedDict):
@@ -593,6 +784,10 @@ class PromptDeepSeekInvocationParametersContent(TypedDict):
     stop: NotRequired[Sequence[str]]
     reasoning_effort: NotRequired[Literal["none", "minimal", "low", "medium", "high", "xhigh"]]
     extra_body: NotRequired[Mapping[str, Any]]
+
+
+class PromptEventData(TypedDict):
+    prompt: Prompt
 
 
 class PromptFireworksInvocationParametersContent(TypedDict):
@@ -751,6 +946,11 @@ class PromptUIContext(TypedDict):
     promptNodeId: str
 
 
+class PromptVersionSelector(TypedDict):
+    type: Literal["version"]
+    prompt_version_id: str
+
+
 class PromptVersionTagData(TypedDict):
     name: str
     description: NotRequired[str]
@@ -758,6 +958,13 @@ class PromptVersionTagData(TypedDict):
 
 class PromptVersionTag(PromptVersionTagData):
     id: str
+    prompt_version_id: NotRequired[str]
+
+
+class PromptVersionTagEventData(TypedDict):
+    prompt_version_tag: PromptVersionTag
+    prompt_version: ParentReference
+    prompt: NamedParentReference
 
 
 class PromptVersionUIContext(TypedDict):
@@ -802,6 +1009,30 @@ class ReasoningUIPart(TypedDict):
     id: NotRequired[str]
     state: NotRequired[Literal["streaming", "done"]]
     providerMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
+
+
+class SandboxConfig(TypedDict):
+    id: str
+    name: str
+    description: Optional[str]
+    language: Literal["PYTHON", "TYPESCRIPT"]
+    backend_type: str
+    is_usable: bool
+
+
+class SandboxConfigEventData(TypedDict):
+    sandbox_config: SandboxConfig
+
+
+class SandboxConfigsResponseBody(TypedDict):
+    data: Sequence[SandboxConfig]
+    next_cursor: Optional[str]
+
+
+class ScaleScoring(TypedDict):
+    type: Literal["scale"]
+    include_label: NotRequired[bool]
+    optimization_direction: NotRequired[Literal["MINIMIZE", "MAXIMIZE", "NONE"]]
 
 
 class SecretKeyValue(TypedDict):
@@ -856,6 +1087,10 @@ class SetDatasetLabelsForDatasetResponseBody(TypedDict):
 
 class SetDatasetLabelsRequestBody(TypedDict):
     dataset_label_ids: NotRequired[Sequence[str]]
+
+
+class SetDecisionLabelsRequestBody(TypedDict):
+    decision_label_ids: Sequence[str]
 
 
 class SetExperimentTagRequestBody(TypedDict):
@@ -959,6 +1194,20 @@ class StepStartUIPart(TypedDict):
 class SubagentsContext(TypedDict):
     type: Literal["subagents"]
     enabled: bool
+
+
+class SystemActor(TypedDict):
+    type: Literal["system"]
+
+
+class SystemApiKeyActor(TypedDict):
+    type: Literal["system_api_key"]
+    id: str
+    name: str
+
+
+class SystemApiKeyEventData(TypedDict):
+    system_api_key: ApiKey
 
 
 class TextContentPart(TypedDict):
@@ -1098,19 +1347,6 @@ class TurnTraceContext(TypedDict):
     startedAt: str
 
 
-class UIContexts(TypedDict):
-    project: NotRequired[ProjectUIContext]
-    trace: NotRequired[TraceUIContext]
-    session: NotRequired[SessionUIContext]
-    span: NotRequired[SpanUIContext]
-    prompt: NotRequired[PromptUIContext]
-    promptVersion: NotRequired[PromptVersionUIContext]
-    dataset: NotRequired[DatasetUIContext]
-    playground: NotRequired[PlaygroundUIContext]
-    codeEvaluator: NotRequired[CodeEvaluatorUIContext]
-    llmEvaluator: NotRequired[LlmEvaluatorUIContext]
-
-
 class UpdateDatasetLabelRequestBody(TypedDict):
     name: NotRequired[str]
     color: NotRequired[str]
@@ -1189,6 +1425,12 @@ class UpsertOrDeleteSecretsResult(TypedDict):
     deleted_keys: Sequence[str]
 
 
+class UserActor(TypedDict):
+    type: Literal["user"]
+    id: str
+    username: str
+
+
 class UserApiKey(TypedDict):
     id: str
     name: str
@@ -1196,6 +1438,14 @@ class UserApiKey(TypedDict):
     user: ApiKeyUser
     description: NotRequired[str]
     expires_at: NotRequired[str]
+
+
+class UserApiKeyEventData(TypedDict):
+    user_api_key: UserApiKey
+
+
+class UserEventData(TypedDict):
+    user: Union[LocalUser, OAuth2User, LDAPUser]
 
 
 class ValidationError(TypedDict):
@@ -1209,6 +1459,10 @@ class ValidationError(TypedDict):
 class WebAccessContext(TypedDict):
     type: Literal["web_access"]
     enabled: bool
+
+
+class WebhookTestEventData(TypedDict):
+    pass
 
 
 class PhoenixDbTypesDataStreamProtocolRequestTypesDynamicToolInputStreamingPart(TypedDict):
@@ -1373,6 +1627,11 @@ class AgentErrorData(TypedDict):
     errorText: str
 
 
+class BindingCounts(TypedDict):
+    project: int
+    dataset: int
+
+
 class PhoenixToolCallCallbackProviderMetadata(TypedDict):
     toolExecutionEnvironment: Literal["client", "server"]
     toolInputEmittedAt: NotRequired[str]
@@ -1384,6 +1643,12 @@ class PhoenixToolCallCallbackProviderMetadata(TypedDict):
 class PhoenixToolCallProviderMetadata(TypedDict):
     toolExecutionEnvironment: Literal["client", "server"]
     toolInputEmittedAt: NotRequired[str]
+
+
+class ProblemFieldError(TypedDict):
+    field: str
+    code: str
+    message: str
 
 
 class SessionSummaryChunk(TypedDict):
@@ -1457,6 +1722,7 @@ class BuiltInModelProvider(TypedDict):
         "TOGETHER",
         "ZAI",
         "META",
+        "TYPESAFE",
     ]
     name: str
 
@@ -1481,6 +1747,7 @@ class BuiltInProviderModelSelection(TypedDict):
         "TOGETHER",
         "ZAI",
         "META",
+        "TYPESAFE",
     ]
     modelName: str
 
@@ -1513,6 +1780,28 @@ class ChatCompletionUsage(TypedDict):
     completion_tokens: int
     total_tokens: int
     prompt_tokens_details: NotRequired[ChatCompletionUsagePromptTokensDetails]
+
+
+class ChoiceScoring(TypedDict):
+    type: Literal["choice"]
+    scores: NotRequired[Mapping[str, float]]
+    optimization_direction: NotRequired[Literal["MINIMIZE", "MAXIMIZE", "NONE"]]
+
+
+class CloneDecisionRequestBody(TypedDict):
+    name: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+
+
+class ClonePromptRequestBody(TypedDict):
+    name: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+
+
+class ClonePromptResponseBody(TypedDict):
+    data: Prompt
 
 
 class ContinuousAnnotationConfigData(TypedDict):
@@ -1571,8 +1860,24 @@ class CreateExperimentRunResponseBody(TypedDict):
     data: CreateExperimentRunResponseBodyData
 
 
+class CreateProjectEvaluatorRequest(TypedDict):
+    name: str
+    evaluator_id: str
+    evaluation_target: Literal["SPAN", "TRACE", "SESSION"]
+    sampling_rate: float
+    filter_condition: NotRequired[str]
+    enabled: NotRequired[bool]
+    tracing_enabled: NotRequired[bool]
+    input_mapping: NotRequired[InputMapping]
+    evaluation_delay_seconds: NotRequired[int]
+
+
 class CreateProjectResponseBody(TypedDict):
     data: Project
+
+
+class CreatePromptVersionTagResponseBody(TypedDict):
+    data: PromptVersionTag
 
 
 class CreateSessionNoteRequestBody(TypedDict):
@@ -1608,6 +1913,30 @@ class CreateUserResponseBody(TypedDict):
     data: Union[LocalUser, OAuth2User, LDAPUser]
 
 
+class CustomModelProviderEvent(TypedDict):
+    id: str
+    type: Literal[
+        "custom_model_provider.created",
+        "custom_model_provider.updated",
+        "custom_model_provider.deleted",
+    ]
+    resource_type: Literal["custom_model_provider"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: CustomModelProviderEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class DatasetEvent(TypedDict):
+    id: str
+    type: Literal["dataset.created", "dataset.updated", "dataset.deleted"]
+    resource_type: Literal["dataset"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: DatasetEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
 class DatasetExample(TypedDict):
     id: str
     node_id: str
@@ -1616,6 +1945,139 @@ class DatasetExample(TypedDict):
     metadata: Mapping[str, Any]
     updated_at: str
     source: NotRequired[DatasetExampleSource]
+
+
+class DatasetVersionEventData(TypedDict):
+    dataset_version: DatasetVersion
+    dataset: NamedParentReference
+
+
+class Decision(TypedDict):
+    id: str
+    name: str
+    created_at: str
+    updated_at: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+    source_decision_id: NotRequired[str]
+
+
+class DecisionData(TypedDict):
+    name: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+
+
+class DecisionEvaluatorDecision(TypedDict):
+    decision_id: str
+    selector: Union[DecisionVersionSelector, LatestDecisionVersionSelector]
+    resolved_decision_version_id: str
+
+
+class DecisionEvaluatorDecisionInput(TypedDict):
+    selector: DecisionVersionSelector
+
+
+class DecisionEventData(TypedDict):
+    decision: Decision
+
+
+class DecisionScoringConfig(TypedDict):
+    questions: NotRequired[Mapping[str, Union[PredicateScoring, ChoiceScoring, ScaleScoring]]]
+
+
+class DecisionVersion(TypedDict):
+    id: str
+    decision_id: str
+    decision_name: str
+    version_number: int
+    tag_names: Sequence[str]
+    template_format: Literal["MUSTACHE", "F_STRING", "NONE"]
+    state: Union[DecisionTextState, DecisionJsonState]
+    questions: Sequence[
+        Union[DecisionPredicateQuestion, DecisionChoiceQuestion, DecisionScaleQuestion]
+    ]
+    variables: Sequence[str]
+    model_provider: Literal[
+        "OPENAI",
+        "AZURE_OPENAI",
+        "ANTHROPIC",
+        "GOOGLE",
+        "DEEPSEEK",
+        "XAI",
+        "OLLAMA",
+        "AWS",
+        "CEREBRAS",
+        "FIREWORKS",
+        "GROQ",
+        "MOONSHOT",
+        "MINIMAX",
+        "PERPLEXITY",
+        "TOGETHER",
+        "ZAI",
+        "META",
+        "TYPESAFE",
+    ]
+    model_name: str
+    created_at: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+    custom_provider_id: NotRequired[str]
+
+
+class DecisionVersionData(TypedDict):
+    template_format: Literal["MUSTACHE", "F_STRING", "NONE"]
+    state: Union[DecisionTextState, DecisionJsonState]
+    questions: Sequence[
+        Union[DecisionPredicateQuestion, DecisionChoiceQuestion, DecisionScaleQuestion]
+    ]
+    model_provider: Literal[
+        "OPENAI",
+        "AZURE_OPENAI",
+        "ANTHROPIC",
+        "GOOGLE",
+        "DEEPSEEK",
+        "XAI",
+        "OLLAMA",
+        "AWS",
+        "CEREBRAS",
+        "FIREWORKS",
+        "GROQ",
+        "MOONSHOT",
+        "MINIMAX",
+        "PERPLEXITY",
+        "TOGETHER",
+        "ZAI",
+        "META",
+        "TYPESAFE",
+    ]
+    model_name: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+    custom_provider_id: NotRequired[str]
+
+
+class DecisionVersionEventData(TypedDict):
+    decision_version: DecisionVersion
+    decision: NamedParentReference
+
+
+class DecisionVersionTag(TypedDict):
+    id: str
+    name: str
+    decision_version_id: str
+    description: NotRequired[str]
+
+
+class DecisionVersionTagData(TypedDict):
+    name: str
+    description: NotRequired[str]
+
+
+class DecisionVersionTagEventData(TypedDict):
+    decision_version_tag: DecisionVersionTag
+    decision_version: ParentReference
+    decision: NamedParentReference
 
 
 class DynamicToolApprovalRequestedPart(TypedDict):
@@ -1666,6 +2128,11 @@ class DynamicToolOutputDeniedPart(TypedDict):
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
 
 
+class ExperimentEventData(TypedDict):
+    experiment: Experiment
+    dataset: NamedParentReference
+
+
 class FreeformAnnotationConfigData(TypedDict):
     type: Literal["FREEFORM"]
     name: str
@@ -1693,6 +2160,29 @@ class GetAnnotationConfigsResponseBody(TypedDict):
     data: Sequence[
         Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
     ]
+    next_cursor: Optional[str]
+
+
+class GetDecisionResponseBody(TypedDict):
+    data: Decision
+
+
+class GetDecisionVersionResponseBody(TypedDict):
+    data: DecisionVersion
+
+
+class GetDecisionVersionTagsResponseBody(TypedDict):
+    data: Sequence[DecisionVersionTag]
+    next_cursor: Optional[str]
+
+
+class GetDecisionVersionsResponseBody(TypedDict):
+    data: Sequence[DecisionVersion]
+    next_cursor: Optional[str]
+
+
+class GetDecisionsResponseBody(TypedDict):
+    data: Sequence[Decision]
     next_cursor: Optional[str]
 
 
@@ -1750,6 +2240,16 @@ class IncompleteExperimentRun(TypedDict):
     repetition_numbers: Sequence[int]
 
 
+class LLMEvaluatorPrompt(TypedDict):
+    prompt_id: str
+    selector: Union[PromptVersionSelector, LatestPromptVersionSelector]
+    resolved_prompt_version_id: Optional[str]
+
+
+class LLMEvaluatorPromptInput(TypedDict):
+    selector: PromptVersionSelector
+
+
 class LegacyAssistantMessageMetadata(TypedDict):
     type: Literal["assistant"]
     sessionId: str
@@ -1769,6 +2269,60 @@ class ListDatasetExamplesResponseBody(TypedDict):
     data: ListDatasetExamplesData
 
 
+class PatchCodeEvaluatorRequest(TypedDict):
+    type: Literal["code"]
+    name: NotRequired[str]
+    description: NotRequired[str]
+    sandbox_config_id: NotRequired[str]
+    input_mapping: NotRequired[InputMapping]
+    output_configs: NotRequired[
+        Sequence[
+            Union[
+                CategoricalAnnotationConfigData,
+                ContinuousAnnotationConfigData,
+                FreeformAnnotationConfigData,
+            ]
+        ]
+    ]
+    input_schema: NotRequired[Mapping[str, Any]]
+
+
+class PatchDatasetEvaluatorRequest(TypedDict):
+    name: NotRequired[str]
+    input_mapping: NotRequired[InputMapping]
+    description: NotRequired[str]
+    output_configs: NotRequired[
+        Sequence[
+            Union[
+                CategoricalAnnotationConfigData,
+                ContinuousAnnotationConfigData,
+                FreeformAnnotationConfigData,
+            ]
+        ]
+    ]
+
+
+class PatchDecisionEvaluatorRequest(TypedDict):
+    type: Literal["decision"]
+    name: NotRequired[str]
+    decision: NotRequired[DecisionEvaluatorDecisionInput]
+    description: NotRequired[str]
+    scoring_config: NotRequired[DecisionScoringConfig]
+
+
+class PatchDecisionResponseBody(TypedDict):
+    data: Decision
+
+
+class PatchLLMEvaluatorRequest(TypedDict):
+    type: Literal["llm"]
+    name: NotRequired[str]
+    description: NotRequired[str]
+    prompt: NotRequired[LLMEvaluatorPromptInput]
+    output_configs: NotRequired[Sequence[CategoricalAnnotationConfigData]]
+    input_schema: NotRequired[Mapping[str, Any]]
+
+
 class PatchPromptResponseBody(TypedDict):
     data: Prompt
 
@@ -1781,13 +2335,45 @@ class PhoenixAssistantMessageMetadata(TypedDict):
     interrupted: NotRequired[bool]
 
 
-class PhoenixUserMessageMetadata(TypedDict):
-    type: Literal["user"]
-    currentDateTime: str
-    timeZone: str
-    isCompactionMessage: NotRequired[bool]
-    uiContexts: NotRequired[UIContexts]
-    editPermission: NotRequired[Literal["manual", "bypass"]]
+class PlaygroundInstanceUIContext(TypedDict):
+    instanceId: int
+    model: NotRequired[
+        Union[PlaygroundBuiltinModelUIContext, PlaygroundCustomProviderModelUIContext]
+    ]
+    experimentId: NotRequired[str]
+    task: NotRequired[Union[PlaygroundPromptTaskUIContext, PlaygroundEvaluatorTaskUIContext]]
+
+
+class PlaygroundUIContext(TypedDict):
+    type: Literal["playground"]
+    taskKind: NotRequired[Literal["prompt", "evaluator"]]
+    recordExperiments: NotRequired[bool]
+    repetitions: NotRequired[int]
+    nextExperimentScaffold: NotRequired[PlaygroundExperimentScaffoldUIContext]
+    instances: NotRequired[Sequence[PlaygroundInstanceUIContext]]
+    evaluators: NotRequired[Sequence[PlaygroundEvaluatorUIContext]]
+
+
+class ProjectEvaluatorEvent(TypedDict):
+    id: str
+    type: Literal[
+        "project_evaluator.created", "project_evaluator.updated", "project_evaluator.deleted"
+    ]
+    resource_type: Literal["project_evaluator"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: ProjectEvaluatorEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class ProjectEvent(TypedDict):
+    id: str
+    type: Literal["project.created", "project.updated", "project.deleted"]
+    resource_type: Literal["project"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: ProjectEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
 
 
 class PromptAnthropicInvocationParametersContent(TypedDict):
@@ -1824,6 +2410,16 @@ class PromptCerebrasInvocationParameters(TypedDict):
 class PromptDeepSeekInvocationParameters(TypedDict):
     type: Literal["deepseek"]
     deepseek: PromptDeepSeekInvocationParametersContent
+
+
+class PromptEvent(TypedDict):
+    id: str
+    type: Literal["prompt.created", "prompt.updated", "prompt.deleted"]
+    resource_type: Literal["prompt"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: PromptEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
 
 
 class PromptFireworksInvocationParameters(TypedDict):
@@ -1901,6 +2497,18 @@ class PromptTools(TypedDict):
     disable_parallel_tool_calls: NotRequired[bool]
 
 
+class PromptVersionTagEvent(TypedDict):
+    id: str
+    type: Literal[
+        "prompt_version_tag.created", "prompt_version_tag.updated", "prompt_version_tag.deleted"
+    ]
+    resource_type: Literal["prompt_version_tag"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: PromptVersionTagEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
 class PromptXAIInvocationParameters(TypedDict):
     type: Literal["xai"]
     xai: PromptXAIInvocationParametersContent
@@ -1913,6 +2521,16 @@ class PromptZAIInvocationParameters(TypedDict):
 
 class ResponseBodyUpsertOrDeleteSecretsResult(TypedDict):
     data: UpsertOrDeleteSecretsResult
+
+
+class SandboxConfigEvent(TypedDict):
+    id: str
+    type: Literal["sandbox_config.created", "sandbox_config.updated", "sandbox_config.deleted"]
+    resource_type: Literal["sandbox_config"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: SandboxConfigEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
 
 
 class SessionData(TypedDict):
@@ -1970,6 +2588,16 @@ class SubmitAgentSessionToolOutputsRequestBody(TypedDict):
     lastMessageId: str
 
 
+class SystemApiKeyEvent(TypedDict):
+    id: str
+    type: Literal["system_api_key.created", "system_api_key.deleted"]
+    resource_type: Literal["system_api_key"]
+    action: Literal["created", "deleted"]
+    timestamp: str
+    data: SystemApiKeyEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
 class ToolApprovalRequestedPart(TypedDict):
     type: str
     toolCallId: str
@@ -1999,6 +2627,19 @@ class TraceData(TypedDict):
     spans: NotRequired[Sequence[TraceSpanData]]
 
 
+class UIContexts(TypedDict):
+    project: NotRequired[ProjectUIContext]
+    trace: NotRequired[TraceUIContext]
+    session: NotRequired[SessionUIContext]
+    span: NotRequired[SpanUIContext]
+    prompt: NotRequired[PromptUIContext]
+    promptVersion: NotRequired[PromptVersionUIContext]
+    dataset: NotRequired[DatasetUIContext]
+    playground: NotRequired[PlaygroundUIContext]
+    codeEvaluator: NotRequired[CodeEvaluatorUIContext]
+    llmEvaluator: NotRequired[LlmEvaluatorUIContext]
+
+
 class UpdateAnnotationConfigResponseBody(TypedDict):
     data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
 
@@ -2007,11 +2648,54 @@ class UpsertExperimentEvaluationResponseBody(TypedDict):
     data: UpsertExperimentEvaluationResponseBodyData
 
 
+class UserApiKeyEvent(TypedDict):
+    id: str
+    type: Literal["user_api_key.created", "user_api_key.deleted"]
+    resource_type: Literal["user_api_key"]
+    action: Literal["created", "deleted"]
+    timestamp: str
+    data: UserApiKeyEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class UserEvent(TypedDict):
+    id: str
+    type: Literal["user.created", "user.updated", "user.deleted"]
+    resource_type: Literal["user"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: UserEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class WebhookTestEvent(TypedDict):
+    type: Literal["webhook.test"]
+    id: str
+    resource_type: Literal["webhook"]
+    action: Literal["test"]
+    timestamp: str
+    data: WebhookTestEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
 class AgentErrorChunk(TypedDict):
     type: Literal["data-error"]
     data: AgentErrorData
     id: NotRequired[str]
     transient: NotRequired[bool]
+
+
+class ProblemDetail(TypedDict):
+    type: str
+    title: str
+    status: int
+    detail: str
+    code: str
+    reason: NotRequired[str]
+    errors: NotRequired[Sequence[ProblemFieldError]]
+    existing_id: NotRequired[str]
+    current_version_id: NotRequired[str]
+    binding_counts: NotRequired[BindingCounts]
 
 
 class TranscriptPersistedChunk(TypedDict):
@@ -2032,8 +2716,30 @@ class AgentSessionData(TypedDict):
     last_message_id: NotRequired[str]
 
 
+class AnnotationConfigEventData(TypedDict):
+    annotation_config: Union[
+        CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig
+    ]
+
+
 class AssignAnnotationConfigToProjectResponseBody(TypedDict):
     data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
+
+
+class BuiltInEvaluatorDefinition(TypedDict):
+    type: Literal["builtin"]
+    id: str
+    name: str
+    description: Optional[str]
+    key: str
+    input_schema: Mapping[str, Any]
+    output_configs: Sequence[
+        Union[
+            CategoricalAnnotationConfigData,
+            ContinuousAnnotationConfigData,
+            FreeformAnnotationConfigData,
+        ]
+    ]
 
 
 class ChatCompletion(TypedDict):
@@ -2043,6 +2749,48 @@ class ChatCompletion(TypedDict):
     choices: Sequence[ChatCompletionChoice]
     usage: ChatCompletionUsage
     object: NotRequired[Literal["chat.completion"]]
+
+
+class CloneDecisionResponseBody(TypedDict):
+    data: Decision
+
+
+class CodeEvaluatorDefinition(TypedDict):
+    type: Literal["code"]
+    id: str
+    name: str
+    description: Optional[str]
+    language: Literal["PYTHON", "TYPESCRIPT"]
+    sandbox_config_id: Optional[str]
+    input_mapping: Optional[InputMapping]
+    output_configs: Sequence[
+        Union[
+            CategoricalAnnotationConfigData,
+            ContinuousAnnotationConfigData,
+            FreeformAnnotationConfigData,
+        ]
+    ]
+    current_version_id: Optional[str]
+    source_code: Optional[str]
+    input_schema: Optional[Mapping[str, Any]]
+
+
+class CodeEvaluatorVersionRequest(TypedDict):
+    source_code: str
+    expected_current_version_id: NotRequired[str]
+    description: NotRequired[str]
+    sandbox_config_id: NotRequired[str]
+    input_mapping: NotRequired[InputMapping]
+    output_configs: NotRequired[
+        Sequence[
+            Union[
+                CategoricalAnnotationConfigData,
+                ContinuousAnnotationConfigData,
+                FreeformAnnotationConfigData,
+            ]
+        ]
+    ]
+    input_schema: NotRequired[Mapping[str, Any]]
 
 
 class CompactAgentSessionRequestBody(TypedDict):
@@ -2059,12 +2807,191 @@ class CreateAnnotationConfigResponseBody(TypedDict):
     data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
 
 
+class CreateCodeEvaluatorRequest(TypedDict):
+    type: Literal["code"]
+    name: str
+    source_code: str
+    language: Literal["PYTHON", "TYPESCRIPT"]
+    sandbox_config_id: str
+    input_mapping: InputMapping
+    output_configs: Sequence[
+        Union[
+            CategoricalAnnotationConfigData,
+            ContinuousAnnotationConfigData,
+            FreeformAnnotationConfigData,
+        ]
+    ]
+    description: NotRequired[str]
+    input_schema: NotRequired[Mapping[str, Any]]
+
+
+class CreateDatasetEvaluatorRequest(TypedDict):
+    name: str
+    evaluator_id: str
+    input_mapping: InputMapping
+    description: NotRequired[str]
+    output_configs: NotRequired[
+        Sequence[
+            Union[
+                CategoricalAnnotationConfigData,
+                ContinuousAnnotationConfigData,
+                FreeformAnnotationConfigData,
+            ]
+        ]
+    ]
+
+
+class CreateDecisionEvaluatorRequest(TypedDict):
+    type: Literal["decision"]
+    name: str
+    decision: DecisionEvaluatorDecisionInput
+    description: NotRequired[str]
+    scoring_config: NotRequired[DecisionScoringConfig]
+
+
+class CreateDecisionRequestBody(TypedDict):
+    decision: DecisionData
+    version: DecisionVersionData
+    tags: NotRequired[Sequence[DecisionVersionTagData]]
+
+
+class CreateDecisionResponseBody(TypedDict):
+    data: DecisionVersion
+
+
+class CreateDecisionVersionRequestBody(TypedDict):
+    version: DecisionVersionData
+    tags: NotRequired[Sequence[DecisionVersionTagData]]
+
+
+class CreateDecisionVersionResponseBody(TypedDict):
+    data: DecisionVersion
+
+
+class CreateDecisionVersionTagResponseBody(TypedDict):
+    data: DecisionVersionTag
+
+
+class CreateLLMEvaluatorRequest(TypedDict):
+    type: Literal["llm"]
+    name: str
+    prompt: LLMEvaluatorPromptInput
+    output_configs: Sequence[CategoricalAnnotationConfigData]
+    description: NotRequired[str]
+    input_schema: NotRequired[Mapping[str, Any]]
+
+
 class CreateSpansRequestBody(TypedDict):
     data: Sequence[Span]
 
 
+class DatasetEvaluator(TypedDict):
+    id: str
+    dataset_id: str
+    evaluator_id: str
+    evaluator_type: Literal["llm", "code", "builtin", "decision"]
+    trace_project_id: str
+    name: str
+    input_mapping: InputMapping
+    description: Optional[str]
+    output_configs: Optional[
+        Sequence[
+            Union[
+                CategoricalAnnotationConfigData,
+                ContinuousAnnotationConfigData,
+                FreeformAnnotationConfigData,
+            ]
+        ]
+    ]
+
+
+class DatasetEvaluatorEventData(TypedDict):
+    dataset_evaluator: DatasetEvaluator
+    dataset: NamedParentReference
+    evaluator: NamedParentReference
+
+
+class DatasetEvaluatorResponseBody(TypedDict):
+    data: DatasetEvaluator
+
+
+class DatasetEvaluatorsResponseBody(TypedDict):
+    data: Sequence[DatasetEvaluator]
+    next_cursor: Optional[str]
+
+
+class DatasetVersionEvent(TypedDict):
+    type: Literal["dataset_version.created"]
+    id: str
+    resource_type: Literal["dataset_version"]
+    action: Literal["created"]
+    timestamp: str
+    data: DatasetVersionEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class DecisionEvaluatorDefinition(TypedDict):
+    type: Literal["decision"]
+    id: str
+    name: str
+    description: Optional[str]
+    decision: DecisionEvaluatorDecision
+    scoring_config: DecisionScoringConfig
+    output_configs: Sequence[
+        Union[
+            CategoricalAnnotationConfigData,
+            ContinuousAnnotationConfigData,
+            FreeformAnnotationConfigData,
+        ]
+    ]
+
+
+class DecisionEvent(TypedDict):
+    id: str
+    type: Literal["decision.created", "decision.updated", "decision.deleted"]
+    resource_type: Literal["decision"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: DecisionEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class DecisionVersionEvent(TypedDict):
+    type: Literal["decision_version.created"]
+    id: str
+    resource_type: Literal["decision_version"]
+    action: Literal["created"]
+    timestamp: str
+    data: DecisionVersionEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class DecisionVersionTagEvent(TypedDict):
+    id: str
+    type: Literal[
+        "decision_version_tag.created",
+        "decision_version_tag.updated",
+        "decision_version_tag.deleted",
+    ]
+    resource_type: Literal["decision_version_tag"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: DecisionVersionTagEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
 class DeleteAnnotationConfigResponseBody(TypedDict):
     data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
+
+
+class ExperimentEvent(TypedDict):
+    id: str
+    type: Literal["experiment.created", "experiment.updated", "experiment.deleted"]
+    resource_type: Literal["experiment"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: ExperimentEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
 
 
 class GetAgentSessionResponseBody(TypedDict):
@@ -2097,6 +3024,16 @@ class GetSpanResponseBody(TypedDict):
 class GetTracesResponseBody(TypedDict):
     data: Sequence[TraceData]
     next_cursor: Optional[str]
+
+
+class LLMEvaluatorDefinition(TypedDict):
+    type: Literal["llm"]
+    id: str
+    name: str
+    description: Optional[str]
+    prompt: LLMEvaluatorPrompt
+    output_configs: Sequence[CategoricalAnnotationConfigData]
+    input_schema: Optional[Mapping[str, Any]]
 
 
 class LegacyAssistantMetadataUIMessage(TypedDict):
@@ -2195,11 +3132,6 @@ class LegacyChatSubmitMessage(TypedDict):
     requestedSkills: NotRequired[Sequence[str]]
 
 
-class MessageMetadata(TypedDict):
-    phoenix: NotRequired[Union[PhoenixAssistantMessageMetadata, PhoenixUserMessageMetadata]]
-    pydantic_ai: NotRequired[PydanticAIMessageMetadata]
-
-
 class PatchAgentSessionRequestBody(TypedDict):
     title: NotRequired[str]
     model: NotRequired[Union[CustomProviderModelSelection, BuiltInProviderModelSelection]]
@@ -2207,6 +3139,91 @@ class PatchAgentSessionRequestBody(TypedDict):
 
 class PatchAgentSessionResponseBody(TypedDict):
     data: AgentSessionData
+
+
+class PhoenixUserMessageMetadata(TypedDict):
+    type: Literal["user"]
+    currentDateTime: str
+    timeZone: str
+    isCompactionMessage: NotRequired[bool]
+    uiContexts: NotRequired[UIContexts]
+    editPermission: NotRequired[Literal["manual", "bypass"]]
+
+
+class PromptAnthropicInvocationParameters(TypedDict):
+    type: Literal["anthropic"]
+    anthropic: PromptAnthropicInvocationParametersContent
+
+
+class PromptGoogleInvocationParameters(TypedDict):
+    type: Literal["google"]
+    google: PromptGoogleInvocationParametersContent
+
+
+class PromptMessage(TypedDict):
+    role: Literal["user", "assistant", "model", "ai", "tool", "system", "developer"]
+    content: Union[
+        str, Sequence[Union[TextContentPart, ToolCallContentPart, ToolResultContentPart]]
+    ]
+
+
+class AnnotationConfigEvent(TypedDict):
+    id: str
+    type: Literal[
+        "annotation_config.created", "annotation_config.updated", "annotation_config.deleted"
+    ]
+    resource_type: Literal["annotation_config"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: AnnotationConfigEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class DatasetEvaluatorEvent(TypedDict):
+    id: str
+    type: Literal[
+        "dataset_evaluator.created", "dataset_evaluator.updated", "dataset_evaluator.deleted"
+    ]
+    resource_type: Literal["dataset_evaluator"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: DatasetEvaluatorEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
+class EvaluatorDefinitionResponseBody(TypedDict):
+    data: Union[
+        CodeEvaluatorDefinition,
+        LLMEvaluatorDefinition,
+        BuiltInEvaluatorDefinition,
+        DecisionEvaluatorDefinition,
+    ]
+
+
+class EvaluatorDefinitionsResponseBody(TypedDict):
+    data: Sequence[
+        Union[
+            CodeEvaluatorDefinition,
+            LLMEvaluatorDefinition,
+            BuiltInEvaluatorDefinition,
+            DecisionEvaluatorDefinition,
+        ]
+    ]
+    next_cursor: Optional[str]
+
+
+class EvaluatorEventData(TypedDict):
+    evaluator: Union[
+        CodeEvaluatorDefinition,
+        LLMEvaluatorDefinition,
+        BuiltInEvaluatorDefinition,
+        DecisionEvaluatorDefinition,
+    ]
+
+
+class MessageMetadata(TypedDict):
+    phoenix: NotRequired[Union[PhoenixAssistantMessageMetadata, PhoenixUserMessageMetadata]]
+    pydantic_ai: NotRequired[PydanticAIMessageMetadata]
 
 
 class PhoenixUIMessage(TypedDict):
@@ -2240,21 +3257,73 @@ class PhoenixUIMessage(TypedDict):
     metadata: NotRequired[MessageMetadata]
 
 
-class PromptAnthropicInvocationParameters(TypedDict):
-    type: Literal["anthropic"]
-    anthropic: PromptAnthropicInvocationParametersContent
+class PromptChatTemplate(TypedDict):
+    type: Literal["chat"]
+    messages: Sequence[PromptMessage]
 
 
-class PromptGoogleInvocationParameters(TypedDict):
-    type: Literal["google"]
-    google: PromptGoogleInvocationParametersContent
-
-
-class PromptMessage(TypedDict):
-    role: Literal["user", "assistant", "model", "ai", "tool", "system", "developer"]
-    content: Union[
-        str, Sequence[Union[TextContentPart, ToolCallContentPart, ToolResultContentPart]]
+class PromptVersionData(TypedDict):
+    model_provider: Literal[
+        "OPENAI",
+        "AZURE_OPENAI",
+        "ANTHROPIC",
+        "GOOGLE",
+        "DEEPSEEK",
+        "XAI",
+        "OLLAMA",
+        "AWS",
+        "CEREBRAS",
+        "FIREWORKS",
+        "GROQ",
+        "MOONSHOT",
+        "MINIMAX",
+        "PERPLEXITY",
+        "TOGETHER",
+        "ZAI",
+        "META",
+        "TYPESAFE",
     ]
+    model_name: str
+    template: Union[PromptChatTemplate, PromptStringTemplate]
+    template_type: Literal["STR", "CHAT"]
+    template_format: Literal["MUSTACHE", "F_STRING", "NONE"]
+    invocation_parameters: Union[
+        PromptOpenAIInvocationParameters,
+        PromptAzureOpenAIInvocationParameters,
+        PromptAnthropicInvocationParameters,
+        PromptGoogleInvocationParameters,
+        PromptDeepSeekInvocationParameters,
+        PromptXAIInvocationParameters,
+        PromptOllamaInvocationParameters,
+        PromptAwsInvocationParameters,
+        PromptCerebrasInvocationParameters,
+        PromptFireworksInvocationParameters,
+        PromptGroqInvocationParameters,
+        PromptMoonshotInvocationParameters,
+        PromptPerplexityInvocationParameters,
+        PromptTogetherInvocationParameters,
+        PromptZAIInvocationParameters,
+        PromptMetaInvocationParameters,
+    ]
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+    tools: NotRequired[PromptTools]
+    response_format: NotRequired[PromptResponseFormatJSONSchema]
+    custom_provider_id: NotRequired[str]
+
+
+class PromptVersion(PromptVersionData):
+    id: str
+    created_at: str
+    prompt_id: NotRequired[str]
+    prompt_name: NotRequired[str]
+    version_number: NotRequired[int]
+    tag_names: NotRequired[Sequence[str]]
+
+
+class PromptVersionEventData(TypedDict):
+    prompt_version: PromptVersion
+    prompt: NamedParentReference
 
 
 class SubmitAgentSessionToolApprovalsResponseBody(TypedDict):
@@ -2315,72 +3384,10 @@ class CompactAgentSessionResponseBody(TypedDict):
     data: PhoenixUIMessage
 
 
-class ListAgentSessionMessagesResponseBody(TypedDict):
-    data: Sequence[PhoenixUIMessage]
-    next_cursor: Optional[str]
-
-
-class PromptChatTemplate(TypedDict):
-    type: Literal["chat"]
-    messages: Sequence[PromptMessage]
-
-
-class PromptVersionData(TypedDict):
-    model_provider: Literal[
-        "OPENAI",
-        "AZURE_OPENAI",
-        "ANTHROPIC",
-        "GOOGLE",
-        "DEEPSEEK",
-        "XAI",
-        "OLLAMA",
-        "AWS",
-        "CEREBRAS",
-        "FIREWORKS",
-        "GROQ",
-        "MOONSHOT",
-        "MINIMAX",
-        "PERPLEXITY",
-        "TOGETHER",
-        "ZAI",
-        "META",
-    ]
-    model_name: str
-    template: Union[PromptChatTemplate, PromptStringTemplate]
-    template_type: Literal["STR", "CHAT"]
-    template_format: Literal["MUSTACHE", "F_STRING", "NONE"]
-    invocation_parameters: Union[
-        PromptOpenAIInvocationParameters,
-        PromptAzureOpenAIInvocationParameters,
-        PromptAnthropicInvocationParameters,
-        PromptGoogleInvocationParameters,
-        PromptDeepSeekInvocationParameters,
-        PromptXAIInvocationParameters,
-        PromptOllamaInvocationParameters,
-        PromptAwsInvocationParameters,
-        PromptCerebrasInvocationParameters,
-        PromptFireworksInvocationParameters,
-        PromptGroqInvocationParameters,
-        PromptMoonshotInvocationParameters,
-        PromptPerplexityInvocationParameters,
-        PromptTogetherInvocationParameters,
-        PromptZAIInvocationParameters,
-        PromptMetaInvocationParameters,
-    ]
-    description: NotRequired[str]
-    metadata: NotRequired[Mapping[str, Any]]
-    tools: NotRequired[PromptTools]
-    response_format: NotRequired[PromptResponseFormatJSONSchema]
-
-
-class PromptVersion(PromptVersionData):
-    id: str
-    created_at: str
-
-
 class CreatePromptRequestBody(TypedDict):
     prompt: PromptData
     version: PromptVersionData
+    tags: NotRequired[Sequence[PromptVersionTagData]]
 
 
 class CreatePromptResponseBody(TypedDict):
@@ -2396,6 +3403,16 @@ class CreatePromptVersionResponseBody(TypedDict):
     data: PromptVersion
 
 
+class EvaluatorEvent(TypedDict):
+    id: str
+    type: Literal["evaluator.created", "evaluator.updated", "evaluator.deleted"]
+    resource_type: Literal["evaluator"]
+    action: Literal["created", "updated", "deleted"]
+    timestamp: str
+    data: EvaluatorEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
 class GetPromptResponseBody(TypedDict):
     data: PromptVersion
 
@@ -2403,6 +3420,21 @@ class GetPromptResponseBody(TypedDict):
 class GetPromptVersionsResponseBody(TypedDict):
     data: Sequence[PromptVersion]
     next_cursor: Optional[str]
+
+
+class ListAgentSessionMessagesResponseBody(TypedDict):
+    data: Sequence[PhoenixUIMessage]
+    next_cursor: Optional[str]
+
+
+class PromptVersionEvent(TypedDict):
+    type: Literal["prompt_version.created"]
+    id: str
+    resource_type: Literal["prompt_version"]
+    action: Literal["created"]
+    timestamp: str
+    data: PromptVersionEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
 
 
 class OtlpAnyValue(TypedDict):

@@ -1,14 +1,12 @@
 ---
-title: "LLM as a Judge"
+title: "LLM as a judge"
 description: "Evaluating tasks performed by LLMs can be difficult due to their complexity and the diverse criteria involved. Traditional methods like rule-based assessment or similarity metrics (e.g., ROUGE, BLEU) often fall short when applied to the nuanced and varied outputs of LLMs."
 ---
 
-<Frame>
-![An LLM judge receives a dataset and template and returns scores, labels, and explanations](https://storage.googleapis.com/arize-phoenix-assets/assets/images/PX%20docs%20graphic.jpg)
-</Frame>
+import Diagram from "/docs/snippets/diagram.mdx";
 
 <Note>
-  LLM as a Judge is a general evaluation concept that applies to both evaluation approaches in Phoenix. You can use it via the SDK (client-side) or configure LLM evaluators directly in the Phoenix UI (server-side).
+  LLM as a Judge is a general evaluation concept that applies to both evaluation approaches in Phoenix. You can write it as an SDK evaluator, or configure it as a server evaluator in Phoenix.
 </Note>
 
 
@@ -24,7 +22,13 @@ The list of criteria goes on. And even if we had a limited list, each of these w
 
 To overcome this challenge, the concept of "LLM as a Judge" employs an LLM to evaluate another's output, combining human-like assessment with machine efficiency.
 
-Phoenix also supports **decision models** as judges. Instead of generating text, a decision model answers the classification question directly, returning a label with per-label probabilities but no explanation. See [Decision Models as a Judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge).
+An LLM judge fills the variables of a prompt template with values from your data, such as the input and output of a span. The judge LLM reads the rendered prompt and returns a label and an explanation. The evaluator's choices map the label to a score.
+
+<Diagram name="llm-judge" title="How an LLM judge turns a span into an annotation" wide="680x292" narrow="340x694" version="94bbdfc50d464464" />
+
+For example, the built-in correctness evaluator maps `correct` to 1.0 and `incorrect` to 0.0. A server evaluator saves the label, score, and explanation as an annotation on the span. An SDK evaluator returns them as a `Score`, which you can log to Phoenix as the same annotation.
+
+Phoenix also supports **decision models** as judges. Instead of generating text, a decision model answers the classification question directly, returning a label with per-label probabilities but no explanation. See [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge).
 
 ## How It Works
 
@@ -56,18 +60,12 @@ This capability will not only speed up the iteration process for refining your L
   <Card title="SDK Evaluations" icon="code" href="/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators">
     Write custom LLM evaluators in Python or TypeScript. See also: [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm) for model selection and prompt setup.
   </Card>
-  <Card title="Server-Side Evaluators" icon="browser" href="/docs/phoenix/evaluation/server-evals/llm-evaluators">
+  <Card title="Server Evaluators" icon="browser" href="/docs/phoenix/evaluation/server-evals/llm-evaluators">
     Configure LLM evaluators in the Phoenix UI — no local code or API key setup required.
   </Card>
 </CardGroup>
 
-## Additional Resources
+## Next steps
 
-<CardGroup cols={2}>
-  <Card title="LLM as a Judge" href="https://arize.com/llm-as-a-judge/" icon="gavel" horizontal>
-    Arize AI
-  </Card>
-  <Card title="LLM as a Jury:How To Implement" href="https://arize.com/llm-as-a-jury/" icon="scale-balanced" horizontal>
-    Arize AI
-  </Card>
-</CardGroup>
+- [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators): create an LLM judge in Phoenix.
+- [Write an LLM judge](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): write an LLM judge in code.

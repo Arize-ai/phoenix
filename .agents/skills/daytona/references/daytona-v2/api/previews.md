@@ -23,7 +23,7 @@ Expose sandbox ports through preview URLs.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `sandbox_id` | path | string | Yes | The sandbox ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -36,6 +36,7 @@ Expose sandbox ports through preview URLs.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The sandbox is deleted or being deleted (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -62,6 +63,7 @@ Expose sandbox ports through preview URLs.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox or port not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The sandbox is deleted or being deleted (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -99,6 +101,7 @@ Replaces the port configuration.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The sandbox is deleted or being deleted (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -124,6 +127,7 @@ Replaces the port configuration.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox or port not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -152,6 +156,7 @@ Returns the port's preview URL, exposing the port as private first when it is no
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The sandbox is deleted or being deleted (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Preview URLs are temporarily unavailable (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
@@ -185,6 +190,7 @@ Creates a short-lived preview link for one port. Revoking signed preview links r
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The sandbox is deleted, being deleted, failed, lost, or stopped without being persistent (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -210,5 +216,6 @@ Revokes every signed preview link on the sandbox, on every port. Links created a
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---

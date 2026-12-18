@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -208,6 +209,10 @@ def test_quote_must_match_whole_words() -> None:
     assert grading.check_report_claims({"r": claim}, {"r": 0.05}, reply) == {"r": False}
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="run_as_agent is POSIX-only; the verifier runs in Harbor's Linux task containers",
+)
 def test_run_as_agent_stops_the_whole_command_on_timeout(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

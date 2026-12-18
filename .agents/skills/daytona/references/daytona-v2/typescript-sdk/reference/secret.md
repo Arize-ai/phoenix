@@ -4,6 +4,7 @@
 
 - [SecretsService](#secretsservice)
 - [ListSecretsOptions](#listsecretsoptions)
+- [SearchSecretsOptions](#searchsecretsoptions)
 - [Secret](#secret)
 - [SetSecretOptions](#setsecretoptions)
 
@@ -92,6 +93,20 @@ Lists secret metadata for the project (never values).
 
 - `Promise<ListResult<Secret>>`
 
+#### search()
+
+```ts
+search(options: SearchSecretsOptions = {}): Promise<SearchResult<Secret>>;
+```
+
+**Parameters**:
+
+- `options` _SearchSecretsOptions = \{\}_
+
+**Returns**:
+
+- `Promise<SearchResult<Secret>>`
+
 #### set()
 
 ```ts
@@ -121,6 +136,25 @@ Creates or updates a secret's value + metadata. The value must not be empty.
 
 ***
 
+## SearchSecretsOptions
+
+**Properties**:
+
+- `q?` _string \| null_
+- `name?` _string \| null_
+- `namePrefix?` _string \| null_
+- `createdStartAt?` _SearchTimestamp \| null_
+- `createdEndAt?` _SearchTimestamp \| null_
+- `updatedStartAt?` _SearchTimestamp \| null_
+- `updatedEndAt?` _SearchTimestamp \| null_
+- `sort?` _'name' \| 'created_at' \| 'updated_at' \| null_
+- `order?` _SearchOrder \| null_
+- `cursor?` _string \| null_
+- `limit?` _number \| null_
+- `allowedDomain?` _string \| null_
+
+***
+
 ## Secret
 
 Secret metadata (never the value).
@@ -128,7 +162,7 @@ Secret metadata (never the value).
 **Properties**:
 
 - `name` _string_
-- `allowedDomains` _readonly string\[\]_
+- `allowedDomains` _readonly string\[\]_ - The hosts the value may be sent to; `['*']` means any verified host and an empty list none. `secrets.set()` requires at least one entry.
 - `description?` _string_
 - `createdAt` _string_
 - `updatedAt` _string_
@@ -142,8 +176,10 @@ Options for creating/updating a secret.
 **Properties**:
 
 - `allowedDomains` _readonly string\[\]_ - The hosts where this secret's value may be sent (exact or `*.` wildcard),
-  or `["*"]` for any verified host. `"*"` lets the value reach any HTTPS
-  host, including one a compromised sandbox controls.
+  or `["*"]` for any verified host; it must not be empty (a `Secret`
+  read back with no allowed domains is sent nowhere, but `set()` cannot
+  create one). `"*"` lets the value reach any HTTPS host, including one a
+  compromised sandbox controls.
 - `description?` _string_ - Omitted (or `null`) keeps the stored description of an existing secret,
   read first with `get()` (one more request, not atomic with the write; an
   error from it other than not-found fails the call; no read with

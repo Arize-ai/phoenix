@@ -1,6 +1,6 @@
 ---
 name: phoenix-evals
-description: Write and run evaluators with the Phoenix evals library (arize-phoenix-evals in Python, @arizeai/phoenix-evals in TypeScript), including code checks, LLM-as-a-judge and decision-model classifiers, and pre-built metrics such as faithfulness and retrieval relevance. Use when the user wants to score LLM or agent output, such as traces, spans, sessions, retrieved documents, or a dataframe of records, log the scores to Phoenix as annotations, write or fix a judge prompt, or find out why eval numbers look wrong. Also use for code that calls llm_classify, run_evals, or OpenAIModel.
+description: Write and run evaluators with the Phoenix evals library (arize-phoenix-evals, @arizeai/phoenix-evals), including code checks, LLM-as-a-judge and decision-model classifiers, and pre-built metrics such as faithfulness and retrieval relevance. Use when the user wants to score LLM or agent output (traces, spans, sessions, documents, or dataframe rows), log scores as annotations, write or fix a judge prompt, or find out why eval numbers look wrong. Also for code calling llm_classify, run_evals, or OpenAIModel.
 license: Apache-2.0
 compatibility: Python needs arize-phoenix-evals and the SDK for your model provider. TypeScript needs @arizeai/phoenix-evals, Node.js 22.12 or later, and an AI SDK v7 provider. Reading or annotating data in Phoenix also needs a Phoenix server and arize-phoenix-client or @arizeai/phoenix-client; the current TypeScript client needs Node.js 22.15 or later.
 metadata:
@@ -35,8 +35,9 @@ Other Phoenix skills cover the neighboring jobs:
 
 1. **Prefer one failure per evaluator.** "Cites a source that's in the retrieved
    documents" is checkable, and "good answer" isn't. A multi-score evaluator can
-   make sense when its scores share inputs or computation. If you don't know the
-   failures yet, start with error analysis.
+   make sense when its scores share inputs or computation, such as a
+   classification evaluator that judges several criteria in one model call. If
+   you don't know the failures yet, start with error analysis.
 2. **Use code when code can decide.** Format, JSON validity, a required field, a
    regex, an exact or set match against a reference, a tool that must or must not be
    called, or a number within tolerance. Code is usually cheaper, faster, and more
@@ -76,6 +77,15 @@ When the user wants this to keep running, write a script that skips a record onl
 when its annotation came from the current evaluator version and is newer than the
 record's last activity, so a session that got new turns gets rescored. After you
 change an evaluator, rescore everything it covers.
+
+A project evaluator runs the check on the Phoenix server instead (requires Phoenix
+server >= 23.0.0). It runs an LLM or code evaluator definition stored in Phoenix, not
+your local evaluator code, on a sample of new spans, traces, or sessions, and writes
+the annotations itself. Trace and session targets run once the trace or session has
+been quiet for a delay (300 seconds by default). Bind a definition with
+`px project evaluator create` (see phoenix-cli),
+`client.evaluators.project_evaluators.create(...)` in Python, or
+`createProjectEvaluator` from `@arizeai/phoenix-client/evaluators` in TypeScript.
 
 | Task | Python | TypeScript |
 | ---- | ------ | ---------- |

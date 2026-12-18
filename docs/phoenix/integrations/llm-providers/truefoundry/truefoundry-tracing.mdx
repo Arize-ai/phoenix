@@ -8,7 +8,7 @@ import RegisterTracerPython from "../../../../snippets/register-tracer-python.md
 [TrueFoundry](https://www.truefoundry.com/ai-gateway) is an enterprise AI gateway: one OpenAI-compatible endpoint that fronts 1000+ models across 40+ providers (OpenAI, Anthropic, Bedrock, Vertex AI, Mistral, and more) with governance, budgets, and guardrails. The endpoint at `https://gateway.truefoundry.ai` mirrors OpenAI's schema, so any OpenAI client works with `base_url` set to the gateway. Phoenix captures every gateway call via the [`openinference-instrumentation-openai`](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) package, the same instrumentor that covers OpenAI's hosted API.
 
 <Note>
-This guide instruments **your application's** calls to the gateway, so the spans include your prompts, responses, and token usage as your code sees them.
+The instrumentor traces **your application's** calls to the gateway, so the spans include your prompts, responses, and token usage as your code sees them.
 </Note>
 
 ## Install

@@ -171,6 +171,27 @@ export const Group: Meta<typeof Token> = {
   },
 };
 
+/**
+ * A quiet token has no fill or border, so a value that needs no attention
+ * reads as plain text while keeping the padding that lines it up with
+ * colored tokens in the same column.
+ */
+export const Quiet: StoryObj = {
+  render: () => (
+    <Card title="Quiet Token">
+      <View width="600px" padding="size-200">
+        <Flex direction="column" gap="size-100" alignItems="start">
+          <Token color="var(--global-color-danger)">Error</Token>
+          <Token isQuiet>Healthy</Token>
+          <Token isQuiet isDisabled>
+            Disabled
+          </Token>
+        </Flex>
+      </View>
+    </Card>
+  ),
+};
+
 const TruncatedTemplate: StoryFn<TokenProps> = (args) => (
   <Card title="Token Truncation (hover for full text)">
     <View width="600px" padding="size-200">

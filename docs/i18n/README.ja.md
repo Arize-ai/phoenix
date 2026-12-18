@@ -251,7 +251,6 @@ Phoenix は OpenTelemetry の上に構築されており、ベンダー、言語
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway)                                             | AI ワークロード向けに Envoy Proxy 上に構築された AI ゲートウェイ               | [統合ガイド](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         | マルチエージェントおよび RAG アプリケーションを構築するためのビジュアルフレームワーク | [統合ガイド](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | LLM 用のプロキシサーバー                                          | [統合ガイド](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy)      |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                 | LLM アプリケーションを構築するためのビジュアルフレームワーク                 | [統合ガイド](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                         | Microsoft のプロンプトフローオーケストレーションツール                     | [統合ガイド](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                            |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia)                                 | エンタープライズエージェント向けの NVIDIA NeMo Agent Toolkit                | [統合ガイド](https://arize.com/docs/phoenix/integrations/python/nvidia)                                    |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite)                                  | ビジュアルビルダーを備えたマルチエージェント LLM ワークフローフレームワーク         | [統合ガイド](https://arize.com/docs/phoenix/integrations/python/graphite)                                  |
@@ -309,7 +308,6 @@ Phoenix は、人間と AI コーディングエージェントのどちらか�
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) でバグを報告する。
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix) でフォローする。
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220) でフォローする。
-- 🗺️ [ロードマップ](https://github.com/orgs/Arize-ai/projects/45) で今後の方向性を確認する。
 - 🧑‍🏫 Arize の Learning Hub で [エージェント](http://arize.com/ai-agents/) と [LLM 評価](https://arize.com/llm-evaluation) について深く学ぶ。
 
 ## 破壊的変更

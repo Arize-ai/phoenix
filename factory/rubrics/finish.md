@@ -21,4 +21,4 @@ The session ends in exactly one of two states. Grade the criteria for the state 
 
 1. The transcript shows the verdict graded by `factory/agents/pr-reviewer.md` § Verdict as Close, or shows that Fit fails and the fix would be a rewrite, with the evidence.
 2. One comment on the PR names the rule and tells the contributor what it means for them, in one paragraph.
-3. The PR is closed, its issue exists and is labeled `factory`, and no commit was pushed to the PR's branch.
+3. The PR is closed, its issue exists, and no commit was pushed to the PR's branch. The issue is labeled `factory`, unless the Close was because another contributor claimed the issue first; then it is not labeled `factory`.

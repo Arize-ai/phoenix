@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const USER_FRICTION_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const USER_FRICTION_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "user_friction",
   description: "Assess whether a user message expresses friction with an assistant's preceding behavior.",
   optimizationDirection: "MINIMIZE",
@@ -60,4 +60,4 @@ Reason through whether the latest user message reacts negatively to the assistan
   "friction": 1,
   "no_friction": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

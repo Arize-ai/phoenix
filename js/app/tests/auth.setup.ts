@@ -59,27 +59,44 @@ async function getUserEmails({
   page: Page;
   baseURL: string;
 }) {
-  const response = await page.request.post(`${baseURL}/graphql`, {
-    data: {
-      // Explicit null removes the default 50-user limit for reused test servers.
-      query: `query AuthSetupUsers {
-        users(first: null) {
-          edges {
-            node {
-              email
+  const emails = new Set<string | null>();
+  let after: string | null = null;
+  let hasNextPage = true;
+  while (hasNextPage) {
+    const response = await page.request.post(`${baseURL}/graphql`, {
+      data: {
+        query: `query AuthSetupUsers($after: String) {
+          users(first: 1000, after: $after) {
+            edges {
+              node {
+                email
+              }
+            }
+            pageInfo {
+              hasNextPage
+              endCursor
             }
           }
-        }
-      }`,
-    },
-  });
-  expect(response.ok()).toBe(true);
-  const result = (await response.json()) as {
-    data: { users: { edges: { node: { email: string | null } }[] } };
-    errors?: { message: string }[];
-  };
-  expect(result.errors).toBeUndefined();
-  return new Set(result.data.users.edges.map(({ node }) => node.email));
+        }`,
+        variables: { after },
+      },
+    });
+    expect(response.ok()).toBe(true);
+    const result = (await response.json()) as {
+      data: {
+        users: {
+          edges: { node: { email: string | null } }[];
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        };
+      };
+      errors?: { message: string }[];
+    };
+    expect(result.errors).toBeUndefined();
+    result.data.users.edges.forEach(({ node }) => emails.add(node.email));
+    hasNextPage = result.data.users.pageInfo.hasNextPage;
+    after = result.data.users.pageInfo.endCursor;
+  }
+  return emails;
 }
 
 async function resetDefaultPasswordAndReLogin({
@@ -131,7 +148,7 @@ async function resetPasswordAndReLogin({
   await resetPassword({ page, oldPassword, newPassword });
   await page.waitForURL("**/login?message=password_reset");
   await login({ page, baseURL, email, password: newPassword });
-  await page.waitForURL("**/projects");
+  await page.waitForURL(/\/projects(\?|$)/);
 }
 
 setup(
@@ -255,7 +272,7 @@ setup(
         email,
         password,
       });
-      await statePage.waitForURL("**/projects");
+      await statePage.waitForURL(/\/projects(\?|$)/);
       await context.storageState({ path: storageStatePath });
 
       await context.close();

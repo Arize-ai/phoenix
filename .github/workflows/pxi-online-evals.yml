@@ -18,7 +18,7 @@ on:
       dry_run:
         description: Evaluate without writing annotations
         required: true
-        default: true
+        default: false
         type: boolean
 
 concurrency:

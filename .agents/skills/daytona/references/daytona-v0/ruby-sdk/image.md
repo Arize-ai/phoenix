@@ -329,7 +329,8 @@ Adds arbitrary Dockerfile-like commands to the image
 **Parameters**:
 
 - `dockerfile_commands` _Array\<String\>_ - The commands to add to the Dockerfile
-- `context_dir` _String, nil_ - The path to the context directory
+- `context_dir` _String, nil_ - The path to the context directory. Files excluded by its
+`.dockerignore` are not uploaded
 - `strict_context` _Boolean_ - When true, a COPY source that resolves outside context_dir is
 rejected instead of read. Requires context_dir, so that the boundary is explicit rather than
 taken from the working directory. Sources that legitimately live elsewhere belong in

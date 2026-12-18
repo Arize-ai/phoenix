@@ -22,6 +22,8 @@
 - [ManifestImageSource](#manifestimagesource)
 - [ListSandboxesOptions](#listsandboxesoptions)
 - [MacosResources](#macosresources)
+- [OutboundProxyInput](#outboundproxyinput)
+- [OutboundProxy](#outboundproxy)
 - [OrganizationLimits](#organizationlimits)
 - [ProjectApiKey](#projectapikey)
 - [UsageLimit](#usagelimit)
@@ -34,6 +36,7 @@
 - [SnapshotKind](#snapshotkind)
 - [LifecycleAction](#lifecycleaction)
 - [DISABLED: `int`](#disabled-int)
+- [RegistryKind](#registrykind)
 
 ## DaytonaConfig
 
@@ -122,7 +125,7 @@ stays cached and its calls fail).
 
 ```python
 @property
-def v0() -> _DaytonaV0
+def v0() -> DaytonaV0Client
 ```
 
 The v0 client (the bundled 0.x `Daytona`), built on first access.
@@ -178,7 +181,7 @@ stays cached and its calls fail).
 
 ```python
 @property
-def v0() -> _AsyncDaytonaV0
+def v0() -> AsyncDaytonaV0Client
 ```
 
 The v0 client (the bundled 0.x `AsyncDaytona`), built on first access.
@@ -233,6 +236,13 @@ def volumes() -> VolumesService
 def secrets() -> SecretsService
 ```
 
+#### DaytonaV2Client.registries
+
+```python
+@property
+def registries() -> RegistriesService
+```
+
 #### DaytonaV2Client.reservations
 
 ```python
@@ -267,8 +277,9 @@ def create(image: Optional[str] = None,
            resources: Optional[Resources] = None,
            ports: Optional[Sequence[PortMapping]] = None,
            volumes: Optional[Sequence[VolumeMount]] = None,
-           secrets: Optional[Sequence[str]] = None,
+           secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
            spot: Optional[bool] = None,
+           persistent: Optional[bool] = None,
            user: Optional[str] = None,
            lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
            network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -290,6 +301,15 @@ fails with `DEFAULT_IMAGE_NOT_CONFIGURED` (400). An empty or
 whitespace-only `image` is still an error, raised before any request.
 Snapshots and image builds have their own methods:
 `create_from_snapshot`, `create_from_build`.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Omitted or `None` uses the server default (false).
+Linux stop/start, pause/resume and fork require persistence;
+forks inherit it. Persistent Linux creation accepts volumes, but attached
+volumes prevent pause and fork (409). When neither a per-create policy nor
+a project lifecycle default overrides it, the platform lifetime timeout
+pauses persistent Linux sandboxes after 300 seconds (not an idle timeout);
+delete erases their writable state.
 
 **Waiting.** The server holds this create briefly, so a sandbox that
 reaches `started` within that hold returns in one round trip; the SDK
@@ -318,17 +338,67 @@ arguments is a 409, never a silent replay of the first sandbox's
 parameters. An explicit `idempotency_key` always wins.
 
 **Visible resources.** `resources` sizes the sandbox (cores and GiB;
-see `Resources`). Burstable sandboxes start with the burst
-ceiling (`resources.cpu_max` / `memory_max`, or the deployment cap
-when omitted), so `nproc` and `/proc/meminfo` report that ceiling,
-not the guaranteed `cpu`. Tools that size themselves from the CPU
-count (`pytest -n auto`, `make -j$(nproc)`) start one worker per
-visible CPU. Pass an explicit worker count when you need the guarantee
-instead of the ceiling.
+see `Resources`). A sandbox boots with its CPU limit,
+`resources.cpu_max * 2` vCPUs (the deployment cap when omitted), so
+`nproc` reports that, not the guaranteed `cpu`. Tools that
+size themselves from the CPU count (`pytest -n auto`,
+`make -j$(nproc)`) start one worker per visible CPU; pass an explicit
+worker count when you need the guarantee instead of the limit. Memory
+can instead start small and grow on demand up to `memory_max` (the
+deployment cap when omitted):
+`/proc/meminfo` and `free` then show the memory present now (about
+the guaranteed `memory` plus some headroom at first), not the limit,
+while `Sandbox.metrics` reports the limit as the total.
+Programs that size themselves from total memory at startup (a JVM's
+default heap, for example) see the smaller figure; size them
+explicitly.
+
+**Returned metadata.** The handle holds what the create response
+reports (id, name, state, image, reservation, and the lifecycle policy
+when the response carries one) plus what the request fixed (the class,
+the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
+`memory`, `disk` and their limits, `labels`, `user`, ...) is
+`None` (unknown, not empty) until a detail read. A create returns
+with no wait and no read when its response already reports the sandbox
+started, when `wait_seconds=0`, or when the server's hold
+(`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
+it waits as every wait does (the README's "How waits work"): a target
+state the sandbox events stream reports ends it with no further
+request, except that a macOS sandbox seen reaching `started` is read
+once more for its boot mode and reservation; a terminal report is confirmed by a first read only while
+budget remains (with the budget spent, or when that read fails, the
+reported state stands; a read that no longer finds the sandbox is not
+a failed read: it confirms a reported `destroyed`, and otherwise
+ends the wait as not found), and a report that read refutes is read again
+on a back-off while the stream keeps repeating it; a wait still
+undecided goes on through the stream (a bounded one with its final
+check) or, while no stream can decide, the batched reads (which make
+no final check), except after the stream refuses the credential (three
+`4401` closes in a row, or a stream ticket refused with 401 or 403):
+that ends the wait with `AuthenticationError` or the API's own
+error, with no batched reads; a plain read it makes (a confirming read made alone) fills these
+fields in, while a batched read (confirming reads made together
+included) updates only the fields its item carries. Once the create
+request has been accepted, the call returns the handle whenever the
+wait ends with an SDK error (a `DaytonaError`): a terminal
+state, a spent budget or a failed read (refused credentials, a closed
+client and a missing sandbox included); the error is not raised. The
+fallback batch rounds retry a transient failure within the budget;
+the confirming reads and the final check's read do not. Cancellation
+and an unexpected error that is not a `DaytonaError`
+propagate; otherwise only the create request's own failures raise. So call `Sandbox.refresh_data` before
+reading them. The same holds
+for `create_from_snapshot`, `create_from_build` and
+`create_macos`.
 
 `network_policy` sets the sandbox's egress policy from its first boot
 (`None` sends an explicit "no policy"); change it later with
-`Sandbox.update_network_policy`.
+`Sandbox.update_network_policy`. Its `outbound_proxy`
+(`OutboundProxyInput`) sends web egress through an HTTP or HTTPS
+forward proxy; macOS sandboxes refuse it.
+
+`secrets` accepts project secret names or `SandboxSecretAttachment`
+objects with `name` and an optional `env` alias.
 
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
@@ -347,8 +417,9 @@ def create_from_build(builder: ImageBuilder,
                       resources: Optional[Resources] = None,
                       ports: Optional[Sequence[PortMapping]] = None,
                       volumes: Optional[Sequence[VolumeMount]] = None,
-                      secrets: Optional[Sequence[str]] = None,
+                      secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                       spot: Optional[bool] = None,
+                      persistent: Optional[bool] = None,
                       user: Optional[str] = None,
                       lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                       network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -375,10 +446,24 @@ timeout. The build itself is always awaited, bounded by
 24.8 days = no deadline). A failed
 build (image status `failed` or `error`) raises
 `ImageBuildFailedError` and a build that outlasts
-`build_timeout` raises `RequestTimeoutError`; in both cases
-no sandbox exists. Then the sandbox is created exactly as by
-`create` with the same keywords — `wait_seconds` is the create's
+`build_timeout` raises `ImageBuildTimeoutError` (a
+`RequestTimeoutError`); both carry the image's `image_id`, and
+in both cases no sandbox exists (the timed-out build keeps running).
+A suspended organization (`OrgSuspendedError`) or a project at
+its monthly budget (`ProjectBudgetExceededError`) refuses a new
+Dockerfile build; a bare registry builder is an import, not refused
+there, and only the sandbox create can refuse it. Then the sandbox is created exactly as by `create` with the same
+keywords — `wait_seconds` is the create's
 own wait, and the create never raises because of how that wait ended.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Linux stop/start, pause/resume and fork
+require persistence; forks inherit it. Persistent Linux creation accepts
+volumes, but pause and fork with attached volumes are refused (409).
+Omitted or `None` uses the server default (false). When neither a
+per-create policy nor a project lifecycle default overrides it, the platform
+lifetime timeout pauses persistent Linux sandboxes after 300 seconds, not
+after 300 idle seconds.
 
 `idle_expiry_seconds` is the anonymous image's idle-retention window
 (see `images.build`). `region` and `cpu_arch` apply to both the
@@ -424,7 +509,7 @@ def create_macos(image: str,
                  name: Optional[str] = None,
                  env: Optional[Mapping[str, str]] = None,
                  labels: Optional[Mapping[str, str]] = None,
-                 secrets: Optional[Sequence[str]] = None,
+                 secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                  ports: Optional[Sequence[PortMapping]] = None,
                  persistent: Optional[bool] = None,
                  lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
@@ -473,7 +558,7 @@ Creating macOS sandboxes requires macOS access enabled for the organization;
 otherwise the API answers `403`
 `FEATURE_NOT_ENABLED` (raised as `FeatureNotEnabledError`).
 
-`secrets` attaches project secrets by name, as on `create`.
+`secrets` attaches project secrets by name or alias, as on `create`.
 Their values are available to HTTPS requests to the secret's allowed
 domains without entering the sandbox. Attaching needs `read:secrets`.
 
@@ -525,12 +610,15 @@ derives the same key as the first one, a lost race between two such
 callers still yields one sandbox. A new sandbox becomes searchable
 shortly after its create. Sandboxes that are `destroyed` or
 `destroying` are left out. A deployment without search raises
-`SearchNotConfiguredError` (501).
+`SearchNotConfiguredError` (501). Each page read is retried
+after a transient failure as `iter` retries it.
 
-`region` scopes the read the way it scopes a create: it is sent as
-the same `x-daytona-region` selector `create*()` sends, and
-`"local"` (or omitting it) means the default region — so the
-lookup uses the same regional API endpoint as the named create.
+`region` selects a region the way it selects one for a create: a
+named region returns only sandboxes in that region (sent as the
+search's `region_ids` filter, alongside the same
+`x-daytona-region` selector `create*()` sends; an unknown region
+is the API's 400). `"local"`, a blank value or omitting it applies no
+region filter: every region is searched, as before.
 
 #### DaytonaV2Client.get
 
@@ -553,8 +641,9 @@ never one read from stored or user-supplied data.
 `access_token` is a sandbox access token the handle sends to sandbox
 services instead of minting its own; the handle never replaces it.
 
-Both are checked before any request: `toolbox_url` must be a
-non-blank string, and `access_token` (sent as a bearer credential)
+Both are checked before any request: `toolbox_url` must be an
+absolute `http`/`https` URL with a host and no query or fragment
+(a `{sandbox_id}` placeholder only in its path), and `access_token` (sent as a bearer credential)
 non-empty printable ASCII with no surrounding whitespace, never
 stripped; `None` omits either.
 
@@ -566,7 +655,8 @@ def get_limits(*, organization_id: Optional[str] = None) -> OrganizationLimits
 
 Return the organization's limits and current usage.
 
-A null `limit` means unlimited. With an API key the organization
+A null `limit` means unlimited, except on the deprecated sandbox and
+storage counts, whose limit is not returned. With an API key the organization
 defaults to the key's own, looked up once and cached; with
 `jwt_token` authentication pass `organization_id`. The credential
 needs the `read:limits` permission. Member counts (`members`) are
@@ -583,8 +673,9 @@ Return the monthly spend budget of the API key's project.
 An unset budget is returned with nullable limit and period fields. The key needs the
 `read:spending` permission. Spend is calculated at list price, before
 credits, and lags usage by several minutes. While the project is over
-its budget, creating or starting a sandbox in it raises
-`ProjectBudgetExceededError`.
+its budget, creating, starting, resuming, restarting or forking a
+sandbox in it, reserving or renewing a Mac, or starting a Dockerfile
+image build raises `ProjectBudgetExceededError`.
 
 #### DaytonaV2Client.iter
 
@@ -595,6 +686,14 @@ def iter(*,
 ```
 
 Every sandbox, walking `list` page by page (`limit` is the page size).
+
+A page read that fails transiently (a dropped connection, or HTTP
+429 other than `LIMIT_EXCEEDED`, 502, 503 or 504) is tried again,
+up to three reads; a server retry hint above 10 seconds ends the walk
+without a retry. The error the walk itself raises carries
+`page_cursor`, the cursor of the page that failed:
+`iter(cursor=error.page_cursor)` resumes with that page, after the
+items already yielded (`None`: the walk's first page).
 
 #### DaytonaV2Client.list
 
@@ -628,13 +727,21 @@ def pause(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
 
 Pause a sandbox by handle or id; see `Sandbox.pause`.
 
+#### DaytonaV2Client.restart
+
+```python
+def restart(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
+```
+
+Restart a sandbox by handle or id; see `Sandbox.restart`.
+
 #### DaytonaV2Client.resume
 
 ```python
 def resume(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Resume a sandbox by handle or id; see `Sandbox.resume`.
+Restore paused memory by handle or id; see `Sandbox.resume`.
 
 #### DaytonaV2Client.search
 
@@ -649,6 +756,7 @@ def search(*,
            image_ref: Optional[str] = None,
            image_ref_prefix: Optional[str] = None,
            labels: Optional[Mapping[str, str]] = None,
+           persistent: Optional[bool] = None,
            spot: Optional[bool] = None,
            forked_from: Optional[str] = None,
            min_cores: Optional[float] = None,
@@ -671,15 +779,24 @@ def search(*,
 
 Search sandboxes across every region (`GET /sandboxes/search`), one page.
 
-Every parameter is optional and they combine as AND. `q` is free text
-over name and image (or an exact id); `name_prefix`/`id_prefix` match
+Every parameter is optional and they combine as AND; `None` omits a
+filter, while an empty `states` / `sandbox_class` / `region` list
+or empty `labels` is refused (`BadRequestError`) rather than
+read as "no filter". `q` is free text
+matched word by word: a sandbox matches when any word of `q` is a
+word of its name or image reference (whole words, no prefix matching),
+and a `q` shaped like a sandbox id also matches that sandbox. Results
+follow `sort` / `order` only, never relevance.
+`name_prefix`/`id_prefix` match
 the start of the name or id; `states`, `sandbox_class` and
 `region` accept a single value or a list (any-of). A `region` that
 contains other regions (a geo group, or `earth`) matches every
 region inside it. `states` are the
 SDK's sandbox states (`started`, `stopped`, `error`, ...), each
 sent as the API status names it covers; `"unknown"` is refused.
-`labels` is a containment match; the `min_*`/`max_*` bounds are
+`persistent` filters by persistence (`None` omits the filter);
+`spot` filters by spot tier. `labels` is a containment match;
+the `min_*`/`max_*` bounds are
 inclusive, `*_start_at` timestamp bounds are inclusive, and
 `*_end_at` bounds are exclusive. Timestamps accept RFC 3339 timestamps
 without a leap second (year 0001-9999, a real calendar date) or
@@ -713,13 +830,58 @@ disabled; 503 (`SearchUnavailableError` with
 callers may fall back to `list`, which reads the plain list
 route on a deployment without search.
 
+#### DaytonaV2Client.search\_iter
+
+```python
+def search_iter(*,
+                q: Optional[str] = None,
+                name_prefix: Optional[str] = None,
+                id_prefix: Optional[str] = None,
+                states: Optional[Union[SearchSandboxState, Sequence[SearchSandboxState]]] = None,
+                sandbox_class: Optional[Union[SandboxClass, Sequence[SandboxClass]]] = None,
+                region: Optional[Union[str, Sequence[str]]] = None,
+                image_ref: Optional[str] = None,
+                image_ref_prefix: Optional[str] = None,
+                labels: Optional[Mapping[str, str]] = None,
+                persistent: Optional[bool] = None,
+                spot: Optional[bool] = None,
+                forked_from: Optional[str] = None,
+                min_cores: Optional[float] = None,
+                max_cores: Optional[float] = None,
+                min_memory_mib: Optional[int] = None,
+                max_memory_mib: Optional[int] = None,
+                min_disk_mib: Optional[int] = None,
+                max_disk_mib: Optional[int] = None,
+                created_start_at: Optional[SearchTimestamp] = None,
+                created_end_at: Optional[SearchTimestamp] = None,
+                updated_start_at: Optional[SearchTimestamp] = None,
+                updated_end_at: Optional[SearchTimestamp] = None,
+                last_activity_start_at: Optional[SearchTimestamp] = None,
+                last_activity_end_at: Optional[SearchTimestamp] = None,
+                sort: Optional[SearchSort] = None,
+                order: Optional[SearchOrder] = None,
+                limit: Optional[int] = None,
+                cursor: Optional[str] = None) -> Iterator[Sandbox]
+```
+
+Every sandbox `search` matches, walking its pages one by one.
+
+Takes `search`'s filters, sort and order (`limit` is the page
+size; `cursor` starts the walk at that page) and reads one page per
+step, only as far as the caller iterates. Pages are retried and
+resumed as `iter`'s are: a transient failure is read again, up
+to three reads, and the error that ends the walk carries
+`page_cursor`; `search_iter(..., cursor=error.page_cursor)` with
+the same filters resumes with that page. A next cursor already seen
+ends the walk. Search is eventually consistent (see `search`).
+
 #### DaytonaV2Client.start
 
 ```python
 def start(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Start a sandbox by handle or id; see `Sandbox.start`.
+Submit a cold start without a preflight read, by handle or id; see `Sandbox.start`.
 
 #### DaytonaV2Client.stop
 
@@ -749,8 +911,9 @@ async def create(image: Optional[str] = None,
                  resources: Optional[Resources] = None,
                  ports: Optional[Sequence[PortMapping]] = None,
                  volumes: Optional[Sequence[VolumeMount]] = None,
-                 secrets: Optional[Sequence[str]] = None,
+                 secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                  spot: Optional[bool] = None,
+                 persistent: Optional[bool] = None,
                  user: Optional[str] = None,
                  lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                  network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -772,6 +935,15 @@ fails with `DEFAULT_IMAGE_NOT_CONFIGURED` (400). An empty or
 whitespace-only `image` is still an error, raised before any request.
 Snapshots and image builds have their own methods:
 `create_from_snapshot`, `create_from_build`.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Omitted or `None` uses the server default (false).
+Linux stop/start, pause/resume and fork require persistence;
+forks inherit it. Persistent Linux creation accepts volumes, but attached
+volumes prevent pause and fork (409). When neither a per-create policy nor
+a project lifecycle default overrides it, the platform lifetime timeout
+pauses persistent Linux sandboxes after 300 seconds (not an idle timeout);
+delete erases their writable state.
 
 **Waiting.** The server holds this create briefly, so a sandbox that
 reaches `started` within that hold returns in one round trip; the SDK
@@ -800,17 +972,67 @@ arguments is a 409, never a silent replay of the first sandbox's
 parameters. An explicit `idempotency_key` always wins.
 
 **Visible resources.** `resources` sizes the sandbox (cores and GiB;
-see `Resources`). Burstable sandboxes start with the burst
-ceiling (`resources.cpu_max` / `memory_max`, or the deployment cap
-when omitted), so `nproc` and `/proc/meminfo` report that ceiling,
-not the guaranteed `cpu`. Tools that size themselves from the CPU
-count (`pytest -n auto`, `make -j$(nproc)`) start one worker per
-visible CPU. Pass an explicit worker count when you need the guarantee
-instead of the ceiling.
+see `Resources`). A sandbox boots with its CPU limit,
+`resources.cpu_max * 2` vCPUs (the deployment cap when omitted), so
+`nproc` reports that, not the guaranteed `cpu`. Tools that
+size themselves from the CPU count (`pytest -n auto`,
+`make -j$(nproc)`) start one worker per visible CPU; pass an explicit
+worker count when you need the guarantee instead of the limit. Memory
+can instead start small and grow on demand up to `memory_max` (the
+deployment cap when omitted):
+`/proc/meminfo` and `free` then show the memory present now (about
+the guaranteed `memory` plus some headroom at first), not the limit,
+while `AsyncSandbox.metrics` reports the limit as the total.
+Programs that size themselves from total memory at startup (a JVM's
+default heap, for example) see the smaller figure; size them
+explicitly.
+
+**Returned metadata.** The handle holds what the create response
+reports (id, name, state, image, reservation, and the lifecycle policy
+when the response carries one) plus what the request fixed (the class,
+the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
+`memory`, `disk` and their limits, `labels`, `user`, ...) is
+`None` (unknown, not empty) until a detail read. A create returns
+with no wait and no read when its response already reports the sandbox
+started, when `wait_seconds=0`, or when the server's hold
+(`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
+it waits as every wait does (the README's "How waits work"): a target
+state the sandbox events stream reports ends it with no further
+request, except that a macOS sandbox seen reaching `started` is read
+once more for its boot mode and reservation; a terminal report is confirmed by a first read only while
+budget remains (with the budget spent, or when that read fails, the
+reported state stands; a read that no longer finds the sandbox is not
+a failed read: it confirms a reported `destroyed`, and otherwise
+ends the wait as not found), and a report that read refutes is read again
+on a back-off while the stream keeps repeating it; a wait still
+undecided goes on through the stream (a bounded one with its final
+check) or, while no stream can decide, the batched reads (which make
+no final check), except after the stream refuses the credential (three
+`4401` closes in a row, or a stream ticket refused with 401 or 403):
+that ends the wait with `AuthenticationError` or the API's own
+error, with no batched reads; a plain read it makes (a confirming read made alone) fills these
+fields in, while a batched read (confirming reads made together
+included) updates only the fields its item carries. Once the create
+request has been accepted, the call returns the handle whenever the
+wait ends with an SDK error (a `DaytonaError`): a terminal
+state, a spent budget or a failed read (refused credentials, a closed
+client and a missing sandbox included); the error is not raised. The
+fallback batch rounds retry a transient failure within the budget;
+the confirming reads and the final check's read do not. Cancellation
+and an unexpected error that is not a `DaytonaError`
+propagate; otherwise only the create request's own failures raise. So call `AsyncSandbox.refresh_data` before
+reading them. The same holds
+for `create_from_snapshot`, `create_from_build` and
+`create_macos`.
 
 `network_policy` sets the sandbox's egress policy from its first boot
 (`None` sends an explicit "no policy"); change it later with
-`AsyncSandbox.update_network_policy`.
+`AsyncSandbox.update_network_policy`. Its `outbound_proxy`
+(`OutboundProxyInput`) sends web egress through an HTTP or HTTPS
+forward proxy; macOS sandboxes refuse it.
+
+`secrets` accepts project secret names or `SandboxSecretAttachment`
+objects with `name` and an optional `env` alias.
 
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
@@ -856,7 +1078,7 @@ async def create_macos(image: str,
                        name: Optional[str] = None,
                        env: Optional[Mapping[str, str]] = None,
                        labels: Optional[Mapping[str, str]] = None,
-                       secrets: Optional[Sequence[str]] = None,
+                       secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                        ports: Optional[Sequence[PortMapping]] = None,
                        persistent: Optional[bool] = None,
                        lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
@@ -905,7 +1127,7 @@ Creating macOS sandboxes requires macOS access enabled for the organization;
 otherwise the API answers `403`
 `FEATURE_NOT_ENABLED` (raised as `FeatureNotEnabledError`).
 
-`secrets` attaches project secrets by name, as on `create`.
+`secrets` attaches project secrets by name or alias, as on `create`.
 Their values are available to HTTPS requests to the secret's allowed
 domains without entering the sandbox. Attaching needs `read:secrets`.
 
@@ -932,8 +1154,9 @@ async def create_from_build(builder: ImageBuilder,
                             resources: Optional[Resources] = None,
                             ports: Optional[Sequence[PortMapping]] = None,
                             volumes: Optional[Sequence[VolumeMount]] = None,
-                            secrets: Optional[Sequence[str]] = None,
+                            secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                             spot: Optional[bool] = None,
+                            persistent: Optional[bool] = None,
                             user: Optional[str] = None,
                             lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                             network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -960,10 +1183,24 @@ timeout. The build itself is always awaited, bounded by
 24.8 days = no deadline). A failed
 build (image status `failed` or `error`) raises
 `ImageBuildFailedError` and a build that outlasts
-`build_timeout` raises `RequestTimeoutError`; in both cases
-no sandbox exists. Then the sandbox is created exactly as by
-`create` with the same keywords — `wait_seconds` is the create's
+`build_timeout` raises `ImageBuildTimeoutError` (a
+`RequestTimeoutError`); both carry the image's `image_id`, and
+in both cases no sandbox exists (the timed-out build keeps running).
+A suspended organization (`OrgSuspendedError`) or a project at
+its monthly budget (`ProjectBudgetExceededError`) refuses a new
+Dockerfile build; a bare registry builder is an import, not refused
+there, and only the sandbox create can refuse it. Then the sandbox is created exactly as by `create` with the same
+keywords — `wait_seconds` is the create's
 own wait, and the create never raises because of how that wait ended.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Linux stop/start, pause/resume and fork
+require persistence; forks inherit it. Persistent Linux creation accepts
+volumes, but pause and fork with attached volumes are refused (409).
+Omitted or `None` uses the server default (false). When neither a
+per-create policy nor a project lifecycle default overrides it, the platform
+lifetime timeout pauses persistent Linux sandboxes after 300 seconds, not
+after 300 idle seconds.
 
 `idle_expiry_seconds` is the anonymous image's idle-retention window
 (see `images.build`). `region` and `cpu_arch` apply to both the
@@ -991,8 +1228,9 @@ never one read from stored or user-supplied data.
 `access_token` is a sandbox access token the handle sends to sandbox
 services instead of minting its own; the handle never replaces it.
 
-Both are checked before any request: `toolbox_url` must be a
-non-blank string, and `access_token` (sent as a bearer credential)
+Both are checked before any request: `toolbox_url` must be an
+absolute `http`/`https` URL with a host and no query or fragment
+(a `{sandbox_id}` placeholder only in its path), and `access_token` (sent as a bearer credential)
 non-empty printable ASCII with no surrounding whitespace, never
 stripped; `None` omits either.
 
@@ -1016,12 +1254,15 @@ derives the same key as the first one, a lost race between two such
 callers still yields one sandbox. A new sandbox becomes searchable
 shortly after its create. Sandboxes that are `destroyed` or
 `destroying` are left out. A deployment without search raises
-`SearchNotConfiguredError` (501).
+`SearchNotConfiguredError` (501). Each page read is retried
+after a transient failure as `iter` retries it.
 
-`region` scopes the read the way it scopes a create: it is sent as
-the same `x-daytona-region` selector `create*()` sends, and
-`"local"` (or omitting it) means the default region — so the
-lookup uses the same regional API endpoint as the named create.
+`region` selects a region the way it selects one for a create: a
+named region returns only sandboxes in that region (sent as the
+search's `region_ids` filter, alongside the same
+`x-daytona-region` selector `create*()` sends; an unknown region
+is the API's 400). `"local"`, a blank value or omitting it applies no
+region filter: every region is searched, as before.
 
 #### AsyncDaytonaV2Client.list\_audit\_actions
 
@@ -1054,8 +1295,9 @@ Return the monthly spend budget of the API key's project.
 An unset budget is returned with nullable limit and period fields. The key needs the
 `read:spending` permission. Spend is calculated at list price, before
 credits, and lags usage by several minutes. While the project is over
-its budget, creating or starting a sandbox in it raises
-`ProjectBudgetExceededError`.
+its budget, creating, starting, resuming, restarting or forking a
+sandbox in it, reserving or renewing a Mac, or starting a Dockerfile
+image build raises `ProjectBudgetExceededError`.
 
 #### AsyncDaytonaV2Client.get\_limits
 
@@ -1065,7 +1307,8 @@ async def get_limits(*, organization_id: Optional[str] = None) -> OrganizationLi
 
 Return the organization's limits and current usage.
 
-A null `limit` means unlimited. With an API key the organization
+A null `limit` means unlimited, except on the deprecated sandbox and
+storage counts, whose limit is not returned. With an API key the organization
 defaults to the key's own, looked up once and cached; with
 `jwt_token` authentication pass `organization_id`. The credential
 needs the `read:limits` permission. Member counts (`members`) are
@@ -1100,6 +1343,7 @@ async def search(*,
                  image_ref: Optional[str] = None,
                  image_ref_prefix: Optional[str] = None,
                  labels: Optional[Mapping[str, str]] = None,
+                 persistent: Optional[bool] = None,
                  spot: Optional[bool] = None,
                  forked_from: Optional[str] = None,
                  min_cores: Optional[float] = None,
@@ -1122,15 +1366,24 @@ async def search(*,
 
 Search sandboxes across every region (`GET /sandboxes/search`), one page.
 
-Every parameter is optional and they combine as AND. `q` is free text
-over name and image (or an exact id); `name_prefix`/`id_prefix` match
+Every parameter is optional and they combine as AND; `None` omits a
+filter, while an empty `states` / `sandbox_class` / `region` list
+or empty `labels` is refused (`BadRequestError`) rather than
+read as "no filter". `q` is free text
+matched word by word: a sandbox matches when any word of `q` is a
+word of its name or image reference (whole words, no prefix matching),
+and a `q` shaped like a sandbox id also matches that sandbox. Results
+follow `sort` / `order` only, never relevance.
+`name_prefix`/`id_prefix` match
 the start of the name or id; `states`, `sandbox_class` and
 `region` accept a single value or a list (any-of). A `region` that
 contains other regions (a geo group, or `earth`) matches every
 region inside it. `states` are the
 SDK's sandbox states (`started`, `stopped`, `error`, ...), each
 sent as the API status names it covers; `"unknown"` is refused.
-`labels` is a containment match; the `min_*`/`max_*` bounds are
+`persistent` filters by persistence (`None` omits the filter);
+`spot` filters by spot tier. `labels` is a containment match;
+the `min_*`/`max_*` bounds are
 inclusive, `*_start_at` timestamp bounds are inclusive, and
 `*_end_at` bounds are exclusive. Timestamps accept RFC 3339 timestamps
 without a leap second (year 0001-9999, a real calendar date) or
@@ -1174,13 +1427,66 @@ async def iter(*,
 
 Every sandbox, walking `list` page by page (`limit` is the page size).
 
+A page read that fails transiently (a dropped connection, or HTTP
+429 other than `LIMIT_EXCEEDED`, 502, 503 or 504) is tried again,
+up to three reads; a server retry hint above 10 seconds ends the walk
+without a retry. The error the walk itself raises carries
+`page_cursor`, the cursor of the page that failed:
+`iter(cursor=error.page_cursor)` resumes with that page, after the
+items already yielded (`None`: the walk's first page).
+
+#### AsyncDaytonaV2Client.search\_iter
+
+```python
+async def search_iter(*,
+                      q: Optional[str] = None,
+                      name_prefix: Optional[str] = None,
+                      id_prefix: Optional[str] = None,
+                      states: Optional[Union[SearchSandboxState, Sequence[SearchSandboxState]]] = None,
+                      sandbox_class: Optional[Union[SandboxClass, Sequence[SandboxClass]]] = None,
+                      region: Optional[Union[str, Sequence[str]]] = None,
+                      image_ref: Optional[str] = None,
+                      image_ref_prefix: Optional[str] = None,
+                      labels: Optional[Mapping[str, str]] = None,
+                      persistent: Optional[bool] = None,
+                      spot: Optional[bool] = None,
+                      forked_from: Optional[str] = None,
+                      min_cores: Optional[float] = None,
+                      max_cores: Optional[float] = None,
+                      min_memory_mib: Optional[int] = None,
+                      max_memory_mib: Optional[int] = None,
+                      min_disk_mib: Optional[int] = None,
+                      max_disk_mib: Optional[int] = None,
+                      created_start_at: Optional[SearchTimestamp] = None,
+                      created_end_at: Optional[SearchTimestamp] = None,
+                      updated_start_at: Optional[SearchTimestamp] = None,
+                      updated_end_at: Optional[SearchTimestamp] = None,
+                      last_activity_start_at: Optional[SearchTimestamp] = None,
+                      last_activity_end_at: Optional[SearchTimestamp] = None,
+                      sort: Optional[SearchSort] = None,
+                      order: Optional[SearchOrder] = None,
+                      limit: Optional[int] = None,
+                      cursor: Optional[str] = None) -> AsyncIterator[AsyncSandbox]
+```
+
+Every sandbox `search` matches, walking its pages one by one.
+
+Takes `search`'s filters, sort and order (`limit` is the page
+size; `cursor` starts the walk at that page) and reads one page per
+step, only as far as the caller iterates. Pages are retried and
+resumed as `iter`'s are: a transient failure is read again, up
+to three reads, and the error that ends the walk carries
+`page_cursor`; `search_iter(..., cursor=error.page_cursor)` with
+the same filters resumes with that page. A next cursor already seen
+ends the walk. Search is eventually consistent (see `search`).
+
 #### AsyncDaytonaV2Client.start
 
 ```python
 async def start(sandbox: Union[AsyncSandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Start a sandbox by handle or id; see `AsyncSandbox.start`.
+Submit a cold start without a preflight read, by handle or id; see `AsyncSandbox.start`.
 
 #### AsyncDaytonaV2Client.stop
 
@@ -1204,7 +1510,15 @@ Pause a sandbox by handle or id; see `AsyncSandbox.pause`.
 async def resume(sandbox: Union[AsyncSandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Resume a sandbox by handle or id; see `AsyncSandbox.resume`.
+Restore paused memory by handle or id; see `AsyncSandbox.resume`.
+
+#### AsyncDaytonaV2Client.restart
+
+```python
+async def restart(sandbox: Union[AsyncSandbox, str], /, *, timeout: float = 60) -> None
+```
+
+Restart a sandbox by handle or id; see `AsyncSandbox.restart`.
 
 #### AsyncDaytonaV2Client.delete
 
@@ -1254,8 +1568,15 @@ out of an inherited idle timeout. Project defaults apply to new sandboxes
 only; `daytona.v2.Sandbox.update_lifecycle_policy` never consults them.
 
 Settings unavailable for the sandbox's class and persistence are rejected before
-sending the request. Linux supports `delete`; persistent macOS sandboxes
-also support `stop`. Pause macOS explicitly with `daytona.v2.Sandbox.pause`.
+sending the request. `delete` is available everywhere; `stop` requires
+persistence and is unavailable on GPU sandboxes. `pause` requires a
+persistent Linux sandbox. Pause macOS explicitly with `daytona.v2.Sandbox.pause`.
+`wake_on_request=True` requires persistent Linux; incoming authenticated toolbox, SSH and private-preview
+requests start a stopped or resume a paused sandbox. `False` disables it.
+
+A deadline is the earliest time its action runs, not an exact time: the
+platform acts on it shortly after it passes, so a sandbox can still be
+running for some seconds after `timeout_at` / `idle_timeout_at`.
 
 **Attributes**:
 
@@ -1263,6 +1584,7 @@ also support `stop`. Pause macOS explicitly with `daytona.v2.Sandbox.pause`.
 - `on_timeout` _LifecycleAction_
 - `idle_expiry_seconds` _int_
 - `on_idle_timeout` _LifecycleAction_
+- `wake_on_request` _bool_
 
 ## ListResult
 
@@ -1297,8 +1619,10 @@ class Resources()
 Linux sandbox resources; CPU is cores (1 core = 2 vCPUs), memory and disk are GiB.
 
 `cpu`/`memory`/`disk` are the request: what is reserved and billed as a
-floor. `cpu_max`/`memory_max`/`disk_max` are the limits: the boot shape
-and the ceiling, the system cap when omitted. Set each limit equal to its
+floor. `cpu_max`/`memory_max`/`disk_max` are the limits, the system
+cap when omitted: the sandbox boots with `cpu_max * 2` vCPUs, while its memory can
+start smaller and grow on demand up to `memory_max` (see
+`AsyncDaytona.create`, "Visible resources"). Set each limit equal to its
 request for a fixed shape. Requests below the platform minimums are raised
 to them, so a fixed shape below a minimum is refused. `cpu_max` is a
 multiple of 0.5 cores: the sandbox boots `cpu_max * 2` vCPUs. A memory or
@@ -1325,6 +1649,7 @@ class NetworkPolicyInput(TypedDict, total=False)
 - `block_all` _bool \| None_
 - `allow_cidrs` _Sequence\[str\]_
 - `allow_domains` _Optional\[Sequence\[str\]\]_
+- `outbound_proxy` _Optional\[OutboundProxyInput\]_
 
 ## NetworkPolicy
 
@@ -1339,6 +1664,7 @@ class NetworkPolicy()
 - `block_all` _bool = False_
 - `allow_cidrs` _tuple\[str, ...\] = ()_
 - `allow_domains` _Optional\[tuple\[str, ...\]\] = None_
+- `outbound_proxy` _Optional\[OutboundProxy\] = None_
 
 ## NetworkPolicyInfo
 
@@ -1498,6 +1824,44 @@ at creation.
 - `memory` _Optional\[float\] = None_
 - `disk` _Optional\[float\] = None_
 
+## OutboundProxyInput
+
+```python
+class OutboundProxyInput(TypedDict)
+```
+
+The HTTP or HTTPS forward proxy a network policy sends web egress through.
+
+`url` is `http://` or `https://`, a host and an optional port.
+`credentials_secret` names a project secret whose value is
+`username:password`, sent to the proxy as basic proxy authorization; it
+needs an `https` URL, and the secret's `allowed_domains` must include
+the proxy host (`["*"]` for an IP address host). Omitting it, or passing
+`None` or `""`, uses the proxy without credentials. macOS sandboxes
+refuse an outbound proxy.
+
+**Attributes**:
+
+- `url` _str_
+- `credentials_secret` _NotRequired\[Optional\[str\]\]_
+
+## OutboundProxy
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class OutboundProxy()
+```
+
+The forward proxy a policy sends egress through, as the API reports it.
+
+`url` is normalized (`<scheme>://<host>:<port>`); `credentials_secret`
+is `None` when the proxy is used without credentials.
+
+**Attributes**:
+
+- `url` _str_
+- `credentials_secret` _Optional\[str\] = None_
+
 ## OrganizationLimits
 
 ```python
@@ -1552,7 +1916,7 @@ An API key's metadata (`current_api_key()`); the token itself is never returned.
 class UsageLimit()
 ```
 
-A limit and the usage counted against it; `limit` `None` means unlimited.
+A limit and the usage counted against it; `limit` `None` means no limit, except on a count whose limit is not returned.
 
 **Attributes**:
 
@@ -1635,3 +1999,12 @@ read back raised; `0` and anything below -1 are rejected.
 
 `timeout_seconds` does NOT accept it: the timeout cannot be disabled, so
 `timeout_seconds` must be `>= 1` (`-1` and `0` are rejected).
+
+## RegistryKind
+
+```python
+RegistryKind = Literal['basic', 'ghcr', 'gcr', 'ecr', 'ecr_role', 'unknown']
+```
+
+How a registry credential authenticates; `unknown` for a kind this
+release does not know (the wire string is on `raw_kind`).

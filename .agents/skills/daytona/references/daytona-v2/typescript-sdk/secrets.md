@@ -1,20 +1,12 @@
 # Secrets (TypeScript SDK)
 
-Inject project secrets into sandbox network traffic without exposing the plaintext to sandbox code.
+Sensitive values stored apart from the sandboxes that use them.
 
-Secrets store sensitive values such as API keys, tokens, and passwords for use across your sandboxes. They let sandbox code authenticate to external services without hardcoding credentials into your source, snapshots, or sandbox environment variables.
+Secrets are sensitive values, such as API keys and passwords, that are stored apart from the sandboxes whose code uses them. They let code in a sandbox authenticate to external services without writing a credential into its source, its image, or its environment.
 
-Daytona injects secrets into the outbound HTTPS traffic of a sandbox without ever placing the plaintext inside the sandbox. A secret is a project-scoped, encrypted credential, and instead of an environment variable holding the actual API key, the sandbox holds an opaque placeholder token. An outbound proxy replaces the placeholder with the real value before the request reaches its destination, and only when the request goes to a host you have allowed.
+Daytona keeps the plaintext of a secret outside the sandbox, which holds an opaque placeholder in its place. A secret is an encrypted credential of one project, and its real value appears only in outbound HTTPS requests to the hosts it allows.
 
-Use secrets to give a sandbox an LLM API key or a database password while keeping the plaintext out of its environment, file system, process arguments, and logs. Code in the sandbox can use the credential to reach an approved host but cannot read the value or send it to any other host. The proxy does not rewrite responses, so an approved host that echoes the credential returns the plaintext value to the sandbox.
-
-| **Field**           | **Description**                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Name**            | Unique name within the project, 1 to 256 letters, digits, and underscores, not starting with a digit. Doubles as the environment variable name in the sandbox. |
-| **Value**           | The plaintext value, up to 64 KiB. Encrypted at rest and never returned by the API after creation.                                               |
-| **Description**     | Optional human-readable description.                                                                                                             |
-| **Allowed Domains** | Allowlist of hosts the secret may be sent to. Supports exact hosts, wildcard subdomains, or any verified host. Required.                 |
-| **Updated At**      | Timestamp of the last write.                                                                                                                     |
+Use secrets to give a sandbox an LLM API key or a database password that the code in it must never read. Attach them when you create the sandbox, or to a running sandbox later. A secret is replaced only in the requests that the code sends, so the code itself places the placeholder where the service expects the credential.
 
 ## Contents
 
@@ -35,7 +27,7 @@ Use secrets to give a sandbox an LLM API key or a database password while keepin
 
 Secrets let sandbox code use a credential for an HTTPS service it cannot read.
 
-- **Model provider keys for agents.** An agent calls a model API with a key it cannot read. The proxy substitutes the key only for the provider's host, so the agent cannot send it anywhere else. Responses pass through unchanged, so a provider that echoes the key returns the plaintext into the sandbox.
+- **Model provider keys for agents.** An agent calls a model API with a key it cannot read. The proxy substitutes the key only for the provider's host, so the agent cannot send it anywhere else. The proxy puts the placeholder back in the provider's responses, so a provider that echoes the key returns only the placeholder.
 
 - **Third-party HTTPS APIs.** Tokens for source control, payment, or other APIs are substituted in each request. The plaintext stays out of files, environment variables, process arguments, and logs. The proxy replaces placeholders in the request line, every header, and the body, so the token can sit wherever the API expects.
 
@@ -49,29 +41,32 @@ Secrets let sandbox code use a credential for an HTTPS service it cannot read.
 
 Substitution scope is the part of the outbound traffic of a sandbox in which the placeholder of a secret is replaced with its real value. Any request outside the scope leaves the sandbox with the placeholder in place of the real value of the secret.
 
-The scope of a secret in a sandbox is the whole HTTPS request over HTTP/1.1, from the request line and query string through every header to the body. The proxy resolves and dials the destination itself and validates its certificate against the system roots, so a sandbox that spoofs DNS, SNI, or the Host header cannot redirect a substituted secret.
+The substitution scope of a secret in a sandbox is the whole HTTPS request, from the request line and query string through every header to the body. A substituted value reaches only the real destination host, even when the sandbox spoofs its DNS, SNI, or Host header.
 
-Send the secret over HTTPS wherever the destination service expects it, such as an Authorization or X-Api-Key header or a JSON body field. Send the placeholder unmodified, because substitution is a literal replacement and an encoded placeholder no longer matches.
+Send the placeholder over HTTPS wherever the destination service expects the credential, in a header or in the body. For a service that expects a username and password, follow [HTTP Basic Auth](#http-basic-auth). Send the placeholder unmodified, because substitution is a literal replacement and an encoded placeholder no longer matches.
 
 | **Case**                             | **Behavior**                                                                                                                                                  |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Cleartext HTTP**                   | A plain `http://` destination cannot be authenticated, so the placeholder is forwarded intact, even to an allowed host.                                       |
 | **Bodies over 1 MiB**                | The body streams through, and placeholders past the first 1 MiB are not replaced.                                                                             |
 | **Transformed placeholders**         | A placeholder that a tool encodes before sending, such as a Basic Auth helper that Base64-encodes credentials, is not replaced, as [HTTP Basic Auth](#http-basic-auth) describes. |
-| **HTTP/2**                           | The proxy speaks HTTP/1.1 and does not offer `h2` during ALPN, so standard clients negotiate HTTP/1.1 and a client that requires HTTP/2, such as a gRPC client, fails. |
-| **Certificate-pinned clients**       | A client that pins a different certificate rejects the leaf of the proxy, so the handshake fails and the request does not reach the destination.              |
+| **Hosts outside the allowlist**      | Once a sandbox has a secret attached, its traffic on ports 80 and 443 to every host passes through the proxy, not only traffic to the allowed hosts of its secrets. Interception starts with the first attached secret, stops when the last one is detached, and cannot be limited to the allowed hosts. A [network policy](./network-limits.md) with a domain allow list routes the same traffic through the proxy without secrets. |
+| **Other ports**                      | Traffic on any port other than 80 and 443, such as 8443, does not pass through the proxy and carries the placeholder as-is.                                    |
+| **Responses**                        | Responses from an allowed host carry the placeholder in place of the real value, and of its Base64 and hex forms, in the status line, headers, body, and trailers. A response body in a content encoding other than gzip returns `502`. |
+| **HTTP/2**                           | The proxy speaks HTTP/1.1 and does not offer `h2` during ALPN, so a client that offers HTTP/1.1 and HTTP/2 negotiates HTTP/1.1, and a client that offers only HTTP/2, such as a gRPC client, fails the handshake. Set such a client to HTTP/1.1, or run it in a sandbox that has neither secrets nor a domain allow list. |
+| **Certificate-pinned clients**       | A client that pins a different certificate or public key rejects the leaf of the proxy, so the handshake fails and the request does not reach the destination. Run such a client in a sandbox that has neither secrets nor a domain allow list. |
 | **Encrypted Client Hello**           | A client that uses Encrypted Client Hello is not supported, and its request does not reach the destination.                                                   |
-| **Non-HTTP protocols**               | Traffic in other protocols on other ports carries the placeholder as-is.                                                                                     |
-| **HTTP/3**                           | A sandbox with secrets blocks UDP port 443, so HTTP/3 clients fall back to TLS over TCP and are substituted normally.                                          |
+| **HTTP/3**                           | A sandbox with secrets blocks UDP port 443, so HTTP/3 clients fall back to TLS over TCP and are substituted normally. A client that requires HTTP/3 works only in a sandbox that has neither secrets nor a domain allow list. |
 | **Another host on a TLS connection** | A request for a host other than the SNI host of its TLS connection returns `403`.                                                                             |
+| **Headers the code does not send**   | The proxy replaces placeholders only in the request the code sends and never adds a header, so the code sets the header that carries the secret. |
 
 ## Certificate trust
 
 Certificate trust is the set of certificate authorities that the TLS clients in a sandbox accept when they verify the certificate of a server. A client that does not trust the authority behind a certificate fails its TLS handshake with that server.
 
-The proxy terminates the TLS connections of a sandbox with its own certificate authority and mints a leaf certificate per destination. The authority is installed in the sandbox before its entrypoint starts. Every process the sandbox spawns gets environment variables that point common clients at the authority, so they trust the leaf certificate without configuration. The install is best-effort: when the image does not allow writes to the CA location, the placeholder environment variables are still set in the sandbox.
+The certificate trust of a sandbox with secrets includes the certificate authority of its outbound proxy, so its TLS clients see a certificate from that authority for each HTTPS destination. The authority is in place before the entrypoint starts, and common clients trust it without configuration.
 
-Point a client that ignores these variables and reads only its own trust store at the CA bundle, or its TLS handshake against the proxy fails. Do not disable certificate verification instead.
+Point a TLS client that reads only its own trust store at the CA bundle below, or its handshake with the proxy fails. Never disable certificate verification to work around it. Secrets add only the proxy authority, so install any other authority that your clients need in the image.
 
 | **File**                     | **Contents**                                       |
 | ---------------------------- | -------------------------------------------------- |
@@ -89,11 +84,11 @@ Point a client that ignores these variables and reads only its own trust store a
 
 ## Host allowlist
 
-A host allowlist is the set of hosts that a secret of a sandbox may be sent to. A request from the sandbox to any other host carries the placeholder instead of the value.
+A host allowlist is the set of hosts that a credential may be sent to. A request to any other host goes out without the credential, so code that sends it to an unlisted host learns nothing.
 
-The host allowlist of a secret is required, and the proxy replaces the placeholder only for requests whose destination host matches an entry in it. The allowlist decides only whether a placeholder is substituted and does not block traffic: a request to a host outside it still leaves the sandbox, carrying the placeholder instead of the value.
+The host allowlist of a secret is part of every secret, and it applies in each sandbox that the secret is attached to. It decides only whether the placeholder is replaced and blocks no traffic, so a request to any other host still leaves the sandbox.
 
-Set the allowed hosts when you [create a secret](#create-a-secret) or [update a secret](#update-a-secret), and list only the hosts the secret requires. A single asterisk allows any verified host, including one a compromised sandbox controls. To restrict which hosts a sandbox can reach at all, set a sandbox [network policy](./network-limits.md), which applies independently of the allowlist of each secret.
+List only the hosts that a secret requires when you [create a secret](#create-a-secret) or [update a secret](#update-a-secret). To restrict which hosts a sandbox can reach at all, set a [network policy](./network-limits.md) instead. A wildcard that allows every host also allows a host that code in the sandbox controls.
 
 | **Rule**                | **Description**                                                                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -111,17 +106,14 @@ Set the allowed hosts when you [create a secret](#create-a-secret) or [update a 
 
 ## Create a secret
 
-Create a secret to store a credential that sandboxes can use without reading it. A secret is a named value in a project, encrypted at rest, together with the hosts it may be sent to.
+Create a secret to store a credential that sandboxes can use without reading it. Creation stores a named credential apart from the code and the images that use it.
 
-A secret belongs to one project, and its name is unique within it. A create is a write to the name of the secret, so a write to a name that already exists replaces that secret. The value is write-only, so it is never shown again after it has been written.
-
-Create a secret from the dashboard or programmatically. Make the write create-only to have it fail when the name is already taken. The check runs in the same transaction as the write, so two concurrent creates cannot overwrite each other's value.
-
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/secrets)
+1. Go to [Daytona Secrets ↗](https://app.daytona.com/dashboard/secrets)
 2. Click **Create Secret**
-3. Enter a **Name** and a **Value**
-4. Optionally enter a **Description** and a comma-separated list of **Allowed Domains**
-5. Click **Create**
+3. Enter the name
+4. Enter the value
+5. Enter the allowed domains
+6. Click **Create**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -137,19 +129,15 @@ await daytona.v2.secrets.set('MY_API_KEY', 'secret-value', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the secret name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, and underscores<br />**Example:** `'MY_API_KEY'` |
-| `value` | Sets the secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Example:** `'secret-value'` |
-| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `['*']` for any verified host<br />**Example:** `['api.example.com']` |
-| `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `''` for no description<br />**Example:** `'Example API key'` |
+| `name` | Sets the secret name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, and underscores |
+| `value` | Sets the secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
+| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `['*']` for any verified host |
+| `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `''` for no description |
 | `ifNotExists` | Makes the write create-only.<br />**Default:** `false` |
 
 ## Use a secret in a sandbox
 
-Use a secret in a sandbox to let its code authenticate with the credential without holding the value. An attached secret is an environment variable named after it, set to a placeholder.
-
-The secrets of a sandbox are attached by name when it is created, and their variables are set before the entrypoint starts, so every process, session, PTY, and SSH exec in the sandbox inherits them. Code reads a variable as usual and sends it in an outbound HTTPS request, and the proxy substitutes the real value only in requests to the allowed hosts of the secret. A stored secret cannot be injected under a different variable name.
-
-Attach secrets when you create the sandbox from the dashboard or programmatically, and send each variable within the [substitution scope](#substitution-scope). Every name must exist in the project, or the create fails before any sandbox is scheduled. Duplicate names collapse to one. To change which secrets are attached after the create, [update secrets in a sandbox](#update-secrets-in-a-sandbox).
+Use a secret in a sandbox to let its code authenticate with the credential without holding the value. Attaching a secret to a sandbox makes the credential available to the code that runs in it.
 
 | **Case**                                         | **Attached secrets**                                                                                                     |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
@@ -159,10 +147,10 @@ Attach secrets when you create the sandbox from the dashboard or programmaticall
 | **Snapshot taken before secrets were recorded**  | No secrets are attached, and the [capture status](#get-sandbox-secrets) of the copy reports this case.                  |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Click **Create Sandbox**
-3. Open the **Environment** tab and click **Manage secrets**
-4. Select the secrets to attach and return to the form
-5. Click **Create**
+2. Click **Create**
+3. Open the **Environment** section
+4. Select the secret
+5. Click **Create Sandbox**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -176,15 +164,11 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `secrets` | Attaches project secrets by name at sandbox create.<br />**Example:** `['MY_API_KEY']` |
+| `secrets` | Attaches project secrets by name at sandbox create. |
 
 ## Get sandbox secrets
 
-Get sandbox secrets to see which secrets are attached to a sandbox and whether the sandbox has applied them. The attached secrets are named, never shown as values or placeholders.
-
-The secrets of a sandbox change in the background, so a read reports a change as pending until the sandbox has the new set. A sandbox restored from a snapshot or forked also reports a capture status, which shows whether it received every secret its source had.
-
-Get the secrets before every [replace](#update-secrets-in-a-sandbox), because the replace must send back the revision tag of the read. After a replace, repeat the get until the change is applied or has failed with an error.
+Get sandbox secrets to see which secrets are attached to a sandbox and whether the sandbox has applied them. A get reads the current state of a resource and changes nothing on the server.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -196,17 +180,9 @@ const info = await sandbox.getSecrets()
 console.log(info.secrets, info.status, info.etag)
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux sandbox without GPUs.
-
 ## Update secrets in a sandbox
 
-Update secrets in a sandbox to attach or detach secrets after the sandbox is created. An update replaces the full set of secrets attached to the sandbox.
-
-A replace names every secret the sandbox keeps: names left out are detached, names that stay keep their placeholders, and new names get new ones. The sandbox applies the change in the background. Running processes keep their environment, and later processes see the new names.
-
-Send the revision tag of the last [get](#get-sandbox-secrets) in every replace. If the secrets changed since then, the replace fails instead of overwriting, so get them again and retry with the new tag. The replace reports the change as pending, and a later get reports it as applied or failed with an error.
+Update secrets in a sandbox to attach or detach secrets after the sandbox is created. A full update replaces the whole set with the one in the request, so an item left out is removed.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -224,21 +200,12 @@ console.log(updated.status) // pending until the sandbox applies the change
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `secrets` | Sets the full list of project secret names attached to the sandbox.<br />**Required**<br />**Format:** names without duplicates<br />**Value:** `[]` for no secrets<br />**Example:** `['MY_API_KEY', 'GITHUB_TOKEN']` |
-| `ifMatch` | Sets the revision tag from the last read.<br />**Required**<br />**Format:** the etag of the last getSecrets() or replaceSecrets() result<br />**Example:** `current.etag` |
-
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux sandbox without GPUs. The sandbox must be running, paused, or stopped. A sandbox in a transition, or with a memory snapshot or fork in progress, must settle first.
-> - **Polling:** Repeat getSecrets() until the status is `applied`.
+| `secrets` | Sets the full list of project secret names attached to the sandbox.<br />**Required**<br />**Format:** names without duplicates<br />**Value:** `[]` for no secrets |
+| `ifMatch` | Sets the revision tag from the last read.<br />**Required**<br />**Format:** the etag of the last getSecrets() or replaceSecrets() result |
 
 ## Verify substitution
 
-Verify substitution to confirm that the proxy replaces the placeholder of a secret in requests from a sandbox to an allowed host. A verification calls the real service with the secret and checks whether the service accepts or rejects the request.
-
-A service that rejects the placeholder accepts a request from the sandbox only when the proxy has substituted the real value. GitHub rejects a placeholder token, so a successful call to GitHub from the sandbox shows that the request carried the real token.
-
-Store a GitHub token as a secret allowed for api.github.com, then call the GitHub user endpoint from the sandbox. Do not use an echo or debugging service you would not trust with the plaintext. Responses are not rewritten, so such a service returns the real value to the sandbox.
+Verify substitution to confirm that a secret reaches an allowed host in the requests from a sandbox. A verification calls the real service with the secret and checks whether the service accepts or rejects the request.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -261,16 +228,12 @@ console.log(response.output) // 200 proves substitution works
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Example:** `['api.github.com']` |
-| `secrets` | Attaches project secrets by name at sandbox create.<br />**Example:** `['GITHUB_TOKEN']` |
+| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required** |
+| `secrets` | Attaches project secrets by name at sandbox create. |
 
 ## HTTP Basic Auth
 
 HTTP Basic Auth is an authentication scheme in which a request from a sandbox carries a Base64-encoded username and password in its Authorization header. The server decodes the header to read the credential, so only HTTPS keeps it private.
-
-A Basic Auth helper in an HTTP client encodes the credential inside the sandbox, so the header carries the encoded username and placeholder, and no longer the placeholder itself. The proxy cannot substitute it, and the upstream service rejects the request. A secret that already holds the encoded username and password pair appears unmodified in the header, so the proxy substitutes it for requests to the allowed hosts of the secret.
-
-Encode the username and password outside the sandbox, store the encoded value as a secret, and send the variable after the word Basic in the Authorization header. Do not give the variable to a Basic Auth helper, which would Base64-encode it again.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -293,28 +256,38 @@ const response = await sandbox.process.run(
 console.log(response.output)
 ```
 
-> **Notes:**
->
-> - **Clients:** To send the full header value instead, store `Basic Base64(username:password)` as the secret value, and then send `Authorization: $BASIC_AUTH`.
+### Git over HTTPS
+
+Git over HTTPS authenticates each request to a remote repository with HTTP Basic Auth: a username and a token, Base64-encoded in the Authorization header. Hosts such as GitHub accept a personal access token as the password.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+
+const payload = Buffer.from('x-access-token:YOUR_GITHUB_TOKEN').toString('base64')
+
+await daytona.v2.secrets.set('GIT_AUTH', payload, {
+  allowedDomains: ['github.com'],
+})
+
+const sandbox = await daytona.v2.create({
+  secrets: ['GIT_AUTH'],
+})
+
+const response = await sandbox.process.run(
+  'git -c http.extraHeader="Authorization: Basic $GIT_AUTH" clone https://github.com/your-org/private-repo.git'
+)
+console.log(response.output)
+```
 
 ## Operations
 
 Operations on secrets act on secrets that already exist in a project. They read the metadata of stored secrets and change or remove the ones a project no longer needs.
 
-A secret lives in its project under its unique name until it is deleted, and no read returns its value after creation. A secret stays in place while a sandbox or bucket volume references it.
-
-Use the operations below to find a secret by name, change its value or allowed hosts, and delete it. Each operation requires the matching secrets [permission](#permissions).
-
 ### List secrets
 
 List secrets to find the secrets of a project by name. A paginated list returns a large collection in pages, and each page continues where the previous one ended.
-
-A list of secrets covers one project and returns its secrets one page at a time, ordered by name. Each entry holds the metadata of a secret, never its value.
-
-Use a list to find the name of a secret to attach to a sandbox or to update. The list comes in pages. To read every page of the list in a single pass instead, [iterate over all secrets](#iterate-over-all-secrets).
-
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/secrets)
-2. Use the search field to filter the list by name
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -327,16 +300,12 @@ secrets.items.forEach((secret) => console.log(secret.name))
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cursor` | Continues from a previous page.<br />**Example:** `secrets.nextCursor` |
+| `cursor` | Continues from a previous page. |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
 ##### Iterate over all secrets
 
 Iterate over all secrets to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
-
-Iteration over the secrets of a project requests the pages one after another and yields the secrets one at a time. The iteration ends after the last page.
-
-Use iteration when a script needs every secret of the project, without requesting each page yourself. In the CLI, the list command follows every page with the all flag.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -348,13 +317,38 @@ for await (const secret of daytona.v2.secrets.iter()) {
 }
 ```
 
+### Search secrets
+
+Search secrets to find the ones that match a text query or a set of filters. A search matches stored resources against the query and filters and returns them sorted, one page at a time.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+
+const page = await daytona.v2.secrets.search({ q: 'openai', sort: 'updated_at', order: 'desc' })
+for (const secret of page.items) {
+  console.log(secret.name, secret.allowedDomains)
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `allowedDomain` | Matches the secrets that allow this host exactly. |
+| `cursor` | Continues from a previous page.<br />**Format:** the nextCursor of a previous page with the same filters and sort |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `name` | Matches one secret name exactly. |
+| `namePrefix` | Matches the names that start with this prefix, with letter case. |
+| `order` | Sets the sort order.<br />**Default:** `asc`<br />**Value:** `asc` or `desc` |
+| `q` | Matches free text against any part of the name or the description, ignoring letter case. |
+| `sort` | Sets the sort field.<br />**Default:** `name`<br />**Value:** `name`, `created_at`, or `updated_at` |
+
 ### Get a secret
 
-Get a secret to read its allowed domains, description, and update time by name. A get reads one resource by its identifier and changes nothing on the server.
+Get a secret to read its details by name. A get reads one resource by its identifier and changes nothing on the server.
 
-A get of a secret reads a single secret of the project by its unique name. The get returns the stored metadata of that secret, but never its value.
-
-Use a get to check which hosts a secret may be sent to before you attach it to a sandbox. To change the hosts or the value, [update the secret](#update-a-secret).
+1. Go to [Daytona Secrets ↗](https://app.daytona.com/dashboard/secrets)
+2. Enter the name in the search field
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -366,21 +360,18 @@ const secret = await daytona.v2.secrets.get('MY_API_KEY')
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the secret to get by name.<br />**Required**<br />**Example:** `'MY_API_KEY'` |
+| `name` | Sets the secret to get by name.<br />**Required** |
 
 ### Update a secret
 
 Update a secret to change its value or the hosts it may be sent to. An update overwrites the stored fields of an existing resource and keeps its identifier.
 
-An update of a secret is the same write as a create, and it replaces the stored value. The current value cannot be shown, so every update carries a new value.
-
-Update a secret from the dashboard or programmatically. The API and the SDKs require the allowed domains and replace them. The API also clears the description when the request omits it, while the SDKs keep it unless a new one is given. The CLI keeps the stored description and allowed domains unless the command sets new ones.
-
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/secrets)
-2. Click the **⋮** menu of the secret and click **Edit**
-3. Enter a **New Value**
-4. Adjust the **Description** and **Allowed Domains** as needed
-5. Click **Save**
+1. Go to [Daytona Secrets ↗](https://app.daytona.com/dashboard/secrets)
+2. Click **⋯** next to the secret
+3. Click **Edit**
+4. Enter the new value in **New Value**
+5. Enter the allowed domains in **Allowed Domains**
+6. Click **Save**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -394,21 +385,41 @@ await daytona.v2.secrets.set('MY_API_KEY', 'new-secret-value', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `value` | Sets the new secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Example:** `'new-secret-value'` |
-| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `['*']` for any verified host<br />**Example:** `['api.example.com', '*.example.com']` |
-| `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `''` for no description<br />**Example:** `'Example API key'` |
+| `value` | Sets the new secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
+| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `['*']` for any verified host |
+| `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `''` for no description |
+
+##### Update part of a secret
+
+Update part of a secret to change only some of its fields and keep the rest. A partial update sends only the fields it changes, and the stored values of the other fields stay as they are.
+
+**API:**
+
+```bash
+# Without value, every host must already be allowed by the stored hosts
+curl 'https://api.daytona.com/secrets/MY_API_KEY' \
+  --request PATCH \
+  --header 'Authorization: Bearer YOUR_API_KEY' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "allowed_domains": ["api.example.com"],
+  "description": "Example API key"
+}'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `allowed_domains` | Sets the hosts that the secret may be sent to.<br />**Default:** the stored hosts<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `["*"]` for any verified host |
+| `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `null` for no description |
+| `value` | Sets the new secret value.<br />**Default:** the stored value<br />**Maximum:** 64 KiB |
 
 ### Delete a secret
 
 Delete a secret to remove a credential that the project no longer needs. Deletion removes a resource permanently, together with the data stored only in it.
 
-A delete removes the secret from its project. A later snapshot restore or fork does not attach the deleted secret, even when the source sandbox had it at capture.
-
-Delete a secret from the dashboard or programmatically, after detaching it from every sandbox. To revoke a secret but keep it, [update](#update-a-secret) it with a new value or narrower allowed domains.
-
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/secrets)
-2. Click the **⋮** menu of the secret and click **Delete**
-3. Click **Delete** to confirm
+1. Go to [Daytona Secrets ↗](https://app.daytona.com/dashboard/secrets)
+2. Click **⋯** next to the secret
+3. Click **Delete**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -420,12 +431,7 @@ await daytona.v2.secrets.delete('MY_API_KEY')
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the secret to delete by name.<br />**Required**<br />**Example:** `'MY_API_KEY'` |
-
-> **Notes:**
->
-> - **Prerequisites:** No sandbox or bucket volume may reference the secret.
-> - **Order:** To detach the secret from a sandbox, [replace the sandbox secrets](#update-secrets-in-a-sandbox) first.
+| `name` | Sets the secret to delete by name.<br />**Required** |
 
 ## Permissions
 

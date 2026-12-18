@@ -1,14 +1,15 @@
 ---
 title: "Running Evals on Traces"
+sidebarTitle: "Run evals on traces"
 description: How to use an LLM judge to label and score your application
 ---
 
 import ConnectToPhoenixPython from "../../../../snippets/connect-to-phoenix-python.mdx";
 
 
-This guide will walk you through the process of evaluating traces captured in Phoenix, and exporting the results to the Phoenix UI.
+You can evaluate traces captured in Phoenix and log the results back to the Phoenix UI.
 
-This process is similar to the [evaluation quickstart guide](/docs/phoenix/get-started/get-started-evaluations), but instead of creating your own dataset or using an existing external one, you'll export a trace dataset from Phoenix and log the evaluation results to Phoenix.
+This process is similar to the [experiments quickstart](/docs/phoenix/get-started/get-started-experiments), but instead of creating your own dataset or using an existing external one, you'll export a trace dataset from Phoenix and log the evaluation results to Phoenix.
 
 ### Install dependencies & Set environment variables
 
@@ -45,7 +46,7 @@ tracer_provider = register(project_name="evaluating_traces_quickstart")
 
 ### Prepare trace dataset
 
-For the sake of making this guide fully runnable, we'll briefly generate some traces and track them in Phoenix. Typically, you would have already captured traces in Phoenix and would skip to "Download trace dataset from Phoenix"
+To make the example fully runnable, first generate some traces and track them in Phoenix. Typically, you would have already captured traces in Phoenix and would skip to "Download trace dataset from Phoenix"
 
 ```bash
 %%bash
@@ -205,10 +206,8 @@ annotation_df = to_annotation_dataframe(results_df)
 Client().spans.log_span_annotations_dataframe(dataframe=annotation_df)
 ```
 
-From here you can continue collecting and evaluating traces, or move on to one of these other guides:
+## Next steps
 
-* If you're interested in more complex evaluation and evaluators, start with [how to use LLM as a Judge evaluators](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge)
-
-* If you're ready to start testing your application in a more rigorous manner, check out [how to run structured experiments](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments)
-
-
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Run experiments via the SDK](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): test your application on a dataset in code.
+- [LLM as a judge](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge): how a model judges the output of your application.

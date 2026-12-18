@@ -81,12 +81,16 @@ Reserve count Macs of one model in region in one request. minCount (default coun
 #### get()
 
 ```ts
-get(id: string): Promise<MacReservation>;
+get(reservationId: string): Promise<MacReservation>;
 ```
+
+Fetch one Mac reservation of the organization by its id. A reservation
+that does not exist, or belongs to another organization, throws
+`NotFoundError`.
 
 **Parameters**:
 
-- `id` _string_
+- `reservationId` _string_
 
 **Returns**:
 
@@ -125,14 +129,16 @@ One page of the organization's reservations.
 #### renew()
 
 ```ts
-renew(id: string, options: RenewReservationOptions = {}): Promise<MacReservation>;
+renew(
+   reservationId: string,
+   options: RenewReservationOptions = {}): Promise<MacReservation>;
 ```
 
 Renew the reservation for its next period, which the server charges. The request always carries an Idempotency-Key: idempotencyKey when given, otherwise a random key the SDK generates for this call. Pass your own key if you may retry, so a retry after a lost response does not pay for a second period. Throws LimitExceededError (a RateLimitError) with limit === 'max_mac_reservations' when the renewal would keep the organization over its Mac reservation limit.
 
 **Parameters**:
 
-- `id` _string_
+- `reservationId` _string_
 - `options` _RenewReservationOptions = \{\}_
 
 **Returns**:
@@ -142,7 +148,9 @@ Renew the reservation for its next period, which the server charges. The request
 #### update()
 
 ```ts
-update(id: string, options: UpdateReservationOptions): Promise<MacReservation>;
+update(
+   reservationId: string,
+   options: UpdateReservationOptions): Promise<MacReservation>;
 ```
 
 Turn the reservation's auto-renewal on or off. Turning it on needs the
@@ -152,7 +160,7 @@ without that access, so an organization can stop a reservation renewing. Fails w
 
 **Parameters**:
 
-- `id` _string_
+- `reservationId` _string_
 - `options` _UpdateReservationOptions_
 
 **Returns**:

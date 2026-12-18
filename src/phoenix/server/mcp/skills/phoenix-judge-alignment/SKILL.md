@@ -1,6 +1,6 @@
 ---
 name: phoenix-judge-alignment
-description: Check and improve an LLM-as-a-judge evaluator against human labels in Phoenix. Turn human annotations into a labeled dataset, measure how often the judge catches real failures and how often its flags are wrong, read the disagreements, revise the judge prompt, and decide whether the judge is trustworthy enough to block, alert, or gate on. Use for "can we trust this judge", "does the eval agree with our reviewers", "improve the judge prompt", "the judge flags too many good answers", "validate the evaluator", "build a golden dataset from human annotations", or "should we turn this eval on". To write a new judge use phoenix-evals.
+description: Check and improve an LLM-as-a-judge evaluator against human labels in Phoenix. Turn human annotations into a labeled dataset, measure how often the judge catches real failures and how often its flags are wrong, revise the judge prompt, and decide whether the judge is trustworthy enough to gate on. Use for "can we trust this judge", "does the eval agree with our reviewers", "improve the judge prompt", "the judge flags too many good answers", "validate the evaluator", "build a golden dataset from human annotations", or "should we turn this eval on". To write a new judge use phoenix-evals.
 license: Apache-2.0
 compatibility: Requires a Phoenix server with human annotations or a labeled dataset. Python needs arize-phoenix-client and arize-phoenix-evals. TypeScript needs @arizeai/phoenix-client 8.x, @arizeai/phoenix-evals, and Node.js 22.15 or later.
 metadata:

@@ -53,6 +53,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -91,6 +92,7 @@ Manage billing, balances, invoices, and payments.
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`). Automatic top-up is not available for the organization's billing arrangement (`AUTOMATIC_TOP_UP_NOT_AVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 413 | The request body is too large (`PAYLOAD_TOO_LARGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -118,6 +120,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -145,6 +148,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -182,6 +186,7 @@ Manage billing, balances, invoices, and payments.
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 413 | The request body is too large (`PAYLOAD_TOO_LARGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -209,6 +214,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -226,7 +232,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of balances to return (default 25, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -239,6 +245,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -256,7 +263,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of charges to return (default 25, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -269,6 +276,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -298,6 +306,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Charge not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`). The charge did not succeed, so it has no receipt (`CHARGE_NOT_SUCCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -325,6 +334,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -362,6 +372,7 @@ Manage billing, balances, invoices, and payments.
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 413 | The request body is too large (`PAYLOAD_TOO_LARGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -399,6 +410,7 @@ Manage billing, balances, invoices, and payments.
 | 404 | Coupon not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`). The coupon has expired (`COUPON_EXPIRED`). The coupon has reached its redemption limit (`COUPON_LIMIT_REACHED`). The organization has already redeemed this coupon (`COUPON_ALREADY_REDEEMED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 413 | The request body is too large (`PAYLOAD_TOO_LARGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -416,7 +428,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of invoices to return (default 25, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 | `unpaid` | query | boolean | No | Whether to return only unpaid invoices (default false) |
 
@@ -430,6 +442,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -459,6 +472,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Invoice not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`). The invoice cannot be paid online (`INVOICE_NOT_PAYABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -488,6 +502,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Invoice not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`). The invoice is not finalized yet (`INVOICE_NOT_FINALIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -515,6 +530,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -542,6 +558,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -559,7 +576,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of payment methods to return (default 20, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -572,6 +589,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -599,6 +617,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -635,6 +654,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`). The organization is already on the requested plan (`PLAN_UNCHANGED`). An earlier plan change is still in progress (`PLAN_CHANGE_PENDING`). The organization's plan is managed by Daytona and cannot be changed here (`PLAN_MANAGED_BY_OPERATOR`). The requested plan needs a payment method on file (`PAYMENT_METHOD_REQUIRED`). The organization's billing account does not allow this plan (`BILLING_ACCOUNT_CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -661,6 +681,7 @@ Manage billing, balances, invoices, and payments.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -688,6 +709,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -715,6 +737,7 @@ Manage billing, balances, invoices, and payments.
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -743,6 +766,7 @@ Lists the price multiplier for each selectable region. Sandbox resource prices a
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is disabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | The billing service could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -780,6 +804,7 @@ Lists the price multiplier for each selectable region. Sandbox resource prices a
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 413 | The request body is too large (`PAYLOAD_TOO_LARGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -797,7 +822,7 @@ Lists the price multiplier for each selectable region. Sandbox resource prices a
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of usage periods to return (default 12, maximum 60) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -810,6 +835,7 @@ Lists the price multiplier for each selectable region. Sandbox resource prices a
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -837,6 +863,7 @@ Lists the price multiplier for each selectable region. Sandbox resource prices a
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | Billing is still being set up (`BILLING_NOT_PROVISIONED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 501 | Billing is not enabled (`BILLING_DISABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Billing could not complete the request (`BILLING_UNREACHABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Billing is temporarily unavailable (`BILLING_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |

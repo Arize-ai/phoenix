@@ -52,13 +52,26 @@ Built by the SDK: get it from `sandbox.interpreter.createContext()` or `connectC
 
 ### Methods
 
+#### \[Symbol.asyncDispose\]()
+
+```ts
+[Symbol.asyncDispose](): Promise<void>;
+```
+
+Deletes the context on `await using` scope exit, exactly as `close()` does.
+
+**Returns**:
+
+- `Promise<void>`
+
 #### #runMs()
 
 ```ts
 #runMs(
    code: string,
    cwd: string | undefined,
-   timeoutMs: number | undefined): Promise<InterpreterResult>;
+   timeoutMs: number | undefined,
+   signal: AbortSignal | undefined): Promise<InterpreterResult>;
 ```
 
 Run with a caller budget in milliseconds (`0` = unbounded).
@@ -68,6 +81,7 @@ Run with a caller budget in milliseconds (`0` = unbounded).
 - `code` _string_
 - `cwd` _string \| undefined_
 - `timeoutMs` _number \| undefined_
+- `signal` _AbortSignal \| undefined_
 
 **Returns**:
 
@@ -96,7 +110,10 @@ run(
 Execute code inside this interpreter context. Environment variables are
 set when the context is created. If the context vanished, the typed
 SESSION_NOT_FOUND error surfaces unchanged so the caller can recreate the
-context and decide what code, if any, is safe to rerun.
+context and decide what code, if any, is safe to rerun. A run the
+sandbox ended before the code reached a kernel throws
+`KernelUnavailableError`, as
+`InterpreterService.run` describes.
 
 **Parameters**:
 
@@ -118,6 +135,19 @@ The context's JSON-safe identity, for `interpreter.connectContext()`.
 **Returns**:
 
 - `InterpreterContextJSON`
+
+#### toString()
+
+```ts
+toString(): string;
+```
+
+The context's identity, `InterpreterContext(sandboxId='…', contextId='…', language='…')`;
+`util.inspect()` shows the same.
+
+**Returns**:
+
+- `string`
 
 ***
 
@@ -155,6 +185,8 @@ connectContext(
 ```
 
 Reconnect a context by id (with `language`), handle or `toJSON()` identity, without a request.
+With a handle or identity, `language` is optional; one that differs from
+the context's language throws `BadRequestError`.
 
 **Parameters**:
 
@@ -171,7 +203,9 @@ Reconnect a context by id (with `language`), handle or `toJSON()` identity, with
 createContext(options: InterpreterContextOptions): Promise<InterpreterContext>;
 ```
 
-Create an interpreter context: kernel state of its own. `cwd` and `env` apply to every run in it.
+Create an interpreter context: kernel state of its own. `cwd` and `env`
+apply to every run in it. See `run` for what the first use of a
+language installs.
 
 **Parameters**:
 
@@ -221,6 +255,28 @@ Rehydrated `kind:'code'` process handles can replay logs and wait/kill,
 but they do not recreate this decomposed result on another worker.
 A vanished explicit context surfaces the typed SESSION_NOT_FOUND
 error; callers decide whether to recreate the context and what to rerun.
+
+**First run of a language.** The sandbox starts the language's kernel on
+its first run, installing it when the image does not ship it: Python
+installs `ipykernel` from PyPI (`pypi.org`, `files.pythonhosted.org`)
+unless the image's Python already has it and its `venv` module;
+TypeScript and JavaScript
+download Deno from `dl.deno.land` unless `deno` is on the image's `PATH`.
+That run takes a few seconds longer, and under a network policy that
+blocks those hosts it cannot install the kernel: allow those domains, or
+use an image that ships `ipykernel` / `deno`. When the sandbox ends the
+run before the code reaches a kernel (most often a kernel that could not
+be installed or started), this throws `KernelUnavailableError` (503,
+source `SDK`) carrying the sandbox's setup diagnostic. The sandbox
+reports no error code for such a run: a context that is already gone
+when the run is submitted throws SESSION_NOT_FOUND as above, but one
+deleted while the run waits behind another run in it ends the run this
+way and throws this error. A kernel that stops during the run returns
+the output produced so far with `process.reason === 'lost'`; its state
+is gone and the next run starts a new kernel.
+
+A `code` that is not a string, or an empty `language`, throws
+`BadRequestError` before any request.
 
 **Parameters**:
 
@@ -301,7 +357,32 @@ runs; a context takes its environment when it is created.
 - `isolated?` _boolean_
 - `cwd?` _string_
 - `env?` _Readonly\<Record\<string, string\>\>_
-- `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits unbounded.
+- `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits unbounded. It is
+  enforced client-side and covers the whole run:
+
+  - Time queued behind another run in the same context counts. A run whose
+  budget runs out while queued returns a result with `process.reason`
+  `'timed_out'` without starting, and nothing is interrupted.
+  - The setup requests (creating an `isolated` run's throwaway context, then
+  submitting the code) are bounded by the budget left. One that outlives
+  it throws `ClientTimeoutError` (408, `REQUEST_TIMEOUT`), and an isolated
+  run whose context creation used up the budget throws
+  `RequestTimeoutError` (408, `REQUEST_TIMEOUT`) without running the code.
+  The throwaway context is deleted (best effort) either way.
+  - When the budget runs out during the run, the SDK interrupts the kernel
+  (like ^C) and waits up to about 10 more seconds for the run to stop
+  before returning the interrupted result, so a run can take up to about
+  10 seconds longer than `timeoutSeconds` (up to about 20 when the
+  sandbox cannot take the interrupt at once and the SDK keeps retrying
+  it).
+- `signal?` _AbortSignal_ - Aborting it ends the call: the in-flight request is cancelled and the
+  call rejects with the cancellation error (`REQUEST_CANCELLED`, 499, with
+  the signal's reason as `cause`). An already aborted signal sends no
+  request, and a run waiting behind another in its context leaves the
+  queue. The code keeps running in its kernel: an interrupt or a deleted
+  context stops it. An isolated run still tries to delete its context (best
+  effort) before it rejects, and once `timeoutSeconds` has expired the SDK's interrupt
+  request is not cut short by an abort.
 
 ***
 
@@ -312,7 +393,19 @@ Options of `context.run()`: the context fixes the language and environment.
 **Properties**:
 
 - `cwd?` _string_
-- `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits unbounded.
+- `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits unbounded. A run
+  whose budget runs out while queued behind another run in this context
+  returns a result with `process.reason` `'timed_out'` without starting; a
+  code submission that outlives the budget left throws `ClientTimeoutError`
+  (408, `REQUEST_TIMEOUT`); a run whose budget runs out while it runs is
+  interrupted, and the SDK waits up to about 10 more seconds (up to about
+  20 when the interrupt has to be retried) for it to stop, as for
+  `interpreter.run()`.
+- `signal?` _AbortSignal_ - Aborting it ends the call: the in-flight request is cancelled, nothing
+  more is sent, and the call rejects with the cancellation error
+  (`REQUEST_CANCELLED`, 499, with the signal's reason as `cause`). An
+  already aborted signal sends no request. The code keeps running in its
+  kernel: an interrupt or a deleted context stops it.
 
 ***
 

@@ -175,6 +175,7 @@ class Projects:
 
         Raises:
             httpx.HTTPError: If the request fails.
+            httpx.HTTPStatusError: With status 409 if a project with this name already exists.
             ValueError: If the response is invalid.
 
         Example::
@@ -457,6 +458,7 @@ class AsyncProjects:
 
         Raises:
             httpx.HTTPError: If the request fails.
+            httpx.HTTPStatusError: With status 409 if a project with this name already exists.
             ValueError: If the response is invalid.
 
         Example::

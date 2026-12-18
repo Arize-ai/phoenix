@@ -116,8 +116,9 @@ Public endpoints need no token (`token == ""`). The
 returned `daytona.v2.types.PreviewLink` also carries
 `expires_at` when the token's expiry is known. For private
 endpoints, a handle permitted to mint gets a short-lived sandbox
-access token scoped to exactly this
-port. Otherwise the preview-url token is passed through unchanged.
+access token scoped to exactly this port, minted in place of the
+preview-url route's token. Otherwise, or if minting fails, the
+preview-url token is passed through unchanged.
 Token contents are not used to infer access permissions.
 
 A port that is not exposed yet is exposed first (privately, as
@@ -262,8 +263,9 @@ Public endpoints need no token (`token == ""`). The
 returned `daytona.v2.types.PreviewLink` also carries
 `expires_at` when the token's expiry is known. For private
 endpoints, a handle permitted to mint gets a short-lived sandbox
-access token scoped to exactly this
-port. Otherwise the preview-url token is passed through unchanged.
+access token scoped to exactly this port, minted in place of the
+preview-url route's token. Otherwise, or if minting fails, the
+preview-url token is passed through unchanged.
 Token contents are not used to infer access permissions.
 
 A port that is not exposed yet is exposed first (privately, as

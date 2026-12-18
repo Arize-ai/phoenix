@@ -8,7 +8,7 @@ import RegisterTracerPython from "../../../../snippets/register-tracer-python.md
 [Z.ai](https://z.ai/) provides GLM models through an API compatible with the OpenAI SDK. Set the OpenAI client's `base_url` to Z.ai and use [`openinference-instrumentation-openai`](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) to send LLM traces to Phoenix.
 
 <Note>
-This page instruments OpenAI SDK calls to Z.ai's OpenAI-compatible endpoint. It is not a separate Z.ai-specific OpenInference instrumentor.
+Z.ai's endpoint is OpenAI-compatible, so the OpenAI instrumentor traces your OpenAI SDK calls to it. There is no separate Z.ai-specific OpenInference instrumentor.
 </Note>
 
 ## Install

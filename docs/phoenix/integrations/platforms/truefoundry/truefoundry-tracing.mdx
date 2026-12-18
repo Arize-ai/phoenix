@@ -7,7 +7,7 @@ keywords: ["truefoundry", "ai gateway", "llm gateway", "opentelemetry", "otlp", 
 [TrueFoundry](https://www.truefoundry.com/ai-gateway) is an enterprise AI gateway that fronts 1000+ models across 40+ providers behind a single OpenAI-compatible endpoint. The gateway is OpenTelemetry-native: with a one-time configuration in the TrueFoundry dashboard, **every** request that flows through the gateway is exported to Phoenix as a trace — no application code or instrumentation required.
 
 <Note>
-This page configures the gateway to export traces for all of its traffic. To instead instrument your **own application's** calls to the gateway from Python, see the [TrueFoundry LLM provider integration](/docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing).
+The gateway can export traces for all of its traffic. To instead instrument your **own application's** calls to the gateway from Python, see the [TrueFoundry LLM provider integration](/docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing).
 </Note>
 
 ## Launch Phoenix
@@ -44,7 +44,7 @@ Once configured, every request through the gateway is exported to Phoenix. Open 
 
 <CardGroup>
   <Card
-    icon="book-open"
+    icon="book"
     href="https://www.truefoundry.com/docs/ai-gateway/intro-to-llm-gateway"
     title="TrueFoundry AI Gateway Documentation"
     horizontal

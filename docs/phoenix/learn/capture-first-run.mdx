@@ -19,7 +19,7 @@ For the Wonder Toys walkthrough, you'll need:
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) to run Phoenix and the Python backend.
 - An [Anthropic API key](https://console.anthropic.com/) for the default model. An OpenAI alternative is shown in Step 2.
 
-For this walkthrough, we'll use the [LangChain Python version of Wonder Toys](/docs/phoenix/integrations/python/langchain/langchain-tracing), though Phoenix also supports [other frameworks](/docs/phoenix/integrations). Keep 2 terminals open: one for Phoenix and one for the app.
+We'll use the [LangChain Python version of Wonder Toys](/docs/phoenix/integrations/python/langchain/langchain-tracing), though Phoenix also supports [other frameworks](/docs/phoenix/integrations). Keep 2 terminals open: one for Phoenix and one for the app.
 
 ## Step 1: Start Phoenix
 
@@ -62,8 +62,8 @@ LangChain will record the model calls in Step 3. The [Anthropic setting](https:/
 
 Keep working in `no-observability/langchain-py`; the file paths below start from this folder.
 
-<Accordion title="Use OpenAI for this lesson instead">
-  You can use OpenAI for this lesson if you prefer. Later lessons use Anthropic, so keep the default model if you want to follow those commands unchanged.
+<Accordion title="Use OpenAI instead">
+  You can use OpenAI here if you prefer. Later steps in Phoenix Academy use Anthropic, so keep the default model if you want to follow those commands unchanged.
 
   You can use [ChatOpenAI](https://docs.langchain.com/oss/python/integrations/chat/openai) with the same LangChain instrumentation. Add `langchain-openai` to `backend/requirements.txt`, then replace the Anthropic key in `.env.local` with your [OpenAI API key](https://platform.openai.com/api-keys):
 
@@ -90,10 +90,10 @@ Keep working in `no-observability/langchain-py`; the file paths below start from
 
 ## Step 3: Record the model and tool calls
 
-With the app configured, let's enable [**auto instrumentation**](/docs/phoenix/integrations/python/langchain/langchain-tracing) to record its model and tool calls. You can add the setup code yourself or ask a coding assistant to do it.
+With the app configured, let's enable [**auto instrumentation**](/docs/phoenix/integrations/python/langchain/langchain-tracing) to record its model and tool calls. You can add the setup code yourself or have your coding agent do it.
 
 <Tabs>
-  <Tab title="Add the code yourself">
+  <Tab title="Manual" icon="code">
     Add these packages to [`backend/requirements.txt`](https://github.com/Arize-ai/project-rosetta-stone/blob/main/no-observability/langchain-py/backend/requirements.txt) to record calls and send them to Phoenix:
 
     ```text wrap
@@ -119,8 +119,8 @@ With the app configured, let's enable [**auto instrumentation**](/docs/phoenix/i
     import backend.tracing
     ```
   </Tab>
-  <Tab title="Use a coding assistant">
-    If you have a coding assistant such as Claude Code or Codex installed, you can use Phoenix's [setup command](/docs/phoenix/integrations/developer-tools/cli#connect-a-project-with-px-setup) to add tracing. Run it from `no-observability/langchain-py`:
+  <Tab title="With your coding agent" icon="robot">
+    If you have a coding agent such as Claude Code or Codex installed, you can use Phoenix's [setup command](/docs/phoenix/integrations/developer-tools/cli#connect-a-project-with-px-setup) to add tracing. Run it from `no-observability/langchain-py`:
 
     ```bash
     npx -y @arizeai/phoenix-cli setup \
@@ -131,17 +131,17 @@ With the app configured, let's enable [**auto instrumentation**](/docs/phoenix/i
 
     Use your Phoenix address for `--endpoint` if it differs from the example.
 
-    - Choose your assistant and follow the prompts to add tracing. Setup checks that a trace arrives and may send a test request using your model API key.
+    - Choose your agent and follow the prompts to add tracing. Setup checks that a trace arrives and may send a test request using your model API key.
     - Ask it to keep registration in `backend/tracing.py`, with the provider named `_tracer_provider`.
     - Review its changes: check those names, confirm tracing starts before the agent, and verify the project is **wonder-toys**.
   </Tab>
 </Tabs>
 
-We chose `tracing.py` and `_tracer_provider` for these lessons; the next lesson reuses those names.
+Keep the names `tracing.py` and `_tracer_provider`. You'll reuse them when you [add an agent span](/docs/phoenix/learn/add-context-to-traces).
 
 ## Step 4: Send a shopping request
 
-With tracing in place, start the app from `no-observability/langchain-py` in the second terminal. If your coding assistant already started it, stop the app before running this command so it loads your changes:
+With tracing in place, start the app from `no-observability/langchain-py` in the second terminal. If your coding agent already started it, stop the app before running this command so it loads your changes:
 
 ```bash
 UV_PYTHON=3.11 npm run dev
@@ -155,8 +155,8 @@ When the app is ready, you'll see its address next to **Local** in your terminal
 Find dinosaur toys for a 6-year-old under $25. Recommend at most 3 options.
 ```
 
-<Frame caption="Enter the request in the chat box, then select Send.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/wonder-toys-request-ready-6ad848e2a282.png" alt="Wonder Toys in light mode with the dinosaur toy request entered in the chat box and the purple Send button beside it." />
+<Frame caption="The dinosaur toy request in the Wonder Toys chat box.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/wonder-toys-request-ready-2026-12.webp" alt="Wonder Toys with the dinosaur toy request entered in the chat box and the purple Send button beside it." />
 </Frame>
 
 Wait for the reply, then return to Phoenix. Keep both terminals running.
@@ -164,11 +164,6 @@ Wait for the reply, then return to Phoenix. Keep both terminals running.
 ## Step 5: Find your first trace
 
 Now let's see what happened when the agent handled your request. A [**trace**](/docs/phoenix/tracing/concepts-tracing/what-are-traces#traces) is the record of one request, from start to finish. Each [**span**](/docs/phoenix/tracing/concepts-tracing/what-are-traces#spans) records a step within that trace, such as a model call or a tool call.
-
-<Frame caption="LangGraph's agent and tools steps contain the model and tool calls. Each row is a span; other intermediate spans and repeated calls are omitted.">
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/capture-auto-spans-light-b294807fa5fe.svg" alt="LangGraph contains an agent step with a model call, a tools step with a tool call, and another agent step with a model call." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/capture-auto-spans-dark-31f2217a4e9f.svg" alt="LangGraph contains an agent step with a model call, a tools step with a tool call, and another agent step with a model call." />
-</Frame>
 
 In Phoenix:
 
@@ -178,10 +173,10 @@ In Phoenix:
 - If the agent searched for products, select **search-products** to see its arguments and returned products.
 
 <Frame caption="Select ChatAnthropic in the span tree to see the shopper's request under Info → Input.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/capture-model-span-input-b6599210b33a.png" alt="Phoenix trace with LangGraph and its child spans visible on the left, ChatAnthropic selected, and the shopper's dinosaur toy request expanded under Info and Input on the right." />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/capture-model-span-input-2026-12.webp" alt="Phoenix trace with ChatAnthropic selected in the span tree and the shopper's dinosaur toy request under Info and Input on the right." />
 </Frame>
 
-You've completed this lesson when you can find your request in a model span and inspect the recorded calls.
+You're done when you can find your request in a model span and inspect the recorded calls.
 
 ## Next: Make the complete interaction easier to review
 

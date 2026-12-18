@@ -5,7 +5,7 @@ import pytest
 
 from phoenix.server.cost_tracking.helpers import (
     get_aggregated_tokens,
-    get_model_name,
+    get_model_names,
     get_priced_model_type,
     get_provider,
 )
@@ -675,7 +675,7 @@ class TestDecisionSpanAttributes:
         expected_provider: str,
     ) -> None:
         assert get_priced_model_type(attributes) == expected_type
-        assert get_model_name(attributes) == expected_name
+        assert get_model_names(attributes)[0] == expected_name
         assert get_provider(attributes) == expected_provider
 
 
@@ -705,6 +705,6 @@ class TestEmbeddingSpanAttributes:
             ),
         ],
     )
-    def test_get_model_name(self, attributes: dict[str, Any], expected_name: str) -> None:
+    def test_get_model_names(self, attributes: dict[str, Any], expected_name: str) -> None:
         assert get_priced_model_type(attributes) == "EMBEDDING"
-        assert get_model_name(attributes) == expected_name
+        assert get_model_names(attributes)[0] == expected_name

@@ -276,6 +276,41 @@ describe("SectionNav", () => {
     expect(document.activeElement).toBe(section);
   });
 
+  it("marks the section for a focus ring only when its link is followed from the keyboard", async () => {
+    await render();
+    const section = container.querySelector<HTMLElement>("section#output");
+    const followLink = async ({ clickCount }: { clickCount: number }) => {
+      await act(async () => {
+        link("Output").dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            detail: clickCount,
+          })
+        );
+      });
+    };
+
+    await followLink({ clickCount: 1 });
+    expect(document.activeElement).toBe(section);
+    expect(section?.dataset.focusVisible).toBeUndefined();
+
+    await followLink({ clickCount: 0 });
+    expect(section?.dataset.focusVisible).toBe("true");
+
+    // A window losing focus blurs the section while it stays the active element
+    await act(async () => {
+      section?.dispatchEvent(new FocusEvent("blur"));
+    });
+    expect(section?.dataset.focusVisible).toBe("true");
+
+    await act(async () => {
+      section?.blur();
+    });
+    expect(section?.dataset.focusVisible).toBeUndefined();
+  });
+
   it("scrolls instantly when the user prefers reduced motion", async () => {
     prefersReducedMotion = true;
     await render();

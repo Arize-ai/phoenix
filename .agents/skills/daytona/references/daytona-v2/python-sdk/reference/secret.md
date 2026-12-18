@@ -5,6 +5,7 @@
 - [SecretsService](#secretsservice)
 - [AsyncSecretsService](#asyncsecretsservice)
 - [Secret](#secret)
+- [SecretSearchSort](#secretsearchsort)
 
 ## SecretsService
 
@@ -59,7 +60,27 @@ def list(*,
          limit: Optional[int] = None) -> ListResult[Secret]
 ```
 
-List secret metadata.
+List secret metadata through search, falling back where search is not served.
+
+#### SecretsService.search
+
+```python
+def search(*,
+           q: Optional[str] = None,
+           name: Optional[str] = None,
+           name_prefix: Optional[str] = None,
+           allowed_domain: Optional[str] = None,
+           created_start_at: Optional[SearchTimestamp] = None,
+           created_end_at: Optional[SearchTimestamp] = None,
+           updated_start_at: Optional[SearchTimestamp] = None,
+           updated_end_at: Optional[SearchTimestamp] = None,
+           sort: Optional[SecretSearchSort] = None,
+           order: Optional[SearchOrder] = None,
+           cursor: Optional[str] = None,
+           limit: Optional[int] = None) -> SearchResult[Secret]
+```
+
+Search secret metadata (never values) with server-side filters.
 
 #### SecretsService.set
 
@@ -77,8 +98,10 @@ Create or update a write-only secret.
 
 `value` must not be empty. `allowed_domains`: The hosts where this
 secret's value may be sent (exact or `*.` wildcard), or `["*"]` for
-any verified host. `"*"` lets the value reach any HTTPS host,
-including one a compromised sandbox controls. `description` omitted
+any verified host; it must not be empty (a `Secret` read back
+with no allowed domains is sent nowhere, but `set()` cannot create
+one). `"*"` lets the value reach any HTTPS host, including one a
+compromised sandbox controls. `description` omitted
 (or `None`) keeps the stored description of an existing secret, read
 first with `get` (one more request, not atomic with the write; an
 error from it other than not-found fails the call; no read with
@@ -113,7 +136,7 @@ async def list(*,
                limit: Optional[int] = None) -> ListResult[Secret]
 ```
 
-List secret metadata.
+List secret metadata through search, falling back where search is not served.
 
 #### AsyncSecretsService.iter
 
@@ -122,6 +145,26 @@ async def iter(*,
                cursor: Optional[str] = None,
                limit: Optional[int] = None) -> AsyncIterator[Secret]
 ```
+
+#### AsyncSecretsService.search
+
+```python
+async def search(*,
+                 q: Optional[str] = None,
+                 name: Optional[str] = None,
+                 name_prefix: Optional[str] = None,
+                 allowed_domain: Optional[str] = None,
+                 created_start_at: Optional[SearchTimestamp] = None,
+                 created_end_at: Optional[SearchTimestamp] = None,
+                 updated_start_at: Optional[SearchTimestamp] = None,
+                 updated_end_at: Optional[SearchTimestamp] = None,
+                 sort: Optional[SecretSearchSort] = None,
+                 order: Optional[SearchOrder] = None,
+                 cursor: Optional[str] = None,
+                 limit: Optional[int] = None) -> SearchResult[Secret]
+```
+
+Search secret metadata (never values) with server-side filters.
 
 #### AsyncSecretsService.get
 
@@ -147,8 +190,10 @@ Create or update a write-only secret.
 
 `value` must not be empty. `allowed_domains`: The hosts where this
 secret's value may be sent (exact or `*.` wildcard), or `["*"]` for
-any verified host. `"*"` lets the value reach any HTTPS host,
-including one a compromised sandbox controls. `description` omitted
+any verified host; it must not be empty (a `Secret` read back
+with no allowed domains is sent nowhere, but `set()` cannot create
+one). `"*"` lets the value reach any HTTPS host, including one a
+compromised sandbox controls. `description` omitted
 (or `None`) keeps the stored description of an existing secret, read
 first with `get` (one more request, not atomic with the write; an
 error from it other than not-found fails the call; no read with
@@ -178,3 +223,9 @@ A project secret's metadata; the value is write-only and never returned.
 - `created_at` _datetime_
 - `updated_at` _datetime_
 - `description` _Optional\[str\] = None_
+
+## SecretSearchSort
+
+```python
+SecretSearchSort = Literal['name', 'created_at', 'updated_at']
+```

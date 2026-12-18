@@ -1,7 +1,8 @@
 /**
- * The only place phoenix-evals calls the AI SDK's experimental decision API.
- * `experimental_decide` and the decision model spec may change in AI SDK
- * patch releases, so keep everything that depends on their shape in here.
+ * The `decision` modules are the only places phoenix-evals calls the AI SDK's
+ * experimental decision API. `experimental_decide` and the decision model spec
+ * may change in AI SDK patch releases, so keep everything that depends on
+ * their shape in this directory.
  */
 import { experimental_decide } from "ai";
 
@@ -11,6 +12,7 @@ import type { TelemetryConfig } from "../types/otel";
 import type { WithPrompt } from "../types/prompts";
 import type { DecisionModel } from "../utils/isDecisionModel";
 import { promptToDecisionState } from "./decisionPrompt";
+import { getDecisionConfidence } from "./getDecisionConfidence";
 
 /**
  * The ID of the single choice question asked per classification.
@@ -55,7 +57,10 @@ export async function decideClassification(args: {
     }),
   });
   const answer = result.answers[QUESTION_ID];
-  const confidence = getConfidence(result.providerMetadata);
+  const confidence = getDecisionConfidence({
+    providerMetadata: result.providerMetadata,
+    questionId: QUESTION_ID,
+  });
   return {
     label: answer.choice,
     metadata: {
@@ -64,21 +69,4 @@ export async function decideClassification(args: {
       modelId: result.response.modelId,
     },
   };
-}
-
-/**
- * The decision model spec has no confidence field, but providers that
- * report one (OpenAI, TypeSafe) put it in their provider metadata as
- * `confidence[questionId]`.
- */
-function getConfidence(providerMetadata: unknown): number | undefined {
-  if (typeof providerMetadata !== "object" || providerMetadata === null) {
-    return undefined;
-  }
-  for (const metadata of Object.values(providerMetadata)) {
-    const confidence = (metadata as { confidence?: Record<string, unknown> })
-      ?.confidence?.[QUESTION_ID];
-    if (typeof confidence === "number") return confidence;
-  }
-  return undefined;
 }

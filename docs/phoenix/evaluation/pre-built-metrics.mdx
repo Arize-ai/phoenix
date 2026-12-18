@@ -1,5 +1,5 @@
 ---
-title: "SDK Eval Metrics"
+title: "Pre-built Evaluators"
 description: "Ready-to-use evaluation metrics for measuring LLM application quality"
 sidebarTitle: "Overview"
 ---
@@ -46,6 +46,12 @@ LLM evaluators use a judge model to assess the quality of outputs. These are use
   <Card title="User Friction" icon="comments" href="/docs/phoenix/evaluation/pre-built-metrics/user-friction">
     Detects corrections, retries, frustration, and challenges expressed in a user's follow-up message.
   </Card>
+  <Card title="Language Detection" icon="language" href="/docs/phoenix/evaluation/pre-built-metrics/language-detection">
+    Identifies the primary language of a conversation session across 15 languages, plus `mixed` and `other`.
+  </Card>
+  <Card title="Sentiment" icon="face-smile" href="/docs/phoenix/evaluation/pre-built-metrics/sentiment">
+    Classifies the sentiment a user expresses in a message as positive, negative, or neutral.
+  </Card>
   <Card title="PII Detection" icon="user-shield" href="/docs/phoenix/evaluation/pre-built-metrics/pii-detection">
     Screens a conversation record for personally identifiable information.
   </Card>
@@ -70,6 +76,8 @@ Code evaluators use deterministic logic for evaluation. These are faster, cheape
   </Card>
 </CardGroup>
 
-<Info>
-Looking to create custom evaluators? See the [Building Custom Evaluators](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) guide.
-</Info>
+## Next steps
+
+- [Run evals on traces](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces): evaluate the spans of a project with a pre-built evaluator and log the results.
+- [Use evaluators in experiments](/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators): evaluate each run of an experiment with a pre-built evaluator.
+- [Write an LLM judge](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): build your own evaluator when no pre-built one fits.

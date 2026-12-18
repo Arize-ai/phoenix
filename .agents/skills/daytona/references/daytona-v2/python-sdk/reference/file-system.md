@@ -54,10 +54,18 @@ def chmod(path: str,
           *,
           mode: Optional[str] = None,
           owner: Optional[str] = None,
-          group: Optional[str] = None) -> None
+          group: Optional[str] = None,
+          timeout: Optional[float] = None) -> None
 ```
 
 Set file permissions and ownership.
+
+`timeout` replaces the client's `request_timeout` for this call,
+as a total deadline in seconds (a slow sandbox file system can outlast
+it). `0`, or a value above 2,147,483.647 (about 24.8 days), means no
+limit; omitted, the client's request timeout applies. A negative,
+non-finite or boolean value raises `BadRequestError` before any
+request. A timeout ends the call, not the work in the sandbox.
 
 #### FileSystemService.download\_file
 
@@ -74,28 +82,56 @@ Stream `remote_path` to `local_path` without holding it in memory.
 
 Writes to a unique temporary file in the destination directory and
 renames it over `local_path` on success; on an error or a
-cancellation that temporary file is removed. `on_progress(bytes,
+cancellation that temporary file is removed. A `local_path` that is
+a directory, or a symbolic link to one, raises `BadRequestError`
+before any request; any other link is replaced by the downloaded
+file, which takes the permissions of the link's target when that is a
+file. `on_progress(bytes,
 total)` reports progress (`total` from `Content-Length` when the
-sandbox sends it); `cancel` is any object with `is_set()`, checked
-between chunks, and raises `TransferCancelledError`.
+sandbox sends it); `cancel` is any object with `is_set()` and
+raises `TransferCancelledError`: a `threading.Event` stops a
+stalled transfer as soon as it is set, from any thread (on CPython
+3.10 to 3.15; elsewhere, and for subclasses, within 50 ms). Any other
+object, an `asyncio.Event` included, is checked every 50 ms while
+the transfer waits on the network.
 
 #### FileSystemService.glob
 
 ```python
-def glob(path: str, pattern: str, /) -> FileSearchResult[str]
+def glob(path: str,
+         pattern: str,
+         /,
+         *,
+         timeout: Optional[float] = None) -> FileSearchResult[str]
 ```
 
-Return the paths of files under `path` whose base name matches the glob `pattern`.
+Return the absolute paths under `path` whose base name matches the glob `pattern`.
 
-Directories below `path` that the sandbox user cannot read are not
+The walk is recursive and matches every entry it visits: files,
+directories, and `path` itself. `pattern` supports `*` (any run of
+characters) and `?` (one character) only; there are no character
+classes or braces, and `**` is the same as `*`. Symbolic links are
+not followed. Directories below `path` that the sandbox user cannot read are not
 searched; `skipped` lists their absolute paths (at most 1000). Only an
 unreadable `path` itself raises
 `daytona.v2.errors.FileAccessDeniedError`.
 
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
+
 #### FileSystemService.grep
 
 ```python
-def grep(path: str, pattern: str, /) -> FileSearchResult[FileMatch]
+def grep(path: str,
+         pattern: str,
+         /,
+         *,
+         timeout: Optional[float] = None) -> FileSearchResult[FileMatch]
 ```
 
 Search file contents under `path` for the literal substring `pattern`.
@@ -106,6 +142,14 @@ read are not searched; `skipped` lists their absolute paths (at most
 1000). Only an unreadable `path` itself raises
 `daytona.v2.errors.FileAccessDeniedError`.
 
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
+
 #### FileSystemService.list
 
 ```python
@@ -113,6 +157,11 @@ def list(path: str, /, *, depth: Optional[int] = None) -> ListResult[FileInfo]
 ```
 
 List directory entries as typed `FileInfo` items (`items`, `next_cursor`).
+
+`depth` is how many levels to descend: omitted lists `path`'s own
+entries (`1`); the sandbox accepts 1 to 32 and refuses a recursive
+listing of more than 10,000 entries with
+`daytona.v2.errors.BadRequestError` (try a smaller depth).
 
 #### FileSystemService.mkdir
 
@@ -125,10 +174,23 @@ Create a directory.
 #### FileSystemService.move
 
 ```python
-def move(source: str, destination: str, /) -> None
+def move(source: str, destination: str, /, *, timeout: Optional[float] = None) -> None
 ```
 
-Move or rename files.
+Move or rename a file or directory.
+
+`timeout` replaces the client's `request_timeout` for this call,
+which a move to another file system (a copy in the sandbox) can
+outlast: a total deadline in seconds; `0`, or a value above
+2,147,483.647 (about 24.8 days), means no limit; omitted, the client's
+request timeout applies. A negative, non-finite or boolean value
+raises `BadRequestError` before any request.
+
+The SDK does not retry a move that timed out or failed (only a 401,
+which the sandbox refuses before moving anything, is re-sent once with
+a fresh token). A timeout ends the call, not the move: the move may
+still be running in the sandbox, or have finished, so check the
+destination (for example with `stat`) before moving again.
 
 #### FileSystemService.presigned\_download\_url
 
@@ -198,16 +260,32 @@ def read_text(path: str, /, *, max_response_bytes: Optional[int] = None) -> str
 
 Read a UTF-8 text file (see `read_bytes` for its bounds).
 
-Decoding is strict (invalid UTF-8 raises `UnicodeDecodeError`) and a
-leading byte-order mark is kept as `\ufeff`.
+Decoding is strict: content that is not valid UTF-8 raises
+`TextDecodeError` naming the path (read it with `read_bytes`
+instead). That error is a `BadRequestError` and also a
+`UnicodeDecodeError` carrying the decoder's fields, with the
+decoder's error as its cause. A leading byte-order mark is kept as
+`\ufeff`.
 
 #### FileSystemService.remove
 
 ```python
-def remove(path: str, /, *, recursive: bool = False) -> None
+def remove(path: str,
+           /,
+           *,
+           recursive: bool = False,
+           timeout: Optional[float] = None) -> None
 ```
 
 Remove a file, or a directory with `recursive=True`.
+
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
 
 #### FileSystemService.replace
 
@@ -215,10 +293,20 @@ Remove a file, or a directory with `recursive=True`.
 def replace(files: Sequence[str],
             pattern: str,
             new_value: str,
-            /) -> ListResult[ReplaceResult]
+            /,
+            *,
+            timeout: Optional[float] = None) -> ListResult[ReplaceResult]
 ```
 
 Replace the literal substring `pattern` with `new_value` in `files`.
+
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
 
 #### FileSystemService.stat
 
@@ -242,6 +330,17 @@ def upload_file(local_path: str | os.PathLike[str],
 
 Stream a local file into the sandbox without buffering it whole in memory.
 
+`cancel` is any object with `is_set()` and raises
+`TransferCancelledError`, as for `download_file`. Without
+`atomic=True` the upload writes the destination in place, so a
+cancelled or failed upload can leave it truncated; use
+`atomic=True` (a temporary file renamed into place) when readers
+must see either the old file or the whole new one. On a filesystem
+that cannot rename atomically (such as a volume mount)
+`atomic=True` raises
+`daytona.v2.errors.AtomicUploadUnsupportedError`; the SDK
+never retries non-atomically.
+
 #### FileSystemService.watch\_dir
 
 ```python
@@ -262,8 +361,10 @@ from an event). Callbacks (plain or coroutine functions) run one at a
 time, in order.
 A failing `on_event` or
 `on_overflow` ends the watch with that error; `on_exit` runs once
-when the watch ends, and its own failure is ignored. A failure before
-the watch starts is raised from this call and does not call `on_exit`;
+when the watch ends, and its own failure is ignored. A server `error`
+event (for example, a macOS access denial) ends the watch with its typed
+error. A failure before `start`, including a server `error` event,
+is raised from this call and does not call `on_exit`;
 a stream that sends more than 4096 events, or more than 1 MiB, before
 `start` is one (`BadRequestError`). After `start` an event larger
 than the client's `max_response_bytes` ends the watch with
@@ -338,8 +439,12 @@ async def read_text(path: str, /, *, max_response_bytes: Optional[int] = None) -
 
 Read a UTF-8 text file (see `read_bytes` for its bounds).
 
-Decoding is strict (invalid UTF-8 raises `UnicodeDecodeError`) and a
-leading byte-order mark is kept as `\ufeff`.
+Decoding is strict: content that is not valid UTF-8 raises
+`TextDecodeError` naming the path (read it with `read_bytes`
+instead). That error is a `BadRequestError` and also a
+`UnicodeDecodeError` carrying the decoder's fields, with the
+decoder's error as its cause. A leading byte-order mark is kept as
+`\ufeff`.
 
 #### AsyncFileSystemService.write\_bytes
 
@@ -404,6 +509,17 @@ async def upload_file(local_path: str | os.PathLike[str],
 
 Stream a local file into the sandbox without buffering it whole in memory.
 
+`cancel` is any object with `is_set()` and raises
+`TransferCancelledError`, as for `download_file`. Without
+`atomic=True` the upload writes the destination in place, so a
+cancelled or failed upload can leave it truncated; use
+`atomic=True` (a temporary file renamed into place) when readers
+must see either the old file or the whole new one. On a filesystem
+that cannot rename atomically (such as a volume mount)
+`atomic=True` raises
+`daytona.v2.errors.AtomicUploadUnsupportedError`; the SDK
+never retries non-atomically.
+
 #### AsyncFileSystemService.download\_file
 
 ```python
@@ -419,10 +535,18 @@ Stream `remote_path` to `local_path` without holding it in memory.
 
 Writes to a unique temporary file in the destination directory and
 renames it over `local_path` on success; on an error or a
-cancellation that temporary file is removed. `on_progress(bytes,
+cancellation that temporary file is removed. A `local_path` that is
+a directory, or a symbolic link to one, raises `BadRequestError`
+before any request; any other link is replaced by the downloaded
+file, which takes the permissions of the link's target when that is a
+file. `on_progress(bytes,
 total)` reports progress (`total` from `Content-Length` when the
-sandbox sends it); `cancel` is any object with `is_set()`, checked
-between chunks, and raises `TransferCancelledError`.
+sandbox sends it); `cancel` is any object with `is_set()` and
+raises `TransferCancelledError`: a `threading.Event` stops a
+stalled transfer as soon as it is set, from any thread (on CPython
+3.10 to 3.15; elsewhere, and for subclasses, within 50 ms). Any other
+object, an `asyncio.Event` included, is checked every 50 ms while
+the transfer waits on the network.
 
 #### AsyncFileSystemService.read\_many
 
@@ -452,6 +576,11 @@ async def list(path: str, /, *, depth: Optional[int] = None) -> ListResult[FileI
 
 List directory entries as typed `FileInfo` items (`items`, `next_cursor`).
 
+`depth` is how many levels to descend: omitted lists `path`'s own
+entries (`1`); the sandbox accepts 1 to 32 and refuses a recursive
+listing of more than 10,000 entries with
+`daytona.v2.errors.BadRequestError` (try a smaller depth).
+
 #### AsyncFileSystemService.stat
 
 ```python
@@ -471,23 +600,56 @@ Create a directory.
 #### AsyncFileSystemService.remove
 
 ```python
-async def remove(path: str, /, *, recursive: bool = False) -> None
+async def remove(path: str,
+                 /,
+                 *,
+                 recursive: bool = False,
+                 timeout: Optional[float] = None) -> None
 ```
 
 Remove a file, or a directory with `recursive=True`.
 
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
+
 #### AsyncFileSystemService.move
 
 ```python
-async def move(source: str, destination: str, /) -> None
+async def move(source: str,
+               destination: str,
+               /,
+               *,
+               timeout: Optional[float] = None) -> None
 ```
 
-Move or rename files.
+Move or rename a file or directory.
+
+`timeout` replaces the client's `request_timeout` for this call,
+which a move to another file system (a copy in the sandbox) can
+outlast: a total deadline in seconds; `0`, or a value above
+2,147,483.647 (about 24.8 days), means no limit; omitted, the client's
+request timeout applies. A negative, non-finite or boolean value
+raises `BadRequestError` before any request.
+
+The SDK does not retry a move that timed out or failed (only a 401,
+which the sandbox refuses before moving anything, is re-sent once with
+a fresh token). A timeout ends the call, not the move: the move may
+still be running in the sandbox, or have finished, so check the
+destination (for example with `stat`) before moving again.
 
 #### AsyncFileSystemService.grep
 
 ```python
-async def grep(path: str, pattern: str, /) -> FileSearchResult[FileMatch]
+async def grep(path: str,
+               pattern: str,
+               /,
+               *,
+               timeout: Optional[float] = None) -> FileSearchResult[FileMatch]
 ```
 
 Search file contents under `path` for the literal substring `pattern`.
@@ -498,18 +660,42 @@ read are not searched; `skipped` lists their absolute paths (at most
 1000). Only an unreadable `path` itself raises
 `daytona.v2.errors.FileAccessDeniedError`.
 
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
+
 #### AsyncFileSystemService.glob
 
 ```python
-async def glob(path: str, pattern: str, /) -> FileSearchResult[str]
+async def glob(path: str,
+               pattern: str,
+               /,
+               *,
+               timeout: Optional[float] = None) -> FileSearchResult[str]
 ```
 
-Return the paths of files under `path` whose base name matches the glob `pattern`.
+Return the absolute paths under `path` whose base name matches the glob `pattern`.
 
-Directories below `path` that the sandbox user cannot read are not
+The walk is recursive and matches every entry it visits: files,
+directories, and `path` itself. `pattern` supports `*` (any run of
+characters) and `?` (one character) only; there are no character
+classes or braces, and `**` is the same as `*`. Symbolic links are
+not followed. Directories below `path` that the sandbox user cannot read are not
 searched; `skipped` lists their absolute paths (at most 1000). Only an
 unreadable `path` itself raises
 `daytona.v2.errors.FileAccessDeniedError`.
+
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
 
 #### AsyncFileSystemService.replace
 
@@ -517,10 +703,20 @@ unreadable `path` itself raises
 async def replace(files: Sequence[str],
                   pattern: str,
                   new_value: str,
-                  /) -> ListResult[ReplaceResult]
+                  /,
+                  *,
+                  timeout: Optional[float] = None) -> ListResult[ReplaceResult]
 ```
 
 Replace the literal substring `pattern` with `new_value` in `files`.
+
+Work over a large tree can take longer than the client's
+`request_timeout`; `timeout` replaces it for this call, as a total
+deadline in seconds. `0`, or a value above 2,147,483.647 (about 24.8
+days), means no limit; omitted, the client's request timeout applies.
+A negative, non-finite or boolean value raises `BadRequestError`
+before any request. A timeout ends the call, not the work in the
+sandbox.
 
 #### AsyncFileSystemService.chmod
 
@@ -530,10 +726,18 @@ async def chmod(path: str,
                 *,
                 mode: Optional[str] = None,
                 owner: Optional[str] = None,
-                group: Optional[str] = None) -> None
+                group: Optional[str] = None,
+                timeout: Optional[float] = None) -> None
 ```
 
 Set file permissions and ownership.
+
+`timeout` replaces the client's `request_timeout` for this call,
+as a total deadline in seconds (a slow sandbox file system can outlast
+it). `0`, or a value above 2,147,483.647 (about 24.8 days), means no
+limit; omitted, the client's request timeout applies. A negative,
+non-finite or boolean value raises `BadRequestError` before any
+request. A timeout ends the call, not the work in the sandbox.
 
 #### AsyncFileSystemService.watch\_dir
 
@@ -555,8 +759,10 @@ from an event). Callbacks (plain or coroutine functions) run one at a
 time, in order.
 A failing `on_event` or
 `on_overflow` ends the watch with that error; `on_exit` runs once
-when the watch ends, and its own failure is ignored. A failure before
-the watch starts is raised from this call and does not call `on_exit`;
+when the watch ends, and its own failure is ignored. A server `error`
+event (for example, a macOS access denial) ends the watch with its typed
+error. A failure before `start`, including a server `error` event,
+is raised from this call and does not call `on_exit`;
 a stream that sends more than 4096 events, or more than 1 MiB, before
 `start` is one (`BadRequestError`). After `start` an event larger
 than the client's `max_response_bytes` ends the watch with
@@ -573,6 +779,8 @@ A running directory watch, returned by `fs.watch_dir()`.
 Callbacks run one at a time, in order, and are awaited. A failing event or
 overflow callback ends the watch: that error becomes `exit_error`
 and is passed to `on_exit`. Never constructed directly.
+A server `error` event (for example, a macOS access denial) ends the
+watch with the typed error carried by that event.
 
 To stop a watch from an event, signal the code that holds the handle (an
 `asyncio.Event`, or a `threading.Event` with the synchronous client)
@@ -638,6 +846,8 @@ A running directory watch, returned by `fs.watch_dir()`.
 Callbacks run one at a time, in order, and are awaited. A failing event or
 overflow callback ends the watch: that error becomes `exit_error`
 and is passed to `on_exit`. Never constructed directly.
+A server `error` event (for example, a macOS access denial) ends the
+watch with the typed error carried by that event.
 
 To stop a watch from an event, signal the code that holds the handle (an
 `asyncio.Event`, or a `threading.Event` with the synchronous client)
@@ -741,7 +951,7 @@ def __init__(*,
 class SearchResult(Generic[T])
 ```
 
-One page of `GET /sandboxes/search` (`Daytona.search()`).
+One page returned by a resource `search()` method.
 
 `total` is exact when `total_relation == "eq"` and a lower bound when it
 is `"gte"` (exact counting is capped at 10 000). Immutable, like
@@ -901,7 +1111,7 @@ Every `Daytona.search()` parameter (`GET /sandboxes/search`).
 ## WatchEventCallback
 
 ```python
-WatchEventCallback = Callable[[FilesystemEvent], 'None | Awaitable[None]']
+WatchEventCallback = Callable[[FilesystemEvent], Optional[Awaitable[None]]]
 ```
 
 `watch_dir()` event callback; may be a coroutine function.
@@ -909,7 +1119,7 @@ WatchEventCallback = Callable[[FilesystemEvent], 'None | Awaitable[None]']
 ## WatchOverflowCallback
 
 ```python
-WatchOverflowCallback = Callable[[], 'None | Awaitable[None]']
+WatchOverflowCallback = Callable[[], Optional[Awaitable[None]]]
 ```
 
 `watch_dir()` overflow callback: the sandbox dropped events; may be a coroutine function.
@@ -917,7 +1127,7 @@ WatchOverflowCallback = Callable[[], 'None | Awaitable[None]']
 ## WatchExitCallback
 
 ```python
-WatchExitCallback = Callable[[Optional[Exception]], 'None | Awaitable[None]']
+WatchExitCallback = Callable[[Optional[Exception]], Optional[Awaitable[None]]]
 ```
 
 `watch_dir()` exit callback: `None` after `stop()`, else the error that ended the watch.

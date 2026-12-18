@@ -251,7 +251,6 @@ Phoenix 建構於 OpenTelemetry 之上，不受限於特定供應商、程式語
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway)                                             | 以 Envoy Proxy 為基礎、專為 AI 工作負載打造的 AI 閘道               | [整合指南](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         | 用於建構多代理與 RAG 應用程式的視覺化框架 | [整合指南](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | LLM 代理伺服器                                          | [整合指南](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy)      |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                 | 用於建構 LLM 應用程式的視覺化框架                 | [整合指南](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                         | Microsoft 的 Prompt Flow 編排工具                     | [整合指南](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                            |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia)                                 | 適用於企業級代理的 NVIDIA NeMo Agent Toolkit                | [整合指南](https://arize.com/docs/phoenix/integrations/python/nvidia)                                    |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite)                                  | 具備視覺化建構工具的多代理 LLM 工作流程框架         | [整合指南](https://arize.com/docs/phoenix/integrations/python/graphite)                                  |
@@ -309,7 +308,6 @@ Phoenix 的設計讓人類與 AI 程式設計代理都能操作。代理（Claud
 - 🐞 透過 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) 回報錯誤。
 - 𝕏 在 [𝕏](https://twitter.com/ArizePhoenix) 上追蹤我們。
 - 💼 在 [LinkedIn](https://www.linkedin.com/showcase/113218220) 上追蹤我們。
-- 🗺️ 查看我們的 [發展藍圖](https://github.com/orgs/Arize-ai/projects/45)，了解未來的方向。
 - 🧑‍🏫 在 Arize 的 Learning Hub 深入了解 [代理](http://arize.com/ai-agents/) 與 [LLM 評估](https://arize.com/llm-evaluation) 的一切。
 
 ## 重大變更

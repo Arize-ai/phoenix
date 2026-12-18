@@ -7,6 +7,7 @@
 - [DaytonaV0Client](#daytonav0client)
 - [DaytonaConfig](#daytonaconfig)
 - [OtelApiLike](#otelapilike)
+- [RegistryKind](#registrykind)
 - [Resources](#resources)
 - [JsonValue](#jsonvalue)
 - [SnapshotKind](#snapshotkind)
@@ -135,6 +136,7 @@ get v2(): DaytonaV2Client;
 - `snapshots` _SnapshotsService_
 - `volumes` _VolumesService_
 - `secrets` _SecretsService_
+- `registries` _RegistriesService_ - Container-registry credentials (write-only passwords).
 - `reservations` _ReservationsService_
 - `macModels` _MacModelsService_ - The Mac model registry that `reservations.create({ model })` draws from.
 
@@ -168,6 +170,43 @@ default image, the Linux image Daytona marks as default
 no default is configured the create fails with
 `DEFAULT_IMAGE_NOT_CONFIGURED` (400). An empty or whitespace-only image is
 still an error, thrown before any request.
+
+**Returned metadata.** The handle holds what the create response reports
+(id, name, state, image, reservation, and the lifecycle policy when the
+response carries one) plus what the request fixed (the class, the region,
+an `img_` / `snap_` id you passed). The rest (`cpu`, `memory`, `disk` and their limits, `labels`,
+`user`, ...) is `undefined` (unknown, not empty) until a detail read.
+A create returns with no wait and no read when its response already
+reports the sandbox started, when `waitSeconds` is 0, or when the server's
+hold (`wait_cap_seconds`) used up a finite `waitSeconds`. Otherwise it
+waits as every wait does (the README's "How waits work"): a target state
+the events stream reports ends it with no further request, except that a
+macOS sandbox seen reaching `started` is read once more for its boot mode
+and reservation; a terminal
+report is confirmed by a first read only while budget remains (with the
+budget spent, or when that read fails, the reported state stands; a read
+that no longer finds the sandbox is not a failed read: it confirms a
+reported `destroyed`, and otherwise ends the wait as not found), and a
+report that read refutes is read again on a back-off while the stream
+keeps repeating it; a wait still undecided goes on through the stream (a
+bounded one with its final check) or, while no stream can decide, the
+batched reads (which make no final check), except after the stream
+refuses the credential (three `4401` closes in a row, or a stream ticket
+refused with 401 or 403): that ends the wait with `AuthenticationError`
+or the API's own error, with no batched reads; a plain read it makes (a confirming read made alone) fills
+these fields in, while a batched read (confirming reads made together
+included) updates only the fields its item carries.
+Once the create request has been accepted, the call returns the handle
+whenever the wait ends with an SDK error (a `DaytonaError`): a terminal
+state, a spent budget or a failed read (refused credentials, a closed
+client and a missing sandbox included); the error is not thrown. The
+fallback batch rounds retry a transient failure within the budget; the
+confirming reads and the final check's read do not. An unexpected error
+that is not a `DaytonaError` propagates; otherwise only the create
+request's own failures throw. So call
+`sandbox.refreshData()` before reading them. The
+same holds for `createFromSnapshot`, `createFromBuild` and
+`createMacos`.
 
 When Linux sandboxes are not enabled for the organization, the API answers
 `403` `FEATURE_NOT_ENABLED` (thrown as `FeatureNotEnabledError`).
@@ -221,7 +260,11 @@ the sandbox create always receives the caller's full `waitSeconds`.
 Local files are archived and uploaded before submission. Each part upload
 fails once no bytes move for the client's request timeout (0: never); each
 completion attempt uses the greater of that timeout and 600 seconds (0: no
-bound). No total deadline bounds the upload.
+bound). No total deadline bounds the upload. A suspended organization
+(`OrgSuspendedError`) or a project at its monthly budget
+(`ProjectBudgetExceededError`) refuses a new Dockerfile build; a bare
+registry builder is an import, not refused there, and only the sandbox
+create can refuse it.
 
 **Parameters**:
 
@@ -319,7 +362,8 @@ expiry and last use. The token itself is never returned.
 delete(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
-Delete and wait for completion. Image deletion may still return 409 afterward.
+Delete and wait for completion. Deleting the sandbox's image or snapshot
+right afterwards may still be refused with 409 for a while; see `Sandbox.delete()`.
 
 **Parameters**:
 
@@ -348,8 +392,11 @@ search, where a new sandbox appears shortly after its create, and a
 deployment without search answers `SearchNotConfiguredError` (501).
 
 This all-matches lookup is the exception to the one-page list rule.
-`region` scopes the read the way it scopes a create; omit it or pass
-`'local'` to use the default region.
+`region` selects a region the way it selects one for a create: a named
+region returns only sandboxes in that region (sent as the search's
+`region_ids` filter, alongside the selector a create sends; an unknown
+region is the API's 400). Omitting it, a blank value or `'local'`
+applies no region filter: every region is searched.
 
 **Parameters**:
 
@@ -384,7 +431,8 @@ getLimits(options: GetLimitsOptions = {}): Promise<OrganizationLimits>;
 ```
 
 Return the organization's limits and current usage. An undefined `limit` means
-unlimited. With an API key the organization defaults to the key's own,
+unlimited, except on the deprecated sandbox and storage counts, whose limit is
+not returned. With an API key the organization defaults to the key's own,
 looked up once and cached; with `jwtToken` authentication pass
 `organizationId`. The credential needs `read:limits`. Member counts
 (`members`) are not included: they are served to signed-in members only.
@@ -406,8 +454,10 @@ getProjectBudget(): Promise<ProjectBudget>;
 Return the monthly spend budget of the API key's project. An unset budget
 has undefined limit and period fields. The key needs `read:spending`.
 Spend is calculated at list price, before credits, and lags usage by
-several minutes. While the project is over its budget, creating or
-starting a sandbox in it throws `ProjectBudgetExceededError`.
+several minutes. While the project is over its budget, creating,
+starting, resuming, restarting or forking a sandbox in it, reserving or
+renewing a Mac, or starting a Dockerfile image build throws
+`ProjectBudgetExceededError`.
 
 **Returns**:
 
@@ -479,11 +529,28 @@ pause(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<vo
 
 - `Promise<void>`
 
+#### restart()
+
+```ts
+restart(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
+```
+
+**Parameters**:
+
+- `sandbox` _Sandbox \| string_
+- `options` _LifecycleWaitOptions = \{\}_
+
+**Returns**:
+
+- `Promise<void>`
+
 #### resume()
 
 ```ts
 resume(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
+
+Resume a paused sandbox with its saved memory and running processes.
 
 **Parameters**:
 
@@ -502,8 +569,14 @@ search(options: SearchSandboxesOptions = {}): Promise<SearchResult<Sandbox>>;
 
 Search sandboxes across every region (`GET /sandboxes/search`).
 
-Every option is optional and they combine as AND. `q` is free text over
-name and image (or an exact id); `namePrefix`/`idPrefix` select prefixes.
+Every option is optional and they combine as AND; an omitted option is
+no filter, while an empty `states` / `sandboxClass` / `region` array or
+empty `labels` is refused (`BadRequestError`) rather than read as no
+filter. `q` is free text
+matched word by word: a sandbox matches when any word of `q` is a word of
+its name or image reference (whole words, no prefix matching), and a `q`
+shaped like a sandbox id also matches that sandbox. Results follow
+`sort` / `order` only, never relevance. `namePrefix`/`idPrefix` select prefixes.
 `states`, `sandboxClass`, and `region` accept a single value or a list
 (any-of); a `region` that contains other regions (a geo group, or `earth`)
 matches every region inside it. States use public names such as `started`; `creating` matches
@@ -551,11 +624,39 @@ returns every sandbox unfiltered.
 
 - `Promise<SearchResult<Sandbox>>`
 
+#### searchIter()
+
+```ts
+searchIter(options: SearchSandboxesOptions = {}): AsyncIterable<Sandbox>;
+```
+
+Every sandbox `search` matches, walking its pages one by one.
+
+Takes `search`'s options (`limit` is the page size; `cursor` starts
+the walk at that page) and reads one page per step, only as far as the
+caller iterates. Pages are retried and resumed as `iter`'s are: a
+transient failure is read again, up to three reads, and the error that
+ends the walk carries `pageCursor`; `searchIter({ ...options, cursor:
+error.pageCursor })` resumes with that page. A next cursor already seen
+ends the walk. Search is eventually consistent (see `search`).
+
+**Parameters**:
+
+- `options` _SearchSandboxesOptions = \{\}_
+
+**Returns**:
+
+- `AsyncIterable<Sandbox>`
+
 #### start()
 
 ```ts
 start(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
+
+Submit one cold-start request without a preliminary read, then wait for started.
+Discards paused memory; use `resume()` to preserve it. The API decides
+whether running or transitioning sandboxes can start; typed refusals propagate.
 
 **Parameters**:
 
@@ -599,44 +700,58 @@ because SDK 2.x builds a v0 client only through the root.
 
 ```ts
 type DaytonaConfig = {
-  readonly apiKey?: string
-  readonly jwtToken?: string
-  /** v0 only: scopes a JWT to an organization. */
-  readonly organizationId?: string
+  /** Both namespaces. `undefined` or `null` read `DAYTONA_API_KEY` (unless `jwtToken` is set). */
+  readonly apiKey?: string | null
+  /** Both namespaces. `undefined` or `null` read `DAYTONA_JWT_TOKEN` (unless `apiKey` is set). */
+  readonly jwtToken?: string | null
+  /** v0 only: scopes a JWT to an organization. `null` is unset. */
+  readonly organizationId?: string | null
   /**
    * The v0 client's default region (`v2` takes a per-create `region`).
    * @deprecated Applies only to the v0 namespace. Pass `target` per v0 sandbox
    * create (`d.v0.create({ target })`) or `regionId` per v0 snapshot create
-   * instead. Setting it still works and emits a runtime deprecation warning.
+   * instead. Setting it still works and emits a runtime deprecation warning;
+   * `null` is unset and emits none.
    */
-  readonly target?: string
-  /** v2 only: scopes a JWT to a project. */
-  readonly projectId?: string
+  readonly target?: string | null
+  /** v2 only: scopes a JWT to a project. `undefined` or `null` read `DAYTONA_PROJECT_ID`. */
+  readonly projectId?: string | null
   /**
    * v2 only: the total time one ordinary request may take, in seconds
    * (default 60; `0`, or a value above 2,147,483.647 (about 24.8 days), means
    * no limit). Waits and long polls use their own budget,
    * streams are bounded only until their response headers arrive, and file
    * transfers have no total bound but fail once no bytes move for this long
-   * (with `0`, transfers are not bounded at all).
+   * (with `0`, transfers are not bounded at all). `undefined` or `null` keep
+   * the default.
    */
-  readonly requestTimeoutSeconds?: number
+  readonly requestTimeoutSeconds?: number | null
   /**
    * v2 only: the cap on a response body the SDK holds in memory whole, in
    * bytes (an integer up to `Number.MAX_SAFE_INTEGER`; `undefined` or `null` keep the 1 GiB default, `0` means no limit, and any other value (negative, fractional, boolean, string, too large) is a `BadRequestError`). See the v2
    * `DaytonaConfig.maxResponseBytes`.
    */
   readonly maxResponseBytes?: number | null
-  /** Both namespaces. */
-  readonly otelEnabled?: boolean
-  /** v2 only. */
-  readonly otelApi?: OtelApiLike
-  /** v2 only (v0 at the pinned release has no pool-size setting). */
-  readonly connectionPoolMaxsize?: number
-  /** v2 only: share the sandbox-state events hub with matching clients (default `true`). */
-  readonly sharedHub?: boolean
-  /** v2 only: sandbox-state events hub settings (`SandboxEventsConfig` from `@daytona/sdk/v2`). */
-  readonly events?: SandboxEventsConfig
+  /** Both namespaces. `undefined` or `null` read `DAYTONA_OTEL_ENABLED` (default off). */
+  readonly otelEnabled?: boolean | null
+  /**
+   * v2 only. `undefined` or `null`: the SDK resolves it in Node; a bundled
+   * browser app with `otelEnabled` must pass it.
+   */
+  readonly otelApi?: OtelApiLike | null
+  /** v2 only (v0 at the pinned release has no pool-size setting). `undefined` or `null` keep the default. */
+  readonly connectionPoolMaxsize?: number | null
+  /**
+   * v2 only: share the sandbox-state events hub with matching clients
+   * (default `true`). `null` keeps the default, unlike Python's
+   * `shared_hub=None`, which gives a private hub.
+   */
+  readonly sharedHub?: boolean | null
+  /**
+   * v2 only: sandbox-state events hub settings (`SandboxEventsConfig` from
+   * `@daytona/sdk/v2`). `undefined` or `null` use the defaults.
+   */
+  readonly events?: SandboxEventsConfig | null
 }
 ```
 
@@ -649,31 +764,41 @@ Configuration shared by both namespaces. Routing per field (also
 `new Daytona(config)` copies the fields: changing the object afterwards has
 no effect on the client. An unknown field is a `BadRequestError`, and a
 renamed one names its replacement (`requestTimeout` → `requestTimeoutSeconds`).
+A top-level `null` field reads as `undefined` (unset); each field says what
+that means (`sharedHub: null` keeps the default `true`). Inside `events`,
+`null` means what the v2 `SandboxEventsConfig` says per field:
+`enabled: null` keeps the default `true`, while
+`reconcileIntervalSeconds: null` disables the timer.
 There is no API URL field: `DAYTONA_V2_API_URL` (a regional endpoint or a test environment)
 selects the v2 endpoint; `DAYTONA_API_URL` belongs to the 0.x SDK: SDK 2.x
 never routes with it and only warns once when it names a non-Cloud URL.
 
 **Properties**:
 
-- `apiKey?` _string_
-- `jwtToken?` _string_
-- `organizationId?` _string_ - v0 only: scopes a JWT to an organization.
-- `target?` _string_ - The v0 client's default region (`v2` takes a per-create `region`).
-- `projectId?` _string_ - v2 only: scopes a JWT to a project.
-- `requestTimeoutSeconds?` _number_ - v2 only: the total time one ordinary request may take, in seconds
+- `apiKey?` _string \| null_ - Both namespaces. `undefined` or `null` read `DAYTONA_API_KEY` (unless `jwtToken` is set).
+- `jwtToken?` _string \| null_ - Both namespaces. `undefined` or `null` read `DAYTONA_JWT_TOKEN` (unless `apiKey` is set).
+- `organizationId?` _string \| null_ - v0 only: scopes a JWT to an organization. `null` is unset.
+- `target?` _string \| null_ - The v0 client's default region (`v2` takes a per-create `region`).
+- `projectId?` _string \| null_ - v2 only: scopes a JWT to a project. `undefined` or `null` read `DAYTONA_PROJECT_ID`.
+- `requestTimeoutSeconds?` _number \| null_ - v2 only: the total time one ordinary request may take, in seconds
   (default 60; `0`, or a value above 2,147,483.647 (about 24.8 days), means
   no limit). Waits and long polls use their own budget,
   streams are bounded only until their response headers arrive, and file
   transfers have no total bound but fail once no bytes move for this long
-  (with `0`, transfers are not bounded at all).
+  (with `0`, transfers are not bounded at all). `undefined` or `null` keep
+  the default.
 - `maxResponseBytes?` _number \| null_ - v2 only: the cap on a response body the SDK holds in memory whole, in
   bytes (an integer up to `Number.MAX_SAFE_INTEGER`; `undefined` or `null` keep the 1 GiB default, `0` means no limit, and any other value (negative, fractional, boolean, string, too large) is a `BadRequestError`). See the v2
   `DaytonaConfig.maxResponseBytes`.
-- `otelEnabled?` _boolean_ - Both namespaces.
-- `otelApi?` _OtelApiLike_ - v2 only.
-- `connectionPoolMaxsize?` _number_ - v2 only (v0 at the pinned release has no pool-size setting).
-- `sharedHub?` _boolean_ - v2 only: share the sandbox-state events hub with matching clients (default `true`).
-- `events?` _SandboxEventsConfig_ - v2 only: sandbox-state events hub settings (`SandboxEventsConfig` from `@daytona/sdk/v2`).
+- `otelEnabled?` _boolean \| null_ - Both namespaces. `undefined` or `null` read `DAYTONA_OTEL_ENABLED` (default off).
+- `otelApi?` _OtelApiLike \| null_ - v2 only. `undefined` or `null`: the SDK resolves it in Node; a bundled
+  browser app with `otelEnabled` must pass it.
+- `connectionPoolMaxsize?` _number \| null_ - v2 only (v0 at the pinned release has no pool-size setting). `undefined` or `null` keep the default.
+- `sharedHub?` _boolean \| null_ - v2 only: share the sandbox-state events hub with matching clients
+  (default `true`). `null` keeps the default, unlike Python's
+  `shared_hub=None`, which gives a private hub.
+- `events?` _SandboxEventsConfig \| null_ - v2 only: sandbox-state events hub settings (`SandboxEventsConfig` from
+  `@daytona/sdk/v2`). `undefined` or `null` use the defaults.
 
 ***
 
@@ -693,12 +818,24 @@ own module resolution (required in bundled browser apps).
 
 ***
 
+## RegistryKind
+
+```ts
+type RegistryKind = (typeof REGISTRY_KINDS)[number] | 'unknown'
+```
+
+How a registry credential authenticates; `unknown` for a kind this release does not know (see `rawKind`).
+
+***
+
 ## Resources
 
 Sandbox resources; CPU is cores (1 core = 2 vCPUs), memory and disk are GiB.
 `cpu`/`memory`/`disk` are the request: what is reserved and
-billed as a floor. `cpuMax`/`memoryMax`/`diskMax` are the limits: the boot
-shape and the ceiling, the system cap when omitted. Set each limit equal to
+billed as a floor. `cpuMax`/`memoryMax`/`diskMax` are the limits, the
+system cap when omitted: the sandbox boots with `cpuMax * 2` vCPUs, while its memory
+can start smaller and grow on demand up to `memoryMax` (see
+`CreateSandboxOptions`, "Visible resources"). Set each limit equal to
 its request for a fixed shape. Requests below the platform minimums are
 raised to them, so a fixed shape below a minimum is refused.
 
@@ -781,13 +918,18 @@ type SnapshotClass = 'linux' | 'unknown'
 
 Options for `Daytona.create`.
 
-**Visible resources.** Burstable sandboxes expose the burst
-ceiling (`resources.cpuMax` / `memoryMax`, or the deployment cap when
-omitted), so `nproc` and `/proc/meminfo` report that ceiling, not the
-guaranteed `cpu`. Tools that size themselves from the CPU count
-(`pytest -n auto`, `make -j$(nproc)`) start one worker per visible CPU.
-Pass an explicit worker count when you need the guarantee instead of the
-ceiling.
+**Visible resources.** A sandbox boots with its CPU limit,
+`resources.cpuMax * 2` vCPUs (the deployment cap when omitted), so `nproc`
+reports that, not the guaranteed `cpu`. Tools that size themselves
+from the CPU count (`pytest -n auto`, `make -j$(nproc)`) start one worker
+per visible CPU; pass an explicit worker count when you need the guarantee
+instead of the limit. Memory can instead start small and grow on demand up
+to `memoryMax` (the deployment cap when omitted): `/proc/meminfo` and
+`free` then show the memory present now
+(about the guaranteed `memory` plus some headroom at first), not the limit,
+while `sandbox.metrics()` reports the limit as the total. Programs that
+size themselves from total memory at startup (a JVM's default heap, for
+example) see the smaller figure; size them explicitly.
 
 **Properties**:
 
@@ -815,12 +957,19 @@ ceiling.
   verbatim; the server rejects a blank key, a key longer than 256 characters,
   or one with characters outside printable ASCII with `400 BAD_REQUEST` (it
   travels as an HTTP header).
+- `persistent?` _boolean_ - Preserve disk across stop/start and memory and processes across pause/resume.
+  Linux stop, start, pause, resume and fork require persistence.
+  Persistent Linux creation accepts volumes, but attached volumes prevent
+  pause and fork (409). Forks inherit persistence. When neither a per-create
+  policy nor a project lifecycle default overrides it, the platform lifetime
+  timeout pauses after 300 seconds instead of deleting.
+  Omitted or null uses the server default (false).
 - `volumes?` _readonly VolumeMount\[\]_
 - `env?` _Readonly\<Record\<string, string\>\>_
 - `resources?` _Resources_
 - `cpuArch?` _CpuArch_
 - `cpuType?` _string_
-- `secrets?` _readonly string\[\]_
+- `secrets?` _readonly (string \| SandboxSecretAttachment)\[\]_
 - `spot?` _boolean_
 - `user?` _string_
 - `networkPolicy?` _NetworkPolicyInput \| null_
@@ -835,8 +984,8 @@ type LifecycleAction = 'stop' | 'pause' | 'delete'
 
 The action a lifecycle trigger fires: `onTimeout` / `onIdleTimeout`.
 
-`delete` is available for every sandbox; `stop` requires a persistent macOS
-sandbox. Pause a macOS sandbox with its explicit `pause()` operation.
+`delete` is available for every sandbox; `stop` requires persistence and
+is unavailable on GPU sandboxes. `pause` requires a persistent Linux sandbox.
 
 ***
 
@@ -897,10 +1046,19 @@ inherited idle timeout. Project defaults apply to new sandboxes only;
 `updateLifecyclePolicy()` never consults them.
 
 Rejected before posting when inapplicable to the sandbox class: see
-`LifecycleAction` for the supported actions.
+`LifecycleAction` for the supported actions, and `wakeOnRequest: true`
+outside a persistent Linux sandbox.
+
+A deadline is the earliest time its action runs, not an exact time: the
+platform acts on it shortly after it passes, so a sandbox can still be
+running for some seconds after `timeoutAt` / `idleTimeoutAt`.
 
 **Properties**:
 
+- `wakeOnRequest?` _boolean_ - Start a stopped or resume a paused sandbox on authenticated toolbox, SSH and private-preview
+  requests.
+  `true` requires a persistent Linux sandbox and is rejected locally
+  otherwise; `false` is always accepted.
 - `timeoutSeconds?` _number_
 - `onTimeout?` _LifecycleAction_
 - `idleExpirySeconds?` _number_
@@ -916,7 +1074,12 @@ Rejected before posting when inapplicable to the sandbox class: see
   The SDK sends this sandbox's toolbox credential there (the API key, a
   project token, or a minted sandbox token), so pass only a URL you trust —
   never one read from stored or user-supplied data. Omit it to use the URL
-  the API returns.
+  the API returns. It must be an absolute `http` / `https` URL with a host,
+  an optional port up to 65535 and no query or fragment; a `{sandboxId}` or
+  `{sandbox_id}` placeholder may appear only in its path. Whitespace and
+  control characters are refused anywhere, and the host must be an IPv6
+  literal or a name of ASCII letters, digits, `-._~!$&'()*+,;=` and
+  non-ASCII characters. The URL is checked before any request.
 - `accessToken?` _string_ - Token override for this sandbox's toolbox requests. A caller-supplied token is
   used verbatim and never silently replaced: its expiry surfaces as a 401.
   Without one, a handle with an API key or a JWT client's project token mints and refreshes
@@ -941,6 +1104,7 @@ Rejected before posting when inapplicable to the sandbox class: see
 - `blockAll?` _boolean \| null_
 - `allowCidrs?` _readonly string\[\]_
 - `allowDomains?` _readonly string\[\] \| null_
+- `outboundProxy?` _OutboundProxyInput \| null_ - Sends web egress through a forward proxy; macOS sandboxes refuse it. `null` sends an explicit "not proxied".
 
 ***
 
@@ -952,6 +1116,7 @@ Rejected before posting when inapplicable to the sandbox class: see
 - `blockAll` _boolean_
 - `allowCidrs` _readonly string\[\]_
 - `allowDomains?` _readonly string\[\]_
+- `outboundProxy?` _OutboundProxy_ - Absent when egress is not proxied.
 
 ***
 
@@ -1064,6 +1229,8 @@ type CpuArch = 'amd64' | 'arm64'
 
 ## SandboxResourceLimits
 
+Per-sandbox maximums for Linux sandboxes: `maxCores` in cores and `maxMemoryMib` in MiB.
+
 **Properties**:
 
 - `maxCores` _number_
@@ -1159,12 +1326,19 @@ One page of `Daytona.list()`; filtering belongs to `search()`.
   verbatim; the server rejects a blank key, a key longer than 256 characters,
   or one with characters outside printable ASCII with `400 BAD_REQUEST` (it
   travels as an HTTP header).
+- `persistent?` _boolean_ - Preserve disk across stop/start and memory and processes across pause/resume.
+  Linux stop, start, pause, resume and fork require persistence.
+  Persistent Linux creation accepts volumes, but attached volumes prevent
+  pause and fork (409). Forks inherit persistence. When neither a per-create
+  policy nor a project lifecycle default overrides it, the platform lifetime
+  timeout pauses after 300 seconds instead of deleting.
+  Omitted or null uses the server default (false).
 - `volumes?` _readonly VolumeMount\[\]_
 - `env?` _Readonly\<Record\<string, string\>\>_
 - `resources?` _Resources_
 - `cpuArch?` _CpuArch_
 - `cpuType?` _string_
-- `secrets?` _readonly string\[\]_
+- `secrets?` _readonly (string \| SandboxSecretAttachment)\[\]_
 - `spot?` _boolean_
 - `user?` _string_
 - `networkPolicy?` _NetworkPolicyInput \| null_
@@ -1215,8 +1389,8 @@ CPU selectors do not apply.
   travels as an HTTP header).
 - `volumes?` _readonly VolumeMount\[\]_ - Read-write disk volumes. Cannot be combined with `persistent: true`.
 - `env?` _Readonly\<Record\<string, string\>\>_
-- `secrets?` _readonly string\[\]_ - Project secret names to attach, as on `create`. Values are write-only and
-  restricted to each secret's allowed domains. Needs `read:secrets` permission.
+- `secrets?` _readonly (string \| SandboxSecretAttachment)\[\]_ - Project secret names or attachments with environment aliases, as on `create`.
+  Values are write-only and restricted to each secret's allowed domains. Needs `read:secrets` permission.
 - `resources?` _MacosResources_ - Physical cores and GiB; omitted axes use the platform defaults.
 - `persistent?` _boolean_ - Keep the sandbox's disk and machine across stop and start, and its memory
   across pause and resume. A start can run on any Mac of the organization;

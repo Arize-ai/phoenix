@@ -251,7 +251,6 @@ Phoenix בנויה על גבי OpenTelemetry ואינה תלויה בספק, ב�
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway) | AI Gateway הבנוי על Envoy Proxy לעומסי עבודה של AI | [מדריך אינטגרציה](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) | framework ויזואלי לבניית אפליקציות מרובות סוכנים ואפליקציות RAG | [מדריך אינטגרציה](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | שרת proxy עבור מודלי LLM | [מדריך אינטגרציה](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise) | framework ויזואלי לבניית אפליקציות LLM | [מדריך אינטגרציה](https://arize.com/docs/phoenix/integrations/platforms/flowise) |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) | כלי התזמור של Microsoft לזרימות prompt | [מדריך אינטגרציה](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia) | NVIDIA NeMo Agent Toolkit לסוכנים ארגוניים | [מדריך אינטגרציה](https://arize.com/docs/phoenix/integrations/python/nvidia) |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite) | framework לתהליכי עבודה של LLM מרובי סוכנים עם בונה ויזואלי | [מדריך אינטגרציה](https://arize.com/docs/phoenix/integrations/python/graphite) |
@@ -309,7 +308,6 @@ Phoenix נבנתה כדי שגם אנשים וגם סוכני קוד מבוסס�
 - 🐞 דווחו על באגים ב-[GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 עקבו אחרינו ב-[𝕏](https://twitter.com/ArizePhoenix).
 - 💼 עקבו אחרינו ב-[LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ עיינו ב[מפת הדרכים](https://github.com/orgs/Arize-ai/projects/45) שלנו כדי לראות לאן אנחנו הולכים בהמשך.
 - 🧑‍🏫 צללו לעומק בכל הנוגע ל[סוכנים](http://arize.com/ai-agents/) ול[הערכות LLM](https://arize.com/llm-evaluation) במרכזי הלמידה של Arize.
 
 ## שינויים שוברים

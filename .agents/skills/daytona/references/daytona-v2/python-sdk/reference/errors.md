@@ -6,6 +6,7 @@
 - [DaytonaError](#daytonaerror)
 - [ClientClosedError](#clientclosederror)
 - [BadRequestError](#badrequesterror)
+- [TextDecodeError](#textdecodeerror)
 - [AuthenticationError](#authenticationerror)
 - [ForbiddenError](#forbiddenerror)
 - [NotFoundError](#notfounderror)
@@ -95,10 +96,13 @@
 - [SearchNotConfiguredError](#searchnotconfigurederror)
 - [SearchUnavailableError](#searchunavailableerror)
 - [SandboxNotRunningError](#sandboxnotrunningerror)
+- [SandboxWakingError](#sandboxwakingerror)
+- [SandboxStartFailedError](#sandboxstartfailederror)
 - [ImageNotFoundError](#imagenotfounderror)
 - [ImageNotReadyError](#imagenotreadyerror)
 - [ImageFormatOutdatedError](#imageformatoutdatederror)
 - [ImageBuildFailedError](#imagebuildfailederror)
+- [ImageBuildTimeoutError](#imagebuildtimeouterror)
 - [ImageClassMismatchError](#imageclassmismatcherror)
 - [ImageNameTakenError](#imagenametakenerror)
 - [ImageNameReservedError](#imagenamereservederror)
@@ -149,6 +153,15 @@ Every keyword is optional; an error built by the caller carries only what
 it is given. A subclass with defaults (`ClientTimeoutError`, ...) uses its
 default for a keyword that is omitted or `None`, as the TypeScript SDK does
 for `undefined`.
+
+`page_cursor` is set on an error that ends an `iter()` walk: the
+cursor of the page whose read failed (`None` for the walk's first page
+without a cursor, and on every other error). Pass it as `cursor` to the
+same `iter()` to resume with that page.
+
+**Attributes**:
+
+- `page_cursor` _Optional\[str\] = None_
 
 #### DaytonaError.\_\_init\_\_
 
@@ -202,6 +215,38 @@ class BadRequestError(DaytonaError, _shared.DaytonaBadRequestError)
 ```
 
 HTTP 400.
+
+## TextDecodeError
+
+```python
+class TextDecodeError(BadRequestError, _UnicodeDecodeErrorBase)
+```
+
+Content read as text is not valid in its encoding (400, `BAD_REQUEST`, source `SDK`).
+
+Raised by `fs.read_text()` for a file that is not valid UTF-8. It is a
+`BadRequestError` and also a `UnicodeDecodeError` (so a
+`UnicodeError` and a `ValueError`), so `except UnicodeDecodeError`
+and `except ValueError` catch it as they caught the decoder's own
+error. `encoding`, `object`, `start`, `end` and `reason` are the
+decoder's; its `UnicodeDecodeError` is also the `__cause__`. The
+message is the SDK's (`str()` names the path, not the byte offset).
+
+#### TextDecodeError.\_\_init\_\_
+
+```python
+def __init__(message: str,
+             *,
+             encoding: str = 'utf-8',
+             object: bytes = b'',
+             start: int = 0,
+             end: int = 0,
+             reason: str = '',
+             status_code: Optional[int] = None,
+             code: Optional[str] = None,
+             source: Optional[str] = None,
+             **fields: Unpack[_ErrorFields]) -> None
+```
 
 ## AuthenticationError
 
@@ -289,7 +334,16 @@ class SandboxTerminalStateError(ConflictError)
 
 A lifecycle wait (`wait()`, `start()`, `stop()`, ...) saw the sandbox reach a terminal state first.
 
-`state` is the observed public sandbox state (e.g. `"destroyed"`).
+`state` is the observed public sandbox state (e.g. `"destroyed"`). It
+can be a state the operation fell back to rather than its target: a
+`pause()` that fails reports `started`, and a `resume()` that
+cannot finish reports `stopped`. Either way, the operation did not
+complete.
+`operation` names the call whose wait ended (`"start"`, `"stop"`,
+`"pause"`, `"resume"`, `"restart"`, `"delete"` or `"wait"`),
+and the message reads `pause did not complete: sandbox <id> is
+started`; it is `None` on an error built without one, whose message
+reads `sandbox <id> reached terminal state <state>`.
 `reason` is the server's explanation of that state, when it gave one
 (for example why a deletion did not finish); the message ends with it.
 
@@ -300,7 +354,8 @@ def __init__(sandbox_id: str,
              state: SandboxState,
              *,
              raw_state: Optional[str] = None,
-             reason: Optional[str] = None) -> None
+             reason: Optional[str] = None,
+             operation: Optional[str] = None) -> None
 ```
 
 ## PreconditionFailedError
@@ -309,7 +364,17 @@ def __init__(sandbox_id: str,
 class PreconditionFailedError(DaytonaError)
 ```
 
-HTTP 412 — the `If-Match` revision no longer matches (network policy CAS).
+HTTP 412 — the `If-Match` revision no longer matches.
+
+Raised by the conditional writes (network policy, sandbox secrets) when
+the ETag passed as `if_match` is stale: read the resource again and
+retry with its new `etag`. Pass the ETag exactly as returned (an opaque,
+quoted string). The SDK refuses an empty one, or one that is not printable
+ASCII or has leading or trailing spaces, with `BadRequestError` (400)
+before sending; any other value is sent as given, and the API answers 400,
+not 412, for some values it cannot parse.
+A create-only `secrets.set(..., if_not_exists=True)` that finds the
+secret raises the subclass `SecretAlreadyExistsError`.
 
 ## SecretAlreadyExistsError
 
@@ -366,8 +431,8 @@ class RateLimitError(DaytonaError, _shared.DaytonaRateLimitError)
 ```
 
 HTTP 429. `RATE_LIMITED` and `TOO_MANY_REQUESTS` raise this class
-itself (read `code` to tell them apart); `LIMIT_EXCEEDED` and
-`OVERLOADED` raise its subclasses.
+itself (read `code` to tell them apart); `LIMIT_EXCEEDED`,
+`OVERLOADED` and `DELETE_LOCK_TIMEOUT` raise its subclasses.
 
 ## LimitExceededError
 
@@ -399,11 +464,17 @@ def __init__(message: str,
 class ImageTooLargeError(ConflictError)
 ```
 
+`IMAGE_TOO_LARGE` (409): `max_bytes` is the limit and `bytes` the image's size.
+Each is `None` when the refusal omits it or carries a malformed value.
+
 ## SnapshotTooLargeError
 
 ```python
 class SnapshotTooLargeError(ConflictError)
 ```
+
+`SNAPSHOT_TOO_LARGE` (409): `max_bytes` is the limit and `bytes` the snapshot's
+size. Each is `None` when the refusal omits it or carries a malformed value.
 
 ## PreconditionRequiredError
 
@@ -967,6 +1038,24 @@ class SandboxNotRunningError(ConflictError)
 is not running, such as a stopped one. Start the sandbox and retry. Not a
 `NotFoundError`: the sandbox exists.
 
+## SandboxWakingError
+
+```python
+class SandboxWakingError(ServiceUnavailableError)
+```
+
+`SANDBOX_WAKING` (503, `DAYTONA_PROXY`): the sandbox is waking.
+
+Retry the same request. Ordinary toolbox calls are not automatically retried.
+
+## SandboxStartFailedError
+
+```python
+class SandboxStartFailedError(ConflictError)
+```
+
+`SANDBOX_START_FAILED` (409, `DAYTONA_PROXY`): waking the sandbox failed.
+
 ## ImageNotFoundError
 
 ```python
@@ -1012,6 +1101,31 @@ def __init__(message: str,
              source: Optional[str] = None,
              image_id: Optional[str] = None,
              build_error: Optional[str] = None,
+             **fields: Unpack[_ErrorFields]) -> None
+```
+
+## ImageBuildTimeoutError
+
+```python
+class ImageBuildTimeoutError(RequestTimeoutError)
+```
+
+A build the server accepted did not finish within the caller's build
+budget (`create_from_build()`'s `build_timeout`): 408,
+`REQUEST_TIMEOUT`, source `SDK`. The build keeps running on the server;
+`image_id` names the image, so it can be followed
+(`images.follow_build_logs`), waited on (`images.get(..., wait="ready")`)
+or deleted.
+
+#### ImageBuildTimeoutError.\_\_init\_\_
+
+```python
+def __init__(message: str,
+             *,
+             status_code: Optional[int] = None,
+             code: Optional[str] = None,
+             source: Optional[str] = None,
+             image_id: Optional[str] = None,
              **fields: Unpack[_ErrorFields]) -> None
 ```
 

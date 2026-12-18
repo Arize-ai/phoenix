@@ -13,6 +13,7 @@ from phoenix.db import models
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import NotFound
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.pagination import (
     ConnectionArgs,
@@ -178,20 +179,16 @@ class Prompt(Node):
         tags = await info.context.data_loaders.prompt_version_tags_by_prompt.load(self.id)
         return [PromptVersionTag(id=tag.id, db_record=tag) for tag in tags]
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def prompt_versions(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[PromptVersion]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         row_number = func.row_number().over(order_by=models.PromptVersion.id).label("row_number")
         stmt = (

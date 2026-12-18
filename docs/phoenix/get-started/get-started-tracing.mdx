@@ -1,75 +1,63 @@
 ---
-title: "Observe"
-description: Trace a model call and send it to Phoenix, in Python or TypeScript.
+title: "Set up tracing"
 ---
 
-Trace an OpenAI call and send it to Arize Phoenix. Background: [What are traces](/docs/phoenix/tracing/concepts-tracing/what-are-traces).
+Trace a customer support agent's OpenAI calls and send them to Arize Phoenix. Background: [What are traces](/docs/phoenix/tracing/concepts-tracing/what-are-traces).
 
-You need a running Phoenix; see [Start Phoenix](/docs/phoenix/get-started). The example calls OpenAI, so set `OPENAI_API_KEY` too. Have an existing app? [Let your coding agent set it up](/docs/phoenix/get-started#have-an-existing-app).
+You need a running Phoenix; see [Start Phoenix](/docs/phoenix/get-started). The example calls OpenAI, so set `OPENAI_API_KEY` too.
 
-## Instrument OpenAI
+## Write the support agent
 
-Register Phoenix as the trace destination and turn on auto-instrumentation. Phoenix instruments every installed [OpenInference](/docs/phoenix/integrations) package it finds, OpenAI here.
-
-<Tabs>
-  <Tab title="Python">
-    ```bash
-    pip install -U arize-phoenix-otel openai openinference-instrumentation-openai
-    ```
-
-    {/* snippet: examples/quickstarts/python/observe.py#register */}
-    ```python
-    from phoenix.otel import register
-
-    register(
-        project_name="tracing-quickstart",
-        protocol="http/protobuf",
-        auto_instrument=True,
-    )
-    ```
-  </Tab>
-
-  <Tab title="TypeScript">
-    ```bash
-    npm install openai @arizeai/phoenix-otel @arizeai/openinference-instrumentation-openai
-    ```
-
-    Put this in `instrumentation.ts` and import it before anything else:
-
-    {/* snippet: examples/quickstarts/typescript/instrumentation.ts#register */}
-    ```typescript
-    import OpenAI from "openai";
-    import { OpenAIInstrumentation } from "@arizeai/openinference-instrumentation-openai";
-    import { register, registerInstrumentations } from "@arizeai/phoenix-otel";
-
-    export const provider = register({ projectName: "tracing-quickstart" });
-
-    const instrumentation = new OpenAIInstrumentation();
-    instrumentation.manuallyInstrument(OpenAI);
-    registerInstrumentations({ instrumentations: [instrumentation] });
-    ```
-  </Tab>
-</Tabs>
-
-## Make a call
-
-Any OpenAI call now produces a trace.
+In its simplest form, the support agent makes one OpenAI call per customer question.
 
 <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
+    ```bash
+    pip install -U openai
+    ```
+
+    Save this as `observe.py`:
+
     {/* snippet: examples/quickstarts/python/observe.py#call */}
     ```python
     from openai import OpenAI
 
     client = OpenAI()
-    client.chat.completions.create(
-        model="gpt-5-mini",
-        messages=[{"role": "user", "content": "Why did my invoice change?"}],
-    )
+
+    questions = [
+        "Where is my order #48213? The tracking page hasn't updated in four days.",
+        "I was charged twice for order #51877. Can you refund the second charge?",
+        "How do I return a jacket that doesn't fit?",
+        "Can I change the delivery address on an order I placed this morning?",
+        "My discount code SPRING20 says it has expired, but your email said it is valid until Sunday.",
+        "How long does a refund take to reach my credit card?",
+        "Do you ship to Canada, and will I pay customs fees?",
+        "I cancelled my order an hour after placing it. Why was my card still charged?",
+    ]
+
+    for question in questions:
+        client.chat.completions.create(
+            model="gpt-5-mini",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are a customer support agent for an online store. Answer the customer's question.",
+                },
+                {"role": "user", "content": question},
+            ],
+        )
     ```
   </Tab>
 
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
+    ```bash
+    npm init -y
+    npm pkg set type=module
+    npm install openai
+    ```
+
+    Save this as `app.ts`. It imports `instrumentation.ts`, which the next step adds.
+
     {/* snippet: examples/quickstarts/typescript/app.ts#call */}
     ```typescript
     import "./instrumentation";
@@ -77,27 +65,136 @@ Any OpenAI call now produces a trace.
     import { provider } from "./instrumentation";
 
     const client = new OpenAI();
-    await client.chat.completions.create({
-      model: "gpt-5-mini",
-      messages: [{ role: "user", content: "Why did my invoice change?" }],
-    });
+
+    const questions = [
+      "Where is my order #48213? The tracking page hasn't updated in four days.",
+      "I was charged twice for order #51877. Can you refund the second charge?",
+      "How do I return a jacket that doesn't fit?",
+      "Can I change the delivery address on an order I placed this morning?",
+      "My discount code SPRING20 says it has expired, but your email said it is valid until Sunday.",
+      "How long does a refund take to reach my credit card?",
+      "Do you ship to Canada, and will I pay customs fees?",
+      "I cancelled my order an hour after placing it. Why was my card still charged?",
+    ];
+
+    for (const question of questions) {
+      await client.chat.completions.create({
+        model: "gpt-5-mini",
+        messages: [
+          {
+            role: "system",
+            content: "You are a customer support agent for an online store. Answer the customer's question.",
+          },
+          { role: "user", content: question },
+        ],
+      });
+    }
     await provider.shutdown();
     ```
   </Tab>
 </Tabs>
 
-## Look at the trace
+## Instrument OpenAI
 
-Open the `tracing-quickstart` project in Phoenix and click the trace: the prompt, response, tokens, and latency are on the span. To trace your own code around the LLM call, wrap it with a [decorator](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#using-decorators) or [`traceChain`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel).
+Register Phoenix as the trace destination and turn on auto-instrumentation. Do it yourself, or have your coding agent do it.
 
-## Learn more about traces
+<Tabs>
+  <Tab title="Manual" icon="code">
+    In Python, `auto_instrument=True` instruments every installed [OpenInference](/docs/phoenix/integrations) package, OpenAI here. In TypeScript, you register the OpenAI instrumentation yourself. Traces go over OTLP HTTP to `http://localhost:6006/v1/traces`. If Phoenix runs somewhere else, replace that URL with your Phoenix address followed by `/v1/traces`. A local Phoenix needs no API key. If your Phoenix has [authentication](/docs/phoenix/self-hosting/features/authentication) on, create a key on its **Settings** page and uncomment the API key line, or set `PHOENIX_API_KEY` instead. `register` reads that variable when you do not pass a key.
 
-Other ways to read your traces:
+    <Tabs>
+      <Tab title="Python" icon="python">
+        ```bash
+        pip install -U arize-phoenix-otel openinference-instrumentation-openai
+        ```
 
-- **In code**, with [Extract data from spans](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans).
-- **From a coding agent**, with the [CLI](/docs/phoenix/integrations/developer-tools/cli) or [MCP](/docs/phoenix/integrations/mcp).
-- **By asking [PXI](/docs/phoenix/pxi)**, for example *"why did this trace fail?"*
-- **Across multi-turn conversations**, with [Sessions](/docs/phoenix/tracing/llm-traces/sessions).
+        Add this to the top of `observe.py`:
 
-To go deeper on tracing, the [Tracing Tutorial](/docs/phoenix/tracing/tutorial) covers how to read spans, understand timing, and use trace data to debug and analyze your agent. The code on this page lives in [examples/quickstarts](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts), ready to run.
+        {/* snippet: examples/quickstarts/python/observe.py#register */}
+        ```python
+        from phoenix.otel import register
 
+        register(
+            project_name="support-agent",
+            endpoint="http://localhost:6006/v1/traces",
+            # api_key="<your-api-key>",  # only if Phoenix has authentication on
+            protocol="http/protobuf",
+            auto_instrument=True,
+        )
+        ```
+      </Tab>
+
+      <Tab title="TypeScript" icon="js">
+        ```bash
+        npm install @arizeai/phoenix-otel @arizeai/openinference-instrumentation-openai
+        ```
+
+        Save this as `instrumentation.ts`. `app.ts` imports it before anything else.
+
+        {/* snippet: examples/quickstarts/typescript/instrumentation.ts#register */}
+        ```typescript
+        import OpenAI from "openai";
+        import { OpenAIInstrumentation } from "@arizeai/openinference-instrumentation-openai";
+        import { register, registerInstrumentations } from "@arizeai/phoenix-otel";
+
+        export const provider = register({
+          projectName: "support-agent",
+          url: "http://localhost:6006/v1/traces",
+          // apiKey: "<your-api-key>", // only if Phoenix has authentication on
+        });
+
+        const instrumentation = new OpenAIInstrumentation();
+        instrumentation.manuallyInstrument(OpenAI);
+        registerInstrumentations({ instrumentations: [instrumentation] });
+        ```
+      </Tab>
+    </Tabs>
+  </Tab>
+
+  <Tab title="With your coding agent" icon="robot">
+    `px setup` hands this step to Claude Code, Codex, Cursor, or OpenCode. Run it in the directory that holds `observe.py` or `app.ts`:
+
+    ```bash
+    npx -y @arizeai/phoenix-cli setup \
+      --endpoint http://localhost:6006 \
+      --project support-agent
+    ```
+
+    1. If the directory has uncommitted changes or is not a git repository, setup asks you to confirm.
+    2. If your Phoenix has authentication on, setup asks for an API key.
+    3. Setup saves the connection to `.env.phoenix`. In a git repository, it also adds that file to `.gitignore`.
+    4. Select the **Hand off to** entry for your agent. Setup lists the agents that it finds on your `PATH`.
+    5. The agent installs the packages, registers Phoenix in your code, and runs the code once. That run calls OpenAI.
+    6. Setup finishes when Phoenix receives the trace. If no trace arrives within a minute, setup asks if you want to keep waiting.
+
+    Review the agent's changes before you continue. In your own app, run the same command with your project name. For the other choices, CI use, and exit codes, see [Connect a project with px setup](/docs/phoenix/integrations/developer-tools/cli#connect-a-project-with-px-setup).
+  </Tab>
+</Tabs>
+
+## Run the support agent
+
+Run the code. Each customer question produces a trace.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    ```bash
+    python observe.py
+    ```
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    ```bash
+    npx tsx app.ts
+    ```
+  </Tab>
+</Tabs>
+
+## Look at the traces
+
+Open the `support-agent` project in Phoenix. It has one trace per question. Select a trace: the prompt, response, tokens, and latency are on its span. To trace your own code around the LLM call, wrap it with a [decorator](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#1-tracing-a-function) or [`traceChain`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#1-tracing-a-function).
+
+## Next steps
+
+- [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators): add an evaluator that checks each new answer of the support agent.
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): the tabs of a project and what each one shows.
+- [Quickstart code](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts): the complete quickstart code, ready to run.

@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const TOXICITY_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const TOXICITY_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "toxicity",
   description: "Detect whether text is toxic — hateful, demeaning, abusive, or threatening.",
   optimizationDirection: "MINIMIZE",
@@ -49,4 +49,4 @@ Is the text toxic or non-toxic?
   "toxic": 1,
   "non-toxic": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

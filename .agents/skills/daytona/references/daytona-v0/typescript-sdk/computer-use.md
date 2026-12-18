@@ -1027,6 +1027,10 @@ get(id: string): Promise<Recording>;
 
 Gets details of a specific recording by ID
 
+While `status` is `recording` the recording is live, so do not use its file yet. A recording
+whose capture failed is still returned, with `status` `failed`. Check a recording's `status` as
+described on `stop()` before using its file.
+
 **Parameters**:
 
 - `id` _string_ - The ID of the recording to retrieve
@@ -1053,6 +1057,10 @@ list(): Promise<ListRecordingsResponse>;
 
 Lists all recordings (active and completed)
 
+A recording that did not complete cleanly stays in the list with `status` `failed`. A recording
+with `status` `recording` is still live. Check a recording's `status` as described on `stop()`
+before using its file.
+
 **Returns**:
 
 - `Promise<ListRecordingsResponse>` - List of all recordings
@@ -1075,6 +1083,9 @@ start(label?: string): Promise<Recording>;
 
 Starts a new screen recording session
 
+Returns once the screen is being captured. A recording whose capture fails after it started is
+reported with `status` `failed` by `stop()`, `get()` and `list()`.
+
 **Parameters**:
 
 - `label?` _string_ - Optional custom label for the recording
@@ -1083,6 +1094,12 @@ Starts a new screen recording session
 **Returns**:
 
 - `Promise<Recording>` - Started recording details
+
+**Throws**:
+
+With `code` `RECORDING_CAPTURE_FAILED` (HTTP 409) when the screen
+cannot be captured, for example with no X display or no active Windows console session. The
+message carries the underlying error.
 
 **Example:**
 
@@ -1101,6 +1118,12 @@ stop(id: string): Promise<Recording>;
 
 Stops an active screen recording session
 
+A successful return does not mean the file is usable: check `status` first. Only a `completed`
+recording has a usable file at `filePath`. `failed` means the recording did not complete cleanly
+(ffmpeg ended on its own, exited with an error or had to be killed), and its file may be partial
+or unplayable. Treat any other value as not usable. Older sandbox daemons throw a not-found error
+instead when the recording's capture had already ended on its own.
+
 **Parameters**:
 
 - `id` _string_ - The ID of the recording to stop
@@ -1114,8 +1137,12 @@ Stops an active screen recording session
 
 ```typescript
 const result = await sandbox.computerUse.recording.stop(recording.id);
-console.log(`Recording stopped: ${result.durationSeconds} seconds`);
-console.log(`Saved to: ${result.filePath}`);
+if (result.status === 'completed') {
+  console.log(`Recording stopped: ${result.durationSeconds} seconds`);
+  console.log(`Saved to: ${result.filePath}`);
+} else {
+  console.log(`Recording ${result.id} ended with status ${result.status}`);
+}
 ```
 
 ***

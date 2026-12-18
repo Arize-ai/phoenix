@@ -5,13 +5,16 @@
 - [FileSystemService](#filesystemservice)
 - [FilesystemEventType](#filesystemeventtype)
 - [DownloadFileOptions](#downloadfileoptions)
+- [FileSearchOptions](#filesearchoptions)
 - [FilesystemEvent](#filesystemevent)
 - [ListFilesOptions](#listfilesoptions)
 - [MkdirOptions](#mkdiroptions)
+- [MoveOptions](#moveoptions)
 - [PresignedUrlOptions](#presignedurloptions)
 - [ReadFileOptions](#readfileoptions)
 - [ReadManyOptions](#readmanyoptions)
 - [RemoveOptions](#removeoptions)
+- [ReplaceOptions](#replaceoptions)
 - [TransferProgressCallback](#transferprogresscallback)
 - [UploadFileOptions](#uploadfileoptions)
 - [WatchDirOptions](#watchdiroptions)
@@ -88,7 +91,7 @@ downloadFile(
    options: DownloadFileOptions = {}): Promise<void>;
 ```
 
-Stream a sandbox file to disk via an exclusive random temp file in the destination directory, renaming on success. Progress callback errors are swallowed. Node.js only.
+Stream a sandbox file to disk via an exclusive random temp file in the destination directory, renaming on success. A `localPath` that is a directory, or a symbolic link to one, throws `BadRequestError` before any request. Progress callback errors are swallowed. Node.js only.
 
 **Parameters**:
 
@@ -103,11 +106,18 @@ Stream a sandbox file to disk via an exclusive random temp file in the destinati
 #### glob()
 
 ```ts
-glob(path: string, pattern: string): Promise<FileSearchResult<string>>;
+glob(
+   path: string,
+   pattern: string,
+   options: FileSearchOptions = {}): Promise<FileSearchResult<string>>;
 ```
 
-Return the paths of files under `path` whose base name matches the glob
-`pattern`. Directories below `path` that the sandbox user cannot read are
+Return the absolute paths under `path` whose base name matches the glob
+`pattern`. The walk is recursive and matches every entry it visits: files,
+directories, and `path` itself. `pattern` supports `*` (any run of
+characters) and `?` (one character) only; there are no character classes
+or braces, and `**` is the same as `*`. Symbolic links are not followed.
+Directories below `path` that the sandbox user cannot read are
 not searched; `skipped` lists their absolute paths (at most 1000). Only an
 unreadable `path` itself throws `FileAccessDeniedError`.
 
@@ -115,6 +125,7 @@ unreadable `path` itself throws `FileAccessDeniedError`.
 
 - `path` _string_
 - `pattern` _string_
+- `options` _FileSearchOptions = \{\}_
 
 **Returns**:
 
@@ -123,7 +134,10 @@ unreadable `path` itself throws `FileAccessDeniedError`.
 #### grep()
 
 ```ts
-grep(path: string, pattern: string): Promise<FileSearchResult<FileMatch>>;
+grep(
+   path: string,
+   pattern: string,
+   options: FileSearchOptions = {}): Promise<FileSearchResult<FileMatch>>;
 ```
 
 Search file contents under `path` for the literal substring `pattern`;
@@ -136,6 +150,7 @@ an unreadable `path` itself throws `FileAccessDeniedError`.
 
 - `path` _string_
 - `pattern` _string_
+- `options` _FileSearchOptions = \{\}_
 
 **Returns**:
 
@@ -147,7 +162,10 @@ an unreadable `path` itself throws `FileAccessDeniedError`.
 list(path: string, options: ListFilesOptions = {}): Promise<ListResult<FileInfo>>;
 ```
 
-List a directory: one page of `{ items, nextCursor }`.
+List a directory: one page of `{ items, nextCursor }`. `depth` is how many
+levels to descend: omitted lists `path`'s own entries (`1`); the sandbox
+accepts 1 to 32 and refuses a recursive listing of more than 10,000
+entries with `BadRequestError` (try a smaller depth).
 
 **Parameters**:
 
@@ -176,13 +194,26 @@ mkdir(path: string, options: MkdirOptions = {}): Promise<void>;
 #### move()
 
 ```ts
-move(source: string, destination: string): Promise<void>;
+move(source: string, destination: string, options: MoveOptions = {}): Promise<void>;
 ```
+
+Move or rename a file or directory.
+
+`timeoutSeconds` replaces the client's `requestTimeoutSeconds` for this
+call, which a move to another file system (a copy in the sandbox) can
+outlast; see `MoveOptions`.
+
+The SDK does not retry a move that timed out or failed (only a 401, which
+the sandbox refuses before moving anything, is re-sent once with a fresh
+token). A timeout ends the call, not the move: the move may still be
+running in the sandbox, or have finished, so check the destination (for
+example with `stat`) before moving again.
 
 **Parameters**:
 
 - `source` _string_
 - `destination` _string_
+- `options` _MoveOptions = \{\}_
 
 **Returns**:
 
@@ -280,8 +311,10 @@ readText(path: string, options?: ReadFileOptions): Promise<string>;
 ```
 
 Read a UTF-8 text file into memory, with the bounds of `readBytes`.
-Decoding is strict (invalid UTF-8 throws a `TypeError`) and a leading
-byte-order mark is kept as `\uFEFF`.
+Decoding is strict: content that is not valid UTF-8 throws
+`BadRequestError` naming the path, with the decoder's `TypeError` as its
+`cause` (read it with `readBytes` instead). A leading byte-order
+mark is kept as `\uFEFF`.
 
 **Parameters**:
 
@@ -313,7 +346,8 @@ remove(path: string, options: RemoveOptions = {}): Promise<void>;
 replace(
    files: readonly string[],
    pattern: string,
-   newValue: string): Promise<ListResult<ReplaceResult>>;
+   newValue: string,
+   options: ReplaceOptions = {}): Promise<ListResult<ReplaceResult>>;
 ```
 
 Replace the literal substring `pattern` with `newValue` in `files`.
@@ -323,6 +357,7 @@ Replace the literal substring `pattern` with `newValue` in `files`.
 - `files` _readonly string\[\]_
 - `pattern` _string_
 - `newValue` _string_
+- `options` _ReplaceOptions = \{\}_
 
 **Returns**:
 
@@ -378,6 +413,8 @@ Watch `path` for changes, calling `onEvent` for each one. Resolves once
 the watch is established. Callbacks run one at a time, in order, and are
 awaited; a failing `onEvent` or `onOverflow` ends the watch with that
 error. `onExit` runs once when the watch ends; its own failure is ignored.
+A server `error` event (such as a macOS access denial) ends the watch with
+its typed error, or rejects this call if received before `start`.
 A failure before the watch starts rejects this call and does not call
 `onExit`. Callbacks are held until this call has returned its handle, so
 after a direct `await watchDir(...)` a callback can call `stop()` on it;
@@ -477,6 +514,21 @@ sandbox reports is passed through as its string.
 
 ***
 
+## FileSearchOptions
+
+Options of `grep()` and `glob()`.
+
+**Properties**:
+
+- `timeoutSeconds?` _number_ - Total deadline of this call in seconds, replacing the client's
+  `requestTimeoutSeconds` (work over a large tree can outlast it); `0`, or a
+  value above 2,147,483.647 (about 24.8 days), is no limit. Omitted, the
+  client's request timeout applies. A negative or non-finite value (or one
+  that is not a number) throws `BadRequestError` before any request. A
+  timeout ends the call, not the work in the sandbox.
+
+***
+
 ## FilesystemEvent
 
 **Properties**:
@@ -501,6 +553,18 @@ sandbox reports is passed through as its string.
 **Properties**:
 
 - `mode?` _string_ - Octal permission bits; default `'0755'`.
+
+***
+
+## MoveOptions
+
+**Properties**:
+
+- `timeoutSeconds?` _number_ - Total deadline of this move in seconds, replacing the client's
+  `requestTimeoutSeconds`; `0`, or a value above 2,147,483.647 (about 24.8
+  days), is no limit. Omitted, the client's request timeout applies. A
+  negative or non-finite value (or one that is not a number) throws
+  `BadRequestError` before any request.
 
 ***
 
@@ -544,6 +608,27 @@ in `ReadFileOptions`.
 **Properties**:
 
 - `recursive?` _boolean_ - Remove a directory and everything in it.
+- `timeoutSeconds?` _number_ - Total deadline of this call in seconds, replacing the client's
+  `requestTimeoutSeconds` (work over a large tree can outlast it); `0`, or a
+  value above 2,147,483.647 (about 24.8 days), is no limit. Omitted, the
+  client's request timeout applies. A negative or non-finite value (or one
+  that is not a number) throws `BadRequestError` before any request. A
+  timeout ends the call, not the work in the sandbox.
+
+***
+
+## ReplaceOptions
+
+Options of `replace()`.
+
+**Properties**:
+
+- `timeoutSeconds?` _number_ - Total deadline of this call in seconds, replacing the client's
+  `requestTimeoutSeconds` (work over a large tree can outlast it); `0`, or a
+  value above 2,147,483.647 (about 24.8 days), is no limit. Omitted, the
+  client's request timeout applies. A negative or non-finite value (or one
+  that is not a number) throws `BadRequestError` before any request. A
+  timeout ends the call, not the work in the sandbox.
 
 ***
 
@@ -557,7 +642,12 @@ in `ReadFileOptions`.
 
 - `onProgress?` _TransferProgressCallback_
 - `signal?` _AbortSignal_
-- `atomic?` _boolean_
+- `atomic?` _boolean_ - Write to a temporary file and rename it into place. Without it the upload
+  writes the destination in place, so a cancelled or failed upload can leave
+  it truncated; set it when readers must see either the old file or the
+  whole new one. On a filesystem that cannot rename atomically (such as a
+  volume mount) it rejects with `AtomicUploadUnsupportedError`; the SDK
+  never retries non-atomically.
 
 ***
 
@@ -577,6 +667,8 @@ in `ReadFileOptions`.
 A running directory watch, returned by `fs.watchDir()`. Callbacks run one
 at a time, in order, and are awaited. A failing `onEvent` or `onOverflow`
 ends the watch: that error becomes `exitError` and is passed to `onExit`.
+A server `error` event (for example, a macOS access denial) ends it with
+the typed error carried by that event.
 
 **Properties**:
 
@@ -647,7 +739,7 @@ empty when nothing was skipped).
 
 ## SearchResult
 
-One page of `GET /sandboxes/search` (`Daytona.search()`).
+One page returned by a resource `search()` method.
 
 `total` is exact when `totalRelation === 'eq'` and a lower bound when it is
 `'gte'`.
@@ -668,7 +760,11 @@ Every `Daytona.search()` option (`GET /sandboxes/search`).
 
 **Properties**:
 
-- `q?` _string_ - Free text over name and image; also an exact match when it is a sandbox id.
+- `q?` _string_ - Free text, matched word by word: a sandbox matches when any word of `q` is
+  a word of its name or image reference (whole words, no prefix matching:
+  use `namePrefix` / `imageRefPrefix`). A `q` shaped like a sandbox id also
+  matches that sandbox. Results follow `sort` / `order` (newest first by
+  default), not relevance.
 - `states?` _Exclude\<SandboxState, 'unknown'\> \| readonly Exclude\<SandboxState, 'unknown'\>\[\]_ - SDK lifecycle states; `creating` and `error` each match multiple server states.
 - `sandboxClass?` _SandboxClass \| readonly SandboxClass\[\]_ - A single value or a list (any-of).
 - `region?` _string \| readonly string\[\]_ - A single value or a list (any-of) over region IDs. A region that contains
@@ -677,6 +773,7 @@ Every `Daytona.search()` option (`GET /sandboxes/search`).
 - `imageRef?` _string_
 - `imageRefPrefix?` _string_
 - `labels?` _Readonly\<Record\<string, string\>\>_ - Containment: every listed label must match.
+- `persistent?` _boolean_ - Filter by persistence; omitted (or JavaScript null) leaves both kinds.
 - `spot?` _boolean_
 - `forkedFrom?` _string_ - Sandboxes forked from this sandbox id.
 - `minCores?` _number_ - Inclusive bounds on `cores_max` (the CPU limit), in cores (1 core = 2 vCPUs).
@@ -786,6 +883,12 @@ One file's outcome from `fs.replace()`.
 - `mode?` _string_
 - `owner?` _string_
 - `group?` _string_
+- `timeoutSeconds?` _number_ - Total deadline of this call in seconds, replacing the client's
+  `requestTimeoutSeconds` (a slow sandbox file system can outlast it); `0`, or a
+  value above 2,147,483.647 (about 24.8 days), is no limit. Omitted, the
+  client's request timeout applies. A negative or non-finite value (or one
+  that is not a number) throws `BadRequestError` before any request. A
+  timeout ends the call, not the work in the sandbox.
 
 ***
 

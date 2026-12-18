@@ -251,7 +251,6 @@ Normalizați și convertiți datele provenite din alte biblioteci de instrumenta
 | | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway) | Gateway AI construit pe Envoy Proxy pentru sarcini de lucru AI | [Ghid de integrare](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 | | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) | Framework vizual pentru construirea aplicațiilor multi-agent și RAG | [Ghid de integrare](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) |
 | | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | Server proxy pentru LLM-uri | [Ghid de integrare](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) |
-| | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise) | Framework vizual pentru construirea aplicațiilor LLM | [Ghid de integrare](https://arize.com/docs/phoenix/integrations/platforms/flowise) |
 | | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) | Instrumentul Microsoft de orchestrare a fluxurilor de prompturi | [Ghid de integrare](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia) | NVIDIA NeMo Agent Toolkit pentru agenți enterprise | [Ghid de integrare](https://arize.com/docs/phoenix/integrations/python/nvidia) |
 | | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite) | Framework pentru fluxuri de lucru LLM multi-agent, cu constructor vizual | [Ghid de integrare](https://arize.com/docs/phoenix/integrations/python/graphite) |
@@ -309,7 +308,6 @@ Alăturați-vă comunității noastre pentru a intra în legătură cu mii de de
 - 🐞 Raportați erori prin [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Urmăriți-ne pe [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Urmăriți-ne pe [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Consultați [roadmap-ul](https://github.com/orgs/Arize-ai/projects/45) nostru pentru a vedea încotro ne îndreptăm.
 - 🧑‍🏫 Aprofundați totul despre [agenți](http://arize.com/ai-agents/) și [evaluări LLM](https://arize.com/llm-evaluation) în Learning Hubs de la Arize.
 
 ## Modificări incompatibile

@@ -251,7 +251,6 @@ Phoenix는 OpenTelemetry 기반으로 구축되었으며 벤더, 언어, 프레�
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway)                                             | AI 워크로드를 위해 Envoy Proxy 기반으로 구축된 AI 게이트웨이 | [Integration Guide](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         | 멀티 에이전트 및 RAG 애플리케이션 구축을 위한 비주얼 프레임워크 | [Integration Guide](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | LLM용 프록시 서버 | [Integration Guide](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy)      |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                 | LLM 애플리케이션 구축을 위한 비주얼 프레임워크 | [Integration Guide](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                         | Microsoft의 프롬프트 플로 오케스트레이션 도구 | [Integration Guide](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                            |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia)                                 | 엔터프라이즈 에이전트를 위한 NVIDIA NeMo Agent Toolkit | [Integration Guide](https://arize.com/docs/phoenix/integrations/python/nvidia)                                    |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite)                                  | 비주얼 빌더를 갖춘 멀티 에이전트 LLM 워크플로 프레임워크 | [Integration Guide](https://arize.com/docs/phoenix/integrations/python/graphite)                                  |
@@ -309,7 +308,6 @@ Phoenix는 사람과 AI 코딩 에이전트 모두가 똑같이 활용할 수 �
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues)로 버그를 제보해 주세요.
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix)에서 팔로우하세요.
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220)에서 팔로우하세요.
-- 🗺️ [로드맵](https://github.com/orgs/Arize-ai/projects/45)에서 앞으로의 계획을 확인하세요.
 - 🧑‍🏫 Arize 학습 허브에서 [에이전트](http://arize.com/ai-agents/)와 [LLM 평가](https://arize.com/llm-evaluation)에 관한 모든 것을 깊이 있게 알아보세요.
 
 ## 호환성이 깨지는 변경 사항

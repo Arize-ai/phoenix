@@ -4,9 +4,9 @@ Connect your sandboxes to private networks.
 
 VPN connections are encrypted links that join a sandbox to a private network over the internet. A sandbox on a virtual private network (VPN) gets an address on that network, so it reaches internal databases and services by their private IP addresses.
 
-Daytona connects sandboxes to private networks through a VPN client that runs inside the sandbox. Once connected, the sandbox reaches private network services, and other devices on the network reach it. The sandbox keeps its VPN connection for as long as the client runs.
+Daytona joins a sandbox to a private network through a VPN client that runs as a process inside the sandbox. The sandbox reaches the services of the network, and other devices on the network reach the sandbox. The connection belongs to that one sandbox and lasts only as long as its client runs.
 
-Use VPN connections to test applications against services within a private network, access shared development resources, and connect to existing corporate VPNs or resources behind firewalls. Sandboxes connect to Tailscale, OpenVPN, and Netbird networks. To connect, you need a [sandbox](./sandboxes.md) and the credentials of your VPN network provider.
+Use VPN connections to test applications against services in a private network, or to reach resources behind a corporate firewall. To make a service in a sandbox reachable from the internet without a VPN, use a [preview URL](./preview.md) instead.
 
 ## Contents
 
@@ -16,19 +16,11 @@ Use VPN connections to test applications against services within a private netwo
 
 ## Tailscale
 
-Tailscale is a VPN service that joins devices into a private network, where each device has its own address and reaches the other devices on the network. It builds on the WireGuard protocol: a coordination server hands out the public keys of each device, and devices then open encrypted tunnels directly to each other where the network allows it.
-
-A sandbox on a Tailscale network becomes part of the private network and appears as a device within it, with its own Tailscale IP address. It reaches the devices and services on the network, and other devices on the network reach the sandbox.
-
-Use Tailscale to access resources within your private Tailscale network from a sandbox. Connect the sandbox to the network with a [browser login](#tailscale-browser-login), an [auth key](#tailscale-auth-key), or the [web terminal](#tailscale-web-terminal).
+Tailscale is a VPN service that joins devices into a private network, where each device has its own address and reaches the other devices on the network. It builds on WireGuard: a coordination server hands out the public keys of each device, and devices open encrypted tunnels directly to each other where the network allows it.
 
 ### Tailscale browser login
 
 A Tailscale browser login is an interactive authentication flow in which Tailscale generates a unique login URL, and a person visits it in a web browser to authenticate the device. The person signs in with their own account and identity provider, so the device never sees the password.
-
-A browser login of a sandbox runs inside the sandbox and waits until a person completes it in a browser. The sandbox then keeps its VPN connection for as long as the Tailscale service runs.
-
-Use browser login when a person can authenticate the sandbox in a web browser. The process installs Tailscale, starts the daemon, initiates the login, and then polls for the authentication status until the connection is established. The snippets below connect with a browser login.
 
 ```python
 from daytona import Daytona, DaytonaConfig
@@ -142,26 +134,18 @@ if __name__ == "__main__":
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `"ubuntu-24.04"` |
-| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
 ### Tailscale auth key
 
 A Tailscale auth key joins a device to a Tailscale network without a browser login. It is a secret made in advance that stands in for a person's login, so whoever holds it can add a device.
 
-An auth key connects a sandbox to Tailscale with no person at a browser. Once the connection is established, the sandbox keeps its VPN connection for as long as the Tailscale service runs.
-
-Use an auth key for automated scripts, CI and CD pipelines, and any scenario without manual browser interaction. Generate the key in the Tailscale admin console, which produces a script that installs Tailscale and connects to the Tailscale network:
-
-1. Access your [Tailscale admin console ↗](https://login.tailscale.com/admin/machines)
-2. Click **Add device** and select **Linux server**
-3. Apply the configuration and click **Generate install script**
-4. Copy the auth key from the generated script
+1. Go to [Tailscale admin console ↗](https://login.tailscale.com/admin/machines)
+2. Click **Add device**
+3. Select **Linux server**
+4. Click **Generate install script**
+5. Copy the auth key from the generated script
 
 ```python
 from daytona import Daytona, DaytonaConfig
@@ -230,23 +214,17 @@ if __name__ == "__main__":
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `"ubuntu-24.04"` |
-| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
 ### Tailscale web terminal
 
 A Tailscale web terminal setup is a manual installation of Tailscale from a shell, one command at a time. Each step shows its output, so a person can follow and customize the setup.
 
-A manual setup in a sandbox runs the Tailscale daemon in a detached tmux session, because the sandbox joins the Tailscale network only while the daemon runs in the background.
-
-Set up Tailscale through the [web terminal](./web-terminal.md) or [SSH](./ssh-access.md) when you work directly in the terminal or want more control over the connection. The installation script installs Tailscale and initializes its CLI, a tmux session or a similar tool keeps the daemon running, and the interactive login flow authenticates the sandbox. Once connected, the sandbox appears in your [Tailscale dashboard](https://login.tailscale.com/admin/machines).
-
-1. Navigate to your sandbox [web terminal](./web-terminal.md) in [Daytona Dashboard ↗](https://app.daytona.com), or [access it via SSH](./ssh-access.md)
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Terminal** tab
+4. Run the commands
 
 **CLI:**
 
@@ -267,28 +245,15 @@ sudo tailscale up
 | **Flag** | **Description** |
 | --- | --- |
 | `-d` | Starts the tmux session detached from the terminal. |
-| `-s` | Sets the name of the tmux session.<br />**Example:** `tailscale` |
-
-> **Notes:**
->
-> - **Order:** `sudo tailscale up` prints an authentication URL of the form `https://login.tailscale.com/a/<id>`; open it in a browser and follow its instructions.
-> - **Results:** The terminal then prints `Your device <id> is logged in to the <address> tailnet.`
+| `-s` | Sets the name of the tmux session. |
 
 ## OpenVPN
 
 OpenVPN is a VPN protocol and software that uses a client-server model, in which a client connects to an OpenVPN server and joins the network behind it. It carries traffic through a tunnel secured with TLS, and the client and server prove who they are with certificates or keys.
 
-A sandbox on an OpenVPN network acts as a client that connects to your OpenVPN server. It needs a client configuration file to connect to the server.
-
-Use OpenVPN to connect to existing corporate VPNs, access resources behind firewalls, or integrate with infrastructure that already uses OpenVPN. Connecting a sandbox to an OpenVPN network requires a [client configuration file](#openvpn-client-configuration-file). Connect from code with an [OpenVPN client configuration](#openvpn-client-configuration), or by hand through the Daytona [web terminal](#openvpn-web-terminal).
-
 ### OpenVPN client configuration file
 
-An OpenVPN client configuration file contains the connection parameters, certificates, and keys that a client needs to establish a secure connection to an OpenVPN server. A network administrator typically provides it, or the OpenVPN server setup generates it.
-
-The client configuration file of a sandbox is a file inside the sandbox that the OpenVPN client reads when it starts the tunnel to the OpenVPN server.
-
-Create the file with a text editor such as nano or vim, or upload it to your sandbox if you prepared it elsewhere. The file must contain all the required connection settings, including server address, port, protocol, encryption settings, and authentication credentials. The following snippet is an example of a client configuration file. Replace the placeholders in the example with the actual values provided by your OpenVPN server.
+An OpenVPN client configuration file contains the connection settings and credentials that a client needs to establish a secure connection to an OpenVPN server. A network administrator typically provides it, or the OpenVPN server setup generates it.
 
 **CLI:**
 
@@ -342,10 +307,6 @@ verb 3
 ### OpenVPN client configuration
 
 An OpenVPN client configuration connection starts the OpenVPN client with a client configuration file, which holds the settings and credentials that the tunnel needs. The client reads the file at startup, then connects to the server the file names and opens an encrypted tunnel to it.
-
-The OpenVPN client in a sandbox runs as a background process that holds the tunnel open.
-
-Use a client configuration to connect a sandbox to OpenVPN from code. The following snippets install OpenVPN, write the [client configuration file](#openvpn-client-configuration-file), start the tunnel in the background, and check that the tun0 network interface of the tunnel is up.
 
 ```python
 from daytona import Daytona, DaytonaConfig
@@ -429,23 +390,17 @@ if __name__ == "__main__":
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `"ubuntu-24.04"` |
-| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
 ### OpenVPN web terminal
 
 An OpenVPN web terminal setup installs OpenVPN by hand, one command at a time. Each command prints its output, so a person can check the result before running the next one.
 
-A manual setup in a sandbox runs the OpenVPN tunnel in a detached tmux session, because the sandbox stays connected to the OpenVPN network only while the tunnel runs in the background.
-
-Set up OpenVPN through the Daytona [web terminal](./web-terminal.md) or [SSH](./ssh-access.md) to install OpenVPN and connect to your OpenVPN network by hand. A tmux session, or a similar tool, keeps the tunnel running in the background and survives disconnects. The last step prints the IP address of the sandbox connected to the OpenVPN network, which verifies the connection.
-
-1. In [Daytona Dashboard ↗](https://app.daytona.com), open the sandbox [web terminal](./web-terminal.md) (`>_`), or use [SSH](./ssh-access.md)
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Terminal** tab
+4. Run the commands
 
 **CLI:**
 
@@ -466,31 +421,22 @@ curl ifconfig.me
 | **Flag** | **Description** |
 | --- | --- |
 | `-d` | Starts the tmux session detached from the terminal. |
-| `-s` | Sets the name of the tmux session.<br />**Example:** `openvpn` |
-
-> **Notes:**
->
-> - **Order:** Write the [client configuration file](#openvpn-client-configuration-file) in nano, save with `Ctrl+O` and `Enter`, and exit with `Ctrl+X`.
+| `-s` | Sets the name of the tmux session. |
 
 ## Netbird
 
 Netbird is a VPN service that joins devices into a private network, where each device has its own address and reaches the other devices on the network. It builds on WireGuard: a management service shares keys and access rules, and devices connect over direct encrypted tunnels.
 
-A sandbox on a Netbird network becomes part of the private network and appears as a device within it, with its own Netbird IP address. It reaches the devices and services on the network, and other devices on the network reach the sandbox.
-
-Use Netbird to access resources within your private Netbird network from a sandbox. Connect the sandbox to the network with a [setup key](#netbird-setup-key) or a [browser login](#netbird-browser-login).
-
 ### Netbird setup key
 
 A Netbird setup key joins a device to a Netbird network without a browser login. It is a secret made in advance that stands in for a person's login, so whoever holds it can register a device.
 
-A setup key connects a sandbox to Netbird with no person at a browser.
-
-Use a setup key for automated scripts, CI and CD pipelines, and any scenario without manual browser interaction. Create a new setup key in the Netbird dashboard, or use an existing one:
-
-1. Access your [Netbird dashboard ↗](https://app.netbird.io/)
+1. Go to [Netbird dashboard ↗](https://app.netbird.io/)
 2. Click **Setup Keys**
-3. Create a new setup key or use an existing one
+3. Click **Create Setup Key**
+4. Enter the name
+5. Click **Create Setup Key**
+6. Copy the setup key
 
 ```python
 from daytona import Daytona, DaytonaConfig
@@ -550,21 +496,12 @@ if __name__ == "__main__":
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `"ubuntu-24.04"` |
-| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 
 ### Netbird browser login
 
 A Netbird browser login is an interactive authentication flow in which Netbird generates a unique login URL, and a person visits it in a web browser to authenticate the device. The person signs in through the identity provider of the network, so the password never reaches the device.
-
-A browser login of a sandbox runs inside the sandbox and waits until a person completes it.
-
-Use browser login when a person can authenticate the sandbox in a browser. The snippets below install Netbird, start the login, and poll the status until the sandbox is connected.
 
 ```python
 from daytona import Daytona, DaytonaConfig
@@ -667,10 +604,5 @@ if __name__ == "__main__":
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `"ubuntu-24.04"` |
-| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+| `timeout` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit |

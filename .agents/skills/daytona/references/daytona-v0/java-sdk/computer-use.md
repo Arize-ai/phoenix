@@ -631,7 +631,7 @@ Returns currently open windows.
 public Recording startRecording()
 ```
 
-Starts a recording with default options.
+Starts a recording with default options. See `#startRecording(String)`.
 
 **Returns**:
 
@@ -644,6 +644,10 @@ public Recording startRecording(String label)
 
 Starts a recording with an optional label.
 
+Returns once the screen is being captured. A recording whose capture fails after it
+started is reported with status `failed` by `#stopRecording(String)`,
+`#getRecording(String)` and `#listRecordings()`.
+
 **Parameters**:
 
 - `label` _String_ - optional recording label
@@ -652,12 +656,31 @@ Starts a recording with an optional label.
 
 - `Recording` - newly started recording metadata
 
+**Throws**:
+
+- `io.daytona.sdk.exception.DaytonaConflictException` - with `getCode()` `RECORDING_CAPTURE_FAILED` (HTTP 409) when the screen cannot be captured, for example with no X display or no active Windows console session; the message carries the underlying error
+
 #### stopRecording()
 ```java
 public Recording stopRecording(String id)
 ```
 
 Stops an active recording.
+
+A successful return does not mean the file is usable: check the status first. Only a
+`completed` recording has a usable file at its file path. `failed` means the
+recording did not complete cleanly (ffmpeg ended on its own, exited with an error or had to
+be killed), and its file may be partial or unplayable. Treat any other value as not usable.
+Older sandbox daemons throw a not-found exception instead when the recording's capture had
+already ended on its own.
+```java
+Recording result = sandbox.computerUse.stopRecording(recording.getId());
+if ("completed".equals(result.getStatus())) {
+System.out.println("Saved to: " + result.getFilePath());
+} else {
+System.out.println("Recording " + result.getId() + " ended with status " + result.getStatus());
+}
+```
 
 **Parameters**:
 
@@ -674,6 +697,10 @@ public ListRecordingsResponse listRecordings()
 
 Lists all recordings for the current sandbox session.
 
+A recording that did not complete cleanly stays in the list with status `failed`.
+A recording with status `recording` is still live. Check a recording's status as
+described on `#stopRecording(String)` before using its file.
+
 **Returns**:
 
 - `ListRecordingsResponse` - recordings list response
@@ -684,6 +711,10 @@ public Recording getRecording(String id)
 ```
 
 Returns metadata for a specific recording.
+
+While the status is `recording` the recording is live, so do not use its file yet.
+A recording whose capture failed is still returned, with status `failed`. Check a
+recording's status as described on `#stopRecording(String)` before using its file.
 
 **Parameters**:
 

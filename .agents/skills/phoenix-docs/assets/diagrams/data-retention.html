@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The retention sweep checks every hour and deletes traces on the policy's schedule</title>
+<meta name="description" content="The retention sweep wakes at the start of every hour, in UTC. A retention policy runs only at the hour its schedule names. In this example the Default policy has a max_days rule of 30; the shipped value is 0, which keeps traces forever and never deletes. The Default policy's schedule, 0 0 * * 0, is Sunday at 00:00 UTC, so the checks at 20:00, 21:00, 22:00 and 23:00 on Saturday skip it, and traces older than the 30 day limit wait for that run. At Sunday 00:00 the policy deletes every trace whose start time is more than 30 days ago, in batches of up to 1,000 traces, until a batch comes back short. Then it waits for the next Sunday. On every hourly check, including the ones that skip the policy, Phoenix also deletes sessions that have no traces left and no activity for more than one hour.">
+<meta name="diagram-wide" content="680x296">
+<meta name="diagram-narrow" content="340x308">
+<meta name="diagram-stills" content="2.6,5.6,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .grid { stroke: var(--line-soft); stroke-width: 1; }
+  .track { stroke: var(--line-soft); stroke-width: 1; }
+  .axis { stroke: var(--line); stroke-width: 1; }
+  .playhead { stroke: var(--accent-line); stroke-width: 1.2; }
+  .delay { fill: none; stroke: var(--wait-line); stroke-width: 1; }
+  .delay-fill { fill: var(--wait-soft); }
+  .delay-text { font-family: var(--mono); font-size: 10px; fill: var(--wait); letter-spacing: 0.06em; }
+  .skip { fill: var(--t3); }
+  .fire { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .item { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .item-on { fill: var(--accent); stroke: var(--accent); stroke-width: 1; }
+  .region-wait { fill: var(--wait-soft); }
+  .region-on { fill: var(--accent-soft); }
+  .cutoff { stroke: var(--t3); stroke-width: 1; }
+  .accent-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp, marker } = Diagram;
+
+// Seven hourly checks, Saturday 20:00 to Sunday 02:00 UTC. The Default policy's
+// schedule, 0 0 * * 0, matches only Sunday 00:00, the fifth check.
+const HOURS = ["20:00", "21:00", "22:00", "23:00", "00:00", "01:00", "02:00"];
+const FIRE = 4;
+const MAX_DAYS = 30;
+const SPAN_DAYS = 40;
+
+// Trace ages in days. Seven are past the 30 day limit. The delete takes a batch
+// of matching traces in no particular order, so the batches interleave by age.
+const OLD_AGES = [39.2, 37.9, 36.6, 35.2, 33.8, 32.5, 31.1];
+const NEW_AGES = Array.from({ length: 23 }, (_, i) => 29.2 - i * 1.27 - ((i * 7) % 3) * 0.15);
+const BATCH_OF = [0, 1, 2, 0, 1, 2, 0];
+
+// Timeline in seconds.
+const ARRIVE = 4.0;             // the playhead reaches Sunday 00:00
+const PREFIRE = -0.15;           // where the playhead starts, in hours
+const BATCHES = [[4.4, 5.2], [5.2, 6.0], [6.0, 6.8]];
+const POLICY_DONE = 6.9;
+const SESSIONS_AT_FIRE = 7.1;
+const RESUME = 7.3;
+const END_HOUR = 6.15;
+const DURATION = 9.6;
+
+// Hour position of the playhead at time t.
+const hourAt = (t) => {
+  if (t < ARRIVE) return lerp(PREFIRE, FIRE, t / ARRIVE);
+  if (t < RESUME) return FIRE;
+  return lerp(FIRE, END_HOUR, seg(t, RESUME, DURATION));
+};
+// When the playhead passes hour k.
+const passAt = (k) => (k <= FIRE ? ((k - PREFIRE) / (FIRE - PREFIRE)) * ARRIVE : RESUME + ((k - FIRE) / (END_HOUR - FIRE)) * (DURATION - RESUME));
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const left = narrow ? 10 : 136;
+    const right = width - 12;
+    const tickLeft = left + (narrow ? 14 : 16);
+    const tickRight = right - (narrow ? 14 : 16);
+    const step = (tickRight - tickLeft) / (HOURS.length - 1);
+    const xh = (k) => tickLeft + k * step;
+    const xd = (age) => left + ((SPAN_DAYS - age) / SPAN_DAYS) * (right - left);
+
+    const Y = narrow
+      ? { top: 28, policy: 42, policyLabel: 16, sessions: 114, sessionsLabel: 92, axis: 136, hour: 152, day: 166,
+          tracesLabel: 198, cutoffText: 216, strip: 234, ageAxis: 256, ageText: 272, caption: 296 }
+      : { top: 28, policy: 46, policyLabel: 42, sessions: 102, sessionsLabel: 98, axis: 132, hour: 150, day: 166,
+          tracesLabel: 212, cutoffText: 198, strip: 216, ageAxis: 240, ageText: 256, caption: 284 };
+    const itemWidth = narrow ? 5 : 6;
+    const itemHeight = narrow ? 18 : 20;
+
+    // Lane names.
+    const lanes = [
+      { y: Y.policyLabel, label: "Default policy", body: "0 0 * * 0", code: true },
+      { y: Y.sessionsLabel, label: "Empty sessions", body: "Idle over 1 hour", code: false },
+      { y: Y.tracesLabel, label: "Project traces", body: `max_days ${MAX_DAYS}`, code: true, note: "(example)" },
+    ];
+    lanes.forEach(({ y, label, body, code, note }) => {
+      const style = code ? "font-family: var(--mono)" : null;
+      el("text", { class: "label", x: 0, y, text: label }, svg);
+      const bodyText = narrow
+        ? el("text", { class: "body", x: 128, y, text: body, style }, svg)
+        : el("text", { class: "body", x: 0, y: y + 18, text: body, style }, svg);
+      // The shipped Default rule is max_days 0, which never deletes, so the drawn value is marked as an example.
+      if (note && narrow) el("text", { class: "body", x: 128 + bodyText.getComputedTextLength() + 6, y, text: note }, svg);
+      else if (note) el("text", { class: "body", x: 0, y: y + 36, text: note }, svg);
+    });
+
+    // Hourly grid and axis. The grid breaks under the policy bar so its label stays clear.
+    const barHeight = narrow ? 18 : 20;
+    const gridSpans = narrow
+      ? [[Y.top, Y.policy + barHeight / 2], [Y.sessions - 14, Y.axis]]
+      : [[Y.top, Y.policy + 12], [Y.sessions - 16, Y.axis]];
+    HOURS.forEach((hour, k) => {
+      gridSpans.forEach(([y1, y2]) => el("line", { class: "grid", x1: xh(k), y1, x2: xh(k), y2 }, svg));
+    });
+    el("line", { class: "track", x1: left, y1: Y.policy, x2: right, y2: Y.policy }, svg);
+    el("line", { class: "track", x1: left, y1: Y.sessions, x2: right, y2: Y.sessions }, svg);
+    el("line", { class: "axis", x1: left, y1: Y.axis, x2: right, y2: Y.axis }, svg);
+    const hourLabels = HOURS.map((hour, k) => el("text", { class: "kicker", x: xh(k), y: Y.hour, "text-anchor": "middle", text: hour }, svg));
+    el("text", { class: "kicker", x: xh(0), y: Y.day, "text-anchor": "middle", text: "SAT" }, svg);
+    el("text", { class: "kicker", x: xh(FIRE), y: Y.day, "text-anchor": "middle", text: "SUN" }, svg);
+    el("text", { class: "kicker", x: narrow ? right : 0, y: narrow ? Y.day : Y.hour, "text-anchor": narrow ? "end" : "start", text: narrow ? "UTC" : "EVERY HOUR, UTC" }, svg);
+
+    // Waiting for the schedule: before the run, and again after it, for the next Sunday.
+    const barY = Y.policy - barHeight / 2;
+    const fireSize = narrow ? 7 : 8;
+    const fireGap = fireSize + 6;
+    const waits = [
+      { from: left, to: xh(FIRE) - fireGap, start: 0, end: ARRIVE, text: narrow ? "WAITS FOR SUN 00:00" : "WAITS FOR SUNDAY 00:00" },
+      { from: xh(FIRE) + fireGap, to: right, start: RESUME, end: DURATION, text: narrow ? "NEXT SUN" : "NEXT SUNDAY 00:00" },
+    ].map((wait) => {
+      const group = el("g", { opacity: 0 }, svg);
+      const fill = el("rect", { class: "delay-fill", x: wait.from, y: barY, height: barHeight, width: 0, rx: 4 }, group);
+      el("rect", { class: "delay", x: wait.from, y: barY, height: barHeight, width: wait.to - wait.from, rx: 4 }, group);
+      el("text", { class: "delay-text", x: wait.from + 2, y: Y.policy + barHeight / 2 + 13, text: wait.text }, group);
+      return { ...wait, group, fill };
+    });
+
+    // Hourly checks on the policy lane: a skip at every hour except the scheduled one.
+    const skips = HOURS.map((hour, k) => (k === FIRE ? null : { k, ring: el("circle", { class: "skip", cx: xh(k), cy: Y.policy, r: 3, opacity: 0 }, svg) })).filter(Boolean);
+    const fireRing = el("circle", { class: "fire", cx: xh(FIRE), cy: Y.policy, r: fireSize, opacity: 0 }, svg);
+    const policyDone = marker({ cx: xh(FIRE), cy: Y.policy, size: fireSize, parent: svg });
+
+    // Empty-session cleanup runs on every check, after the policies.
+    const sessionMarks = HOURS.map((hour, k) => ({
+      at: k === FIRE ? SESSIONS_AT_FIRE : passAt(k),
+      mark: marker({ cx: xh(k), cy: Y.sessions, size: narrow ? 5 : 6, parent: svg }),
+    }));
+
+    // Traces by age. The region past the limit waits for the run, then is swept.
+    const cutoffX = xd(MAX_DAYS);
+    const regionWait = el("rect", { class: "region-wait", x: left, y: Y.strip - itemHeight / 2 - 4, width: cutoffX - left, height: itemHeight + 8, rx: 4 }, svg);
+    const regionOn = el("rect", { class: "region-on", x: left, y: Y.strip - itemHeight / 2 - 4, width: cutoffX - left, height: itemHeight + 8, rx: 4, opacity: 0 }, svg);
+    el("line", { class: "track", x1: left, y1: Y.strip, x2: right, y2: Y.strip }, svg);
+    const item = (age, cls) => el("rect", { class: cls, x: xd(age) - itemWidth / 2, y: Y.strip - itemHeight / 2, width: itemWidth, height: itemHeight, rx: 2 }, svg);
+    NEW_AGES.forEach((age) => item(age, "item"));
+    const olds = OLD_AGES.map((age, i) => ({ batch: BATCH_OF[i], node: item(age, "item") }));
+    el("line", { class: "cutoff", x1: cutoffX, y1: Y.strip - itemHeight / 2 - 10, x2: cutoffX, y2: Y.ageAxis }, svg);
+    el("text", { class: "kicker", x: cutoffX + 6, y: Y.cutoffText, text: `NOW − ${MAX_DAYS} DAYS` }, svg);
+    const deletedText = el("text", { class: "kicker", x: (left + cutoffX) / 2, y: Y.strip + 4, "text-anchor": "middle", text: "DELETED", opacity: 0 }, svg);
+    const batchTexts = BATCHES.map((_, i) => el("text", { class: "accent-text", x: left + 4, y: Y.cutoffText, text: `BATCH ${i + 1}`, opacity: 0 }, svg));
+    el("line", { class: "axis", x1: left, y1: Y.ageAxis, x2: right, y2: Y.ageAxis }, svg);
+    el("text", { class: "kicker", x: left, y: Y.ageText, text: "OLDER" }, svg);
+    el("text", { class: "kicker", x: right, y: Y.ageText, "text-anchor": "end", text: "NOW" }, svg);
+    el("text", { class: "body", x: narrow ? 0 : left, y: Y.caption, text: narrow ? "Deletes in batches of up to 1,000 traces." : "Each run deletes matching traces in batches of up to 1,000, until none are left." }, svg);
+
+    const playheads = gridSpans.map(([y1, y2]) => el("line", { class: "playhead", y1, y2 }, svg));
+
+    return (t) => {
+      const hour = hourAt(t);
+      playheads.forEach((playhead) => {
+        playhead.setAttribute("x1", xh(hour));
+        playhead.setAttribute("x2", xh(hour));
+        playhead.setAttribute("opacity", t >= DURATION ? 0 : 1);
+      });
+
+      waits.forEach(({ from, to, start, end, group, fill }) => {
+        group.setAttribute("opacity", t >= start ? 1 : 0);
+        fill.setAttribute("width", clamp((xh(hour) - from) / (to - from)) * (to - from) * (t >= start ? 1 : 0));
+      });
+      waits[0].group.setAttribute("opacity", t < ARRIVE + 0.3 ? 1 - seg(t, ARRIVE, ARRIVE + 0.3) : 0);
+
+      skips.forEach(({ k, ring }) => ring.setAttribute("opacity", t >= passAt(k) ? 1 : 0));
+
+      const firing = t >= ARRIVE && t < POLICY_DONE;
+      fireRing.setAttribute("opacity", firing ? 1 : 0);
+      policyDone.setAttribute("opacity", t >= POLICY_DONE ? 1 : 0);
+      hourLabels[FIRE].setAttribute("style", t >= ARRIVE ? "fill: var(--accent)" : "");
+
+      sessionMarks.forEach(({ at, mark }) => mark.setAttribute("opacity", t >= at ? 1 : 0));
+
+      regionWait.setAttribute("opacity", t < ARRIVE ? 1 : 0);
+      regionOn.setAttribute("opacity", firing ? 1 : 0);
+      olds.forEach(({ batch, node }) => {
+        const [start, end] = BATCHES[batch];
+        const active = t >= ARRIVE && t < end;
+        node.setAttribute("class", t >= start && t < end ? "item-on" : "item");
+        node.setAttribute("opacity", t < start ? 1 : 1 - seg(t, start + 0.35, end));
+        if (!active && t >= end) node.setAttribute("opacity", 0);
+      });
+      deletedText.setAttribute("opacity", seg(t, BATCHES[2][1], POLICY_DONE + 0.2));
+      batchTexts.forEach((text, i) => {
+        const [start, end] = BATCHES[i];
+        text.setAttribute("opacity", t >= start && t < end ? 1 : 0);
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

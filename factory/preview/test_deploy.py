@@ -1,3 +1,5 @@
+import argparse
+import json
 from types import SimpleNamespace
 from typing import Any
 
@@ -138,3 +140,77 @@ def test_deploy_skips_a_plan_for_outdated_settings(monkeypatch: pytest.MonkeyPat
     assert not deploy.preview_wanted(
         17, head_sha="current", settings=PreviewSettings(database="both")
     )
+
+
+class FakeIssueComments:
+    """Stands in for `gh api` on one PR's comments."""
+
+    def __init__(self) -> None:
+        self.bodies: dict[str, str] = {}
+
+    def run_gh(self, *args: str, input_text: str = "") -> str:
+        if "--paginate" in args:
+            return "".join(
+                f"{comment_id}\t{body.splitlines()[0]}\n"
+                for comment_id, body in self.bodies.items()
+                if body.startswith(preview_project.COMMENT_MARKER_PREFIX)
+            )
+        body = json.loads(input_text)["body"]
+        path = next(arg for arg in args if arg.startswith("repos/"))
+        comment_id = path.rsplit("/", 1)[1] if "PATCH" in args else str(len(self.bodies) + 1)
+        self.bodies[comment_id] = body
+        return ""
+
+
+def test_each_run_updates_its_own_comment(monkeypatch: pytest.MonkeyPatch) -> None:
+    comments = FakeIssueComments()
+    monkeypatch.setattr(preview_project, "run_gh", comments.run_gh)
+    args = argparse.Namespace(pr=17, head_sha="cccccccc", run_url="run")
+
+    monkeypatch.setenv("GITHUB_RUN_ID", "100")
+    deploy.run_announce(args)
+    assert "Building preview of ccccccc" in comments.bodies["1"]
+    preview_project.upsert_run_comment(pr_number=17, run_id=100, body="first links")
+    assert list(comments.bodies) == ["1"]
+    assert "first links" in comments.bodies["1"]
+    assert "Building" not in comments.bodies["1"]
+
+    monkeypatch.setenv("GITHUB_RUN_ID", "1001")
+    deploy.run_announce(args)
+    assert "first links" in comments.bodies["1"]
+    assert "Building preview of ccccccc" in comments.bodies["2"]
+    preview_project.upsert_run_comment(pr_number=17, run_id=1001, body="second links")
+    assert "first links" in comments.bodies["1"]
+    assert "second links" in comments.bodies["2"]
+    assert len(comments.bodies) == 2
+
+
+def test_finish_rewrites_only_a_comment_that_still_says_building(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    comments = FakeIssueComments()
+    monkeypatch.setattr(preview_project, "run_gh", comments.run_gh)
+    monkeypatch.setenv("GITHUB_RUN_ID", "100")
+    args = argparse.Namespace(pr=17, head_sha="cccccccc", run_url="run")
+
+    deploy.run_announce(args)
+    deploy.run_finish(args)
+    assert "was not completed" in comments.bodies["1"]
+
+    preview_project.upsert_run_comment(pr_number=17, run_id=100, body="links")
+    deploy.run_finish(args)
+    assert "links" in comments.bodies["1"]
+    assert "was not completed" not in comments.bodies["1"]
+
+
+def test_sweep_notice_replaces_the_newest_preview_comment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    comments = FakeIssueComments()
+    monkeypatch.setattr(preview_project, "run_gh", comments.run_gh)
+    preview_project.upsert_run_comment(pr_number=17, run_id=100, body="first links")
+    preview_project.upsert_run_comment(pr_number=17, run_id=101, body="second links")
+
+    preview_project.replace_latest_comment(pr_number=17, body="removed")
+    assert "first links" in comments.bodies["1"]
+    assert comments.bodies["2"].endswith("removed")

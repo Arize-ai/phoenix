@@ -25,7 +25,7 @@ class TestProjectTraceRetentionPolicyMutations:
             }
         }
         query Read {
-            projectTraceRetentionPolicies {
+            projectTraceRetentionPolicies(first: 100) {
                 edges {
                     node {
                         ... PolicyFragment

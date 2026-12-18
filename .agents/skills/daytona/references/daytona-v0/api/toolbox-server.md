@@ -42,6 +42,13 @@ Schema: **InitializeRequest**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `extraLabels` | string | No |  |
+| `organizationId` | string | No |  |
+| `otelEndpoint` | string | No |  |
+| `regionId` | string | No |  |
+| `sandboxId` | string | No |  |
+| `serviceName` | string | No |  |
+| `snapshot` | string | No |  |
 | `token` | string | No |  |
 
 ### Responses

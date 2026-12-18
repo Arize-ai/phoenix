@@ -54,3 +54,33 @@ export function getDslStringLiteral({
     });
   return `${quote}${escapedValue}${quote}`;
 }
+
+/**
+ * Returns the condition in a filter param. A whitespace-only condition reads as
+ * empty, which matches how the editor settles it.
+ */
+export function readFilterConditionParam(
+  params: URLSearchParams,
+  param: string
+): string {
+  const condition = params.get(param) ?? "";
+  return condition.trim() === "" ? "" : condition;
+}
+
+/**
+ * Returns a copy of the params with `condition` written to `param`. An empty
+ * condition deletes the param, because an absent param means empty.
+ */
+export function withFilterConditionParam(
+  params: URLSearchParams,
+  param: string,
+  condition: string
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  if (condition === "") {
+    next.delete(param);
+  } else {
+    next.set(param, condition);
+  }
+  return next;
+}

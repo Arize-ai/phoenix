@@ -251,7 +251,6 @@ Phoenix، OpenTelemetry پر بنا ہے اور کسی مخصوص وینڈر، �
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway) | AI ورک لوڈز کے لیے Envoy Proxy پر بنا AI Gateway | [انٹیگریشن گائیڈ](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) | ملٹی ایجنٹ اور RAG ایپلیکیشنز بنانے کے لیے بصری فریم ورک | [انٹیگریشن گائیڈ](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | LLMs کے لیے پراکسی سرور | [انٹیگریشن گائیڈ](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise) | LLM ایپلیکیشنز بنانے کے لیے بصری فریم ورک | [انٹیگریشن گائیڈ](https://arize.com/docs/phoenix/integrations/platforms/flowise) |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) | Microsoft کا prompt flow آرکیسٹریشن ٹول | [انٹیگریشن گائیڈ](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia) | انٹرپرائز ایجنٹس کے لیے NVIDIA NeMo Agent Toolkit | [انٹیگریشن گائیڈ](https://arize.com/docs/phoenix/integrations/python/nvidia) |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite) | بصری بلڈر کے ساتھ ملٹی ایجنٹ LLM ورک فلو فریم ورک | [انٹیگریشن گائیڈ](https://arize.com/docs/phoenix/integrations/python/graphite) |
@@ -309,7 +308,6 @@ Phoenix کو اس طرح بنایا گیا ہے کہ اسے انسان اور AI
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) کے ذریعے بگز رپورٹ کریں۔
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix) پر ہمیں فالو کریں۔
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220) پر ہمیں فالو کریں۔
-- 🗺️ یہ دیکھنے کے لیے کہ ہم آگے کس سمت جا رہے ہیں، ہمارا [روڈ میپ](https://github.com/orgs/Arize-ai/projects/45) دیکھیں۔
 - 🧑‍🏫 Arize کے لرننگ ہبز پر [ایجنٹس](http://arize.com/ai-agents/) اور [LLM ایویلیوایشنز](https://arize.com/llm-evaluation) کے بارے میں ہر چیز کا گہرائی سے مطالعہ کریں۔
 
 ## بریکنگ تبدیلیاں

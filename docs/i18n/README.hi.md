@@ -251,7 +251,6 @@ Phoenix, OpenTelemetry पर बना है और विक्रेता, 
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway)                                             | AI वर्कलोड के लिए Envoy Proxy पर बना AI Gateway | [इंटीग्रेशन गाइड](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         | multi-agent और RAG एप्लिकेशन बनाने के लिए विज़ुअल फ़्रेमवर्क | [इंटीग्रेशन गाइड](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | LLMs के लिए प्रॉक्सी सर्वर | [इंटीग्रेशन गाइड](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                 | LLM एप्लिकेशन बनाने के लिए विज़ुअल फ़्रेमवर्क | [इंटीग्रेशन गाइड](https://arize.com/docs/phoenix/integrations/platforms/flowise) |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                         | Microsoft का prompt flow ऑर्केस्ट्रेशन टूल | [इंटीग्रेशन गाइड](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia)                                 | एंटरप्राइज़ एजेंटों के लिए NVIDIA NeMo Agent Toolkit | [इंटीग्रेशन गाइड](https://arize.com/docs/phoenix/integrations/python/nvidia) |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite)                                  | विज़ुअल बिल्डर वाला multi-agent LLM वर्कफ़्लो फ़्रेमवर्क | [इंटीग्रेशन गाइड](https://arize.com/docs/phoenix/integrations/python/graphite) |
@@ -309,7 +308,6 @@ Phoenix को इस तरह बनाया गया है कि इस�
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) के माध्यम से बग रिपोर्ट करें।
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix) पर हमें फ़ॉलो करें।
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220) पर हमें फ़ॉलो करें।
-- 🗺️ हम आगे किस दिशा में जा रहे हैं, यह जानने के लिए हमारा [रोडमैप](https://github.com/orgs/Arize-ai/projects/45) देखें।
 - 🧑‍🏫 Arize के Learning Hubs पर [Agents](http://arize.com/ai-agents/) और [LLM Evaluations](https://arize.com/llm-evaluation) से जुड़ी हर चीज़ को गहराई से जानें।
 
 ## ब्रेकिंग बदलाव

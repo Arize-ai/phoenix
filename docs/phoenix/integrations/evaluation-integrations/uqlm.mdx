@@ -6,17 +6,17 @@ Ensuring reliable, accurate LLM responses is a core challenge in production AI. 
 
 [UQLM](https://github.com/cvs-health/uqlm) (Uncertainty Quantification for Language Models), developed by CVS Health, estimates the trustworthiness of an LLM response using SOTA black-box (consistency across sampled answers) and white-box (token-level logprobs) signals based on the latest research. It computes generation-time, response-level confidence scores in [0,1], helping you flag ambiguous, contradictory, or unreliable outputs.
 
-This guide shows how to integrate UQLM with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging UQLM for automated uncertainty scoring and Phoenix for tracing, slicing, and visualization, you can build more robust and trustworthy AI applications. 
+Use UQLM with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging UQLM for automated uncertainty scoring and Phoenix for tracing, slicing, and visualization, you can build more robust and trustworthy AI applications. 
 
-Specifically, this tutorial covers:
+The workflow has three parts:
 
 - Evaluating LLM responses for trustworthiness with UQLM (BlackBox & WhiteBox).
 - Scoring and flagging high-risk outputs using confidence and risk thresholds.
 - Tracing and visualizing UQLM evaluations in Phoenix (distributions, filters, span details).
 
-More information about UQLM can be found in [this paper](https://arxiv.org/abs/2504.19254).
+For more about UQLM, see the [UQLM paper](https://arxiv.org/abs/2504.19254).
 
-We will walk through the key steps in the documentation below. Check out the full tutorial here:
+The key steps follow. The complete code is in this notebook:
 
 <Card title="UQLM_Phoenix_Confidence_Example.ipynb" icon="github" horizontal href="https://github.com/Arize-ai/tutorials/blob/main/python/cookbooks/phoenix_evals_examples/uqlm_phoenix_confidence_example.ipynb" description="UQLM confidence notebook">
   
@@ -227,7 +227,7 @@ We will walk through the key steps in the documentation below. Check out the ful
    uqlm_df
    ```
 
-That's it! Congratulations, you have sucessfully run the Uncertainty Quantification for Language Models eval. Take it a step further by following the steps below.
+You have now run the Uncertainty Quantification for Language Models eval. To go further, generate and score responses with your own LLM client.
 
 7. Generate-and-score with your LLM client
 

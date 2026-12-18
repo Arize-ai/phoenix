@@ -6,7 +6,7 @@ Daytona provides sandboxes for agents: hardware-isolated virtual machines, each 
 
 Every sandbox belongs to a **project**. A project API key reaches only the sandboxes, images, snapshots, volumes, and secrets of its own project.
 
-**Scope:** This guide covers Daytona v2 (`app.daytona.com`, `api.daytona.com`). The SDKs are Python `daytona==2.1.0` and TypeScript `@daytona/sdk@2.1.0`.
+**Scope:** This guide covers Daytona v2 (`app.daytona.com`, `api.daytona.com`). The SDKs are Python `daytona==2.1.0`, TypeScript `@daytona/sdk@2.1.0`, and Go `go.daytona.com/sdk/v2`.
 
 ## Using v0 from the v2 SDK
 
@@ -14,7 +14,7 @@ The v2 SDK also exposes the v0 API as `daytona.v0` (Python needs `pip install 'd
 
 ## Before You Start
 
-1. **SDK installed?** Check that the v2 SDK is installed: `pip show daytona` reports a `2.x` release, or `package.json` lists `@daytona/sdk` at `2.x`. A `0.x` version is the v0 SDK. Install with `pip install daytona==2.1.0` (Python 3.10 or later) or `npm install @daytona/sdk@2.1.0` (Node.js 22.15 or later).
+1. **SDK installed?** Check that the v2 SDK is installed: `pip show daytona` reports a `2.x` release, `package.json` lists `@daytona/sdk` at `2.x`, or `go.mod` requires `go.daytona.com/sdk/v2`. A `0.x` version, or the Go module `github.com/daytona/clients/sdk-go`, is the v0 SDK. Install with `pip install daytona==2.1.0` (Python 3.10 or later), `npm install @daytona/sdk@2.1.0` (Node.js 22.15 or later), or `go get go.daytona.com/sdk/v2@latest` (Go 1.26 or later).
 2. **API key set?** Check `DAYTONA_API_KEY` in the shell environment or in environment files. If it is not set, tell the user to create a project API key at [Daytona Dashboard > API Keys](https://app.daytona.com/dashboard/keys).
 
 ## Sandbox Lifetime
@@ -130,6 +130,34 @@ await sandbox.delete()
 ```
 
 Examples use top-level `await`, which needs an ES module project (`npm pkg set type=module`). For the full TypeScript SDK, see [typescript-sdk/README.md](./typescript-sdk/README.md).
+
+## SDK Essentials: Go
+
+The Go SDK is the module `go.daytona.com/sdk/v2` (package `daytona`, Go 1.26 or later) and supports the v2 platform only. Every call that reaches the platform takes a `context.Context` first; pass `nil` as the last argument for default options.
+
+```go
+client, err := daytona.New() // reads DAYTONA_API_KEY
+if err != nil {
+	return err
+}
+defer client.Close()
+
+sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{Wait: 60 * time.Second})
+if sandbox != nil {
+	defer sandbox.Delete(context.WithoutCancel(ctx), nil)
+}
+if err != nil {
+	return err
+}
+
+result, err := sandbox.Exec(ctx, `echo "Hello, World!"`, nil)
+if err != nil {
+	return err
+}
+fmt.Println(result.Output)
+```
+
+`Create` can return a handle and an error together, so delete any non-nil handle. A non-zero exit code is not an error; read `result.ExitCode`, an `*int` that is `nil` when unreported. For the full Go SDK, see [go-sdk/README.md](./go-sdk/README.md).
 
 ## Common Patterns
 
@@ -275,14 +303,14 @@ An exception raised by code in `run_code` is not an SDK error; it is returned in
 | GPU cards | 1 | 8 | 8 |
 | Session length | 24 hours | 48 hours | Custom |
 
-Organization limits cap members, concurrent sandboxes (Starter 100, Team 5,000), GPU cards, Windows core licenses, and Mac reservations. A request above a limit is rejected. Read the current usage and limits with `daytona.v2.get_limits()`. See [limits.md](./python-sdk/limits.md), [sandboxes.md](./python-sdk/sandboxes.md#resources), and [linux-sandboxes.md](./python-sdk/linux-sandboxes.md#resources).
+Organization limits cap members, concurrent sandboxes (Starter 100, Team 5,000), GPU cards, Windows core licenses, and Mac reservations. A request above a limit is rejected. Read the current usage and limits with `daytona.v2.get_limits()`. See [limits.md](./python-sdk/limits.md), [sandboxes.md](./platform/sandboxes.md#resources), and [linux-sandboxes.md](./python-sdk/linux-sandboxes.md#resources).
 
 ## Quick Decision Tree
 
 | I need to... | Start here |
 |---|---|
 | Run code or commands in an isolated environment | SDK Essentials above, then `./<lang>-sdk/process-execution.md` and `code-execution.md` |
-| Keep a sandbox alive longer, or delete it when idle | `./<lang>-sdk/linux-sandboxes.md#timeouts` |
+| Keep a sandbox alive longer, or delete it when idle | `./<lang>-sdk/lifecycle.md#timeouts` |
 | Build a custom environment (packages, OS, Dockerfile) | `./<lang>-sdk/images.md` |
 | Start sandboxes with processes already running | `./<lang>-sdk/snapshots.md` |
 | Keep files after a sandbox is deleted | `./<lang>-sdk/persistence.md` and `volumes.md` |
@@ -295,9 +323,10 @@ Organization limits cap members, concurrent sandboxes (Starter 100, Team 5,000),
 | Run a macOS, Windows, or GPU sandbox | `./<lang>-sdk/macos-sandboxes.md`, `./platform/windows-sandboxes.md`, `./platform/gpu-sandboxes.md` |
 | Use cheaper capacity that can be reclaimed | `./<lang>-sdk/preemption.md` |
 | Run thousands of sandboxes concurrently | `./<lang>-sdk/scale.md` |
+| React to sandbox changes without polling | `./platform/webhooks.md` |
 | Move from Daytona v0 | `./platform/migrate-from-v0.md` |
 
-Replace `<lang>-sdk` with `python-sdk` or `typescript-sdk`.
+Replace `<lang>-sdk` with `python-sdk`, `typescript-sdk`, or `go-sdk`.
 
 ## Feature Guides (per-SDK)
 
@@ -307,8 +336,9 @@ Each SDK folder holds the same feature guides with examples in that language. Se
 |---|---|
 | `quickstart.md` | Install the SDK, create a first sandbox |
 | `authentication.md` | Authenticate the SDKs, CLI, and API |
-| `sandboxes.md` | Create, list, search, get, label sandboxes; resources; access tokens; metrics; logs |
-| `linux-sandboxes.md` | Linux sandbox parameters, lifecycle, wait, delete, timeouts |
+| `lifecycle.md` | Sandbox states, wait, stop, start, pause, resume, fork, timeouts, update, delete |
+| `operations.md` | List, search, get, label sandboxes; access tokens; logs; metrics |
+| `linux-sandboxes.md` | Linux sandbox parameters, hardware, resources, ports, names, labels |
 | `macos-sandboxes.md` | macOS sandboxes on reserved Macs |
 | `isolation.md` | Runtime, network, and project isolation |
 | `persistence.md` | Keep filesystem and memory state beyond a sandbox |
@@ -341,6 +371,7 @@ Each SDK folder holds the same feature guides with examples in that language. Se
 | `api-keys.md` | Project and organization API keys |
 | `limits.md` | Sandbox, organization, and rate limits |
 | `bring-your-own-compute.md` | Regions whose sandboxes run on hosts in your own Kubernetes cluster |
+| `troubleshooting.md` | Error shape, error codes, and how to handle them |
 
 ## SDK Reference
 
@@ -357,16 +388,20 @@ Class and method reference, one file per module, in `./<lang>-sdk/reference/`:
 | `computer-use.md` | Desktop automation |
 | `ports.md` | Exposed ports and preview links |
 | `docker.md` | Docker Engine status |
+| `mcp.md` (Python), `sandbox-mcp.md` (TypeScript) | MCP endpoint of a sandbox |
 | `image.md` | Images and `ImageBuilder` |
 | `snapshot.md` | Snapshots |
 | `volume.md` | Volumes |
 | `secret.md` | Secrets |
+| `registries.md` (TypeScript), `services.md` (Python), `registry.md` and `registry-model.md` (Go) | Private container registry credentials |
 | `reservations.md` | Mac reservations for macOS sandboxes |
 | `mac-models.md` | Mac model catalog |
 | `errors.md`, `shared-errors.md` | Error classes |
 | `types.md` | Shared types, such as storage limits and API key context |
 
-Python: [python-sdk/README.md](./python-sdk/README.md). TypeScript: [typescript-sdk/README.md](./typescript-sdk/README.md).
+The Go reference has the same modules except `shared-errors.md` and `types.md`; Go errors are all in `errors.md`.
+
+Python: [python-sdk/README.md](./python-sdk/README.md). TypeScript: [typescript-sdk/README.md](./typescript-sdk/README.md). Go: [go-sdk/README.md](./go-sdk/README.md).
 
 ## Platform Reference
 
@@ -375,11 +410,14 @@ Python: [python-sdk/README.md](./python-sdk/README.md). TypeScript: [typescript-
 | [agent-skills.md](./platform/agent-skills.md) | Installing this agent skill |
 | [architecture.md](./platform/architecture.md) | Platform architecture overview |
 | [billing.md](./platform/billing.md) | Billing, wallet, and usage |
+| [sandboxes.md](./platform/sandboxes.md) | Sandbox types, hardware, resources, regions, network, toolbox |
 | [gpu-sandboxes.md](./platform/gpu-sandboxes.md) | GPU sandboxes and checkpoints |
 | [windows-sandboxes.md](./platform/windows-sandboxes.md) | Windows sandboxes |
+| [mcp.md](./platform/mcp.md) | MCP server that gives AI agents sandbox tools |
 | [migrate-from-v0.md](./platform/migrate-from-v0.md) | Migration summary and v0 sandbox import |
 | [playground.md](./platform/playground.md) | Browser playground for the TypeScript SDK |
 | [sso.md](./platform/sso.md) | Single sign-on and directory sync |
+| [webhooks.md](./platform/webhooks.md) | Signed event notifications for sandbox and resource changes |
 
 ## CLI Reference
 

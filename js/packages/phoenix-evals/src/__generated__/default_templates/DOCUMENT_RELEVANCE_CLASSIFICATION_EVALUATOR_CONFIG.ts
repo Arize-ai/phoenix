@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const DOCUMENT_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const DOCUMENT_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "document_relevance",
   description: "For determining if a document is relevant to a given question.",
   optimizationDirection: "MAXIMIZE",
@@ -40,4 +40,4 @@ document text contains an answer to the question.
   "relevant": 1,
   "unrelated": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

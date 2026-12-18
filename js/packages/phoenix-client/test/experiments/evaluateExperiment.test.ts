@@ -1,4 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createNoOpProvider } from "@arizeai/phoenix-otel";
+import { type componentsV1, createHttp } from "@arizeai/phoenix-testing";
+import { createMockServer, type Server } from "@arizeai/phoenix-testing/node";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import * as getDatasetModule from "../../src/datasets/getDataset";
 import { asExperimentEvaluator } from "../../src/experiments/helpers/asExperimentEvaluator";
@@ -7,6 +19,11 @@ import type {
   EvaluatorParams,
   RanExperiment,
 } from "../../src/types/experiments";
+import { createTestClient } from "../testUtils";
+import {
+  createCriteriaEvaluator,
+  TOXICITY_INVALID_LABEL_REASON,
+} from "./criteriaEvaluatorFixture";
 
 // A dataset uploaded with custom example ids: "id" carries the custom id
 // while "nodeId" carries the server-generated node GlobalID.
@@ -146,5 +163,100 @@ describe("evaluateExperiment (dryRun)", () => {
     expect(result.evaluationRuns?.every((run) => run.error === null)).toBe(
       true
     );
+  });
+});
+
+type UpsertExperimentEvaluationRequestBody =
+  componentsV1["schemas"]["UpsertExperimentEvaluationRequestBody"];
+
+describe("evaluateExperiment (recording to Phoenix)", () => {
+  const http = createHttp();
+  let server: Server;
+  let receivedBodies: UpsertExperimentEvaluationRequestBody[];
+
+  beforeAll(async () => {
+    server = await createMockServer();
+    server.listen({ onUnhandledRequest: "error" });
+  });
+
+  afterAll(() => {
+    server.close();
+  });
+
+  beforeEach(() => {
+    vi.spyOn(getDatasetModule, "getDataset").mockResolvedValue(mockDataset);
+    receivedBodies = [];
+    server.use(
+      http.post("/v1/experiment_evaluations", async ({ request, response }) => {
+        receivedBodies.push(await request.json());
+        return response(200).json({ data: { id: "eval-1" } });
+      })
+    );
+  });
+
+  afterEach(() => {
+    server.resetHandlers();
+  });
+
+  function evaluateWithCriteria(
+    evaluator: ReturnType<typeof createCriteriaEvaluator>
+  ) {
+    return evaluateExperiment({
+      experiment: makeRanExperiment({
+        "run-1": { id: "run-1", datasetExampleId: "RGF0YXNldEV4YW1wbGU6MQ==" },
+      }),
+      evaluators: [evaluator],
+      client: createTestClient(),
+      tracerProvider: createNoOpProvider(),
+    });
+  }
+
+  it("posts one evaluation per criterion, named after the criterion", async () => {
+    await evaluateWithCriteria(createCriteriaEvaluator({}));
+
+    await vi.waitFor(() => expect(receivedBodies).toHaveLength(2));
+    const bodiesByName = Object.fromEntries(
+      receivedBodies.map((body) => [body.name, body])
+    );
+    expect(bodiesByName.sentiment).toMatchObject({
+      experiment_run_id: "run-1",
+      annotator_kind: "LLM",
+      result: { label: "positive", score: 1, explanation: "friendly greeting" },
+      error: null,
+    });
+    expect(bodiesByName.toxicity).toMatchObject({
+      experiment_run_id: "run-1",
+      result: {
+        label: null,
+        score: null,
+        explanation: TOXICITY_INVALID_LABEL_REASON,
+      },
+      metadata: { failure_kind: "invalid_label" },
+      error: null,
+    });
+  });
+
+  it("records the error under every criterion when the evaluator throws", async () => {
+    await evaluateWithCriteria(
+      createCriteriaEvaluator({ error: new Error("provider unavailable") })
+    );
+
+    await vi.waitFor(() => expect(receivedBodies).toHaveLength(2));
+    expect(
+      receivedBodies
+        .map(({ name, result, error }) => ({ name, result, error }))
+        .sort((first, second) => first.name.localeCompare(second.name))
+    ).toEqual([
+      {
+        name: "sentiment",
+        result: null,
+        error: expect.stringContaining("provider unavailable"),
+      },
+      {
+        name: "toxicity",
+        result: null,
+        error: expect.stringContaining("provider unavailable"),
+      },
+    ]);
   });
 });

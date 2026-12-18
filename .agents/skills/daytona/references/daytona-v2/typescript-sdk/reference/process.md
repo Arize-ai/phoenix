@@ -27,6 +27,7 @@
 - [ProcessStartOptions](#processstartoptions)
 - [ProcessCommand](#processcommand)
 - [PtyStartOptions](#ptystartoptions)
+- [PtyAttachOptions](#ptyattachoptions)
 - [RunKeepLogs](#runkeeplogs)
 - [RunOptions](#runoptions)
 - [ProcessResult](#processresult)
@@ -81,10 +82,20 @@ Built by the SDK: get it from `sandbox.process.start()` or `connect()`.
 #### attach()
 
 ```ts
-attach(): Promise<PtyDuplex>;
+attach(options: PtyAttachOptions = {}): Promise<PtyDuplex>;
 ```
 
-Connect to a PTY's terminal.
+Connect to a PTY's terminal. Without `cursor` the connection carries live
+output only; with one, the output written after it is replayed first.
+The connection's `readable` ends when the terminal closes, and throws
+`ConnectionError` when the connection is lost or the sandbox refuses
+`cursor`. A refused connection rejects with the process's own error
+where the sandbox reports one (`NotFoundError` for a process that does
+not exist), else `ConnectionError`.
+
+**Parameters**:
+
+- `options` _PtyAttachOptions = \{\}_
 
 **Returns**:
 
@@ -96,7 +107,14 @@ Connect to a PTY's terminal.
 closeStdin(): Promise<void>;
 ```
 
-Close the stdin of an exec or pty process (EOF).
+Close the stdin of an exec process (EOF). On a code or session handle it
+throws `UnsupportedOperationError` before any request. A pty has no
+end-of-input signal of its own: on a pty handle the sandbox answers `BadRequestError` (400,
+"send ^D (0x04) as data instead"). Write `'\x04'`
+(Ctrl-D) with `writeStdin` instead: in the terminal's default
+(canonical) mode, at the start of a line, the program reads it as end of
+input; a program that puts the terminal in raw mode receives the byte as
+data.
 
 **Returns**:
 
@@ -134,7 +152,14 @@ Fetch current process metadata.
 kill(options: KillOptions = {}): Promise<void>;
 ```
 
-Send a signal (default `TERM`), optionally escalating to `escalateTo` after `escalateAfterSeconds`.
+Send a signal (default `TERM`), optionally escalating to `escalateTo`
+(default `KILL`) after `escalateAfterSeconds`. Signals are bare names
+(`TERM`, not `SIGTERM`; case-insensitive). `escalateAfterSeconds` is at
+most 600, and `escalateTo` needs `escalateAfterSeconds`; anything else
+throws `BadRequestError` before any request. An interactive shell (a PTY
+started with no command) ignores `TERM`: stop one with `{ signal: 'HUP' }`
+or `{ signal: 'KILL' }`, or pass `escalateAfterSeconds` to follow `TERM`
+with `KILL`.
 
 **Parameters**:
 
@@ -192,7 +217,9 @@ one `StreamLogEvent` per server event: `log` (a frame), `state`
 typed error for its code. The server ends the stream with `eof`, so an
 iteration that ends normally has the whole log; a stream cut short, or one
 that ends without `eof`, throws `ConnectionError`: resume with
-`streamLogs({ cursor })` from the last event's cursor.
+`streamLogs({ cursor })` from the last event's cursor. Aborting `signal`
+ends the stream with the runtime's `AbortError`, as `fetch` does (unlike
+the cancellation error of the other calls that take a signal).
 
 **Parameters**:
 
@@ -214,6 +241,18 @@ The handle's JSON-safe identity, for `sandbox.process.connect()`.
 
 - `ProcessHandleJSON`
 
+#### toString()
+
+```ts
+toString(): string;
+```
+
+The handle's identity, `ProcessHandle(sandboxId='…', id='…', kind='…')`; `util.inspect()` shows the same.
+
+**Returns**:
+
+- `string`
+
 #### wait()
 
 ```ts
@@ -222,7 +261,16 @@ wait(options: WaitProcessOptions = {}): Promise<WaitResult>;
 
 Wait until the process ends. `timeoutSeconds` is the caller's wait budget
 (omitted or `0` waits until it ends); on expiry the result is
-`{ reason: 'timed_out' }` and the process keeps running.
+`{ reason: 'timed_out' }` and the process keeps running. The wait is a
+series of requests the sandbox holds for at most 30 seconds each (each
+read is bounded at 35 seconds), so no single request stays open for the
+whole budget; a dropped or stalled round is retried within the budget. A
+round that ends `timed_out` is followed by a read of the process record,
+which tells an expired round from the process's own execution timeout,
+unless a record already showed that the process has none and the round
+answered a bare `timed_out` (no exit code, no signal). A timed-out wait may
+return a few seconds past the budget: the process record is read once
+after the last round, so a process that ended with it is reported.
 
 **Parameters**:
 
@@ -356,7 +404,9 @@ started, including detached descendants and the survivors of tagged
 processes that already exited, keeping their records and logs. Returns
 the ids of the tagged processes it stopped once none of them is running;
 the tag can be used again right away. Processes whose records were
-deleted or expired are stopped too but not listed.
+deleted or expired are stopped too but not listed. A session created with
+the tag is itself a tagged process: this ends its shell along with its
+commands, and the session cannot run more commands.
 
 **Parameters**:
 
@@ -401,8 +451,12 @@ run(command: ProcessCommand, options: RunOptions = {}): Promise<ProcessResult>;
 
 Run a command, wait for its shell to exit, and collect its output.
 
-Normally one round trip: starts, waits, and returns inline logs. Larger
-output or a process outliving the wait window falls back to split calls.
+Normally one round trip: starts, waits (at most 30 seconds, or
+`timeoutSeconds` if shorter), and returns inline logs. A process that
+outlives that window is waited for in further rounds of at most 30
+seconds each until `timeoutSeconds`, and larger output is read in further
+calls. The start request itself is never retried: a failed start may
+still have started the process.
 Output is bounded by per-process retention; a timed-out result collects
 only the first few log pages rather than chasing a live writer.
 
@@ -489,7 +543,12 @@ attach(
    options: PtyStartOptions = {}): Promise<Readonly<{ handle: ProcessHandle; connection: PtyDuplex }>>;
 ```
 
-Start a PTY and connect to its terminal; if the connection fails, the SDK attempts to delete the PTY (best effort).
+Start a PTY and connect to its terminal. The connection delivers the
+terminal's output from its start, including what it wrote before the
+connection opened. With `keepLogs: 'none'` the sandbox drops the log when
+the process ends, so the output of one that ends before the connection
+opens is not delivered. If the connection fails, the SDK attempts to
+delete the PTY (best effort).
 
 **Parameters**:
 
@@ -682,6 +741,18 @@ The session's JSON-safe identity, for `sandbox.process.connectSession()`.
 
 - `SessionJSON`
 
+#### toString()
+
+```ts
+toString(): string;
+```
+
+The session's identity, `Session(sandboxId='…', id='…')`; `util.inspect()` shows the same.
+
+**Returns**:
+
+- `string`
+
 ***
 
 ## PtyDuplex
@@ -745,6 +816,12 @@ Settings for the persistent shell, inherited by every command.
 - `stdin?` _'closed'_ - Only `'closed'` (default): `run()` returns no handle to write to; use `start()` for open stdin.
 - `keepLogs?` _RunKeepLogs_ - How long the sandbox keeps the command's log (default `'on_exit_ttl'`).
 - `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or 0 waits unbounded. Expiry does not stop the command.
+- `signal?` _AbortSignal_ - Aborting it ends the call: the in-flight request is cancelled, nothing
+  more is sent, and the call rejects with the cancellation error
+  (`REQUEST_CANCELLED`, 499, with the signal's reason as `cause`). An
+  already aborted signal sends no request. The command keeps running in the
+  session: `start()` it instead and `kill({ signal: 'INT' })` its handle to
+  interrupt it.
 
 ***
 
@@ -989,6 +1066,19 @@ Options of `pty.start()` / `pty.attach()`.
 
 ***
 
+## PtyAttachOptions
+
+Options of `handle.attach()`.
+
+**Properties**:
+
+- `cursor?` _string_ - Replay the terminal's output written after this log cursor (from
+  `logs()` or `streamLogs()`) before live output. Omitted: live output
+  only. A cursor the sandbox no longer has, or does not accept, ends the
+  connection with `ConnectionError`.
+
+***
+
 ## RunKeepLogs
 
 ```ts
@@ -1008,6 +1098,11 @@ Retention for `run()` / `session.run()` / `sandbox.exec()`: the output is read b
 - `stdin?` _'closed'_ - Only `'closed'` (default): `run()` returns no handle to write to; use `start()` for open stdin.
 - `keepLogs?` _RunKeepLogs_ - How long the sandbox keeps the process log (default `'on_exit_ttl'`).
 - `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits until the process ends. Expiry does not kill the process.
+- `signal?` _AbortSignal_ - Aborting it ends the call: the in-flight request is cancelled, nothing
+  more is sent, and the call rejects with the cancellation error
+  (`REQUEST_CANCELLED`, 499, with the signal's reason as `cause`). An
+  already aborted signal sends no request. The process keeps running in the
+  sandbox: to stop it, `start()` it instead and `kill()` its handle.
 
 ***
 
@@ -1121,6 +1216,9 @@ type StreamLogEvent = StreamLogFrameEvent | StreamLogStateEvent | StreamLogWarni
 - `encoding?` _'text' \| 'base64'_ - `'text'` (default) or `'base64'`: each frame's `data` is then standard
   padded base64 (RFC 4648 section 4, `+/` alphabet with `=` padding), which
   `Buffer.from(data, 'base64')` (Node.js) or `atob(data)` decodes.
+- `signal?` _AbortSignal_ - Aborting it cancels the read; the call rejects with the cancellation
+  error (`DaytonaError`, 499, `REQUEST_CANCELLED`, the signal's reason as
+  `cause`).
 
 ***
 
@@ -1133,7 +1231,7 @@ type StreamLogEvent = StreamLogFrameEvent | StreamLogStateEvent | StreamLogWarni
 - `encoding?` _'text' \| 'base64'_ - `'text'` (default) or `'base64'`: each frame's `data` is then standard
   padded base64 (RFC 4648 section 4, `+/` alphabet with `=` padding), which
   `Buffer.from(data, 'base64')` (Node.js) or `atob(data)` decodes.
-- `signal?` _AbortSignal_
+- `signal?` _AbortSignal_ - Aborting it ends the stream with the runtime's `AbortError`, as `fetch` does.
 
 ***
 
@@ -1142,6 +1240,10 @@ type StreamLogEvent = StreamLogFrameEvent | StreamLogStateEvent | StreamLogWarni
 **Properties**:
 
 - `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits until the process ends.
+- `signal?` _AbortSignal_ - Aborting it ends the wait: the in-flight request is cancelled and the
+  call rejects with the cancellation error (`REQUEST_CANCELLED`, 499,
+  with the signal's reason as `cause`). The process keeps running;
+  `kill()` stops it.
 
 ***
 
@@ -1149,9 +1251,9 @@ type StreamLogEvent = StreamLogFrameEvent | StreamLogStateEvent | StreamLogWarni
 
 **Properties**:
 
-- `signal?` _ProcessSignal_ - Default `'TERM'`.
-- `escalateAfterSeconds?` _number_ - Send `escalateTo` if the process is still running this many seconds later.
-- `escalateTo?` _ProcessSignal_ - Default `'KILL'`.
+- `signal?` _ProcessSignal_ - Default `'TERM'`. A bare name, matched case-insensitively.
+- `escalateAfterSeconds?` _number_ - Send `escalateTo` if the process is still running this many seconds later (at most 600).
+- `escalateTo?` _ProcessSignal_ - Default `'KILL'`; only with `escalateAfterSeconds`.
 
 ***
 
