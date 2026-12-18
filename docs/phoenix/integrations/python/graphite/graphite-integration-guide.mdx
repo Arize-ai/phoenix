@@ -2,7 +2,7 @@
 title: "Graphite Integration Guide"
 ---
 
-This document provides comprehensive guidance on integrating Graphite with Phoenix for distributed tracing and observability.
+Graphite sends its traces to Phoenix for distributed tracing and observability.
 
 ## Table of Contents
 
@@ -198,15 +198,7 @@ container.register_tracer(tracer)
 
 ### Example 2: Development with Local Phoenix
 
-First, start Phoenix locally:
-
-```bash
-# Install Phoenix if not already installed
-pip install arize-phoenix
-
-# Start Phoenix server
-docker compose up
-```
+First, [start Phoenix](/docs/phoenix/get-started#run-phoenix).
 
 Then in your code:
 
@@ -230,12 +222,10 @@ Visit `http://localhost:6006` to view the Phoenix UI.
 ### Example 3: Testing with In-Memory Tracing
 
 ```python
-from grafi.common.containers.container import container
 from grafi.common.instrumentations.tracing import TracingOptions, setup_tracing
 
 # Use in-memory tracing for tests
 tracer = setup_tracing(tracing_options=TracingOptions.IN_MEMORY)
-container.register_tracer(tracer)
 
 # Your test code here
 ```

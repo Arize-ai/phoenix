@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reviewed spans become dataset examples with an expected behavior and a source span</title>
+<meta name="description" content="Three reviewed top-level Wonder Toys spans: a request under $25 that failed the budget, a request under $35 that passed, and a request under $1 where no product fits. Add to Dataset copies each span into the wonder-toys-shopping dataset as an example. The input keeps the shopper's complete request. For the $25 request, the output first holds the captured answer, which recommended the Dinosaur Explorer Kit at $27.99. You replace it with an expected_behavior: recommend dinosaur toys suitable for age 6 and priced below $25, and if no match is found, say so without recommending a more expensive product. The example keeps a link to its source span. The $35 and $1 requests are added the same way, each with an expected behavior that matches its own budget.">
+<meta name="diagram-wide" content="680x386">
+<meta name="diagram-narrow" content="340x622">
+<meta name="diagram-stills" content="2.2,3.6,4.4,9">
+<link rel="stylesheet" href="base.css">
+<style>
+  .span { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .span-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .cell { fill: var(--chip); }
+  .cell-on { fill: var(--accent-soft); }
+  .kind { fill: var(--chip); }
+  .kind-on { fill: var(--surface); }
+  .link { stroke: var(--line); stroke-width: 1; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: var(--line); }
+  .head-on { fill: var(--accent); }
+  .source { fill: var(--surface); }
+  .source-on { fill: var(--accent); }
+  svg .on .label, svg .on .chip-text { fill: var(--accent); }
+  svg .text-on { fill: var(--accent); }
+  svg .source-text-on { fill: var(--surface); }
+  .meta { font-size: 13px; fill: var(--t3); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease } = Diagram;
+
+const expected = (limit) =>
+  `Recommend dinosaur toys suitable for age 6 and priced below $${limit}. If no match is found, say so without recommending a more expensive product. Recommend at most 3 options.`;
+const request = (limit) => `Find dinosaur toys for a 6-year-old under $${limit}. Recommend at most 3 options.`;
+
+const CASES = [
+  { meta: "$25 · budget failure", input: request(25), captured: "Here are my top 3 dinosaur toy picks for a 6-year-old under $25! … Dinosaur Explorer Kit — $27.99 …", output: expected(25), start: 0.6, land: 1.0, swap: 2.8, source: 3.8, end: 4.8 },
+  { meta: "$35 · passing", input: request(35), output: expected(35), start: 5.0, land: 5.2, source: 5.6, end: 6.4 },
+  { meta: "$1 · no match", input: request(1), output: expected(1), start: 6.6, land: 6.8, source: 7.2, end: 8.0 },
+];
+const DURATION = 9;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const IN = 12;
+    const LINE = 18;
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    // Wraps text into at most maxLines lines; a cut text ends with an ellipsis.
+    const wrap = (text, maxWidth, maxLines) => {
+      const words = text.split(" ");
+      const lines = [];
+      let line = "";
+      for (let i = 0; i < words.length; i++) {
+        const next = line ? `${line} ${words[i]}` : words[i];
+        if (line && measure("body", next) > maxWidth) {
+          lines.push(line);
+          line = words[i];
+          if (lines.length === maxLines) break;
+        } else line = next;
+      }
+      if (lines.length < maxLines) { lines.push(line); return lines; }
+      let last = lines[maxLines - 1];
+      while (measure("body", `${last} …`) > maxWidth) last = last.split(" ").slice(0, -1).join(" ");
+      lines[maxLines - 1] = `${last} …`;
+      return lines;
+    };
+
+    const sourceLabel = "SOURCE SPAN";
+    const sourceW = Math.ceil(measure("chip-text", sourceLabel) + 16);
+    const kindW = Math.ceil(measure("chip-text", "AGENT") + 16);
+    const spanW = narrow ? width : Math.ceil(Math.max(...CASES.map((c) => measure("meta", c.meta)), measure("label", "Wonder Toys") + 8 + kindW) + 2 * IN);
+    const boxX = narrow ? 0 : spanW + 28;
+    const boxW = width - boxX;
+    const cellX = boxX + PAD;
+    const cellW = boxW - 2 * PAD;
+    const labelCol = narrow ? 0 : 56;
+    const textX = cellX + IN + labelCol;
+    const outputW = cellW - 2 * IN - labelCol;
+    const inputW = outputW - sourceW - 12;
+
+    const top = narrow ? 26 : 36;
+    // Spans: two-line cards beside the cells, or one-line rows above the dataset.
+    const spanH = narrow ? 30 : 52;
+    const spansTop = top;
+    const spansBottom = narrow ? spansTop + CASES.length * (spanH + 6) - 6 : 0;
+    const boxTop = narrow ? spansBottom + 48 : top;
+    const cellGap = 8;
+
+    // Cell geometry, from the wrapped text.
+    const cells = CASES.map((c) => {
+      const inputLines = wrap(c.input, narrow ? outputW : inputW, 2);
+      const outputLines = wrap(c.output, outputW, 2);
+      const capturedLines = c.captured ? wrap(c.captured, outputW, 2) : null;
+      const labelH = narrow ? 16 : 0;
+      const h = IN + labelH + inputLines.length * LINE + 8 + labelH + 2 * LINE + IN - 4;
+      return { ...c, inputLines, outputLines, capturedLines, h, labelH };
+    });
+    let y = boxTop + PAD;
+    cells.forEach((cell) => { cell.y = y; y += cell.h + cellGap; });
+
+    el("text", { class: "kicker", x: 0, y: top - 10, text: "REVIEWED SPANS" }, svg);
+    el("text", { class: "kicker", x: boxX, y: boxTop - 10, text: "DATASET · wonder-toys-shopping" }, svg);
+    const box = el("rect", { class: "box", x: boxX + 0.5, y: boxTop + 0.5, width: boxW - 1, height: 0, rx: 10 }, svg);
+
+    // Connectors: one per case beside the cells, or one into the dataset in the narrow layout.
+    const arrow = (x1, y1, x2, y2) => {
+      const vertical = x1 === x2;
+      const g = el("g", {}, svg);
+      const line = el("line", { class: "link", x1, y1, x2: vertical ? x2 : x2 - 6, y2: vertical ? y2 - 6 : y2 }, g);
+      const d = vertical
+        ? `M${x2} ${y2} L${x2 - 3.5} ${y2 - 6} L${x2 + 3.5} ${y2 - 6} Z`
+        : `M${x2} ${y2} L${x2 - 6} ${y2 - 3.5} L${x2 - 6} ${y2 + 3.5} Z`;
+      const head = el("path", { class: "head", d }, g);
+      return { g, line, head };
+    };
+
+    const spans = cells.map((cell, i) => {
+      const sy = narrow ? spansTop + i * (spanH + 6) : cell.y + (cell.h - spanH) / 2;
+      const g = el("g", {}, svg);
+      const rect = el("rect", { class: "span", x: 0.5, y: sy + 0.5, width: spanW - 1, height: spanH - 1, rx: 6 }, g);
+      const nameY = narrow ? sy + 19.5 : sy + 21;
+      const name = el("text", { class: "label", x: IN, y: nameY, text: "Wonder Toys" }, g);
+      const metaX = narrow ? IN + name.getComputedTextLength() + 10 : IN;
+      el("text", { class: "meta", x: metaX, y: narrow ? nameY : sy + 40, text: cell.meta }, g);
+      const kx = spanW - IN - kindW;
+      const kind = el("rect", { class: "kind", x: kx, y: nameY - 12, width: kindW, height: 16, rx: 4 }, g);
+      el("text", { class: "chip-text", x: kx + kindW / 2, y: nameY - 0.5, "text-anchor": "middle", text: "AGENT" }, g);
+      const link = narrow ? null : arrow(spanW + 4, sy + spanH / 2, boxX + PAD - 4, sy + spanH / 2);
+      return { g, rect, kind, link };
+    });
+    const narrowLink = narrow ? arrow(width / 2, spansBottom + 6, width / 2, boxTop - 22) : null;
+
+    const cellNodes = cells.map((cell) => {
+      const g = el("g", { opacity: 0 }, svg);
+      const rect = el("rect", { class: "cell", x: cellX, y: cell.y, width: cellW, height: cell.h, rx: 6 }, g);
+      let ly = cell.y + IN + cell.labelH;
+      // Field names sit in a column beside the text, or on their own line in the narrow layout.
+      const labelAt = (text, lineY) => el("text", { class: "chip-text", x: cellX + IN, y: narrow ? lineY - LINE + 1 : lineY, text }, g);
+      const firstInputY = ly + 13;
+      labelAt("input", firstInputY);
+      cell.inputLines.forEach((line, i) => el("text", { class: "body", x: textX, y: firstInputY + i * LINE, text: line }, g));
+      ly += cell.inputLines.length * LINE + 8 + cell.labelH;
+      const firstOutputY = ly + 13;
+      labelAt("output", firstOutputY);
+      const outputG = el("g", {}, g);
+      const outputText = cell.outputLines.map((line, i) => el("text", { class: "body", x: textX, y: firstOutputY + i * LINE, text: line }, outputG));
+      let capturedG = null;
+      if (cell.capturedLines) {
+        capturedG = el("g", {}, g);
+        cell.capturedLines.forEach((line, i) => el("text", { class: "body", x: textX, y: firstOutputY + i * LINE, text: line }, capturedG));
+      }
+      const sx = cellX + cellW - IN - sourceW;
+      const sy = (narrow ? firstInputY - LINE : firstInputY) - 11.5;
+      const sourceG = el("g", { opacity: 0 }, g);
+      const source = el("rect", { class: "source", x: sx, y: sy, width: sourceW, height: 16, rx: 4 }, sourceG);
+      const sourceText = el("text", { class: "chip-text", x: sx + sourceW / 2, y: sy + 11.5, "text-anchor": "middle", text: sourceLabel }, sourceG);
+      return { g, rect, outputG, outputText, capturedG, sourceG, source, sourceText };
+    });
+
+    return (t) => {
+      // The dataset grows by one cell as each example lands.
+      let h = PAD * 2 - cellGap;
+      cells.forEach((cell) => { h += ease(seg(t, cell.land, cell.land + 0.4)) * (cell.h + cellGap); });
+      box.setAttribute("height", Math.max(h, PAD * 2) - 1);
+
+      let anyOn = false;
+      cells.forEach((cell, i) => {
+        const node = cellNodes[i];
+        const span = spans[i];
+        const on = t >= cell.start && t < cell.end;
+        anyOn = anyOn || (on && t >= cell.land);
+        span.rect.setAttribute("class", on ? "span-on" : "span");
+        span.kind.setAttribute("class", on ? "kind-on" : "kind");
+        span.g.setAttribute("class", on ? "on" : "");
+        if (span.link) {
+          span.link.line.setAttribute("class", on ? "link-on" : "link");
+          span.link.head.setAttribute("class", on ? "head-on" : "head");
+          span.link.g.setAttribute("opacity", t >= cell.land ? 1 : 0.4);
+        }
+
+        node.g.setAttribute("opacity", ease(seg(t, cell.land + 0.3, cell.land + 0.6)));
+        node.rect.setAttribute("class", on ? "cell-on" : "cell");
+
+        // The captured answer leaves before the expected behavior comes, so the two never overlap.
+        if (node.capturedG) node.capturedG.setAttribute("opacity", 1 - ease(seg(t, cell.swap, cell.swap + 0.3)));
+        const swapped = cell.swap == null ? 1 : ease(seg(t, cell.swap + 0.3, cell.swap + 0.6));
+        node.outputG.setAttribute("opacity", swapped);
+        const swapping = cell.swap != null && t >= cell.swap && t < cell.source;
+        node.outputText.forEach((text) => text.setAttribute("class", swapping ? "body text-on" : "body"));
+
+        node.sourceG.setAttribute("opacity", ease(seg(t, cell.source, cell.source + 0.4)));
+        const linking = t >= cell.source && t < cell.end;
+        node.source.setAttribute("class", linking ? "source-on" : "source");
+        node.sourceText.setAttribute("class", linking ? "chip-text source-text-on" : "chip-text");
+      });
+      if (narrowLink) {
+        narrowLink.line.setAttribute("class", anyOn ? "link-on" : "link");
+        narrowLink.head.setAttribute("class", anyOn ? "head-on" : "head");
+      }
+    };
+  },
+});
+</script>
+</body>
+</html>

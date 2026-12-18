@@ -3,6 +3,7 @@ import functools
 import inspect
 import json
 import logging
+import os
 import random
 import traceback
 import uuid
@@ -73,6 +74,14 @@ from phoenix.client.utils.server_requirements import AsyncServerVersionGuard, Se
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_IN_SECONDS = 60
+
+
+def _emoji_guard(emoji: str) -> str:
+    # Windows stdout is often a cp1252 file or pipe (CI logs, redirected scripts), where
+    # printing an emoji raises UnicodeEncodeError. Same rule as phoenix.evals.utils.emoji_guard.
+    if os.name == "nt":
+        return ""
+    return emoji
 
 
 class SpanModifier:
@@ -910,7 +919,7 @@ class Experiments:
         )
         root_span_name = f"Task: {get_func_name(task)}"
 
-        print("🧪 Experiment started.")
+        print(f"{_emoji_guard('🧪 ')}Experiment started.")
 
         example_ids: list[str] = []
         if dry_run:
@@ -922,15 +931,18 @@ class Experiments:
             random.seed(42)  # Set seed for reproducible sampling
             sampled_examples = random.sample(examples_list, sample_size)
             example_ids = [ex["id"] for ex in sampled_examples]
-            print(f"🌵️ This is a dry-run for these example IDs:\n{chr(10).join(example_ids)}")
+            print(
+                f"{_emoji_guard('🌵️ ')}This is a dry-run for these example IDs:\n"
+                f"{chr(10).join(example_ids)}"
+            )
         else:
             dataset_experiments_url = self.get_dataset_experiments_url(dataset_id=dataset.id)
             experiment_compare_url = self.get_experiment_url(
                 dataset_id=dataset.id,
                 experiment_id=experiment["id"],
             )
-            print(f"📺 View dataset experiments: {dataset_experiments_url}")
-            print(f"🔗 View this experiment: {experiment_compare_url}")
+            print(f"{_emoji_guard('📺 ')}View dataset experiments: {dataset_experiments_url}")
+            print(f"{_emoji_guard('🔗 ')}View this experiment: {experiment_compare_url}")
 
         if dry_run:
             examples_to_process = [ex for ex in dataset.examples if ex["id"] in example_ids]
@@ -978,7 +990,7 @@ class Experiments:
         )
 
         task_runs, _execution_details = executor.run(test_cases)
-        print("✅ Task runs completed.")
+        print(f"{_emoji_guard('✅ ')}Task runs completed.")
 
         # re-fetch from the server so task_runs reflects the authoritative, persisted state
         if not dry_run:
@@ -989,8 +1001,8 @@ class Experiments:
             actual_runs = sum(1 for run in task_runs if not run.get("error"))
             if actual_runs < expected_runs:
                 print(
-                    f"⚠️  Warning: Only {actual_runs} out of {expected_runs} expected runs were "
-                    "completed successfully."
+                    f"{_emoji_guard('⚠️  ')}Warning: Only {actual_runs} out of {expected_runs} "
+                    "expected runs were completed successfully."
                 )
 
         task_runs_list = [r for r in task_runs if r is not None]
@@ -1313,15 +1325,17 @@ class Experiments:
         )
 
         # use the run counts from the experiment record rather than fetching every run
-        print("🔍 Checking for incomplete runs...")
+        print(f"{_emoji_guard('🔍 ')}Checking for incomplete runs...")
         total_expected = experiment["example_count"] * experiment["repetitions"]
         incomplete_count = total_expected - experiment["successful_run_count"]
 
         if incomplete_count == 0:
-            print("✅ No incomplete runs found. Experiment is already complete.")
+            print(f"{_emoji_guard('✅ ')}No incomplete runs found. Experiment is already complete.")
             return None
 
-        print(f"🧪 Resuming experiment with {incomplete_count} incomplete runs...")
+        print(
+            f"{_emoji_guard('🧪 ')}Resuming experiment with {incomplete_count} incomplete runs..."
+        )
 
         dataset_experiments_url = self.get_dataset_experiments_url(
             dataset_id=experiment["dataset_id"]
@@ -1330,8 +1344,8 @@ class Experiments:
             dataset_id=experiment["dataset_id"],
             experiment_id=experiment["id"],
         )
-        print(f"📺 View dataset experiments: {dataset_experiments_url}")
-        print(f"🔗 View this experiment: {experiment_compare_url}")
+        print(f"{_emoji_guard('📺 ')}View dataset experiments: {dataset_experiments_url}")
+        print(f"{_emoji_guard('🔗 ')}View this experiment: {experiment_compare_url}")
 
         # Process incomplete runs in streaming batches
         cursor: Optional[str] = None
@@ -1409,12 +1423,12 @@ class Experiments:
                     raise ValueError(f"Experiment not found: {experiment_id}") from e
                 raise
 
-        print("✅ Task runs completed.")
+        print(f"{_emoji_guard('✅ ')}Task runs completed.")
 
         if total_completed < total_processed:
             print(
-                f"⚠️  Warning: Only {total_completed} out of {total_processed} incomplete runs "
-                "were completed successfully."
+                f"{_emoji_guard('⚠️  ')}Warning: Only {total_completed} out of "
+                f"{total_processed} incomplete runs were completed successfully."
             )
 
         if evaluators:
@@ -1430,7 +1444,7 @@ class Experiments:
 
         if print_summary:
             print("\n" + "=" * 70)
-            print("📊 Experiment Resume Summary")
+            print(f"{_emoji_guard('📊 ')}Experiment Resume Summary")
             print("=" * 70)
             print(f"Experiment ID: {experiment['id']}")
             print(f"Incomplete runs processed: {total_processed}")
@@ -1509,7 +1523,7 @@ class Experiments:
             experiment["project_name"], str(self._client.base_url), dict(self._client.headers)
         )
 
-        print("🔍 Checking for incomplete evaluations...")
+        print(f"{_emoji_guard('🔍 ')}Checking for incomplete evaluations...")
 
         evaluation_names_list = list(evaluators_by_name.keys())
 
@@ -1537,12 +1551,15 @@ class Experiments:
 
                 if not batch_incomplete:
                     if total_processed == 0:
-                        print("✅ No incomplete evaluations found. All evaluations are complete.")
+                        print(
+                            f"{_emoji_guard('✅ ')}No incomplete evaluations found. "
+                            "All evaluations are complete."
+                        )
                         return
                     break
 
                 if total_processed == 0:
-                    print("🧠 Resuming evaluations...")
+                    print(f"{_emoji_guard('🧠 ')}Resuming evaluations...")
 
                 evaluation_tasks = _build_incomplete_evaluation_tasks(
                     batch_incomplete,
@@ -1601,19 +1618,19 @@ class Experiments:
                     raise ValueError(f"Experiment not found: {experiment_id}") from e
                 raise
 
-        print("✅ Evaluations completed.")
+        print(f"{_emoji_guard('✅ ')}Evaluations completed.")
 
         # only the evaluations each run was missing are attempted, not every evaluator
         if total_completed < total_attempted:
             print(
-                f"⚠️  Warning: Only {total_completed} out of "
+                f"{_emoji_guard('⚠️  ')}Warning: Only {total_completed} out of "
                 f"{total_attempted} incomplete evaluations "
                 "were completed successfully."
             )
 
         if print_summary:
             print("\n" + "=" * 70)
-            print("📊 Evaluation Resume Summary")
+            print(f"{_emoji_guard('📊 ')}Evaluation Resume Summary")
             print("=" * 70)
             print(f"Runs processed: {total_processed}")
             print(f"Evaluations completed: {total_completed}")
@@ -1738,9 +1755,9 @@ class Experiments:
             dict(self._client.headers),
         )
 
-        print("🧠 Evaluation started.")
+        print(f"{_emoji_guard('🧠 ')}Evaluation started.")
         if dry_run:
-            print("🌵️ This is a dry-run evaluation.")
+            print(f"{_emoji_guard('🌵️ ')}This is a dry-run evaluation.")
 
         examples_by_id = {_example_global_id(ex): ex for ex in dataset.examples}
         evaluation_tasks = _build_evaluation_tasks(
@@ -2759,7 +2776,7 @@ class AsyncExperiments:
         )
         root_span_name = f"Task: {get_func_name(task)}"
 
-        print("🧪 Experiment started.")
+        print(f"{_emoji_guard('🧪 ')}Experiment started.")
 
         example_ids: list[str] = []
         if dry_run:
@@ -2771,15 +2788,18 @@ class AsyncExperiments:
             random.seed(42)  # Set seed for reproducible sampling
             sampled_examples = random.sample(examples_list, sample_size)
             example_ids = [ex["id"] for ex in sampled_examples]
-            print(f"🌵️ This is a dry-run for these example IDs:\n{chr(10).join(example_ids)}")
+            print(
+                f"{_emoji_guard('🌵️ ')}This is a dry-run for these example IDs:\n"
+                f"{chr(10).join(example_ids)}"
+            )
         else:
             dataset_experiments_url = self.get_dataset_experiments_url(dataset_id=dataset.id)
             experiment_compare_url = self.get_experiment_url(
                 dataset_id=dataset.id,
                 experiment_id=experiment["id"],
             )
-            print(f"📺 View dataset experiments: {dataset_experiments_url}")
-            print(f"🔗 View this experiment: {experiment_compare_url}")
+            print(f"{_emoji_guard('📺 ')}View dataset experiments: {dataset_experiments_url}")
+            print(f"{_emoji_guard('🔗 ')}View this experiment: {experiment_compare_url}")
 
         if dry_run:
             examples_to_process = [ex for ex in dataset.examples if ex["id"] in example_ids]
@@ -2829,7 +2849,7 @@ class AsyncExperiments:
         )
 
         task_runs, _execution_details = await executor.execute(test_cases)
-        print("✅ Task runs completed.")
+        print(f"{_emoji_guard('✅ ')}Task runs completed.")
 
         # re-fetch from the server so task_runs reflects the authoritative, persisted state
         if not dry_run:
@@ -2840,8 +2860,8 @@ class AsyncExperiments:
             actual_runs = sum(1 for run in task_runs if not run.get("error"))
             if actual_runs < expected_runs:
                 print(
-                    f"⚠️  Warning: Only {actual_runs} out of {expected_runs} expected runs were "
-                    "completed successfully."
+                    f"{_emoji_guard('⚠️  ')}Warning: Only {actual_runs} out of {expected_runs} "
+                    "expected runs were completed successfully."
                 )
 
         task_runs_list = [r for r in task_runs if r is not None]
@@ -3166,15 +3186,17 @@ class AsyncExperiments:
         )
 
         # use the run counts from the experiment record rather than fetching every run
-        print("🔍 Checking for incomplete runs...")
+        print(f"{_emoji_guard('🔍 ')}Checking for incomplete runs...")
         total_expected = experiment["example_count"] * experiment["repetitions"]
         incomplete_count = total_expected - experiment["successful_run_count"]
 
         if incomplete_count == 0:
-            print("✅ No incomplete runs found. Experiment is already complete.")
+            print(f"{_emoji_guard('✅ ')}No incomplete runs found. Experiment is already complete.")
             return None
 
-        print(f"🧪 Resuming experiment with {incomplete_count} incomplete runs...")
+        print(
+            f"{_emoji_guard('🧪 ')}Resuming experiment with {incomplete_count} incomplete runs..."
+        )
 
         dataset_experiments_url = self.get_dataset_experiments_url(
             dataset_id=experiment["dataset_id"]
@@ -3183,8 +3205,8 @@ class AsyncExperiments:
             dataset_id=experiment["dataset_id"],
             experiment_id=experiment["id"],
         )
-        print(f"📺 View dataset experiments: {dataset_experiments_url}")
-        print(f"🔗 View this experiment: {experiment_compare_url}")
+        print(f"{_emoji_guard('📺 ')}View dataset experiments: {dataset_experiments_url}")
+        print(f"{_emoji_guard('🔗 ')}View this experiment: {experiment_compare_url}")
 
         # Process incomplete runs in streaming batches
         cursor: Optional[str] = None
@@ -3264,12 +3286,12 @@ class AsyncExperiments:
                     raise ValueError(f"Experiment not found: {experiment_id}") from e
                 raise
 
-        print("✅ Task runs completed.")
+        print(f"{_emoji_guard('✅ ')}Task runs completed.")
 
         if total_completed < total_processed:
             print(
-                f"⚠️  Warning: Only {total_completed} out of {total_processed} incomplete runs "
-                "were completed successfully."
+                f"{_emoji_guard('⚠️  ')}Warning: Only {total_completed} out of "
+                f"{total_processed} incomplete runs were completed successfully."
             )
 
         if evaluators:
@@ -3286,7 +3308,7 @@ class AsyncExperiments:
 
         if print_summary:
             print("\n" + "=" * 70)
-            print("📊 Experiment Resume Summary")
+            print(f"{_emoji_guard('📊 ')}Experiment Resume Summary")
             print("=" * 70)
             print(f"Experiment ID: {experiment['id']}")
             print(f"Incomplete runs processed: {total_processed}")
@@ -3367,7 +3389,7 @@ class AsyncExperiments:
             experiment["project_name"], str(self._client.base_url), dict(self._client.headers)
         )
 
-        print("🔍 Checking for incomplete evaluations...")
+        print(f"{_emoji_guard('🔍 ')}Checking for incomplete evaluations...")
 
         evaluation_names_list = list(evaluators_by_name.keys())
 
@@ -3395,12 +3417,15 @@ class AsyncExperiments:
 
                 if not batch_incomplete:
                     if total_processed == 0:
-                        print("✅ No incomplete evaluations found. All evaluations are complete.")
+                        print(
+                            f"{_emoji_guard('✅ ')}No incomplete evaluations found. "
+                            "All evaluations are complete."
+                        )
                         return
                     break
 
                 if total_processed == 0:
-                    print("🧠 Resuming evaluations...")
+                    print(f"{_emoji_guard('🧠 ')}Resuming evaluations...")
 
                 evaluation_tasks = _build_incomplete_evaluation_tasks(
                     batch_incomplete,
@@ -3460,19 +3485,19 @@ class AsyncExperiments:
                     raise ValueError(f"Experiment not found: {experiment_id}") from e
                 raise
 
-        print("✅ Evaluations completed.")
+        print(f"{_emoji_guard('✅ ')}Evaluations completed.")
 
         # only the evaluations each run was missing are attempted, not every evaluator
         if total_completed < total_attempted:
             print(
-                f"⚠️  Warning: Only {total_completed} out of "
+                f"{_emoji_guard('⚠️  ')}Warning: Only {total_completed} out of "
                 f"{total_attempted} incomplete evaluations "
                 "were completed successfully."
             )
 
         if print_summary:
             print("\n" + "=" * 70)
-            print("📊 Evaluation Resume Summary")
+            print(f"{_emoji_guard('📊 ')}Evaluation Resume Summary")
             print("=" * 70)
             print(f"Runs processed: {total_processed}")
             print(f"Evaluations completed: {total_completed}")
@@ -3599,9 +3624,9 @@ class AsyncExperiments:
             dict(self._client.headers),
         )
 
-        print("🧠 Evaluation started.")
+        print(f"{_emoji_guard('🧠 ')}Evaluation started.")
         if dry_run:
-            print("🌵️ This is a dry-run evaluation.")
+            print(f"{_emoji_guard('🌵️ ')}This is a dry-run evaluation.")
 
         examples_by_id = {_example_global_id(ex): ex for ex in dataset.examples}
         evaluation_tasks = _build_evaluation_tasks(

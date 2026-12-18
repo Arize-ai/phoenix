@@ -180,7 +180,7 @@ Examples:
   phoenix-gql schema --search "span cost"
   phoenix-gql schema --names Experiment
   phoenix-gql schema --search "trace by otel id" --names TimeRange,TimeBinConfig
-  phoenix-gql '{ projects { edges { node { name } } } }'
+  phoenix-gql '{ projects(first: 50) { edges { node { name } } } }'
   cat query.graphql | phoenix-gql --vars '{"id":"abc"}'
   phoenix-gql query.graphql --vars-file vars.json | jq '.data'
   cat > vars.json <<'EOF'
@@ -201,7 +201,7 @@ def _get_help_text(mutations_enabled: bool, approval_required: bool = False) -> 
 
 # The query root alone needs most of this, and a root cut short hides entry
 # points; the MCP tool uses the same figure.
-_SCHEMA_BUDGET = 4000
+_SCHEMA_BUDGET = 5000
 
 
 _MAX_VALUE_CHARS = 2000

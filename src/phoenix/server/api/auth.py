@@ -23,7 +23,7 @@ class IsNotReadOnly(Authorization):
 
 
 class IsAuthEnabled(Authorization):
-    message = "Authentication must be enabled to manage API keys"
+    message = "Authentication must be enabled to perform this operation"
 
     def has_permission(self, source: Any, info: Info, **kwargs: Any) -> bool:
         return bool(info.context.auth_enabled)

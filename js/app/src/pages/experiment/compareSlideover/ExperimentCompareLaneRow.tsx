@@ -25,7 +25,10 @@ const laneRowCSS = css`
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* A column, so content with nothing to show can fill the cell and stay level with the other lane */
   .experiment-compare-lane-row__cell {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     box-sizing: border-box;
   }

@@ -110,10 +110,20 @@ class CalculationResultSchema(BaseIOSchema):
 
 
 planner = AtomicAgent[BasicChatInputSchema, CalculationPlanSchema](
-    AgentConfig(client=client, model="gpt-5-mini", name="planner")
+    AgentConfig(
+        client=client,
+        model="gpt-5.6-terra",
+        name="planner",
+        model_api_parameters={"reasoning_effort": "none"},
+    )
 )
 answerer = AtomicAgent[CalculationResultSchema, BasicChatOutputSchema](
-    AgentConfig(client=client, model="gpt-5-mini", name="answerer")
+    AgentConfig(
+        client=client,
+        model="gpt-5.6-terra",
+        name="answerer",
+        model_api_parameters={"reasoning_effort": "none"},
+    )
 )
 calculator = CalculatorTool(BaseToolConfig(title="calculator"))
 
@@ -133,15 +143,15 @@ print(answer.chat_message)
 
 ## Observe
 
-The trace in Phoenix looks like this:
+A successful run produces a trace like this in Phoenix:
 
 ```
 CHAIN  answer_question
 ├── AGENT  invoke_agent planner
-│   └── LLM  chat gpt-5-mini
+│   └── LLM  chat gpt-5.6-terra
 ├── TOOL   execute_tool calculator
 └── AGENT  invoke_agent answerer
-    └── LLM  chat gpt-5-mini
+    └── LLM  chat gpt-5.6-terra
 ```
 
 Agent spans carry `gen_ai.agent.name` (the `AgentConfig.name`, or the class when unset), `gen_ai.request.model`, `gen_ai.provider.name`, the input and output as JSON, token usage totals, the number of LLM attempts and `atomic_agents.*` attributes for the Instructor mode, the schema names, the history size entering the turn, the registered context providers and a hash of the static system prompt sections. Tool spans carry `gen_ai.tool.name`, `gen_ai.tool.description`, the input JSON schema and the tool's input and output. LLM spans carry the request and response model, per-attempt usage (including cached and reasoning tokens) and a `validation_error` event when Instructor retries. Streaming runs (`run_stream`, `run_async_stream`) record the final response, or the last partial plus `atomic_agents.stream.closed_early` when the consumer stops early.

@@ -149,6 +149,11 @@ class TestIterScores:
         assert score["score"] is None
         assert score["label"] == "positive"
 
+    def test_empty_str_return_records_empty_label(self) -> None:
+        (score,) = _iter_scores("", default_name="sentiment")
+        assert score["score"] is None
+        assert score["label"] == ""
+
     def test_tuple_is_one_score_not_two(self) -> None:
         # The old _iter_scores iterated a tuple element-wise, producing two all-None
         # annotations. Delegation to _default_eval_scorer collapses a 2-tuple to one score,

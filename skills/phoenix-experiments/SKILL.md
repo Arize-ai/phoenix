@@ -1,6 +1,6 @@
 ---
 name: phoenix-experiments
-description: Test changes to an LLM app or prompt with Phoenix datasets and experiments, in Python or TypeScript. Build datasets from traces, files, or synthetic data, run a task and evaluators as an experiment, rerun with repetitions, compare experiments to decide whether a change is better, improve an app's prompt and measure the result, and gate CI with pytest, Vitest, or Jest. Use for "did my prompt change help", "compare these two experiments", "should we ship this", "run an experiment", "create a dataset from traces", "A/B test prompts", "improve my system prompt", "regression test my agent", or "add evals to CI". For writing the evaluators themselves use phoenix-evals.
+description: Test changes to an LLM app or prompt with Phoenix datasets and experiments, in Python or TypeScript. Build datasets from traces, files, or synthetic data, run and compare experiments, and gate CI with pytest, Vitest, or Jest. Use for "did my prompt change help", "compare these experiments", "should we ship this", "dataset from traces", "A/B test prompts", "improve my system prompt", "regression test my agent", or "add evals to CI". For evaluators, use phoenix-evals.
 license: Apache-2.0
 compatibility: Requires a Phoenix server. Python needs arize-phoenix-client (plus arize-phoenix-evals for library evaluators). TypeScript needs @arizeai/phoenix-client 8.x and Node.js 22.15 or later. Library evaluators also need @arizeai/phoenix-evals and an AI SDK v7 provider.
 metadata:

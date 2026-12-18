@@ -3,24 +3,20 @@ import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { formatDistance } from "date-fns";
 import {
-  memo,
   startTransition,
   Suspense,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import {
-  fetchQuery,
   graphql,
+  useFragment,
   useLazyLoadQuery,
   usePaginationFragment,
-  useRelayEnvironment,
 } from "react-relay";
 import { useNavigate } from "react-router";
-import type { Subscription } from "relay-runtime";
 
 import type { FlexProps } from "@phoenix/components";
 import {
@@ -44,6 +40,7 @@ import {
   useTimeRange,
   useTimeRangeSearch,
 } from "@phoenix/components/datetime";
+import { ErrorBoundary } from "@phoenix/components/exception";
 import { TopNavActions } from "@phoenix/components/nav";
 import { GradientCircle } from "@phoenix/components/project/GradientCircle";
 import { TableSkeleton } from "@phoenix/components/table";
@@ -51,6 +48,7 @@ import { selectableTableCSS } from "@phoenix/components/table/styles";
 import { TableEmptyWrap } from "@phoenix/components/table/TableEmptyWrap";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
+import { TableViewSettingsButton } from "@phoenix/components/table/TableViewSettingsButton";
 import { TimestampCell } from "@phoenix/components/table/TimestampCell";
 import { LatencyText } from "@phoenix/components/trace/LatencyText";
 import {
@@ -59,14 +57,12 @@ import {
   useViewerCanModify,
 } from "@phoenix/contexts";
 import { useInterval } from "@phoenix/hooks";
-import type {
-  ProjectsPageProjectMetricsQuery,
-  ProjectsPageProjectMetricsQuery$data,
-} from "@phoenix/pages/projects/__generated__/ProjectsPageProjectMetricsQuery.graphql";
 import { ProjectViewModeToggle } from "@phoenix/pages/projects/ProjectViewModeToggle";
 import type { ProjectSortOrder } from "@phoenix/store/preferencesStore";
 import { intFormatter } from "@phoenix/utils/numberFormatUtils";
 
+import type { ProjectsPageProjectMetricsFragment$key } from "./__generated__/ProjectsPageProjectMetricsFragment.graphql";
+import type { ProjectsPageProjectMetricsQuery } from "./__generated__/ProjectsPageProjectMetricsQuery.graphql";
 import type {
   ProjectsPageProjectsFragment$data,
   ProjectsPageProjectsFragment$key,
@@ -75,12 +71,27 @@ import type {
   ProjectSort,
   ProjectsPageProjectsQuery,
 } from "./__generated__/ProjectsPageProjectsQuery.graphql";
-import type { ProjectsPageQuery } from "./__generated__/ProjectsPageQuery.graphql";
+import type {
+  ProjectKind,
+  ProjectsPageQuery,
+} from "./__generated__/ProjectsPageQuery.graphql";
 import { NewProjectButton } from "./NewProjectButton";
 import { ProjectActionMenu } from "./ProjectActionMenu";
 
 const PAGE_SIZE = 10;
 const PROJECTS_POLL_INTERVAL_MS = 60_000;
+
+const PROJECT_KIND_LABELS = {
+  STANDARD: "Projects",
+  PLAYGROUND: "Playground projects",
+  EXPERIMENT: "Experiment projects",
+  EVALUATOR: "Evaluator projects",
+} satisfies Record<ProjectKind, string>;
+
+const PROJECT_KINDS = Object.keys(PROJECT_KIND_LABELS) as ProjectKind[];
+
+const useVisibleProjectKinds = () =>
+  usePreferencesContext((state) => state.visibleProjectKinds);
 
 const useProjectSortQueryParams = () => {
   const { projectSortOrder } = usePreferencesContext((state) => ({
@@ -114,14 +125,18 @@ export function ProjectsPage() {
 function ProjectsPageQueryContent() {
   const { timeRangeISOStrings } = useTimeRange();
   const _queryParams = useProjectSortQueryParams();
+  const _kinds = useVisibleProjectKinds();
   // we only want to trigger the initial query when the component mounts
   // so we want to cache the initial state of the query params
   // this prevents full page reloads when the sort order changes
-  const [queryParams] = useState(() => _queryParams);
+  const [queryParams] = useState(() => ({
+    ..._queryParams,
+    filter: { value: "", col: "name" as const, kinds: _kinds },
+  }));
   const data = useLazyLoadQuery<ProjectsPageQuery>(
     graphql`
       query ProjectsPageQuery(
-        $first: Int
+        $first: Int!
         $sort: ProjectSort
         $filter: ProjectFilter
       ) {
@@ -131,7 +146,6 @@ function ProjectsPageQueryContent() {
     `,
     {
       first: PAGE_SIZE,
-      filter: { value: "", col: "name" },
       ...queryParams,
     },
     { fetchPolicy: "store-and-network" }
@@ -207,6 +221,10 @@ export function ProjectsPageContent({
     projectViewMode: state.projectViewMode,
   }));
   const sortQueryParams = useProjectSortQueryParams();
+  const visibleProjectKinds = useVisibleProjectKinds();
+  const setVisibleProjectKinds = usePreferencesContext(
+    (state) => state.setVisibleProjectKinds
+  );
   const [filter, setFilter] = useState<string>("");
   const notifySuccess = useNotifySuccess();
   const {
@@ -249,9 +267,13 @@ export function ProjectsPageContent({
   const queryArgs = useMemo(
     () => ({
       ...sortQueryParams,
-      filter: { value: filter, col: "name" as const },
+      filter: {
+        value: filter,
+        col: "name" as const,
+        kinds: visibleProjectKinds,
+      },
     }),
-    [sortQueryParams, filter]
+    [sortQueryParams, filter, visibleProjectKinds]
   );
 
   const refetch = useCallback(
@@ -395,7 +417,11 @@ export function ProjectsPageContent({
               setFilter(newSearch);
               refetch({
                 vars: {
-                  filter: { value: newSearch, col: "name" },
+                  filter: {
+                    value: newSearch,
+                    col: "name",
+                    kinds: visibleProjectKinds,
+                  },
                 },
               });
             }}
@@ -412,6 +438,24 @@ export function ProjectsPageContent({
             `}
           >
             <ProjectViewModeToggle />
+            <TableViewSettingsButton
+              settings={PROJECT_KINDS.map((kind) => ({
+                id: kind,
+                label: PROJECT_KIND_LABELS[kind],
+                isEnabled: visibleProjectKinds.includes(kind),
+                onChange: (isEnabled) => {
+                  const kinds = PROJECT_KINDS.filter((optionKind) =>
+                    optionKind === kind
+                      ? isEnabled
+                      : visibleProjectKinds.includes(optionKind)
+                  );
+                  setVisibleProjectKinds(kinds);
+                  refetch({
+                    vars: { filter: { value: filter, col: "name", kinds } },
+                  });
+                },
+              }))}
+            />
             <CanModify>
               <NewProjectButton
                 variant="primary"
@@ -489,6 +533,14 @@ function ProjectsGrid({
   isLoadingNext,
 }: ProjectViewComponentProps) {
   const timeRangeSearch = useTimeRangeSearch();
+  if (projects.length === 0) {
+    return (
+      <EmptyState
+        graphic={<EmptyStateGraphic variant="project" />}
+        description="No projects found"
+      />
+    );
+  }
   return (
     <View padding="size-200" width="100%">
       <ul css={projectsGridCSS}>
@@ -621,6 +673,7 @@ function ProjectItem({
           <ProjectActionMenu
             projectId={project.id}
             projectName={project.name}
+            timeRange={timeRange}
             onProjectDelete={onProjectDelete}
             onProjectClear={onProjectClear}
             onProjectRemoveData={onProjectRemoveData}
@@ -631,18 +684,6 @@ function ProjectItem({
     </div>
   );
 }
-
-const PROJECT_METRICS_QUERY = graphql`
-  query ProjectsPageProjectMetricsQuery($id: ID!, $timeRange: TimeRange!) {
-    project: node(id: $id) {
-      ... on Project {
-        traceCount(timeRange: $timeRange)
-        sessionCount(timeRange: $timeRange)
-        latencyMsP50: latencyMsQuantile(probability: 0.5, timeRange: $timeRange)
-      }
-    }
-  }
-`;
 
 function ProjectMetricsLoadingSkeleton() {
   return (
@@ -669,72 +710,69 @@ function ProjectMetricsLoadingSkeleton() {
   );
 }
 
-const ProjectMetrics = memo(function ProjectMetrics({
+type ProjectMetricsProps = {
+  projectId: string;
+  timeRange: TimeRangeISOStrings;
+  flexProps?: Partial<FlexProps>;
+};
+
+function ProjectMetrics(props: ProjectMetricsProps) {
+  const { projectId, timeRange } = props;
+  return (
+    <ErrorBoundary
+      fallback={ProjectMetricsLoadingSkeleton}
+      resetKey={JSON.stringify([projectId, timeRange.start, timeRange.end])}
+    >
+      <Suspense fallback={<ProjectMetricsLoadingSkeleton />}>
+        <ProjectMetricsQueryContent {...props} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function ProjectMetricsQueryContent({
   projectId,
   timeRange,
   flexProps,
-}: {
-  projectId: string;
-  timeRange: {
-    start: string | undefined;
-    end: string | undefined;
-  };
-  flexProps?: Partial<FlexProps>;
-}) {
-  const environment = useRelayEnvironment();
-  // ref to the current running "subscription", a.k.a. the current running query request
-  const subscriptionRef = useRef<Subscription | null>(null);
-  // state to hold the result of the project metrics query
-  const [projectMetrics, setProjectMetrics] =
-    useState<ProjectsPageProjectMetricsQuery$data | null>(null);
-  /**
-   * fetchProject is a function that fetches the project metrics for the given project id and time range
-   * it returns a "subscription" object that can be used to unsubscribe from the query
-   * It is NOT websockets, polling, or streaming, it is a normal fetch wrapped in a relay subscription provided by the relay environment
-   * this works because the relay environment is configured to abort the underlying fetch if the subscription is unsubscribed from
-   */
-  const fetchProject = useCallback(() => {
-    const observable = fetchQuery<ProjectsPageProjectMetricsQuery>(
-      environment,
-      PROJECT_METRICS_QUERY,
-      { id: projectId, timeRange }
-    );
-    const subscription = observable.subscribe({
-      next: (data) => {
-        setProjectMetrics(data);
-      },
-      error: () => {
-        setProjectMetrics(null);
-      },
-    });
-    return subscription;
-  }, [projectId, timeRange, environment]);
-  // when the component mounts, or the time range changes, we fetch the project metrics
-  useEffect(() => {
-    subscriptionRef.current = fetchProject();
-    return () => {
-      subscriptionRef.current?.unsubscribe();
-      subscriptionRef.current = null;
-    };
-  }, [fetchProject]);
-  // if the project metrics are not loaded yet, we show a loading indicator
-  if (projectMetrics == null) {
-    return <ProjectMetricsLoadingSkeleton />;
-  }
-  // if the project metrics are loaded, we show the project metrics
-  return <ProjectMetricsRow project={projectMetrics} flexProps={flexProps} />;
-});
+}: ProjectMetricsProps) {
+  const { project } = useLazyLoadQuery<ProjectsPageProjectMetricsQuery>(
+    graphql`
+      query ProjectsPageProjectMetricsQuery($id: ID!, $timeRange: TimeRange!) {
+        project: node(id: $id) {
+          ...ProjectsPageProjectMetricsFragment
+            @arguments(timeRange: $timeRange)
+        }
+      }
+    `,
+    { id: projectId, timeRange },
+    { fetchPolicy: "store-and-network" }
+  );
+
+  return <ProjectMetricsRow project={project} flexProps={flexProps} />;
+}
 
 function ProjectMetricsRow({
   project,
   flexProps,
 }: {
-  project: ProjectsPageProjectMetricsQuery$data;
+  project: ProjectsPageProjectMetricsFragment$key;
   flexProps?: Partial<FlexProps>;
 }) {
-  const {
-    project: { traceCount, sessionCount, latencyMsP50 },
-  } = project;
+  const { traceCount, sessionCount, latencyMsP50 } =
+    useFragment<ProjectsPageProjectMetricsFragment$key>(
+      graphql`
+        fragment ProjectsPageProjectMetricsFragment on Project
+        @argumentDefinitions(timeRange: { type: "TimeRange!" }) {
+          traceCount(timeRange: $timeRange)
+          sessionCount(timeRange: $timeRange)
+          latencyMsP50: latencyMsQuantile(
+            probability: 0.5
+            timeRange: $timeRange
+          )
+        }
+      `,
+      project
+    );
   return (
     <Flex
       direction="row"
@@ -859,6 +897,7 @@ function ProjectsTable({
             <ProjectActionMenu
               projectId={row.original.id}
               projectName={row.original.name}
+              timeRange={timeRangeISOStrings}
               onProjectClear={() => onClear(row.original.name)}
               onProjectRemoveData={() => onRemove(row.original.name)}
               onProjectDelete={() => onDelete(row.original.name)}

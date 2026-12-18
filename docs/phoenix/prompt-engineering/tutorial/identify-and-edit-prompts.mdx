@@ -8,23 +8,26 @@ In this part, you find the prompt that causes a wrong classification and fix it.
 You do these tasks:
 
 1. **Find a failing span in your traces.**
-2. **Save the original prompt in Prompt Hub.**
+2. **Save the original prompt in Phoenix.**
 3. **Edit and test the prompt in the Playground.**
 4. **Load the edited prompt into your code.**
 
 <Info>
-**Follow along with code**: This guide has a companion notebook with runnable code examples. Find it [here](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb).
+**Follow along with code**: The [companion notebook](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb) has runnable code examples.
 </Info>
 
 <Steps>
   <Step title={<span className="step-title">Locate Bad Spans in Traces</span>}>
     In this step, you find the span where the model made a mistake.
 
-    <Frame caption="Locate bad spans in traces">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/llm_faulty_span.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+    <Frame caption="Open the trace for the query, then open the first ChatCompletion span to see its classification">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Opening the trace for the query calendar sync eats my events and its first ChatCompletion span, whose output is Technical Bug Report" width="100%" style={{ aspectRatio: '16 / 10' }}>
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/tutorial/locate-bad-span.mp4" type="video/mp4" />
+        Opening the trace for the query calendar sync eats my events and its first ChatCompletion span, whose output is Technical Bug Report
+      </video>
     </Frame>
 
-    The tutorial uses a support agent. The agent classifies a customer query, gets the related guidelines, and writes a response. The agent has this pipeline:
+    The example app is a support agent. The agent classifies a customer query, gets the related guidelines, and writes a response. The agent has this pipeline:
 
     ```
     Support Query → Classification → Guideline Retrieval → Response Generation → Response
@@ -46,15 +49,18 @@ You do these tasks:
   <Step title={<span className="step-title">Replay Span and Edit Prompt in Playground</span>}>
     In this step, you replay the span in the Playground, edit the prompt, and make sure that the output is correct.
 
-    <Frame caption="Replay span and edit prompt in Playground">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/replay%20span%2C%20make%20edit.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+    <Frame caption="Replay the span, save the original prompt, add the instruction, run it again and save the edit as a new version">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Opening the span in the Playground, saving the prompt as support-classifier, adding the Integration Help instruction to the system message, selecting a new model, running the span again with the output Integration Help, and saving version 2" width="100%" style={{ aspectRatio: '16 / 10' }}>
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/tutorial/replay-span-edit-prompt.mp4" type="video/mp4" />
+        Opening the span in the Playground, saving the prompt as support-classifier, adding the Integration Help instruction to the system message, selecting a new model, running the span again with the output Integration Help, and saving version 2
+      </video>
     </Frame>
 
     Click **Playground**. Phoenix opens the span in the Prompt Playground.
 
     For all Playground features, see [Using the Playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground).
 
-    ### Save Original Prompt to Prompt Hub
+    ### Save Original Prompt
 
     Save the original prompt before you change it. You use it as the baseline for comparison.
 
@@ -70,7 +76,7 @@ You do these tasks:
     "If a support query is a technical bug but is seen in a sync/integration, classify it as 'Integration Help' rather than 'Technical Bug Report'"
     ```
 
-    * Change the model to GPT-5.
+    * Change the model to `gpt-5.1`.
 
     Run the span again. **The classification is now correct.**
 
@@ -80,7 +86,7 @@ You do these tasks:
 
     Click **Save Prompt**. Keep the same prompt name, `support-classifier`.
 
-    **Prompt Hub now shows two versions of the prompt.**
+    **The Prompts page now shows two versions of the prompt.**
   </Step>
 
   <Step title={<span className="step-title">Load Edited Prompt Back Into Your Code</span>}>
@@ -96,7 +102,7 @@ You do these tasks:
     # Pull the latest version
     prompt = px_client.prompts.get(prompt_identifier="support-classifier")
 
-    #Pull specific version
+    # Pull a specific version by ID
     prompt = px_client.prompts.get(prompt_version_id="COPY VERSION ID FROM VERSIONS PAGE")
     ```
       </Tab>
@@ -121,7 +127,7 @@ You do these tasks:
 ## Summary
 
 **You fixed a wrong classification in your agent.**\
-You found the failing span, replayed it in the Playground, and edited the prompt. Prompt Hub keeps both versions of the prompt.
+You found the failing span, replayed it in the Playground, and edited the prompt. Phoenix keeps both versions of the prompt.
 
 ## Next Steps
 

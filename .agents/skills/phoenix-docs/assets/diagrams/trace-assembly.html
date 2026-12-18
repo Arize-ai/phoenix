@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How spans nest by parent ID to form one trace</title>
+<meta name="description" content="One request, recorded as one trace with trace ID 6c80880d…a0dd. The root span, query, opens first and closes last, so it covers the whole request. Its parent ID is null. While it runs, retrieve opens with parent ID 7eb5…, the span ID of query. Inside retrieve, embedding opens with parent ID 03f3…, the span ID of retrieve. After retrieve closes, llm opens with parent ID 7eb5…, again the span ID of query. Each child span points at its parent through its parent ID, the tree is indented by those links, and all four spans share one trace ID: together they are the trace.">
+<meta name="diagram-wide" content="680x212">
+<meta name="diagram-narrow" content="340x264">
+<meta name="diagram-stills" content="2.2,6,10">
+<link rel="stylesheet" href="base.css">
+<style>
+  .name { font-size: 13px; fill: var(--t1); }
+  .node { fill: var(--t3); }
+  .node-on { fill: var(--accent); }
+  .link { fill: none; stroke: var(--t3); stroke-opacity: 0.55; stroke-width: 1; }
+  .link-on { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+  .id { fill: var(--chip); }
+  .id-on { fill: var(--accent-soft); }
+  .id-text-on { fill: var(--accent); }
+  .null { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t3); }
+  .track { stroke: var(--line-soft); stroke-width: 1; }
+  .running { fill: var(--accent-line); }
+  .closed { fill: var(--line); }
+  .backing { fill: var(--surface); }
+  .playhead { stroke: var(--accent-line); stroke-width: 1.2; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, clamp, lerp } = Diagram;
+
+// One request, in request seconds. Rows are in start order, as the trace tree
+// sorts them. The IDs match the span JSON on the page.
+const SPANS = [
+  { name: "query", kind: "CHAIN", id: "7eb5…", parent: null, depth: 0, start: 0, end: 4 },
+  { name: "retrieve", kind: "RETRIEVER", id: "03f3…", parent: 0, depth: 1, start: 0.2, end: 1.5 },
+  { name: "embedding", kind: "EMBEDDING", id: "5a1c…", parent: 1, depth: 2, start: 0.6, end: 1.2 },
+  { name: "llm", kind: "LLM", id: "d9bd…", parent: 0, depth: 1, start: 1.7, end: 3.7 },
+];
+const REQUEST = 4;
+const DURATION = 10;
+const PLAY_START = 0.4;
+const PLAY_END = 9.2;
+const LINK_HOLD = 0.85;
+
+// Animation time at which the request reaches second s.
+const at = (s) => lerp(PLAY_START, PLAY_END, s / REQUEST);
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const boxTop = 30;
+    const headY = boxTop + 24;
+    const rowsTop = boxTop + 30;
+    const rowHeight = narrow ? 48 : 36;
+    const boxBottom = rowsTop + SPANS.length * rowHeight + (narrow ? 10 : 6);
+    const pad = 16;
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    // The narrow columns are packed from the right edge, so the header keeps
+    // its padding at the box edge.
+    const parentX = narrow ? width - pad - measure("kicker", "PARENT_ID") : 330;
+    const idX = narrow ? parentX - pad - measure("kicker", "SPAN_ID") : 250;
+    const trackLeft = narrow ? 160 : 420;
+    const trackRight = width - pad;
+    const tx = (s) => lerp(trackLeft, trackRight, s / REQUEST);
+    const indent = narrow ? 18 : 22;
+    const nodeX = (span) => pad + 4 + span.depth * indent;
+    const textY = (i) => rowsTop + i * rowHeight + (narrow ? 20 : 22);
+    const nodeY = (i) => textY(i) - 4.5;
+    const barY = (i) => (narrow ? rowsTop + i * rowHeight + 27 : nodeY(i) - 7);
+    const barHeight = 14;
+
+    const traceKicker = el("text", { class: "kicker", x: 0, y: 20, text: narrow ? "TRACE_ID 6c80880d…a0dd" : "TRACE_ID 6c80880d…a0dd · ONE REQUEST" }, svg);
+    el("rect", { class: "box", x: 0.5, y: boxTop + 0.5, width: width - 1, height: boxBottom - boxTop - 1, rx: 10 }, svg);
+    el("text", { class: "kicker", x: pad, y: headY, text: "SPAN" }, svg);
+    el("text", { class: "kicker", x: idX, y: headY, text: "SPAN_ID" }, svg);
+    el("text", { class: "kicker", x: parentX, y: headY, text: "PARENT_ID" }, svg);
+    if (!narrow) el("text", { class: "kicker", x: trackLeft, y: headY, text: "START → END" }, svg);
+
+    const idChip = ({ x, y, text, parent }) => {
+      const label = el("text", { class: "chip-text", x: 0, y: y, "text-anchor": "middle", text }, parent);
+      const chipWidth = label.getComputedTextLength() + 16;
+      label.setAttribute("x", x + chipWidth / 2);
+      const chip = el("rect", { class: "id", x, y: y - 11.5, width: chipWidth, height: 16, rx: 4 });
+      parent.insertBefore(chip, label);
+      return { chip, label };
+    };
+
+    // Tree links sit under the rows, so the node dots cover their ends.
+    const linkLayer = el("g", {}, svg);
+    const rows = SPANS.map((span, i) => {
+      const g = el("g", { opacity: 0 }, svg);
+      const nx = nodeX(span);
+      const node = el("circle", { class: "node", cx: nx, cy: nodeY(i), r: 3.5 }, g);
+      const name = el("text", { class: "name", x: nx + 11, y: textY(i), text: span.name }, g);
+      const kindText = el("text", { class: "chip-text", text: span.kind }, g);
+      const kindWidth = kindText.getComputedTextLength() + 16;
+      const kindX = narrow ? nx + 11 : nx + 11 + name.getComputedTextLength() + 8;
+      const kindTop = narrow ? barY(i) - 1 : textY(i) - 12;
+      g.insertBefore(el("rect", { class: "chip", x: kindX, y: kindTop, width: kindWidth, height: 16, rx: 4 }), kindText);
+      kindText.setAttribute("x", kindX + kindWidth / 2);
+      kindText.setAttribute("y", kindTop + 11.5);
+      kindText.setAttribute("text-anchor", "middle");
+
+      const ownId = idChip({ x: idX, y: textY(i), text: span.id, parent: g });
+      const parentId = span.parent == null
+        ? (el("text", { class: "null", x: parentX, y: textY(i) - 0.5, text: "null" }, g), null)
+        : idChip({ x: parentX, y: textY(i), text: SPANS[span.parent].id, parent: g });
+
+      let link = null;
+      if (span.parent != null) {
+        const parentIndex = span.parent;
+        const px = nodeX(SPANS[parentIndex]);
+        const y1 = nodeY(parentIndex) + 4;
+        const y2 = nodeY(i);
+        const length = (y2 - y1) + (nx - px);
+        link = { path: el("path", { class: "link", d: `M${px} ${y1} V${y2} H${nx}`, "stroke-dasharray": length, "stroke-dashoffset": length }, linkLayer), length };
+      }
+
+      el("line", { class: "track", x1: trackLeft, y1: barY(i) + barHeight / 2, x2: trackRight, y2: barY(i) + barHeight / 2 }, svg);
+      // An opaque backing keeps the track line from showing through the
+      // translucent bar fill.
+      const backing = el("rect", { class: "backing", x: tx(span.start), y: barY(i), height: barHeight, width: 0, rx: 4, opacity: 0 }, svg);
+      const bar = el("rect", { class: "running", x: tx(span.start), y: barY(i), height: barHeight, width: 0, rx: 4, opacity: 0 }, svg);
+      return { span, g, node, backing, bar, ownId, parentId, link };
+    });
+
+    // In the narrow layout the bars sit on their own line, so the playhead
+    // crosses only the bars and not the IDs above them.
+    const playheadPath = narrow
+      ? SPANS.map((_, i) => `M0 ${barY(i) - 4} v${barHeight + 8}`).join(" ")
+      : `M0 ${rowsTop} V${boxBottom - 6}`;
+    const playhead = el("path", { class: "playhead", d: playheadPath }, svg);
+
+    const setOn = (id, on) => {
+      if (!id) return;
+      id.chip.setAttribute("class", on ? "id-on" : "id");
+      id.label.setAttribute("class", on ? "chip-text id-text-on" : "chip-text");
+    };
+
+    return (t) => {
+      const now = clamp((t - PLAY_START) / (PLAY_END - PLAY_START)) * REQUEST;
+      playhead.setAttribute("transform", `translate(${tx(now)} 0)`);
+      traceKicker.style.fill = now >= SPANS[0].end ? "var(--accent)" : "";
+      playhead.setAttribute("opacity", t > PLAY_END ? 0 : 1);
+
+      rows.forEach(({ span }, i) => {
+        const row = rows[i];
+        const opened = seg(t, at(span.start), at(span.start) + 0.35);
+        row.g.setAttribute("opacity", ease(opened));
+        if (row.link) row.link.path.setAttribute("stroke-dashoffset", row.link.length * (1 - ease(seg(t, at(span.start), at(span.start) + 0.5))));
+
+        const running = now >= span.start && now < span.end;
+        const barWidth = Math.max(0, tx(Math.min(now, span.end)) - tx(span.start));
+        [row.backing, row.bar].forEach((shape) => {
+          shape.setAttribute("opacity", now >= span.start ? 1 : 0);
+          shape.setAttribute("width", barWidth);
+        });
+        row.bar.setAttribute("class", running || t < at(span.start) ? "running" : "closed");
+      });
+
+      // A new child lights its parent ID and the span ID it points at.
+      rows.forEach(({ ownId, parentId }) => { setOn(ownId, false); setOn(parentId, false); });
+      rows.forEach(({ span, node, link, parentId }) => {
+        const linking = t >= at(span.start) && t < at(span.start) + LINK_HOLD;
+        node.setAttribute("class", linking ? "node-on" : "node");
+        if (link) link.path.setAttribute("class", linking ? "link-on" : "link");
+        if (span.parent == null || !linking) return;
+        setOn(parentId, true);
+        setOn(rows[span.parent].ownId, true);
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

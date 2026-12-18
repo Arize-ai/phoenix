@@ -1,0 +1,90 @@
+---
+title: "Create a decision"
+---
+
+A decision is a saved set of questions with fixed answer options. A decision model answers the questions about an input, called the state. For example, a `ticket-triage` decision asks which department should handle a support ticket and whether the ticket is urgent. Decisions are on the **Decisions** tab of the **Prompts** page.
+
+To compare decision models with LLM judges, see [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge).
+
+## Requirements
+
+A provider that serves decision models, and its API key. The built-in providers are OpenAI, Azure OpenAI, Google Gemini, TypeSafe, Fireworks, and Ollama. A custom provider can also serve decision models. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) and [Custom AI providers](/docs/phoenix/settings/custom-ai-providers#decision-models).
+
+## Create a decision
+
+1. On the **Decisions** tab of the **Prompts** page, select **New Decision**. The playground opens with a sample decision.
+2. Open the model menu (**Select a model**), select the **Decision** tab, and select a model.
+3. In **State**, write the input for the model. Add a variable with `{{name}}`, for example `{{ticket}}`.
+4. Edit the sample question, or add a question with **Yes / No**, **Choice**, or **Scale**.
+5. In **Inputs**, enter a value for each variable, then select **Run**. The output shows the probability of each answer.
+6. Select **Decision**, enter a name such as `ticket-triage`, and select **Create decision**.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/decision-playground.webp" alt="The ticket-triage decision in the playground, with its state template and two questions above the answers for a support ticket: the probability of each department and whether the ticket is urgent" />
+</Frame>
+
+## Questions
+
+Each question has a **Name** and **Instructions**. The name is the key of the answer, and it must be unique in the decision.
+
+| Type | Settings | Answer |
+| --- | --- | --- |
+| **Yes / No** | Optional criteria: **true when…** and **false when…**. | The probability that the answer is true. |
+| **Choice** | 2 to 255 options. Each option has a value and an optional description. | The chosen option and the probability of each option. |
+| **Scale** | 2 to 10 levels, from low to high. Each level has a label and an optional rubric. | The probability of each level, and the expected level: the average level weighted by probability, where the first level is 0. |
+
+## State and variables
+
+| State | Sent as |
+| --- | --- |
+| **Text** | Text. Variables are replaced with their values. |
+| **JSON** | JSON. A string that is only one variable, such as `"{{ticket}}"`, becomes the value of the variable with its JSON type. |
+
+Instructions, criteria, and descriptions can also contain variables. Names, option values, and level labels cannot. The template format is **Mustache** (`{{ticket}}`), **F-String** (`{ticket}`), or **None** (no variables).
+
+## Versions and tags
+
+Each save of an existing decision adds a version. A tag points to one version of a decision. Applications and evaluators can follow a tag.
+
+- When you tag a new version with a tag that is on another version, the tag moves to the new version.
+- In the playground, a decision loads at its latest version.
+- **Clone** copies all versions to a new decision, without the tags.
+- You cannot delete a decision that an evaluator runs.
+
+## Test over a dataset
+
+Each variable reads the field of the same name in the input of the example. For example, `{{ticket}}` reads `input.ticket`. Phoenix records the run as an experiment on the dataset, named `playground-experiment decision:<model>` by default. To change the path or the name, see [Dataset settings](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#dataset-settings).
+
+## Use a decision as an evaluator
+
+A decision evaluator asks a decision about each experiment run, span, trace, or session. It saves one annotation for each question.
+
+Add it from the **Evaluators** tab of a dataset or a project. You can use a saved decision or write new questions. When you create the evaluator, Phoenix saves new questions as a decision with the name of the evaluator. Changes to a saved decision become a new version of it.
+
+Map each variable of the decision to a field of the data. **Scoring** sets how answers become labels and scores:
+
+| Question | Label | Score |
+| --- | --- | --- |
+| **Yes / No** | `true` if the probability is at or above **Threshold** (default 0.5), otherwise `false`. | The probability of true. |
+| **Choice** | The chosen option. | The score that you set for the option. An option without a score gives no score. |
+| **Scale** | The most probable level, if **Also label with the most probable level** is on. | The expected level. |
+
+The annotation has the name of the evaluator. With more than one question, the name is `<evaluator name>.<question name>`.
+
+The evaluator runs the version that its own tag, `<evaluator name>-evaluator-<id>`, points to. To change the version, move that tag. If you delete the tag, the evaluator runs the latest version.
+
+For the other settings, see [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) and [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator).
+
+## API and CLI
+
+| Interface | Entry point |
+| --- | --- |
+| [REST API](/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decisions) | `/v1/decisions`, `/v1/decision_versions`, and `/v1/decision_labels` |
+| [CLI](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli) | `px decision list`, `get`, and `delete` |
+
+To use a decision in an application, get a tagged version with `GET /v1/decisions/{decision}/tags/{tag}`. Fill in its variables, then send the state and questions to the provider of its model.
+
+## Next steps
+
+- [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): run the decision against a model and over a dataset.
+- [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge): use a decision model to evaluate outputs.

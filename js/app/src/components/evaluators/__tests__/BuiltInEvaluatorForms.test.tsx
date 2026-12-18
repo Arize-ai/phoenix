@@ -1,0 +1,190 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { userEvent } from "storybook/test";
+
+import { getBuiltInEvaluatorFormParts } from "@phoenix/components/evaluators/builtInEvaluatorFormParts";
+import { BuiltInEvaluatorFormProvider } from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
+import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
+import {
+  DEFAULT_CODE_EVALUATOR_STORE_VALUES,
+  type EvaluatorStoreInstance,
+} from "@phoenix/store/evaluatorStore";
+import type { EvaluatorInputMapping } from "@phoenix/types";
+
+vi.mock("@phoenix/components/evaluators/EvaluatorPathField", () => ({
+  EvaluatorPathField: ({
+    value,
+    onChange,
+    ariaLabel,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    ariaLabel: string;
+  }) => (
+    <input
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+}));
+vi.mock("@phoenix/components/RegexField", () => ({
+  RegexField: () => null,
+}));
+vi.mock("@phoenix/components/evaluators/ContainsEvaluatorCodeBlock", () => ({
+  ContainsEvaluatorCodeBlock: () => null,
+}));
+vi.mock("@phoenix/components/evaluators/RegexEvaluatorCodeBlock", () => ({
+  RegexEvaluatorCodeBlock: () => null,
+}));
+vi.mock("@phoenix/components/evaluators/ExactMatchEvaluatorCodeBlock", () => ({
+  ExactMatchEvaluatorCodeBlock: () => null,
+}));
+vi.mock(
+  "@phoenix/components/evaluators/LevenshteinDistanceEvaluatorCodeBlock",
+  () => ({ LevenshteinDistanceEvaluatorCodeBlock: () => null })
+);
+vi.mock(
+  "@phoenix/components/evaluators/JSONDistanceEvaluatorCodeBlock",
+  () => ({
+    JSONDistanceEvaluatorCodeBlock: () => null,
+  })
+);
+
+type BuiltInFormCase = {
+  name: string;
+  pathInputs: { variableName: string; label: string }[];
+};
+
+const BUILT_IN_FORMS: BuiltInFormCase[] = [
+  {
+    name: "contains",
+    pathInputs: [{ variableName: "text", label: "Text" }],
+  },
+  {
+    name: "regex",
+    pathInputs: [{ variableName: "text", label: "Text" }],
+  },
+  {
+    name: "exact_match",
+    pathInputs: [
+      { variableName: "expected", label: "Expected" },
+      { variableName: "actual", label: "Actual" },
+    ],
+  },
+  {
+    name: "levenshtein_distance",
+    pathInputs: [
+      { variableName: "expected", label: "Expected" },
+      { variableName: "actual", label: "Actual" },
+    ],
+  },
+  {
+    name: "json_distance",
+    pathInputs: [
+      { variableName: "expected", label: "Expected" },
+      { variableName: "actual", label: "Actual" },
+    ],
+  },
+];
+
+describe("built-in dataset evaluator forms", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let store: EvaluatorStoreInstance;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const render = async ({
+    name,
+    inputMapping = { pathMapping: {}, literalMapping: {} },
+  }: {
+    name: string;
+    inputMapping?: EvaluatorInputMapping;
+  }) => {
+    await act(async () => {
+      root.render(
+        <EvaluatorStoreProvider
+          initialState={{
+            ...DEFAULT_CODE_EVALUATOR_STORE_VALUES,
+            evaluator: {
+              ...DEFAULT_CODE_EVALUATOR_STORE_VALUES.evaluator,
+              inputMapping,
+            },
+          }}
+        >
+          {({ store: storeInstance }) => {
+            store = storeInstance;
+            const { Arguments } = getBuiltInEvaluatorFormParts(name);
+            return (
+              <BuiltInEvaluatorFormProvider>
+                <Arguments />
+              </BuiltInEvaluatorFormProvider>
+            );
+          }}
+        </EvaluatorStoreProvider>
+      );
+    });
+  };
+
+  const getPathField = (label: string) =>
+    container.querySelector<HTMLInputElement>(
+      `input[aria-label="${label} path mapping"]`
+    );
+
+  describe.each(BUILT_IN_FORMS)("$name", ({ name, pathInputs }) => {
+    it("writes a path to the store before the other required inputs are filled", async () => {
+      await render({ name });
+      const [{ variableName, label }] = pathInputs;
+      const pathField = getPathField(label);
+      await act(async () => {
+        await userEvent.type(pathField!, "output.answer");
+      });
+      expect(
+        store.getState().evaluator.inputMapping.pathMapping[variableName]
+      ).toBe("output.answer");
+    });
+  });
+
+  it("loads a saved exact match mapping into its fields and leaves it unchanged", async () => {
+    const savedMapping: EvaluatorInputMapping = {
+      pathMapping: { expected: "reference.answer" },
+      literalMapping: { actual: "Paris", case_sensitive: false },
+    };
+    await render({ name: "exact_match", inputMapping: savedMapping });
+    expect(getPathField("Expected")?.value).toBe("reference.answer");
+    expect(getPathField("Actual")).toBeNull();
+    expect(
+      container.querySelector<HTMLInputElement>(
+        'input[aria-label="Actual literal value"]'
+      )?.value
+    ).toBe("Paris");
+    expect(store.getState().evaluator.inputMapping).toEqual(savedMapping);
+  });
+
+  it("keeps a mapped input when a setting changes afterwards", async () => {
+    await render({ name: "exact_match" });
+    await act(async () => {
+      await userEvent.type(getPathField("Expected")!, "reference.answer");
+    });
+    const caseSensitiveSwitch = Array.from(
+      container.querySelectorAll<HTMLLabelElement>("label")
+    ).find((label) => label.textContent?.includes("Case sensitive"));
+    await act(async () => {
+      await userEvent.click(caseSensitiveSwitch!);
+    });
+    const { pathMapping, literalMapping } =
+      store.getState().evaluator.inputMapping;
+    expect(pathMapping.expected).toBe("reference.answer");
+    expect(literalMapping.case_sensitive).toBe(false);
+  });
+});

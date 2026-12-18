@@ -165,8 +165,6 @@ export DAYTONA_HAPPY_EYEBALLS_DELAY=0.25
 ```
 
 ## Reference
-> **Note: SDK 0.x reference**
-> The module pages are generated from the 0.x SDK, so their examples call the client on `Daytona()` and show 0.x options. With SDK 2.x, call those methods on `Daytona().v0` or `AsyncDaytona().v0`, import the types from `daytona.v0`, and leave out `api_url`, `server_url`, and `use_deprecated_polling`, which SDK 2.x rejects. Set `DAYTONA_USE_DEPRECATED_POLLING` in the environment instead of the option.
 
 The Python SDK reference documents the following modules:
 

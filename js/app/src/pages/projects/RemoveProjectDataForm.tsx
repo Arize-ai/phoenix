@@ -4,12 +4,13 @@ import {
   parseAbsoluteToLocal,
 } from "@internationalized/date";
 import { isValid as dateIsValid } from "date-fns";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { graphql, useMutation } from "react-relay";
 
 import type { DateValue } from "@phoenix/components";
 import {
+  Alert,
   Button,
   DateField,
   DateInput,
@@ -22,13 +23,16 @@ import {
   Text,
   View,
 } from "@phoenix/components";
+import type { TimeRangeISOStrings } from "@phoenix/components/datetime";
 import { ONE_MONTH_MS } from "@phoenix/constants/timeConstants";
 import { useCurrentTime, useLocalTimeFormatPattern } from "@phoenix/hooks";
+import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 import type { RemoveProjectDataFormMutation } from "./__generated__/RemoveProjectDataFormMutation.graphql";
 
 type RemoveProjectDataFormProps = {
   projectId: string;
+  timeRange: TimeRangeISOStrings;
   onComplete: () => void;
 };
 
@@ -38,14 +42,22 @@ type RemoveProjectDataFormParams = {
 
 export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
   const { nowEpochMs } = useCurrentTime();
-  const { projectId } = props;
+  const { projectId, timeRange } = props;
   const dateFormatPattern = useLocalTimeFormatPattern();
   const formRef = useRef<HTMLFormElement>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const [commit, isCommitting] = useMutation<RemoveProjectDataFormMutation>(
     graphql`
-      mutation RemoveProjectDataFormMutation($input: ClearProjectInput!) {
+      mutation RemoveProjectDataFormMutation(
+        $input: ClearProjectInput!
+        $projectId: ID!
+        $timeRange: TimeRange!
+      ) {
         clearProject(input: $input) {
-          __typename
+          node(id: $projectId) {
+            ...ProjectsPageProjectMetricsFragment
+              @arguments(timeRange: $timeRange)
+          }
         }
       }
     `
@@ -67,6 +79,7 @@ export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
 
   const onSubmit = useCallback(
     (params: RemoveProjectDataFormParams) => {
+      setMutationError(null);
       // Validate date is a valid date
       const parsedDate = params.endDate.toDate(getLocalTimeZone());
       if (!dateIsValid(parsedDate)) {
@@ -77,6 +90,8 @@ export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
 
       commit({
         variables: {
+          projectId,
+          timeRange,
           input: {
             id: projectId,
             endTime: new Date(parsedDate).toISOString(),
@@ -86,14 +101,21 @@ export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
           props.onComplete();
         },
         onError: (error) => {
-          alert("Failed to clear project traces: " + error);
+          setMutationError(getMutationErrorMessage(error));
         },
       });
     },
-    [commit, projectId, props, setError]
+    [commit, projectId, props, setError, timeRange]
   );
   return (
     <form onSubmit={handleSubmit(onSubmit)} ref={formRef}>
+      {mutationError ? (
+        <View paddingX="size-200" paddingTop="size-100">
+          <Alert variant="danger" banner>
+            {mutationError}
+          </Alert>
+        </View>
+      ) : null}
       <View padding="size-200">
         <Text color="danger">
           {` This will remove all data before the following date. This cannot be undone.`}

@@ -33,7 +33,7 @@ from phoenix.server.api.routers.v1.utils import (
     add_errors_to_responses,
 )
 from phoenix.server.api.types.node import from_global_id_with_expected_type
-from phoenix.server.authorization import is_not_locked, require_admin
+from phoenix.server.authorization import is_not_locked, require_admin, require_auth_enabled
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.types import (
     AccessTokenId,
@@ -76,7 +76,9 @@ class DbUser(V1RoutesBaseModel):
     updated_at: IsoDatetime
 
 
-class LocalUser(LocalUserData, DbUser):
+# Not built on LocalUserData, so that no response can carry a password.
+class LocalUser(UserData, DbUser):
+    auth_method: Literal["LOCAL"]
     password_needs_reset: bool
 
 
@@ -219,7 +221,7 @@ async def get_viewer(
             422,
         ],
     ),
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_auth_enabled), Depends(require_admin)],
     response_model_by_alias=True,
     response_model_exclude_unset=True,
     response_model_exclude_defaults=True,
@@ -267,7 +269,7 @@ async def list_users(
             422,
         ]
     ),
-    dependencies=[Depends(require_admin), Depends(is_not_locked)],
+    dependencies=[Depends(require_auth_enabled), Depends(require_admin), Depends(is_not_locked)],
     response_model_by_alias=True,
     response_model_exclude_unset=True,
     response_model_exclude_defaults=True,
@@ -370,7 +372,7 @@ async def create_user(
             },
         ]
     ),
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_auth_enabled), Depends(require_admin)],
     response_model_by_alias=True,
     response_model_exclude_unset=True,
     response_model_exclude_defaults=True,
@@ -426,7 +428,7 @@ async def delete_user(
             ),
         ]
         await session.execute(delete(models.User).where(models.User.id == id_))
-    if token_ids and request.app.state.authentication_enabled:
+    if token_ids:
         token_store: TokenStore = request.app.state.get_token_store()
         await token_store.revoke(*token_ids)
     return None

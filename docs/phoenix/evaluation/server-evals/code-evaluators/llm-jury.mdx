@@ -1,6 +1,6 @@
 ---
 title: "LLM Jury"
-sidebarTitle: "LLM Jury"
+sidebarTitle: "LLM jury"
 description: "Poll multiple LLMs as judges and combine their verdicts with a weighted average to reduce single-model bias."
 ---
 
@@ -295,12 +295,12 @@ return {
 
 For training-data filtering, return a non-zero score only when **all** jurors agree — otherwise drop the example. Score collapses to `0` or `1`; label becomes `agreement` / `disagreement`.
 
-## Related
-
-- [Pairwise Evaluator](/docs/phoenix/evaluation/server-evals/code-evaluators/pairwise) — single LLM judging `output` head-to-head against a `reference` baseline (blinded to avoid position bias).
-- [Composite Evaluator](/docs/phoenix/evaluation/server-evals/code-evaluators/composite) — combine different *axes* of judgment (from possibly different judges) into one score.
-
 ## Further reading
 
 - [Who can we trust? LLM-as-a-jury for Comparative Assessment](https://arxiv.org/abs/2602.16610) — Qian et al. Proposes BT-sigma, jointly inferring item rankings *and* judge reliability from pairwise comparisons so jurors with different trust levels can be aggregated without weighting them equally. Useful background when tuning the per-juror weights in the example above.
 - [12 Angry AI Agents: Evaluating Multi-Agent LLM Decision-Making Through Cinematic Jury Deliberation](https://arxiv.org/abs/2605.01986) — Ersoz. Finds anchoring is the dominant failure mode of LLMs in simulated jury deliberation — supporting the design choice in this page of running jurors **independently in parallel** rather than letting them see each other's verdicts.
+
+## Next steps
+
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator in Phoenix from this code.
+- [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): attach the evaluator to a dataset to evaluate each experiment.

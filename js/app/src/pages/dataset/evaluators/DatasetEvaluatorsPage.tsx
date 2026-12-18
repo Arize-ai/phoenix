@@ -6,12 +6,12 @@ import { graphql } from "relay-runtime";
 import invariant from "tiny-invariant";
 import z from "zod";
 
+import { AddDatasetEvaluatorMenu } from "@phoenix/components/dataset/AddDatasetEvaluatorMenu";
 import { CreateBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateBuiltInDatasetEvaluatorSlideover";
 import {
   type CreateLLMDatasetEvaluatorInitialState,
   CreateLLMDatasetEvaluatorSlideover,
 } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
-import { AddEvaluatorMenu } from "@phoenix/components/evaluators/AddEvaluatorMenu";
 import { TableSkeleton } from "@phoenix/components/table";
 import { useOwnedPreloadedQuery } from "@phoenix/hooks";
 import type { datasetEvaluatorsLoaderQuery } from "@phoenix/pages/dataset/evaluators/__generated__/datasetEvaluatorsLoaderQuery.graphql";
@@ -134,7 +134,7 @@ export function DatasetEvaluatorsPageContent() {
         <DatasetEvaluatorsFilterBar
           padding="size-100"
           extraActions={
-            <AddEvaluatorMenu
+            <AddDatasetEvaluatorMenu
               size="M"
               datasetId={datasetId}
               updateConnectionIds={connectionsToUpdate}

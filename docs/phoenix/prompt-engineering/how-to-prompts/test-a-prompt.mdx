@@ -3,7 +3,7 @@ title: "Test a prompt"
 description: Test prompt changes in the Playground, over a dataset, or side by side before you ship them
 ---
 
-This guide shows how to test a prompt before you ship it. Tests help you deploy reliable AI applications.
+Test a prompt before you ship it. Tests help you deploy reliable AI applications.
 
 ## Testing in the Playground
 
@@ -37,12 +37,17 @@ The Playground can compare multiple prompt variants side by side.
 
 The Playground sends the inputs through each variant and shows the results next to each other.
 
-<Frame caption="Testing multiple prompts simultaneously">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/6ea04613-image.jpeg" alt="Phoenix playground comparing prompt variations side by side" />
+<Frame caption="Two variants of the same prompt and their outputs side by side">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/playground-compare-variants-2026-12.webp" alt="Playground with variants A and B of the support-reply-draft prompt. Variant B adds the instruction to answer in one sentence. Each output panel shows the reply, latency, token count and cost" />
 </Frame>
 
 ## Testing a prompt using code
 
 Test a prompt in code to run evaluations on it. Use this method when you must manipulate the data in a custom way. For example, use it to change a system prompt over many different chat messages.
 
-🚧 This tutorial is coming soon
+🚧 Steps for testing a prompt in code are coming soon.
+
+## Next steps
+
+- [Evaluate in CI with pytest](/docs/phoenix/evaluation/integrations/pytest): run your evaluations as tests, so a regression fails the CI job.
+- [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): run a prompt over a dataset and compare versions side by side.

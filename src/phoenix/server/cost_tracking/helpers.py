@@ -33,12 +33,17 @@ def get_priced_model_type(attributes: Optional[Mapping[str, Any]]) -> PricedMode
     return "LLM"
 
 
-def _get_str(attributes: Optional[Mapping[str, Any]], *keys: str) -> str:
+def _get_strs(attributes: Optional[Mapping[str, Any]], *keys: str) -> tuple[str, ...]:
+    values: dict[str, None] = {}
     for key in keys:
         value = get_attribute_value(attributes, key)
         if isinstance(value, str) and (value := value.strip()):
-            return value
-    return ""
+            values[value] = None
+    return tuple(values)
+
+
+def _get_str(attributes: Optional[Mapping[str, Any]], *keys: str) -> str:
+    return next(iter(_get_strs(attributes, *keys)), "")
 
 
 _DECISION_MODEL_NAME_KEYS = (
@@ -53,10 +58,11 @@ _LLM_MODEL_NAME_KEYS = (
 )
 
 
-def get_model_name(attributes: Optional[Mapping[str, Any]]) -> str:
+def get_model_names(attributes: Optional[Mapping[str, Any]]) -> tuple[str, ...]:
     """
-    Return the model name used for cost lookup, or "" if the span has none. Only string values
-    count. `should_calculate_span_cost` uses it too, so the gate and the lookup agree.
+    Return the model names used for cost lookup, in precedence order and without repeats.
+    Only string values count. The lookup prices a span by the first name a model matches.
+    `should_calculate_span_cost` uses it too, so the gate and the lookup agree.
 
     Within each attribute family, the provider-reported `*.response.model_name` wins over
     `*.model_name`, which wins over `*.request.model_name`. DECISION spans read `decision.*`,
@@ -67,10 +73,10 @@ def get_model_name(attributes: Optional[Mapping[str, Any]]) -> str:
     """
     model_type = get_priced_model_type(attributes)
     if model_type == "DECISION":
-        return _get_str(attributes, *_DECISION_MODEL_NAME_KEYS, *_LLM_MODEL_NAME_KEYS)
+        return _get_strs(attributes, *_DECISION_MODEL_NAME_KEYS, *_LLM_MODEL_NAME_KEYS)
     if model_type == "EMBEDDING":
-        return _get_str(attributes, SpanAttributes.EMBEDDING_MODEL_NAME, *_LLM_MODEL_NAME_KEYS)
-    return _get_str(attributes, *_LLM_MODEL_NAME_KEYS)
+        return _get_strs(attributes, SpanAttributes.EMBEDDING_MODEL_NAME, *_LLM_MODEL_NAME_KEYS)
+    return _get_strs(attributes, *_LLM_MODEL_NAME_KEYS)
 
 
 def get_provider(attributes: Optional[Mapping[str, Any]]) -> str:

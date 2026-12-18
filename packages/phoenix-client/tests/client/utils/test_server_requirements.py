@@ -4,10 +4,34 @@ import json
 import httpx
 import pytest
 
+from phoenix.client.constants.server_requirements import (
+    CREATE_DATASET_EVALUATOR,
+    CREATE_EVALUATOR,
+    CREATE_EVALUATOR_VERSION,
+    CREATE_PROJECT_EVALUATOR,
+    CREATE_PROMPT_CUSTOM_PROVIDER,
+    DELETE_DATASET_EVALUATOR,
+    DELETE_DATASET_EVALUATORS,
+    DELETE_EVALUATOR,
+    DELETE_PROJECT_EVALUATOR,
+    DELETE_PROJECT_EVALUATORS,
+    GET_DATASET_EVALUATOR,
+    GET_EVALUATOR,
+    GET_PROJECT_EVALUATOR,
+    LIST_DATASET_EVALUATORS,
+    LIST_EVALUATOR_VERSIONS,
+    LIST_EVALUATORS,
+    LIST_PROJECT_EVALUATORS,
+    LIST_SANDBOX_CONFIGS,
+    PATCH_DATASET_EVALUATOR,
+    PATCH_EVALUATOR,
+    PATCH_PROJECT_EVALUATOR,
+)
 from phoenix.client.exceptions import PhoenixException
 from phoenix.client.resources.prompts import AsyncPrompts, Prompts
 from phoenix.client.types import PromptVersion
 from phoenix.client.utils.server_requirements import (
+    CapabilityRequirement,
     ParameterRequirement,
     RouteRequirement,
     ServerVersionGuard,
@@ -64,6 +88,37 @@ class TestCheckVersion:
     def test_error_uses_route_str(self) -> None:
         with pytest.raises(PhoenixException, match=r"The GET /v1/sessions/\{session_id\}"):
             _check_version(Version(0, 0, 0), ROUTE)
+
+    @pytest.mark.parametrize(
+        "requirement",
+        [
+            CREATE_DATASET_EVALUATOR,
+            CREATE_EVALUATOR,
+            CREATE_EVALUATOR_VERSION,
+            CREATE_PROJECT_EVALUATOR,
+            CREATE_PROMPT_CUSTOM_PROVIDER,
+            DELETE_DATASET_EVALUATOR,
+            DELETE_DATASET_EVALUATORS,
+            DELETE_EVALUATOR,
+            DELETE_PROJECT_EVALUATOR,
+            DELETE_PROJECT_EVALUATORS,
+            GET_DATASET_EVALUATOR,
+            GET_EVALUATOR,
+            GET_PROJECT_EVALUATOR,
+            LIST_DATASET_EVALUATORS,
+            LIST_EVALUATOR_VERSIONS,
+            LIST_EVALUATORS,
+            LIST_PROJECT_EVALUATORS,
+            LIST_SANDBOX_CONFIGS,
+            PATCH_DATASET_EVALUATOR,
+            PATCH_EVALUATOR,
+            PATCH_PROJECT_EVALUATOR,
+        ],
+    )
+    def test_routes_added_after_22_require_23(self, requirement: CapabilityRequirement) -> None:
+        with pytest.raises(PhoenixException, match=r"requires Phoenix >= 23\.0\.0"):
+            _check_version(Version(22, 1, 0), requirement)
+        _check_version(Version(23, 0, 0), requirement)
 
     def test_error_uses_parameter_str(self) -> None:
         with pytest.raises(PhoenixException, match="'trace_id' query parameter"):

@@ -119,8 +119,6 @@ The SDK uses Node's `Buffer` for binary data (downloaded files, multipart bodies
 Some runtimes don't expose the full set of Node.js APIs (browsers and edge runtimes have no filesystem, no `crypto`, etc.). Methods that depend on those APIs throw a clear runtime error instead of silently producing wrong results.
 
 ## Reference
-> **Note: SDK 0.x reference**
-> The module pages are generated from the 0.x SDK, so their examples call the client on `new Daytona()` and show 0.x options. With SDK 2.x, call those methods on `new Daytona().v0`, import the types from `@daytona/sdk/v0`, and leave out `apiUrl`, `serverUrl`, and `useDeprecatedPolling`, which SDK 2.x rejects. Set `DAYTONA_USE_DEPRECATED_POLLING` in the environment instead of the option.
 
 The TypeScript SDK reference documents the following modules:
 

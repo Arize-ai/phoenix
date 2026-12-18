@@ -251,7 +251,6 @@ Phoenix สร้างขึ้นบน OpenTelemetry และไม่ผู
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway)                                             | AI Gateway ที่สร้างบน Envoy Proxy สำหรับเวิร์กโหลด AI | [คู่มือ Integration](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow)                         | เฟรมเวิร์กแบบภาพสำหรับสร้างแอปพลิเคชัน multi-agent และ RAG | [คู่มือ Integration](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | พร็อกซีเซิร์ฟเวอร์สำหรับ LLM | [คู่มือ Integration](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise)                                 | เฟรมเวิร์กแบบภาพสำหรับสร้างแอปพลิเคชัน LLM | [คู่มือ Integration](https://arize.com/docs/phoenix/integrations/platforms/flowise) |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow)                         | เครื่องมือ orchestration ของ prompt flow จาก Microsoft | [คู่มือ Integration](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia)                                 | NVIDIA NeMo Agent Toolkit สำหรับเอเจนต์ระดับองค์กร | [คู่มือ Integration](https://arize.com/docs/phoenix/integrations/python/nvidia) |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite)                                  | เฟรมเวิร์กเวิร์กโฟลว์ LLM แบบ multi-agent พร้อมเครื่องมือสร้างแบบภาพ | [คู่มือ Integration](https://arize.com/docs/phoenix/integrations/python/graphite) |
@@ -309,7 +308,6 @@ Phoenix ถูกสร้างมาให้ทั้งมนุษย์แ
 - 🐞 รายงานบั๊กผ่าน [GitHub Issues](https://github.com/Arize-ai/phoenix/issues)
 - 𝕏 ติดตามเราบน [𝕏](https://twitter.com/ArizePhoenix)
 - 💼 ติดตามเราบน [LinkedIn](https://www.linkedin.com/showcase/113218220)
-- 🗺️ ดู[โรดแมป](https://github.com/orgs/Arize-ai/projects/45) ของเราเพื่อดูว่าเรากำลังจะไปทางไหนต่อ
 - 🧑‍🏫 เจาะลึกทุกเรื่องเกี่ยวกับ [Agents](http://arize.com/ai-agents/) และ [LLM Evaluations](https://arize.com/llm-evaluation) ได้ที่ Learning Hubs ของ Arize
 
 ## การเปลี่ยนแปลงที่ไม่เข้ากันกับเวอร์ชันเดิม (Breaking Changes)

@@ -4,12 +4,18 @@ from typing import Any
 
 import pytest
 from sqlalchemy import func, insert, select, update
+from sqlalchemy.exc import OperationalError
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
-from phoenix.server.api import utils as api_utils
-from phoenix.server.api.mutations import experiment_mutations
+from phoenix.server.dml_event import (
+    DmlEvent,
+    ExperimentDeleteEvent,
+    ProjectDeleteEvent,
+    SpanDeleteEvent,
+)
 from phoenix.server.types import DbSessionFactory
+from tests.unit._helpers import _bind_evaluator_trace_project
 from tests.unit.graphql import AsyncGraphQLClient
 
 
@@ -91,122 +97,198 @@ class TestDeleteExperiment:
             f"['{str(GlobalID('Experiment', str(3)))}']"
         )
 
-    async def test_deletes_eval_traces_in_batches(
+    async def test_tombstones_exclusive_projects_and_deletes_only_sdk_eval_traces(
         self,
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
-        simple_experiments: Any,
-        monkeypatch: pytest.MonkeyPatch,
+        recorded_dml_events: list[DmlEvent],
     ) -> None:
-        monkeypatch.setattr(api_utils, "_DELETE_BATCH_SIZE", 2)
-        now = datetime.now(timezone.utc)
-        eval_trace_ids = [f"exp-eval-trace-{idx}" for idx in range(5)]
+        from secrets import token_hex
 
+        now_time = datetime.now(timezone.utc)
         async with db() as session:
-            await session.execute(insert(models.Project).values(name="exp-project-1"))
-            eval_project_id = await session.scalar(
-                insert(models.Project)
-                .values(name="exp-eval-traces-project")
-                .returning(models.Project.id)
+            dataset = models.Dataset(name=f"gql-exp-ds-{token_hex(4)}", metadata_={})
+            sdk_evaluators_project = models.Project(name="evaluators")
+            evaluator_sink_project = models.Project(name=f"gql-eval-sink-{token_hex(4)}")
+            experiment_project = models.Project(name=f"Experiment-{token_hex(12)}")
+            session.add_all(
+                [dataset, sdk_evaluators_project, evaluator_sink_project, experiment_project]
             )
-            assert eval_project_id is not None
-            await session.execute(
-                update(models.Experiment)
-                .where(models.Experiment.id == 1)
-                .values(project_name="exp-project-1")
+            await session.flush()
+            await _bind_evaluator_trace_project(session, evaluator_sink_project)
+
+            dataset_version = models.DatasetVersion(dataset_id=dataset.id, metadata_={})
+            dataset_example = models.DatasetExample(dataset_id=dataset.id)
+            sdk_trace = models.Trace(
+                project_rowid=sdk_evaluators_project.id,
+                trace_id=f"gql-sdk-eval-{token_hex(8)}",
+                start_time=now_time,
+                end_time=now_time,
             )
-            for idx, trace_id in enumerate(eval_trace_ids, start=1):
-                await session.execute(
-                    insert(models.Trace).values(
-                        project_rowid=eval_project_id,
-                        trace_id=trace_id,
-                        start_time=now,
-                        end_time=now,
-                    )
-                )
-                run_id = await session.scalar(
-                    insert(models.ExperimentRun)
-                    .values(
-                        experiment_id=1,
-                        dataset_example_id=1,
-                        repetition_number=idx,
-                        output={"result": "ok"},
-                        start_time=now,
-                        end_time=now,
-                    )
-                    .returning(models.ExperimentRun.id)
-                )
-                assert run_id is not None
-                await session.execute(
-                    insert(models.ExperimentRunAnnotation).values(
-                        experiment_run_id=run_id,
-                        name="correctness",
-                        annotator_kind="LLM",
-                        trace_id=trace_id,
+            sink_trace = models.Trace(
+                project_rowid=evaluator_sink_project.id,
+                trace_id=f"gql-sink-eval-{token_hex(8)}",
+                start_time=now_time,
+                end_time=now_time,
+            )
+            session.add_all([dataset_version, dataset_example, sdk_trace, sink_trace])
+            await session.flush()
+
+            experiment = models.Experiment(
+                dataset_id=dataset.id,
+                dataset_version_id=dataset_version.id,
+                name="exp-with-eval-traces",
+                repetitions=1,
+                metadata_={},
+                project_name=experiment_project.name,
+            )
+            session.add(experiment)
+            await session.flush()
+            experiment_run = models.ExperimentRun(
+                experiment_id=experiment.id,
+                dataset_example_id=dataset_example.id,
+                repetition_number=1,
+                output={"output": "ok"},
+                start_time=now_time,
+                end_time=now_time,
+            )
+            session.add(experiment_run)
+            await session.flush()
+            session.add_all(
+                [
+                    models.ExperimentRunAnnotation(
+                        experiment_run_id=experiment_run.id,
+                        name="sdk-eval",
+                        annotator_kind="CODE",
+                        score=1.0,
+                        trace_id=sdk_trace.trace_id,
                         metadata_={},
-                        start_time=now,
-                        end_time=now,
-                    )
-                )
-            await session.execute(
-                insert(models.Trace).values(
-                    project_rowid=eval_project_id,
-                    trace_id="exp-unrelated-trace",
-                    start_time=now,
-                    end_time=now,
-                )
+                        start_time=now_time,
+                        end_time=now_time,
+                    ),
+                    models.ExperimentRunAnnotation(
+                        experiment_run_id=experiment_run.id,
+                        name="server-eval",
+                        annotator_kind="LLM",
+                        score=1.0,
+                        trace_id=sink_trace.trace_id,
+                        metadata_={},
+                        start_time=now_time,
+                        end_time=now_time,
+                    ),
+                ]
             )
+            await session.flush()
+            experiment_id = experiment.id
+            experiment_project_id = experiment_project.id
+            sdk_trace_rowid = sdk_trace.id
+            sink_trace_rowid = sink_trace.id
 
         response = await gql_client.execute(
             query=self.MUTATION,
-            variables={"experimentIds": [str(GlobalID(type_name="Experiment", node_id="1"))]},
+            variables={"experimentIds": [str(GlobalID("Experiment", str(experiment_id)))]},
         )
         assert not response.errors
 
         async with db() as session:
-            remaining_traces = list(await session.scalars(select(models.Trace.trace_id)))
-            remaining_projects = list(await session.scalars(select(models.Project.name)))
-        assert remaining_traces == ["exp-unrelated-trace"]
-        assert "exp-project-1" not in remaining_projects
+            assert await session.get(models.Trace, sdk_trace_rowid) is None
+            assert await session.get(models.Trace, sink_trace_rowid) is not None
+            tombstoned_project = await session.get(models.Project, experiment_project_id)
+            assert tombstoned_project is not None and tombstoned_project.deleted_at is not None
+        assert SpanDeleteEvent((experiment_project_id,)) in recorded_dml_events
+        assert ProjectDeleteEvent((experiment_project_id,)) in recorded_dml_events
 
-    async def test_logs_cleanup_error_when_eval_trace_deletion_fails(
+    async def test_reports_success_and_logs_when_the_trace_drain_fails(
         self,
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
-        simple_experiments: Any,
+        recorded_dml_events: list[DmlEvent],
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
+        from secrets import token_hex
+
+        from phoenix.server.api.mutations import experiment_mutations
+
+        prefix = "gql-drain"
+        now_time = datetime.now(timezone.utc)
         async with db() as session:
-            await session.execute(insert(models.Project).values(name="exp-cleanup-project"))
-            await session.execute(
-                update(models.Experiment)
-                .where(models.Experiment.id == 1)
-                .values(project_name="exp-cleanup-project")
+            dataset = models.Dataset(name=f"{prefix}-ds-{token_hex(4)}", metadata_={})
+            sdk_evaluators_project = models.Project(name="evaluators")
+            session.add_all([dataset, sdk_evaluators_project])
+            await session.flush()
+            dataset_version = models.DatasetVersion(dataset_id=dataset.id, metadata_={})
+            dataset_example = models.DatasetExample(dataset_id=dataset.id)
+            sdk_trace = models.Trace(
+                project_rowid=sdk_evaluators_project.id,
+                trace_id=f"{prefix}-sdk-eval-{token_hex(8)}",
+                start_time=now_time,
+                end_time=now_time,
             )
+            session.add_all([dataset_version, dataset_example, sdk_trace])
+            await session.flush()
+            experiment = models.Experiment(
+                dataset_id=dataset.id,
+                dataset_version_id=dataset_version.id,
+                name="exp-with-eval-traces",
+                repetitions=1,
+                metadata_={},
+            )
+            session.add(experiment)
+            await session.flush()
+            experiment_run = models.ExperimentRun(
+                experiment_id=experiment.id,
+                dataset_example_id=dataset_example.id,
+                repetition_number=1,
+                output={"output": "ok"},
+                start_time=now_time,
+                end_time=now_time,
+            )
+            session.add(experiment_run)
+            await session.flush()
+            session.add(
+                models.ExperimentRunAnnotation(
+                    experiment_run_id=experiment_run.id,
+                    name="sdk-eval",
+                    annotator_kind="CODE",
+                    score=1.0,
+                    trace_id=sdk_trace.trace_id,
+                    metadata_={},
+                    start_time=now_time,
+                    end_time=now_time,
+                )
+            )
+            await session.flush()
+            experiment_id = experiment.id
 
-        async def _failing_delete_traces(*args: Any, **kwargs: Any) -> list[int]:
-            raise RuntimeError("exp trace cleanup failure")
+        async def _failing_drain(*args: Any, **kwargs: Any) -> None:
+            raise OperationalError("DELETE FROM traces", {}, Exception("drain failed"))
 
-        monkeypatch.setattr(experiment_mutations, "delete_traces", _failing_delete_traces)
+        monkeypatch.setattr(experiment_mutations, "delete_traces", _failing_drain)
 
-        with caplog.at_level(
-            logging.ERROR, logger="phoenix.server.api.mutations.experiment_mutations"
-        ):
+        experiment_gid = str(GlobalID("Experiment", str(experiment_id)))
+        with caplog.at_level(logging.ERROR, logger=experiment_mutations.__name__):
             response = await gql_client.execute(
                 query=self.MUTATION,
-                variables={"experimentIds": [str(GlobalID(type_name="Experiment", node_id="1"))]},
+                variables={"experimentIds": [experiment_gid]},
             )
-
         assert not response.errors
-        assert len(caplog.records) == 1
-        assert "Failed to clean up eval traces for experiments [1]" in caplog.records[0].message
-        assert caplog.records[0].exc_info is not None
-        assert "exp trace cleanup failure" in str(caplog.records[0].exc_info[1])
+        assert response.data is not None
+        assert [
+            experiment["id"] for experiment in response.data["deleteExperiments"]["experiments"]
+        ] == [experiment_gid]
+        [log_record] = [
+            record for record in caplog.records if record.name == experiment_mutations.__name__
+        ]
+        assert log_record.getMessage() == (
+            f"Failed to clean up eval traces for experiments [{experiment_id}]"
+        )
+        assert log_record.exc_info is not None
+        assert "drain failed" in str(log_record.exc_info[1])
 
         async with db() as session:
-            remaining_projects = list(await session.scalars(select(models.Project.name)))
-        assert "exp-cleanup-project" not in remaining_projects
+            assert await session.get(models.Experiment, experiment_id) is None
+        assert ExperimentDeleteEvent((experiment_id,)) in recorded_dml_events
 
 
 class TestPatchExperimentMutation:

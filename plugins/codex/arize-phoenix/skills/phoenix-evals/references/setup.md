@@ -21,7 +21,7 @@ each judge call in Phoenix, call `register()` from `phoenix.otel` and add the
 OpenInference instrumentor for the judge's provider or framework, such as
 `openinference-instrumentation-openai`.
 
-The library is version 3.x. Older answers online describe a 1.x API (`llm_classify`,
+The library is version 5.x. Older answers online describe a 1.x API (`llm_classify`,
 `run_evals`, `OpenAIModel`) that no longer exists; see
 [legacy-python](legacy-python.md).
 
@@ -62,7 +62,8 @@ show_provider_availability()
 
 A `DecisionModel` takes the place of `LLM` in any classification evaluator. It picks a
 label and returns label probabilities, with no explanation, for much less than an LLM
-call. Providers include `openai` and `typesafe`.
+call. Providers include `openai`, `google`, and `typesafe`. The `google` provider
+(`gemini-decision-1`) needs `google-genai` 3.2 or later.
 
 ```python
 from phoenix.evals import DecisionModel
@@ -81,7 +82,10 @@ keyword fails when you construct `LLM`. Invocation parameters vary by provider a
 model. Some reasoning models reject `temperature`, so omit it unless the provider
 supports it. When the user names a judge model, use exactly that model. Use
 `sync_client_kwargs=` and `async_client_kwargs=` for client options such as
-`base_url`.
+`base_url`. The `openai`, `azure`, and `anthropic` clients are built with
+`max_retries=0`, because the evaluation runner retries failed calls itself. Pass
+`max_retries=` to `LLM` only when you call the model outside that runner and want
+the provider SDK's own retries.
 
 ## TypeScript
 

@@ -1,34 +1,8 @@
 import { z } from "zod";
 
-import { stringToHttpHeadersSchema } from "@phoenix/schemas/httpHeadersSchema";
+import { httpHeaderRowsSchema } from "@phoenix/schemas/httpHeadersSchema";
 
-/**
- * HTTP headers field schema with RFC 7230 validation.
- * Validates:
- * - Valid JSON syntax
- * - Must be an object (not array)
- * - Header names follow RFC 7230 (no spaces, only allowed characters)
- * - Header values contain only visible ASCII characters
- * - No duplicate keys (case-insensitive, since HTTP headers are case-insensitive)
- */
-const httpHeadersFieldSchema = z
-  .string()
-  .optional()
-  .superRefine((val, ctx) => {
-    // Empty/undefined values are valid (field is optional)
-    if (!val || val.trim() === "" || val.trim() === "{}") {
-      return;
-    }
-
-    const result = stringToHttpHeadersSchema.safeParse(val);
-    if (!result.success) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message:
-          result.error.issues[0]?.message || "Invalid HTTP headers format",
-      });
-    }
-  });
+const httpHeadersFieldSchema = httpHeaderRowsSchema.optional();
 
 // URL field schema - validates URLs but allows empty strings (optional fields)
 const urlFieldSchema = z
@@ -47,6 +21,17 @@ const urlFieldSchema = z
     { message: "Must be a valid URL" }
   );
 
+// Decision model settings shared by the SDKs that can serve decision models
+const decisionModelsSchema = {
+  decision_enabled: z.boolean(),
+  decision_model_names: z.string().optional(),
+};
+
+// Suggested chat model names, shared by the SDKs that serve chat models
+const chatModelsSchema = {
+  model_names: z.string().optional(),
+};
+
 // Base schema shared by all providers
 const baseProviderSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -63,6 +48,8 @@ const openAISchema = baseProviderSchema.extend({
   openai_organization: z.string().optional(),
   openai_project: z.string().optional(),
   openai_default_headers: httpHeadersFieldSchema,
+  ...chatModelsSchema,
+  ...decisionModelsSchema,
 });
 
 // Azure OpenAI schema - endpoint requires URL validation with non-empty check
@@ -96,6 +83,8 @@ const azureOpenAISchema = baseProviderSchema.extend({
   azure_client_secret: z.string().optional(),
   azure_scope: z.string().optional(),
   azure_default_headers: httpHeadersFieldSchema,
+  ...chatModelsSchema,
+  ...decisionModelsSchema,
 });
 
 // Anthropic schema
@@ -104,6 +93,7 @@ const anthropicSchema = baseProviderSchema.extend({
   anthropic_api_key: z.string().min(1, "API key is required"),
   anthropic_base_url: urlFieldSchema,
   anthropic_default_headers: httpHeadersFieldSchema,
+  ...chatModelsSchema,
 });
 
 // AWS Bedrock schema
@@ -115,6 +105,7 @@ const awsBedrockSchema = baseProviderSchema.extend({
   aws_secret_access_key: z.string().optional(),
   aws_session_token: z.string().optional(),
   aws_endpoint_url: urlFieldSchema,
+  ...chatModelsSchema,
 });
 
 // Google GenAI schema
@@ -123,6 +114,17 @@ const googleGenAISchema = baseProviderSchema.extend({
   google_api_key: z.string().min(1, "API key is required"),
   google_base_url: urlFieldSchema,
   google_headers: httpHeadersFieldSchema,
+  ...chatModelsSchema,
+  ...decisionModelsSchema,
+});
+
+// TypeSafe schema
+const typeSafeSchema = baseProviderSchema.extend({
+  sdk: z.literal("TYPESAFE"),
+  typesafe_api_key: z.string().min(1, "API key is required"),
+  typesafe_base_url: urlFieldSchema,
+  typesafe_default_headers: httpHeadersFieldSchema,
+  ...decisionModelsSchema,
 });
 
 // Discriminated union of all provider schemas
@@ -132,6 +134,7 @@ const baseProviderFormSchema = z.discriminatedUnion("sdk", [
   anthropicSchema,
   awsBedrockSchema,
   googleGenAISchema,
+  typeSafeSchema,
 ]);
 
 // Add conditional validation for auth methods on top of the discriminated union

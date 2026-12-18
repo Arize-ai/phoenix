@@ -1,6 +1,21 @@
 name: retrieval_relevance
 description: Determine whether the external information retrieved during a step is relevant to the request it was serving, regardless of the source (vector search, tool call, MCP server, or web search).
+scope: span
+category: grounding_and_retrieval
 labels: []
+recommended: false
+details: >-
+  Determines whether the information returned by a retrieval step contains content
+  that helps answer the request it served. It treats vector search, tool calls, MCP
+  servers, and web search the same way, and judges relevance rather than correctness.
+inputs:
+  input:
+    description: "The request the retrieval served: the user's question or task, plus any earlier turns needed to interpret it."
+  context:
+    description: "The information returned by the retrieval step, such as documents, tool results, or search results."
+default_filter_condition: "span_kind == 'RETRIEVER' and attributes['retrieval']['documents'] is not None"
+default_path_mapping:
+  context: "output.documents[*].content"
 optimization_direction: maximize
 messages:
   - role: user

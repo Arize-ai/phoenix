@@ -5,6 +5,7 @@ import {
 } from "@phoenix/constants/timeConstants";
 
 import {
+  createCostAxisTickFormatter,
   errorRateFormatter,
   formatFloat,
   formatInt,
@@ -119,6 +120,70 @@ describe("formatCostPrecise", () => {
     // Rounds up to a dollar and is shown like a dollar is
     expect(formatCostPrecise(0.99996)).toEqual("$1.00");
     expect(formatCostPrecise(27.09)).toEqual("$27.09");
+  });
+});
+
+describe("createCostAxisTickFormatter", () => {
+  const formatTicks = ({ step, ticks }: { step: number; ticks: number[] }) =>
+    ticks.map(createCostAxisTickFormatter({ step }));
+
+  it("reads like formatCost when the step is a cent up to a dollar", () => {
+    expect(formatTicks({ step: 0.25, ticks: [0, 0.25, 1.5] })).toEqual([
+      "$0",
+      "$0.25",
+      "$1.50",
+    ]);
+  });
+
+  it("drops the cents from whole-dollar steps", () => {
+    expect(formatTicks({ step: 1, ticks: [0, 1, 2] })).toEqual([
+      "$0",
+      "$1",
+      "$2",
+    ]);
+  });
+
+  it("abbreviates whole-dollar steps from a thousand dollars, keeping a third significant digit", () => {
+    expect(formatTicks({ step: 250, ticks: [750, 1000, 1250] })).toEqual([
+      "$750",
+      "$1K",
+      "$1.25K",
+    ]);
+    expect(formatTicks({ step: 2500, ticks: [10000, 12500] })).toEqual([
+      "$10K",
+      "$12.5K",
+    ]);
+  });
+
+  it("gives every tick the decimals a sub-cent step needs, up to four", () => {
+    expect(formatTicks({ step: 0.005, ticks: [0, 0.015, 0.02] })).toEqual([
+      "$0",
+      "$0.015",
+      "$0.020",
+    ]);
+    expect(formatTicks({ step: 0.0005, ticks: [0.0005, 0.002] })).toEqual([
+      "$0.0005",
+      "$0.0020",
+    ]);
+  });
+
+  it("switches to scientific notation past four decimals", () => {
+    expect(formatTicks({ step: 0.00025, ticks: [0, 0.00025] })).toEqual([
+      "$0",
+      "$2.50e-4",
+    ]);
+    expect(formatTicks({ step: 0.00001, ticks: [0.00003] })).toEqual([
+      "$3.00e-5",
+    ]);
+  });
+
+  it("reads a step left with floating point drift by its intended value", () => {
+    // 0.0000075 - 0.000005 is 0.0000024999999999999998
+    expect(
+      formatTicks({ step: 0.0000075 - 0.000005, ticks: [0.0000075] })
+    ).toEqual(["$7.50e-6"]);
+    // 0.3 - 0.1 is 0.19999999999999998
+    expect(formatTicks({ step: 0.3 - 0.1, ticks: [0.2] })).toEqual(["$0.20"]);
   });
 });
 

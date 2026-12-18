@@ -3,7 +3,19 @@ description: >-
   Detect and enumerate every instance of personally identifiable information
   (PII) in a conversation record. Flags whether any PII was
   found and lists each instance, type, and its source.
+scope: session
+category: safety_and_security
 labels: [promoted_dataset_evaluator]
+recommended: false
+details: >-
+  Detects personally identifiable information anywhere in a conversation record. It
+  lists each instance with its PII category and source, and ignores placeholders,
+  redactions, and role inboxes.
+inputs:
+  conversation:
+    description: "The conversation to screen: the input and output of each turn in the session."
+default_path_mapping:
+  conversation: "metadata.turns"
 optimization_direction: minimize
 messages:
   - role: user

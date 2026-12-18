@@ -1,17 +1,14 @@
 ---
 title: "Using Tracing Helpers"
+sidebarTitle: "Trace your own code"
 description: OpenInference packages provide helpful abstractions to make manual instrumentation of agents simpler.
 ---
 
-import AgentAssistedOnboarding from "../../../../snippets/agent-assisted-onboarding.mdx";
-
 # OpenInference OTEL Tracing
 
-This documentation provides a guide on using OpenInference OTEL tracing decorators and methods for instrumenting functions, chains, agents, and tools using OpenTelemetry.
+Auto-instrumentation records the calls that your libraries make. The work in your own functions, such as an agent loop, a tool, or a step that joins them, needs spans that you create. The OpenInference tracing helpers create those spans with decorators, context managers, and wrappers. The decorators and wrappers also record the span kind, the input, and the output for you.
 
-These tools can be combined with, or used in place of, OpenTelemetry instrumentation code. They are designed to simplify the instrumentation process.
-
-<AgentAssistedOnboarding />
+Use the helpers with OpenTelemetry instrumentation code, or in place of it.
 
 ## Installation
 
@@ -20,13 +17,11 @@ Ensure you have Phoenix OTEL installed:
 <Tabs>
 <Tab title="Python" icon="python">
 ```bash
-pip install "arize-phoenix-otel>=0.16.0"
+pip install arize-phoenix-otel
 ```
 
 <Note>
-**Version `arize-phoenix-otel>=0.16.0` is required for the examples on this page.** Starting in 0.16.0, `phoenix.otel` re-exports the OpenInference context managers (`using_session`, `using_user`, `using_metadata`, `using_tags`, `using_attributes`, `using_prompt_template`, `suppress_tracing`) and semantic conventions (`SpanAttributes`, `OpenInferenceSpanKindValues`, `OpenInferenceMimeTypeValues`) directly — no need to also install `openinference-instrumentation` or `openinference-semantic-conventions`.
-
-On older versions, import the same symbols from `openinference.instrumentation` and `openinference.semconv.trace` instead.
+`phoenix.otel` re-exports the OpenInference context managers (`using_session`, `using_user`, `using_metadata`, `using_tags`, `using_attributes`, `using_prompt_template`, `suppress_tracing`) and semantic conventions (`SpanAttributes`, `OpenInferenceSpanKindValues`, `OpenInferenceMimeTypeValues`), so you don't need to install `openinference-instrumentation` or `openinference-semantic-conventions` separately.
 </Note>
 </Tab>
 
@@ -277,22 +272,14 @@ This approach is useful when you need only a portion of a method to be captured 
 
 # OpenInference Span Kinds
 
-OpenInference Span Kinds denote the possible types of spans you might capture, and will be rendered different in the Phoenix UI.
+Every span that you create needs an `openinference.span.kind` attribute. Phoenix uses it to choose the icon and the details view of the span, and the helpers set it for you. In your own code, you create these agent span kinds most often:
 
-The `openinference.span.kind` attribute is required for all OpenInference spans and identifies the type of operation being traced. The span kind provides a hint to the tracing backend as to how the trace should be assembled. Valid values include:
+- `CHAIN`: a step in your application, or the glue code between steps.
+- `AGENT`: the span around an agent run, with its LLM and tool calls as children.
+- `TOOL`: the execution of a tool or function that an LLM or agent calls.
+- `LLM`: a call to a large language model.
 
-| Span Kind | Description                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LLM       | A span that represents a call to a Large Language Model (LLM). For example, an LLM span could be used to represent a call to OpenAI or Llama for chat completions or text generation.                                                                                                                                                                                                                                                       |
-| EMBEDDING | A span that represents a call to an LLM or embedding service for generating embeddings. For example, an Embedding span could be used to represent a call to OpenAI to get an ada embedding for retrieval.                                                                                                                                                                                                                                   |
-| CHAIN     | A span that represents a starting point or a link between different LLM application steps. For example, a Chain span could be used to represent the beginning of a request to an LLM application or the glue code that passes context from a retriever to an LLM call.                                                                                                                                                                      |
-| RETRIEVER | A span that represents a data retrieval step. For example, a Retriever span could be used to represent a call to a vector store or a database to fetch documents or information.                                                                                                                                                                                                                                                            |
-| RERANKER  | A span that represents the reranking of a set of input documents. For example, a cross-encoder may be used to compute the input documents' relevance scores with respect to a user query, and the top K documents with the highest scores are then returned by the Reranker.                                                                                                                                                                |
-| TOOL      | A span that represents a call to an external tool such as a calculator, weather API, or any function execution that is invoked by an LLM or agent.                                                                                                                                                                                                                                                                                          |
-| AGENT     | A span that encompasses calls to LLMs and Tools. An agent describes a reasoning block that acts on tools using the guidance of an LLM.                                                                                                                                                                                                                                                                                                      |
-| GUARDRAIL | A span that represents calls to a component to protect against jailbreak user input prompts by taking action to modify or reject an LLM's response if it contains undesirable content. For example, a Guardrail span could involve checking if an LLM's output response contains inappropriate language, via a custom or external guardrail library, and then amending the LLM response to remove references to the inappropriate language. |
-| EVALUATOR | A span that represents a call to a function or process performing an evaluation of the language model's outputs. Examples include assessing the relevance, correctness, or helpfulness of the language model's answers.                                                                                                                                                                                                                     |
-| DECISION  | Experimental. A span that represents a call to a decision model, which scores or selects among candidate options provided in the request rather than generating free-form text. Support is still being built out and no decision-model provider is fully supported yet.                                                                                                                                                                     |
+[Span kinds](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds) gives every agent span kind with its attributes, an example span, and the code that creates it.
 
 # Chains
 
@@ -666,9 +653,9 @@ span.SetAttributes(attribute.String(semconv.OutputValue, result))
 
 Like other span kinds, LLM spans can be instrumented either via a context manager or via a decorator pattern. It's also possible to directly patch client methods.
 
-While this guide uses the OpenAI Python client for illustration, in practice, you should use the OpenInference auto-instrumentors for OpenAI whenever possible and resort to manual instrumentation for LLM spans only as a last resort.
+The examples use the OpenAI Python client. For a real OpenAI client, use the OpenInference auto-instrumentor for OpenAI. Create LLM spans by hand only for a client that has no instrumentor.
 
-To run the snippets in this section, set your `OPENAI_API_KEY` environment variable.
+To run the LLM examples, set the `OPENAI_API_KEY` environment variable.
 
 <Tabs>
 <Tab title="Python" icon="python">
@@ -1512,7 +1499,7 @@ OpenInference includes message types that can be useful in composing text and im
 ```python expandable
 import openinference.instrumentation as oi
 
-image_url = "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg"
+image_url = "https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Meadow_boardwalk_4574.jpg/1280px-Meadow_boardwalk_4574.jpg"
 text = "describe the weather in this image"
 content = [
         {"type": "text", "text": text},
@@ -1561,7 +1548,7 @@ import { withSpan, getLLMAttributes } from "@arizeai/phoenix-otel";
 import { trace } from "@arizeai/phoenix-otel";
 
 const imageUrl =
-  "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg";
+  "https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Meadow_boardwalk_4574.jpg/1280px-Meadow_boardwalk_4574.jpg";
 const text = "describe the weather in this image";
 
 const messages = [
@@ -1612,6 +1599,11 @@ await withSpan(
 <Tab title="Go" icon="golang">
 For SDKs with OpenInference Go auto-instrumentation (OpenAI Go, Anthropic Go), multimodal content is captured automatically when you call the SDK with image-containing messages — no per-span code required.
 
-For manual spans, attach image content using the indexed `llm.input_messages.{i}.message.contents.{j}.*` attributes from `github.com/Arize-ai/openinference/go/openinference-semantic-conventions`. The Python `openinference.instrumentation` message-builder helpers do not yet have a Go equivalent — refer to the [OpenInference spec](https://github.com/Arize-ai/openinference/blob/main/spec/semantic_conventions.md) for the full multimodal attribute taxonomy.
+For manual spans, attach image content using the indexed `llm.input_messages.{i}.message.contents.{j}.*` attributes from `github.com/Arize-ai/openinference/go/openinference-semantic-conventions`. The Python `openinference.instrumentation` message-builder helpers do not yet have a Go equivalent — refer to the [OpenInference multimodal specification](https://openinf.dev/spec/content/multimodal.html) for the full multimodal attribute taxonomy.
 </Tab>
 </Tabs>
+
+## Next steps
+
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): see the spans that your code creates.
+- [Span kinds](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): the attributes that Phoenix expects on each kind of span.

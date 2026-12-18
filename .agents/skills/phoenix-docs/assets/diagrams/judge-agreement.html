@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How the budget judge is checked against your review labels</title>
+<meta name="description" content="Four saved Wonder Toys cases have a review label that you chose before the judge runs. recorded-budget-25 and recorded-budget-35 are in the dev split; recorded-budget-1 and practice-no-match are in the test split and are kept aside for the final check. With --split dev, budget_compliance_judge reads only the request and response of each dev case and returns a label with an explanation: fail with a budget score of 0 for recorded-budget-25, and pass with a score of 1 for recorded-budget-35. It never reads your review label. Afterward, agrees_with_review compares the judge's label with your review label: both chose fail for recorded-budget-25 and pass for recorded-budget-35, so each case gets agree with an agreement score of 1. The budget score and the agreement score measure different things: recorded-budget-25 has a budget score of 0 and an agreement score of 1.">
+<meta name="diagram-wide" content="680x232">
+<meta name="diagram-narrow" content="340x388">
+<meta name="diagram-stills" content="1.6,4.2,7.6,10">
+<link rel="stylesheet" href="base.css">
+<style>
+  .cell { fill: var(--surface); stroke: var(--line-soft); stroke-width: 1; }
+  .cell-on { fill: var(--accent-soft); stroke: var(--accent-soft); stroke-width: 1; }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .value { font-size: 13px; fill: var(--t1); }
+  svg .on .value { fill: var(--accent); }
+  .split { fill: var(--chip); }
+  .link { stroke: var(--line); stroke-width: 1; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: var(--line); }
+  .head-on { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+// The cases in the lesson's review file. Only the dev split runs here.
+const CASES = [
+  { id: "recorded-budget-25", split: "dev", judge: "fail", budget: "0", review: "fail", agreement: "agree", agreeScore: "1" },
+  { id: "recorded-budget-35", split: "dev", judge: "pass", budget: "1", review: "pass", agreement: "agree", agreeScore: "1" },
+  { id: "recorded-budget-1", split: "test" },
+  { id: "practice-no-match", split: "test" },
+];
+const DEV = CASES.filter((c) => c.split === "dev");
+const STEP = 1.4;
+const FILL = 0.6;
+const JUDGE_START = 0.9;
+const AGREE_START = 4.6;
+const judgeAt = (i) => JUDGE_START + i * STEP;
+const agreeAt = (i) => AGREE_START + i * STEP;
+const AGREE_END = agreeAt(DEV.length - 1) + FILL + 0.5;
+const DURATION = 10;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const MARK = 5;
+    const rowH = 36;
+
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const splitW = Math.ceil(Math.max(measure("chip-text", "DEV"), measure("chip-text", "TEST")) + 16);
+    const idW = Math.max(...CASES.map((c) => measure("value", c.id)));
+    const resultText = (label, score) => `${label} · ${score}`;
+    const resultW = Math.max(...DEV.map((c) => Math.max(measure("value", resultText(c.judge, c.budget)), measure("value", resultText(c.agreement, c.agreeScore))))) + MARK * 2 + 8;
+    const fit = (content, kicker) => Math.ceil(Math.max(content + 2 * PAD, measure("kicker", kicker) + 2 * PAD));
+
+    const caseW = narrow ? width : Math.ceil(idW + 8 + splitW + 2 * PAD);
+    const judgeW = narrow ? 0 : fit(resultW, "JUDGE LABEL");
+    const agreeW = narrow ? 0 : fit(resultW, "AGREEMENT");
+    const reviewW = narrow ? 0 : fit(measure("value", "fail"), "REVIEW LABEL");
+
+    // Columns: case → judge label → agreement ← review label. The review label
+    // reaches only the agreement, never the judge.
+    let cols;
+    let rowTop;
+    let headY;
+    if (!narrow) {
+      const lane = (width - caseW - judgeW - agreeW - reviewW) / 3;
+      let x = 0;
+      const col = (w) => { const c = [x, w]; x += w + lane; return c; };
+      cols = { case: col(caseW), judge: col(judgeW), agree: col(agreeW), review: col(reviewW) };
+      headY = 52;
+      rowTop = (i) => ({ case: 62 + i * (rowH + 8), cells: 62 + i * (rowH + 8) });
+    } else {
+      // Two lines per case: the case, then its three results.
+      const lane = 24;
+      const cellW = (width - 2 * lane) / 3;
+      cols = { case: [0, width], judge: [0, cellW], agree: [cellW + lane, cellW], review: [2 * (cellW + lane), cellW] };
+      headY = 0;
+      // The first card carries the result heads. Test cases have no results
+      // here, so they stack under one kicker.
+      const tops = [];
+      let y = 64;
+      CASES.forEach((c, i) => {
+        if (c.split === "dev") {
+          const gap = i === 0 ? 26 : 8;
+          tops.push({ case: y, cells: y + rowH + gap });
+          y += rowH * 2 + gap + 20;
+        } else {
+          if (CASES[i - 1]?.split === "dev") y += 24;
+          tops.push({ case: y, cells: null });
+          y += rowH + 8;
+        }
+      });
+      rowTop = (i) => tops[i];
+    }
+
+    const status = el("text", { class: "body", x: 0, y: 17, text: "" }, svg);
+
+    // Column heads, aligned with the text in their cells.
+    const heads = {};
+    const headFor = (key, text, y) => { heads[key] = el("text", { class: "kicker", x: cols[key][0] + PAD, y, text }, svg); };
+    if (!narrow) {
+      headFor("case", "CASE", headY);
+      headFor("judge", "JUDGE LABEL", headY);
+      headFor("agree", "AGREEMENT", headY);
+      headFor("review", "REVIEW LABEL", headY);
+    } else {
+      headFor("case", "CASE", rowTop(0).case - 10);
+    }
+
+    const connector = ({ x1, x2, y }) => {
+      const dir = Math.sign(x2 - x1);
+      const tip = x2 - dir * 4;
+      const line = el("line", { class: "link", x1: x1 + dir * 4, y1: y, x2: tip - dir * 4, y2: y }, svg);
+      const head = el("path", { class: "head", d: `M${tip} ${y} L${tip - dir * 6} ${y - 3.5} L${tip - dir * 6} ${y + 3.5} Z` }, svg);
+      return { line, head };
+    };
+    const setLink = (link, on) => {
+      if (!link) return;
+      link.line.setAttribute("class", on ? "link-on" : "link");
+      link.head.setAttribute("class", on ? "head-on" : "head");
+    };
+
+    const cell = ({ key, y, w = null }) => {
+      const [x, colW] = cols[key];
+      const g = el("g", {}, svg);
+      const rect = el("rect", { class: "cell", x: x + 0.5, y: y + 0.5, width: (w ?? colW) - 1, height: rowH - 1, rx: 6 }, g);
+      return { g, rect, x, y };
+    };
+
+    const rows = CASES.map((c, i) => {
+      const { case: caseY, cells: cellY } = rowTop(i);
+      const caseCell = cell({ key: "case", y: caseY });
+      el("text", { class: "value", x: caseCell.x + PAD, y: caseY + rowH / 2 + 4.5, text: c.id }, caseCell.g);
+      const chipX = cols.case[0] + cols.case[1] - PAD - splitW;
+      el("rect", { class: "split", x: chipX, y: caseY + rowH / 2 - 8, width: splitW, height: 16, rx: 4 }, caseCell.g);
+      el("text", { class: "chip-text", x: chipX + splitW / 2, y: caseY + rowH / 2 + 3.5, "text-anchor": "middle", text: c.split.toUpperCase() }, caseCell.g);
+
+      if (c.split !== "dev" && narrow) {
+        caseCell.g.setAttribute("opacity", 0.55);
+        if (CASES[i - 1]?.split === "dev") el("text", { class: "kicker", x: PAD, y: caseY - 10, text: "KEPT FOR THE FINAL CHECK", opacity: 0.7 }, svg);
+        return { c, caseCell };
+      }
+      if (c.split !== "dev") {
+        // Test cases wait for the final check, so they have no results here.
+        const x = cols.judge[0];
+        const w = cols.review[0] + cols.review[1] - x;
+        const g = el("g", { opacity: 0.55 }, svg);
+        el("rect", { class: "slot", x: x + 0.5, y: cellY + 0.5, width: w - 1, height: rowH - 1, rx: 6 }, g);
+        el("text", { class: "body", x: x + PAD, y: cellY + rowH / 2 + 4.5, text: narrow ? "Kept for the final check" : "Kept aside for the final check in Step 5" }, g);
+        caseCell.g.setAttribute("opacity", 0.55);
+        return { c, caseCell };
+      }
+
+      const mid = cellY + rowH / 2;
+      const result = (key, text) => {
+        const node = cell({ key, y: cellY });
+        const markX = node.x + PAD + MARK;
+        const mark = Diagram.marker({ cx: markX, cy: mid, size: MARK, parent: node.g });
+        const label = el("text", { class: "value", x: markX + MARK + 8, y: mid + 4.5, text, opacity: 0 }, node.g);
+        return { ...node, mark, label };
+      };
+      const judge = result("judge", resultText(c.judge, c.budget));
+      const agree = result("agree", resultText(c.agreement, c.agreeScore));
+      const review = cell({ key: "review", y: cellY });
+      el("text", { class: "value", x: review.x + PAD, y: mid + 4.5, text: c.review }, review.g);
+
+      const links = {
+        judge: narrow ? null : connector({ x1: cols.case[0] + cols.case[1], x2: cols.judge[0], y: mid }),
+        fromJudge: connector({ x1: cols.judge[0] + cols.judge[1], x2: cols.agree[0], y: mid }),
+        fromReview: connector({ x1: cols.review[0], x2: cols.agree[0] + cols.agree[1], y: mid }),
+      };
+      return { c, caseCell, judge, agree, review, links };
+    });
+
+    // In the narrow layout the first card carries the result heads, 10 px above its cells.
+    if (narrow) {
+      const y = rowTop(0).cells - 10;
+      headFor("judge", "JUDGE", y);
+      headFor("agree", "AGREE", y);
+      headFor("review", "REVIEW", y);
+    }
+
+    const setCell = (node, on) => {
+      node.rect.setAttribute("class", on ? "cell-on" : "cell");
+      node.g.setAttribute("class", on ? "on" : "");
+    };
+
+    return (t) => {
+      const judging = t >= JUDGE_START - 0.3 && t < AGREE_START - 0.6;
+      // The review labels stay dim while the judge runs: it never reads them.
+      const reviewOpacity = lerp(0.4, 1, ease(seg(t, AGREE_START - 0.6, AGREE_START - 0.1)));
+
+      rows.forEach((row, i) => {
+        if (!row.judge) return;
+        const judgeOn = t >= judgeAt(i) && t < judgeAt(i) + STEP - 0.2 && t < AGREE_START - 0.6;
+        const agreeOn = t >= agreeAt(i) && t < agreeAt(i) + STEP - 0.2;
+        const judgeFill = ease(seg(t, judgeAt(i) + FILL, judgeAt(i) + FILL + 0.25));
+        const agreeFill = ease(seg(t, agreeAt(i) + FILL, agreeAt(i) + FILL + 0.25));
+
+        setCell(row.caseCell, judgeOn);
+        setCell(row.judge, (judgeOn && judgeFill > 0) || agreeOn);
+        setCell(row.review, agreeOn);
+        setCell(row.agree, agreeOn && agreeFill > 0);
+        row.judge.rect.setAttribute("class", judgeFill > 0 || judgeOn ? row.judge.rect.getAttribute("class") : "slot");
+        row.agree.rect.setAttribute("class", agreeFill > 0 || agreeOn ? row.agree.rect.getAttribute("class") : "slot");
+        row.judge.mark.setAttribute("opacity", judgeFill);
+        row.judge.label.setAttribute("opacity", judgeFill);
+        row.agree.mark.setAttribute("opacity", agreeFill);
+        row.agree.label.setAttribute("opacity", agreeFill);
+        row.review.g.setAttribute("opacity", reviewOpacity);
+        row.links.fromReview.line.setAttribute("opacity", reviewOpacity);
+        row.links.fromReview.head.setAttribute("opacity", reviewOpacity);
+
+        setLink(row.links.judge, judgeOn);
+        setLink(row.links.fromJudge, agreeOn);
+        setLink(row.links.fromReview, agreeOn);
+      });
+      if (heads.review) heads.review.setAttribute("opacity", reviewOpacity);
+
+      const judged = DEV.filter((_, i) => t >= judgeAt(i) + FILL).length;
+      const agreed = DEV.filter((_, i) => t >= agreeAt(i) + FILL).length;
+      if (t < JUDGE_START - 0.3) status.textContent = "Your review labels are saved first";
+      else if (judging || t < AGREE_START) status.textContent = `budget_compliance_judge: ${judged} of ${DEV.length} dev cases`;
+      else if (t < AGREE_END) status.textContent = `agrees_with_review: ${agreed} of ${DEV.length} dev cases`;
+      else status.textContent = `${DEV.length} of ${DEV.length} dev cases agree with your review`;
+    };
+  },
+});
+</script>
+</body>
+</html>

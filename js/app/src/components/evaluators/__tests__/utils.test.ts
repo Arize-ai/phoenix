@@ -1,13 +1,16 @@
 import { vi } from "vitest";
 
 import {
+  buildInputSchemaInput,
   createLLMEvaluatorPayload,
+  dropPathsShadowedByLiterals,
+  getInputDescriptionsFromSchema,
   normalizeInputMapping,
   toAnnotationConfigInput,
   updateLLMEvaluatorPayload,
 } from "../utils";
 
-vi.mock("@phoenix/pages/playground/playgroundPromptUtils", () => ({
+vi.mock("@phoenix/components/playground/playgroundPromptUtils", () => ({
   getInstancePromptParamsFromStore: () => ({
     promptInput: { invocationParameters: null },
     promptVersionId: null,
@@ -222,6 +225,56 @@ describe("toAnnotationConfigInput", () => {
         description: null,
         optimizationDirection: "NONE",
       },
+    });
+  });
+});
+
+describe("buildInputSchemaInput", () => {
+  it("lists every declared input and describes the ones with text", () => {
+    expect(
+      buildInputSchemaInput({
+        variables: ["input", "output"],
+        inputDescriptions: { output: "  The response.  ", removed: "Gone" },
+      })
+    ).toEqual({
+      type: "object",
+      properties: { input: {}, output: { description: "The response." } },
+    });
+  });
+});
+
+describe("getInputDescriptionsFromSchema", () => {
+  it("reads non-empty string descriptions by input name", () => {
+    expect(
+      getInputDescriptionsFromSchema({
+        type: "object",
+        properties: {
+          input: { type: "string", description: "The question." },
+          context: {},
+          blank: { description: "  " },
+          wrong: { description: 3 },
+        },
+      })
+    ).toEqual({ input: "The question." });
+  });
+
+  it("ignores anything that is not a schema object", () => {
+    expect(getInputDescriptionsFromSchema(null)).toEqual({});
+    expect(getInputDescriptionsFromSchema("x")).toEqual({});
+    expect(getInputDescriptionsFromSchema({ properties: [] })).toEqual({});
+  });
+});
+
+describe("dropPathsShadowedByLiterals", () => {
+  it("drops only the paths a literal overrides", () => {
+    expect(
+      dropPathsShadowedByLiterals({
+        pathMapping: { context: "metadata.name", input: "metadata.attributes" },
+        literalMapping: { context: "pinned" },
+      })
+    ).toEqual({
+      pathMapping: { input: "metadata.attributes" },
+      literalMapping: { context: "pinned" },
     });
   });
 });

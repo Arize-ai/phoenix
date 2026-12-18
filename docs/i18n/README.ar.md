@@ -251,7 +251,6 @@ Phoenix مبنية على OpenTelemetry وهي مستقلة عن المزوّد 
 |                                                                                                  | [Envoy AI Gateway](https://github.com/envoyproxy/ai-gateway) | بوابة AI مبنية على Envoy Proxy لأحمال عمل الذكاء الاصطناعي | [دليل التكامل](https://github.com/envoyproxy/ai-gateway/tree/main/cmd/aigw#opentelemetry-setup-with-phoenix) |
 |                                                                                                  | [LangFlow](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) | إطار عمل مرئي لبناء تطبيقات متعددة الوكلاء وتطبيقات RAG | [دليل التكامل](https://arize.com/docs/phoenix/tracing/integrations-tracing/langflow) |
 |                                                                                                  | [LiteLLM Proxy](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) | خادم وكيل (proxy) لنماذج LLM | [دليل التكامل](https://docs.litellm.ai/docs/observability/phoenix_integration#using-with-litellm-proxy) |
-|                                                                                                  | [Flowise](https://arize.com/docs/phoenix/integrations/platforms/flowise) | إطار عمل مرئي لبناء تطبيقات LLM | [دليل التكامل](https://arize.com/docs/phoenix/integrations/platforms/flowise) |
 |                                                                                                  | [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) | أداة Microsoft لتنسيق تدفقات الـ prompts | [دليل التكامل](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/nvidia-color.png" height="14"> | [NVIDIA NeMo](https://arize.com/docs/phoenix/integrations/python/nvidia) | NVIDIA NeMo Agent Toolkit لوكلاء المؤسسات | [دليل التكامل](https://arize.com/docs/phoenix/integrations/python/nvidia) |
 |                                                                                                  | [Graphite](https://arize.com/docs/phoenix/integrations/python/graphite) | إطار عمل لسير عمل LLM متعدد الوكلاء مع أداة بناء مرئية | [دليل التكامل](https://arize.com/docs/phoenix/integrations/python/graphite) |
@@ -309,7 +308,6 @@ Phoenix مبنية على OpenTelemetry وهي مستقلة عن المزوّد 
 - 🐞 أبلغ عن الأخطاء عبر [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 تابعنا على [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 تابعنا على [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ اطّلع على [خارطة الطريق](https://github.com/orgs/Arize-ai/projects/45) لترى إلى أين نتجه بعد ذلك.
 - 🧑‍🏫 تعمّق في كل ما يتعلق بـ[الوكلاء](http://arize.com/ai-agents/) و[تقييمات LLM](https://arize.com/llm-evaluation) في مراكز التعلم من Arize.
 
 ## التغييرات الجذرية
