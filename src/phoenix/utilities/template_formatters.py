@@ -503,7 +503,10 @@ class _SafeFieldFormatter(Formatter):
                         raise TemplateFormatterError(
                             f"Access to key '{index}' is not permitted in templates"
                         )
-                    key: str | int = int(index) if index.isdecimal() else index
+                    is_int_index = index.isdecimal() or (
+                        index.startswith("-") and len(index) > 1 and index[1:].isdecimal()
+                    )
+                    key: str | int = int(index) if is_int_index else index
                     obj = obj[key]
                 if _is_code_or_interpreter_state(obj):
                     raise _build_code_access_error(field_name)

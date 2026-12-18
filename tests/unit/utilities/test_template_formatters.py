@@ -227,6 +227,14 @@ class TestFStringFormatStringInjection:
         formatter = FStringTemplateFormatter()
         assert formatter.format("{user.name}", user={"name": "Alice"}) == "Alice"
         assert formatter.format("{items[0].value}", items=[{"value": "first"}]) == "first"
+        assert formatter.format("{items[-1]}", items=["a", "b"]) == "b"
+        assert (
+            formatter.format(
+                "{metadata.turns[-1].input}",
+                metadata={"turns": [{"input": "first"}, {"input": "last"}]},
+            )
+            == "last"
+        )
 
     @pytest.mark.parametrize(
         "template, variables",
@@ -1232,6 +1240,18 @@ class TestFStringTemplateErrors:
                 {"count": 3},
                 "Template variable 'count[0]' could not be resolved",
                 id="index-on-number",
+            ),
+            pytest.param(
+                "{items[-" + "9" * 5000 + "]}",
+                {"items": [1, 2]},
+                "Template variable 'items[-" + "9" * 5000 + "]' could not be resolved",
+                id="negative-index-past-int-limit",
+            ),
+            pytest.param(
+                "{items[-]}",
+                {"items": [1, 2]},
+                "Template variable 'items[-]' could not be resolved",
+                id="bare-minus-index",
             ),
             pytest.param(
                 "{items[--1]}",
