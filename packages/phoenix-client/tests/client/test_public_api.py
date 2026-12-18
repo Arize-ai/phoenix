@@ -29,7 +29,7 @@ def get_module_name(path: Path) -> str:
 
 def list_top_level_bound_names(path: Path) -> list[str]:
     bound_names: list[str] = []
-    statements = list(ast.parse(path.read_text()).body)
+    statements = list(ast.parse(path.read_bytes()).body)
     while statements:
         statement = statements.pop()
         if isinstance(statement, (ast.If, ast.Try)):
