@@ -27,15 +27,19 @@ List sandboxes to see the sandboxes of a project with their names and states. A 
 from daytona import Daytona
 
 daytona = Daytona()
-page = daytona.v2.list()
+page = daytona.v2.list()  # [!code highlight] [!code word:list:1]
 for sandbox in page.items:
     print(sandbox.id, sandbox.name, sandbox.state)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of a previous page |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+
+> **Notes:**
+>
+> - **Effects:** The list holds the newest sandboxes first, including the ones that are being destroyed. A new or changed sandbox can take a few seconds to show in the list, so get it by its ID to read it at once.
 
 ### Iterate over all sandboxes
 
@@ -45,13 +49,22 @@ Iterate over all sandboxes to read every page of the list in one pass. Iteration
 from daytona import Daytona
 
 daytona = Daytona()
-for sandbox in daytona.v2.iter():
+for sandbox in daytona.v2.iter():  # [!code highlight] [!code word:iter:1]
     print(sandbox.id, sandbox.name, sandbox.state)
 ```
+
+> **Notes:**
+>
+> - **Effects:** A new or changed sandbox can take a few seconds to show in the list, so get it by its ID to read it at once.
 
 ## Search sandboxes
 
 Search sandboxes to find the ones that match a text query or a set of filters. A search matches stored resources against the query and filters and returns them sorted, one page at a time.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Enter the search text
+3. Click **Filter**
+4. Select the filter
 
 ```python
 from daytona import Daytona
@@ -59,7 +72,7 @@ from daytona import Daytona
 daytona = Daytona()
 
 # Free text over name and image, or an exact sandbox id
-page = daytona.v2.search(q="my-sandbox")
+page = daytona.v2.search(q="my-sandbox")  # [!code highlight] [!code word:search:1]
 for sandbox in page.items:
     print(sandbox.id, sandbox.name, sandbox.state)
 ```
@@ -67,12 +80,17 @@ for sandbox in page.items:
 | **Parameter** | **Description** |
 | --- | --- |
 | `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of a previous page with the same filters and sort |
+| `labels` | Filters by labels that each sandbox must contain.<br />**Format:** a mapping of string keys and values |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `order` | Sets the sort order.<br />**Default:** `desc`<br />**Value:** `asc` or `desc` |
+| `order` | Sets the sort order.<br />**Default:** `"desc"`<br />**Value:** `asc` or `desc` |
 | `persistent` | Filters by persistence.<br />**Value:** `True` for persistent sandboxes, `False` for ephemeral ones |
-| `q` | Matches free text against the name and image, or one sandbox ID exactly. |
-| `sort` | Sets the sort field.<br />**Default:** `created_at`<br />**Value:** `created_at`, `updated_at`, `last_activity_at`, `name`, `cores`, `memory_mib`, or `disk_mib` |
+| `q` | Matches any whole word of the name or image, any part of the name, ignoring letter case, or one sandbox ID exactly. |
+| `sort` | Sets the sort field.<br />**Default:** `"created_at"`<br />**Value:** `created_at`, `updated_at`, `last_activity_at`, `name`, `cores`, `memory_mib`, or `disk_mib` |
 | `states` | Filters by state.<br />**Format:** one state or a list of states<br />**Value:** `queued`, `creating`, `starting`, `started`, `pausing`, `paused`, `stopping`, `stopped`, `destroying`, `destroyed`, or `error` |
+
+> **Notes:**
+>
+> - **Effects:** The results include the sandboxes that are being destroyed, so filter by state to leave them out. A new or changed sandbox can take a few seconds to show in the results, so get it by its ID to read it at once.
 
 ### Iterate over search results
 
@@ -84,17 +102,24 @@ from daytona import Daytona
 daytona = Daytona()
 
 # Follow every page of the search
-for sandbox in daytona.v2.search_iter(q="my-sandbox"):
+for sandbox in daytona.v2.search_iter(q="my-sandbox"):  # [!code highlight] [!code word:search_iter:1]
     print(sandbox.id, sandbox.name, sandbox.state)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `q` | Matches free text against the name and image, or one sandbox ID exactly. |
+| `q` | Matches any whole word of the name or image, any part of the name, ignoring letter case, or one sandbox ID exactly. |
+
+> **Notes:**
+>
+> - **Effects:** A new or changed sandbox can take a few seconds to show in the results, so get it by its ID to read it at once.
 
 ## Get a sandbox
 
 Get a sandbox by its ID to read its current state and settings. A get reads one resource by its identifier and changes nothing on the server.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
 
 ```python
 from daytona import Daytona
@@ -102,7 +127,7 @@ from daytona import Daytona
 daytona = Daytona()
 
 # Fetch the sandbox from the control plane
-sandbox = daytona.v2.get("{sandboxId}")
+sandbox = daytona.v2.get("{sandboxId}")  # [!code highlight] [!code word:get:1]
 print(sandbox.state, sandbox.cpu, sandbox.memory, sandbox.disk)
 
 # Store the sandbox data as JSON; it carries no URL or credential
@@ -128,13 +153,13 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 
 # Re-read the sandbox from the control plane
-sandbox.refresh_data()
+sandbox.refresh_data()  # [!code highlight] [!code word:refresh_data:1]
 print(sandbox.state, sandbox.labels)
 ```
 
 ## Find sandboxes by name
 
-Find sandboxes by name to look them up without their IDs. A name lookup returns every resource whose name matches exactly, because a name, unlike an ID, need not be unique.
+Find sandboxes by name to look them up without their IDs. A name, unlike an ID, need not be unique, so a lookup by name can return several resources.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the search match mode
@@ -147,14 +172,19 @@ from daytona import Daytona
 daytona = Daytona()
 
 # Reuse a named sandbox, or create it when none exists
-found = daytona.v2.find_by_name("my-sandbox")
+found = daytona.v2.find_by_name("my-sandbox")  # [!code highlight] [!code word:find_by_name:1]
 sandbox = found[0] if found else daytona.v2.create(name="my-sandbox")
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Matches the sandbox name exactly.<br />**Required** |
-| `region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `"local"` for every region |
+| `region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for every region |
+
+> **Notes:**
+>
+> - **Compatibility:** The lookup matches the name label, which a create with a name sets through an SDK or the CLI, and through the API only when the labels of the create hold it.
+> - **Effects:** The result leaves out the sandboxes that are being destroyed. A new sandbox can take a few seconds to show in the result.
 
 ## Create an access token
 
@@ -167,15 +197,21 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 
 # Grant file system and SSH access for 15 minutes
-token = sandbox.create_access_token(operations=["toolbox:fs", "ssh"], ttl_seconds=900)
+token = sandbox.create_access_token(operations=["toolbox:fs", "ssh"], ttl_seconds=900)  # [!code highlight] [!code word:create_access_token:1]
 print(token.access_token, token.expires_at)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `operations` | Sets the operations that the token grants.<br />**Default:** every operation that the API key can grant<br />**Value:** any of `toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `desktop`, `ssh`, `sandbox:stop`, `sandbox:pause`, and `sandbox:delete`, or `[]` for preview ports only |
+| `operations` | Sets the operations that the token grants.<br />**Default:** every operation that the caller can grant<br />**Value:** any of `toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `desktop`, `ssh`, `sandbox:stop`, `sandbox:pause`, and `sandbox:delete`, or `[]` for preview ports only |
 | `ports` | Sets the private preview ports that the token can reach.<br />**Default:** all ports<br />**Maximum:** 128 ports<br />**Format:** ports from `1` to `65535`, except the sandbox daemon ports 2280, 2281, and 22220<br />**Value:** `[]` for no ports |
 | `ttl_seconds` | Sets the token lifetime in seconds.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400` |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Compatibility:** A token that grants `toolbox:git` without `toolbox:exec` cannot write the git configuration.
+> - **Limits:** The token reaches only this sandbox and cannot be refreshed, so create a new token before it expires.
 
 ## Label sandboxes
 
@@ -188,13 +224,18 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 
 # Replace the full label set
-labels = sandbox.set_labels({"team": "research"})
+labels = sandbox.set_labels({"team": "research"})  # [!code highlight] [!code word:set_labels:1]
 print(labels)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `labels` | Replaces the labels of the sandbox, except the name label when the new set omits it.<br />**Required**<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each<br />**Value:** `{}` for no labels other than the name label |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Effects:** The new labels can take a few seconds to show in search results.
 
 ## Logs
 
@@ -217,8 +258,13 @@ daytona sandbox logs {sandboxId} --follow
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<id>` | Sets the sandbox whose logs to read.<br />**Required**<br />**Format:** a sandbox ID |
 | `--entrypoint` | Reads the entrypoint log instead of the serial console log. |
 | `--follow` | Polls for new log output until interrupted. |
+
+> **Notes:**
+>
+> - **Effects:** The log stays readable after the sandbox stops or fails.
 
 **API:**
 
@@ -227,6 +273,10 @@ daytona sandbox logs {sandboxId} --follow
 curl 'https://api.daytona.com/sandboxes/{sandboxId}/console-logs' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
+
+> **Notes:**
+>
+> - **Effects:** The log stays readable after the sandbox stops or fails.
 
 ## Metrics
 
@@ -242,6 +292,61 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-metrics = sandbox.metrics()
+metrics = sandbox.metrics()  # [!code highlight] [!code word:sandbox.metrics:1]
 print(metrics.cpu_utilization, metrics.memory_usage_bytes, metrics.disk_usage_bytes)
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be running.
+
+### Metrics over time
+
+Metrics over time are the measurements of a sandbox in a series of equal intervals. They show how its CPU, memory, and disk use changed over a period.
+
+**API:**
+
+```bash
+curl 'https://analytics.api.daytona.com/orgs/ORG_ID/sandboxes/SANDBOX_ID/telemetry/metrics?from=2026-09-01T00:00:00Z&to=2026-09-01T06:00:00Z&metric_names=system.memory.usage&resolution=1m' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 7 days after from<br />**Format:** an RFC 3339 timestamp |
+| `metric_names` | Selects the metrics to return.<br />**Default:** every metric<br />**Maximum:** 20 names<br />**Format:** a comma-separated list of metric names |
+| `resolution` | Sets the length of each interval.<br />**Default:** `1m` for a range of up to 6 hours, `5m` for up to 48 hours, and `15m` beyond<br />**Value:** `1m`, `5m`, `15m`, or `1h`, with `1m` taking a range of at most 24 hours |
+
+**Response:**
+
+```json
+{
+  "resolution": "1m",
+  "series": [
+    {
+      "metric_name": "system.memory.usage",
+      "unit": "By",
+      "points": [
+        {
+          "t": "2026-09-01T00:00:00Z",
+          "value": 536870912
+        }
+      ]
+    }
+  ]
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `resolution` | The length of each interval.<br />**Value:** `1m`, `5m`, `15m`, or `1h` |
+| `series[].metric_name` | The name of the metric. |
+| `series[].unit` | The unit of the metric. |
+| `series[].points[].t` | The start of the interval.<br />**Format:** an RFC 3339 timestamp |
+| `series[].points[].value` | The value of the metric in the interval. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The credential must be an organization API key with the `read:telemetry` permission.
+> - **Limits:** The response holds at most 100 series.

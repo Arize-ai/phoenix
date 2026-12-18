@@ -14,6 +14,8 @@ Create and manage persistent volumes.
 
 `GET /volumes`
 
+Deprecated: use `GET /volumes/search` to list the project's volumes.
+
 **Auth:** `api_key` (`read:volumes`), `platform_token` (`read:volumes`)
 
 ### Parameters

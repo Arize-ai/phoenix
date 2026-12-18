@@ -303,7 +303,7 @@ An exception raised by code in `run_code` is not an SDK error; it is returned in
 | GPU cards | 1 | 8 | 8 |
 | Session length | 24 hours | 48 hours | Custom |
 
-Organization limits cap members, concurrent sandboxes (Starter 100, Team 5,000), GPU cards, Windows core licenses, and Mac reservations. A request above a limit is rejected. Read the current usage and limits with `daytona.v2.get_limits()`. See [limits.md](./python-sdk/limits.md), [sandboxes.md](./platform/sandboxes.md#resources), and [linux-sandboxes.md](./python-sdk/linux-sandboxes.md#resources).
+Organization limits cap members, concurrent sandboxes (Starter 100, Team 5,000), GPU cards, Windows core licenses, and Mac reservations. A request above a limit is rejected. Read the current usage and limits with `daytona.v2.get_limits()`. See [limits.md](./python-sdk/limits.md), [sandboxes.md](./platform/sandboxes.md#cpu-cores), and the Linux [cpu-cores.md](./python-sdk/linux-sandboxes/cpu-cores.md), [memory.md](./python-sdk/linux-sandboxes/memory.md), and [storage.md](./python-sdk/linux-sandboxes/storage.md).
 
 ## Quick Decision Tree
 
@@ -320,7 +320,7 @@ Organization limits cap members, concurrent sandboxes (Starter 100, Team 5,000),
 | Drive a desktop or browser | `./<lang>-sdk/computer-use.md` and `vnc-access.md` |
 | Run Docker inside a sandbox | `./<lang>-sdk/docker.md` |
 | SSH into a sandbox | `./<lang>-sdk/ssh-access.md` |
-| Run a macOS, Windows, or GPU sandbox | `./<lang>-sdk/macos-sandboxes.md`, `./platform/windows-sandboxes.md`, `./platform/gpu-sandboxes.md` |
+| Run a macOS, Windows, or GPU sandbox | `./<lang>-sdk/macos-sandboxes.md`, `./platform/windows-sandboxes.md`, `./<lang>-sdk/gpu-sandboxes.md` |
 | Use cheaper capacity that can be reclaimed | `./<lang>-sdk/preemption.md` |
 | Run thousands of sandboxes concurrently | `./<lang>-sdk/scale.md` |
 | React to sandbox changes without polling | `./platform/webhooks.md` |
@@ -338,8 +338,12 @@ Each SDK folder holds the same feature guides with examples in that language. Se
 | `authentication.md` | Authenticate the SDKs, CLI, and API |
 | `lifecycle.md` | Sandbox states, wait, stop, start, pause, resume, fork, timeouts, update, delete |
 | `operations.md` | List, search, get, label sandboxes; access tokens; logs; metrics |
-| `linux-sandboxes.md` | Linux sandbox parameters, hardware, resources, ports, names, labels |
-| `macos-sandboxes.md` | macOS sandboxes on reserved Macs |
+| `linux-sandboxes.md` | Linux sandboxes: use cases, create a Linux sandbox |
+| `linux-sandboxes/<topic>.md` | Linux sandbox topics: `virtualization`, `cpu-architectures`, `cpu-types`, `cpu-cores`, `memory`, `storage`, `ports`, `environment-variables`, `user`, `metadata` (names, labels, idempotency keys) |
+| `macos-sandboxes.md` | macOS sandboxes on reserved Macs: use cases, create a macOS sandbox |
+| `macos-sandboxes/<topic>.md` | macOS sandbox topics: `mac-models`, `reservations`, `cpu-cores`, `memory`, `storage`, `ports`, `environment-variables`, `metadata` |
+| `gpu-sandboxes.md` | GPU sandboxes: use cases, create a GPU sandbox |
+| `gpu-sandboxes/<topic>.md` | GPU sandbox topics: `gpu-types`, `cpu-cores`, `memory`, `storage`, `ports`, `environment-variables`, `user`, `metadata` |
 | `isolation.md` | Runtime, network, and project isolation |
 | `persistence.md` | Keep filesystem and memory state beyond a sandbox |
 | `scale.md` | Sandbox scalability and concurrency |
@@ -386,10 +390,12 @@ Class and method reference, one file per module, in `./<lang>-sdk/reference/`:
 | `file-system.md` | File system operations |
 | `git.md` | Git operations |
 | `computer-use.md` | Desktop automation |
+| `desktop.md` | Desktop configuration, resolution, and settings types |
 | `ports.md` | Exposed ports and preview links |
 | `docker.md` | Docker Engine status |
 | `mcp.md` (Python), `sandbox-mcp.md` (TypeScript) | MCP endpoint of a sandbox |
 | `image.md` | Images and `ImageBuilder` |
+| `gpu-create.md` (Go) | `CreateGPUOptions` for GPU sandboxes |
 | `snapshot.md` | Snapshots |
 | `volume.md` | Volumes |
 | `secret.md` | Secrets |
@@ -411,8 +417,10 @@ Python: [python-sdk/README.md](./python-sdk/README.md). TypeScript: [typescript-
 | [architecture.md](./platform/architecture.md) | Platform architecture overview |
 | [billing.md](./platform/billing.md) | Billing, wallet, and usage |
 | [sandboxes.md](./platform/sandboxes.md) | Sandbox types, hardware, resources, regions, network, toolbox |
-| [gpu-sandboxes.md](./platform/gpu-sandboxes.md) | GPU sandboxes and checkpoints |
 | [windows-sandboxes.md](./platform/windows-sandboxes.md) | Windows sandboxes |
+| [linux-sandboxes/permissions.md](./platform/linux-sandboxes/permissions.md) | Permissions for Linux sandboxes and snapshots |
+| [gpu-sandboxes/permissions.md](./platform/gpu-sandboxes/permissions.md) | Permissions for GPU sandboxes and snapshots |
+| [macos-sandboxes/user-and-password.md](./platform/macos-sandboxes/user-and-password.md), [macos-sandboxes/permissions.md](./platform/macos-sandboxes/permissions.md) | macOS user and password, permissions |
 | [mcp.md](./platform/mcp.md) | MCP server that gives AI agents sandbox tools |
 | [migrate-from-v0.md](./platform/migrate-from-v0.md) | Migration summary and v0 sandbox import |
 | [playground.md](./platform/playground.md) | Browser playground for the TypeScript SDK |

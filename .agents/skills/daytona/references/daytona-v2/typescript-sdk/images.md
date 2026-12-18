@@ -4,7 +4,7 @@ Register, build, and capture the images that sandboxes boot from.
 
 Images are packaged filesystems that hold the operating system and files a sandbox starts with, together with the configuration that its first program needs. An image is built once and read many times, so every sandbox started from it begins in the same state.
 
-Daytona keeps images in a project, each as the filesystem that a sandbox boots from and the configuration that its first process starts with, with no running processes or memory. A named image stays in the project until it is deleted, and an anonymous image is deleted after a period with no sandbox created from it.
+Daytona keeps images in a project, each as the filesystem that a sandbox boots from and the configuration that its first process starts with, with no running processes or memory. Each image belongs to its project, apart from the sandboxes that boot from it.
 
 Use images to preinstall software once for many sandboxes, or to turn a configured sandbox into a template. To start sandboxes with processes already running, use a [snapshot](./snapshots.md) instead. A change that a sandbox makes to its files stays in that sandbox and never reaches the image.
 
@@ -15,6 +15,7 @@ Use images to preinstall software once for many sandboxes, or to turn a configur
 - [Pull images](#pull-images)
 - [Build images](#build-images)
 - [Capture images](#capture-images)
+- [Anonymous images](#anonymous-images)
 - [Operations](#operations)
 - [Permissions](#permissions)
 
@@ -22,15 +23,15 @@ Use images to preinstall software once for many sandboxes, or to turn a configur
 
 Images are used when many sandboxes need the same software, files, or configuration.
 
-- **Preinstalled dependencies.** Packages, language runtimes, and tools are installed once in a Dockerfile build, and every sandbox from the image starts with them. A repeat build of the same Dockerfile and build context reuses the earlier build instead of running a new one. A Dockerfile that copies local files needs a build context of at most 1 GiB.
+- **Preinstalled dependencies.** Packages, language runtimes, and tools are installed once in a Dockerfile build, and every sandbox from the image starts with them.
 
-- **Configured sandboxes as templates.** A sandbox set up by hand or by an agent is captured, and new sandboxes start from its filesystem. The source sandbox keeps running during the capture. A named capture stays until you delete it.
+- **Configured sandboxes as templates.** A sandbox set up by hand or by an agent is captured, and new sandboxes start from its filesystem.
 
-- **Registry images.** Images that a CI pipeline pushes to a registry are pulled into the project and boot in sandboxes. Pulling the same reference again under the same name, region, and CPU architecture returns the existing image, unless that pull failed. The API call returns once the pull is queued, and the SDKs and the CLI wait by default until the image is ready.
+- **Registry images.** Images that a CI pipeline pushes to a registry are pulled into the project and boot in sandboxes. The same image then runs in the pipeline and in every sandbox.
 
-- **Environments written by agents.** An agent writes a Dockerfile, builds it, and boots sandboxes from the result, without access to your build infrastructure. The SDKs build the image and create the sandbox in one call. A failed build creates no sandbox.
+- **Environments written by agents.** An agent writes a Dockerfile, builds it, and boots sandboxes from the result, without access to your build infrastructure.
 
-- **Evaluation and reinforcement learning (RL).** Each test case or episode starts in a new sandbox from the same image, so results do not depend on another run. An image holds no running processes or memory, so each run boots from the same files.
+- **Evaluation and reinforcement learning (RL).** Each test case or episode starts in a new sandbox from the same image, so results do not depend on another run.
 
 ## Create sandboxes from images
 
@@ -40,56 +41,6 @@ Create a sandbox from an image to give it the image's filesystem and start it wi
 2. Click **Create**
 3. Select the image in **Source**
 4. Click **Create Sandbox**
-
-```typescript
-import { Daytona } from '@daytona/sdk'
-
-const daytona = new Daytona()
-
-// Register python:3.12-slim under the name python-3.12
-let image = await daytona.v2.images.pull('python:3.12-slim', { name: 'python-3.12' })
-
-// Each wait returns after 30 seconds at most; a create from an image that is not ready fails
-while (image.status !== 'ready' && image.status !== 'failed') {
-  image = await daytona.v2.images.get(image.id, { wait: 'ready' })
-}
-if (image.status === 'failed') throw new Error(image.error ?? 'image build failed')
-
-const sandbox = await daytona.v2.create('python-3.12')
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `ref` | Sets the registry reference that pull() registers.<br />**Required**<br />**Format:** an OCI image reference |
-| `image` | Sets the image that create() boots the new sandbox from.<br />**Format:** an image name or ID |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
-| `timeoutSeconds` | Sets how many seconds get() waits in total for the image to be ready or failed.<br />**Default:** one wait of at most 30 seconds<br />**Value:** `0` for one wait of at most 30 seconds |
-| `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `'ready'` |
-
-### Inline Dockerfile
-
-An inline Dockerfile is Dockerfile text sent with a request instead of read from a file. No other files come with it, so its instructions that copy local files have nothing to copy.
-
-```typescript
-import { Daytona } from '@daytona/sdk'
-import { ImageBuilder } from '@daytona/sdk/v2'
-
-const daytona = new Daytona()
-
-// Builds an anonymous image from the Dockerfile, then creates the sandbox from it
-const sandbox = await daytona.v2.createFromBuild(
-  ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests\n'),
-)
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
-| `buildTimeoutSeconds` | Sets how many seconds createFromBuild() waits for the build.<br />**Default:** no limit<br />**Value:** `0` for no limit |
-| `cpuArch` | Sets the CPU architecture of the build and the sandbox.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64` |
-| `idleExpirySeconds` | Sets how many seconds the anonymous image can go without a sandbox create before deletion. The window starts when the image is created, so a window shorter than the build deletes the image before it is ready.<br />**Default:** the server maximum of 7 days<br />**Minimum:** `1`<br />**Maximum:** the server maximum<br />**Value:** `-1` for the maximum |
-| `region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
-| `waitSeconds` | Sets how many seconds the create waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait |
 
 ### Linux base image
 
@@ -107,18 +58,122 @@ A Linux base image is a general-purpose image that combines a language runtime w
 | **Archives**             | `unzip`, `zip`, `xz-utils` | `unzip`, `zip`, `xz`                          |
 | **Privilege escalation** | `sudo`                     | `sudo`                                        |
 
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create sandbox** next to the Linux base image
+3. Click **Create Sandbox**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
 // Boots from the Linux base image, the default when a create names no image
-const sandbox = await daytona.v2.create('daytona-base')
+// [!code word:daytona-base:1]
+const sandbox = await daytona.v2.create('daytona-base') // [!code highlight] [!code word:create:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `image` | Sets the image that create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID |
+
+### Registry image
+
+A registry image is an image that a container registry stores under a reference made of a name and a tag. Any machine with access to the registry pulls the image by that reference.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Enter the name in **Image Name**
+4. Enter the image reference in **Registry Reference**
+5. Click **Create**
+6. Wait until the image shows **Ready**
+7. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+8. Click **Create**
+9. Select the image in **Source**
+10. Click **Create Sandbox**
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+
+// Register python:3.12-slim under the name python-3.12
+let image = await daytona.v2.images.pull('python:3.12-slim', { name: 'python-3.12' }) // [!code highlight] [!code word:images.pull:1]
+
+// Each wait returns after 30 seconds at most; a create from an image that is not ready fails
+while (image.status !== 'ready' && image.status !== 'failed') {
+  image = await daytona.v2.images.get(image.id, { wait: 'ready' }) // [!code highlight] [!code word:images.get:1]
+}
+if (image.status === 'failed') throw new Error(image.error ?? 'image build failed')
+
+const sandbox = await daytona.v2.create('python-3.12') // [!code highlight] [!code word:create:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `ref` | Sets the registry reference that pull() registers.<br />**Required**<br />**Format:** an OCI image reference |
+| `image` | Sets the image that create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
+| `timeoutSeconds` | Sets how many seconds get() waits in total for the image to be ready or failed.<br />**Default:** one wait of at most 30 seconds<br />**Value:** `0` for one wait of at most 30 seconds |
+| `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `ready` |
+
+### Inline Dockerfile
+
+An inline Dockerfile is Dockerfile text sent with a request instead of read from a file. It keeps a short build in the same code that starts the sandbox.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+import { ImageBuilder } from '@daytona/sdk/v2'
+
+const daytona = new Daytona()
+
+// Builds an anonymous image from the Dockerfile, then creates the sandbox from it
+const sandbox = await daytona.v2.createFromBuild( // [!code highlight] [!code word:createFromBuild:1]
+  ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests\n'), // [!code highlight] [!code word:fromDockerfile:1]
+) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
+| `buildTimeoutSeconds` | Sets how many seconds createFromBuild() waits for the build.<br />**Default:** no limit<br />**Value:** `0` for no limit |
+| `cpuArch` | Sets the CPU architecture of the build and the sandbox.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
+| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum |
+| `region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `waitSeconds` | Sets how many seconds the create waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait |
+
+> **Notes:**
+>
+> - **Effects:** The request creates no sandbox when the build fails or outlasts the build timeout, and a build that outlasts it keeps running.
+
+### Declarative image
+
+A declarative image is an image described in code, as a chain of [build steps](#declarative-builds), instead of as a Dockerfile.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+import { ImageBuilder } from '@daytona/sdk/v2'
+
+const daytona = new Daytona()
+const builder = ImageBuilder.fromRegistry('python:3.12-slim') // [!code highlight] [!code word:fromRegistry:1]
+  .pipInstall('requests', 'numpy>=1.26') // [!code highlight] [!code word:pipInstall:1]
+  .env({ LOG_LEVEL: 'debug' }) // [!code highlight] [!code word:env:1]
+  .workdir('/app') // [!code highlight] [!code word:workdir:1]
+
+// Builds an anonymous image from the steps, then creates the sandbox from it
+const sandbox = await daytona.v2.createFromBuild(builder) // [!code highlight] [!code word:createFromBuild:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
+| `fromRegistry` | Starts the image from a registry image, rendered as FROM.<br />**Format:** an OCI image reference |
+| `pipInstall` | Adds Python packages as one RUN python -m pip install step.<br />**Format:** one or more pip requirement specifiers |
+| `env` | Sets environment variables as one ENV step per variable.<br />**Format:** a name and a value, or a record of names to values |
+| `workdir` | Sets the working directory, rendered as WORKDIR. A sandbox from an image that sets none, or sets the root directory, starts in the user's home directory. |
+
+> **Notes:**
+>
+> - **Effects:** The request creates no sandbox when the build fails or outlasts the build timeout, and a build that outlasts it keeps running.
 
 ### Windows images
 
@@ -155,6 +210,7 @@ macOS images are images that hold a macOS operating system together with its too
 | **Tools**            | Xcode 26.6 and its iPhone simulator, Homebrew (with git, Node.js 24, Ruby, CocoaPods, fastlane, gh and jq) and Python 3.14     |
 | **User**             | `lume`, with home `/Users/lume`                                                                                                 |
 | **Password**         | `lume`                                                                                                                          |
+| **Display**          | 1280x800                                                                                                                        |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -177,18 +233,22 @@ import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-const image = await daytona.v2.images.pull('node:22-slim', { name: 'my-awesome-image' })
+const image = await daytona.v2.images.pull('node:22-slim', { name: 'my-awesome-image' }) // [!code highlight] [!code word:images.pull:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `ref` | Sets the registry reference to pull.<br />**Required**<br />**Format:** an OCI image reference |
-| `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64` |
-| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum<br />**Value:** `-1` for the maximum |
-| `name` | Sets the image name. A repeat pull under the name returns the existing image only if it shares the region and CPU architecture and did not fail; after a failed pull, the name starts a new pull.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
-| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `'local'` for the default region |
+| `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
+| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum<br />**Only with:** no name |
+| `name` | Sets the image name. A repeat pull under the name returns the existing image only if it shares the region and CPU architecture and did not fail; after a failed pull, the name starts a new pull.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
+| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for the default region |
 | `timeoutSeconds` | Sets how many seconds pull() waits in total.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 | `wait` | Waits until the image is ready or failed.<br />**Default:** `true` |
+
+> **Notes:**
+>
+> - **Prerequisites:** A private image must have a [registry credential](./registries.md) stored for its host in the project.
 
 ## Build images
 
@@ -207,19 +267,24 @@ import { ImageBuilder } from '@daytona/sdk/v2'
 
 const daytona = new Daytona()
 
-const image = await daytona.v2.images.build(
-  ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests'),
-  { name: 'my-built-image' },
-)
+const image = await daytona.v2.images.build( // [!code highlight] [!code word:images.build:1]
+  ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests'), // [!code highlight]
+  { name: 'my-built-image' }, // [!code highlight]
+) // [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
-| `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64` |
-| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum<br />**Value:** `-1` for the maximum |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
-| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `'local'` for the default region |
+| `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
+| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum<br />**Only with:** no name |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
+| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `local` for the default region |
+
+> **Notes:**
+>
+> - **Prerequisites:** A private base image must have a [registry credential](./registries.md) stored for its host in the project. The project must not be on a [budget](./projects.md#project-budgets) hold, and the organization must not be [suspended](../platform/billing.md#suspension).
+> - **Effects:** The request returns once the build is submitted, so wait until the image status is `ready` before you create a sandbox from it.
 
 ### Build context
 
@@ -239,16 +304,20 @@ const daytona = new Daytona()
 
 // context.tar is a tar archive with the Dockerfile at its root, created from
 // the my-app directory with: tar -cf context.tar -C my-app .
-const image = await daytona.v2.images.buildFromContext('context.tar', { name: 'my-context-image' })
+const image = await daytona.v2.images.buildFromContext('context.tar', { name: 'my-context-image' }) // [!code highlight] [!code word:images.buildFromContext:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `context` | Sets the build context that holds the Dockerfile.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 1 GiB<br />**Format:** the bytes of a tar archive as an ArrayBuffer, a view, or a Blob, or in Node.js the path of a .tar file or a directory |
 | `dockerfile` | Sets the path of the Dockerfile inside the context.<br />**Default:** `'Dockerfile'` |
-| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum<br />**Value:** `-1` for the maximum |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
+| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum<br />**Only with:** no name |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
 | `timeoutSeconds` | Sets how many seconds the build request after the upload can take.<br />**Default:** the client's request timeout<br />**Value:** `0` for no limit |
+
+> **Notes:**
+>
+> - **Effects:** An archive that the project already uploaded is reused without a new upload. The request returns once the build is submitted, so wait until the image status is `ready` before you create a sandbox from it.
 
 ### Large build contexts
 
@@ -305,12 +374,18 @@ curl 'https://api.daytona.com/images' \
 | `tree_hash` | Sets the canonical tree hash of the build context, which the stored archive must match.<br />**Format:** 64 lowercase hexadecimal characters |
 | `context_upload_id` | Sets the verified upload that the build uses.<br />**Format:** the upload ID that the declare request returned |
 | `dockerfile` | Sets the path of the Dockerfile inside the context, in the declare request.<br />**Default:** `"Dockerfile"` |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
 | `region_id` | Sets the region of the upload in the declare and complete requests.<br />**Required** in the complete request<br />**Default:** in the declare request, the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+
+> **Notes:**
+>
+> - **Compatibility:** The upload works only for a build in the region of the upload.
+> - **Limits:** The part URLs stop accepting uploads at the time in urls_expire_at, and a verified upload expires at the time in expires_at.
+> - **Recovery:** If the upload expires before it is completed, start a new upload.
 
 ### Build options
 
-Build options are the settings that decide where an image is built and which CPU architecture it targets. A program compiled for one architecture does not run on another.
+Build options are the settings of an image build that sit outside its Dockerfile. They decide how the build runs rather than what the image holds.
 
 1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
 2. Click **Create Image**
@@ -326,16 +401,17 @@ import { ImageBuilder } from '@daytona/sdk/v2'
 
 const daytona = new Daytona()
 
-const image = await daytona.v2.images.build(
-  ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests'),
-  { name: 'my-us-east-image', region: 'us-east', cpuArch: 'amd64' },
-)
+const image = await daytona.v2.images.build( // [!code highlight]
+  ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests'), // [!code highlight]
+  // [!code word:cpuArch:1]
+  { name: 'my-us-east-image', region: 'us-east', cpuArch: 'amd64' }, // [!code highlight] [!code word:region:1]
+) // [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64` |
-| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `'local'` for the default region |
+| `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
+| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `local` for the default region |
 
 ### Declarative builds
 
@@ -347,16 +423,16 @@ import { ImageBuilder } from '@daytona/sdk/v2'
 
 const daytona = new Daytona()
 
-const builder = ImageBuilder.fromRegistry('python:3.12-slim')
-  .pipInstall('requests', 'numpy>=1.26')
-  .runCommands('useradd --create-home app')
-  .env({ LOG_LEVEL: 'debug' })
-  .user('app')
-  .workdir('/home/app')
-  .entrypoint('python')
-  .cmd('-m', 'http.server', '8080')
+const builder = ImageBuilder.fromRegistry('python:3.12-slim') // [!code highlight] [!code word:fromRegistry:1]
+  .pipInstall('requests', 'numpy>=1.26') // [!code highlight] [!code word:pipInstall:1]
+  .runCommands('useradd --create-home app') // [!code highlight] [!code word:runCommands:1]
+  .env({ LOG_LEVEL: 'debug' }) // [!code highlight] [!code word:env:1]
+  .user('app') // [!code highlight] [!code word:user:1]
+  .workdir('/home/app') // [!code highlight] [!code word:workdir:1]
+  .entrypoint('python') // [!code highlight] [!code word:entrypoint:1]
+  .cmd('-m', 'http.server', '8080') // [!code highlight] [!code word:cmd:1]
 
-const image = await daytona.v2.images.build(builder, { name: 'my-declared-image' })
+const image = await daytona.v2.images.build(builder, { name: 'my-declared-image' }) // [!code highlight] [!code word:images.build:1]
 ```
 
 | **Parameter** | **Description** |
@@ -389,18 +465,18 @@ mkdirSync('data', { recursive: true })
 writeFileSync('data/input.csv', 'id,value\n1,42\n')
 
 const builder = ImageBuilder.debianSlim('3.12')
-  .pipInstallFromRequirements('requirements.txt')
-  .addLocalFile('main.py', '/app/')
-  .addLocalDir('data', '/app/data')
+  .pipInstallFromRequirements('requirements.txt') // [!code highlight] [!code word:pipInstallFromRequirements:1]
+  .addLocalFile('main.py', '/app/') // [!code highlight] [!code word:addLocalFile:1]
+  .addLocalDir('data', '/app/data') // [!code highlight] [!code word:addLocalDir:1]
 
-const image = await daytona.v2.images.build(builder, { name: 'my-local-files-image' })
+const image = await daytona.v2.images.build(builder, { name: 'my-local-files-image' }) // [!code highlight] [!code word:images.build:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `addLocalDir` | Copies a local directory to a path in the image, rendered as COPY.<br />**Format:** a local directory path, then a path in the image |
 | `addLocalFile` | Copies a local file to a path in the image, rendered as COPY.<br />**Format:** a local file path, then a path in the image that keeps the file name when it ends with `/` |
-| `debianSlim` | Starts the image from the slim Debian Python image, with gcc, gfortran, and build-essential installed and pip upgraded.<br />**Default:** `'3.13'`<br />**Value:** `'3.10'`, `'3.11'`, `'3.12'`, `'3.13'`, or `'3.14'` |
+| `debianSlim` | Starts the image from the slim Debian Python image, with gcc, gfortran, and build-essential installed and pip upgraded.<br />**Default:** `'3.13'`<br />**Value:** `3.10`, `3.11`, `3.12`, `3.13`, or `3.14` |
 | `pipInstallFromRequirements` | Copies a local requirements file into the image and installs it as one RUN python -m pip install -r step.<br />**Format:** the path of a local file |
 
 ### Preview the Dockerfile
@@ -412,7 +488,7 @@ import { ImageBuilder } from '@daytona/sdk/v2'
 
 const builder = ImageBuilder.fromRegistry('python:3.12-slim').pipInstall('requests')
 
-console.log(builder.toDockerfile())
+console.log(builder.toDockerfile()) // [!code highlight] [!code word:toDockerfile:1]
 // FROM python:3.12-slim
 // RUN python -m pip install requests
 ```
@@ -434,7 +510,7 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 await sandbox.process.run('pip install requests')
 
-let image = await sandbox.captureImage({ name: 'my-env' })
+let image = await sandbox.captureImage({ name: 'my-env' }) // [!code highlight] [!code word:captureImage:1]
 
 // Wait until the capture is ready, then boot new sandboxes from it
 while (image.status !== 'ready' && image.status !== 'failed') {
@@ -446,10 +522,15 @@ const clone = await daytona.v2.create('my-env')
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum<br />**Value:** `-1` for the maximum |
-| `image` | Sets the image that create() boots the new sandbox from.<br />**Format:** an image name or ID |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
-| `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `'ready'` |
+| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum<br />**Only with:** no name |
+| `image` | Sets the image that create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
+| `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `ready` |
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be running.
+> - **Effects:** The sandbox keeps running during the capture.
 
 ### Capture a macOS sandbox
 
@@ -472,11 +553,11 @@ const sandbox = await daytona.v2.createMacos('base-macos', {
 })
 await sandbox.wait({ timeoutSeconds: 600 }) // the create can return before the sandbox runs
 
-await sandbox.stop()
+await sandbox.stop() // [!code highlight] [!code word:stop:1]
 let image
 for (let attempt = 0; !image; attempt++) {
   try {
-    image = await sandbox.captureImage({ name: 'ios-builder-ready' })
+    image = await sandbox.captureImage({ name: 'ios-builder-ready' }) // [!code highlight] [!code word:captureImage:1]
   } catch (error) {
     // The disk of the stopped Mac is still settling
     if (!(error instanceof ConflictError) || error.code !== 'DISK_NOT_READY' || attempt >= 30) throw error
@@ -494,9 +575,32 @@ const copy = await daytona.v2.createMacos('ios-builder-ready', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as img_ or sbx_ |
-| `timeoutSeconds` | Sets how many seconds images.get waits for the image.<br />**Value:** `0` for a single long poll |
-| `wait` | Holds the request until the image is ready or failed, so check its status afterwards.<br />**Value:** `'ready'` |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
+| `timeoutSeconds` | Sets how many seconds images.get waits for the image.<br />**Default:** one wait of at most 30 seconds<br />**Value:** `0` for one wait of at most 30 seconds |
+| `wait` | Holds the request until the image is ready or failed, so check its status afterwards.<br />**Value:** `ready` |
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be persistent and stopped.
+> - **Effects:** A sandbox created from the image keeps the user settings of the source, including a changed password.
+
+## Anonymous images
+
+Anonymous images are images without a name, made by one-off builds and captures. Removing them once they go unused keeps such images from filling storage.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+
+// [!code word:idleExpirySeconds:1]
+const image = await daytona.v2.images.pull('node:22-slim', { idleExpirySeconds: 86400 }) // [!code highlight] [!code word:images.pull:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `ref` | Sets the registry reference to pull.<br />**Required**<br />**Format:** an OCI image reference |
+| `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum |
 
 ## Operations
 
@@ -511,7 +615,7 @@ import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-const page = await daytona.v2.images.list()
+const page = await daytona.v2.images.list() // [!code highlight] [!code word:images.list:1]
 for (const image of page.items) {
   console.log(image.name, image.status)
 }
@@ -523,7 +627,7 @@ for (const image of page.items) {
 | `cursor` | Continues from a previous page.<br />**Format:** the nextCursor of the previous page |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `name` | Filters by exact image name. |
-| `platform` | Selects platform images, which Daytona publishes for every project.<br />**Default:** `'false'`<br />**Value:** `'true'` for platform images only, `'false'` for the project's images only, or `'any'` for both |
+| `platform` | Selects platform images, which Daytona publishes for every project.<br />**Default:** `'false'`<br />**Value:** `true` for platform images only, `false` for the project's images only, or `any` for both |
 | `sandboxId` | Filters by the sandbox that the images were captured from.<br />**Format:** a sandbox ID |
 
 | **Field**         | **Description**                                                                                                                                                                                 |
@@ -536,7 +640,7 @@ for (const image of page.items) {
 | `base_image`      | Base image reference of the final stage of the Dockerfile, as written in its `FROM`; `null` for an image not built from a Dockerfile |
 | `last_build`      | The newest [build](#list-builds) of the image, with its status and, for a failed build, its cause; `null` for an image not built from a Dockerfile |
 | `origin`          | How the image was created, such as `registry`, `dockerfile`, or `capture`                                                                                                                       |
-| `class`           | Sandbox class the image supports, such as `linux` or `macos`. The SDKs return it as `sandbox_class` (`sandboxClass` in TypeScript) |
+| `class`           | Sandbox class the image supports, such as `linux` or `macos`. The SDKs return it as `sandbox_class` (`sandboxClass` in TypeScript, `Class` in Go) |
 | `anonymous`       | `true` when the image has no name                                                                                                                                                               |
 | `retention`       | `permanent` for a named image, `idle` for an anonymous image                                                                                                                                    |
 | `expires_at`      | When an anonymous image is deleted unless a sandbox create restarts its idle window; `null` for a permanent image                                                                              |
@@ -546,6 +650,7 @@ for (const image of page.items) {
 | `default`         | `true` for the image that a sandbox create without an image boots                                                                                                                               |
 | `deprecated`      | `true` for a deprecated platform image, which is not listed and cannot be used by name; its ID still resolves                                                                                   |
 | `bytes`           | Size of the converted image in bytes; `null` until the build completes                                                                                                                          |
+| `billed_bytes`    | Size that the image is billed at in bytes, which adds the captured disk data of an image with the origin `capture`; `null` when no size is recorded |
 | `layer_count`     | Number of layers in the converted image                                                                                                                                                         |
 | `disk_mib`        | Disk size in MiB of a macOS sandbox created from the image without `disk_mib`, and the smallest disk such a create accepts; set for images captured from a macOS sandbox, `null` otherwise      |
 | `format_version`  | Storage format of the image: `1` for images registered by the migration from Daytona v0, `2` for the current format                                                                             |
@@ -564,7 +669,7 @@ import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-for await (const image of daytona.v2.images.iter()) {
+for await (const image of daytona.v2.images.iter()) { // [!code highlight] [!code word:images.iter:1]
   console.log(image.name, image.status)
 }
 ```
@@ -594,13 +699,13 @@ curl 'https://api.daytona.com/images/search?q=my-declared-image' \
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `name` | Filters by an exact image name. |
 | `name_prefix` | Filters by the start of the image name, case-sensitive. |
-| `order` | Sets the sort order.<br />**Default:** `desc`<br />**Value:** `asc` or `desc` |
+| `order` | Sets the sort order.<br />**Default:** `"desc"`<br />**Value:** `asc` or `desc` |
 | `origin` | Filters by how the image was created.<br />**Format:** a comma-separated list<br />**Value:** `registry`, `dockerfile`, `capture`, `windows`, or `macos` |
-| `platform` | Returns the images of the project, of the platform, or both.<br />**Default:** `false`<br />**Value:** `false` for the project's, `true` for the platform's, or `any` for both |
-| `q` | Matches free text against the image name, or one image ID exactly. |
+| `platform` | Returns the images of the project, of the platform, or both.<br />**Default:** `false`<br />**Value:** `true` for platform images only, `false` for the project's images only, or `any` for both |
+| `q` | Matches free text against any part of the name, ignoring letter case, or one image ID exactly. |
 | `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `sandbox_id` | Filters by the sandbox that the image was captured from.<br />**Format:** a sandbox ID |
-| `sort` | Sets the sort field.<br />**Default:** `created_at`<br />**Value:** `created_at`, `updated_at`, `name`, or `bytes` |
+| `sort` | Sets the sort field.<br />**Default:** `"created_at"`<br />**Value:** `created_at`, `updated_at`, `name`, or `bytes` |
 | `status` | Filters by build status.<br />**Format:** a comma-separated list<br />**Value:** `pending`, `building`, `ready`, or `failed` |
 | `updated_end_at` | Filters by last-modified time, exclusive upper bound.<br />**Format:** an RFC 3339 time |
 | `updated_start_at` | Filters by last-modified time, inclusive lower bound.<br />**Format:** an RFC 3339 time |
@@ -617,13 +722,13 @@ import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-const image = await daytona.v2.images.get('{imageId}')
+const image = await daytona.v2.images.get('{imageId}') // [!code highlight] [!code word:images.get:1]
 console.log(image.name, image.status)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `imageId` | Identifies the image.<br />**Required**<br />**Format:** an image ID or name |
+| `imageId` | Identifies the image.<br />**Required**<br />**Format:** an image ID, or the name of an image of the project |
 
 ### Promote images
 
@@ -641,14 +746,14 @@ import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-const image = await daytona.v2.images.promote('{imageId}', 'my-promoted-env')
+const image = await daytona.v2.images.promote('{imageId}', 'my-promoted-env') // [!code highlight] [!code word:images.promote:1]
 console.log(image.name)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `imageId` | Identifies the anonymous image to name.<br />**Required**<br />**Format:** an image ID |
-| `name` | Sets the image name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
+| `name` | Sets the image name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project<br />**Only with:** an anonymous image |
 
 ### Convert images
 
@@ -672,9 +777,12 @@ curl 'https://api.daytona.com/images/{imageId}?wait=ready&timeout_ms=60000' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `id` | Identifies the image to convert, in the path.<br />**Format:** an image ID or name |
 | `timeout_ms` | Sets how many milliseconds the wait request holds.<br />**Default:** `30000`<br />**Minimum:** `0`<br />**Maximum:** `60000` |
 | `wait` | Holds the wait request until the image reaches this status.<br />**Value:** an image status, such as `ready` |
+
+> **Notes:**
+>
+> - **Effects:** The request leaves an image already in the current format unchanged. A repeated request returns the conversion in progress instead of starting another.
 
 ### Delete images
 
@@ -689,12 +797,17 @@ import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-await daytona.v2.images.delete('{imageId}')
+await daytona.v2.images.delete('{imageId}') // [!code highlight] [!code word:images.delete:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `imageId` | Identifies the image to delete.<br />**Required**<br />**Format:** an image ID or name |
+
+> **Notes:**
+>
+> - **Prerequisites:** Every sandbox and snapshot that uses the image must be deleted first.
+> - **Recovery:** If sandboxes that used the image are still being deleted, repeat the request once their deletion finishes.
 
 ### Build logs
 
@@ -714,7 +827,7 @@ const image = await daytona.v2.images.build(
   ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests'),
   { name: 'my-built-image' },
 )
-await daytona.v2.images.followBuildLogs(image.id, { onLogs: (chunk) => { process.stdout.write(chunk) } })
+await daytona.v2.images.followBuildLogs(image.id, { onLogs: (chunk) => { process.stdout.write(chunk) } }) // [!code highlight] [!code word:images.followBuildLogs:1]
 ```
 
 | **Parameter** | **Description** |
@@ -745,10 +858,10 @@ const sandbox = await daytona.v2.createFromBuild(
 )
 
 // Read the build output once
-console.log(await sandbox.buildLogs())
+console.log(await sandbox.buildLogs()) // [!code highlight] [!code word:buildLogs:1]
 
 // Stream the build output until the build finishes
-await sandbox.followBuildLogs({ onLogs: (chunk) => { process.stdout.write(chunk) } })
+await sandbox.followBuildLogs({ onLogs: (chunk) => { process.stdout.write(chunk) } }) // [!code highlight] [!code word:followBuildLogs:1]
 ```
 
 | **Parameter** | **Description** |
@@ -770,7 +883,7 @@ import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-const image = await daytona.v2.images.get('{imageId}')
+const image = await daytona.v2.images.get('{imageId}') // [!code highlight] [!code word:images.get:1]
 console.log(image.id, image.status, image.error)
 ```
 
@@ -782,12 +895,15 @@ console.log(image.id, image.status, image.error)
 
 List builds to see each run of the Dockerfile of an image and how it ended. A build turns a Dockerfile into the layers of an image, so an image built more than once keeps a history of its builds.
 
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click the image
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 
-const page = await daytona.v2.images.listBuilds('{imageId}', { limit: 20 })
+const page = await daytona.v2.images.listBuilds('{imageId}', { limit: 20 }) // [!code highlight] [!code word:images.listBuilds:1]
 for (const build of page.items) {
   console.log(build.id, build.status, build.cause)
 }
@@ -796,8 +912,22 @@ for (const build of page.items) {
 | **Parameter** | **Description** |
 | --- | --- |
 | `image` | Identifies the image.<br />**Required**<br />**Format:** an image ID or name |
-| `cursor` | Continues the list after the last build of a previous page.<br />**Format:** the nextCursor of a previous page |
+| `cursor` | Continues the list after the last build of a previous page.<br />**Format:** the nextCursor of the previous page |
 | `limit` | Sets how many builds the page holds.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+
+##### Iterate over all builds
+
+Iterate over all builds to read every page of the build list in one pass. Iteration over a paginated list reads one page after another until no page remains.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+
+for await (const build of daytona.v2.images.iterBuilds('{imageId}')) { // [!code highlight] [!code word:images.iterBuilds:1]
+  console.log(build.id, build.status, build.cause)
+}
+```
 
 ## Permissions
 

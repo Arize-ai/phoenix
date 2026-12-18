@@ -13,7 +13,9 @@ Use sandboxes to run code written by an agent, or to spin up thousands of identi
 - [Create sandboxes](#create-sandboxes)
 - [Hardware](#hardware)
 - [Software](#software)
-- [Resources](#resources)
+- [CPU cores](#cpu-cores)
+- [Memory](#memory)
+- [Storage](#storage)
 - [Regions](#regions)
 - [Network](#network)
 - [Toolbox](#toolbox)
@@ -26,7 +28,7 @@ Create sandboxes to get isolated virtual machines that run code. A create reserv
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
-3. Select **[Linux sandbox](#linux-sandboxes)**, **[Windows sandbox](./windows-sandboxes.md)**, **[GPU sandbox](./gpu-sandboxes.md)**, or **[macOS sandbox](../python-sdk/macos-sandboxes.md)**
+3. Select **[Linux sandbox](#linux-sandboxes)**, **[Windows sandbox](./windows-sandboxes.md)**, **[GPU sandbox](../python-sdk/gpu-sandboxes.md)**, or **[macOS sandbox](../python-sdk/macos-sandboxes.md)**
 4. Click **Create**
 
 ### Linux sandboxes
@@ -43,7 +45,7 @@ Create sandboxes to get isolated virtual machines that run code. A create reserv
 
 ### GPU sandboxes
 
-[GPU sandboxes](./gpu-sandboxes.md) are Linux sandboxes with one or more dedicated GPUs attached for GPU acceleration. They let an agent or a program train and run models without owning or managing a GPU server.
+[GPU sandboxes](../python-sdk/gpu-sandboxes.md) are Linux sandboxes with one or more dedicated GPUs attached for GPU acceleration. They let an agent or a program train and run models without owning or managing a GPU server.
 
 ## Hardware
 
@@ -55,22 +57,33 @@ Virtualization is the running of virtual machines directly on server processors,
 
 | **Sandbox**                               | **Host**               | **Runtime**                              |
 | ----------------------------------------- | ---------------------- | ---------------------------------------- |
-| [**Linux**](../python-sdk/linux-sandboxes.md)     | Linux with KVM         | Firecracker virtual machine              |
-| [**Windows**](./windows-sandboxes.md) | Linux with KVM         | QEMU virtual machine                     |
-| [**macOS**](../python-sdk/macos-sandboxes.md)     | Mac with Apple silicon | Virtualization framework virtual machine |
-| [**GPU**](./gpu-sandboxes.md)         | Linux with KVM         | QEMU virtual machine                     |
+| **Linux** | Linux with KVM         | Firecracker virtual machine              |
+| **Windows** | Linux with KVM         | QEMU virtual machine                     |
+| **macOS** | Mac with Apple silicon | Virtualization framework virtual machine |
+| **GPU**         | Linux with KVM         | QEMU virtual machine                     |
 
 **Linux** sandboxes run on Firecracker, a virtual machine monitor built to run many small, short-lived virtual machines on one host. Linux exposes the processor's virtualization through the Kernel-based Virtual Machine (KVM). Firecracker provides only the devices a server needs: virtual disks, a network card, and a serial console. Each Linux sandbox runs as a Firecracker microVM on a host that it shares with other sandboxes, in its own network namespace, with its own virtual processors and memory.
 
 **Windows** sandboxes run on QEMU, a virtual machine monitor with a full device model that can start an operating system from firmware. They also use KVM, but Firecracker does not support Windows guests. Each Windows sandbox runs as one QEMU process in its own network namespace, with its own virtual processors and memory.
 
-**macOS** sandboxes run on Apple's Virtualization framework, on Macs with Apple silicon. Apple silicon includes hardware support for virtual machines, which macOS exposes through the framework. Each macOS sandbox runs as its own virtual machine on its Mac, with its own virtual processors, memory, disk, and network card.
+**macOS** sandboxes run on Apple's Virtualization framework, on Macs with Apple silicon. Apple silicon includes hardware support for virtual machines, which macOS exposes through the framework. Each macOS sandbox is its own virtual machine on a Mac, with its own virtual processors, memory, disk, and network card.
 
 **GPU** sandboxes run on QEMU under KVM, because their GPUs attach to the virtual machine as devices of the host. The GPUs of a GPU sandbox are dedicated devices of its host, reserved for that one sandbox while it runs.
 
+### Nested virtualization
+
+[Nested virtualization](../python-sdk/linux-sandboxes/virtualization.md#nested-virtualization) is the running of virtual machines inside a virtual machine, which passes the virtualization instructions of the processor on to its guest. It lets a sandbox run software that needs a hypervisor of its own, such as a device emulator.
+
+| **Sandbox** | **Nested virtualization** |
+| ----------- | ------------------------- |
+| **Linux**   | ✓                         |
+| **Windows** | ✗                         |
+| **macOS**   | ✗                         |
+| **GPU**     | ✗                         |
+
 ### CPU architectures
 
-[CPU architectures](../python-sdk/linux-sandboxes.md#cpu-architectures) are the instruction sets that processors run, and a program compiled for one architecture does not run natively in a sandbox of another, only through slower emulation. A sandbox has the architecture of the processor of its host.
+[CPU architectures](../python-sdk/linux-sandboxes/cpu-architectures.md) are the instruction sets that processors run, and a program compiled for one architecture does not run natively in a sandbox of another, only through slower emulation. A sandbox has the architecture of the processor of its host.
 
 | **CPU architecture** | **Instruction set** |
 | -------------------- | ------------------- |
@@ -79,31 +92,30 @@ Virtualization is the running of virtual machines directly on server processors,
 
 ### CPU types
 
-[CPU types](../python-sdk/linux-sandboxes.md#cpu-types) are the processor models that the hosts of sandboxes are built with. Models of the same architecture run the same base instructions but differ in speed and in optional instructions, which some programs need.
+[CPU types](../python-sdk/linux-sandboxes/cpu-types.md) are the processor models that the hosts of sandboxes are built with. Models of the same architecture run the same base instructions but differ in speed and in optional instructions, which some programs need.
 
-| **CPU type**              | **CPU architecture** |
-| ------------------------- | -------------------- |
-| **AMD Zen 3**             | amd64                |
-| **AMD Zen 4**             | amd64                |
-| **AMD Zen 5**             | amd64                |
-| **AMD Zen 5c**            | amd64                |
-| **AWS Graviton3**         | arm64                |
-| **AWS Graviton4**         | arm64                |
-| **Graviton**              | arm64                |
-| **Intel Emerald Rapids**  | amd64                |
-| **Intel Granite Rapids**  | amd64                |
-| **Intel Ice Lake**        | amd64                |
-| **Intel Sapphire Rapids** | amd64                |
+| **CPU type**                      | **CPU architecture** |
+| --------------------------------- | -------------------- |
+| **AMD Zen 3**                     | amd64                |
+| **AMD Zen 4**                     | amd64                |
+| **AMD Zen 5**                     | amd64                |
+| **AMD Zen 5c**                    | amd64                |
+| **AWS Graviton3**                 | arm64                |
+| **AWS Graviton4**                 | arm64                |
+| **Graviton**                      | arm64                |
+| **Intel Granite Rapids**          | amd64                |
+| **Intel Ice Lake**                | amd64                |
+| **Intel Sapphire/Emerald Rapids** | amd64                |
 
 ### Capacity
 
-Capacity is the hardware that is kept ready to run sandboxes, sold in tiers that differ in price and in whether a sandbox keeps its hardware until it is deleted. It is measured in the resources that the hardware can give to sandboxes.
+Capacity is the hardware that is kept ready to run sandboxes, measured in the resources that it can give to them. Kinds of capacity differ in whether a sandbox keeps its hardware until it is deleted.
 
-| **Capacity**                                         | [**Linux**](../python-sdk/preemption.md#spot-sandboxes) | [**Windows**](./windows-sandboxes.md) | [**macOS**](../python-sdk/macos-sandboxes.md#reserve-a-mac) | [**GPU**](./gpu-sandboxes.md) |
+| **Capacity**                                         | **Linux** | **Windows** | **macOS** | **GPU** |
 | ---------------------------------------------------- | --------- | ----------- | --------- | ------- |
 | **On-demand**                                        | ✓         | ✓           | ✗         | ✓       |
 | [**Preemptible**](../python-sdk/preemption.md#spot-sandboxes)   | ✓         | ✓           | ✗         | ✗       |
-| [**Reservation**](../python-sdk/macos-sandboxes.md#reserve-a-mac) | ✗       | ✗           | ✓         | ✗       |
+| [**Reservation**](../python-sdk/macos-sandboxes/reservations.md#reserve-a-mac) | ✗       | ✗           | ✓         | ✗       |
 
 **On-demand** capacity is hardware held for the sandboxes placed on it, so an on-demand sandbox keeps its resources until it is deleted. It is the capacity of every Linux, Windows, and GPU sandbox that does not ask for another, and it is billed per second while the sandbox runs. A create lands on it whenever a host in the region has room.
 
@@ -115,14 +127,14 @@ Capacity is the hardware that is kept ready to run sandboxes, sold in tiers that
 
 GPU models are the types of GPU, defined by their chip and memory. A model decides how fast a sandbox runs GPU work, such as training and inference, and how large a model fits in its memory.
 
-| **Vendor**  | **GPU models**                                                                                     |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| **NVIDIA**  | H100, H200, B200, B300, RTX Pro 6000, RTX 4090, RTX 5090, L40S                                     |
-| **AMD**     | Instinct MI355X                                                                                    |
+| **Vendor** | **GPU models**                                                                   |
+| ---------- | -------------------------------------------------------------------------------- |
+| **NVIDIA** | H100, H200, B200, B300, RTX Pro 6000, RTX 4090, RTX 5090, L40S, GB10 (DGX Spark) |
+| **AMD**    | Instinct MI355X                                                                  |
 
 ### Mac models
 
-[Mac models](../python-sdk/macos-sandboxes.md#mac-models) are the types of Mac, defined by their chip, memory, and disk. A model decides how much hardware a Mac offers to the sandboxes that run on it.
+[Mac models](../python-sdk/macos-sandboxes/mac-models.md) are the types of Mac, defined by their chip, memory, and disk. A model decides how much hardware a Mac offers to the sandboxes that run on it.
 
 | **Model**        | **CPU cores** | **Memory** | **Disk**   |
 | ---------------- | --------- | ---------- | ---------- |
@@ -130,6 +142,7 @@ GPU models are the types of GPU, defined by their chip and memory. A model decid
 | **Apple M4 Pro** | 12        | 24 GiB     | 276 GiB    |
 | **Apple M4 Pro** | 12        | 48 GiB     | 236 GiB    |
 | **Apple M5 Pro** | 15        | 24 GiB     | 287 GiB    |
+| **Apple M5 Pro** | 15        | 48 GiB     | 236 GiB    |
 
 ## Software
 
@@ -141,10 +154,10 @@ Operating systems are the software that manages the processor, memory, files, an
 
 | **Sandbox**                            | **Operating system** |
 | -------------------------------------- | -------------------- |
-| [**Linux**](../python-sdk/linux-sandboxes.md)     | Linux                |
-| [**Windows**](./windows-sandboxes.md) | Windows Server 2022  |
-| [**macOS**](../python-sdk/macos-sandboxes.md)     | macOS                |
-| [**GPU**](./gpu-sandboxes.md)         | Linux                |
+| **Linux**     | Linux                |
+| **Windows** | Windows Server 2022  |
+| **macOS**     | macOS                |
+| **GPU**         | Linux                |
 
 ### Kernel
 
@@ -152,9 +165,9 @@ A kernel is the core of an operating system, which manages the processor, memory
 
 | **Sandbox**                            | **Kernel**                   |
 | -------------------------------------- | ---------------------------- |
-| [**Linux**](../python-sdk/linux-sandboxes.md)     | Linux 6.18                   |
-| [**Windows**](./windows-sandboxes.md) | Windows NT, build 20348      |
-| [**macOS**](../python-sdk/macos-sandboxes.md)     | XNU, Darwin 25               |
+| **Linux**     | Linux 6.18                   |
+| **Windows** | Windows NT, build 20348      |
+| **macOS**     | XNU, Darwin 25               |
 
 **Linux** sandboxes run a Linux kernel of the 6.18 long-term series that belongs to each sandbox alone, and every Linux sandbox has the same one, whichever image it starts from. It runs containers and firewalls inside a sandbox without a virtual machine of their own. Nested virtual machines do not run, because the kernel gets no hardware virtualization from the host.
 
@@ -168,10 +181,10 @@ A desktop is the graphical interface of an operating system, operated with a mou
 
 | **Sandbox**                            | **Desktop**             |
 | -------------------------------------- | ----------------------- |
-| [**Linux**](../python-sdk/linux-sandboxes.md)     | [VNC](../python-sdk/vnc-access.md) |
-| [**Windows**](./windows-sandboxes.md) | Remote desktop (RDP)    |
-| [**macOS**](../python-sdk/macos-sandboxes.md)     | VNC                     |
-| [**GPU**](./gpu-sandboxes.md)         |                         |
+| **Linux**     | [VNC](../python-sdk/vnc-access.md) |
+| **Windows** | Remote desktop (RDP)    |
+| **macOS**     | VNC                     |
+| **GPU**         |                         |
 
 ### Base images
 
@@ -183,42 +196,44 @@ Base images are general-purpose images that combine an operating system with the
 | [**Windows**](../python-sdk/images.md#windows-images) | Windows Server 2022                                                           |
 | [**macOS**](../python-sdk/images.md#macos-images)     | macOS 26.6.2, Xcode 26.6, Homebrew, and Python 3.14                           |
 
-## Resources
-
-Resources are the processor cores, memory, and disk space that a sandbox reserves to run code. A host sets these resources aside for each sandbox, so that the sandboxes on one host do not take them from each other.
-
-### CPU cores
+## CPU cores
 
 A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a virtual machine sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill virtual machines in cores or in vCPUs.
 
-| **Sandbox**                                   | **vCPUs per core**                                    |
-| --------------------------------------------- | ----------------------------------------------------- |
-| [**Linux**](../python-sdk/linux-sandboxes.md#cpu-cores)  | 2 where SMT is available and enabled, and 1 otherwise |
-| [**macOS**](../python-sdk/macos-sandboxes.md#cpu-cores)  | 1, a CPU core of the Mac                              |
+| **CPU cores** | **Linux** | **Windows** | **macOS** | **GPU** |
+| --- | --- | --- | --- | --- |
+| [**CPU guarantee**](../python-sdk/linux-sandboxes/cpu-cores.md#cpu-guarantee) | ✓ | ✓ | ✗ | ✓ |
+| [**CPU limit**](../python-sdk/linux-sandboxes/cpu-cores.md#cpu-limit) | ✓ | ✓ | ✗ | ✓ |
+| [**Fixed CPU**](../python-sdk/linux-sandboxes/cpu-cores.md#fixed-cpu) | ✓ | ✓ | ✓ | ✓ |
+| **vCPUs per core** | 2 where SMT is available and enabled, and 1 otherwise | 2 | 1 | 2 |
 
-### Memory
+## Memory
 
 Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the machine stops. A virtual machine gets a share of the memory of its host, which its guest sees as its own physical memory. Cloud platforms size and bill virtual machines in gibibytes of memory.
 
-| **Sandbox**                                   | **Memory**                                                        |
-| --------------------------------------------- | ----------------------------------------------------------------- |
-| [**Linux**](../python-sdk/linux-sandboxes.md#memory)     | A guarantee that is reserved, with a limit it can grow to on demand |
-| [**macOS**](../python-sdk/macos-sandboxes.md#memory)     | A fixed share of the memory of its Mac, set when it is created    |
+| **Memory** | **Linux** | **Windows** | **macOS** | **GPU** |
+| --- | --- | --- | --- | --- |
+| [**Memory guarantee**](../python-sdk/linux-sandboxes/memory.md#memory-guarantee) | ✓ | ✓ | ✗ | ✗ |
+| [**Memory limit**](../python-sdk/linux-sandboxes/memory.md#memory-limit) | ✓ | ✓ | ✗ | ✗ |
+| [**Fixed memory**](../python-sdk/linux-sandboxes/memory.md#fixed-memory) | ✓ | ✓ | ✓ | ✓ |
 
-### Storage
+## Storage
 
 Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. A disk on the host belongs to one virtual machine, while network storage can keep files beyond any one virtual machine and be shared between them.
 
-| **Storage**                                                   | [**Linux**](../python-sdk/linux-sandboxes.md#storage) | [**Windows**](./windows-sandboxes.md) | [**macOS**](../python-sdk/macos-sandboxes.md#storage) | [**GPU**](./gpu-sandboxes.md) |
+| **Storage**                                                   | **Linux** | **Windows** | **macOS** | **GPU** |
 | ------------------------------------------------------------- | --------- | ----------- | --------- | ------- |
+| [**Disk guarantee**](../python-sdk/linux-sandboxes/storage.md#disk-guarantee) | ✓ | ✓ | ✗ | ✓ |
+| [**Disk limit**](../python-sdk/linux-sandboxes/storage.md#disk-limit) | ✓ | ✓ | ✗ | ✓ |
+| [**Fixed disk**](../python-sdk/linux-sandboxes/storage.md#fixed-disk) | ✓ | ✓ | ✓ | ✓ |
 | **Ephemeral disk**                                            | ✓         | ✓           | ✓         | ✓       |
 | [**Persistent disk**](../python-sdk/persistence.md#filesystem-persistence) | ✓       | ✓           | ✓         | ✗       |
 | [**Disk volumes**](../python-sdk/volumes.md)                             | ✓         | ✗           | ✓         | ✗       |
-| [**Bucket volumes**](../python-sdk/volumes.md)                           | ✓         | ✗           | ✗         | ✗       |
+| [**Bucket volumes**](../python-sdk/volumes.md)                           | ✓         | ✗           | ✗         | ✓       |
 
 ## Regions
 
-[Regions](../python-sdk/regions.md) are geographic or logical areas in which sandboxes run. Every sandbox runs in a region. A create request can name one, and Daytona places the sandbox on capacity there.
+[Regions](../python-sdk/regions.md) are geographic or logical areas in which sandboxes run. The region of a sandbox sets the physical distance between the sandbox and its users and data, and with it the latency between them. The region also sets where data is stored and processed.
 
 | **Region** | **Multiplier** |
 | --- | --- |
@@ -237,16 +252,16 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 
 [Network limits](../python-sdk/network-limits.md) are rules that decide which network destinations a sandbox can reach. They are enforced outside the sandbox, so untrusted code inside it cannot lift them.
 
-| **Network** | [**Linux**](../python-sdk/linux-sandboxes.md) | [**Windows**](./windows-sandboxes.md) | [**macOS**](../python-sdk/macos-sandboxes.md) | [**GPU**](./gpu-sandboxes.md) |
+| **Network** | **Linux** | **Windows** | **macOS** | **GPU** |
 | --- | --- | --- | --- | --- |
 | [**Block all egress**](../python-sdk/network-limits.md#block-all-egress) | ✓ | ✓ | ✓ | ✓ |
 | [**Allow IPv4 ranges**](../python-sdk/network-limits.md#allow-ipv4-ranges) | ✓ | ✓ | ✓ | ✓ |
 | [**Allow domains**](../python-sdk/network-limits.md#allow-domains) | ✓ | ✓ | ✓ | ✓ |
-| [**Outbound proxy**](../python-sdk/network-limits.md#route-egress-through-a-proxy) | ✓ | ✓ | ✗ | ✓ |
+| [**Outbound proxy**](../python-sdk/network-limits.md#route-egress-through-a-proxy) | ✓ | ✓ | ✓ | ✓ |
 
 ## Toolbox
 
-A toolbox is the set of services inside a running sandbox that a program outside the sandbox calls to run code and work with files. A proxy in front of the sandbox checks the credential of each request before a daemon inside the sandbox handles it.
+A toolbox is the set of services inside a running sandbox that a program outside the sandbox calls to run code and work with files.
 
 | **Service**                                              | **Description**                                                                   |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -267,13 +282,13 @@ A toolbox is the set of services inside a running sandbox that a program outside
 
 ## Lifecycle
 
-A [sandbox lifecycle](../python-sdk/lifecycle.md) is the set of states that a sandbox moves through from creation to deletion. A sandbox changes state when a user acts on it, or on its own when a timeout elapses. The actions it accepts, and what it keeps across them, depend on its type.
+A [sandbox lifecycle](../python-sdk/lifecycle.md) is the set of states that a sandbox moves through from creation to deletion. A sandbox changes state when a user acts on it, or on its own when a timeout elapses.
 
-| **Lifecycle**              | [**Linux**](../python-sdk/linux-sandboxes.md) | [**Windows**](./windows-sandboxes.md) | [**macOS**](../python-sdk/macos-sandboxes.md) | [**GPU**](./gpu-sandboxes.md) |
+| **Lifecycle**              | **Linux** | **Windows** | **macOS** | **GPU** |
 | -------------------------- | --------- | ----------- | --------- | ------- |
 | [**Stop and start**](../python-sdk/lifecycle.md#stop--start) | ✓         | ✓           | ✓         | ✗       |
-| [**Pause and resume**](../python-sdk/lifecycle.md#pause--resume) | ✓         | ✗           | ✓         | ✗       |
-| [**Fork**](../python-sdk/lifecycle.md#fork) | ✓         | ✗           | ✓         | ✗       |
+| [**Pause and resume**](../python-sdk/lifecycle.md#pause--resume) | ✓         | ✓           | ✓         | ✗       |
+| [**Fork**](../python-sdk/lifecycle.md#fork) | ✓         | ✓           | ✓         | ✗       |
 | [**Delete**](../python-sdk/lifecycle.md#delete) | ✓         | ✓           | ✓         | ✓       |
 | [**Spot (Preemption)**](../python-sdk/preemption.md) | ✓ | ✓ | ✗ | ✗ |
 
@@ -281,9 +296,9 @@ A [sandbox lifecycle](../python-sdk/lifecycle.md) is the set of states that a sa
 
 [Persistence](../python-sdk/persistence.md) is how long the state of a sandbox lasts: the files on its disk, and the processes and data in its memory. State that persists outlives the events that would otherwise discard it.
 
-| **Persistence** | [**Linux**](../python-sdk/linux-sandboxes.md) | [**Windows**](./windows-sandboxes.md) | [**macOS**](../python-sdk/macos-sandboxes.md) | [**GPU**](./gpu-sandboxes.md) |
+| **Persistence** | **Linux** | **Windows** | **macOS** | **GPU** |
 | --- | --- | --- | --- | --- |
 | [**Ephemeral**](../python-sdk/persistence.md#ephemeral-sandboxes) | ✓ | ✓ | ✓ | ✓ |
 | [**Persistent**](../python-sdk/persistence.md#persistent-sandboxes) | ✓ | ✓ | ✓ | ✗ |
 | [**Filesystem persistence**](../python-sdk/persistence.md#filesystem-persistence) | ✓ | ✓ | ✓ | ✗ |
-| [**Memory persistence**](../python-sdk/persistence.md#memory-persistence) | ✓ | ✗ | ✓ | ✗ |
+| [**Memory persistence**](../python-sdk/persistence.md#memory-persistence) | ✓ | ✓ | ✓ | ✗ |
