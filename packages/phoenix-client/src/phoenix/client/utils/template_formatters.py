@@ -335,6 +335,28 @@ _MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
 )
 
 
+def _to_mustache_data(value: Any) -> Any:
+    """Returns a copy of a variable that holds only data, for pystache to render.
+
+    Mappings become dicts and lists and tuples become lists, with their items copied
+    the same way. Strings, numbers, booleans, and `None` are kept. Any other value,
+    including callables and objects such as Pydantic models, becomes its `str()`.
+
+    pystache looks up a dotted name on an object with `getattr` and calls what it
+    finds, and it renders a callable's return value as a template. Prompt templates
+    come from the Phoenix server, where other users can edit them, so a template
+    must not reach methods or private attributes of the caller's objects.
+    """
+    if isinstance(value, Mapping):
+        mapping: Mapping[Any, Any] = value
+        return {key: _to_mustache_data(item) for key, item in mapping.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_mustache_data(item) for item in cast(Iterable[Any], value)]
+    if value is None or isinstance(value, (str, int, float)):
+        return value
+    return str(value)
+
+
 def _get_mustache_root_name(tag_key: str) -> str:
     """Returns the variable that a Mustache tag reads first, such as `input` for `input.query`."""
     return tag_key.split(".")[0]
@@ -378,9 +400,11 @@ class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
     inverted sections, and comments. Values are inserted as they are, with no HTML
     escaping, and a value that contains `{{...}}` is never rendered as a template.
     Every partial, such as `{{> name}}`, renders as an empty string, so a template
-    can't read files. A variable that a top-level tag reads must be supplied, but a
-    missing key inside it, such as `query` in `{{ input.query }}`, renders as an
-    empty string.
+    can't read files. A template reads only data: an object that isn't a mapping,
+    list, tuple, string, number, boolean, or `None`, such as a Pydantic model, renders
+    as its `str()`, and a template can't read its attributes or call its methods.
+    A variable that a top-level tag reads must be supplied, but a missing key inside
+    it, such as `query` in `{{ input.query }}`, renders as an empty string.
 
     Example::
 
@@ -412,7 +436,10 @@ class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
         variable_names: Iterable[str],
         variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
-        return cast(str, self._renderer.render(_parse_mustache(template), dict(variables)))
+        return cast(
+            str,
+            self._renderer.render(_parse_mustache(template), _to_mustache_data(variables)),
+        )
 
 
 class TemplateFormatterError(Exception):

@@ -218,6 +218,37 @@ class TestMustacheTemplateFormatter:
                 "{{ input.query }}", variables={"input.query": "hello"}
             )
 
+    def test_object_methods_and_attributes_are_not_reachable(self) -> None:
+        class _Record:
+            def __init__(self) -> None:
+                self.num_calls = 0
+                self.label = "public"
+                self._secret = "private-value"
+
+            def delete(self) -> str:
+                self.num_calls += 1
+                return "deleted"
+
+            def __str__(self) -> str:
+                return "record"
+
+        record = _Record()
+        output = MustacheBaseTemplateFormatter().format(
+            "[{{ a.delete }}][{{ a._secret }}][{{ a.label }}][{{ a }}]",
+            variables={"a": record},
+        )
+        assert output == "[][][][record]"
+        assert record.num_calls == 0
+
+    def test_callable_value_is_not_called(self) -> None:
+        def _build_template_text() -> str:
+            raise AssertionError("A template called a variable")
+
+        output = MustacheBaseTemplateFormatter().format(
+            "{{#f}}x{{/f}}", variables={"f": _build_template_text}
+        )
+        assert output == "x"
+
     def test_unclosed_section_raises(self) -> None:
         with pytest.raises(TemplateFormatterError):
             MustacheBaseTemplateFormatter().format("{{#items}}", variables={"items": []})

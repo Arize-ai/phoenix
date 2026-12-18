@@ -244,7 +244,13 @@ The Phoenix client libraries transform prompts to the format of your SDK. You do
 
 </Tabs>
 
-### Pass nested variables to Mustache prompts
+The Python and TypeScript SDKs can transform your prompts to these SDKs. You do not need a proprietary SDK.
+
+* Python - OpenAI, Anthropic, Gemini
+
+* TypeScript - OpenAI, Anthropic, and the Vercel AI SDK
+
+## Pass nested variables to Mustache prompts
 
 The Python and TypeScript clients render Mustache prompts the same way the Phoenix server does. A dotted name such as `{{ input.query }}` reads `query` inside the `input` variable, so pass nested values:
 
@@ -280,14 +286,13 @@ The clients render Mustache prompts with these rules:
 * Sections, inverted sections, and comments follow the Mustache spec. Partials, such as `{{> name}}`, render as empty strings.
 
 <Note>
-  Earlier client versions filled `{{ input.query }}` only from a flat `"input.query"` key in TypeScript and left it unrendered in Python. Clients that render Mustache like the server ignore flat dotted keys. To migrate, replace `{"input.query": "hello"}` with `{"input": {"query": "hello"}}`.
+  Earlier client versions rendered Mustache prompts with plain text substitution. If you upgrade from one, check these changes:
+
+  * A flat dotted key no longer fills a dotted tag. To migrate, replace `{"input.query": "hello"}` with `{"input": {"query": "hello"}}`.
+  * In TypeScript, a missing top-level variable makes `toSDK` throw `PromptTemplateFormatError`. Earlier versions left the tag in the text.
+  * Text that used to stay literal is now Mustache syntax: `{{{ name }}}` inserts `name`, `\{{ name }}` renders a backslash and then `name`, and `{{#name}}` opens a section. An unclosed section raises an error.
+  * In Python, an object that isn't a mapping, list, string, number, boolean, or `None`, such as a Pydantic model, renders as its `str()`. Convert it to a dict, for example with `model_dump()`, to read its fields with dotted names.
 </Note>
-
-The Python and TypeScript SDKs can transform your prompts to these SDKs. You do not need a proprietary SDK.
-
-* Python - OpenAI, Anthropic, Gemini
-
-* TypeScript - OpenAI, Anthropic, and the Vercel AI SDK
 
 ## Next steps
 

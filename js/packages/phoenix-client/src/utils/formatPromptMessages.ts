@@ -7,6 +7,20 @@ import type { PromptChatMessage, PromptTemplateFormat } from "../types/prompts";
 import { assertUnreachable } from "./assertUnreachable";
 
 /**
+ * An error for a prompt template that can't be rendered with the given
+ * variables, such as a missing variable or an unclosed section
+ *
+ * The SDK converters rethrow it instead of returning `null`, because only the
+ * caller can fix the template or the variables.
+ */
+export class PromptTemplateFormatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PromptTemplateFormatError";
+  }
+}
+
+/**
  * Format a list of prompt messages
  *
  * @param format - The format of the prompt message variables, e.g. MUSTACHE, F_STRING, NONE
@@ -85,8 +99,9 @@ function buildTextFormatter({
  * @param params.template - the Mustache template to render
  * @param params.variables - the variables to render the template with
  * @returns The rendered text
- * @throws If a top-level tag reads a variable that isn't in `variables`, or if
- * the template has an unclosed or mismatched section
+ * @throws {PromptTemplateFormatError} If a top-level tag reads a variable
+ * that isn't in `variables`, or if the template has an unclosed or mismatched
+ * section
  */
 function renderMustache({
   template,
@@ -95,11 +110,19 @@ function renderMustache({
   template: string;
   variables: Variables;
 }): string {
-  const missingVariableNames = listMustacheRootVariableNames(template).filter(
+  let rootVariableNames: string[];
+  try {
+    rootVariableNames = listMustacheRootVariableNames(template);
+  } catch (error) {
+    throw new PromptTemplateFormatError(
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+  const missingVariableNames = rootVariableNames.filter(
     (variableName) => !Object.hasOwn(variables, variableName)
   );
   if (missingVariableNames.length > 0) {
-    throw new Error(
+    throw new PromptTemplateFormatError(
       `Missing template variable(s): ${[...new Set(missingVariableNames)].join(", ")}`
     );
   }
