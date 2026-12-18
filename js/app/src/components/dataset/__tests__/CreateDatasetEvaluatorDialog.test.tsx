@@ -157,8 +157,37 @@ const queryData: Record<string, unknown> = {
             ],
           },
           decisionVersion: {
-            id: "version-1",
-            decision: { id: "decision-1" },
+            __fragments: {
+              fetchPlaygroundDecision_decisionVersion: {
+                id: "version-1",
+                modelProvider: "TYPESAFE",
+                modelName: "jev-latest",
+                customProvider: null,
+                templateFormat: "MUSTACHE",
+                state: { __typename: "DecisionTextState", text: "{{output}}" },
+                questions: [
+                  {
+                    __typename: "DecisionChoiceQuestion",
+                    name: "correctness",
+                    instructions: "Is the answer correct?",
+                    choices: [
+                      { value: "correct", description: null },
+                      { value: "incorrect", description: null },
+                    ],
+                  },
+                  {
+                    __typename: "DecisionScaleQuestion",
+                    name: "confidence",
+                    instructions: "How sure are you?",
+                    levels: [
+                      { label: "low", description: null },
+                      { label: "high", description: null },
+                    ],
+                  },
+                ],
+                decision: { id: "decision-1", name: "correctness" },
+              },
+            },
           },
         },
       },
@@ -167,40 +196,6 @@ const queryData: Record<string, unknown> = {
   DuplicateDatasetEvaluatorSlideoverTakenNamesQuery: {
     dataset: {
       datasetEvaluators: { edges: [{ node: { name: "correctness_copy" } }] },
-    },
-  },
-  fetchPlaygroundDecisionQuery: {
-    decision: {
-      id: "decision-1",
-      name: "correctness",
-      version: {
-        id: "version-1",
-        modelProvider: "TYPESAFE",
-        modelName: "jev-latest",
-        customProvider: null,
-        templateFormat: "MUSTACHE",
-        state: { __typename: "DecisionTextState", text: "{{output}}" },
-        questions: [
-          {
-            __typename: "DecisionChoiceQuestion",
-            name: "correctness",
-            instructions: "Is the answer correct?",
-            choices: [
-              { value: "correct", description: null },
-              { value: "incorrect", description: null },
-            ],
-          },
-          {
-            __typename: "DecisionScaleQuestion",
-            name: "confidence",
-            instructions: "How sure are you?",
-            levels: [
-              { label: "low", description: null },
-              { label: "high", description: null },
-            ],
-          },
-        ],
-      },
     },
   },
 };

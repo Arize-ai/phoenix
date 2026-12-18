@@ -29,7 +29,7 @@ import {
   getInputDescriptionsFromSchema,
   inferIncludeExplanationFromPrompt,
 } from "@phoenix/components/evaluators/utils";
-import { useFetchedDecisionVersion } from "@phoenix/components/playground/fetchPlaygroundDecision";
+import { readFetchedDecisionVersion } from "@phoenix/components/playground/fetchPlaygroundDecision";
 import type { AnnotationConfig } from "@phoenix/store/evaluatorStore";
 
 type DuplicateDatasetEvaluatorProps = {
@@ -38,6 +38,7 @@ type DuplicateDatasetEvaluatorProps = {
   /** The kind the duplicate is created as. */
   kind: EvaluatorDuplicateKind;
   updateConnectionIds?: string[];
+  onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
 };
 
 type DuplicateDatasetEvaluatorDialogProps = DuplicateDatasetEvaluatorProps & {
@@ -54,6 +55,7 @@ export const DuplicateDatasetEvaluatorSlideover = ({
   datasetEvaluatorId,
   kind,
   updateConnectionIds,
+  onEvaluatorCreated,
   ...props
 }: DuplicateDatasetEvaluatorProps &
   Omit<ViewportModalOverlayProps, "children">) => (
@@ -65,6 +67,7 @@ export const DuplicateDatasetEvaluatorSlideover = ({
         datasetEvaluatorId={datasetEvaluatorId}
         kind={kind}
         updateConnectionIds={updateConnectionIds}
+        onEvaluatorCreated={onEvaluatorCreated}
         onClose={close}
         registerDirtyCheck={registerDirtyCheck}
       />
@@ -167,10 +170,7 @@ function DuplicateDatasetEvaluator({
                     }
                   }
                   decisionVersion {
-                    id
-                    decision {
-                      id
-                    }
+                    ...fetchPlaygroundDecision_decisionVersion
                   }
                 }
               }
@@ -334,11 +334,6 @@ function DuplicateDecisionDatasetEvaluator({
     datasetEvaluator,
     inputSchema: evaluator.inputSchema,
   });
-  const decisionVersion = useFetchedDecisionVersion({
-    decisionId: evaluator.decisionVersion.decision.id,
-    decisionVersionId: evaluator.decisionVersion.id,
-  });
-  invariant(decisionVersion, "The decision version no longer exists");
   return (
     <DuplicateDatasetEvaluatorDialog
       {...props}
@@ -346,7 +341,7 @@ function DuplicateDecisionDatasetEvaluator({
       sourceName={datasetEvaluator.name}
       source={readDecisionEvaluatorDraftSource({
         fields,
-        decisionVersion,
+        decisionVersion: readFetchedDecisionVersion(evaluator.decisionVersion),
         scoringConfig: evaluator.scoringConfig,
       })}
     />
@@ -358,6 +353,7 @@ function DuplicateDatasetEvaluatorDialog({
   sourceName,
   kind,
   updateConnectionIds,
+  onEvaluatorCreated,
   onClose,
   registerDirtyCheck,
   source,
@@ -386,6 +382,7 @@ function DuplicateDatasetEvaluatorDialog({
       }
       datasetId={datasetId}
       updateConnectionIds={updateConnectionIds}
+      onEvaluatorCreated={onEvaluatorCreated}
     />
   );
 }

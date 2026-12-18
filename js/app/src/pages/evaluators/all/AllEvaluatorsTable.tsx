@@ -313,6 +313,7 @@ export function AllEvaluatorsTable({
           evaluatorKind={row.original.kind}
           evaluatorName={row.original.name}
           onDeleted={refetch}
+          onDuplicated={refetch}
         />
       ),
   };
