@@ -55,7 +55,10 @@ import type {
   DatasetEvaluatorsTable_row$key,
   EvaluatorKind,
 } from "@phoenix/pages/evaluators/__generated__/DatasetEvaluatorsTable_row.graphql";
-import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
+import {
+  getDatasetEvaluatorFilter,
+  useDatasetEvaluatorsFilterContext,
+} from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
 import { DecisionCell } from "@phoenix/pages/evaluators/DecisionCell";
 import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 import { PromptCell } from "@phoenix/pages/evaluators/PromptCell";
@@ -75,14 +78,6 @@ const EVALUATOR_SORT_COLUMNS: DatasetEvaluatorSort["col"][] = [
   "createdAt",
   "updatedAt",
 ];
-
-/**
- * The `filter` argument of a dataset evaluators query for the search text.
- */
-export const getDatasetEvaluatorFilter = (
-  filter: string
-): DatasetEvaluatorFilter | null =>
-  filter ? { col: "name", value: filter } : null;
 
 export const convertTanstackSortToEvaluatorSort = (
   sorting: SortingState
@@ -397,7 +392,8 @@ export const DatasetEvaluatorsTable = ({
   onSelectCodeEvaluator,
   tablePreferences,
 }: DatasetEvaluatorsTableProps) => {
-  const { sort, setSort, filter } = useDatasetEvaluatorsFilterContext();
+  const { sort, setSort, filter, getRefetchVariables } =
+    useDatasetEvaluatorsFilterContext();
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const sorting = useMemo(
     () => convertEvaluatorSortToTanstackSort(sort),
@@ -409,16 +405,12 @@ export const DatasetEvaluatorsTable = ({
         typeof sortingUpdater === "function"
           ? sortingUpdater(sorting)
           : sortingUpdater;
-      const nextSort = convertTanstackSortToEvaluatorSort(nextSorting);
-      setSort(nextSort);
+      setSort(convertTanstackSortToEvaluatorSort(nextSorting));
       startTransition(() => {
-        refetch({
-          sort: nextSort,
-          filter: getDatasetEvaluatorFilter(filter),
-        });
+        refetch(getRefetchVariables());
       });
     },
-    [sorting, setSort, refetch, filter]
+    [sorting, setSort, refetch, getRefetchVariables]
   );
   const [localColumnSizing, setLocalColumnSizing] = useState<ColumnSizingState>(
     {}

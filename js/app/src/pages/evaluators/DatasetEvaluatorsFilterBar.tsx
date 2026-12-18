@@ -1,3 +1,5 @@
+import { useCallback } from "react";
+
 import type { ViewProps } from "@phoenix/components";
 import { DebouncedSearch, Flex, View } from "@phoenix/components";
 import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
@@ -9,14 +11,23 @@ export const DatasetEvaluatorsFilterBar = ({
   placeholder = "Search evaluators by name",
 }: {
   /**
-   * Called with the new search text, after it is stored, to refetch the rows.
+   * Called after new search text is stored, to refetch the rows. Keep this
+   * reference stable: the search is debounced, and a new function rebuilds
+   * the debouncer.
    */
-  onFilterChange: (filter: string) => void;
+  onFilterChange: () => void;
   extraActions?: React.ReactNode;
   padding?: ViewProps["padding"];
   placeholder?: string;
 }) => {
   const { setFilter, filter } = useDatasetEvaluatorsFilterContext();
+  const onSearchChange = useCallback(
+    (nextFilter: string) => {
+      setFilter(nextFilter);
+      onFilterChange();
+    },
+    [setFilter, onFilterChange]
+  );
 
   return (
     <View
@@ -33,10 +44,7 @@ export const DatasetEvaluatorsFilterBar = ({
       >
         <DebouncedSearch
           aria-label={placeholder}
-          onChange={(nextFilter) => {
-            setFilter(nextFilter);
-            onFilterChange(nextFilter);
-          }}
+          onChange={onSearchChange}
           defaultValue={filter}
           placeholder={placeholder}
         />

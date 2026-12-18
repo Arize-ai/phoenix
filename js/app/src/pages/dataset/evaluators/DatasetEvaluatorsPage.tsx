@@ -1,5 +1,11 @@
 import { css } from "@emotion/react";
-import { startTransition, Suspense, useMemo, useState } from "react";
+import {
+  startTransition,
+  Suspense,
+  useCallback,
+  useMemo,
+  useState,
+} from "react";
 import { useFragment } from "react-relay";
 import { useLoaderData, useParams } from "react-router";
 import { graphql } from "relay-runtime";
@@ -27,7 +33,6 @@ import {
   DatasetEvaluatorsFilterProvider,
   useDatasetEvaluatorsFilterContext,
 } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
-import { getDatasetEvaluatorFilter } from "@phoenix/pages/evaluators/DatasetEvaluatorsTable";
 
 export function DatasetEvaluatorsPage() {
   return (
@@ -50,7 +55,13 @@ export function DatasetEvaluatorsPageContent() {
     queryRef: loaderData,
   });
   const evaluatorsTableProps = useDatasetEvaluatorsTable(data.dataset);
-  const { sort } = useDatasetEvaluatorsFilterContext();
+  const { getRefetchVariables } = useDatasetEvaluatorsFilterContext();
+  const { refetch } = evaluatorsTableProps;
+  const refetchForSearch = useCallback(() => {
+    startTransition(() => {
+      refetch(getRefetchVariables());
+    });
+  }, [refetch, getRefetchVariables]);
   const evaluatorsTableData = evaluatorsTableProps.data;
 
   const builtInEvaluators =
@@ -138,14 +149,7 @@ export function DatasetEvaluatorsPageContent() {
       >
         <DatasetEvaluatorsFilterBar
           padding="size-100"
-          onFilterChange={(filter) => {
-            startTransition(() => {
-              evaluatorsTableProps.refetch({
-                sort,
-                filter: getDatasetEvaluatorFilter(filter),
-              });
-            });
-          }}
+          onFilterChange={refetchForSearch}
           extraActions={
             <AddDatasetEvaluatorMenu
               size="M"

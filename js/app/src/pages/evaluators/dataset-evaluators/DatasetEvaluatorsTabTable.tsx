@@ -1,4 +1,4 @@
-import { startTransition } from "react";
+import { startTransition, useCallback } from "react";
 import { usePaginationFragment } from "react-relay";
 import { useNavigate } from "react-router";
 import { graphql } from "relay-runtime";
@@ -12,7 +12,6 @@ import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/Dat
 import {
   DATASET_EVALUATORS_COLUMNS,
   DatasetEvaluatorsTable,
-  getDatasetEvaluatorFilter,
 } from "@phoenix/pages/evaluators/DatasetEvaluatorsTable";
 
 const PAGE_SIZE = 100;
@@ -60,7 +59,7 @@ export function DatasetEvaluatorsTabTable({
   const tablePreferences = useDatasetEvaluatorsTabTableContext(
     (state) => state
   );
-  const { sort } = useDatasetEvaluatorsFilterContext();
+  const { getRefetchVariables } = useDatasetEvaluatorsFilterContext();
   const {
     data,
     hasNext,
@@ -103,20 +102,24 @@ export function DatasetEvaluatorsTabTable({
   ) => {
     _loadNext(PAGE_SIZE, { UNSTABLE_extraVariables: args });
   };
-  const refetch = (args: NonNullable<Parameters<typeof _refetch>[0]>) => {
-    _refetch(args, { fetchPolicy: "store-and-network" });
-  };
+  const refetch = useCallback(
+    (args: NonNullable<Parameters<typeof _refetch>[0]>) => {
+      _refetch(args, { fetchPolicy: "store-and-network" });
+    },
+    [_refetch]
+  );
+  const refetchForSearch = useCallback(() => {
+    startTransition(() => {
+      refetch(getRefetchVariables());
+    });
+  }, [refetch, getRefetchVariables]);
   return (
     <Flex direction="column" height="100%">
       <DatasetEvaluatorsFilterBar
         padding="size-100"
         placeholder="Search evaluators or datasets"
         extraActions={<DatasetEvaluatorsTabColumnSelector />}
-        onFilterChange={(filter) => {
-          startTransition(() => {
-            refetch({ sort, filter: getDatasetEvaluatorFilter(filter) });
-          });
-        }}
+        onFilterChange={refetchForSearch}
       />
       <DatasetEvaluatorsTable
         rowReferences={data.datasetEvaluators.edges.map((edge) => edge.node)}
