@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   filterOnboardingIntegrations,
+  getCategoryChange,
   type OnboardingIntegration,
 } from "../integrationDefinitions";
 
@@ -104,5 +105,46 @@ describe("filterOnboardingIntegrations", () => {
         selectedIntegrationId: "phoenix-otel",
       })
     ).toEqual(["langgraph"]);
+  });
+});
+
+describe("getCategoryChange", () => {
+  it("keeps the selection when the category holds it", () => {
+    expect(
+      getCategoryChange({
+        integrations: INTEGRATIONS,
+        selectedIntegration: LANGGRAPH,
+        nextCategory: "agent-frameworks",
+      })
+    ).toEqual({ integrationToSelect: null, shouldExpand: false });
+  });
+
+  it("selects the category's first integration when the category doesn't hold the selection", () => {
+    expect(
+      getCategoryChange({
+        integrations: INTEGRATIONS,
+        selectedIntegration: TRACE_YOUR_APP,
+        nextCategory: "coding-agents",
+      })
+    ).toEqual({ integrationToSelect: CLAUDE_CODE, shouldExpand: false });
+  });
+
+  it("expands All only when the selection is past the collapsed count", () => {
+    expect(
+      getCategoryChange({
+        integrations: INTEGRATIONS,
+        selectedIntegration: LANGGRAPH,
+        nextCategory: "all",
+        collapsedCount: 3,
+      })
+    ).toEqual({ integrationToSelect: null, shouldExpand: true });
+    expect(
+      getCategoryChange({
+        integrations: INTEGRATIONS,
+        selectedIntegration: LANGCHAIN,
+        nextCategory: "all",
+        collapsedCount: 3,
+      })
+    ).toEqual({ integrationToSelect: null, shouldExpand: false });
   });
 });

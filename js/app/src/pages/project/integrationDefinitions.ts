@@ -153,3 +153,52 @@ export function filterOnboardingIntegrations({
     return isInIntegrationCategory({ integration, category }) && isSearchMatch;
   });
 }
+
+/**
+ * How many integrations the All list shows before Show more.
+ */
+export const DEFAULT_COLLAPSED_INTEGRATION_COUNT = 15;
+
+/**
+ * Decides what changes when the category filter changes. The selected
+ * integration is replaced by the category's first one when the category
+ * doesn't hold it, and the All list expands when the selected integration is
+ * past the collapsed count, so the selection stays visible.
+ * @param params.integrations - every onboarding integration, in display order
+ * @param params.selectedIntegration - the integration selected now
+ * @param params.nextCategory - the category being switched to
+ * @param params.collapsedCount - how many integrations All shows collapsed
+ */
+export function getCategoryChange({
+  integrations,
+  selectedIntegration,
+  nextCategory,
+  collapsedCount = DEFAULT_COLLAPSED_INTEGRATION_COUNT,
+}: {
+  integrations: readonly OnboardingIntegration[];
+  selectedIntegration: OnboardingIntegration;
+  nextCategory: IntegrationCategory | "all";
+  collapsedCount?: number;
+}): {
+  integrationToSelect: OnboardingIntegration | null;
+  shouldExpand: boolean;
+} {
+  const selectedIndex = integrations.findIndex(
+    (integration) => integration.id === selectedIntegration.id
+  );
+  const shouldExpand =
+    nextCategory === "all" && selectedIndex >= collapsedCount;
+  if (
+    isInIntegrationCategory({
+      integration: selectedIntegration,
+      category: nextCategory,
+    })
+  ) {
+    return { integrationToSelect: null, shouldExpand };
+  }
+  const firstIntegrationInCategory =
+    integrations.find((integration) =>
+      isInIntegrationCategory({ integration, category: nextCategory })
+    ) ?? null;
+  return { integrationToSelect: firstIntegrationInCategory, shouldExpand };
+}

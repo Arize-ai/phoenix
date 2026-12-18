@@ -80,9 +80,6 @@ function CodingAgentInstallSteps({
           projectName,
         })
       : null;
-  const tracesProjectName =
-    sessionCommand != null ? projectName : codingAgent.projectName;
-
   return (
     <View paddingTop="size-200">
       <OnboardingStep title="Install dependencies">
@@ -115,9 +112,16 @@ function CodingAgentInstallSteps({
               <BashBlockWithCopy value={sessionCommand} />
             </CodeWrap>
           )}
-          <Text>
-            Traces go to the <code>{tracesProjectName}</code> project.
-          </Text>
+          {sessionCommand != null ? (
+            <Text>
+              Traces go to the <code>{projectName}</code> project.
+            </Text>
+          ) : (
+            <Text>
+              Traces go to the <code>{codingAgent.projectName}</code> project,
+              not this one, so this page keeps waiting.
+            </Text>
+          )}
         </Flex>
       </OnboardingStep>
     </View>

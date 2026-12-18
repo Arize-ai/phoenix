@@ -16,13 +16,12 @@ import {
   type IntegrationCategoryFilterValue,
 } from "./IntegrationCategoryFilter";
 import {
+  DEFAULT_COLLAPSED_INTEGRATION_COUNT,
   filterOnboardingIntegrations,
-  isInIntegrationCategory,
+  getCategoryChange,
   type OnboardingIntegration,
 } from "./integrationDefinitions";
 import { ONBOARDING_INTEGRATIONS } from "./integrationRegistry";
-
-const COLLAPSED_INTEGRATION_COUNT = 15;
 
 const integrationSelectorCSS = css`
   display: flex;
@@ -94,8 +93,9 @@ export function IntegrationSelectButtonGroup({
   const showAll = isExpanded || !isCollapsible;
   const visibleIntegrations = showAll
     ? filteredIntegrations
-    : filteredIntegrations.slice(0, COLLAPSED_INTEGRATION_COUNT);
-  const hasMore = filteredIntegrations.length > COLLAPSED_INTEGRATION_COUNT;
+    : filteredIntegrations.slice(0, DEFAULT_COLLAPSED_INTEGRATION_COUNT);
+  const hasMore =
+    filteredIntegrations.length > DEFAULT_COLLAPSED_INTEGRATION_COUNT;
 
   const handleSelectionChange = (selection: Set<Key> | "all") => {
     const nextKey = getSelectedKey(selection);
@@ -114,29 +114,16 @@ export function IntegrationSelectButtonGroup({
     nextCategory: IntegrationCategoryFilterValue
   ) => {
     setCategory(nextCategory);
-    const selectedIndex = ONBOARDING_INTEGRATIONS.findIndex(
-      (integration) => integration.id === selectedIntegration.id
-    );
-    if (
-      nextCategory === "all" &&
-      selectedIndex >= COLLAPSED_INTEGRATION_COUNT
-    ) {
+    const { integrationToSelect, shouldExpand } = getCategoryChange({
+      integrations: ONBOARDING_INTEGRATIONS,
+      selectedIntegration,
+      nextCategory,
+    });
+    if (shouldExpand) {
       setIsExpanded(true);
     }
-    if (
-      isInIntegrationCategory({
-        integration: selectedIntegration,
-        category: nextCategory,
-      })
-    ) {
-      return;
-    }
-    const firstIntegrationInCategory = ONBOARDING_INTEGRATIONS.find(
-      (integration) =>
-        isInIntegrationCategory({ integration, category: nextCategory })
-    );
-    if (firstIntegrationInCategory) {
-      onSelectionChange(firstIntegrationInCategory);
+    if (integrationToSelect) {
+      onSelectionChange(integrationToSelect);
     }
   };
 
