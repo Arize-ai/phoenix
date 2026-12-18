@@ -1,24 +1,20 @@
 import { css } from "@emotion/react";
 import { useState } from "react";
 
-import {
-  Flex,
-  ProgressCircle,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
-  Text,
-} from "@phoenix/components";
-import { Icon } from "@phoenix/components/core/icon/Icon";
-import { PythonSVG, TypeScriptSVG } from "@phoenix/components/core/icon/Icons";
+import { Flex, ProgressCircle, Text } from "@phoenix/components";
 import { usePreferencesContext } from "@phoenix/contexts";
 import { useStreamState } from "@phoenix/contexts/StreamStateContext";
+import { assertUnreachable } from "@phoenix/typeUtils";
 
-import { hasSnippets, type OnboardingTab } from "./integrationDefinitions";
+import { AppIntegrationSteps } from "./AppIntegrationSteps";
+import { CodingAgentSteps } from "./CodingAgentSteps";
+import {
+  getOnboardingTabs,
+  type OnboardingIntegration,
+  type OnboardingTab,
+} from "./integrationDefinitions";
 import { ONBOARDING_INTEGRATIONS } from "./integrationRegistry";
 import { IntegrationSelectButtonGroup } from "./IntegrationSelectButtonGroup";
-import { DocsOnlyOnboardingView, OnboardingSteps } from "./OnboardingSteps";
 
 const onboardingCSS = css`
   overflow-y: auto;
@@ -45,138 +41,44 @@ const awaitingTracesCSS = css`
   border-radius: var(--global-rounding-medium);
 `;
 
-const languageTabCSS = css`
-  display: flex;
-  align-items: center;
-  gap: var(--global-dimension-size-100);
-`;
-
-type OnboardingIntegration = (typeof ONBOARDING_INTEGRATIONS)[number];
-
-function OnboardingPanelContent({
-  config,
-  language,
-  projectName,
-  generatedApiKey,
-  onApiKeyGenerated,
-}: {
-  config: OnboardingIntegration["configs"][OnboardingTab];
-  language: "Python" | "TypeScript";
-  projectName: string;
-  generatedApiKey: string | null;
-  onApiKeyGenerated: (value: string) => void;
-}) {
-  if (config == null) return null;
-  if (!hasSnippets(config)) {
-    return (
-      <DocsOnlyOnboardingView
-        docsHref={config.docsHref}
-        githubHref={config.githubHref}
-        generatedApiKey={generatedApiKey}
-        onApiKeyGenerated={onApiKeyGenerated}
-      />
-    );
-  }
-  return (
-    <OnboardingSteps
-      language={language}
-      packages={config.packages}
-      implementationCode={config.getImplementationCode({ projectName })}
-      docsHref={config.docsHref}
-      githubHref={config.githubHref}
-      generatedApiKey={generatedApiKey}
-      onApiKeyGenerated={onApiKeyGenerated}
-      extraEnvVars={config.envVars}
-    />
-  );
-}
-
-function OnboardingLanguageTabs({
+function IntegrationSteps({
   integration,
-  effectiveTab,
+  selectedTab,
   setSelectedTab,
   projectName,
   generatedApiKey,
   setGeneratedApiKey,
 }: {
   integration: OnboardingIntegration;
-  effectiveTab: OnboardingTab;
+  selectedTab: OnboardingTab;
   setSelectedTab: (tab: OnboardingTab) => void;
   projectName: string;
   generatedApiKey: string | null;
   setGeneratedApiKey: (key: string) => void;
 }) {
-  const config = integration.configs[effectiveTab];
-  return (
-    <Tabs
-      selectedKey={effectiveTab}
-      onSelectionChange={(key) => setSelectedTab(String(key) as OnboardingTab)}
-    >
-      <TabList>
-        {"Python" in integration.configs ? (
-          <Tab id="Python">
-            <span css={languageTabCSS}>
-              <PythonSVG />
-              Python
-            </span>
-          </Tab>
-        ) : null}
-        {"TypeScript" in integration.configs ? (
-          <Tab id="TypeScript">
-            <span css={languageTabCSS}>
-              <TypeScriptSVG />
-              TypeScript
-            </span>
-          </Tab>
-        ) : null}
-        {"Platform" in integration.configs ? (
-          <Tab id="Platform">
-            <span css={languageTabCSS}>
-              <Icon
-                svgKey="Server"
-                css={css`
-                  font-size: 16px;
-                `}
-              />
-              Platform
-            </span>
-          </Tab>
-        ) : null}
-      </TabList>
-      {"Python" in integration.configs ? (
-        <TabPanel id="Python">
-          <OnboardingPanelContent
-            config={config}
-            language="Python"
-            projectName={projectName}
-            generatedApiKey={generatedApiKey}
-            onApiKeyGenerated={setGeneratedApiKey}
-          />
-        </TabPanel>
-      ) : null}
-      {"TypeScript" in integration.configs ? (
-        <TabPanel id="TypeScript">
-          <OnboardingPanelContent
-            config={config}
-            language="TypeScript"
-            projectName={projectName}
-            generatedApiKey={generatedApiKey}
-            onApiKeyGenerated={setGeneratedApiKey}
-          />
-        </TabPanel>
-      ) : null}
-      {"Platform" in integration.configs && config && !hasSnippets(config) ? (
-        <TabPanel id="Platform">
-          <DocsOnlyOnboardingView
-            docsHref={config.docsHref}
-            githubHref={config.githubHref}
-            generatedApiKey={generatedApiKey}
-            onApiKeyGenerated={setGeneratedApiKey}
-          />
-        </TabPanel>
-      ) : null}
-    </Tabs>
-  );
+  switch (integration.kind) {
+    case "app":
+      return (
+        <AppIntegrationSteps
+          integration={integration}
+          selectedTab={selectedTab}
+          setSelectedTab={setSelectedTab}
+          projectName={projectName}
+          generatedApiKey={generatedApiKey}
+          setGeneratedApiKey={setGeneratedApiKey}
+        />
+      );
+    case "coding-agent":
+      return (
+        <CodingAgentSteps
+          codingAgent={integration}
+          generatedApiKey={generatedApiKey}
+          onApiKeyGenerated={setGeneratedApiKey}
+        />
+      );
+    default:
+      return assertUnreachable(integration);
+  }
 }
 
 export function ProjectOnboarding({ projectName }: { projectName: string }) {
@@ -186,15 +88,12 @@ export function ProjectOnboarding({ projectName }: { projectName: string }) {
     (state) => state.programmingLanguage
   );
 
-  const [integration, setIntegration] = useState(ONBOARDING_INTEGRATIONS[0]);
+  const [integration, setIntegration] = useState<OnboardingIntegration>(
+    ONBOARDING_INTEGRATIONS[0]
+  );
   const [selectedTab, setSelectedTab] = useState<OnboardingTab>(
     preferredProgrammingLanguage
   );
-
-  const tabs = Object.keys(integration.configs) as OnboardingTab[];
-  const effectiveTab: OnboardingTab = tabs.includes(selectedTab)
-    ? selectedTab
-    : tabs[0];
 
   return (
     <div css={onboardingCSS}>
@@ -214,17 +113,18 @@ export function ProjectOnboarding({ projectName }: { projectName: string }) {
             selectedIntegration={integration}
             onSelectionChange={(nextIntegration) => {
               setIntegration(nextIntegration);
-              const nextTabs = Object.keys(
-                nextIntegration.configs
-              ) as OnboardingTab[];
+              if (nextIntegration.kind !== "app") {
+                return;
+              }
+              const nextTabs = getOnboardingTabs(nextIntegration);
               if (!nextTabs.includes(selectedTab)) {
                 setSelectedTab(nextTabs[0]);
               }
             }}
           />
-          <OnboardingLanguageTabs
+          <IntegrationSteps
             integration={integration}
-            effectiveTab={effectiveTab}
+            selectedTab={selectedTab}
             setSelectedTab={setSelectedTab}
             projectName={projectName}
             generatedApiKey={generatedApiKey}

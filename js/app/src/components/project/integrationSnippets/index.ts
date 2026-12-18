@@ -43,7 +43,16 @@ export {
   getPerplexityCodeTypescript,
 } from "./perplexity";
 export { getTogetherCodePython, getTogetherCodeTypescript } from "./together";
-export { getEnvironmentVariables } from "./environmentVariables";
+export {
+  getEnvironmentVariables,
+  getPhoenixConnection,
+} from "./environmentVariables";
+export {
+  getCodingAgentInstallCommand,
+  type CodingAgentInstallerName,
+  type ContentCapture,
+  type OperatingSystem,
+} from "./codingAgentInstallCommand";
 export { getOpenLLMetryCodePython } from "./openllmetry";
 export { getVercelAiSdkCodeTypescript } from "./vercelAiSdk";
 export { getXaiCodePython, getXaiCodeTypescript } from "./xai";
