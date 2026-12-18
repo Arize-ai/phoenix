@@ -281,6 +281,7 @@ async def test_experiment_json_and_csv_export_with_errored_run(
     [
         pytest.param("評価 run", "%E8%A9%95%E4%BE%A1%20run", id="non-latin-1"),
         pytest.param('say "hi"', "say%20%22hi%22", id="double-quote"),
+        pytest.param("trial/run", "trial%2Frun", id="slash"),
     ],
 )
 async def test_experiment_json_and_csv_export_encode_the_experiment_name(
