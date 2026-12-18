@@ -55,6 +55,16 @@ The proxy substitutes placeholders in HTTPS request headers only. Send the secre
 
 If a service only accepts credentials in the body or query string, secrets cannot authenticate to it. Use header-based authentication.
 
+### Proxy environment variables
+
+The sandbox points clients to the proxy with the `HTTP_PROXY` and `HTTPS_PROXY` environment variables. A client that ignores these variables connects to the service directly, so the service receives the placeholder and rejects the request. The real value is not exposed, because the sandbox holds only the placeholder.
+
+- **`curl` and Python libraries** such as `requests` and `httpx` read the variables by default.
+- **Node.js** reads the variables only when `NODE_USE_ENV_PROXY` is set to `1`, or when it is started with `--use-env-proxy`. The setting covers the built-in `fetch` and the shared pool of HTTPS connections, `https.globalAgent`.
+- **Libraries that create their own `https.Agent`** connect directly, even with that setting. Give them `https.globalAgent`, or create their agent with `proxyEnv: process.env`.
+
+For an example with OpenTelemetry exporters, see [agent tracing credentials](../platform/agent-tracing.md#credentials).
+
 ### Response scrubbing
 
 The proxy also scrubs responses. If an upstream response contains the real secret value, the proxy rewrites it back to the placeholder before the response reaches the sandbox. Code in the sandbox can never read the plaintext, even when the destination echoes it back.

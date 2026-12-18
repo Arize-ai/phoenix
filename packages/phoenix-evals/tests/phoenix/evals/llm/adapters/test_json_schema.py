@@ -1,6 +1,6 @@
 from typing import Any, Dict, List
 
-from phoenix.evals.llm.adapters.json_schema import close_objects, walk_schema
+from phoenix.evals.llm._adapters._json_schema import close_objects, walk_schema
 
 
 def test_closes_nested_objects() -> None:

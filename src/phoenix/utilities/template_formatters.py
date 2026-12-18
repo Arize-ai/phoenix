@@ -23,6 +23,7 @@ from pystache.parser import (  # type: ignore[import-untyped]
     _EscapeNode,
     _InvertedNode,
     _LiteralNode,
+    _PartialNode,
     _SectionNode,
 )
 from typing_extensions import assert_never
@@ -288,45 +289,93 @@ class _ChargedSectionBody:
 
 
 class _ChargedInterpolation:
-    """A variable tag that charges its value's length each time it renders."""
+    """A variable tag that charges its value's length, or a lookup's cost, each time it renders."""
 
-    def __init__(self, *, node: Any, budget: TemplateRenderBudget) -> None:
+    def __init__(self, *, node: Any, lookup_charge: int, budget: TemplateRenderBudget) -> None:
         self._node = node
+        self._lookup_charge = lookup_charge
         self._budget = budget
 
     def render(self, engine: Any, context: Any) -> str:
+        self._budget.charge(self._lookup_charge)
         text = cast(str, self._node.render(engine, context))
-        self._budget.charge(len(text))
+        self._budget.charge(max(0, len(text) - self._lookup_charge))
         return text
 
 
-# A pass through a section takes up to about a microsecond even when its body is empty,
-# far longer than its output takes to copy. Charging each pass at least this much stops
-# tiny nested sections after 500,000 passes, in well under a second. Most real section
-# bodies are longer than this, so they're charged their length.
-_MIN_SECTION_PASS_CHARGE = 20
+class _ChargedLookup:
+    """A section, inverted section, or partial tag that charges a lookup's cost each time
+    it renders."""
+
+    def __init__(self, *, node: Any, lookup_charge: int, budget: TemplateRenderBudget) -> None:
+        self._node = node
+        self._lookup_charge = lookup_charge
+        self._budget = budget
+
+    def render(self, engine: Any, context: Any) -> str:
+        self._budget.charge(self._lookup_charge)
+        return cast(str, self._node.render(engine, context))
 
 
-def _charge_parse_tree(*, parse_tree: list[Any], budget: TemplateRenderBudget) -> None:
+# A lookup or a pass through a section takes up to about a microsecond for each context
+# it searches, even when it renders nothing, far longer than its output takes to copy.
+# Charging at least this much per context searched stops a render that does nothing but
+# search in well under a second. Lookups that render more are charged their length.
+_CHARGE_PER_CONTEXT_SEARCHED = 20
+
+# Each section adds a context that every lookup inside it searches. Real prompts nest a
+# few levels deep.
+_MAX_SECTION_DEPTH = 100
+
+
+def _charge_parse_tree(
+    *, parse_tree: list[Any], budget: TemplateRenderBudget, section_depth: int = 0
+) -> None:
     """Wraps nodes so they charge the budget as they render.
 
     This edits pystache's private parse tree, so the render-limit tests break if a
     pystache release changes it.
+
+    Raises:
+        TemplateFormatterError: If sections are nested more than `_MAX_SECTION_DEPTH`
+            levels deep.
     """
+    lookup_charge = _CHARGE_PER_CONTEXT_SEARCHED * (section_depth + 1)
     for index, node in enumerate(parse_tree):
+        if isinstance(node, (_SectionNode, _InvertedNode)) and section_depth >= _MAX_SECTION_DEPTH:
+            raise TemplateFormatterError(
+                f"Template sections are nested too deeply: at most {_MAX_SECTION_DEPTH} "
+                "levels are allowed"
+            )
         if isinstance(node, _SectionNode):
-            _charge_parse_tree(parse_tree=node.parsed._parse_tree, budget=budget)
+            _charge_parse_tree(
+                parse_tree=node.parsed._parse_tree, budget=budget, section_depth=section_depth + 1
+            )
             node.parsed = _ChargedSectionBody(
                 body=node.parsed,
-                body_length=max(_MIN_SECTION_PASS_CHARGE, node.index_end - node.index_begin),
+                body_length=max(lookup_charge, node.index_end - node.index_begin),
                 budget=budget,
             )
+            parse_tree[index] = _ChargedLookup(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
         elif isinstance(node, _InvertedNode):
-            # An inverted section renders at most once per pass of the text around it,
-            # which is already charged.
-            _charge_parse_tree(parse_tree=node.parsed_section._parse_tree, budget=budget)
+            _charge_parse_tree(
+                parse_tree=node.parsed_section._parse_tree,
+                budget=budget,
+                section_depth=section_depth + 1,
+            )
+            parse_tree[index] = _ChargedLookup(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
+        elif isinstance(node, _PartialNode):
+            parse_tree[index] = _ChargedLookup(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
         elif isinstance(node, (_EscapeNode, _LiteralNode)):
-            parse_tree[index] = _ChargedInterpolation(node=node, budget=budget)
+            parse_tree[index] = _ChargedInterpolation(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
 
 
 def render_mustache(
@@ -339,19 +388,19 @@ def render_mustache(
     """
     Render a Mustache template, stopping as soon as the render passes the budget.
 
-    The budget is charged as the render runs: the template's text once, each variable's
-    value each time it renders, and a section's text on every pass through the section.
-    The charge is never less than the output, and it grows with every pass, so nested
-    sections stop at the limit even when they render nothing.
+    The budget is charged as the render runs: the template's text once, each variable
+    tag, section tag, and partial tag each time it renders, and a section's text on every pass
+    through the section. Each charge is at least the output it adds and at least the cost
+    of the lookup behind it, so a render stops at the limit even when it renders nothing.
 
     Raises:
         TemplateFormatterError: If the render passes the budget, or if sections are
-            nested deeper than Python's recursion limit allows.
+            nested more than `_MAX_SECTION_DEPTH` levels deep.
     """
     budget.charge(len(template))
-    parsed_template = pystache.parse(template)
-    _charge_parse_tree(parse_tree=parsed_template._parse_tree, budget=budget)
     try:
+        parsed_template = pystache.parse(template)
+        _charge_parse_tree(parse_tree=parsed_template._parse_tree, budget=budget)
         return cast(str, renderer.render(parsed_template, variables))
     except RecursionError as error:
         raise TemplateFormatterError("Template sections are nested too deeply") from error

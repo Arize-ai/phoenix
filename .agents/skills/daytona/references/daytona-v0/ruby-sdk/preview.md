@@ -1,3 +1,13 @@
+## Contents
+
+- Authentication
+- Standard preview URL
+- Signed preview URL
+- WebSockets
+- Warning page
+- See Also
+
+
 
 
 Daytona provides preview URLs for accessing services running in your sandboxes. Any process listening for HTTP traffic on ports `1` - `65535` can be previewed through a generated URL.
@@ -77,6 +87,34 @@ curl https://3000-<value>.proxy.daytona.work
 ```
 > **Tip:**
 > Port `22222` is used by the [web terminal](../platform/web-terminal.md) to access the terminal using preview URLs.
+
+## WebSockets
+
+Preview URLs support WebSocket connections. Daytona detects WebSocket upgrade requests and proxies them for both standard and signed preview URLs. WebSocket connections skip the [warning page](#warning-page).
+
+| **Preview URL** | **WebSocket URL**                              | **Authentication**                         |
+| --------------- | ---------------------------------------------- | ------------------------------------------ |
+| Standard        | **`wss://{port}-{sandboxId}.{daytonaProxyDomain}`** | **`x-daytona-preview-token`** header  |
+| Signed          | **`wss://{port}-{token}.{daytonaProxyDomain}`**     | None. The token is embedded in the URL |
+
+```python
+import asyncio
+import websockets
+
+async def main():
+    # Standard preview URL: send the token in a header
+    async with websockets.connect(
+        "wss://3000-sandbox-123456.proxy.daytona.work",
+        additional_headers={"x-daytona-preview-token": "vg5c0ylmcimr8b_v1ne0u6mdnvit6gc0"},
+    ) as ws:
+        await ws.send("hello")
+
+    # Signed preview URL: no header required
+    async with websockets.connect("wss://3000-<value>.proxy.daytona.work") as ws:
+        await ws.send("hello")
+
+asyncio.run(main())
+```
 
 ## Warning page
 

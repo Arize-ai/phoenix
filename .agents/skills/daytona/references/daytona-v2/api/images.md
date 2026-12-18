@@ -92,7 +92,7 @@ Assembles the uploaded parts and verifies the stored archive: its size and SHA-2
 
 `GET /images`
 
-Images are returned newest first.
+Images are returned newest first. Deprecated: use `GET /images/search` to list the project's images.
 
 **Auth:** `api_key` (`read:images`), `platform_token` (`read:images`)
 
@@ -181,7 +181,7 @@ Searches the project's images using the supplied filters. Results may be briefly
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `q` | query | string | No | Free text over the image name. A value that is an image ID matches that image exactly. |
+| `q` | query | string | No | Free text over the image name, including any case-insensitive substring of it. A value that is an image ID matches that image exactly. |
 | `name` | query | string | No | Match this exact image name. |
 | `name_prefix` | query | string | No | `name` starts with this string (case-sensitive). |
 | `status` | query | array of [ImageStatus](./schemas.md#imagestatus) | No | Comma-separated build statuses. An unrecognized value answers 400. |
@@ -218,7 +218,7 @@ Searches the project's images using the supplied filters. Results may be briefly
 
 `GET /images/{id}`
 
-Optionally waits for the image to reach a requested status.
+Optionally waits for the image to reach a requested status. A platform image is returned by its ID; a name resolves the project's own images only.
 
 **Auth:** `api_key` (`read:images`), `platform_token` (`read:images`)
 
@@ -428,7 +428,8 @@ Captures the sandbox disk as an image. A persistent, stopped macOS sandbox produ
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The sandbox class does not support image capture (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not running (`CONFLICT`), or the image name already exists (`IMAGE_NAME_TAKEN`). A macOS sandbox is not persistent or not stopped (`CONFLICT`). The sandbox is still starting (Linux, Windows) or stopping (macOS); retry after the delay in the Retry-After header (`SANDBOX_TRANSITION_IN_PROGRESS`). The sandbox's disk is not ready yet; retry the capture later (`DISK_NOT_READY`). The macOS image is larger than the organization's image size limit (`IMAGE_TOO_LARGE`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox class does not support image capture (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not running (`CONFLICT`), the sandbox was booted from an image this project does not own (`CONFLICT`), or the image name already exists (`IMAGE_NAME_TAKEN`). A macOS sandbox is not persistent or not stopped (`CONFLICT`). The sandbox is still starting (Linux, Windows) or stopping (macOS); retry after the delay in the Retry-After header (`SANDBOX_TRANSITION_IN_PROGRESS`). The sandbox's disk is not ready yet; retry the capture later (`DISK_NOT_READY`). The macOS image is larger than the organization's image size limit (`IMAGE_TOO_LARGE`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | The image capture cannot be accepted now, for example while the job queue or the region is unavailable; retry later (`SERVICE_UNAVAILABLE`). The same code answers a sandbox whose image has conflicting owners, which a retry does not fix; contact support. | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---

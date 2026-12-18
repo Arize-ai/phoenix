@@ -17,7 +17,7 @@ pytest.importorskip("google.genai")
 
 from google.genai import errors as gerrors  # noqa: E402
 
-from phoenix.evals.llm.adapters.google.adapter import (  # noqa: E402
+from phoenix.evals.llm._adapters.google.adapter import (  # noqa: E402
     GoogleGenAIAdapter,
     GoogleGenAIRateLimitError,
 )

@@ -5,7 +5,7 @@ from typing import Optional
 
 import pytest
 
-from phoenix.client.utils.parse_env_headers import parse_env_headers
+from phoenix.client.utils._parse_env_headers import parse_env_headers
 
 
 @pytest.mark.parametrize(

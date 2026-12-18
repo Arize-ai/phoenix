@@ -13,6 +13,14 @@ if TYPE_CHECKING:
 
     from phoenix.client import AsyncClient, Client
 
+__all__ = [
+    "get_retrieved_documents",
+    "get_input_output_context",
+    "get_qa_with_reference",
+    "async_get_retrieved_documents",
+    "async_get_input_output_context",
+]
+
 
 DOCUMENT_CONTENT = DocumentAttributes.DOCUMENT_CONTENT
 DOCUMENT_SCORE = DocumentAttributes.DOCUMENT_SCORE

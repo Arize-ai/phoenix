@@ -377,6 +377,7 @@ Each SDK folder contains the same set of feature guides with language-specific e
 | [bring-your-own-compute.md](./platform/bring-your-own-compute.md) | Run your own runner machines (BYOC) |
 | [custom-preview-proxy.md](./platform/custom-preview-proxy.md) | Self-hosted preview proxy with custom domains |
 | [otel-collection.md](./platform/otel-collection.md) | Export traces, logs, and metrics to an OTLP backend |
+| [agent-tracing.md](./platform/agent-tracing.md) | Trace agent runs in sandboxes to Grafana Cloud, Arize, Langfuse, LangSmith, or Datadog |
 | [agent-skills.md](./platform/agent-skills.md) | Installing this agent skill |
 | [playground.md](./platform/playground.md) | Browser-based playground |
 | [acceptable-use.md](./platform/acceptable-use.md) | Acceptable use guidelines |

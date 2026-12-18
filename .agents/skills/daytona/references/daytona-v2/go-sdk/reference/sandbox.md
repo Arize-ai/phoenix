@@ -16,6 +16,8 @@
 - [SandboxAccessToken](#sandboxaccesstoken)
 - [SandboxArtifactJSON](#sandboxartifactjson)
 - [SandboxClass](#sandboxclass)
+- [SandboxDesktopJSON](#sandboxdesktopjson)
+- [SandboxDesktopResolutionJSON](#sandboxdesktopresolutionjson)
 - [SandboxHandleJSON](#sandboxhandlejson)
 - [SandboxInfo](#sandboxinfo)
 - [SandboxLifecycleJSON](#sandboxlifecyclejson)
@@ -356,8 +358,10 @@ their handle with a nil error when the wait times out, fails a read, or ends
 in a terminal state; check State() or Info(). If the server accepted the request,
 the returned *Sandbox is non-nil even when err is non-nil: delete it or keep it.
 Caller cancellation or deadline expiry remains reachable through errors.Is.
-If the POST itself is interrupted, the outcome is unknown. Fork has no
-idempotency key: inspect existing forks before retrying to avoid duplicates.
+If the POST itself is interrupted, reuse a caller-supplied IdempotencyKey
+with the same source and options to get the original fork. Reusing a key
+for a different fork returns ErrConflict. A fork that is no longer
+available returns ErrGone. Deleting the fork releases its key.
 The fork never inherits the source's toolbox override or access token.
 Sources with attached volumes currently return ErrConflict.
 A sandbox still starting, stopping or pausing is retried for up to 30 seconds on a
@@ -595,18 +599,37 @@ ErrStaleNetworkPolicyRevision, without retrying.
 func (s *Sandbox) Restart(ctx context.Context, opts *LifecycleWaitOptions) error
 ```
 
-Restart restarts a running persistent sandbox and waits until it is started
-again.
+Restart restarts a running sandbox and waits until it is up again.
 
-The sandbox stops, keeping its disk, then starts again; running processes and
-memory are not kept. Linux and Windows sandboxes only. The wait budget,
-counted from the restart's acceptance, is 60 seconds when Timeout is zero; NoWait
-returns once the restart is accepted, and WaitForever waits with no deadline
-(the context still applies).
+A persistent Linux or Windows sandbox stops, keeping its disk, then starts
+again, and the wait ends when it is started again. A GPU sandbox that runs in
+a virtual machine reboots in place instead, keeping its GPUs, address and
+disk: it stays started throughout, and the wait ends once its toolbox answers
+again (the sandbox's own setup, such as its user and environment, may still
+be finishing for a moment). Either way running processes and memory are
+not kept. The wait budget, counted from the restart's acceptance, is 60
+seconds when Timeout is zero; NoWait returns once the restart is accepted, and
+WaitForever waits with no deadline (the context still applies).
 
-The wait counts started only after it has seen the sandbox leave it
-(stopping, stopped or a start state), so the started before the restart never
-ends it. Each step waits as the README's "How waits work" describes; a state
+The API's answer says which restart it is: running for a reboot in place,
+stopping (or any other status) for a stop and a start. For a reboot in place
+the wait asks the sandbox's toolbox for its version, at most every half
+second; an answer that fails transiently (no response, a client timeout, HTTP
+429 other than LIMIT_EXCEEDED, a 5xx other than 501: the rebooting guest) is
+asked again with backoff within the budget, and the timeout
+(ErrRequestTimeout) then wraps the last failure. A toolbox that answers that
+the sandbox is not running (ErrSandboxNotRunning) or that it failed to start
+(ErrSandboxStartFailed, the answer after a reboot that failed) ends the wait
+with one read of the sandbox: a state other than started (error after a
+failed reboot) returns *SandboxTerminalStateError with the sandbox's reason,
+else the toolbox's error is returned. Any other failure returns at once. A handle with no toolbox URL (one
+built from an id) reads the sandbox once first. An answer without a status
+string returns ErrBadRequest (source SDK) with nothing waited for; with
+NoWait the answer is not read.
+
+For a stop and a start, the wait counts started only after it has seen the
+sandbox leave it (stopping, stopped or a start state), so the started before
+the restart never ends it. Each step waits as the README's "How waits work" describes; a state
 the events stream already held when a step began (possibly from before the
 restart) counts only once a fresh snapshot shows it if it is the target,
 while a held terminal state gets the shared confirming read, as for any
@@ -626,10 +649,15 @@ always in order: a read that shows a start state before the stop can let the
 started before the restart end the wait.
 
 Whether the sandbox can restart is the API's decision; a refusal surfaces as
-its typed error: a sandbox class that cannot restart (macOS) returns
-ErrNotSupportedForClass, a sandbox that is not persistent or not running
+its typed error: a sandbox class that cannot restart (macOS, or a GPU sandbox
+that does not run in a virtual machine) returns ErrNotSupportedForClass, a
+sandbox that is not persistent, not running or already restarting
 ErrConflict with CodeConflict, a suspended organization ErrOrgSuspended, and
 a project at its monthly budget ErrProjectBudgetExceeded.
+ErrServiceUnavailable (503) means the platform could not start the restart
+or, for a GPU sandbox, that a restart is still under way: check the sandbox
+(its toolbox answers again once the reboot is done) before retrying, since a
+retry reboots it again.
 
 #### Sandbox.Resume
 
@@ -657,6 +685,9 @@ with its disk when the reservation ends, and Start can then start it under
 another reservation. A suspended organization returns ErrOrgSuspended, a
 project at its monthly budget ErrProjectBudgetExceeded, and a resume the
 platform cannot take now ErrServiceUnavailable.
+HTTP 503 (any code) and 429 (except LIMIT_EXCEEDED) refusals retry as on
+Start; only refused attempts and retry pauses reduce readiness.
+NoWait disables retries; WaitForever removes the SDK deadline.
 
 #### Sandbox.RotateSigningKey
 
@@ -676,7 +707,9 @@ func (s *Sandbox) RunCode(ctx context.Context, code string, opts *RunCodeOptions
 ```
 
 RunCode executes code through Interpreter.Run. Context-free runs share state
-per language. Explicit context loss returns ErrSessionNotFound without retry.
+per language. Explicit context loss returns ErrSessionNotFound without retry,
+and an explicit context whose kernel exited returns ErrSessionEnded (410)
+until it is deleted and created again.
 
 The first run of a language starts its kernel and installs it when the image
 does not ship it: Python installs ipykernel from PyPI (pypi.org,
@@ -688,12 +721,14 @@ prevents the install: allow them or use an image that ships the kernel. When
 the sandbox ends the run before the code reaches a kernel (most often a kernel
 that could not be installed or started), RunCode returns ErrKernelUnavailable
 (source SDK) carrying the sandbox's setup diagnostic, alongside the partial
-result with ProcessReasonFailed. The sandbox reports no error code for such a
-run: a context already gone when the run is submitted returns
-ErrSessionNotFound, but one deleted while the run waits behind another run in
-it ends the run this way and returns ErrKernelUnavailable. A kernel lost
-mid-run returns its partial output with ProcessReasonLost and a nil error; the
-next run starts a new kernel.
+result with ProcessReasonFailed. A run that waited behind another run in an
+explicit context that ended meanwhile (its kernel exited, or the context was
+deleted) returns ErrSessionEnded (410, source SDK) carrying the sandbox's
+diagnostic instead, with the same partial result. A kernel lost mid-run
+returns its partial output with ProcessReasonLost and a nil error; its state
+is gone. Context-free runs start a new kernel on the next run; an explicit
+context has ended, and every later run in it returns ErrSessionEnded until it
+is deleted and created again.
 
 **Example**:
 
@@ -752,6 +787,13 @@ It always submits start without reading or handling the current state locally.
 The API decides whether it can start; refusals return the API's typed error
 unchanged, including ErrConflict for running or transitioning sandboxes.
 NoWait returns once accepted, without any reads.
+HTTP 503 (any code) and 429 (except LIMIT_EXCEEDED) refusals retry within
+that same budget. Only refused attempts and retry pauses reduce readiness,
+not the accepted request's duration. Server hints, including zero, set the pause; without one,
+it is 1 second doubling to 10 seconds. NoWait disables retries; WaitForever
+removes the SDK deadline. An unadmittable retry returns the last refusal.
+Admitted requests keep their ordinary request timeout and caller context;
+transport failures and other statuses are never retried.
 The wait after acceptance is the wait every call makes (the README's "How
 waits work"), with one difference: a started state the events stream already
 held before the request may predate it, so it ends the wait only once the
@@ -1063,10 +1105,13 @@ type ForkOptions struct {
 	// Wait defaults to 60 seconds. NoWait performs only the POST; WaitForever
 	// has no SDK deadline. Positive fractional durations are supported.
 	Wait time.Duration
+	// IdempotencyKey replays the same fork when the source and options match.
+	// Empty generates a fresh key per call, even for named forks.
+	IdempotencyKey string
 }
 ```
 
-ForkOptions selects the fork's name, memory copying and observation budget.
+ForkOptions selects the fork's name, memory copying, observation budget and retry key.
 
 ## GetSandboxOptions
 
@@ -1285,8 +1330,38 @@ const (
 	SandboxClassLinux SandboxClass = "linux"
 	// SandboxClassMacOS identifies macOS sandboxes.
 	SandboxClassMacOS SandboxClass = "macos"
+	// SandboxClassGPU identifies GPU sandboxes.
+	SandboxClassGPU SandboxClass = "gpu"
 )
 ```
+
+## SandboxDesktopJSON
+
+```go
+type SandboxDesktopJSON struct {
+	// Environment is the normalized environment.
+	Environment DesktopEnvironment `json:"environment"`
+	// RawEnvironment is the server's environment verbatim.
+	RawEnvironment string `json:"rawEnvironment"`
+	// Resolution is the desktop size in pixels.
+	Resolution SandboxDesktopResolutionJSON `json:"resolution"`
+}
+```
+
+SandboxDesktopJSON is DesktopSettings in SandboxHandleJSON.
+
+## SandboxDesktopResolutionJSON
+
+```go
+type SandboxDesktopResolutionJSON struct {
+	// Width is the width in pixels.
+	Width int `json:"width"`
+	// Height is the height in pixels.
+	Height int `json:"height"`
+}
+```
+
+SandboxDesktopResolutionJSON is a desktop size in SandboxHandleJSON.
 
 ## SandboxHandleJSON
 
@@ -1312,13 +1387,21 @@ type SandboxHandleJSON struct {
 	CPU *float64 `json:"cpu,omitempty"`
 	// CPUMax is the CPU limit in cores.
 	CPUMax *float64 `json:"cpuMax,omitempty"`
-	// Memory is reserved memory in GiB.
+	// MemoryMiB is reserved memory in MiB.
+	MemoryMiB *int64 `json:"memoryMib,omitempty"`
+	// MemoryMaxMiB is the memory limit in MiB.
+	MemoryMaxMiB *int64 `json:"memoryMaxMib,omitempty"`
+	// DiskMiB is writable capacity in MiB.
+	DiskMiB *int64 `json:"diskMib,omitempty"`
+	// DiskMaxMiB is the disk limit in MiB.
+	DiskMaxMiB *int64 `json:"diskMaxMib,omitempty"`
+	// Deprecated: GiB; use MemoryMiB.
 	Memory *float64 `json:"memory,omitempty"`
-	// MemoryMax is the memory limit in GiB.
+	// Deprecated: GiB; use MemoryMaxMiB.
 	MemoryMax *float64 `json:"memoryMax,omitempty"`
-	// Disk is writable capacity in GiB.
+	// Deprecated: GiB; use DiskMiB.
 	Disk *float64 `json:"disk,omitempty"`
-	// DiskMax is the disk limit in GiB.
+	// Deprecated: GiB; use DiskMaxMiB.
 	DiskMax *float64 `json:"diskMax,omitempty"`
 	// SandboxClass is the normalized operating-system class.
 	SandboxClass SandboxClass `json:"sandboxClass,omitempty"`
@@ -1326,10 +1409,21 @@ type SandboxHandleJSON struct {
 	RawSandboxClass string `json:"rawSandboxClass,omitempty"`
 	// Persistent reports disk persistence.
 	Persistent *bool `json:"persistent,omitempty"`
+	// KVM reports nested virtualization (/dev/kvm).
+	KVM *bool `json:"kvm,omitempty"`
+	// Desktop is the stored desktop settings (DesktopSettings), when a read
+	// reported them: those of the create, or for a sandbox restored from a
+	// snapshot or forked, those captured from its source. Not live display state.
+	Desktop *SandboxDesktopJSON `json:"desktop,omitempty"`
 	// Spot reports interruptible capacity.
 	Spot *bool `json:"spot,omitempty"`
 	// SpotEvictedAt is the server's RFC 3339 timestamp verbatim.
 	SpotEvictedAt string `json:"spotEvictedAt,omitempty"`
+	// GPUCount is the number of GPUs the API reported; nil when none was
+	// reported, while 0 is a reported count.
+	GPUCount *int `json:"gpuCount,omitempty"`
+	// GPUType is the GPU type the API reported; empty when none was reported.
+	GPUType GPUType `json:"gpuType,omitempty"`
 	// LifecyclePolicy is the observed automatic expiry policy.
 	LifecyclePolicy *SandboxLifecycleJSON `json:"lifecyclePolicy,omitempty"`
 	// ForkedFrom identifies the source sandbox.
@@ -1355,7 +1449,7 @@ type SandboxHandleJSON struct {
 
 SandboxHandleJSON is a credential- and URL-free camelCase metadata snapshot,
 shared with the other SDKs. Nil optional fields are omitted, including unknown
-capacity on a create handle. Memory and disk are GiB; CPU is cores.
+capacity on a create handle. Use MiB capacity fields; CPU is cores.
 This is not reconnectable data: resume with client.Get(ctx, json.SandboxID, nil).
 
 ## SandboxInfo
@@ -1392,11 +1486,39 @@ type SandboxInfo struct {
 	MacBootMode MacBootMode
 	// Persistent reports disk persistence; nil means not reported.
 	Persistent *bool
+	// KVM reports whether the sandbox was created with nested
+	// virtualization, so it has /dev/kvm; nil means not reported. A Create
+	// or CreateFromBuild handle holds the requested value (nil when the
+	// create left it to the server default) until a read reports it. A read
+	// that omits it keeps the value the handle already knows.
+	KVM *bool
+	// Desktop is the desktop the sandbox was created with, or for a forked
+	// or snapshot-restored sandbox the one captured from its source (see
+	// DesktopSettings), read from every response that carries it: Get,
+	// Refresh, and List and Search items. Nil for a sandbox without a desktop,
+	// and on a Create or Fork handle until a read (Refresh), since those
+	// responses have no such field. A wait's batched read, whose items omit
+	// it, keeps the value the handle has. A List or Search item also keeps
+	// its own value when the detail read for its toolbox omits the field,
+	// while Refresh takes the detail as it is: one that omits the field
+	// clears the value.
+	Desktop *DesktopSettings
 	// Spot reports interruptible capacity; nil means not reported.
 	Spot *bool
 	// SpotEvictedAt is zero until an eviction is reported.
 	SpotEvictedAt time.Time
 
+	// GPUCount is the number of GPUs the API reports for the sandbox. Nil when
+	// no read has reported it (a create response does not carry it); 0 is a
+	// reported count, as a Linux or macOS sandbox may report it.
+	GPUCount *int
+	// GPUType is the GPU type the API reports for the sandbox, such as
+	// GPUTypeH100, or GPUTypeGB10 for a DGX Spark; a type this SDK does not
+	// list is kept as reported. Empty when no read has reported it (a create
+	// response does not carry it), for a sandbox without GPUs, and while the
+	// platform does not know a GPU sandbox's type yet (before it is placed on
+	// a machine).
+	GPUType GPUType
 	// LifecyclePolicy is the observed automatic expiry policy.
 	LifecyclePolicy *LifecyclePolicy
 	// ForkedFrom identifies the source sandbox of a fork.

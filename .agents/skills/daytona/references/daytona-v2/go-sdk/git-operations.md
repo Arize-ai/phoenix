@@ -2,11 +2,11 @@
 
 Git repository management for agents and programs.
 
-Git operations are the version control actions that an AI agent or a program runs on a Git repository inside a sandbox. They let an agent work on code from a remote repository and share it as a branch for review. Each change is recorded as a commit, so the work of an agent can be reviewed and reverted.
+Git operations are the version control actions that an AI agent or a program runs on a Git repository inside a sandbox. They let an agent work on code from a remote repository and share it as a branch for review.
 
-Daytona runs Git operations on repositories in the filesystem of a sandbox, where code in the sandbox sees their changes. Each operation acts on one repository at a path in the sandbox. The repository stays in the sandbox between operations, and commits that are not pushed are deleted with the sandbox.
+Daytona runs Git operations on repositories in the filesystem of a sandbox, where code in the sandbox sees their changes. Each operation acts on one repository at a path in the sandbox. The repository belongs to that sandbox, apart from the remote that it was cloned from.
 
-Use Git operations when an agent works on code from a repository in a sandbox and shares its changes. To run Git commands in a shell instead, use [process execution](./process-execution.md). An operation that reaches a remote runs for at most 31 minutes in the sandbox.
+Use Git operations when an agent works on code from a repository in a sandbox and shares its changes. To run Git commands in a shell instead, use [process execution](./process-execution.md). Every change of the agent then lands as a commit, so a person can review or revert it.
 
 ## Contents
 
@@ -31,15 +31,15 @@ Use Git operations when an agent works on code from a repository in a sandbox an
 
 Git operations are used when a sandbox works on code that lives in a Git repository.
 
-- **Coding agents.** An agent clones a repository, changes code, commits, and pushes a branch for review. Every step runs through the API, with no shell commands in the sandbox. In the SDKs, clone, push, and pull accept a timeout for each call, with a default of 30 minutes.
+- **Coding agents.** An agent clones a repository, changes code, commits, and pushes a branch for review. Every step runs through the API, with no shell commands in the sandbox.
 
-- **Branch checks.** A sandbox checks out a branch and runs its tests in isolation. Each branch gets its own sandbox, so one run does not affect another. A clone can also check out a specific commit, which leaves the repository on a detached HEAD.
+- **Branch checks.** A sandbox checks out a branch and runs its tests in isolation. Each branch gets its own sandbox, so one run does not affect another.
 
-- **Private repositories.** A username and a personal access token passed with each clone, push, or pull authenticate against private repositories. The credentials are not written to the repository configuration or the remote URL. Without both a username and a password, Git runs without credentials and does not prompt, so the operation fails.
+- **Private repositories.** Each operation that reaches a private remote carries its own credentials for the Git host.
 
-- **Change inspection.** Status, branches, and commit history are read without a shell, for example to show an agent's changes before a commit. Status reports the current branch, how far it is ahead of and behind its upstream, and the state of each changed file. History lists every commit reachable from the current commit, newest first, with the author and timestamp of each.
+- **Change inspection.** Status, branches, and commit history are read without a shell, for example to show an agent's changes before a commit. Status compares the working tree with the last commit, and history shows the commits that led to it.
 
-- **Rollback of failed attempts.** Reset and restore discard uncommitted changes or unstage files. An agent returns the repository to a known commit and tries again. Restore also accepts a commit, a branch, or a tag as its source.
+- **Rollback of failed attempts.** Reset and restore discard uncommitted changes or unstage files. An agent returns the repository to a known commit and tries again.
 
 ## Clone repositories
 
@@ -70,7 +70,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.Git().Clone(ctx, "https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo", nil)
+	err = sandbox.Git().Clone(ctx, "https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo", nil) // [!code highlight] [!code word:Git().Clone:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -80,14 +80,19 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `url` | Sets the repository to clone.<br />**Required**<br />**Format:** a repository URL or a local path |
-| `path` | Sets the destination directory in the sandbox.<br />**Required**<br />**Format:** an absolute path, or a path relative to the WORKDIR of the image on Linux (the home directory of root when the image sets none or `/`) or to `/Users/lume` on macOS |
-| `Branch` | Sets the branch to check out after the clone.<br />**Default:** the default branch of the remote |
+| `path` | Sets the destination directory in the sandbox.<br />**Required**<br />**Format:** an absolute path, or a path relative to the WORKDIR of the image (the home directory of root when the image sets none or `/`) |
+| `Branch` | Sets the branch to check out after the clone.<br />**Default:** the default branch of the remote<br />**Only with:** no CommitID |
 | `CommitID` | Sets the commit to check out on a detached HEAD after the clone.<br />**Format:** a full commit hash |
 | `Depth` | Sets the number of commits to fetch for a shallow clone.<br />**Minimum:** `1`<br />**Maximum:** `2147483647` |
 | `InsecureSkipTLS` | Skips TLS certificate verification for this clone.<br />**Default:** `false` |
-| `Password` | Sets the password or personal access token for the remote. |
+| `Password` | Sets the password or personal access token for the remote.<br />**Only with:** Username |
 | `Timeout` | Sets how long the SDK waits for the call.<br />**Default:** `30*time.Minute`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoTimeout` for no limit |
-| `Username` | Sets the username for the remote. |
+| `Username` | Sets the username for the remote.<br />**Only with:** Password |
+
+> **Notes:**
+>
+> - **Prerequisites:** The destination directory must be empty or not exist.
+> - **Effects:** The request does not write the credentials to the repository configuration or the remote URL.
 
 ## Get repository status
 
@@ -124,7 +129,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	status, err := sandbox.Git().Status(ctx, "/home/daytona/workspace/repo")
+	status, err := sandbox.Git().Status(ctx, "/home/daytona/workspace/repo") // [!code highlight] [!code word:Git().Status:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -142,6 +147,10 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
+
+> **Notes:**
+>
+> - **Compatibility:** The request cannot read a bare repository.
 
 ## Branch operations
 
@@ -182,7 +191,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	response, err := sandbox.Git().ListBranches(ctx, "/home/daytona/workspace/repo")
+	response, err := sandbox.Git().ListBranches(ctx, "/home/daytona/workspace/repo") // [!code highlight] [!code word:Git().ListBranches:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -231,7 +240,7 @@ func main() {
 	}
 
 	// Create a new branch
-	err = sandbox.Git().CreateBranch(ctx, "/home/daytona/workspace/repo", "new-feature")
+	err = sandbox.Git().CreateBranch(ctx, "/home/daytona/workspace/repo", "new-feature") // [!code highlight] [!code word:Git().CreateBranch:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -242,6 +251,10 @@ func main() {
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `name` | Sets the name of the new branch.<br />**Required** |
+
+> **Notes:**
+>
+> - **Effects:** The new branch starts at the current commit, and the current branch does not change, so check out the new branch before you commit to it.
 
 ### Check out branches
 
@@ -282,7 +295,7 @@ func main() {
 	}
 
 	// Checkout a branch
-	err = sandbox.Git().CheckoutBranch(ctx, "/home/daytona/workspace/repo", "feature-branch")
+	err = sandbox.Git().CheckoutBranch(ctx, "/home/daytona/workspace/repo", "feature-branch") // [!code highlight] [!code word:Git().CheckoutBranch:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -292,7 +305,11 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `branch` | Sets the branch to check out.<br />**Required** |
+| `branch` | Sets the branch to check out.<br />**Required**<br />**Format:** a branch name, not a commit or a tag |
+
+> **Notes:**
+>
+> - **Effects:** When the branch exists only on one remote, the request creates a local branch that tracks it.
 
 ### Delete branches
 
@@ -333,7 +350,7 @@ func main() {
 	}
 
 	// Delete a branch
-	err = sandbox.Git().DeleteBranch(ctx, "/home/daytona/workspace/repo", "old-feature", nil)
+	err = sandbox.Git().DeleteBranch(ctx, "/home/daytona/workspace/repo", "old-feature", nil) // [!code highlight] [!code word:Git().DeleteBranch:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -343,7 +360,7 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `name` | Sets the branch to delete.<br />**Required** |
+| `name` | Sets the branch to delete.<br />**Required**<br />**Format:** a branch name other than the checked-out branch |
 | `Force` | Deletes the branch even when it has unmerged commits.<br />**Default:** `false` |
 
 ## Stage changes
@@ -384,7 +401,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.Git().Add(ctx, "/home/daytona/workspace/repo", []string{"README.md"})
+	err = sandbox.Git().Add(ctx, "/home/daytona/workspace/repo", []string{"README.md"}) // [!code highlight] [!code word:Git().Add:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -440,10 +457,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	commit, err := sandbox.Git().Commit(ctx, "/home/daytona/workspace/repo", "Update documentation", &daytona.GitCommitOptions{
-		Author: "John Doe",
-		Email:  "john@example.com",
-	})
+	commit, err := sandbox.Git().Commit(ctx, "/home/daytona/workspace/repo", "Update documentation", &daytona.GitCommitOptions{ // [!code highlight] [!code word:Git().Commit:1]
+		Author: "John Doe", // [!code highlight]
+		Email:  "john@example.com", // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -458,6 +475,10 @@ func main() {
 | `Author` | Sets the author name of the commit.<br />**Required** |
 | `Email` | Sets the author email of the commit.<br />**Required** |
 | `AllowEmpty` | Allows a commit with nothing staged.<br />**Default:** `false` |
+
+> **Notes:**
+>
+> - **Effects:** The request records the author and email as both the author and the committer of this commit, and does not write them to the Git configuration.
 
 ## Remote operations
 
@@ -512,12 +533,12 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.Git().Push(ctx, "/home/daytona/workspace/repo", &daytona.GitPushOptions{
-		GitCredentialOptions: daytona.GitCredentialOptions{
-			Username: "git",
-			Password: "YOUR_GITHUB_TOKEN",
-		},
-	})
+	err = sandbox.Git().Push(ctx, "/home/daytona/workspace/repo", &daytona.GitPushOptions{ // [!code highlight] [!code word:Git().Push:1]
+		GitCredentialOptions: daytona.GitCredentialOptions{ // [!code highlight]
+			Username: "git", // [!code highlight]
+			Password: "YOUR_GITHUB_TOKEN", // [!code highlight]
+		}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -528,15 +549,21 @@ func main() {
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `Branch` | Sets the local branch to push.<br />**Default:** the current branch |
-| `Password` | Sets the password or personal access token for the remote. |
-| `Remote` | Sets the remote to push to.<br />**Default:** `origin`<br />**Format:** the name of a configured remote |
+| `Password` | Sets the password or personal access token for the remote.<br />**Only with:** Username |
+| `Remote` | Sets the remote to push to.<br />**Default:** `"origin"`<br />**Format:** the name of a configured remote |
 | `SetUpstream` | Sets the pushed branch as the upstream of the local branch.<br />**Default:** `false` |
 | `Timeout` | Sets how long the SDK waits for the call.<br />**Default:** `30*time.Minute`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoTimeout` for no limit |
-| `Username` | Sets the username for the remote. |
+| `Username` | Sets the username for the remote.<br />**Only with:** Password |
+
+> **Notes:**
+>
+> - **Compatibility:** On a detached HEAD, Branch is required.
+> - **Effects:** The request does not run the Git hooks of the repository.
+> - **Recovery:** If the remote branch has commits that the local branch lacks, pull them, then push again. The [pull](#pull-changes) works only when the local branch has no commits that the remote branch lacks.
 
 ### Pull changes
 
-Pull changes to bring the commits of a remote branch into a local branch. A pull fetches the new commits and adds them to the local branch, by moving the branch forward or by merging two diverged lines of work.
+Pull changes to bring the commits of a remote branch into a local branch. A pull fetches the new commits and moves the local branch forward to the latest of them.
 
 **main.go:**
 
@@ -568,7 +595,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.Git().Pull(ctx, "/home/daytona/workspace/repo", nil)
+	err = sandbox.Git().Pull(ctx, "/home/daytona/workspace/repo", nil) // [!code highlight] [!code word:Git().Pull:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -578,11 +605,16 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `Branch` | Sets the branch to pull. |
-| `Password` | Sets the password or personal access token for the remote. |
-| `Remote` | Sets the remote to pull from.<br />**Default:** the upstream remote of the current branch, or `origin` when Branch is set<br />**Format:** the name of a configured remote |
+| `Branch` | Sets the branch to pull.<br />**Format:** the name of the checked-out branch |
+| `Password` | Sets the password or personal access token for the remote.<br />**Only with:** Username |
+| `Remote` | Sets the remote to pull from.<br />**Default:** the upstream remote of the current branch, or `"origin"` when Branch is set<br />**Format:** the name of a configured remote |
 | `Timeout` | Sets how long the SDK waits for the call.<br />**Default:** `30*time.Minute`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoTimeout` for no limit |
-| `Username` | Sets the username for the remote. |
+| `Username` | Sets the username for the remote.<br />**Only with:** Password |
+
+> **Notes:**
+>
+> - **Limits:** The sandbox ends a pull that runs for more than 31 minutes.
+> - **Effects:** The request only moves the current branch forward and never creates a merge commit, so a pull of diverged branches fails.
 
 ## Initialize a repository
 
@@ -613,7 +645,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.Git().Init(ctx, "/home/daytona/workspace/repo", nil)
+	err = sandbox.Git().Init(ctx, "/home/daytona/workspace/repo", nil) // [!code highlight] [!code word:Git().Init:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -625,6 +657,10 @@ func main() {
 | `path` | Sets the directory of the new repository.<br />**Required** |
 | `Bare` | Creates a bare repository without a working tree.<br />**Default:** `false` |
 | `InitialBranch` | Sets the name of the initial branch.<br />**Default:** the init.defaultBranch setting of Git |
+
+> **Notes:**
+>
+> - **Effects:** The request creates the directory and any missing parent directories.
 
 ## Reset changes
 
@@ -661,7 +697,7 @@ func main() {
 	}
 
 	// Reset HEAD and the index to the previous commit, keep the working tree
-	err = sandbox.Git().Reset(ctx, "/home/daytona/workspace/repo", &daytona.GitResetOptions{Target: "HEAD~1"})
+	err = sandbox.Git().Reset(ctx, "/home/daytona/workspace/repo", &daytona.GitResetOptions{Target: "HEAD~1"}) // [!code highlight] [!code word:Git().Reset:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -671,9 +707,9 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `Files` | Sets the files to reset.<br />**Format:** paths relative to the repository path |
+| `Files` | Sets the files to reset.<br />**Format:** paths relative to the repository path<br />**Only with:** Mode `daytona.GitResetModeMixed` |
 | `Mode` | Sets the reset mode.<br />**Default:** `daytona.GitResetModeMixed`<br />**Value:** `daytona.GitResetModeMixed`, `daytona.GitResetModeSoft`, `daytona.GitResetModeHard`, `daytona.GitResetModeMerge`, or `daytona.GitResetModeKeep` |
-| `Target` | Sets the commit to reset to.<br />**Default:** `HEAD` |
+| `Target` | Sets the commit to reset to.<br />**Default:** `"HEAD"` |
 
 ## Restore files
 
@@ -714,7 +750,7 @@ func main() {
 	}
 
 	// Restore a file in the working tree
-	err = sandbox.Git().Restore(ctx, "/home/daytona/workspace/repo", []string{"README.md"}, nil)
+	err = sandbox.Git().Restore(ctx, "/home/daytona/workspace/repo", []string{"README.md"}, nil) // [!code highlight] [!code word:Git().Restore:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -725,9 +761,13 @@ func main() {
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `files` | Sets the files to restore.<br />**Required**<br />**Format:** paths relative to the repository path |
-| `Source` | Sets the commit, branch, or tag to restore from.<br />**Default:** the index for the working tree, and `HEAD` for the index |
+| `Source` | Sets the commit, branch, or tag to restore from.<br />**Default:** the index for the working tree, and `"HEAD"` for the index |
 | `Staged` | Restores the index entry of each file.<br />**Default:** `false` |
 | `Worktree` | Restores the working tree copy of each file.<br />**Default:** `true`, or `false` when Staged is `true` |
+
+> **Notes:**
+>
+> - **Compatibility:** Set at least one of Staged or Worktree to `true`.
 
 ## Get commit history
 
@@ -765,7 +805,7 @@ func main() {
 	}
 
 	// Commits are returned newest first
-	history, err := sandbox.Git().History(ctx, "/home/daytona/workspace/repo")
+	history, err := sandbox.Git().History(ctx, "/home/daytona/workspace/repo") // [!code highlight] [!code word:Git().History:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -779,6 +819,11 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
+
+> **Notes:**
+>
+> - **Prerequisites:** The repository must have at least one commit.
+> - **Effects:** The response holds every commit in one list, with no paging, and only the first line of each commit message.
 
 ## Manage remotes
 
@@ -816,13 +861,13 @@ func main() {
 	}
 
 	// Add a remote
-	err = sandbox.Git().AddRemote(ctx, "/home/daytona/workspace/repo", "origin", "https://github.com/octocat/Spoon-Knife.git")
+	err = sandbox.Git().AddRemote(ctx, "/home/daytona/workspace/repo", "origin", "https://github.com/octocat/Spoon-Knife.git") // [!code highlight] [!code word:Git().AddRemote:1]
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	// List remotes
-	remotes, err := sandbox.Git().ListRemotes(ctx, "/home/daytona/workspace/repo")
+	remotes, err := sandbox.Git().ListRemotes(ctx, "/home/daytona/workspace/repo") // [!code highlight] [!code word:Git().ListRemotes:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -837,6 +882,10 @@ func main() {
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `name` | Sets the name of the new remote.<br />**Required** |
 | `url` | Sets the URL of the new remote.<br />**Required** |
+
+> **Notes:**
+>
+> - **Effects:** The list replaces any username and password in a remote URL with `***`.
 
 ## Configure Git
 
@@ -869,13 +918,13 @@ func main() {
 	}
 
 	// Set a config value at the global scope
-	err = sandbox.Git().SetConfig(ctx, "core.editor", "vim", nil)
+	err = sandbox.Git().SetConfig(ctx, "core.editor", "vim", nil) // [!code highlight] [!code word:Git().SetConfig:1]
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	// Get a config value (nil when unset)
-	editor, err := sandbox.Git().GetConfig(ctx, "core.editor", nil)
+	editor, err := sandbox.Git().GetConfig(ctx, "core.editor", nil) // [!code highlight] [!code word:Git().GetConfig:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -889,7 +938,7 @@ func main() {
 | --- | --- |
 | `key` | Sets the configuration key.<br />**Required**<br />**Format:** a section and a name separated by a period |
 | `value` | Sets the configuration value.<br />**Required** |
-| `Path` | Sets the path of the repository for the local scope. |
+| `Path` | Sets the path of the repository for the local scope.<br />**Required** with Scope `daytona.GitConfigScopeLocal` |
 | `Scope` | Sets the configuration scope.<br />**Default:** `daytona.GitConfigScopeGlobal`<br />**Value:** `daytona.GitConfigScopeGlobal` or `daytona.GitConfigScopeLocal` |
 
 ## Configure user
@@ -922,11 +971,11 @@ func main() {
 	}
 
 	// Configure the global Git user
-	err = sandbox.Git().SetConfig(ctx, "user.name", "John Doe", nil)
+	err = sandbox.Git().SetConfig(ctx, "user.name", "John Doe", nil) // [!code highlight] [!code word:Git().SetConfig:1]
 	if err != nil {
 		log.Fatal(err)
 	}
-	err = sandbox.Git().SetConfig(ctx, "user.email", "john@example.com", nil)
+	err = sandbox.Git().SetConfig(ctx, "user.email", "john@example.com", nil) // [!code highlight] [!code word:Git().SetConfig:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -937,8 +986,12 @@ func main() {
 | --- | --- |
 | `key` | Sets the configuration key.<br />**Required**<br />**Format:** a section and a name separated by a period |
 | `value` | Sets the configuration value.<br />**Required** |
-| `Path` | Sets the path of the repository for the local scope. |
+| `Path` | Sets the path of the repository for the local scope.<br />**Required** with Scope `daytona.GitConfigScopeLocal` |
 | `Scope` | Sets the configuration scope.<br />**Default:** `daytona.GitConfigScopeGlobal`<br />**Value:** `daytona.GitConfigScopeGlobal` or `daytona.GitConfigScopeLocal` |
+
+> **Notes:**
+>
+> - **Effects:** Commits through the API take their author from the commit request, so the configured user applies to commits made with Git in a shell.
 
 ## Authenticate credentials
 
@@ -969,20 +1022,20 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.Git().Clone(ctx, "https://github.com/YOUR_ORG/YOUR_REPO.git", "/home/daytona/workspace/repo", &daytona.GitCloneOptions{
-		Username: "git",
-		Password: "YOUR_GITHUB_TOKEN",
-	})
+	err = sandbox.Git().Clone(ctx, "https://github.com/YOUR_ORG/YOUR_REPO.git", "/home/daytona/workspace/repo", &daytona.GitCloneOptions{ // [!code highlight]
+		Username: "git", // [!code highlight] [!code word:Username:1]
+		Password: "YOUR_GITHUB_TOKEN", // [!code highlight] [!code word:Password:1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	err = sandbox.Git().Push(ctx, "/home/daytona/workspace/repo", &daytona.GitPushOptions{
-		GitCredentialOptions: daytona.GitCredentialOptions{
-			Username: "git",
-			Password: "YOUR_GITHUB_TOKEN",
-		},
-	})
+	err = sandbox.Git().Push(ctx, "/home/daytona/workspace/repo", &daytona.GitPushOptions{ // [!code highlight]
+		GitCredentialOptions: daytona.GitCredentialOptions{ // [!code highlight]
+			Username: "git", // [!code highlight] [!code word:Username:1]
+			Password: "YOUR_GITHUB_TOKEN", // [!code highlight] [!code word:Password:1]
+		}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -993,8 +1046,12 @@ func main() {
 | --- | --- |
 | `url` | Sets the repository to clone.<br />**Required**<br />**Format:** a repository URL or a local path |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `Password` | Sets the password or personal access token for the remote. |
-| `Username` | Sets the username for the remote. |
+| `Password` | Sets the password or personal access token for the remote.<br />**Only with:** Username |
+| `Username` | Sets the username for the remote.<br />**Only with:** Password |
+
+> **Notes:**
+>
+> - **Effects:** The request does not store the credentials, so send them with each clone, push, or pull.
 
 ## Permissions
 

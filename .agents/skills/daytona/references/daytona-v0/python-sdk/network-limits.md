@@ -174,6 +174,8 @@ Daytona enforces the domain allow list on HTTPS traffic by the host name each re
 
 Daytona mounts a CA bundle at `/etc/daytona/netleash/ca.crt` that contains the Daytona CA and the standard public root CAs. When the sandbox starts, Daytona adds the Daytona CA to the sandbox's system CA bundle and points `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, and `DENO_CERT` at the mounted bundle. Clients that ship their own CA bundle or pin server certificates do not trust the Daytona CA by default. Add the Daytona CA from `/etc/daytona/netleash/ca.crt` to their trust store to reach allowed hosts over HTTPS.
 
+These paths apply to Daytona v0 sandboxes. Daytona v2 Linux sandboxes store the proxy CA at `/etc/rlp/ca.pem` and the system root bundle with the proxy CA appended at `/etc/rlp/ca-bundle.pem`. See [certificate trust](https://www.daytona.com/docs/secrets#certificate-trust) in the Daytona v2 documentation.
+
 ## Test network access
 
 To test network connectivity from your sandbox:

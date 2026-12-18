@@ -107,12 +107,18 @@ run(
    options: InterpreterContextRunOptions = {}): Promise<InterpreterResult>;
 ```
 
-Execute code inside this interpreter context. Environment variables are
-set when the context is created. If the context vanished, the typed
-SESSION_NOT_FOUND error surfaces unchanged so the caller can recreate the
-context and decide what code, if any, is safe to rerun. A run the
-sandbox ended before the code reached a kernel throws
-`KernelUnavailableError`, as
+Execute code inside this interpreter context. The working directory and
+environment variables are set when the context is created: `cwd` cannot
+change the directory (omit it, or pass the context's own directory; a
+different one throws `UnsupportedOperationError` (400) and the code does
+not run). If the context vanished, the typed SESSION_NOT_FOUND error
+surfaces unchanged, and once its kernel exited (the run that was
+executing ends with `process.reason === 'lost'`) every later run throws
+`SessionEndedError` (SESSION_ENDED, 410) until the context is deleted and
+created again, so the caller can recreate the context and decide what
+code, if any, is safe to rerun. A run the sandbox ended before the code
+reached a kernel throws `KernelUnavailableError`, or `SessionEndedError`
+when the context ended while the run waited, as
 `InterpreterService.run` describes.
 
 **Parameters**:
@@ -204,8 +210,8 @@ createContext(options: InterpreterContextOptions): Promise<InterpreterContext>;
 ```
 
 Create an interpreter context: kernel state of its own. `cwd` and `env`
-apply to every run in it. See `run` for what the first use of a
-language installs.
+apply to every run in it and are fixed for its life: a run cannot change
+them. See `run` for what the first use of a language installs.
 
 **Parameters**:
 
@@ -254,7 +260,18 @@ runs in a throwaway context.
 Rehydrated `kind:'code'` process handles can replay logs and wait/kill,
 but they do not recreate this decomposed result on another worker.
 A vanished explicit context surfaces the typed SESSION_NOT_FOUND
-error; callers decide whether to recreate the context and what to rerun.
+error (`SessionNotFoundError`, 404), and one whose kernel exited throws
+SESSION_ENDED (`SessionEndedError`, 410) until it is deleted and created
+again; callers decide whether to recreate the context and what to rerun.
+
+A context's working directory is fixed when it is created, like its
+environment: `cwd` sets it for an isolated run's throwaway context, and
+for a context-free run only when that run starts the language's shared
+context (the language's first context-free run). Against a context that already
+exists, `cwd` must be omitted or name that context's directory: a
+different one throws `UnsupportedOperationError` (400) and the code does
+not run. For another directory, create a context with
+`createContext({ cwd })`.
 
 **First run of a language.** The sandbox starts the language's kernel on
 its first run, installing it when the image does not ship it: Python
@@ -267,13 +284,15 @@ blocks those hosts it cannot install the kernel: allow those domains, or
 use an image that ships `ipykernel` / `deno`. When the sandbox ends the
 run before the code reaches a kernel (most often a kernel that could not
 be installed or started), this throws `KernelUnavailableError` (503,
-source `SDK`) carrying the sandbox's setup diagnostic. The sandbox
-reports no error code for such a run: a context that is already gone
-when the run is submitted throws SESSION_NOT_FOUND as above, but one
-deleted while the run waits behind another run in it ends the run this
-way and throws this error. A kernel that stops during the run returns
-the output produced so far with `process.reason === 'lost'`; its state
-is gone and the next run starts a new kernel.
+source `SDK`) carrying the sandbox's setup diagnostic. A run that waited
+behind another run in an explicit context that ended meanwhile (its
+kernel exited, or the context was deleted) throws `SessionEndedError`
+(410, source `SDK`) carrying the sandbox's diagnostic instead. A kernel
+that stops during the run returns the output produced so far with
+`process.reason === 'lost'`; its state is gone. Context-free runs start
+a new kernel on the next run; an explicit context has ended, and every
+later run in it throws SESSION_ENDED until it is deleted and created
+again.
 
 A `code` that is not a string, or an empty `language`, throws
 `BadRequestError` before any request.
@@ -355,14 +374,25 @@ runs; a context takes its environment when it is created.
   as the context's language.
 - `context?` _string \| InterpreterContextReference \| InterpreterContextJSON_
 - `isolated?` _boolean_
-- `cwd?` _string_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `cwd?` _string_ - The working directory of the context the run creates: an `isolated`
+  run's throwaway context, or the language's shared context when this
+  context-free run starts it (the language's first context-free run). A context's
+  directory is fixed when it is created: against one that already exists,
+  omit `cwd` or pass that context's directory; a different one throws
+  `UnsupportedOperationError` (400) and the code does not run. For another
+  directory, use `createContext({ cwd })`.
+- `env?` _Readonly\<Record\<string, string\>\>_ - Environment of a context-free or isolated run; a context takes its
+  environment when it is created. The language's shared context keeps the
+  environment of the run that started it: a later context-free run with a
+  different non-empty `env` throws `UnsupportedOperationError` (400) and
+  the code does not run.
 - `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits unbounded. It is
   enforced client-side and covers the whole run:
 
-  - Time queued behind another run in the same context counts. A run whose
-  budget runs out while queued returns a result with `process.reason`
-  `'timed_out'` without starting, and nothing is interrupted.
+  - Time queued in the SDK behind another run of this client in the same
+  context counts. A run whose budget runs out while queued in the SDK
+  returns a result with `process.reason` `'timed_out'` without being
+  submitted, and nothing is interrupted.
   - The setup requests (creating an `isolated` run's throwaway context, then
   submitting the code) are bounded by the budget left. One that outlives
   it throws `ClientTimeoutError` (408, `REQUEST_TIMEOUT`), and an isolated
@@ -370,11 +400,19 @@ runs; a context takes its environment when it is created.
   `RequestTimeoutError` (408, `REQUEST_TIMEOUT`) without running the code.
   The throwaway context is deleted (best effort) either way.
   - When the budget runs out during the run, the SDK interrupts the kernel
-  (like ^C) and waits up to about 10 more seconds for the run to stop
+  (like ^C) and waits up to about 15 more seconds for the run to stop
   before returning the interrupted result, so a run can take up to about
-  10 seconds longer than `timeoutSeconds` (up to about 20 when the
+  15 seconds longer than `timeoutSeconds` (up to about 25 when an older
   sandbox cannot take the interrupt at once and the SDK keeps retrying
-  it).
+  it). A run already submitted to the sandbox that has not reached its
+  kernel yet (the kernel is still starting, or the run waits in the
+  sandbox behind a run from another client) ends at once with
+  `process.reason` `'signaled'` and does not run. A TypeScript or JavaScript kernel that
+  has not stopped the run 10 seconds after the interrupt is killed by the
+  sandbox: the run normally ends `'signaled'` (it can still return
+  `'timed_out'` when the sandbox is slow to clean up the killed kernel),
+  the kernel's state is lost, and its context follows the rule for a
+  kernel that stopped (see `interpreter.run()`).
 - `signal?` _AbortSignal_ - Aborting it ends the call: the in-flight request is cancelled and the
   call rejects with the cancellation error (`REQUEST_CANCELLED`, 499, with
   the signal's reason as `cause`). An already aborted signal sends no
@@ -388,18 +426,20 @@ runs; a context takes its environment when it is created.
 
 ## InterpreterContextRunOptions
 
-Options of `context.run()`: the context fixes the language and environment.
+Options of `context.run()`: the context fixes the language, working directory and environment.
 
 **Properties**:
 
-- `cwd?` _string_
+- `cwd?` _string_ - The context's working directory is fixed when it is created: omit `cwd`
+  or pass that directory. A different one throws
+  `UnsupportedOperationError` (400) and the code does not run.
 - `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits unbounded. A run
   whose budget runs out while queued behind another run in this context
   returns a result with `process.reason` `'timed_out'` without starting; a
   code submission that outlives the budget left throws `ClientTimeoutError`
   (408, `REQUEST_TIMEOUT`); a run whose budget runs out while it runs is
-  interrupted, and the SDK waits up to about 10 more seconds (up to about
-  20 when the interrupt has to be retried) for it to stop, as for
+  interrupted, and the SDK waits up to about 15 more seconds (up to about
+  25 when the interrupt has to be retried) for it to stop, as for
   `interpreter.run()`.
 - `signal?` _AbortSignal_ - Aborting it ends the call: the in-flight request is cancelled, nothing
   more is sent, and the call rejects with the cancellation error
@@ -430,7 +470,7 @@ An interpreter context's serialized identity (`context.toJSON()`), the same shap
   provisioned; `KernelUnavailableError` (503) means a supported language's
   kernel failed to install or start.
 - `contextId?` _string_
-- `cwd?` _string_
+- `cwd?` _string_ - The context's working directory, fixed for its life.
 - `env?` _Readonly\<Record\<string, string\>\>_
 
 ***

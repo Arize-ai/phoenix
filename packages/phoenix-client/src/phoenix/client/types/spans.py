@@ -2,6 +2,15 @@ from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from typing import Any, Optional
 
+__all__ = [
+    "Projection",
+    "SpanFilter",
+    "Explosion",
+    "Concatenation",
+    "SpanQuery",
+]
+
+
 _BACKWARD_COMPATIBILITY_REPLACEMENTS: dict[str, str] = {
     "context.span_id": "span_id",
     "context.trace_id": "trace_id",

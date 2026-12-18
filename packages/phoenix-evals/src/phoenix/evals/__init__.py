@@ -2,7 +2,7 @@ import importlib
 from importlib.metadata import version
 from typing import Any
 
-from . import llm, metrics, tracing, utils
+from . import llm, metrics, utils
 from .decision import DecisionModel
 from .evaluators import (
     ClassificationEvaluator,
@@ -56,7 +56,6 @@ __all__ = [
     "DecisionModel",
     "phoenix_prompt_to_prompt_template",
     "bind_evaluator",
-    "tracing",
     "utils",
     "download_benchmark_dataset",
 ]

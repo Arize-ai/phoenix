@@ -6,7 +6,7 @@ Code execution is the running of untrusted or AI-generated code in an isolated s
 
 Daytona runs code in a sandbox through a language kernel, a process inside the sandbox that keeps state between runs. Code that the kernel runs sees the files and the network of the sandbox, not those of the application that sent it.
 
-Use code execution to run code that an agent writes and to feed its output and errors back into the next attempt. To run shell commands, see [process execution](./process-execution.md), and to follow a run as it happens, see [log streaming](./log-streaming.md). A sandbox reaches the internet by default, and [network limits](./network-limits.md) restrict the destinations that untrusted code can reach.
+Use code execution to run code that an agent writes and to feed its output and errors back into the next attempt. To run shell commands, see [process execution](./process-execution.md), and to follow a run as it happens, see [log streaming](./log-streaming.md).
 
 ## Contents
 
@@ -18,17 +18,17 @@ Use code execution to run code that an agent writes and to feed its output and e
 
 ## Use cases
 
-Code execution is used when an application runs Python, TypeScript, or JavaScript code that it did not write or does not trust, as in the following cases:
+Code execution is used when an application runs code that it did not write or does not trust, as in the following cases:
 
-- **AI-generated code.** An agent writes code, runs it in a sandbox, reads the output, and decides what to do next. The code runs isolated from the application. The response also holds the exit code of the process when the sandbox reports it.
+- **AI-generated code.** An agent writes code, runs it in a sandbox, reads the output, and decides what to do next. The code runs isolated from the application.
 
-- **Data analysis.** The kernel keeps data, imports, and functions in memory between runs, so each step builds on the previous one, as in a notebook. Runs without a context share one kernel per language, so later runs in that language see the same data. The first run in a language installs the kernel, so that run can take longer than later ones.
+- **Data analysis.** The kernel keeps data, imports, and functions in memory between runs, so each step builds on the previous one, as in a notebook.
 
-- **Charts and tables.** Runs that plot or display data return charts and tables as artifacts with the result. Each artifact is keyed by MIME type, so an application renders it in the right format. A flag on each result tells the value of the last expression apart from displayed outputs.
+- **Charts and tables.** Runs that plot or display data return charts and tables as artifacts with the result.
 
-- **Code interpreters for users.** Each user or conversation gets its own interpreter context, so state from one does not reach another. A context has its own kernel, working directory, and environment. Its kernel uses memory even while idle, until the application deletes the context.
+- **Code interpreters for users.** Each user or conversation gets its own interpreter context, so state from one does not reach another. A context has its own kernel, working directory, and environment.
 
-- **One-off runs.** An isolated kernel runs code with no state from earlier runs. The session is deleted after the run, so nothing the code defines reaches other runs. An isolated run cannot be combined with an interpreter context.
+- **One-off runs.** An isolated kernel runs code with no state from earlier runs. The session is deleted after the run, so nothing the code defines reaches other runs.
 
 ## Run code
 
@@ -60,6 +60,7 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// [!code highlight:6] [!code word:RunCode:1]
 	response, err := sandbox.RunCode(ctx, `
 def greet(name):
     return f"Hello, {name}!"
@@ -76,18 +77,23 @@ print(greet("Daytona"))
 | **Parameter** | **Description** |
 | --- | --- |
 | `code` | Sets the code to run.<br />**Required** |
-| `Context` | Runs the code in an [interpreter context](#interpreter-contexts). |
-| `ContextID` | Runs the code in an [interpreter context](#interpreter-contexts) by its ID.<br />**Format:** a context ID |
-| `Cwd` | Sets the working directory of the shared kernel when this run starts it.<br />**Default:** the default working directory of the sandbox |
-| `Env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values |
-| `Isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `false` |
-| `Language` | Sets the language of the code.<br />**Default:** `"python"`, or the language of Context<br />**Value:** `python`, `typescript`, or `javascript` |
+| `Context` | Runs the code in an [interpreter context](#interpreter-contexts).<br />**Only with:** no ContextID, Env, or Isolated |
+| `ContextID` | Runs the code in an [interpreter context](#interpreter-contexts) by its ID.<br />**Format:** a context ID<br />**Only with:** Language, and no Context, Env, or Isolated |
+| `Cwd` | Sets the working directory of the shared kernel when this run starts it.<br />**Default:** the sandbox's default working directory |
+| `Env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values<br />**Only with:** no Context or ContextID, and the same variables once the shared kernel runs |
+| `Isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `false`<br />**Only with:** no Context or ContextID |
+| `Language` | Sets the language of the code.<br />**Default:** `"python"`, or the language of Context<br />**Value:** `python`, `typescript`, or `javascript`, the same as the language of Context when both are set |
 | `OnError` | Receives each exception that the kernel raises, as it arrives.<br />**Format:** a `func(daytona.InterpreterError) error`, where an error ends the delivery |
 | `OnLog` | Receives every log frame as it arrives, including setup frames.<br />**Format:** a `func(daytona.LogFrame) error`, where an error ends the delivery |
 | `OnOutput` | Receives each rich output, such as a chart, as it arrives.<br />**Format:** a `func(daytona.InterpreterOutput) error`, where an error ends the delivery |
 | `Stderr` | Receives stderr as it arrives. The result keeps it in Logs too.<br />**Format:** an io.Writer |
 | `Stdout` | Receives stdout as it arrives. The result keeps it in Logs too.<br />**Format:** an io.Writer |
 | `Timeout` | Sets how long the call waits for the run, including the time queued behind other runs in the same kernel.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` or `daytona.NoTimeout` for no limit on the setup request either |
+
+> **Notes:**
+>
+> - **Prerequisites:** A sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for Python, or `dl.deno.land` for TypeScript and JavaScript, unless its image ships ipykernel or Deno.
+> - **Effects:** When Timeout ends during the run, the call interrupts the kernel and returns the output so far, so the call can take about 15 seconds longer than Timeout.
 
 ### Artifacts
 
@@ -128,6 +134,7 @@ func main() {
 		log.Fatal(install.Stderr)
 	}
 
+	// [!code highlight:9] [!code word:RunCode:1]
 	response, err := sandbox.RunCode(ctx, `
 import matplotlib.pyplot as plt
 import numpy as np
@@ -144,11 +151,15 @@ plt.show()
 	if response.Error != nil {
 		fmt.Println(response.Error.Name, response.Error.Value)
 	}
-	for _, result := range response.Results {
+	for _, result := range response.Results { // [!code highlight] [!code word:response.Results:1]
 		fmt.Println(slices.Sorted(maps.Keys(result.Data))) // MIME types, for example [image/png text/plain]
 	}
 }
 ```
+
+> **Notes:**
+>
+> - **Effects:** Each result holds IsMainResult, which is true only for the value of the last expression, so an application can tell that value apart from displayed outputs.
 
 ## Run code in an isolated kernel
 
@@ -185,7 +196,7 @@ func main() {
 	}
 
 	// The isolated kernel does not see variables from the shared kernel
-	response, err := sandbox.RunCode(ctx, "print(value)", &daytona.RunCodeOptions{Isolated: true})
+	response, err := sandbox.RunCode(ctx, "print(value)", &daytona.RunCodeOptions{Isolated: true}) // [!code highlight] [!code word:Isolated:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -197,9 +208,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Cwd` | Sets the working directory of the temporary kernel.<br />**Default:** the default working directory of the sandbox |
+| `Cwd` | Sets the working directory of the temporary kernel.<br />**Default:** the sandbox's default working directory |
 | `Env` | Sets environment variables of the temporary kernel.<br />**Format:** variable names mapped to string values |
-| `Isolated` | Runs the code in a temporary kernel.<br />**Default:** `false` |
+| `Isolated` | Runs the code in a temporary kernel.<br />**Default:** `false`<br />**Only with:** no Context or ContextID |
+
+> **Notes:**
+>
+> - **Effects:** Timeout also counts the time to start the temporary kernel, and the call deletes the kernel after the run.
 
 ## Interpreter contexts
 
@@ -240,9 +255,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	kernel, err := sandbox.Interpreter().CreateContext(ctx, "python", &daytona.CreateInterpreterContextOptions{
-		Env: map[string]string{"STAGE": "dev"},
-	})
+	kernel, err := sandbox.Interpreter().CreateContext(ctx, "python", &daytona.CreateInterpreterContextOptions{ // [!code highlight] [!code word:Interpreter().CreateContext:1]
+		Env: map[string]string{"STAGE": "dev"}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		return err
 	}
@@ -264,12 +279,18 @@ func run(ctx context.Context) error {
 | --- | --- |
 | `language` | Sets the language of the context.<br />**Required**<br />**Value:** `python`, `typescript`, or `javascript` |
 | `ContextID` | Sets the ID of the context.<br />**Default:** a generated ID<br />**Format:** 1 to 128 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period |
-| `Cwd` | Sets the working directory of the kernel.<br />**Default:** the default working directory of the sandbox |
+| `Cwd` | Sets the working directory of the kernel.<br />**Default:** the sandbox's default working directory |
 | `Env` | Sets environment variables of the kernel.<br />**Format:** variable names mapped to string values |
+
+> **Notes:**
+>
+> - **Prerequisites:** A sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for Python, or `dl.deno.land` for TypeScript and JavaScript, unless its image ships ipykernel or Deno.
+> - **Compatibility:** Runs in the context cannot set env, so set every variable that the context needs when you create it.
+> - **Effects:** The kernel of the context uses memory even while idle, so delete the context when you no longer need it.
 
 ### List contexts
 
-List contexts to see which interpreter states a sandbox holds. Each entry of a listing names one interpreter, with the ID and the language that identify it.
+List contexts to see which interpreter states a sandbox holds. A listing is a snapshot of the interpreters of a sandbox at one moment.
 
 **main.go:**
 
@@ -302,7 +323,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	kernels, err := sandbox.Interpreter().ListContexts(ctx)
+	kernels, err := sandbox.Interpreter().ListContexts(ctx) // [!code highlight] [!code word:Interpreter().ListContexts:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -312,9 +333,13 @@ func main() {
 }
 ```
 
+> **Notes:**
+>
+> - **Effects:** The listing also holds the shared kernel of each language that ran code without a context, with the ID `code-python`, `code-typescript`, or `code-javascript`.
+
 ### Reconnect to a context
 
-Reconnect to a context to run code in it from another worker or process. A context is addressed by its ID, so its state does not depend on the client that created it.
+Reconnect to a context to run code in it from another worker or process. A context is addressed by its identifier, so its state does not depend on the client that created it.
 
 **main.go:**
 
@@ -343,7 +368,7 @@ func main() {
 	}
 
 	// Worker A: create a context with a known ID
-	kernel, err := sandbox.Interpreter().CreateContext(ctx, "python", &daytona.CreateInterpreterContextOptions{ContextID: "my-context"})
+	kernel, err := sandbox.Interpreter().CreateContext(ctx, "python", &daytona.CreateInterpreterContextOptions{ContextID: "my-context"}) // [!code highlight] [!code word:ContextID:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -352,7 +377,7 @@ func main() {
 	}
 
 	// Worker B: reconnect to the context by ID
-	connected, err := sandbox.Interpreter().ConnectContext("my-context", "python")
+	connected, err := sandbox.Interpreter().ConnectContext("my-context", "python") // [!code highlight] [!code word:Interpreter().ConnectContext:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -363,8 +388,8 @@ func main() {
 	fmt.Println(response.Logs.Stdout) // 42
 
 	// Or persist the context in worker A and reconnect from the saved identity, which carries the language
-	saved := kernel.Identity() // {SandboxID: "...", ContextID: "my-context", Language: "python"}
-	restored, err := sandbox.Interpreter().ConnectContextJSON(saved)
+	saved := kernel.Identity() // {SandboxID: "...", ContextID: "my-context", Language: "python"} // [!code highlight] [!code word:Identity:1]
+	restored, err := sandbox.Interpreter().ConnectContextJSON(saved) // [!code highlight] [!code word:Interpreter().ConnectContextJSON:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -377,6 +402,10 @@ func main() {
 | `id` | Selects the context to reconnect to.<br />**Required**<br />**Format:** a context ID |
 | `language` | Sets the language of the context.<br />**Required**<br />**Value:** `python`, `typescript`, or `javascript` |
 | `identity` | Selects a saved context to reconnect to with ConnectContextJSON.<br />**Required**<br />**Format:** the Identity() of a context in the same sandbox |
+
+> **Notes:**
+>
+> - **Effects:** The call sends no request, so it does not check that the context still exists.
 
 ### Delete a context
 
@@ -416,7 +445,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer sandbox.Interpreter().DeleteContext(ctx, kernel.ID())
+	defer sandbox.Interpreter().DeleteContext(ctx, kernel.ID()) // [!code highlight] [!code word:Interpreter().DeleteContext:1]
 
 	_, err = kernel.Run(ctx, "data = list(range(10_000_000))", nil)
 	return err
@@ -426,6 +455,10 @@ func run(ctx context.Context) error {
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Selects the context to delete.<br />**Required**<br />**Format:** a context ID |
+
+> **Notes:**
+>
+> - **Effects:** The request also stops a run in progress in the context and removes the logs of its runs.
 
 ## Permissions
 

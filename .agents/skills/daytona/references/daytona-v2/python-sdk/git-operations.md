@@ -2,11 +2,11 @@
 
 Git repository management for agents and programs.
 
-Git operations are the version control actions that an AI agent or a program runs on a Git repository inside a sandbox. They let an agent work on code from a remote repository and share it as a branch for review. Each change is recorded as a commit, so the work of an agent can be reviewed and reverted.
+Git operations are the version control actions that an AI agent or a program runs on a Git repository inside a sandbox. They let an agent work on code from a remote repository and share it as a branch for review.
 
-Daytona runs Git operations on repositories in the filesystem of a sandbox, where code in the sandbox sees their changes. Each operation acts on one repository at a path in the sandbox. The repository stays in the sandbox between operations, and commits that are not pushed are deleted with the sandbox.
+Daytona runs Git operations on repositories in the filesystem of a sandbox, where code in the sandbox sees their changes. Each operation acts on one repository at a path in the sandbox. The repository belongs to that sandbox, apart from the remote that it was cloned from.
 
-Use Git operations when an agent works on code from a repository in a sandbox and shares its changes. To run Git commands in a shell instead, use [process execution](./process-execution.md). An operation that reaches a remote runs for at most 31 minutes in the sandbox.
+Use Git operations when an agent works on code from a repository in a sandbox and shares its changes. To run Git commands in a shell instead, use [process execution](./process-execution.md). Every change of the agent then lands as a commit, so a person can review or revert it.
 
 ## Contents
 
@@ -31,15 +31,15 @@ Use Git operations when an agent works on code from a repository in a sandbox an
 
 Git operations are used when a sandbox works on code that lives in a Git repository.
 
-- **Coding agents.** An agent clones a repository, changes code, commits, and pushes a branch for review. Every step runs through the API, with no shell commands in the sandbox. In the SDKs, clone, push, and pull accept a timeout for each call, with a default of 30 minutes.
+- **Coding agents.** An agent clones a repository, changes code, commits, and pushes a branch for review. Every step runs through the API, with no shell commands in the sandbox.
 
-- **Branch checks.** A sandbox checks out a branch and runs its tests in isolation. Each branch gets its own sandbox, so one run does not affect another. A clone can also check out a specific commit, which leaves the repository on a detached HEAD.
+- **Branch checks.** A sandbox checks out a branch and runs its tests in isolation. Each branch gets its own sandbox, so one run does not affect another.
 
-- **Private repositories.** A username and a personal access token passed with each clone, push, or pull authenticate against private repositories. The credentials are not written to the repository configuration or the remote URL. Without both a username and a password, Git runs without credentials and does not prompt, so the operation fails.
+- **Private repositories.** Each operation that reaches a private remote carries its own credentials for the Git host.
 
-- **Change inspection.** Status, branches, and commit history are read without a shell, for example to show an agent's changes before a commit. Status reports the current branch, how far it is ahead of and behind its upstream, and the state of each changed file. History lists every commit reachable from the current commit, newest first, with the author and timestamp of each.
+- **Change inspection.** Status, branches, and commit history are read without a shell, for example to show an agent's changes before a commit. Status compares the working tree with the last commit, and history shows the commits that led to it.
 
-- **Rollback of failed attempts.** Reset and restore discard uncommitted changes or unstage files. An agent returns the repository to a known commit and tries again. Restore also accepts a commit, a branch, or a tag as its source.
+- **Rollback of failed attempts.** Reset and restore discard uncommitted changes or unstage files. An agent returns the repository to a known commit and tries again.
 
 ## Clone repositories
 
@@ -51,20 +51,25 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
+sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")  # [!code highlight] [!code word:git.clone:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `url` | Sets the repository to clone.<br />**Required**<br />**Format:** a repository URL or a local path |
-| `path` | Sets the destination directory in the sandbox.<br />**Required**<br />**Format:** an absolute path, or a path relative to the WORKDIR of the image on Linux (the home directory of root when the image sets none or `/`) or to `/Users/lume` on macOS |
-| `branch` | Sets the branch to check out after the clone.<br />**Default:** the default branch of the remote |
+| `path` | Sets the destination directory in the sandbox.<br />**Required**<br />**Format:** an absolute path, or a path relative to the WORKDIR of the image (the home directory of root when the image sets none or `/`) |
+| `branch` | Sets the branch to check out after the clone.<br />**Default:** the default branch of the remote<br />**Only with:** no commit_id |
 | `commit_id` | Sets the commit to check out on a detached HEAD after the clone.<br />**Format:** a full commit hash |
 | `depth` | Sets the number of commits to fetch for a shallow clone.<br />**Minimum:** `1`<br />**Maximum:** `2147483647` |
 | `insecure_skip_tls` | Skips TLS certificate verification for this clone.<br />**Default:** `False` |
-| `password` | Sets the password or personal access token for the remote. |
+| `password` | Sets the password or personal access token for the remote.<br />**Only with:** username |
 | `timeout` | Sets how long the SDK waits for the call in seconds.<br />**Default:** `1800`<br />**Value:** `0` for no limit |
-| `username` | Sets the username for the remote. |
+| `username` | Sets the username for the remote.<br />**Only with:** password |
+
+> **Notes:**
+>
+> - **Prerequisites:** The destination directory must be empty or not exist.
+> - **Effects:** The request does not write the credentials to the repository configuration or the remote URL.
 
 ## Get repository status
 
@@ -77,7 +82,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
 
-status = sandbox.git.status("/home/daytona/workspace/repo")
+status = sandbox.git.status("/home/daytona/workspace/repo")  # [!code highlight] [!code word:git.status:1]
 print(f"Current branch: {status.current_branch}")  # "HEAD" when detached
 print(f"Commits ahead: {status.ahead}, behind: {status.behind}")
 
@@ -90,6 +95,10 @@ for file in status.file_status or []:
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
+
+> **Notes:**
+>
+> - **Compatibility:** The request cannot read a bare repository.
 
 ## Branch operations
 
@@ -106,7 +115,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
 
-response = sandbox.git.list_branches("/home/daytona/workspace/repo")
+response = sandbox.git.list_branches("/home/daytona/workspace/repo")  # [!code highlight] [!code word:git.list_branches:1]
 for branch in response.items:
     print(branch)
 ```
@@ -127,13 +136,17 @@ sandbox = daytona.v2.create()
 sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
 
 # Create a new branch
-sandbox.git.create_branch("/home/daytona/workspace/repo", "new-feature")
+sandbox.git.create_branch("/home/daytona/workspace/repo", "new-feature")  # [!code highlight] [!code word:git.create_branch:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `name` | Sets the name of the new branch.<br />**Required** |
+
+> **Notes:**
+>
+> - **Effects:** The new branch starts at the current commit, and the current branch does not change, so check out the new branch before you commit to it.
 
 ### Check out branches
 
@@ -148,13 +161,17 @@ sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/w
 sandbox.git.create_branch("/home/daytona/workspace/repo", "feature-branch")
 
 # Checkout a branch
-sandbox.git.checkout_branch("/home/daytona/workspace/repo", "feature-branch")
+sandbox.git.checkout_branch("/home/daytona/workspace/repo", "feature-branch")  # [!code highlight] [!code word:git.checkout_branch:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `branch` | Sets the branch to check out.<br />**Required** |
+| `branch` | Sets the branch to check out.<br />**Required**<br />**Format:** a branch name, not a commit or a tag |
+
+> **Notes:**
+>
+> - **Effects:** When the branch exists only on one remote, the request creates a local branch that tracks it.
 
 ### Delete branches
 
@@ -169,13 +186,13 @@ sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/w
 sandbox.git.create_branch("/home/daytona/workspace/repo", "old-feature")
 
 # Delete a branch
-sandbox.git.delete_branch("/home/daytona/workspace/repo", "old-feature")
+sandbox.git.delete_branch("/home/daytona/workspace/repo", "old-feature")  # [!code highlight] [!code word:git.delete_branch:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `name` | Sets the branch to delete.<br />**Required** |
+| `name` | Sets the branch to delete.<br />**Required**<br />**Format:** a branch name other than the checked-out branch |
 | `force` | Deletes the branch even when it has unmerged commits.<br />**Default:** `False` |
 
 ## Stage changes
@@ -190,7 +207,7 @@ sandbox = daytona.v2.create()
 sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
 sandbox.fs.write_text("/home/daytona/workspace/repo/README.md", "# Updated\n")
 
-sandbox.git.add("/home/daytona/workspace/repo", ["README.md"])
+sandbox.git.add("/home/daytona/workspace/repo", ["README.md"])  # [!code highlight] [!code word:git.add:1]
 ```
 
 | **Parameter** | **Description** |
@@ -212,12 +229,12 @@ sandbox.fs.write_text("/home/daytona/workspace/repo/README.md", "# Updated\n")
 
 # Stage and commit changes
 sandbox.git.add("/home/daytona/workspace/repo", ["README.md"])
-commit = sandbox.git.commit(
-    "/home/daytona/workspace/repo",
-    "Update documentation",
-    author="John Doe",
-    email="john@example.com",
-)
+commit = sandbox.git.commit(  # [!code highlight] [!code word:git.commit:1]
+    "/home/daytona/workspace/repo",  # [!code highlight]
+    "Update documentation",  # [!code highlight]
+    author="John Doe",  # [!code highlight]
+    email="john@example.com",  # [!code highlight]
+)  # [!code highlight]
 print(f"Commit hash: {commit.hash}")
 ```
 
@@ -228,6 +245,10 @@ print(f"Commit hash: {commit.hash}")
 | `author` | Sets the author name of the commit.<br />**Required** |
 | `email` | Sets the author email of the commit.<br />**Required** |
 | `allow_empty` | Allows a commit with nothing staged.<br />**Default:** `False` |
+
+> **Notes:**
+>
+> - **Effects:** The request records the author and email as both the author and the committer of this commit, and does not write them to the Git configuration.
 
 ## Remote operations
 
@@ -252,26 +273,32 @@ sandbox.git.commit(
     email="john@example.com",
 )
 
-sandbox.git.push(
-    "/home/daytona/workspace/repo",
-    username="git",
-    password="YOUR_GITHUB_TOKEN",
-)
+sandbox.git.push(  # [!code highlight] [!code word:git.push:1]
+    "/home/daytona/workspace/repo",  # [!code highlight]
+    username="git",  # [!code highlight]
+    password="YOUR_GITHUB_TOKEN",  # [!code highlight]
+)  # [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `branch` | Sets the local branch to push.<br />**Default:** the current branch |
-| `password` | Sets the password or personal access token for the remote. |
-| `remote` | Sets the remote to push to.<br />**Default:** `origin`<br />**Format:** the name of a configured remote |
+| `password` | Sets the password or personal access token for the remote.<br />**Only with:** username |
+| `remote` | Sets the remote to push to.<br />**Default:** `"origin"`<br />**Format:** the name of a configured remote |
 | `set_upstream` | Sets the pushed branch as the upstream of the local branch.<br />**Default:** `False` |
 | `timeout` | Sets how long the SDK waits for the call in seconds.<br />**Default:** `1800`<br />**Value:** `0` for no limit |
-| `username` | Sets the username for the remote. |
+| `username` | Sets the username for the remote.<br />**Only with:** password |
+
+> **Notes:**
+>
+> - **Compatibility:** On a detached HEAD, branch is required.
+> - **Effects:** The request does not run the Git hooks of the repository.
+> - **Recovery:** If the remote branch has commits that the local branch lacks, pull them, then push again. The [pull](#pull-changes) works only when the local branch has no commits that the remote branch lacks.
 
 ### Pull changes
 
-Pull changes to bring the commits of a remote branch into a local branch. A pull fetches the new commits and adds them to the local branch, by moving the branch forward or by merging two diverged lines of work.
+Pull changes to bring the commits of a remote branch into a local branch. A pull fetches the new commits and moves the local branch forward to the latest of them.
 
 ```python
 from daytona import Daytona
@@ -280,17 +307,22 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
 
-sandbox.git.pull("/home/daytona/workspace/repo")
+sandbox.git.pull("/home/daytona/workspace/repo")  # [!code highlight] [!code word:git.pull:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `branch` | Sets the branch to pull. |
-| `password` | Sets the password or personal access token for the remote. |
-| `remote` | Sets the remote to pull from.<br />**Default:** the upstream remote of the current branch, or `origin` when branch is set<br />**Format:** the name of a configured remote |
+| `branch` | Sets the branch to pull.<br />**Format:** the name of the checked-out branch |
+| `password` | Sets the password or personal access token for the remote.<br />**Only with:** username |
+| `remote` | Sets the remote to pull from.<br />**Default:** the upstream remote of the current branch, or `"origin"` when branch is set<br />**Format:** the name of a configured remote |
 | `timeout` | Sets how long the SDK waits for the call in seconds.<br />**Default:** `1800`<br />**Value:** `0` for no limit |
-| `username` | Sets the username for the remote. |
+| `username` | Sets the username for the remote.<br />**Only with:** password |
+
+> **Notes:**
+>
+> - **Limits:** The sandbox ends a pull that runs for more than 31 minutes.
+> - **Effects:** The request only moves the current branch forward and never creates a merge commit, so a pull of diverged branches fails.
 
 ## Initialize a repository
 
@@ -302,7 +334,7 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-sandbox.git.init("/home/daytona/workspace/repo")
+sandbox.git.init("/home/daytona/workspace/repo")  # [!code highlight] [!code word:git.init:1]
 ```
 
 | **Parameter** | **Description** |
@@ -310,6 +342,10 @@ sandbox.git.init("/home/daytona/workspace/repo")
 | `path` | Sets the directory of the new repository.<br />**Required** |
 | `bare` | Creates a bare repository without a working tree.<br />**Default:** `False` |
 | `initial_branch` | Sets the name of the initial branch.<br />**Default:** the init.defaultBranch setting of Git |
+
+> **Notes:**
+>
+> - **Effects:** The request creates the directory and any missing parent directories.
 
 ## Reset changes
 
@@ -323,15 +359,15 @@ sandbox = daytona.v2.create()
 sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
 
 # Reset HEAD and the index to the previous commit, keep the working tree
-sandbox.git.reset("/home/daytona/workspace/repo", target="HEAD~1")
+sandbox.git.reset("/home/daytona/workspace/repo", target="HEAD~1")  # [!code highlight] [!code word:git.reset:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `files` | Sets the files to reset.<br />**Format:** paths relative to the repository path |
-| `mode` | Sets the reset mode.<br />**Default:** `mixed`<br />**Value:** `mixed`, `soft`, `hard`, `merge`, or `keep` |
-| `target` | Sets the commit to reset to.<br />**Default:** `HEAD` |
+| `files` | Sets the files to reset.<br />**Format:** paths relative to the repository path<br />**Only with:** mode `mixed` |
+| `mode` | Sets the reset mode.<br />**Default:** `"mixed"`<br />**Value:** `mixed`, `soft`, `hard`, `merge`, or `keep` |
+| `target` | Sets the commit to reset to.<br />**Default:** `"HEAD"` |
 
 ## Restore files
 
@@ -346,16 +382,20 @@ sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/w
 sandbox.fs.write_text("/home/daytona/workspace/repo/README.md", "# Updated\n")
 
 # Restore a file in the working tree
-sandbox.git.restore("/home/daytona/workspace/repo", ["README.md"])
+sandbox.git.restore("/home/daytona/workspace/repo", ["README.md"])  # [!code highlight] [!code word:git.restore:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `files` | Sets the files to restore.<br />**Required**<br />**Format:** paths relative to the repository path |
-| `source` | Sets the commit, branch, or tag to restore from.<br />**Default:** the index for the working tree, and `HEAD` for the index |
+| `source` | Sets the commit, branch, or tag to restore from.<br />**Default:** the index for the working tree, and `"HEAD"` for the index |
 | `staged` | Restores the index entry of each file.<br />**Default:** `False` |
 | `worktree` | Restores the working tree copy of each file.<br />**Default:** `True`, or `False` when staged is `True` |
+
+> **Notes:**
+>
+> - **Compatibility:** Set at least one of staged or worktree to `True`.
 
 ## Get commit history
 
@@ -369,7 +409,7 @@ sandbox = daytona.v2.create()
 sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/workspace/repo")
 
 # Commits are returned newest first
-history = sandbox.git.history("/home/daytona/workspace/repo")
+history = sandbox.git.history("/home/daytona/workspace/repo")  # [!code highlight] [!code word:git.history:1]
 for commit in history.items:
     print(f"{commit.hash}: {commit.message}")
     print(f"  {commit.author} <{commit.email}> at {commit.timestamp}")
@@ -378,6 +418,11 @@ for commit in history.items:
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
+
+> **Notes:**
+>
+> - **Prerequisites:** The repository must have at least one commit.
+> - **Effects:** The response holds every commit in one list, with no paging, and only the first line of each commit message.
 
 ## Manage remotes
 
@@ -391,10 +436,10 @@ sandbox = daytona.v2.create()
 sandbox.git.init("/home/daytona/workspace/repo")
 
 # Add a remote
-sandbox.git.add_remote("/home/daytona/workspace/repo", "origin", "https://github.com/octocat/Spoon-Knife.git")
+sandbox.git.add_remote("/home/daytona/workspace/repo", "origin", "https://github.com/octocat/Spoon-Knife.git")  # [!code highlight] [!code word:git.add_remote:1]
 
 # List remotes
-remotes = sandbox.git.list_remotes("/home/daytona/workspace/repo")
+remotes = sandbox.git.list_remotes("/home/daytona/workspace/repo")  # [!code highlight] [!code word:git.list_remotes:1]
 for remote in remotes.items:
     print(f"{remote.name}: {remote.url}")
 ```
@@ -404,6 +449,10 @@ for remote in remotes.items:
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
 | `name` | Sets the name of the new remote.<br />**Required** |
 | `url` | Sets the URL of the new remote.<br />**Required** |
+
+> **Notes:**
+>
+> - **Effects:** The list replaces any username and password in a remote URL with `***`.
 
 ## Configure Git
 
@@ -416,18 +465,18 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 
 # Set a config value at the global scope
-sandbox.git.set_config("core.editor", "vim")
+sandbox.git.set_config("core.editor", "vim")  # [!code highlight] [!code word:git.set_config:1]
 
 # Get a config value (None when unset)
-editor = sandbox.git.get_config("core.editor")
+editor = sandbox.git.get_config("core.editor")  # [!code highlight] [!code word:git.get_config:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `key` | Sets the configuration key.<br />**Required**<br />**Format:** a section and a name separated by a period |
 | `value` | Sets the configuration value.<br />**Required** |
-| `path` | Sets the path of the repository for the local scope. |
-| `scope` | Sets the configuration scope.<br />**Default:** `global`<br />**Value:** `global` or `local` |
+| `path` | Sets the path of the repository for the local scope.<br />**Required** with scope `local` |
+| `scope` | Sets the configuration scope.<br />**Default:** `"global"`<br />**Value:** `global` or `local` |
 
 ## Configure user
 
@@ -440,16 +489,20 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 
 # Configure the global Git user
-sandbox.git.set_config("user.name", "John Doe")
-sandbox.git.set_config("user.email", "john@example.com")
+sandbox.git.set_config("user.name", "John Doe")  # [!code highlight] [!code word:git.set_config:1]
+sandbox.git.set_config("user.email", "john@example.com")  # [!code highlight] [!code word:git.set_config:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `key` | Sets the configuration key.<br />**Required**<br />**Format:** a section and a name separated by a period |
 | `value` | Sets the configuration value.<br />**Required** |
-| `path` | Sets the path of the repository for the local scope. |
-| `scope` | Sets the configuration scope.<br />**Default:** `global`<br />**Value:** `global` or `local` |
+| `path` | Sets the path of the repository for the local scope.<br />**Required** with scope `local` |
+| `scope` | Sets the configuration scope.<br />**Default:** `"global"`<br />**Value:** `global` or `local` |
+
+> **Notes:**
+>
+> - **Effects:** Commits through the API take their author from the commit request, so the configured user applies to commits made with Git in a shell.
 
 ## Authenticate credentials
 
@@ -460,26 +513,30 @@ from daytona import Daytona
 
 daytona = Daytona()
 sandbox = daytona.v2.create()
-sandbox.git.clone(
-    "https://github.com/YOUR_ORG/YOUR_REPO.git",
-    "/home/daytona/workspace/repo",
-    username="git",
-    password="YOUR_GITHUB_TOKEN",
-)
+sandbox.git.clone(  # [!code highlight]
+    "https://github.com/YOUR_ORG/YOUR_REPO.git",  # [!code highlight]
+    "/home/daytona/workspace/repo",  # [!code highlight]
+    username="git",  # [!code highlight] [!code word:username:1]
+    password="YOUR_GITHUB_TOKEN",  # [!code highlight] [!code word:password:1]
+)  # [!code highlight]
 
-sandbox.git.push(
-    "/home/daytona/workspace/repo",
-    username="git",
-    password="YOUR_GITHUB_TOKEN"
-)
+sandbox.git.push(  # [!code highlight]
+    "/home/daytona/workspace/repo",  # [!code highlight]
+    username="git",  # [!code highlight] [!code word:username:1]
+    password="YOUR_GITHUB_TOKEN"  # [!code highlight] [!code word:password:1]
+)  # [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `url` | Sets the repository to clone.<br />**Required**<br />**Format:** a repository URL or a local path |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required** |
-| `password` | Sets the password or personal access token for the remote. |
-| `username` | Sets the username for the remote. |
+| `password` | Sets the password or personal access token for the remote.<br />**Only with:** username |
+| `username` | Sets the username for the remote.<br />**Only with:** password |
+
+> **Notes:**
+>
+> - **Effects:** The request does not store the credentials, so send them with each clone, push, or pull.
 
 ## Permissions
 

@@ -2,7 +2,7 @@
 
 Start managing your sandboxes with Daytona.
 
-Daytona is secure and elastic cloud infrastructure built for autonomous agents.
+Daytona is the secure and elastic cloud infrastructure built for autonomous agents.
 
 Daytona provides **computers for agents** — [sandboxes](../platform/sandboxes.md) — virtual machines with hardware isolation, a dedicated kernel, filesystem, network, and allocated CPU cores, RAM, and disk.
 
@@ -11,7 +11,7 @@ Sandboxes are the core component of the Daytona platform and provide compute for
 - [Linux](./linux-sandboxes.md)
 - [Windows](../platform/windows-sandboxes.md)
 - [macOS](./macos-sandboxes.md)
-- [GPU](../platform/gpu-sandboxes.md)
+- [GPU](./gpu-sandboxes.md)
 
 ## Get started
 
@@ -83,7 +83,7 @@ Daytona provides addresses, credentials, SDKs, APIs, and machine-readable docs f
 | **API**            | https://api.daytona.com, [Platform](../api/README.md#daytona-api) ([OpenAPI](https://www.daytona.com/docs/openapi.json)) |
 | **Toolbox**        | [Toolbox](../platform/sandboxes.md#toolbox), [Toolbox API](../api/README.md#toolbox-api) ([OpenAPI](https://www.daytona.com/docs/toolbox-openapi.json))                                                                                                                                                                   |
 | **Authentication** | [API keys](./authentication.md#get-an-api-key), [Environment variables](./authentication.md#environment-variables)                                                                                                                                           |
-| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), [GPU](../platform/gpu-sandboxes.md)                                                                                                         |
+| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), [GPU](./gpu-sandboxes.md)                                                                                                         |
 | **SDKs**           | [TypeScript](../typescript-sdk/README.md), [Python](./README.md), [Go](../go-sdk/README.md)                                                                                                                                                     |
 | **CLI**            | [Mac/Linux/Windows](../cli/README.md)                                                                                                                                                                                                         |
 | **Skills**         | [Agent Skills](../platform/agent-skills.md)                                                                                                                                                                                                     |

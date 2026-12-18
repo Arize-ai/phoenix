@@ -46,7 +46,7 @@ Reserve Macs for macOS sandboxes.
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `Idempotency-Key` | header | string | Yes | Unique per organization. A replay with the same body returns the existing reservation |
+| `Idempotency-Key` | header | string | Yes | Unique per organization. A replay checks the original region, model, and number of periods. It does not apply changes to auto-renew settings. |
 
 ### Request Body
 
@@ -54,8 +54,10 @@ Reserve Macs for macOS sandboxes.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `auto_renew` | boolean \| null | No | Renew the reservation near each period end while a macOS sandbox is active on it. Defaults to the organization's auto-reserve setting. |
+| `auto_renew` | boolean \| null | No | Automatically add one period near the reservation's end. Defaults to the organization's auto-reserve setting. |
+| `auto_renew_when_empty` | boolean | No | With `auto_renew` on, renew even when no sandbox is using the Mac. Defaults to false. This setting has no effect when auto-renew is off. |
 | `model` | string \| null | No | Mac model slug from GET /mac-models. Omitted, null, or blank uses the region's default model, initially m4-10c-16g. If that model is unavailable, the purchase fails; it never upgrades to another model. |
+| `periods` | integer (int32) \| null | No | Number of periods to buy for this Mac, from 1 to 30. Defaults to 1. |
 | `region_id` | string | Yes | Region slug whose Macs to reserve. Blank or `local` names no region: when this API serves exactly one region with Macs, the reservation is made there; otherwise the project, organization, then platform default applies. |
 
 ### Responses
@@ -68,7 +70,7 @@ Reserve Macs for macOS sandboxes.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`). The project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`). The organization's balance is too low (`INSUFFICIENT_BALANCE`). The charge did not succeed (`CHARGE_FAILED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). macOS reservations are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | No Mac of the selected model is available, or the idempotency key identifies another request (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | No Mac of the selected model is available (`NO_MAC_AVAILABLE`). The idempotency key already bought a reservation for a different region, model, or number of periods (`IDEMPOTENCY_KEY_REUSED`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | The organization's Mac reservation limit could not be verified (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | The reservation could not be billed; try again (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -79,7 +81,7 @@ Reserve Macs for macOS sandboxes.
 
 `POST /reservations/bulk`
 
-Reserves up to 100 Macs of one model in one region. Each reserved Mac is one reservation with its own period and charge.
+Reserves up to 100 Macs of one model in one region. Each Mac has its own reservation and charge for all periods purchased.
 
 **Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
 
@@ -87,7 +89,7 @@ Reserves up to 100 Macs of one model in one region. Each reserved Mac is one res
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `Idempotency-Key` | header | string | Yes | Unique per organization. A replay with the same body returns the same reservations |
+| `Idempotency-Key` | header | string | Yes | Unique per organization. A replay checks the original region, model, Mac count, minimum count, and number of periods. It does not apply changes to auto-renew settings. |
 
 ### Request Body
 
@@ -95,10 +97,12 @@ Reserves up to 100 Macs of one model in one region. Each reserved Mac is one res
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `auto_renew` | boolean \| null | No | Renew each reservation near each period end while a macOS sandbox is active on it. Defaults to the organization's auto-reserve setting. |
+| `auto_renew` | boolean \| null | No | Automatically add one period near each reservation's end. Defaults to the organization's auto-reserve setting. |
+| `auto_renew_when_empty` | boolean | No | With `auto_renew` on, renew even when no sandbox is using the Mac. Defaults to false. This setting has no effect when auto-renew is off. |
 | `count` | integer (int32) | Yes | How many Macs to reserve, 1 to 100. |
 | `min_count` | integer (int32) \| null | No | The fewest Macs to accept, 1 to `count`. Omitted means `count`: all or nothing. With fewer than `count` Macs free, or fewer left under the organization's Mac reservation limit, but at least `min_count`, the request reserves as many as it can. |
 | `model` | string \| null | No | Mac model slug from GET /mac-models. Omitted, null, or blank uses the region's default model, initially m4-10c-16g. If that model is unavailable, the purchase fails; it never upgrades to another model. |
+| `periods` | integer (int32) \| null | No | Number of periods to buy for each Mac, from 1 to 30. Defaults to 1. |
 | `region_id` | string | Yes | Region slug whose Macs to reserve. Blank or `local` names no region: when this API serves exactly one region with Macs, the reservations are made there; otherwise the project, organization, then platform default applies. |
 
 ### Responses
@@ -111,7 +115,7 @@ Reserves up to 100 Macs of one model in one region. Each reserved Mac is one res
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`). The project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`). The organization's balance is too low for the requested periods (`INSUFFICIENT_BALANCE`). No reservation's charge succeeded (`CHARGE_FAILED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). macOS reservations are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | Fewer Macs of the model are available than the minimum count, or the idempotency key identifies another request (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | Fewer Macs of the model are available than the minimum count (`NO_MAC_AVAILABLE`). The idempotency key already bought reservations with a different region, model, Mac count, minimum count, or number of periods (`IDEMPOTENCY_KEY_REUSED`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | The organization's Mac reservation limit could not be verified (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | The reservations could not be billed; try again (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -160,7 +164,8 @@ Reserves up to 100 Macs of one model in one region. Each reserved Mac is one res
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `auto_renew` | boolean | Yes | Renew the reservation near each period end while a macOS sandbox is active on it; off lets it lapse at `period_end`. |
+| `auto_renew` | boolean \| null | No | Automatically add one period near the reservation's end. Omit to keep the current setting. |
+| `auto_renew_when_empty` | boolean \| null | No | With `auto_renew` on, renew even when no sandbox is using the Mac. Omit to keep the current setting. |
 
 ### Responses
 
@@ -180,7 +185,7 @@ Reserves up to 100 Macs of one model in one region. Each reserved Mac is one res
 
 `POST /reservations/{id}/renew`
 
-Charges the next period of an active reservation; `period_end` moves out by one period on the same Mac. A retry with the same idempotency key never charges twice.
+Extends an active reservation on the same Mac by one or more periods. An empty body adds one period. A retry with the same idempotency key never charges twice.
 
 **Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
 
@@ -189,19 +194,23 @@ Charges the next period of an active reservation; `period_end` moves out by one 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `id` | path | string | Yes | The reservation ID |
-| `Idempotency-Key` | header | string | Yes | Unique per reservation renewal. A replay returns the reservation without charging another period |
+| `Idempotency-Key` | header | string | Yes | Unique per reservation renewal. A replay with the same number of periods returns the reservation without another charge |
+
+### Request Body
+
+`application/json`: null \| [CreateReservationRenewalRequest](./schemas.md#createreservationrenewalrequest)
 
 ### Responses
 
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 | The reservation | [MacReservation](./schemas.md#macreservation) (`application/json`) |
-| 400 | The idempotency key is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The idempotency key, number of periods, or request body is invalid, or multiple periods are unavailable in this region (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`). The project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`). The organization's balance is too low (`INSUFFICIENT_BALANCE`). The charge did not succeed (`CHARGE_FAILED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). macOS reservations are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Reservation not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The reservation is not active, or a renewal of it under another idempotency key is still pending (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The reservation is not active or another renewal is still pending (`CONFLICT`). The key already requested a different number of periods (`IDEMPOTENCY_KEY_REUSED`). Another request already extended the reservation (`CONFLICT`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | The reservation could not be billed; try again (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
