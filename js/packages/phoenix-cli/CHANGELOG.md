@@ -1,5 +1,15 @@
 # @arizeai/phoenix-cli
 
+## 1.28.1
+
+### Patch Changes
+
+- c4c0d62: Pass `first` in the `px api graphql` help examples and README. List fields such as `projects` and `datasets` in the Phoenix GraphQL API now require `first`, at most 1000, and page forward only with `after`.
+- Updated dependencies [88e17dc]
+- Updated dependencies [ad9ea5e]
+- Updated dependencies [ab46816]
+  - @arizeai/phoenix-client@8.2.1
+
 ## 1.28.0
 
 ### Minor Changes

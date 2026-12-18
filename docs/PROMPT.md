@@ -140,7 +140,6 @@ These are UI-based platforms, not code libraries. They cannot be auto-detected f
 |---|---|
 | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents |
 | Dify | https://arize.com/docs/phoenix/integrations/platforms/dify |
-| Flowise | https://arize.com/docs/phoenix/integrations/platforms/flowise |
 | LangFlow | https://arize.com/docs/phoenix/integrations/platforms/langflow |
 | Prompt flow | https://arize.com/docs/phoenix/integrations/platforms/prompt-flow |
 

@@ -3,8 +3,9 @@ import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAgentContext";
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/llmEvaluatorDraft";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
+import { useDatasetEvaluatorDialogTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { LLMEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/LLMEvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
@@ -52,6 +53,10 @@ export const EditLLMEvaluatorDialogContent = ({
   formRightPanel?: ReactNode;
 }) => {
   const store = useEvaluatorStoreInstance();
+  const datasetEvaluatorTitle = useDatasetEvaluatorDialogTitle({
+    mode,
+    kindLabel: "LLM",
+  });
   const playgroundStore = usePlaygroundStore();
 
   useAdvertiseAgentContext(
@@ -89,10 +94,7 @@ export const EditLLMEvaluatorDialogContent = ({
   });
   return (
     <EvaluatorFormDialogContent
-      title={
-        title ??
-        (mode === "create" ? "Create LLM Evaluator" : "Edit LLM Evaluator")
-      }
+      title={title ?? datasetEvaluatorTitle}
       submitLabel={mode === "create" ? "Create" : "Update"}
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
@@ -117,7 +119,7 @@ export const EditLLMEvaluatorDialogContent = ({
       left={
         formLeftPanel ?? (
           <>
-            <EvaluatorNameAndDescriptionFields />
+            <EvaluatorNameAndDescriptionFields isNameRequired />
             <LLMEvaluatorForm />
           </>
         )
@@ -125,7 +127,11 @@ export const EditLLMEvaluatorDialogContent = ({
       leftDock={
         formLeftDock ??
         (formLeftPanel == null ? (
-          <DatasetEvaluatorInputMappingDock evaluatorKind="prompt" />
+          <EvaluatorRecordInputMappingDock
+            recordKind="dataset"
+            evaluatorKind="prompt"
+            canDescribeInputs={false}
+          />
         ) : undefined)
       }
       right={

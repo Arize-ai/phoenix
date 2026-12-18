@@ -381,7 +381,7 @@ async def test_project_evaluator_scheduling_fields(
         """query ($id: ID!) {
             node(id: $id) {
                 ... on Project {
-                    evaluators {
+                    evaluators(first: 30) {
                         edges {
                             node {
                                 evaluationDelaySeconds

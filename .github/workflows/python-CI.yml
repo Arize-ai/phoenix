@@ -42,6 +42,7 @@ jobs:
       skills: ${{ steps.filter.outputs.skills }}
       skill_graphql_examples: ${{ steps.filter.outputs.skill_graphql_examples }}
       skill_code_examples: ${{ steps.filter.outputs.skill_code_examples }}
+      relay_queries: ${{ steps.filter.outputs.relay_queries }}
       harbor_graphql: ${{ steps.filter.outputs.harbor_graphql }}
       sync_models: ${{ steps.filter.outputs.sync_models }}
       evaluator_bound_variables: ${{ steps.filter.outputs.evaluator_bound_variables }}
@@ -140,6 +141,10 @@ jobs:
               - "scripts/ci/test_skill_px_commands.py"
               - "scripts/ci/test_skill_typescript_examples.py"
               - "scripts/ci/test_skill_lint.py"
+            relay_queries:
+              - "scripts/ci/test_relay_node_limit.py"
+              - "js/app/**/__generated__/*.graphql.ts"
+              - "js/app/schema.graphql"
             harbor_graphql:
               - "evals/harbor/verifiers/harbor_verifiers/graphql/**"
               - "js/app/schema.graphql"
@@ -148,7 +153,7 @@ jobs:
               - "scripts/cost_tracking/**"
               - "src/phoenix/server/cost_tracking/**"
             evaluator_bound_variables:
-              - "js/app/src/pages/project/evaluators/evaluatorBoundVariables.ts"
+              - "js/app/src/components/evaluators/evaluatorBoundVariables.ts"
               - "src/phoenix/server/online_eval/bound_variables.py"
               - "scripts/ci/check_evaluator_bound_variables.py"
             evaluator_path_parity:
@@ -379,7 +384,7 @@ jobs:
   build-graphql-schema:
     name: Build GraphQL Schema
     needs: changes
-    if: ${{ needs.changes.outputs.phoenix == 'true' }}
+    if: ${{ needs.changes.outputs.phoenix == 'true' || needs.changes.outputs.relay_queries == 'true' }}
     strategy:
       matrix:
         py: ["3.15"]
@@ -399,6 +404,8 @@ jobs:
       - name: Build GraphQL schema
         run: make schema-graphql
       - run: git diff --exit-code
+      - name: Check Relay queries against the GraphQL node limit
+        run: uv run pytest -q scripts/ci/test_relay_node_limit.py
 
   codegen-harbor-graphql:
     name: Compile Harbor GraphQL Queries
@@ -588,7 +595,7 @@ jobs:
             requirements/
             src/phoenix/
             packages/
-            js/app/src/pages/project/evaluators/
+            js/app/src/components/evaluators/
       - name: Set up Python ${{ matrix.py }}
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:

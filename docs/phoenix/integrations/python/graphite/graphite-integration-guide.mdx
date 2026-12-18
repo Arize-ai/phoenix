@@ -222,12 +222,10 @@ Visit `http://localhost:6006` to view the Phoenix UI.
 ### Example 3: Testing with In-Memory Tracing
 
 ```python
-from grafi.common.containers.container import container
 from grafi.common.instrumentations.tracing import TracingOptions, setup_tracing
 
 # Use in-memory tracing for tests
 tracer = setup_tracing(tracing_options=TracingOptions.IN_MEMORY)
-container.register_tracer(tracer)
 
 # Your test code here
 ```

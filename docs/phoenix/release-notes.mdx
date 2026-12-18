@@ -13,6 +13,30 @@ GitHub
 **We want to hear from you!** The DevRel team wants to hear from the Phoenix community. If you're building with Phoenix and want to tell us what's working, what's painful, or what you wish existed, [grab 25 minutes with us](https://cal.com/team/arize/user-interview).
 </Info>
 
+<ReleaseUpdate label="12.12.2026" href="/docs/phoenix/release-notes/12-2026/12-12-2026-python-multi-criteria-evaluators" title="Python Multi-Criteria Evaluators">
+**Available in arize-phoenix 22.3.0+, arize-phoenix-evals 4.0.0+, and arize-phoenix-client 4.0.0+ (Python)**
+
+Python classification evaluators answer several criteria in one request, and experiments record one evaluation per criterion.
+
+- **Multi-criteria classification** in Python with per-criterion labels, scores, and isolated failures
+- **Sentiment and language detection evaluators** for Python
+- **Filter experiments** on a dataset page by name, description, or metadata
+- **Tags on prompt creation** with `prompts.create(tags=...)` in the Python client
+- **REST**: `POST /v1/prompts/{prompt_identifier}/clone` copies a prompt and its versions
+</ReleaseUpdate>
+
+<ReleaseUpdate label="12.11.2026" href="/docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions" title="Breaking Change: Phoenix 23 Project Evaluators and Decisions">
+**Breaking change in arize-phoenix 23.0.0**
+
+Phoenix 23 runs evaluators on new spans, traces, and sessions as they arrive. Read the migration guide before you upgrade.
+
+- **Project evaluators** with filters, sampling, evaluation delay, and per-evaluator cost and lag
+- **Decisions** saved under **Prompts**, with versions, tags, and labels, and the new TypeSafe provider
+- **Evaluator playground** compares up to four evaluators over a dataset
+- **Evaluators in the clients and CLI**: `client.evaluators`, `@arizeai/phoenix-client/evaluators`, and `px evaluator`
+- **REST**: evaluator, project evaluator, dataset evaluator, and decision endpoints
+</ReleaseUpdate>
+
 <ReleaseUpdate label="12.08.2026" href="/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators" title="Multi-Criteria Classification Evaluators">
 **Available in arize-phoenix 22.2.0+, @arizeai/phoenix-evals 2.9.0+, @arizeai/phoenix-client 8.1.0+, and @arizeai/phoenix-cli 1.27.0+**
 

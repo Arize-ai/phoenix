@@ -6,7 +6,7 @@ Docker is the container platform that builds images and runs containers inside a
 
 Daytona runs Docker Engine inside a sandbox as a full daemon, so the sandbox builds images and runs containers as a regular Linux server does. Its containers are part of that sandbox, and they share its CPU and memory with the other processes in it.
 
-Use Docker in a sandbox to run multi-container applications, or to let agents run containers without access to a Docker daemon on your own servers. Docker starts after the sandbox does, so a program waits for it before it runs containers.
+Use Docker in a sandbox to run multi-container applications, or to let agents run containers without access to a Docker daemon on your own servers. The containers then run next to the code that uses them, inside the same sandbox.
 
 ## Contents
 
@@ -22,13 +22,13 @@ Use Docker in a sandbox to run multi-container applications, or to let agents ru
 
 Docker is used when a sandbox already runs containers or builds container images.
 
-- **Multi-container applications.** An application with a database, a cache, and its services runs in one sandbox. Docker Engine runs inside the sandbox as on a regular Linux server. Every Linux sandbox has storage prepared for Docker, with no create-time option.
+- **Multi-container applications.** An application with a database, a cache, and its services runs in one sandbox. Docker Engine runs inside the sandbox as on a regular Linux server.
 
-- **Image builds.** CI jobs and agents build container images and test them before a push. Image layers are stored on the sandbox disk, with no separate Docker allowance. A larger disk size at create time stores more images.
+- **Image builds.** CI jobs and agents build container images and test them before a push.
 
-- **Integration tests.** Tests start databases and other dependencies as containers and remove them after the run. Docker starts after the sandbox is running, so a test waits for Docker before it starts containers. The wait fails at once when Docker is failed, not present, disabled, unmanaged, or unsupported.
+- **Integration tests.** Tests start databases and other dependencies as containers and remove them after the run.
 
-- **Agents that run containers.** An agent pulls and runs containers inside the sandbox, with no access to a Docker daemon on your own servers. The sandbox image must ship Docker Engine, because Daytona does not install it.
+- **Agents that run containers.** An agent pulls and runs containers inside the sandbox, with no access to a Docker daemon on your own servers. The containers share the CPU and memory of the sandbox with the agent.
 
 - **Prepared environments.** Images and containers pulled once are kept by a captured image or a snapshot. The next sandbox does not pull them again.
 
@@ -47,16 +47,16 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 
 // Register the official Docker-in-Docker image, which ships Docker Engine
-let image = await daytona.v2.images.pull('docker:dind', { name: 'docker-dind' })
+let image = await daytona.v2.images.pull('docker:dind', { name: 'docker-dind' }) // [!code highlight] [!code word:images.pull:1]
 while (image.status !== 'ready' && image.status !== 'failed') {
   image = await daytona.v2.images.get(image.id, { wait: 'ready' })
 }
 if (image.status === 'failed') throw new Error(image.error ?? 'image pull failed')
 
-const sandbox = await daytona.v2.create('docker-dind')
+const sandbox = await daytona.v2.create('docker-dind') // [!code highlight] [!code word:create:1]
 
 // Block until Docker Engine answers, up to 120 seconds
-await sandbox.docker.waitUntilReady({ timeoutSeconds: 120 })
+await sandbox.docker.waitUntilReady({ timeoutSeconds: 120 }) // [!code highlight] [!code word:docker.waitUntilReady:1]
 
 const response = await sandbox.process.run('docker run --rm hello-world')
 console.log(response.stdout)
@@ -66,9 +66,15 @@ console.log(response.stdout)
 | --- | --- |
 | `ref` | Sets the registry reference that pull() registers.<br />**Required**<br />**Format:** an OCI image reference |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
-| `name` | Sets the image name. |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
 | `timeoutSeconds` | Sets how many seconds the wait for Docker lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline |
-| `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `'ready'` |
+| `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `ready` |
+
+> **Notes:**
+>
+> - **Prerequisites:** The image must ship Docker Engine, because Daytona does not install it.
+> - **Compatibility:** The image cannot hold files or a symbolic link at `/var/lib/docker` or `/var/lib/containerd`, because Docker storage is then not prepared.
+> - **Effects:** Docker starts in the background after the sandbox is running, so [wait for Docker](#wait-for-docker) before you run Docker commands.
 
 ### Start modes
 
@@ -100,15 +106,21 @@ A start mode is the rule that decides which program starts a service when a sand
 import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
-const sandbox = await daytona.v2.create('docker-dind', {
-  env: { DAYTONA_DOCKER_START: 'entrypoint' },
-})
+const sandbox = await daytona.v2.create('docker-dind', { // [!code highlight]
+  env: { DAYTONA_DOCKER_START: 'entrypoint' }, // [!code highlight] [!code word:DAYTONA_DOCKER_START:1]
+}) // [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `env` | Sets environment variables inside the sandbox.<br />**Format:** names of letters, digits, and underscores that do not start with a digit |
+| `env` | Sets environment variables inside the sandbox.<br />**Format:** names of 1 to 256 letters, digits, and underscores that do not start with a digit, RLP_, or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START, and values of at most 64 KiB |
+| `env.DAYTONA_DOCKER_START` | Sets how the sandbox starts Docker.<br />**Default:** `auto`<br />**Format:** case-insensitive<br />**Value:** `auto`, `entrypoint`, or `off`, or an empty or unknown value for `auto` |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+
+> **Notes:**
+>
+> - **Compatibility:** The `auto` mode cannot recognize an entrypoint that starts `dockerd` another way, such as a shell command or a process supervisor. Set `entrypoint` for these images.
+> - **Effects:** The sandbox reads the start mode once per boot.
 
 ## Get Docker status
 
@@ -142,9 +154,13 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create('docker-dind')
 
-const status = await sandbox.docker.status()
+const status = await sandbox.docker.status() // [!code highlight] [!code word:docker.status:1]
 console.log(status.state, status.owner, status.reason, status.processId)
 ```
+
+> **Notes:**
+>
+> - **Effects:** The request returns at once and never starts or restarts Docker. A `ready` state carries a reason when the default user of the sandbox cannot open the Docker socket.
 
 ## Wait for Docker
 
@@ -158,7 +174,7 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create('docker-dind')
 
 try {
-  const status = await sandbox.docker.waitUntilReady({ timeoutSeconds: 120 })
+  const status = await sandbox.docker.waitUntilReady({ timeoutSeconds: 120 }) // [!code highlight] [!code word:docker.waitUntilReady:1]
 } catch (error) {
   if (error instanceof DockerNotReadyError) {
     console.log('Docker cannot start:', error.status.state, error.status.reason)
@@ -174,6 +190,11 @@ try {
 | --- | --- |
 | `timeoutSeconds` | Sets how many seconds the wait lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline |
 
+> **Notes:**
+>
+> - **Effects:** The wait ends at once when Docker is `failed`, `not_present`, `disabled`, `unmanaged`, or `unsupported`, because these states do not become `ready` in the current boot. Docker deferred with reason `function-ready-template` stays deferred for the whole boot, so the wait runs until its timeout.
+> - **Recovery:** If Docker is `failed`, read the [Docker logs](#docker-logs) to find the cause.
+
 ## Docker logs
 
 Docker logs are the output that the Docker daemon writes while it starts and runs, including the errors that stop it from starting or that make it exit later. A daemon runs in the background with no terminal, so its logs are the main record of what it did and why it failed.
@@ -188,10 +209,10 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create('docker-dind')
 
-const status = await sandbox.docker.status()
+const status = await sandbox.docker.status() // [!code highlight] [!code word:docker.status:1]
 if (status.processId) {
-  const handle = sandbox.process.connect(status.processId)
-  for (const frame of (await handle.logs()).items) {
+  const handle = sandbox.process.connect(status.processId) // [!code highlight] [!code word:process.connect:1]
+  for (const frame of (await handle.logs()).items) { // [!code highlight] [!code word:logs:1]
     console.log(`[${frame.channel}]:`, frame.data)
   }
 }
@@ -199,15 +220,19 @@ if (status.processId) {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `process` | Sets the process whose logs to read.<br />**Required**<br />**Format:** a process ID or alias |
+| `process` | Sets the process whose logs to read.<br />**Required**<br />**Format:** the object from toJSON(), a process ID, or the name of a running process |
+
+> **Notes:**
+>
+> - **Effects:** When the Docker status owner is `entrypoint`, the process ID names the image entrypoint, so the logs hold its output as well as Docker's.
 
 ## Docker storage
 
-Docker storage is the directory tree where Docker keeps image layers, containers, and volumes. Rootful Docker keeps it at standard paths on the disk of the sandbox it runs on.
+Docker storage is the directory tree where Docker keeps image layers, containers, and volumes. Rootful Docker keeps it at standard paths on the disk of the machine it runs on.
 
-The Docker storage of a sandbox is part of its disk, prepared on every Linux sandbox. It shares that disk with everything else in the sandbox, with no separate allowance, so images and containers take space from the files of the sandbox.
+The Docker storage of a sandbox is the part of its disk that holds its Docker data. Images and containers take space on the same disk as the other files of the sandbox.
 
-Create the sandbox with enough disk for its images and containers as well as its other files. An image that already has files or a symbolic link at a Docker storage path is not supported, and the sandbox leaves Docker storage unprepared.
+Plan the disk of a sandbox for its Docker data as well as its other files. To learn how disk is sized, see [storage](./linux-sandboxes/storage.md). Builds and containers then have room to run without crowding out the rest of the sandbox.
 
 | **Path**                  | **Contents**                                                    |
 | ------------------------- | --------------------------------------------------------------- |
@@ -218,13 +243,13 @@ Create the sandbox with enough disk for its images and containers as well as its
 
 Persistence is whether data outlives the process that wrote it. Data held in memory ends with its process, while data written to disk stays until something deletes it or the disk is lost.
 
-The Docker data of a sandbox is part of its disk, so it follows the [persistence](./persistence.md) of the sandbox. Deleting the sandbox deletes it with the rest of the disk, and a persistent sandbox keeps it across stop and start.
+The Docker data of a sandbox is part of its disk, so it follows the [persistence](./persistence.md) of the sandbox. Images, containers, and Docker volumes are files on that disk, like the other files of the sandbox.
 
-Start new sandboxes from a captured image or a snapshot to have Docker data in place. A captured image boots as a reboot, so running containers come back stopped and follow their restart policy, while a snapshot resumes them intact.
+Start new sandboxes from a captured image or a snapshot to have Docker data in place. The next sandbox then starts with its images already pulled and its containers already created.
 
 | **Operation**                 | **Docker data**                                                                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Images and snapshots**      | Each sandbox created from a [captured image](./images.md#capture-images) or a [snapshot](./snapshots.md#create-sandboxes-from-snapshots) gets its own copy of the source's Docker images, containers, and volumes, and can create new ones. |
+| **Images and snapshots**      | Each sandbox created from a [captured image](./images.md#capture-images) or a [snapshot](./snapshots.md#create-sandboxes-from-snapshots) gets its own copy of the source's Docker images, containers, and volumes, and can create new ones. A captured image boots as a reboot, so running containers come back stopped and follow their restart policy, while a snapshot resumes them intact. |
 
 ## Permissions
 

@@ -6,7 +6,7 @@ Webhooks are HTTP requests that a platform sends to a registered address when a 
 
 Daytona sends webhooks per organization, and events from every project of the organization go to the same endpoints. Each delivery reports one change to a sandbox or a related resource, and every endpoint subscribed to its event type receives its own copy.
 
-Use webhooks to start work when a sandbox is ready, or to react before the wallet runs out. Turn them on and manage the endpoints in the dashboard. A delivery is retried until the endpoint acknowledges it, so a receiver can get the same event more than once.
+Use webhooks to start work when a sandbox is ready, or to react before the wallet runs out. Turn them on and manage the endpoints in the dashboard. Work then starts as soon as the change that it waits for happens.
 
 ## Contents
 
@@ -32,7 +32,7 @@ Webhooks are used when a program must act on a change in the organization as soo
 
 ## Enable webhooks
 
-Enable webhooks to start sending the events of an organization to its endpoints. Enabling sets up the sending side once, so later changes add or remove endpoints without enabling again.
+Enable webhooks to start sending the events of an organization to its endpoints. Webhooks are HTTP requests that a platform sends to a registered address when a sandbox or a related resource changes.
 
 1. Go to [Daytona Webhooks ↗](https://app.daytona.com/dashboard/webhooks)
 2. Click **Enable webhooks**
@@ -58,6 +58,22 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/initialize' \
   "updated_at": "2026-09-10T12:00:00Z"
 }
 ```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `organization_id` | ID of the organization.<br />**Format:** a UUID |
+| `initialized` | Flag that is `true` when webhooks are enabled for the organization.<br />**Value:** `true` for an organization that set up webhooks in Daytona v0 |
+| `svix_application_id` | ID of the webhook application at the webhook provider.<br />**Optional** |
+| `has_endpoints` | Flag that is `true` when the organization had at least one endpoint at the last endpoint check. |
+| `last_error` | Summary of the error of the last failed enable.<br />**Optional** |
+| `created_at` | Time when the webhook state of the organization was first recorded.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+| `updated_at` | Time of the last change to the webhook state of the organization.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a signed-in user token, not an API key.
+> - **Effects:** On an organization that already has webhooks, the request returns the current status and changes nothing, so it is safe to repeat.
+> - **Recovery:** On a failed enable, send the same request again, because a success clears the last_error value of the status.
 
 ### Get the webhook status
 
@@ -86,15 +102,30 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks' \
 }
 ```
 
+| **Response field** | **Description** |
+| --- | --- |
+| `organization_id` | ID of the organization.<br />**Format:** a UUID |
+| `initialized` | Flag that is `true` when webhooks are enabled for the organization.<br />**Value:** `true` for an organization that set up webhooks in Daytona v0 |
+| `svix_application_id` | ID of the webhook application at the webhook provider.<br />**Optional** |
+| `has_endpoints` | Flag that is `true` when the organization had at least one endpoint at the last endpoint check. |
+| `last_error` | Summary of the error of the last failed enable.<br />**Optional** |
+| `created_at` | Time when the webhook state of the organization was first recorded.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+| `updated_at` | Time of the last change to the webhook state of the organization.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a signed-in user token, not an API key.
+> - **Effects:** The has_endpoints value holds the result of the last endpoint check, so [check for new endpoints](#check-for-new-endpoints) after you add one.
+
 ## Endpoints
 
 Endpoints are the URLs that receive webhook deliveries. Each endpoint subscribes to a set of event types and has its own signing secret, so a receiver can check that a request came from the sender.
 
 1. Go to [Daytona Webhooks ↗](https://app.daytona.com/dashboard/webhooks)
-2. Click **Add endpoint**
-3. Enter the **Endpoint URL**
-4. Select the event types under **Subscribe to events**
-5. Click **Create**
+2. Click **Create Endpoint**
+3. Enter the endpoint URL in **URL**
+4. Select the event types under **Events**
+5. Click **Create Endpoint**
 
 **API:**
 
@@ -113,6 +144,17 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/portal-access' \
 }
 ```
 
+| **Response field** | **Description** |
+| --- | --- |
+| `token` | Session token for the endpoint manager. |
+| `url` | URL of the endpoint manager, with the session token in it. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a signed-in user token, not an API key. [Enable webhooks](#enable-webhooks) must come first for the organization.
+> - **Limits:** The portal URL and token expire after one hour.
+> - **Effects:** The response holds a link to the endpoint manager, so open the URL in a browser to add, change, and remove endpoints.
+
 ### Check for new endpoints
 
 Check for new endpoints to send events to an endpoint as soon as it is added. A sender that looks for new endpoints only at intervals misses the events between an add and its next check.
@@ -125,13 +167,18 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/refresh-endpoints' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a signed-in user token, not an API key. [Enable webhooks](#enable-webhooks) must come first for the organization.
+> - **Effects:** The request updates the has_endpoints value of the [webhook status](#get-the-webhook-status) and returns no body.
+
 ## Events
 
 Events are the changes on a platform that trigger a webhook, each named by an event type. A type names the resource and the change, such as a creation or a change of status.
 
-The event types on this page are versioned: every type starts with its version, and a payload keeps its fields within that version. A breaking change to a payload ships under a new version, beside the current one.
+The event types on this page are versioned: every type starts with its version, and a payload keeps its fields within that version. A breaking change to a payload ships under a new version, beside the current one, while new types and statuses can appear within a version.
 
-Subscribe an endpoint to the event types of the resources it tracks, and leave out the types it does not act on. Read the [payloads](#payloads) for the fields each event carries. Accept event types and statuses that the receiver does not recognize, because new values are added within a version.
+Subscribe an endpoint to the event types of the resources it tracks, and leave out the types it does not act on. Read the [payloads](#payloads) for the fields each event carries. The endpoint then receives only the deliveries that its program acts on.
 
 | **Event**                   | **ID**                       | **Description**                                                                                                                       |
 | --------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -177,7 +224,7 @@ Read the resource from the payload instead of fetching it again, because the pay
 | **`id`**         | The sandbox ID.                                                                                                                                              |
 | **`name`**       | The sandbox name.                                                                                                                                            |
 | **`status`**     | The sandbox status: `queued`, `pending`, `assigned`, `booting`, `running`, `pausing`, `paused`, `stopping`, `stopped`, `deleting`, `deleted`, `failed`, or `lost`. |
-| **`class`**      | The sandbox class: `linux` or `macos`.                                                                                                                       |
+| **`class`**      | The sandbox class: `linux`, `gpu`, or `macos`.                                                                                                                     |
 | **`region_id`**  | The region the sandbox runs in.                                                                                                                              |
 | **`labels`**     | The labels of the sandbox, as an object of string keys and values.                                                                                           |
 | **`created_at`** | When the sandbox was created, as an RFC 3339 timestamp in UTC.                                                                                               |
@@ -227,14 +274,14 @@ Read the resource from the payload instead of fetching it again, because the pay
 
 Verify deliveries to confirm that each request came from the sender and was not changed or replayed. A signature is a hash of the request body and its timestamp, made with a secret that only the sender and the receiver hold.
 
-A verification of a delivery checks its signature against the raw request body, before any parsing, and the signing secret of the endpoint. Every retry of a delivery keeps the message ID of its first attempt.
+A verification of a delivery checks its signature against the raw request body, before any parsing, and the signing secret of the endpoint. A delivery passes only when both match what the sender signed.
 
-Verify every delivery before acting on it, so a forged or altered request never starts work. Use a Svix webhook verification library with the signing secret of the endpoint from the dashboard. Reject a delivery whose timestamp is more than five minutes from the current time.
+Verify every delivery before acting on it, so a forged or altered request never starts work. Check each one with a webhook verification library and the signing secret of the endpoint from the dashboard. A receiver then acts only on deliveries that the platform sent.
 
 | **Header**           | **Description**                                                                         |
 | -------------------- | --------------------------------------------------------------------------------------- |
-| **`svix-id`**        | The message ID, which stays the same when a delivery is retried.                        |
-| **`svix-timestamp`** | The send time, in seconds since the Unix epoch.                                         |
+| **`svix-id`**        | The message ID, which stays the same when a delivery is retried. A delivery is retried until the endpoint acknowledges it, so a receiver can get the same message more than once. |
+| **`svix-timestamp`** | The send time, in seconds since the Unix epoch. A Svix verification library rejects a delivery whose send time is more than 5 minutes from its current time. |
 | **`svix-signature`** | The signature, made with the signing secret of the endpoint, which starts with `whsec_`. |
 
 ## Permissions

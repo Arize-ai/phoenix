@@ -40,7 +40,7 @@ Default to **including** every published `.mdx` page that exists in `docs.json` 
 **Include as individual entries under Integrations:**
 - All LLM provider pages (OpenAI, Anthropic, Bedrock, Google GenAI, etc.) and their tracing/evals sub-pages
 - All framework integration pages (LangChain, LlamaIndex, Vercel AI SDK, etc.) and their tracing sub-pages
-- All platform integration pages (Dify, Flowise, LangFlow, etc.)
+- All platform integration pages (Dify, LangFlow, etc.)
 - Developer tools (Coding Agents, MCP Server)
 - Vector databases (each provider page)
 

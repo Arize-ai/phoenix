@@ -385,7 +385,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Claude Managed Agents](https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents): Connect Anthropic's hosted managed-agent platform to Phoenix
 - [Claude Managed Agents Tracing](https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing): Send Claude Platform OTLP traces and SDK spans to Phoenix
 - [Dify Tracing](https://arize.com/docs/phoenix/integrations/platforms/dify/dify-tracing): Send traces from Dify workflows
-- [Flowise Tracing](https://arize.com/docs/phoenix/integrations/platforms/flowise/flowise-tracing): Send traces from Flowise flows
 - [LangFlow Tracing](https://arize.com/docs/phoenix/integrations/platforms/langflow/langflow-tracing): Send traces from LangFlow workflows
 - [Prompt Flow Tracing](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing): Send traces from Azure Prompt Flow
 - [Scalekit Tracing](https://arize.com/docs/phoenix/integrations/platforms/scalekit/scalekit-tracing): Trace Scalekit AgentKit tool calls as TOOL spans with traceTool
@@ -418,7 +417,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 ### Platforms — Additional
 
 - [Dify Integration](https://arize.com/docs/phoenix/integrations/platforms/dify): Connect Dify's low-code LLM app builder to Phoenix
-- [Flowise Integration](https://arize.com/docs/phoenix/integrations/platforms/flowise): Connect Flowise chatflows and agentflows to Phoenix
 - [LangFlow Integration](https://arize.com/docs/phoenix/integrations/platforms/langflow): Connect LangFlow's visual workflow builder to Phoenix
 - [Prompt Flow Integration](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow): Connect Azure Prompt Flow orchestrations to Phoenix
 - [Scalekit Integration](https://arize.com/docs/phoenix/integrations/platforms/scalekit): Connect Scalekit AgentKit tool execution to Phoenix
@@ -534,7 +532,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### OpenTelemetry & OpenInference
 
-- [Span kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): The agent span kinds (LLM, CHAIN, AGENT, TOOL, RETRIEVER, EMBEDDING, RERANKER, GUARDRAIL, EVALUATOR, PROMPT, DECISION, UNKNOWN): what each is for, its attributes, an example span, and Python and TypeScript code that creates it
+- [OpenInference Span Kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): Choose a span kind (LLM, AGENT, TOOL, RETRIEVER, DECISION, and more) and set its attributes in Python or TypeScript
 
 ### Prompts
 
@@ -946,6 +944,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [11.25.2026: Two-Lane Experiment Compare](https://arize.com/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare): Compare experiments side by side against a pinned baseline and diagnose CLI connections with px setup doctor
 - [12.08.2026: Multi-Criteria Classification Evaluators](https://arize.com/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators): Judge several criteria in one TypeScript evaluator call, detect sentiment and language, and upload datasets with px
 - [Phoenix 23: Project Evaluators and Decisions](https://arize.com/docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions): Run evaluators on new spans, traces, and sessions; save decisions; compare evaluators in the playground
+- [12.12.2026: Python Multi-Criteria Evaluators](https://arize.com/docs/phoenix/release-notes/12-2026/12-12-2026-python-multi-criteria-evaluators): Judge several criteria in one Python evaluator call, detect sentiment and language in Python, and filter a dataset's experiments
 
 ### 2025
 

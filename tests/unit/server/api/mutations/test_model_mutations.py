@@ -1215,7 +1215,7 @@ class TestModelMutations:
 class TestGenerativeModelModelType:
     LIST_QUERY = """
       query {
-        generativeModels {
+        generativeModels(first: 50) {
           edges {
             node {
               name

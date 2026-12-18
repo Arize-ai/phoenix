@@ -432,6 +432,11 @@ export type DSLFilterConditionFieldProps<
    */
   selectOnOpen?: boolean;
   /**
+   * An error the caller found, such as a required field left blank. It is
+   * shown even when the field is empty, which the field never validates.
+   */
+  invalidMessage?: string | null;
+  /**
    * Accessible name for the condition input
    */
   "aria-label"?: string;
@@ -532,6 +537,7 @@ export function DSLFilterConditionField<
     ref,
     subjectLabel = "filter condition",
     selectOnOpen = false,
+    invalidMessage = null,
     className,
   } = props;
   const {
@@ -548,7 +554,10 @@ export function DSLFilterConditionField<
   const previousValidationRetryKey = useRef(validationRetryKey);
   // null means the condition is not known to be invalid; the empty string
   // means invalid with no server-provided detail
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [validationErrorMessage, setValidationErrorMessage] = useState<
+    string | null
+  >(null);
+  const errorMessage = invalidMessage ?? validationErrorMessage;
   const [warnings, setWarnings] = useState<readonly string[]>([]);
   const { theme } = useTheme();
   const codeMirrorTheme = theme === "light" ? pierreLight : pierreDark;
@@ -783,7 +792,7 @@ export function DSLFilterConditionField<
     // stale error or warnings so the field isn't flagged mid-edit. Status
     // only shows once the current text has settled and been validated.
     // eslint-disable-next-line react/set-state-in-effect
-    setErrorMessage(null);
+    setValidationErrorMessage(null);
     setWarnings([]);
 
     // Whether this run settles the mount-time value. Read before the branches
@@ -843,12 +852,12 @@ export function DSLFilterConditionField<
           }
 
           if (!result?.isValid) {
-            setErrorMessage(result?.errorMessage ?? "");
+            setValidationErrorMessage(result?.errorMessage ?? "");
             setWarnings([]);
             reportValidationState(false);
             reportValidationFailed("invalid");
           } else {
-            setErrorMessage(null);
+            setValidationErrorMessage(null);
             setWarnings(result.warnings ?? []);
             reportValidationState(true);
             startTransition(() => {
@@ -867,7 +876,7 @@ export function DSLFilterConditionField<
           // Validation itself failed (e.g. a network error) — surface it
           // rather than leaving a normal-looking field whose filter is
           // silently never applied
-          setErrorMessage("The condition could not be validated");
+          setValidationErrorMessage("The condition could not be validated");
           setWarnings([]);
           reportValidationState(false);
           reportValidationFailed("transport");

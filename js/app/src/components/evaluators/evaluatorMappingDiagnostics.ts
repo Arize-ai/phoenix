@@ -1,5 +1,10 @@
+import { getEvaluatorRecordNoun } from "@phoenix/components/evaluators/evaluatorContext";
 import { resolveEvaluatorPath } from "@phoenix/components/evaluators/evaluatorPathCompletions";
-import type { EvaluatorInputMapping } from "@phoenix/types";
+import { isEvaluatorSlotName } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
+import type {
+  EvaluatorInputMapping,
+  EvaluatorRecordKind,
+} from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 
 export type EvaluatorMappingDiagnostic = {
@@ -39,12 +44,14 @@ export function getEvaluatorMappingDiagnostics({
     const mappedPath = pathMapping[variable];
     if (mappedPath != null) {
       // An empty context can't verify a path, so it is "unverified", not missing.
+      // A mapped path that matches nothing fails the run even for an optional
+      // parameter, since the server resolves every mapped path.
       const resolution = resolveEvaluatorPath({ source, path: mappedPath });
       const status =
         resolution.status === "unverifiable"
           ? "unverified"
           : resolution.status === "unresolved"
-            ? missingStatus(variable)
+            ? "missing"
             : resolution.status;
       // The server still resolves the path (and fails if it matches nothing),
       // then overrides the value with the literal.
@@ -105,4 +112,45 @@ export function getRecordMappingDiagnostics({
     variables: [...declaredVariables],
     requiredVariables: requiredVariables && [...requiredVariables],
   });
+}
+
+/**
+ * Returns the required variables with no path, no text, and no record field
+ * of the same name. An evaluator saved this way fails on every record.
+ */
+export function getUnboundRequiredVariables({
+  variables,
+  requiredVariables = variables,
+  inputMapping,
+  recordKind,
+}: {
+  variables: readonly string[];
+  requiredVariables?: readonly string[];
+  inputMapping: EvaluatorInputMapping;
+  recordKind: EvaluatorRecordKind;
+}): string[] {
+  const required = new Set(requiredVariables);
+  return variables.filter(
+    (variable) =>
+      required.has(variable) &&
+      !isEvaluatorSlotName({ name: variable, recordKind }) &&
+      !inputMapping.pathMapping[variable] &&
+      !Object.hasOwn(inputMapping.literalMapping, variable)
+  );
+}
+
+/**
+ * Returns the message for a required variable or path that reads nothing on
+ * the record.
+ */
+export function formatMissingBindingMessage({
+  diagnostic,
+  recordKind,
+}: {
+  diagnostic: EvaluatorMappingDiagnostic;
+  recordKind: EvaluatorRecordKind;
+}): string {
+  const subject =
+    diagnostic.source === "path" ? diagnostic.path : diagnostic.variable;
+  return `${subject} does not exist on this ${getEvaluatorRecordNoun(recordKind)}, so evaluation fails`;
 }

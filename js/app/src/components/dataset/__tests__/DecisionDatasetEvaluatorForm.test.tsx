@@ -84,8 +84,8 @@ vi.mock(
   "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields",
   () => ({ EvaluatorNameAndDescriptionFields: () => null })
 );
-vi.mock("@phoenix/components/evaluators/EvaluatorInputMapping", () => ({
-  EvaluatorInputMapping: () => {
+vi.mock("@phoenix/components/evaluators/EvaluatorRecordInputMapping", () => ({
+  EvaluatorRecordInputMapping: () => {
     const variables = useEvaluatorInputVariables();
     const store = useEvaluatorStoreInstance();
     return (

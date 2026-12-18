@@ -15,7 +15,7 @@ export const datasetEvaluatorsLoaderGQL = graphql`
         ...DatasetEvaluatorsTable_evaluators
       }
     }
-    ...AddEvaluatorMenu_query
+    ...AddDatasetEvaluatorMenu_query
     ...DatasetEvaluatorsPage_builtInEvaluators
   }
 `;

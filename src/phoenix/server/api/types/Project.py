@@ -51,6 +51,7 @@ from phoenix.db.trace_aggregates import (
 from phoenix.db.types.annotation_configs import as_output_configs
 from phoenix.server.api.annotation_metrics import build_entity_weighted_annotation_metrics_stmt
 from phoenix.server.api.context import Context
+from phoenix.server.api.dataloaders.evaluator_by_id import PolymorphicEvaluator
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.input_types.ProjectEvaluatorFilter import ProjectEvaluatorFilter
@@ -146,7 +147,6 @@ from phoenix.trace.dsl.filter import (
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PAGE_SIZE = 30
 _NEWEST_SPANS_LOOKS = (500, 5000)
 # The most traces of a project read in start time order for one page of its spans.
 _NEWEST_TRACES_WALK = 5000
@@ -695,21 +695,17 @@ class Project(Node):
             time_bin_config=time_bin_config or None,
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = DEFAULT_PAGE_SIZE,
-        last: Optional[int] = None,
+        first: int,
         after: Optional[str] = None,
-        before: Optional[str] = None,
         filter: Optional[ProjectEvaluatorFilter] = UNSET,
     ) -> Connection[ProjectEvaluator]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = (
             select(models.ProjectEvaluator)
@@ -990,9 +986,7 @@ class Project(Node):
         info: Info[Context, None],
         first: int,
         time_range: Optional[TimeRange] = UNSET,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[SpanSort] = UNSET,
         filter_condition: Optional[str] = UNSET,
         trace_filter_condition: Optional[str] = UNSET,
@@ -1973,14 +1967,12 @@ class Project(Node):
                 chunk_size *= 2
         return trace_filter_vocabulary_terms(annotation_names, root_span_attribute_paths)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def annotation_configs(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = None,
+        first: int,
         after: Optional[str] = None,
-        before: Optional[str] = None,
         names: Annotated[
             Optional[list[str]],
             strawberry.argument(
@@ -1992,8 +1984,6 @@ class Project(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         if names:
             stmt = (
@@ -3323,17 +3313,24 @@ async def project_evaluator_connection(
         stmt = stmt.where(
             sqlalchemy_cast(models.ProjectEvaluator.name, String).in_(candidate_names)
         )
+    stmt_with_evaluator = stmt.add_columns(PolymorphicEvaluator).outerjoin(
+        PolymorphicEvaluator,
+        models.ProjectEvaluator.evaluator_id == PolymorphicEvaluator.id,
+    )
     async with info.context.db.read() as session:
-        records = list(await session.scalars(stmt))
-    if annotation_names:
-        records = [record for record in records if record.evaluator_id is not None]
-        evaluators = await info.context.data_loaders.evaluator_by_id.load_many(
-            [record.evaluator_id for record in records if record.evaluator_id is not None]
+        rows: list[tuple[models.ProjectEvaluator, Optional[models.Evaluator]]] = list(
+            (await session.execute(stmt_with_evaluator)).tuples()
         )
+    # Primed so row fields don't re-read an evaluator that a concurrent delete may remove.
+    evaluator_by_id = info.context.data_loaders.evaluator_by_id
+    for _, evaluator in rows:
+        if evaluator is not None:
+            evaluator_by_id.prime(evaluator.id, evaluator)
+    if annotation_names:
         requested_names = set(annotation_names)
-        records = [
-            record
-            for record, evaluator in zip(records, evaluators)
+        rows = [
+            (record, evaluator)
+            for record, evaluator in rows
             if evaluator is not None
             and requested_names.intersection(
                 result_annotation_names(
@@ -3343,7 +3340,7 @@ async def project_evaluator_connection(
             )
         ]
     return connection_from_list(
-        data=[ProjectEvaluator(id=record.id, db_record=record) for record in records],
+        data=[ProjectEvaluator(id=record.id, db_record=record) for record, _ in rows],
         args=args,
     )
 

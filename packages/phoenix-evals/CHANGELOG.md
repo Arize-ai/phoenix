@@ -1,5 +1,33 @@
 # Changelog
 
+## [5.1.2](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.1...arize-phoenix-evals-v5.1.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **evals:** clear criterion score columns when every row fails on re-evaluation ([#18832](https://github.com/Arize-ai/phoenix/issues/18832)) ([baa055d](https://github.com/Arize-ai/phoenix/commit/baa055dbe0b130aceea116db3543c077c2624278))
+* **tests:** parse evals module sources as bytes so the __all__ check passes on Windows ([#18942](https://github.com/Arize-ai/phoenix/issues/18942)) ([e719d7c](https://github.com/Arize-ai/phoenix/commit/e719d7c2c448920296c0b529ebc9cb9e7c358e33)), closes [#18940](https://github.com/Arize-ai/phoenix/issues/18940)
+
+## [5.1.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.0...arize-phoenix-evals-v5.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **evals,client:** restrict f-string template fields to data ([#18910](https://github.com/Arize-ai/phoenix/issues/18910)) ([dfc1593](https://github.com/Arize-ai/phoenix/commit/dfc15936f90cb4242c176d2111247dd793a036c9))
+* **server,evals:** stop mustache partials from reading files ([#18911](https://github.com/Arize-ai/phoenix/issues/18911)) ([4d7e2b1](https://github.com/Arize-ai/phoenix/commit/4d7e2b159c1cece1aab121f724309e1425598c63))
+
+## [5.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.0.0...arize-phoenix-evals-v5.1.0) (2026-12-16)
+
+
+### Features
+
+* **evals:** support Google Gemini Decisions API (gemini-decision-1) ([#17989](https://github.com/Arize-ai/phoenix/issues/17989)) ([465406c](https://github.com/Arize-ai/phoenix/commit/465406c4ff5a05f715b3b62d0d650fd11004069c))
+
+
+### Bug Fixes
+
+* **evals:** allow overriding max_retries in OpenAI, Azure, and Anthropic LLM factories ([#18597](https://github.com/Arize-ai/phoenix/issues/18597)) ([2ae07b3](https://github.com/Arize-ai/phoenix/commit/2ae07b39acbda7218a3bddf15bba7dcc1139c7c6))
+
 ## [5.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v4.0.0...arize-phoenix-evals-v5.0.0) (2026-12-12)
 
 

@@ -105,15 +105,15 @@ const PROJECT_EVALUATORS_LIMIT = 1000;
  * column are left out: they stay pinned to the table's edges.
  */
 const PROJECT_EVALUATORS_TAB_COLUMNS = [
-  { id: "kind", label: "kind" },
   { id: "name", label: "name", isVisibilityToggleDisabled: true },
-  { id: "project", label: "project" },
   { id: "status", label: "status" },
+  { id: "project", label: "project" },
   { id: "queue", label: "in queue" },
   { id: "share", label: "share of server queue" },
-  { id: "lag", label: "lag p95" },
   { id: "load", label: "eval time share" },
+  { id: "lag", label: "lag p95" },
   { id: "failures", label: "failure rate" },
+  { id: "kind", label: "kind" },
   { id: "cost", label: "total cost" },
   { id: "averageCost", label: "avg cost / evaluation" },
 ];
@@ -429,15 +429,6 @@ export function ProjectEvaluatorsTabTable({
       ),
     },
     {
-      id: "kind",
-      header: "kind",
-      size: 80,
-      accessorFn: (row) => row.evaluator.kind,
-      cell: ({ row }) => (
-        <EvaluatorKindToken kind={row.original.evaluator.kind} />
-      ),
-    },
-    {
       id: "name",
       header: "name",
       size: 200,
@@ -452,6 +443,15 @@ export function ProjectEvaluatorsTabTable({
       ),
     },
     {
+      id: "status",
+      header: "status",
+      size: 120,
+      accessorFn: (row) => row.runSummary.status,
+      cell: ({ row }) => (
+        <ProjectEvaluatorStatusCell projectEvaluator={row.original} />
+      ),
+    },
+    {
       id: "project",
       header: "project",
       size: 180,
@@ -461,15 +461,6 @@ export function ProjectEvaluatorsTabTable({
           name={row.original.project.name}
           to={`/projects/${encodeURIComponent(row.original.project.id)}/evaluators`}
         />
-      ),
-    },
-    {
-      id: "status",
-      header: "status",
-      size: 120,
-      accessorFn: (row) => row.runSummary.status,
-      cell: ({ row }) => (
-        <ProjectEvaluatorStatusCell projectEvaluator={row.original} />
       ),
     },
     {
@@ -510,20 +501,6 @@ export function ProjectEvaluatorsTabTable({
       ),
     },
     {
-      id: "lag",
-      header: () => (
-        <ColumnHeaderWithHelp help="95% of evaluations that finished in the time range, failures included, did so within this long of being queued. Hover a value for p50 and p99.">
-          lag p95
-        </ColumnHeaderWithHelp>
-      ),
-      size: 120,
-      meta: { textAlign: "right" },
-      sortDescFirst: true,
-      sortUndefined: "last",
-      accessorFn: (row) => row.lag?.p95Seconds,
-      cell: ({ row }) => <ProjectEvaluatorLagCell lag={row.original.lag} />,
-    },
-    {
       id: "load",
       header: () => (
         <ColumnHeaderWithHelp help="Share of all evaluation time on the server in the time range.">
@@ -561,6 +538,20 @@ export function ProjectEvaluatorsTabTable({
       },
     },
     {
+      id: "lag",
+      header: () => (
+        <ColumnHeaderWithHelp help="95% of evaluations that finished in the time range, failures included, did so within this long of being queued. Hover a value for p50 and p99.">
+          lag p95
+        </ColumnHeaderWithHelp>
+      ),
+      size: 120,
+      meta: { textAlign: "right" },
+      sortDescFirst: true,
+      sortUndefined: "last",
+      accessorFn: (row) => row.lag?.p95Seconds,
+      cell: ({ row }) => <ProjectEvaluatorLagCell lag={row.original.lag} />,
+    },
+    {
       id: "failures",
       header: () => (
         <ColumnHeaderWithHelp help="Share of evaluations that finished in the time range and were given up on, because retries ran out or the error is not retried.">
@@ -576,6 +567,15 @@ export function ProjectEvaluatorsTabTable({
         <ProjectEvaluatorFailuresCell
           failureSummary={row.original.failureSummary}
         />
+      ),
+    },
+    {
+      id: "kind",
+      header: "kind",
+      size: 80,
+      accessorFn: (row) => row.evaluator.kind,
+      cell: ({ row }) => (
+        <EvaluatorKindToken kind={row.original.evaluator.kind} />
       ),
     },
     {

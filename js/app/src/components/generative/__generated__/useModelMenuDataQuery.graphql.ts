@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bd0664b825ea8c55158aecf4949e6751>>
+ * @generated SignedSource<<b6bddbe10b9eb978bf8cc464bb9b38ba>>
  * @lightSyntaxTransform
  */
 
@@ -100,7 +100,13 @@ v4 = [
 v5 = [
   {
     "alias": null,
-    "args": null,
+    "args": [
+      {
+        "kind": "Literal",
+        "name": "first",
+        "value": 1000
+      }
+    ],
     "concreteType": "GenerativeModelCustomProviderConnection",
     "kind": "LinkedField",
     "name": "generativeModelCustomProviders",
@@ -166,7 +172,7 @@ v5 = [
         "storageKey": null
       }
     ],
-    "storageKey": null
+    "storageKey": "generativeModelCustomProviders(first:1000)"
   },
   {
     "alias": null,
@@ -271,16 +277,16 @@ return {
     "selections": (v5/*:: as any*/)
   },
   "params": {
-    "cacheID": "2c53f0fce513582d28b1c47aa4c0fa17",
+    "cacheID": "82d7675949d496b6d86a0eb4a7756806",
     "id": null,
     "metadata": {},
     "name": "useModelMenuDataQuery",
     "operationKind": "query",
-    "text": "query useModelMenuDataQuery(\n  $includeDecisionModels: Boolean!\n) {\n  generativeModelCustomProviders {\n    edges {\n      node {\n        id\n        name\n        sdk\n        modelTypes\n        modelNames\n        decisionModelNames: modelNames(modelType: DECISION) @include(if: $includeDecisionModels)\n      }\n    }\n  }\n  modelProviders {\n    key\n    name\n    dependenciesInstalled\n    decisionDependenciesInstalled: dependenciesInstalled(modelType: DECISION) @include(if: $includeDecisionModels)\n    credentialsSet\n    modelTypes\n  }\n  playgroundModels {\n    name\n    providerKey\n    modelType\n  }\n  decisionModels: playgroundModels(input: {providerKey: null, modelType: DECISION}) @include(if: $includeDecisionModels) {\n    name\n    providerKey\n    modelType\n  }\n}\n"
+    "text": "query useModelMenuDataQuery(\n  $includeDecisionModels: Boolean!\n) {\n  generativeModelCustomProviders(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        sdk\n        modelTypes\n        modelNames\n        decisionModelNames: modelNames(modelType: DECISION) @include(if: $includeDecisionModels)\n      }\n    }\n  }\n  modelProviders {\n    key\n    name\n    dependenciesInstalled\n    decisionDependenciesInstalled: dependenciesInstalled(modelType: DECISION) @include(if: $includeDecisionModels)\n    credentialsSet\n    modelTypes\n  }\n  playgroundModels {\n    name\n    providerKey\n    modelType\n  }\n  decisionModels: playgroundModels(input: {providerKey: null, modelType: DECISION}) @include(if: $includeDecisionModels) {\n    name\n    providerKey\n    modelType\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "638db9acfc93ce573b8c936b6a114598";
+(node as any).hash = "99da400d762ccf4533c1fa6bf0159036";
 
 export default node;

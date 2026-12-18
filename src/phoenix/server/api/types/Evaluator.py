@@ -31,6 +31,7 @@ from phoenix.server.api.dataloaders.project_evaluator_latest_outcomes import (
 )
 from phoenix.server.api.dataloaders.project_evaluator_run_counts import ProjectEvaluatorRunCounts
 from phoenix.server.api.exceptions import BadRequest, NotFound
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBucketSpec
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.api.types.AnnotationConfig import (
@@ -366,11 +367,11 @@ class Evaluator(Node):
         # the selection for each implementing type.
         raise NotImplementedError
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def datasets(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
+        first: int,
         after: Optional[CursorString] = UNSET,
     ) -> Connection[Annotated["Dataset", strawberry.lazy(".Dataset")]]:
         args = ConnectionArgs(first=first, after=after if isinstance(after, CursorString) else None)
@@ -379,11 +380,11 @@ class Evaluator(Node):
 
         return connection_from_list([Dataset(id=d.id, db_record=d) for d in dataset_records], args)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def projects(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
+        first: int,
         after: Optional[CursorString] = UNSET,
     ) -> Connection[Annotated["Project", strawberry.lazy(".Project")]]:
         args = ConnectionArgs(first=first, after=after if isinstance(after, CursorString) else None)
@@ -597,20 +598,16 @@ class CodeEvaluator(Evaluator, Node):
     ) -> int:
         return await info.context.data_loaders.code_evaluator_version_count.load(self.id)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def versions(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[CodeEvaluatorVersion]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         row_number = (
             sa.func.row_number().over(order_by=models.CodeEvaluatorVersion.id).label("row_number")

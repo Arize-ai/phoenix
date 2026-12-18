@@ -99,7 +99,7 @@ async def test_version_count_latest_version_and_tags_resolve_per_prompt(
 ) -> None:
     query = """
       query {
-        prompts {
+        prompts(first: 50) {
           edges {
             node {
               name
@@ -189,7 +189,7 @@ async def test_prompt_created_by_and_updated_by_derive_from_first_and_latest_ver
 ) -> None:
     query = """
       query {
-        prompts {
+        prompts(first: 50) {
           edges {
             node {
               name

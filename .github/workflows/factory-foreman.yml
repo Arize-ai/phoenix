@@ -1,0 +1,84 @@
+name: Factory Foreman
+
+# Checks factory/foreman and, on each merge to main, publishes its service and migration images to
+# GHCR, both tagged with the commit SHA. Factory Sync applies its agent and environment with the
+# rest of factory/.
+on:
+  pull_request:
+    paths: [factory/foreman/**, .github/workflows/factory-foreman.yml]
+  push:
+    branches: [main]
+    paths: [factory/foreman/**, .github/workflows/factory-foreman.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: factory/foreman
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: factory/foreman/package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - name: Run strict TypeScript linting and SafeQL against the migrated schema
+        run: bun run lint
+      - run: bun run test
+
+  image:
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: service
+            image: ghcr.io/arize-ai/phoenix-factory-foreman
+          - target: migrate
+            image: ghcr.io/arize-ai/phoenix-factory-foreman-migrate
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: factory-foreman-${{ matrix.target }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+      - if: github.event_name == 'push'
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
+        with:
+          context: factory/foreman
+          target: ${{ matrix.target }}
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ matrix.image }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=factory-foreman-${{ matrix.target }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,scope=factory-foreman-{0},mode=max', matrix.target) || '' }}

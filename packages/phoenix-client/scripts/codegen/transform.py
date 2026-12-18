@@ -285,7 +285,6 @@ PARENTS: Mapping[str, Sequence[str]] = {
     "ContinuousAnnotationConfig": ["ContinuousAnnotationConfigData"],
     "FreeformAnnotationConfig": ["FreeformAnnotationConfigData"],
     "LDAPUser": ["LDAPUserData"],
-    "LocalUser": ["LocalUserData"],
     "OAuth2User": ["OAuth2UserData"],
     "Prompt": ["PromptData"],
     "PromptVersion": ["PromptVersionData"],

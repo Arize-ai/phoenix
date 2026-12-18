@@ -47,11 +47,11 @@ with Daytona() as daytona:
     daytona.v2.delete(sandbox)
 
 # Using explicit configuration
-config = DaytonaConfig(
-    api_key="YOUR_API_KEY",
-    request_timeout=30,
-)
-with Daytona(config) as daytona:
+config = DaytonaConfig(  # [!code highlight]
+    api_key="YOUR_API_KEY",  # [!code highlight] [!code word:api_key:1]
+    request_timeout=30,  # [!code highlight] [!code word:request_timeout:1]
+)  # [!code highlight]
+with Daytona(config) as daytona:  # [!code highlight] [!code word:Daytona(config):1]
     sandbox = daytona.v2.create(region="us")
     daytona.v2.delete(sandbox)
 ```
@@ -80,11 +80,11 @@ async def main():
         await daytona.v2.delete(sandbox)
 
     # Using explicit configuration
-    config = DaytonaConfig(
-        api_key="YOUR_API_KEY",
-        request_timeout=30,
-    )
-    async with AsyncDaytona(config) as daytona:
+    config = DaytonaConfig(  # [!code highlight]
+        api_key="YOUR_API_KEY",  # [!code highlight] [!code word:api_key:1]
+        request_timeout=30,  # [!code highlight] [!code word:request_timeout:1]
+    )  # [!code highlight]
+    async with AsyncDaytona(config) as daytona:  # [!code highlight] [!code word:AsyncDaytona(config):1]
         sandbox = await daytona.v2.create(region="us")
         await daytona.v2.delete(sandbox)
 
@@ -116,7 +116,7 @@ def main():
     # Initialize the SDK (reads DAYTONA_API_KEY from the environment)
     with Daytona() as daytona:
         # Create a new sandbox
-        sandbox = daytona.v2.create(wait_seconds=60)
+        sandbox = daytona.v2.create(wait_seconds=60)  # [!code highlight] [!code word:create:1]
 
         # Execute a command
         result = sandbox.exec("echo 'Hello, World!'")
@@ -142,7 +142,7 @@ async def main():
     # Initialize the SDK (reads DAYTONA_API_KEY from the environment)
     async with AsyncDaytona() as daytona:
         # Create a new sandbox
-        sandbox = await daytona.v2.create(wait_seconds=60)
+        sandbox = await daytona.v2.create(wait_seconds=60)  # [!code highlight] [!code word:create:1]
 
         # Execute a command
         result = await sandbox.exec("echo 'Hello, World!'")
@@ -181,6 +181,7 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Desktop](./reference/desktop.md)
 - [Mcp](./reference/mcp.md)
 - [Services](./reference/services.md)
 - [Types](./reference/types.md)

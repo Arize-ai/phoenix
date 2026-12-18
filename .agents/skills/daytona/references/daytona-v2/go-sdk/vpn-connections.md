@@ -4,7 +4,7 @@ Connect your sandboxes to private networks.
 
 VPN connections are encrypted links that join a sandbox to a private network over the internet. A sandbox on a virtual private network (VPN) gets an address on that network, so it reaches internal databases and services by their private IP addresses.
 
-Daytona joins a sandbox to a private network through a VPN client that runs as a process inside the sandbox. The sandbox reaches the services of the network, and other devices on the network reach the sandbox. The connection belongs to that one sandbox and lasts only as long as its client runs.
+Daytona joins a sandbox to a private network through a VPN client that runs as a process inside the sandbox. The sandbox reaches the services of the network, and other devices on the network reach the sandbox. The connection belongs to that one sandbox, not to its project or organization.
 
 Use VPN connections to test applications against services in a private network, or to reach resources behind a corporate firewall. To make a service in a sandbox reachable from the internet without a VPN, use a [preview URL](./preview.md) instead.
 
@@ -65,7 +65,7 @@ func main() {
 
 	// Create the sandbox
 	fmt.Println("Creating sandbox...")
-	sandbox, err := client.Create(ctx, "ubuntu-24.04", nil)
+	sandbox, err := client.Create(ctx, "daytona-base", nil)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -159,6 +159,12 @@ func main() {
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `Timeout` | Sets how long Run waits for the command, without stopping the command.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `Run` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `Run` returns. ExitCode is nil when the sandbox does not report it, and a non-zero exit code is not an error, so check ExitCode before reading Output.
+
 ### Tailscale auth key
 
 A Tailscale auth key joins a device to a Tailscale network without a browser login. It is a secret made in advance that stands in for a person's login, so whoever holds it can add a device.
@@ -213,7 +219,7 @@ func main() {
 
 	// Create the sandbox
 	fmt.Println("Creating sandbox...")
-	sandbox, err := client.Create(ctx, "ubuntu-24.04", nil)
+	sandbox, err := client.Create(ctx, "daytona-base", nil)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -257,6 +263,12 @@ func main() {
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `Timeout` | Sets how long Run waits for the command, without stopping the command.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `Run` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `Run` returns. ExitCode is nil when the sandbox does not report it, and a non-zero exit code is not an error, so check ExitCode before reading Output.
+
 ### Tailscale web terminal
 
 A Tailscale web terminal setup is a manual installation of Tailscale from a shell, one command at a time. Each step shows its output, so a person can follow and customize the setup.
@@ -286,6 +298,11 @@ sudo tailscale up
 | --- | --- |
 | `-d` | Starts the tmux session detached from the terminal. |
 | `-s` | Sets the name of the tmux session. |
+
+> **Notes:**
+>
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `sudo tailscale up` prints a login URL of the form `https://login.tailscale.com/a/<id>`, so open it in a browser and sign in.
 
 ## OpenVPN
 
@@ -393,7 +410,7 @@ func main() {
 
 	// Create the sandbox
 	fmt.Println("Creating sandbox...")
-	sandbox, err := client.Create(ctx, "ubuntu-24.04", nil)
+	sandbox, err := client.Create(ctx, "daytona-base", nil)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -455,6 +472,12 @@ func main() {
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `Timeout` | Sets how long Run waits for the command, without stopping the command.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `Run` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `Run` returns. ExitCode is nil when the sandbox does not report it, and a non-zero exit code is not an error, so check ExitCode before reading Output.
+
 ### OpenVPN web terminal
 
 An OpenVPN web terminal setup installs OpenVPN by hand, one command at a time. Each command prints its output, so a person can check the result before running the next one.
@@ -484,6 +507,11 @@ curl ifconfig.me
 | --- | --- |
 | `-d` | Starts the tmux session detached from the terminal. |
 | `-s` | Sets the name of the tmux session. |
+
+> **Notes:**
+>
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `sudo nano client.ovpn` opens an editor, so paste the [client configuration file](#openvpn-client-configuration-file), save with `Ctrl+O` and `Enter`, and exit with `Ctrl+X`.
 
 ## Netbird
 
@@ -546,7 +574,7 @@ func main() {
 
 	// Create the sandbox
 	fmt.Println("Creating sandbox...")
-	sandbox, err := client.Create(ctx, "ubuntu-24.04", nil)
+	sandbox, err := client.Create(ctx, "daytona-base", nil)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -584,6 +612,12 @@ func main() {
 | --- | --- |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `Timeout` | Sets how long Run waits for the command, without stopping the command.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `Run` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `Run` returns. ExitCode is nil when the sandbox does not report it, and a non-zero exit code is not an error, so check ExitCode before reading Output.
 
 ### Netbird browser login
 
@@ -632,7 +666,7 @@ func main() {
 
 	// Create the sandbox
 	fmt.Println("Creating sandbox...")
-	sandbox, err := client.Create(ctx, "ubuntu-24.04", nil)
+	sandbox, err := client.Create(ctx, "daytona-base", nil)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -720,3 +754,9 @@ func main() {
 | --- | --- |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 | `Timeout` | Sets how long Run waits for the command, without stopping the command.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The VPN connection ends when the sandbox stops, and the VPN client does not start again when the sandbox starts.
+> - **Effects:** `Run` returns when the shell exits, so a command that ends with `&` and redirects its output leaves its daemon running after `Run` returns. ExitCode is nil when the sandbox does not report it, and a non-zero exit code is not an error, so check ExitCode before reading Output.

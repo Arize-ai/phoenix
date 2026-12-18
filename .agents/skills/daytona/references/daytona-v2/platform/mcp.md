@@ -4,46 +4,58 @@ Give AI agents tools for sandboxes through the Model Context Protocol.
 
 An MCP server is a program that gives an AI agent tools for sandboxes through the Model Context Protocol, an open standard for connecting agents to outside systems. An agent connected to it creates and uses sandboxes through tool calls in its conversation, with no code written for the platform.
 
-Daytona runs its MCP server as a local process next to the agent, where the server acts on the sandboxes of one project, or on a single sandbox. The agent reads tool results as data, and the sandboxes it creates are deleted once they stay idle or reach the end of their lifetime.
+Daytona runs a managed MCP server that acts on the sandboxes of one project, or on a single sandbox. The sandboxes that an agent creates through it are sandboxes of that project like any other.
 
-Use the MCP server to give a coding agent or a chat assistant its own sandboxes for running and testing code. Install the [Daytona CLI](../cli/README.md), sign in, and add the server to the MCP client of the agent. The server stops when the client closes, but the sandboxes it created keep running until they are deleted.
+Use the MCP server to give a coding agent or a chat assistant its own sandboxes for running and testing code. The agent then runs its code in a sandbox instead of on your computer.
 
 ## Contents
 
 - [Use cases](#use-cases)
 - [Connect an MCP client](#connect-an-mcp-client)
 - [Tools](#tools)
+- [Use another project](#use-another-project)
 - [Limit the server to one sandbox](#limit-the-server-to-one-sandbox)
 - [Allow API writes](#allow-api-writes)
-- [Serve the MCP server over HTTP](#serve-the-mcp-server-over-http)
 
 ## Use cases
 
 The MCP server fits agents that run code and need a place for it other than your computer.
 
-- **Coding agents.** A coding agent installs packages and runs tests in a sandbox instead of on your computer. A command that is still running when the call returns keeps running, and the agent reads the rest of its output later.
+- **Coding agents.** A coding agent installs packages and runs tests in a sandbox instead of on your computer.
 
 - **Chat assistants.** An assistant in a chat app runs the code that it writes and reads the result from the sandbox. Files move through upload and download links, so large or binary files never pass through the conversation.
 
-- **Web app previews.** An agent starts a web server in a sandbox and returns a link to it. Anyone holding the link can open the app until the link expires.
+- **Web app previews.** An agent starts a web server in a sandbox and returns a link to it.
 
-- **Work in one sandbox.** An agent scoped to one sandbox works in an environment that you prepared and cannot create or delete sandboxes. The server checks the sandbox when the client connects.
+- **Work in one sandbox.** An agent scoped to one sandbox works in an environment that you prepared. It has no tools that create or delete sandboxes, or that call the API.
 
 ## Connect an MCP client
 
-Connect an MCP client to give its agent the tools of the server. A local MCP server runs as a process that the client starts, and the two exchange messages over the standard input and output of that process.
+Connect an MCP client to give its agent the tools of the server. A remote MCP server is reached at a URL, and the client sends each tool call to it as an HTTP request.
 
 **Claude Code:**
 
 ```bash
-claude mcp add daytona -- daytona mcp
+# Then run /mcp in Claude Code to sign in
+claude mcp add --transport http daytona https://mcp.daytona.com/mcp
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The client must sign in, where you pick an organization and allow access, or send an API key as a bearer token.
+> - **Effects:** The connection acts only on the sandboxes of one project. Removing the server from the client leaves the sandboxes it created running until they are deleted.
 
 **Codex:**
 
 ```bash
-codex mcp add daytona -- daytona mcp
+# Then run codex mcp login daytona to sign in
+codex mcp add daytona --url https://mcp.daytona.com/mcp
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The client must sign in, where you pick an organization and allow access, or send an API key as a bearer token.
+> - **Effects:** The connection acts only on the sandboxes of one project. Removing the server from the client leaves the sandboxes it created running until they are deleted.
 
 **Other clients:**
 
@@ -51,12 +63,16 @@ codex mcp add daytona -- daytona mcp
 {
   "mcpServers": {
     "daytona": {
-      "command": "daytona",
-      "args": ["mcp"]
+      "url": "https://mcp.daytona.com/mcp"
     }
   }
 }
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The client must sign in, where you pick an organization and allow access, or send an API key as a bearer token.
+> - **Effects:** The connection acts only on the sandboxes of one project. Removing the server from the client leaves the sandboxes it created running until they are deleted.
 
 ## Tools
 
@@ -64,11 +80,11 @@ Tools are actions that an MCP server publishes for an agent, each with a name, a
 
 The tools of the MCP server are actions on sandboxes and on what runs inside them, together with links to apps and files. Each tool carries hints that mark it as read-only or destructive, and a client reads them to decide which calls need approval.
 
-Review the tools before you connect an agent, and set the client to ask before it runs the tools that change a sandbox. Hints alone do not make a client ask for approval.
+Review the tools before you connect an agent, and set the client to ask before it runs the tools that change a sandbox. The agent then changes a sandbox only after you approve the call.
 
 | **Tool**                | **ID**                 | **Description**                                                                                                  |
 | ----------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Create a sandbox**    | `sandbox_create`       | Creates a Linux sandbox that is deleted after 30 idle minutes, and at most 4 hours after it starts.               |
+| **Create a sandbox**    | `sandbox_create`       | Creates a sandbox that is deleted after 30 idle minutes, and at most 4 hours after it starts.               |
 | **List sandboxes**      | `sandbox_list`         | Finds the sandboxes of the project.                                                                              |
 | **Delete a sandbox**    | `sandbox_delete`       | Deletes a sandbox and its contents.                                                                              |
 | **Run a command**       | `sandbox_exec`         | Runs a shell command and returns its output, or the ID of the process when the command is still running.         |
@@ -84,51 +100,79 @@ Review the tools before you connect an agent, and set the client to ask before i
 | **Get a download link** | `sandbox_download_url` | Returns a command or a browser link that downloads one file from the sandbox.                                    |
 | **Search the API**      | `daytona_api_search`   | Finds the operations of the Daytona API that the other tools do not cover, such as images and volumes.           |
 | **Read the API**        | `daytona_api_read`     | Sends a read request to an operation that the search found.                                                      |
-| **Write to the API**    | `daytona_api_write`    | Sends a request that changes a resource, only on a server that allows API writes.                                |
+| **Write to the API**    | `daytona_api_write`    | Sends a request that changes a resource, only on a connection that allows API writes.                            |
+
+## Use another project
+
+Use another project to give an agent the sandboxes of a project other than the default one. A project is a group of sandboxes and the resources and credentials they use, inside an organization.
+
+**API:**
+
+```json
+{
+  "mcpServers": {
+    "daytona": {
+      "url": "https://mcp.daytona.com/mcp?project={projectId}"
+    }
+  }
+}
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `project` | Selects the project that the tools act on.<br />**Default:** the default project of the organization picked at sign-in<br />**Format:** a project ID<br />**Value:** the project of the key, for a connection with an API key |
+
+> **Notes:**
+>
+> - **Prerequisites:** The project must belong to the organization picked at sign-in.
 
 ## Limit the server to one sandbox
 
-Limit the server to one sandbox to keep an agent inside an environment that you prepared. A server scoped to one sandbox has no tools that manage sandboxes or call the API.
+Limit the server to one sandbox to keep an agent inside an environment that you prepared. Scoping a connection to one resource narrows the tools of an agent to the work on that resource.
 
-**CLI:**
+**API:**
 
-```bash
-# Register the server with Claude Code, scoped to one sandbox
-claude mcp add daytona -- daytona mcp --sandbox {sandboxId}
+```json
+{
+  "mcpServers": {
+    "daytona": {
+      "url": "https://mcp.daytona.com/mcp?sandbox={sandboxId}"
+    }
+  }
+}
 ```
 
-| **Flag** | **Description** |
+| **Field** | **Description** |
 | --- | --- |
-| `--sandbox` | Limits the tools to one sandbox.<br />**Format:** a sandbox ID |
+| `sandbox` | Limits the tools to one sandbox.<br />**Format:** a sandbox ID |
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be in the project of the connection. For a sandbox in [another project](#use-another-project), add project to the URL of a sign-in connection, or connect with an API key of that project.
+> - **Compatibility:** sandbox cannot be combined with api_writes.
+> - **Effects:** The setting limits the tools that the agent gets, not the credential of the client, so the client can still reconnect without it.
 
 ## Allow API writes
 
 Allow API writes to let an agent change the resources that the sandbox tools do not cover, such as images and volumes. An API write is a request that creates, changes, or deletes a resource.
 
-**CLI:**
+**API:**
 
-```bash
-# Register the server with Claude Code, with the tool that changes resources through the API
-claude mcp add daytona -- daytona mcp --api-writes
+```json
+{
+  "mcpServers": {
+    "daytona": {
+      "url": "https://mcp.daytona.com/mcp?api_writes=1"
+    }
+  }
+}
 ```
 
-| **Flag** | **Description** |
+| **Field** | **Description** |
 | --- | --- |
-| `--api-writes` | Adds the tool that sends API requests that change resources.<br />**Default:** `false` |
+| `api_writes` | Adds the tool that sends API requests that change resources.<br />**Default:** `0`<br />**Value:** `0`, `1` |
 
-## Serve the MCP server over HTTP
-
-Serve the MCP server over HTTP to share one server between several clients or to run it next to other services. Each request carries its own API key as a bearer token, and the server never uses a saved sign-in.
-
-**CLI:**
-
-```bash
-# Clients connect to http://127.0.0.1:8080/mcp with an API key as the bearer token
-daytona mcp serve
-```
-
-| **Flag** | **Description** |
-| --- | --- |
-| `--allowed-origin` | Adds a browser origin that the server accepts on a local listener.<br />**Format:** repeatable |
-| `--listen` | Sets the address that the server listens on.<br />**Default:** `127.0.0.1:8080`<br />**Format:** a host and a port |
-| `--public-url` | Sets the public URL of the server.<br />**Default:** the URL of the listen address<br />**Format:** a URL that ends in /mcp |
+> **Notes:**
+>
+> - **Compatibility:** api_writes cannot be combined with sandbox. The API tools cannot call operations that create credentials, read secret values, or make purchases.
+> - **Effects:** The write tool is always marked destructive, so an approval given to the read tool does not cover it. The setting does not change the sandbox tools, which create, change, and delete sandboxes without it.

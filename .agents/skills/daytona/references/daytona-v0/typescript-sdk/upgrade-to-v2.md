@@ -214,6 +214,8 @@ for await (const sandbox of daytona.v0.list()) { // Daytona v0 sandboxes only
 
 The [upgrade tool](#11-upgrade-tool) adds a comment above each Daytona v0 call with its Daytona v2 equivalent, the differences in behavior, and the other calls in the same sandbox workflow. Workflows that stop, start, pause, or archive a sandbox are marked to stay on Daytona v0, because sandbox lifecycle differs on Daytona v2. The comments start with **`daytona-v2:`**. The tool does not change calls or dependencies in this mode, and running it again replaces the comments. The <u>[**migration reference**](https://github.com/daytona/clients/blob/main/upgrade/MIGRATION.md)</u> lists the Daytona v2 equivalent of every Daytona v0 call.
 
+Daytona v2 replaces the auto-stop, auto-pause, auto-archive, and auto-delete intervals with two timeouts: a lifetime timeout, counted in wall-clock time, and an idle timeout with one action. Daytona v2 has no timer that deletes a sandbox after it has been stopped for a while, by design. The <u>[**lifecycle settings**](https://github.com/daytona/clients/blob/main/upgrade/MIGRATION.md#lifecycle)</u> of the migration reference translate each Daytona v0 interval, and list the ways to stop an idle sandbox and delete it later.
+
 ```bash
 # Add the comments
 npx @daytona/upgrade --suggest-v2
@@ -383,7 +385,8 @@ The response contains the ID of the Daytona v2 sandbox, the settings that could 
 | **Auto-stop interval**                              | Becomes the <u>[**idle timeout**](https://www.daytona.com/docs/linux-sandboxes#timeouts)</u>. An auto-stop interval of **`0`** sets no idle timeout. |
 | **Region**                                          | The default region of the project, or of the organization, on Daytona v2.                                                                      |
 | **Sandbox secrets**                                 | Not imported. Their names are listed in **`secret_env_vars`**.                                                                                 |
-| **Auto-archive, auto-delete, and auto-pause intervals** | Not imported.                                                                                                                              |
+| **Auto-archive and auto-pause intervals**            | Not imported.                                                                                                                                  |
+| **Auto-delete interval**                              | Not imported, and reported in **`warnings`**. Daytona v2 has no timer that deletes a stopped sandbox, by design. To delete the imported sandbox when it goes idle instead of stopping it, set an idle timeout on it with the delete action. |
 | **Public access**                                   | Not imported.                                                                                                                                  |
 | **Volumes**                                         | Not imported.                                                                                                                                  |
 | **Sandbox ID and preview URLs**                     | Not kept. The imported sandbox has a new ID and new preview URLs.                                                                              |

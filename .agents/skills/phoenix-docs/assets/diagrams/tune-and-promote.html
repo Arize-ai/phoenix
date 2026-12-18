@@ -103,8 +103,14 @@ Diagram.start({
     const pr = columns[2];
     const traceH = 30;
     const prTop = pr.y + 54;
+    // The list scrolls inside its own region: a row enters under the heading and
+    // leaves under the region's bottom edge, never past the canvas.
+    const listH = VISIBLE_TRACES * (traceH + 6) - 6;
+    const clip = el("clipPath", { id: "trace-list" }, el("defs", {}, svg));
+    el("rect", { x: pr.x - 1, y: prTop - 1, width: pr.w + 2, height: listH + 2 }, clip);
+    const list = el("g", { "clip-path": "url(#trace-list)" }, svg);
     const traceRows = TRACES.map((at, i) => {
-      const g = el("g", { opacity: 0 }, svg);
+      const g = el("g", { opacity: 0 }, list);
       el("rect", { class: "row", x: 0, y: 0, width: pr.w, height: traceH, rx: 6 }, g);
       el("text", { class: "name", x: 12, y: 19.5, text: `trace ${i + 1}` }, g);
       el("rect", { class: "ann", x: pr.w - 108, y: 7, width: 96, height: 16, rx: 4 }, g);

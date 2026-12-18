@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -40,9 +41,10 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin
+from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.helpers.chat_clients import (
     initialize_chat_clients,
 )
@@ -344,16 +346,14 @@ class Query:
             for provider_key in available_providers
         ]
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def generative_model_custom_providers(
         self,
         info: Info[Context, None],
-        first: int | None = 50,
-        last: int | None = UNSET,
+        first: int,
         after: CursorString | None = UNSET,
-        before: CursorString | None = UNSET,
     ) -> Connection[GenerativeModelCustomProvider]:
-        page_size = first or 50
+        page_size = first
 
         # Parse cursor for forward pagination
         after_cursor = Cursor.from_string(after) if after else None
@@ -395,17 +395,15 @@ class Query:
             has_next_page=has_next_page,
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def secrets(
         self,
         info: Info[Context, None],
+        first: int,
         keys: list[str] | None = None,
-        first: int | None = 50,
-        last: int | None = UNSET,
         after: CursorString | None = UNSET,
-        before: CursorString | None = UNSET,
     ) -> Connection[Secret]:
-        page_size = first or 50
+        page_size = first
 
         stmt = select(models.Secret).order_by(models.Secret.key)
         if keys:
@@ -431,20 +429,16 @@ class Query:
             has_next_page=has_next_page,
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def generative_models(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[GenerativeModel]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             result = await session.scalars(
@@ -510,20 +504,18 @@ class Query:
                 )
         return all_models
 
-    @strawberry.field(permission_classes=[IsAdmin])  # type: ignore
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()], permission_classes=[IsAdmin]
+    )  # type: ignore
     async def users(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[User]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = (
             select(models.User)
@@ -589,22 +581,18 @@ class Query:
             api_keys = await session.scalars(stmt)
         return [SystemApiKey(id=api_key.id, db_record=api_key) for api_key in api_keys]
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def projects(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[ProjectSort] = UNSET,
         filter: Optional[ProjectFilter] = UNSET,
     ) -> Connection[Project]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         projects_query = select(models.Project)
 
@@ -648,22 +636,18 @@ class Query:
     def projects_last_updated_at(self, info: Info[Context, None]) -> Optional[datetime]:
         return info.context.last_updated_at.get(models.Project)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def datasets(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[DatasetSort] = UNSET,
         filter: Optional[DatasetFilter] = UNSET,
     ) -> Connection[Dataset]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = select(models.Dataset)
         if sort:
@@ -709,13 +693,13 @@ class Query:
     def datasets_last_updated_at(self, info: Info[Context, None]) -> Optional[datetime]:
         return info.context.last_updated_at.get(models.Dataset)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def compare_experiments(
         self,
         info: Info[Context, None],
         base_experiment_id: GlobalID,
         compare_experiment_ids: list[GlobalID],
-        first: Optional[int] = 50,
+        first: int,
         after: Optional[CursorString] = UNSET,
         filter_condition: Optional[str] = UNSET,
     ) -> Connection[ExperimentComparison]:
@@ -745,7 +729,7 @@ class Query:
         experiment_rowids = [base_experiment_rowid, *compare_experiment_rowids]
 
         cursor = Cursor.from_string(after) if after else None
-        page_size = first or 50
+        page_size = first
 
         async with info.context.db.read() as session:
             experiments = (
@@ -1320,22 +1304,21 @@ class Query:
             return None
         return User(id=int(user.identity))
 
-    @strawberry.field(description="Saved decisions, newest first.")  # type: ignore
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
+        description="Saved decisions, newest first.",
+    )  # type: ignore
     async def decisions(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         filter: Optional[DecisionFilter] = UNSET,
         label_ids: Optional[list[GlobalID]] = UNSET,
     ) -> Connection[Decision]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = select(models.Decision).order_by(
             models.Decision.created_at.desc(), models.Decision.id.desc()
@@ -1365,11 +1348,11 @@ class Query:
             args=args,
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def decision_labels(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 100,
+        first: int,
         after: Optional[CursorString] = UNSET,
     ) -> Connection[DecisionLabel]:
         async with info.context.db.read() as session:
@@ -1385,22 +1368,18 @@ class Query:
             ),
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def prompts(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         filter: Optional[PromptFilter] = UNSET,
         labelIds: Optional[list[GlobalID]] = UNSET,
     ) -> Connection[Prompt]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = select(models.Prompt).order_by(
             models.Prompt.created_at.desc(),
@@ -1533,20 +1512,16 @@ class Query:
             results.extend(Prompt(id=prompt.id, db_record=prompt) for prompt in prompts)
         return results
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def prompt_labels(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[PromptLabel]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             prompt_labels = await session.stream_scalars(select(models.PromptLabel))
@@ -1559,14 +1534,12 @@ class Query:
                 args=args,
             )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def dataset_labels(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         names: Annotated[
             Optional[list[str]],
             strawberry.argument(
@@ -1579,8 +1552,6 @@ class Query:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = select(models.DatasetLabel).order_by(models.DatasetLabel.name.asc())
         if names:
@@ -1595,14 +1566,12 @@ class Query:
         ]
         return connection_from_list(data=data, args=args)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def dataset_splits(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         names: Annotated[
             Optional[list[str]],
             strawberry.argument(
@@ -1615,8 +1584,6 @@ class Query:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = select(models.DatasetSplit)
         if names:
@@ -1637,14 +1604,12 @@ class Query:
             result = await session.execute(select(models.BuiltinEvaluator))
             return [BuiltInEvaluator(id=row.id) for row in result.scalars()]
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[EvaluatorSort] = UNSET,
         filter: Optional[EvaluatorFilter] = UNSET,
         exclude_project_id: Optional[GlobalID] = UNSET,
@@ -1653,8 +1618,6 @@ class Query:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         # The resolvers on the various evaluator GraphQL types read from the ORM, so we need to
         # ensure that all fields of the polymorphic ORMs are loaded, not just the fields of the
@@ -1745,6 +1708,7 @@ class Query:
         return connection_from_list(data=data, args=args)
 
     @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
         description=(
             "Every dataset evaluator on the server, across datasets, ordered by name unless "
             "sorted. The name filter matches the dataset evaluator's name or its dataset's name."
@@ -1753,7 +1717,7 @@ class Query:
     async def dataset_evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 100,
+        first: int,
         after: Optional[CursorString] = UNSET,
         sort: Optional[DatasetEvaluatorSort] = UNSET,
         filter: Optional[DatasetEvaluatorFilter] = UNSET,
@@ -1771,6 +1735,7 @@ class Query:
         )
 
     @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
         description=(
             "Every project evaluator on the server, across projects, newest first. "
             "projectId narrows to one project."
@@ -1779,7 +1744,7 @@ class Query:
     async def project_evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 100,
+        first: int,
         after: Optional[CursorString] = UNSET,
         filter: Optional[ProjectEvaluatorFilter] = UNSET,
         project_id: Optional[GlobalID] = UNSET,
@@ -1801,20 +1766,16 @@ class Query:
             stmt = stmt.where(models.ProjectEvaluator.project_id == project_rowid)
         return await project_evaluator_connection(info, stmt, filter, args)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def annotation_configs(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = None,
+        first: int,
         after: Optional[str] = None,
-        before: Optional[str] = None,
     ) -> Connection[AnnotationConfig]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             configs = await session.stream_scalars(
@@ -1855,20 +1816,16 @@ class Query:
         assert db_policy
         return ProjectTraceRetentionPolicy(id=db_policy.id, db_policy=db_policy)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def project_trace_retention_policies(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 100,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[ProjectTraceRetentionPolicy]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         stmt = select(models.ProjectTraceRetentionPolicy).order_by(
             models.ProjectTraceRetentionPolicy.id
@@ -1973,6 +1930,7 @@ class Query:
         )
 
     @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
         description=(
             "Persisted assistant chat sessions, most recently active first. By default, "
             "users see their own sessions. Admins can pass viewerOnly: false to see all "
@@ -1982,11 +1940,11 @@ class Query:
     async def agent_sessions(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 20,
+        first: int,
         after: Optional[CursorString] = UNSET,
         viewer_only: bool = True,
     ) -> Connection[AgentSession]:
-        page_size = first or 20
+        page_size = first
         stmt = select(models.AgentSession).where(models.AgentSession.is_ephemeral.is_(False))
         owner_filter = get_agent_session_owner_filter(info.context, viewer_only=viewer_only)
         if owner_filter is not None:
@@ -2181,7 +2139,7 @@ class Query:
             return DatasetExample(id=example.id, db_record=example)
         return None
 
-    @strawberry.field
+    @strawberry.field(permission_classes=[IsNotViewer])  # type: ignore
     async def apply_chat_template(
         self,
         template: PromptChatTemplateInput,
@@ -2193,6 +2151,7 @@ class Query:
 
         Takes a template with messages containing template placeholders and template options
         (format and variables), and returns the messages with placeholders replaced.
+        Viewers can't render templates.
         """
         formatter = get_template_formatter(template_options.format)
         # Ensure variables is a dict - JSON scalar can be any JSON type
@@ -2246,7 +2205,10 @@ class Query:
                 if part.text is not UNSET:
                     assert part.text is not None
                     try:
-                        formatted_text = formatter.format(part.text.text, **variables)
+                        # A worker thread keeps a large render from blocking other requests.
+                        formatted_text = await asyncio.to_thread(
+                            formatter.format, part.text.text, **variables
+                        )
                     except TemplateFormatterError as error:
                         raise BadRequest(str(error))
                     content_parts.append(
