@@ -433,8 +433,6 @@ You can opt-out of telemetry by setting the environment variable: `PHOENIX_TELEM
 
 ## Community
 
-Join our community to connect with thousands of AI builders.
-
 <p>
     <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" height="44" /></picture></a>
     <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" height="44" /></picture></a>
