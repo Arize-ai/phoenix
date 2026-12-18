@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from gh import run_gh
-from settings import FENCE_PATTERN, closes_fence, parse_settings
+from settings import FENCE_PATTERN, PreviewSettings, closes_fence, parse_settings
 
 SEED_HEADING_PATTERN = re.compile(r"^(#+)\s*Preview seed\s*$", re.IGNORECASE)
 HEADING_PATTERN = re.compile(r"^(#+)\s")
@@ -52,30 +52,43 @@ def extract_seed(*, body: str) -> str:
     return finish(block) if opening_fence and in_python else ""
 
 
+def plan_preview(*, pr_number: int, fork_preview: bool) -> tuple[PreviewSettings, str, str]:
+    if fork_preview:
+        seed = Path(__file__).with_name("fork_seed.py").read_text()
+        return (
+            PreviewSettings(include_baseline=False, database="sqlite"),
+            seed,
+            "factory sample trace",
+        )
+    pr = json.loads(run_gh("pr", "view", str(pr_number), "--json", "body"))
+    body = str(pr["body"] or "")
+    seed = extract_seed(body=body)
+    seed_summary = (
+        f"{seed.count(chr(10))} lines from the PR body" if seed else "none in the PR body"
+    )
+    return parse_settings(body), seed, seed_summary
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pr", type=int, required=True)
     parser.add_argument("--head-sha", required=True, help="the commit the workflow checked out")
     parser.add_argument("--seed-dir", type=Path, required=True)
+    parser.add_argument("--fork-preview", action="store_true")
     args = parser.parse_args()
 
-    pr = json.loads(run_gh("pr", "view", str(args.pr), "--json", "body"))
-    head_sha = str(args.head_sha)
-    body = str(pr["body"] or "")
     try:
-        settings = parse_settings(body)
+        settings, seed, seed_summary = plan_preview(
+            pr_number=args.pr, fork_preview=args.fork_preview
+        )
     except ValueError as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1
-    seed = extract_seed(body=body)
     args.seed_dir.mkdir(parents=True, exist_ok=True)
     (args.seed_dir / "seed.py").write_text(seed)
-    seed_summary = (
-        f"{seed.count(chr(10))} lines from the PR body" if seed else "none in the PR body"
-    )
 
     for name, value in {
-        "short-sha": head_sha[:7],
+        "short-sha": args.head_sha[:7],
         "seed-summary": seed_summary,
         "baseline": "on" if settings.include_baseline else "off",
         "database": settings.database,

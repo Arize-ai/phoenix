@@ -1,0 +1,73 @@
+name: Factory Fork Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Fork pull request number (with the factory-preview label)
+        type: number
+        required: true
+      head_sha:
+        description: Full commit SHA to approve
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  authorize:
+    name: Authorize the fork commit
+    if: github.repository == 'Arize-ai/phoenix' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr-number: ${{ steps.authorize.outputs.pr-number }}
+      head-sha: ${{ steps.authorize.outputs.head-sha }}
+      base-sha: ${{ steps.authorize.outputs.base-sha }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: pyproject.toml
+          resolution-strategy: "lowest"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Verify the maintainer, label, and exact commit
+        id: authorize
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REQUESTER: ${{ github.actor }}
+          RERUN_REQUESTER: ${{ github.triggering_actor }}
+          PR_NUMBER: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: >-
+          uv run --script factory/preview/authorize.py
+          --pr "$PR_NUMBER" --head-sha "$HEAD_SHA"
+          --requester "$REQUESTER" --requester "$RERUN_REQUESTER"
+          >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Build and deploy the approved fork commit
+    needs: authorize
+    concurrency:
+      group: factory-preview-${{ needs.authorize.outputs.pr-number }}-deploy
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/factory-preview-deploy.yml
+    with:
+      pr-number: ${{ needs.authorize.outputs.pr-number }}
+      head-sha: ${{ needs.authorize.outputs.head-sha }}
+      base-sha: ${{ needs.authorize.outputs.base-sha }}
+      fork-preview: true
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
+      FACTORY_PREVIEW_RAILWAY_TOKEN: ${{ secrets.FACTORY_PREVIEW_RAILWAY_TOKEN }}

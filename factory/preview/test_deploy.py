@@ -165,7 +165,7 @@ class FakeIssueComments:
 def test_each_run_updates_its_own_comment(monkeypatch: pytest.MonkeyPatch) -> None:
     comments = FakeIssueComments()
     monkeypatch.setattr(preview_project, "run_gh", comments.run_gh)
-    args = argparse.Namespace(pr=17, head_sha="cccccccc", run_url="run")
+    args = argparse.Namespace(pr=17, head_sha="cccccccc", run_url="run", fork_preview=False)
 
     monkeypatch.setenv("GITHUB_RUN_ID", "100")
     deploy.run_announce(args)
@@ -191,7 +191,7 @@ def test_finish_rewrites_only_a_comment_that_still_says_building(
     comments = FakeIssueComments()
     monkeypatch.setattr(preview_project, "run_gh", comments.run_gh)
     monkeypatch.setenv("GITHUB_RUN_ID", "100")
-    args = argparse.Namespace(pr=17, head_sha="cccccccc", run_url="run")
+    args = argparse.Namespace(pr=17, head_sha="cccccccc", run_url="run", fork_preview=False)
 
     deploy.run_announce(args)
     deploy.run_finish(args)
