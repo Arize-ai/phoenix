@@ -8,6 +8,7 @@ import triaged_issue_prs
 REPO = "Arize-ai/phoenix"
 PULL = f"repos/{REPO}/pulls/42"
 COMMENTS = f"repos/{REPO}/issues/42/comments"
+FILES = f"repos/{REPO}/pulls/42/files?per_page=100"
 AUTHOR_PERMISSION = f"repos/{REPO}/collaborators/contributor/permission"
 SENDER_PERMISSION = f"repos/{REPO}/collaborators/maintainer/permission"
 FACTORY_LOGIN = "arize-phoenix-factory[bot]"
@@ -44,6 +45,7 @@ def stub_github(
     monkeypatch: pytest.MonkeyPatch,
     issue: Optional[dict[str, Any]],
     sender_permission: str = "write",
+    changed_files: tuple[dict[str, str], ...] = ({"filename": "src/phoenix/server/app.py"},),
 ) -> Mock:
     def respond(*args: str) -> object:
         if args[0] == "graphql":
@@ -69,6 +71,7 @@ def stub_github(
             AUTHOR_PERMISSION: {"permission": "read"},
             SENDER_PERMISSION: {"permission": sender_permission},
             COMMENTS: {},
+            FILES: [list(changed_files)],
         }[args[0]]
 
     github = Mock(side_effect=respond)
@@ -145,6 +148,44 @@ def test_leaves_pr_open_when_it_resolves_a_documentation_issue(
 
     assert not run_check()
     assert writes(github) == []
+
+
+def test_leaves_documentation_only_pr_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    github = stub_github(
+        monkeypatch=monkeypatch,
+        issue=None,
+        changed_files=(
+            {"filename": "docs/phoenix/tracing/overview.mdx"},
+            {"filename": "docs/phoenix/images/trace.png"},
+            {"filename": "docs.json"},
+            {"filename": "js/packages/phoenix-client/README.md"},
+        ),
+    )
+
+    assert not run_check()
+    assert writes(github) == []
+
+
+@pytest.mark.parametrize(
+    "changed_files",
+    [
+        pytest.param(
+            ({"filename": "README.md"}, {"filename": "src/phoenix/server/app.py"}),
+            id="markdown and code",
+        ),
+        pytest.param(
+            ({"filename": "docs/phoenix/notes.md", "previous_filename": "src/notes.py"},),
+            id="code renamed into docs",
+        ),
+    ],
+)
+def test_closes_pr_that_changes_more_than_documentation(
+    monkeypatch: pytest.MonkeyPatch, changed_files: tuple[dict[str, str], ...]
+) -> None:
+    github = stub_github(monkeypatch=monkeypatch, issue=None, changed_files=changed_files)
+
+    assert run_check()
+    assert len(writes(github)) == 2
 
 
 def test_closes_pr_that_links_no_issue(monkeypatch: pytest.MonkeyPatch) -> None:

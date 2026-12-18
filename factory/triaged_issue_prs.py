@@ -1,5 +1,6 @@
 """Close a community pull request that resolves neither a ready bug nor a documentation issue.
 
+A pull request that changes only Markdown files, files under docs/ and docs.json stays open.
 Runs when a pull request is opened or reopened. A maintainer who reopens a closed pull request
 overrides the check.
 """
@@ -22,6 +23,10 @@ from feature_branches import github_api
 BUG_LABEL = "bug"
 READY_LABEL = "ready for work"
 DOCUMENTATION_LABEL = "documentation"
+DOCUMENTATION_DIRECTORY = "docs/"
+# The docs site's navigation, which a new docs page has to be added to.
+DOCUMENTATION_NAVIGATION = "docs.json"
+MARKDOWN_SUFFIXES = (".md", ".mdx")
 CLOSURE_NOTICE = (
     "Thanks for contributing to Phoenix! Every community pull request needs to resolve a "
     f"`{DOCUMENTATION_LABEL}` issue, or a `{BUG_LABEL}` issue that our triage process has "
@@ -89,6 +94,27 @@ def is_open_to_contributors(*, repo: str, number: int, factory_login: str) -> bo
     return normalize_login(ready_events[-1]["actor"]["login"]) == normalize_login(factory_login)
 
 
+def is_documentation_path(path: str) -> bool:
+    return (
+        path == DOCUMENTATION_NAVIGATION
+        or path.startswith(DOCUMENTATION_DIRECTORY)
+        or path.lower().endswith(MARKDOWN_SUFFIXES)
+    )
+
+
+def changes_only_documentation(*, repo: str, number: int) -> bool:
+    pages = github_api(f"repos/{repo}/pulls/{number}/files?per_page=100", "--paginate", "--slurp")
+    # A rename moves a file out of its old path too, so both paths must be documentation.
+    paths = [
+        path
+        for page in pages
+        for changed_file in page
+        for path in (changed_file["filename"], changed_file.get("previous_filename"))
+        if path is not None
+    ]
+    return bool(paths) and all(is_documentation_path(path) for path in paths)
+
+
 def close_untriaged_pr(
     *,
     repo: str,
@@ -104,6 +130,8 @@ def close_untriaged_pr(
     if action == "reopened" and (
         read_repo_permission(repo=repo, login=sender_login) in MAINTAINER_PERMISSIONS
     ):
+        return False
+    if changes_only_documentation(repo=repo, number=number):
         return False
 
     issue_numbers = linked_issue_numbers(repo=repo, number=number) | declared_issue_numbers(
