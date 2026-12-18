@@ -8,7 +8,7 @@ import type { AnnotationConfig as TypedAnnotationConfig } from "@phoenix/compone
 import type {
   AnnotationConfigInput,
   CreateDatasetLLMEvaluatorInput,
-} from "@phoenix/components/dataset/__generated__/CreateLLMDatasetEvaluatorSlideover_createLLMEvaluatorMutation.graphql";
+} from "@phoenix/components/dataset/__generated__/CreateDatasetEvaluatorDialog_createLLMEvaluatorMutation.graphql";
 import type { UpdateDatasetLLMEvaluatorInput } from "@phoenix/components/dataset/__generated__/EditLLMDatasetEvaluatorSlideover_updateLLMEvaluatorMutation.graphql";
 import type { utils_datasetExampleToEvaluatorInput_example$key } from "@phoenix/components/evaluators/__generated__/utils_datasetExampleToEvaluatorInput_example.graphql";
 import { getInstancePromptParamsFromStore } from "@phoenix/components/playground/playgroundPromptUtils";

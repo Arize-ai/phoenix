@@ -1,6 +1,6 @@
 import { css } from "@emotion/react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import {
   Counter,
@@ -21,6 +21,34 @@ import { getEvaluatorSlotNames } from "@phoenix/components/evaluators/evaluatorS
 import { useUnboundRequiredVariables } from "@phoenix/components/evaluators/useUnboundRequiredVariables";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import type { EvaluatorRecordKind } from "@phoenix/types";
+
+type InputMappingDockExpansion = {
+  isExpanded: boolean;
+  setIsExpanded: (isExpanded: boolean) => void;
+};
+
+const InputMappingDockExpansionContext =
+  createContext<InputMappingDockExpansion | null>(null);
+
+/**
+ * Holds whether the input mapping dock is open for the forms inside it, so a
+ * form that remounts, such as one that switches evaluator kind, keeps the
+ * dock as the author left it.
+ */
+export function InputMappingDockExpansionProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [isExpanded, setIsExpanded] = useState(true);
+  return (
+    <InputMappingDockExpansionContext.Provider
+      value={{ isExpanded, setIsExpanded }}
+    >
+      {children}
+    </InputMappingDockExpansionContext.Provider>
+  );
+}
 
 /**
  * The input mapping of an evaluator form, docked to the bottom of the form's
@@ -47,7 +75,10 @@ const EvaluatorInputMappingDock = ({
   /** The description and the mapping rows. */
   children: ReactNode;
 }) => {
-  const [isExpanded, setIsExpanded] = useState(true);
+  const sharedExpansion = useContext(InputMappingDockExpansionContext);
+  const [isLocallyExpanded, setIsLocallyExpanded] = useState(true);
+  const isExpanded = sharedExpansion?.isExpanded ?? isLocallyExpanded;
+  const setIsExpanded = sharedExpansion?.setIsExpanded ?? setIsLocallyExpanded;
   // Reopen a dock the author closed when the first unbound variable appears,
   // and leave it alone until the count goes back to zero and climbs again.
   const previousUnboundCount = useRef(unboundCount);
@@ -56,7 +87,7 @@ const EvaluatorInputMappingDock = ({
       setIsExpanded(true);
     }
     previousUnboundCount.current = unboundCount;
-  }, [unboundCount]);
+  }, [unboundCount, setIsExpanded]);
   return (
     <div css={mappingDockCSS}>
       {/* A one-item accordion, so the dock is drawn by the design system's

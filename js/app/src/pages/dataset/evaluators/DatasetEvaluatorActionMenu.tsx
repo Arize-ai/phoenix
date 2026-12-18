@@ -11,10 +11,16 @@ import {
   Popover,
   Text,
 } from "@phoenix/components";
+import { DuplicateDatasetEvaluatorSlideover } from "@phoenix/components/dataset/DuplicateDatasetEvaluatorSlideover";
 import { EditBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditBuiltInDatasetEvaluatorSlideover";
 import { EditCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditCodeDatasetEvaluatorSlideover";
 import { EditDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditDecisionDatasetEvaluatorSlideover";
 import { EditLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditLLMDatasetEvaluatorSlideover";
+import type { EvaluatorDuplicateKind } from "@phoenix/components/evaluators/evaluatorDuplicate";
+import {
+  getDuplicateAsKindLabel,
+  getEvaluatorDuplicateKinds,
+} from "@phoenix/components/evaluators/evaluatorDuplicateKinds";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import type { EvaluatorKind } from "@phoenix/types";
 
@@ -22,6 +28,8 @@ import { DeleteDatasetEvaluatorDialog } from "./DeleteDatasetEvaluatorDialog";
 
 enum DatasetEvaluatorAction {
   EDIT = "edit",
+  DUPLICATE = "duplicate",
+  DUPLICATE_AS_OTHER_KIND = "duplicateAsOtherKind",
   DELETE = "delete",
 }
 
@@ -43,6 +51,9 @@ export function DatasetEvaluatorActionMenu({
 }) {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [duplicateKind, setDuplicateKind] =
+    useState<EvaluatorDuplicateKind | null>(null);
+  const duplicateKinds = getEvaluatorDuplicateKinds(evaluatorKind);
   return (
     <StopPropagation>
       <MenuTrigger>
@@ -58,6 +69,12 @@ export function DatasetEvaluatorActionMenu({
               switch (action) {
                 case DatasetEvaluatorAction.EDIT:
                   setIsEditDialogOpen(true);
+                  break;
+                case DatasetEvaluatorAction.DUPLICATE:
+                  setDuplicateKind(duplicateKinds?.sameKind ?? null);
+                  break;
+                case DatasetEvaluatorAction.DUPLICATE_AS_OTHER_KIND:
+                  setDuplicateKind(duplicateKinds?.otherKind ?? null);
                   break;
                 case DatasetEvaluatorAction.DELETE:
                   setIsDeleteDialogOpen(true);
@@ -76,6 +93,34 @@ export function DatasetEvaluatorActionMenu({
                 <Text>Edit</Text>
               </Flex>
             </MenuItem>
+            {duplicateKinds ? (
+              <MenuItem id={DatasetEvaluatorAction.DUPLICATE}>
+                <Flex
+                  direction="row"
+                  gap="size-75"
+                  justifyContent="start"
+                  alignItems="center"
+                >
+                  <Icon svg={<Icons.Duplicate />} />
+                  <Text>Duplicate</Text>
+                </Flex>
+              </MenuItem>
+            ) : null}
+            {duplicateKinds ? (
+              <MenuItem id={DatasetEvaluatorAction.DUPLICATE_AS_OTHER_KIND}>
+                <Flex
+                  direction="row"
+                  gap="size-75"
+                  justifyContent="start"
+                  alignItems="center"
+                >
+                  <Icon svg={<Icons.Duplicate />} />
+                  <Text>
+                    {getDuplicateAsKindLabel(duplicateKinds.otherKind)}
+                  </Text>
+                </Flex>
+              </MenuItem>
+            ) : null}
             <MenuItem id={DatasetEvaluatorAction.DELETE}>
               <Flex
                 direction="row"
@@ -120,6 +165,20 @@ export function DatasetEvaluatorActionMenu({
           datasetId={datasetId}
           isOpen={isEditDialogOpen}
           onOpenChange={setIsEditDialogOpen}
+          updateConnectionIds={updateConnectionIds}
+        />
+      ) : null}
+      {duplicateKind ? (
+        <DuplicateDatasetEvaluatorSlideover
+          datasetEvaluatorId={datasetEvaluatorId}
+          datasetId={datasetId}
+          kind={duplicateKind}
+          isOpen
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              setDuplicateKind(null);
+            }
+          }}
           updateConnectionIds={updateConnectionIds}
         />
       ) : null}

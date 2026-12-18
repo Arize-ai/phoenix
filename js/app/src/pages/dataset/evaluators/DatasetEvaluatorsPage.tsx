@@ -8,10 +8,8 @@ import z from "zod";
 
 import { AddDatasetEvaluatorMenu } from "@phoenix/components/dataset/AddDatasetEvaluatorMenu";
 import { CreateBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateBuiltInDatasetEvaluatorSlideover";
-import {
-  type CreateLLMDatasetEvaluatorInitialState,
-  CreateLLMDatasetEvaluatorSlideover,
-} from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
+import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateDatasetEvaluatorDialog";
+import { CreateLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
 import { TableSkeleton } from "@phoenix/components/table";
 import { useOwnedPreloadedQuery } from "@phoenix/hooks";
 import type { datasetEvaluatorsLoaderQuery } from "@phoenix/pages/dataset/evaluators/__generated__/datasetEvaluatorsLoaderQuery.graphql";

@@ -52,6 +52,7 @@ import {
 import { ProjectEvaluatorEnabledSwitch } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEnabledSwitch";
 import { ProjectEvaluatorFailuresCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFailuresCell";
 import { ProjectEvaluatorLagCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLagCell";
+import { duplicateProjectEvaluatorPath } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueCell";
 import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
@@ -638,6 +639,15 @@ export function ProjectEvaluatorsTabTable({
           evaluatorName={row.original.name}
           onEdit={() =>
             navigate(`${getProjectEvaluatorDetailsPath(row.original)}/edit`)
+          }
+          onDuplicate={({ projectEvaluatorId, kind }) =>
+            navigate(
+              duplicateProjectEvaluatorPath({
+                projectRootPath: `/projects/${encodeURIComponent(row.original.project.id)}`,
+                projectEvaluatorId,
+                kind,
+              })
+            )
           }
           onDeleted={onEvaluatorsDeleted}
         />

@@ -23,6 +23,13 @@ import { useDatasetEvaluatorDialogTitle } from "@phoenix/components/evaluators/e
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
+import {
+  type DecisionEvaluatorDraftSnapshot,
+  type EvaluatorKindSharedFields,
+  pickEvaluatorKindSharedFields,
+  readDecisionEvaluatorDraft,
+} from "@phoenix/components/evaluators/evaluatorKindSwitch";
+import { EvaluatorModelTypeSwitchProvider } from "@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evaluators/EvaluatorPreviewOutputConfigsContext";
 import type { RegisterDirtyCheck } from "@phoenix/components/evaluators/EvaluatorSlideover";
@@ -33,11 +40,13 @@ import {
 } from "@phoenix/components/evaluators/evaluatorSubmitGate";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
 import { toDecisionPreview } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
+import type { ModelMenuValue } from "@phoenix/components/generative";
 import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
+import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 import type { DecisionDatasetEvaluatorForm_createMutation } from "./__generated__/DecisionDatasetEvaluatorForm_createMutation.graphql";
@@ -52,11 +61,27 @@ type Props = {
   onClose: () => void;
   onSaved?: (id: string) => void;
   registerDirtyCheck: RegisterDirtyCheck;
+  /** Starts a new evaluator on this draft and scoring instead of the starter. */
+  initialDraft?: DecisionEvaluatorDraftSnapshot;
+  /** A heading in place of the one for creating or editing an evaluator. */
+  title?: string;
+  /**
+   * Called when an LLM is picked for a new evaluator's draft. Without it, the
+   * model menu offers only decision models.
+   */
+  onSwitchToLlm?: (args: {
+    draft: DecisionEvaluatorDraftSnapshot;
+    fields: EvaluatorKindSharedFields;
+    model: ModelMenuValue;
+  }) => void;
 };
 
 export function DecisionDatasetEvaluatorForm(props: Props) {
   return (
-    <DecisionEvaluatorDraftProvider surface="dataset">
+    <DecisionEvaluatorDraftProvider
+      surface="dataset"
+      initialDraft={props.initialDraft}
+    >
       <DecisionDatasetEvaluatorFormContent {...props} />
     </DecisionEvaluatorDraftProvider>
   );
@@ -71,13 +96,20 @@ function DecisionDatasetEvaluatorFormContent({
   onClose,
   onSaved,
   registerDirtyCheck,
+  initialDraft,
+  onSwitchToLlm,
+  title: titleOverride,
 }: Props) {
   const notifySuccess = useNotifySuccess();
   const store = useEvaluatorStoreInstance();
+  const playgroundStore = usePlaygroundStore();
   const bindingName = useEvaluatorStore((state) =>
     datasetEvaluatorId ? state.evaluator.name : state.evaluator.globalName
   );
-  const draft = useDecisionEvaluatorDraft({ initialEvaluator });
+  const draft = useDecisionEvaluatorDraft({
+    initialEvaluator,
+    initialPolicy: initialDraft?.policy ?? undefined,
+  });
   const [hasLoaded, setHasLoaded] = useState(false);
   if (!hasLoaded && draft.isVersionReady) {
     setHasLoaded(true);
@@ -132,10 +164,11 @@ function DecisionDatasetEvaluatorFormContent({
       }
     `);
 
-  const title = useDatasetEvaluatorDialogTitle({
+  const defaultTitle = useDatasetEvaluatorDialogTitle({
     mode: isEditing ? "update" : "create",
     kindLabel: "decision",
   });
+  const title = titleOverride ?? defaultTitle;
 
   const gateInput: EvaluatorSubmitGateInput = {
     recordKind: "dataset",
@@ -196,66 +229,81 @@ function DecisionDatasetEvaluatorFormContent({
     }
   };
 
+  const switchToLlm =
+    onSwitchToLlm && !isEditing
+      ? (model: ModelMenuValue) =>
+          onSwitchToLlm({
+            draft: readDecisionEvaluatorDraft({
+              playgroundState: playgroundStore.getState(),
+              policy: draft.policy,
+            }),
+            fields: pickEvaluatorKindSharedFields(store.getState().evaluator),
+            model,
+          })
+      : null;
+
   return (
-    <EvaluatorPreviewOutputConfigsProvider
-      value={{
-        outputConfigs: deriveDecisionOutputConfigs(
-          draft.questions,
-          draft.policy
-        ),
-      }}
-    >
-      {hasLoaded ? (
-        <DecisionDirtyCheck
-          draft={draft}
-          registerDirtyCheck={registerDirtyCheck}
-        />
-      ) : null}
-      <EvaluatorFormDialogContent
-        title={title}
-        submitLabel={isEditing ? "Update" : "Create"}
-        onSubmit={() => void onSubmit()}
-        isSubmitting={isSubmitting}
-        isSubmitDisabled={gate.isSubmitDisabled}
-        submitHint={gate.submitHint}
-        error={submitError ?? draft.loadError}
-        errorTitle={
-          isEditing
-            ? "Failed to update evaluator"
-            : "Failed to create evaluator"
-        }
-        banner={showValidationError ? <EvaluatorValidationBanner /> : null}
-        left={
-          <>
-            <EvaluatorNameAndDescriptionFields isNameRequired />
-            <DecisionEvaluatorForm
-              draft={draft}
-              isDisabled={isSubmitting}
-              scoringDescription="Turn each answer into the score this dataset records, and which answers are good."
-              sharedEvaluatorNote={`${otherBindingCount > 0 ? `${otherBindingCount} other dataset evaluators use it. ` : ""}Input mappings apply only to this dataset.`}
-            />
-          </>
-        }
-        leftDock={
-          <EvaluatorRecordInputMappingDock
-            recordKind="dataset"
-            evaluatorKind="decision"
-            canDescribeInputs={false}
-          />
-        }
-        right={
-          <DatasetEvaluatorTestBench decision={toDecisionPreview(draft)} />
-        }
-        renderInputVariables={(form) => (
-          <EvaluatorInputVariablesProvider variables={draft.variables}>
-            {form}
-          </EvaluatorInputVariablesProvider>
-        )}
-        submitButtonProps={{
-          "data-testid": "decision-evaluator-form-submit-button",
-          "data-mode": isEditing ? "update" : "create",
+    <EvaluatorModelTypeSwitchProvider value={switchToLlm}>
+      <EvaluatorPreviewOutputConfigsProvider
+        value={{
+          outputConfigs: deriveDecisionOutputConfigs(
+            draft.questions,
+            draft.policy
+          ),
         }}
-      />
-    </EvaluatorPreviewOutputConfigsProvider>
+      >
+        {hasLoaded ? (
+          <DecisionDirtyCheck
+            draft={draft}
+            registerDirtyCheck={registerDirtyCheck}
+          />
+        ) : null}
+        <EvaluatorFormDialogContent
+          title={title}
+          submitLabel={isEditing ? "Update" : "Create"}
+          onSubmit={() => void onSubmit()}
+          isSubmitting={isSubmitting}
+          isSubmitDisabled={gate.isSubmitDisabled}
+          submitHint={gate.submitHint}
+          error={submitError ?? draft.loadError}
+          errorTitle={
+            isEditing
+              ? "Failed to update evaluator"
+              : "Failed to create evaluator"
+          }
+          banner={showValidationError ? <EvaluatorValidationBanner /> : null}
+          left={
+            <>
+              <EvaluatorNameAndDescriptionFields isNameRequired />
+              <DecisionEvaluatorForm
+                draft={draft}
+                isDisabled={isSubmitting}
+                scoringDescription="Turn each answer into the score this dataset records, and which answers are good."
+                sharedEvaluatorNote={`${otherBindingCount > 0 ? `${otherBindingCount} other dataset evaluators use it. ` : ""}Input mappings apply only to this dataset.`}
+              />
+            </>
+          }
+          leftDock={
+            <EvaluatorRecordInputMappingDock
+              recordKind="dataset"
+              evaluatorKind="decision"
+              canDescribeInputs={false}
+            />
+          }
+          right={
+            <DatasetEvaluatorTestBench decision={toDecisionPreview(draft)} />
+          }
+          renderInputVariables={(form) => (
+            <EvaluatorInputVariablesProvider variables={draft.variables}>
+              {form}
+            </EvaluatorInputVariablesProvider>
+          )}
+          submitButtonProps={{
+            "data-testid": "decision-evaluator-form-submit-button",
+            "data-mode": isEditing ? "update" : "create",
+          }}
+        />
+      </EvaluatorPreviewOutputConfigsProvider>
+    </EvaluatorModelTypeSwitchProvider>
   );
 }

@@ -1,4 +1,4 @@
-import { fetchQuery, graphql } from "react-relay";
+import { fetchQuery, graphql, useLazyLoadQuery } from "react-relay";
 
 import { TemplateFormats } from "@phoenix/components/templateEditor/constants";
 import {
@@ -138,6 +138,31 @@ export async function fetchDecisionVersion({
     { decisionId, versionId: decisionVersionId, tagName },
     { fetchPolicy: "network-only" }
   ).toPromise();
+  return toFetchedDecisionVersion(data);
+}
+
+/**
+ * A saved decision's version, by version id; suspends while it loads. Null
+ * when the decision or the version is gone.
+ */
+export function useFetchedDecisionVersion({
+  decisionId,
+  decisionVersionId,
+}: {
+  decisionId: string;
+  decisionVersionId: string;
+}): FetchedDecisionVersion | null {
+  const data = useLazyLoadQuery<fetchPlaygroundDecisionQuery>(
+    decisionVersionQuery,
+    { decisionId, versionId: decisionVersionId, tagName: null },
+    { fetchPolicy: "network-only" }
+  );
+  return toFetchedDecisionVersion(data);
+}
+
+function toFetchedDecisionVersion(
+  data: fetchPlaygroundDecisionQuery$data | undefined
+): FetchedDecisionVersion | null {
   const decision = data?.decision;
   const version = decision?.version;
 

@@ -34,6 +34,7 @@ import { PythonSVG, TypeScriptSVG } from "@phoenix/components/core/icon/Icons";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import type { TimeRangeISOStrings } from "@phoenix/components/datetime";
 import { useTimeRange } from "@phoenix/components/datetime";
+import type { EvaluatorDuplicateKind } from "@phoenix/components/evaluators/evaluatorDuplicate";
 import { EvaluatorKindToken } from "@phoenix/components/evaluators/EvaluatorKindToken";
 import { GenerativeProviderIcon } from "@phoenix/components/generative";
 import { SandboxConfigLabel } from "@phoenix/components/sandbox/SandboxConfigLabel";
@@ -85,7 +86,10 @@ import {
   ProjectEvaluatorMeanScoreHeader,
   ProjectEvaluatorResultsCell,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorMeanScoreCell";
-import { useProjectEvaluatorPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
+import {
+  useProjectEvaluatorCreationPaths,
+  useProjectEvaluatorPaths,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueCell";
 import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import type { EvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
@@ -549,6 +553,12 @@ export function ProjectEvaluatorsTable({
     (projectEvaluatorId: string) => navigate(paths.edit(projectEvaluatorId)),
     [navigate, paths]
   );
+  const creationPaths = useProjectEvaluatorCreationPaths();
+  const openDuplicateSlideover = useCallback(
+    (args: { projectEvaluatorId: string; kind: EvaluatorDuplicateKind }) =>
+      navigate(creationPaths.duplicate(args)),
+    [navigate, creationPaths]
+  );
   const { selectRow } = useShiftClickRowSelection<TableRow>({
     resetKey: tableData,
   });
@@ -845,6 +855,7 @@ export function ProjectEvaluatorsTable({
             evaluatorName={row.original.name}
             connectionIds={[connectionId]}
             onEdit={openEditSlideover}
+            onDuplicate={openDuplicateSlideover}
             onDeleted={countDeletion}
           />
         ),
@@ -854,6 +865,7 @@ export function ProjectEvaluatorsTable({
       projectId,
       connectionId,
       openEditSlideover,
+      openDuplicateSlideover,
       paths,
       selectRow,
       countDeletion,
