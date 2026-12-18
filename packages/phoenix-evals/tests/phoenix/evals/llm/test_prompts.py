@@ -444,6 +444,10 @@ class TestTemplateFormatDetection:
             ('Nested JSON: {"key": {"inner": [1, 2]}}', TemplateFormat.MUSTACHE),
             ("List JSON: {[1, 2, 3]}", TemplateFormat.MUSTACHE),
             ("Prose: {name: John Smith}", TemplateFormat.MUSTACHE),
+            ("Hi {user-name}", TemplateFormat.F_STRING),
+            ("Hi {first name}", TemplateFormat.F_STRING),
+            ("Hi {é}", TemplateFormat.F_STRING),
+            ("Pi: {3.14} and {1e5}", TemplateFormat.MUSTACHE),
         ],
     )
     def test_format_detection(self, template: str, expected: TemplateFormat) -> None:

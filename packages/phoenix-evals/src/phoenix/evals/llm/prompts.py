@@ -616,14 +616,26 @@ class FStringFormatter(TemplateFormatter):
 
 # A replacement field as `str.format` reads it: a variable name, then attribute
 # (`.name`) and index (`[0]`) lookups, an optional conversion, and an optional
-# standard format spec. JSON such as `{"key": "value"}` doesn't match, because
-# its field would start with a quote.
+# standard format spec. Names can hold any character that `str.format` doesn't
+# treat as syntax, such as `{user-name}`, except quotes and commas, so JSON such
+# as `{"key": "value"}` doesn't match.
 _DETECTABLE_F_STRING_FIELD_PATTERN = re.compile(
-    r"(?P<name>[A-Za-z_]\w*)"
-    r"(?:\.[A-Za-z_]\w*|\[[^\[\]{}]+\])*"
+    r"(?P<name>[^.\[\]!:'\",{}]+)"
+    r"(?:\.[^.\[\]!:'\",{}]+|\[[^\[\]{}]+\])*"
     r"(?:![rsa])?"
     r"(?::(?:.?[<>=^])?[-+ ]?z?#?0?\d*[,_]?(?:\.\d+)?[bcdeEfFgGnosxX%]?)?"
 )
+
+
+def _is_literal_field_name(name: str) -> bool:
+    """Checks whether a field name reads as a number or a Python constant."""
+    if name in ("True", "False", "None"):
+        return True
+    try:
+        float(name)
+    except ValueError:
+        return False
+    return True
 
 
 def detect_template_format(template: str) -> TemplateFormat:
@@ -664,7 +676,7 @@ def detect_template_format(template: str) -> TemplateFormat:
         content = match.strip()
 
         field_match = _DETECTABLE_F_STRING_FIELD_PATTERN.fullmatch(content)
-        if field_match is None or field_match.group("name") in ("True", "False", "None"):
+        if field_match is None or _is_literal_field_name(field_match.group("name")):
             continue
 
         clear_fstring_vars.append(content)
