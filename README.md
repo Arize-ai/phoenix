@@ -11,7 +11,6 @@
     <br/>
     <br/>
     <a target="_blank" href="https://pypi.org/project/arize-phoenix/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/arize-phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=pypi&logoColor=white&label=pypi"></a>
-    <a target="_blank" href="https://pypistats.org/packages/arize-phoenix"><img alt="PyPI downloads per month" src="https://img.shields.io/pypi/dm/arize-phoenix?style=flat-square&labelColor=24292f&color=0969da&label=downloads"></a>
     <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/arizephoenix/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=docker&logoColor=white&label=pulls"></a>
     <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=github&logoColor=white&label=stars"></a>
     <a target="_blank" href="https://twitter.com/ArizePhoenix"><img alt="Follow Arize Phoenix on X" src="https://img.shields.io/badge/-follow-0969da?style=flat-square&labelColor=24292f&logo=x&logoColor=white"></a>
