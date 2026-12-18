@@ -19,6 +19,11 @@
     <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=8e8e8b34-7900-43fa-a38f-1f070bd48c64&page=README.md" />
 </p>
 
+<p align="center">
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" height="44" /></picture></a>
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" height="44" /></picture></a>
+</p>
+
 <h1 align="center">
     Build better agents using best practices
 </h1>
@@ -57,7 +62,6 @@ Trace every agent run, and score it with evaluators, human annotation, and user 
 - [Why Arize Phoenix?](#why-arize-phoenix)
 - [For Humans and Coding Agents](#for-humans-and-coding-agents)
 - [Security & Privacy](#security--privacy)
-- [Community](#community)
 
 ## Quickstart
 
@@ -429,13 +433,6 @@ We take data security and privacy very seriously. For more details, see our [Sec
 By default, Phoenix collects basic web analytics (e.g., page views, UI interactions) to help us understand how Phoenix is used and improve the product. **None of your trace data, evaluation results, or any sensitive information is ever collected.**
 
 You can opt-out of telemetry by setting the environment variable: `PHOENIX_TELEMETRY_ENABLED=false`
-
-## Community
-
-<p align="center">
-    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" height="44" /></picture></a>
-    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" height="44" /></picture></a>
-</p>
 
 ## Breaking Changes
 
