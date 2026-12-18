@@ -293,7 +293,7 @@ def _flatten_atif_trajectories(
         inherited_session_id: Optional[str],
         parent_span_context: Optional[_SpanContext],
         *,
-        is_embedded: bool,
+        is_nested_inside_parent_trajectory: bool,
     ) -> None:
         document = dict(trajectory)
         if not _text(document.get("session_id")) and inherited_session_id:
@@ -301,13 +301,13 @@ def _flatten_atif_trajectories(
             # An embedded subagent that inherits a parent's `-cont-N` session ID
             # is not itself a continuation unless explicitly marked as one.
             document.setdefault(_IS_CONTINUATION_KEY, False)
-        if is_embedded and parent_span_context is not None:
+        if is_nested_inside_parent_trajectory and parent_span_context is not None:
             document[_PARENT_SPAN_CONTEXT_KEY] = parent_span_context
         flattened.append(document)
 
         resolved_parent_context = (
             parent_span_context
-            if is_embedded
+            if is_nested_inside_parent_trajectory
             else _get_parent_span_context(document, parent_span_context_by_child_id)
         )
         ids = _trajectory_ids(document, resolved_parent_context)
@@ -326,11 +326,11 @@ def _flatten_atif_trajectories(
                     child,
                     session_id,
                     _get_parent_span_context(child, local_parent_span_context_by_child_id),
-                    is_embedded=True,
+                    is_nested_inside_parent_trajectory=True,
                 )
 
     for trajectory in trajectories:
-        visit(trajectory, None, None, is_embedded=False)
+        visit(trajectory, None, None, is_nested_inside_parent_trajectory=False)
     return flattened
 
 
