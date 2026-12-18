@@ -1,0 +1,144 @@
+"""Close a community pull request that does not resolve an issue Factory Triage marked ready.
+
+Runs when a pull request is opened or reopened. A maintainer who reopens a closed pull request
+overrides the check.
+"""
+
+import argparse
+import os
+import subprocess
+from typing import Literal
+
+from feature_branch_prs import (
+    MAINTAINER_PERMISSIONS,
+    declared_issue_numbers,
+    is_missing_issue_error,
+    is_open_community_pr,
+    linked_issue_numbers,
+    read_repo_permission,
+)
+from feature_branches import github_api
+
+READY_LABEL = "ready for work"
+CLOSURE_NOTICE = (
+    "Thanks for contributing to Phoenix! Every community pull request needs to resolve an "
+    f"issue that has been through our triage process and is labeled `{READY_LABEL}`. This "
+    "pull request doesn't link one yet, so we're closing it for now."
+)
+
+
+def build_closure_comment(*, repo: str) -> str:
+    return (
+        f"{CLOSURE_NOTICE}\n\n"
+        "To get it reviewed:\n\n"
+        "1. Find or open an issue for the change. Triage runs on every new issue, and labels it "
+        f"`{READY_LABEL}` once a bug is reproduced or an enhancement has a clear outcome.\n"
+        f"2. Once the issue is labeled `{READY_LABEL}`, add `resolves #<issue-number>` to this "
+        "pull request's description.\n"
+        "3. Reopen this pull request, or open a new one.\n\n"
+        f"See [Issues First](https://github.com/{repo}/blob/main/CONTRIBUTING.md#issues-first) "
+        "in the contribution guide."
+    )
+
+
+def normalize_login(login: str) -> str:
+    return login.removesuffix("[bot]")
+
+
+def is_triaged_ready_issue(*, repo: str, number: int, factory_login: str) -> bool:
+    """Whether the issue is open and its `ready for work` label came from Factory Triage."""
+    owner, name = repo.split("/", 1)
+    try:
+        response = github_api(
+            "graphql",
+            "-f",
+            "query=query($owner:String!,$name:String!,$number:Int!) { "
+            "repository(owner:$owner,name:$name) { issue(number:$number) { state "
+            "labels(first:100) { nodes { name } } "
+            "timelineItems(itemTypes:[LABELED_EVENT],last:100) { nodes { "
+            "... on LabeledEvent { actor { login } label { name } } } } } } }",
+            "-f",
+            f"owner={owner}",
+            "-f",
+            f"name={name}",
+            "-F",
+            f"number={number}",
+        )
+    except subprocess.CalledProcessError as error:
+        if is_missing_issue_error(error):
+            return False
+        raise
+    issue = response["data"]["repository"]["issue"]
+    if issue["state"] != "OPEN" or not any(
+        label["name"] == READY_LABEL for label in issue["labels"]["nodes"]
+    ):
+        return False
+    ready_events = [
+        event for event in issue["timelineItems"]["nodes"] if event["label"]["name"] == READY_LABEL
+    ]
+    if not ready_events or ready_events[-1]["actor"] is None:
+        return False
+    return normalize_login(ready_events[-1]["actor"]["login"]) == normalize_login(factory_login)
+
+
+def close_untriaged_pr(
+    *,
+    repo: str,
+    number: int,
+    action: Literal["opened", "reopened"],
+    sender_login: str,
+    factory_login: str,
+) -> bool:
+    pull_endpoint = f"repos/{repo}/pulls/{number}"
+    pull = github_api(pull_endpoint)
+    if not is_open_community_pr(repo=repo, pull=pull):
+        return False
+    if action == "reopened" and (
+        read_repo_permission(repo=repo, login=sender_login) in MAINTAINER_PERMISSIONS
+    ):
+        return False
+
+    issue_numbers = linked_issue_numbers(repo=repo, number=number) | declared_issue_numbers(
+        repo=repo, body=pull["body"] or ""
+    )
+    if any(
+        is_triaged_ready_issue(repo=repo, number=issue_number, factory_login=factory_login)
+        for issue_number in sorted(issue_numbers)
+    ):
+        return False
+
+    current_pull = github_api(pull_endpoint)
+    if current_pull["state"] != "open" or current_pull["body"] != pull["body"]:
+        return False
+    github_api(
+        f"repos/{repo}/issues/{number}/comments",
+        "--method",
+        "POST",
+        "-f",
+        f"body={build_closure_comment(repo=repo)}",
+    )
+    github_api(pull_endpoint, "--method", "PATCH", "-f", "state=closed")
+    return True
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("number", type=int)
+    parser.add_argument("--action", choices=["opened", "reopened"], required=True)
+    parser.add_argument("--sender", required=True)
+    args = parser.parse_args()
+    factory_login = os.environ.get("FACTORY_GITHUB_LOGIN", "")
+    if not factory_login:
+        raise SystemExit("Set FACTORY_GITHUB_LOGIN to the factory app's bot login.")
+    closed = close_untriaged_pr(
+        repo=os.environ["GH_REPO"],
+        number=args.number,
+        action=args.action,
+        sender_login=args.sender,
+        factory_login=factory_login,
+    )
+    print(f"PR #{args.number}: {'closed' if closed else 'no policy action'}")
+
+
+if __name__ == "__main__":
+    main()

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+from typing import Any
 
 from feature_branches import FEATURE_BRANCH_LABEL, github_api
 
@@ -63,6 +64,15 @@ def linked_issue_numbers(*, repo: str, number: int) -> set[int]:
     }
 
 
+def is_missing_issue_error(error: subprocess.CalledProcessError) -> bool:
+    """Whether gh failed because the number is a pull request or does not exist."""
+    errors = json.loads(error.output or "{}").get("errors", [])
+    return bool(errors) and all(
+        entry.get("type") == "NOT_FOUND" and entry.get("path") == ["repository", "issue"]
+        for entry in errors
+    )
+
+
 def is_feature_branch_issue(*, repo: str, number: int) -> bool:
     owner, name = repo.split("/", 1)
     visited: set[int] = set()
@@ -84,12 +94,7 @@ def is_feature_branch_issue(*, repo: str, number: int) -> bool:
                 f"number={number}",
             )
         except subprocess.CalledProcessError as error:
-            # gh exits 1 when the number is a pull request or does not exist.
-            errors = json.loads(error.output or "{}").get("errors", [])
-            if errors and all(
-                entry.get("type") == "NOT_FOUND" and entry.get("path") == ["repository", "issue"]
-                for entry in errors
-            ):
+            if is_missing_issue_error(error):
                 return False
             raise
         issue = response["data"]["repository"]["issue"]
@@ -102,9 +107,14 @@ def is_feature_branch_issue(*, repo: str, number: int) -> bool:
     return False
 
 
-def close_feature_branch_pr(*, repo: str, number: int) -> bool:
-    pull_endpoint = f"repos/{repo}/pulls/{number}"
-    pull = github_api(pull_endpoint)
+def read_repo_permission(*, repo: str, login: str) -> str:
+    permission: str = github_api(f"repos/{repo}/collaborators/{login}/permission")["permission"]
+    if permission not in MAINTAINER_PERMISSIONS | CONTRIBUTOR_PERMISSIONS:
+        raise ValueError("GitHub returned an unknown repository permission")
+    return permission
+
+
+def is_open_community_pr(*, repo: str, pull: dict[str, Any]) -> bool:
     author = pull["user"]
     if (
         pull["state"] != "open"
@@ -112,13 +122,14 @@ def close_feature_branch_pr(*, repo: str, number: int) -> bool:
         or pull.get("author_association") in {"MEMBER", "OWNER"}
     ):
         return False
-    permission = github_api(f"repos/{repo}/collaborators/{author['login']}/permission")[
-        "permission"
-    ]
-    if permission in MAINTAINER_PERMISSIONS:
+    return read_repo_permission(repo=repo, login=author["login"]) in CONTRIBUTOR_PERMISSIONS
+
+
+def close_feature_branch_pr(*, repo: str, number: int) -> bool:
+    pull_endpoint = f"repos/{repo}/pulls/{number}"
+    pull = github_api(pull_endpoint)
+    if not is_open_community_pr(repo=repo, pull=pull):
         return False
-    if permission not in CONTRIBUTOR_PERMISSIONS:
-        raise ValueError("GitHub returned an unknown repository permission")
 
     body = pull["body"] or ""
     issues = linked_issue_numbers(repo=repo, number=number) | declared_issue_numbers(
