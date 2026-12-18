@@ -50,6 +50,21 @@ from pystache.parser import (  # type: ignore[import-untyped]
 
 from phoenix.evals.exceptions import PhoenixTemplateMappingError, PhoenixTemplateRenderError
 
+__all__ = [
+    "ContentPart",
+    "Message",
+    "MessageRole",
+    "MessageTemplate",
+    "PromptLike",
+    "PromptTemplate",
+    "PromptVersionDumpable",
+    "PromptVersionInput",
+    "Template",
+    "TemplateFormat",
+    "TextContentPart",
+    "phoenix_prompt_to_prompt_template",
+]
+
 
 class TemplateFormat(str, Enum):
     MUSTACHE = "mustache"

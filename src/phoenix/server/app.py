@@ -300,6 +300,8 @@ class AppConfig(NamedTuple):
     """ FullStory organization ID for web analytics tracking """
     scarf_sh_pixel_id: Optional[str] = None
     """ Scarf.sh pixel ID for open-source analytics and usage """
+    reo_client_id: Optional[str] = None
+    """ Reo.dev client ID for developer analytics """
     management_url: Optional[str] = None
     """ URL for a phoenix management interface, only visible to management users """
     support_email: Optional[str] = None
@@ -383,6 +385,7 @@ class Static(StaticFiles):
                     "auto_login_idp_name": self._app_config.auto_login_idp_name,
                     "fullstory_org": self._app_config.fullstory_org,
                     "scarf_sh_pixel_id": self._app_config.scarf_sh_pixel_id,
+                    "reo_client_id": self._app_config.reo_client_id,
                     "management_url": self._app_config.management_url,
                     "support_email": self._app_config.support_email,
                     "has_db_threshold": self._app_config.has_db_threshold,
@@ -1563,6 +1566,7 @@ def create_app(
                     auto_login_idp_name=auto_login_idp_name,
                     fullstory_org=Settings.fullstory_org,
                     scarf_sh_pixel_id=Settings.scarf_sh_pixel_id,
+                    reo_client_id=Settings.reo_client_id,
                     management_url=management_url,
                     support_email=get_env_support_email(),
                     has_db_threshold=bool(

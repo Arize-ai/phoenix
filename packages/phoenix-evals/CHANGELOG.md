@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.1.2](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.1...arize-phoenix-evals-v5.1.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **evals:** clear criterion score columns when every row fails on re-evaluation ([#18832](https://github.com/Arize-ai/phoenix/issues/18832)) ([baa055d](https://github.com/Arize-ai/phoenix/commit/baa055dbe0b130aceea116db3543c077c2624278))
+* **tests:** parse evals module sources as bytes so the __all__ check passes on Windows ([#18942](https://github.com/Arize-ai/phoenix/issues/18942)) ([e719d7c](https://github.com/Arize-ai/phoenix/commit/e719d7c2c448920296c0b529ebc9cb9e7c358e33)), closes [#18940](https://github.com/Arize-ai/phoenix/issues/18940)
+
 ## [5.1.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v5.1.0...arize-phoenix-evals-v5.1.1) (2026-12-17)
 
 

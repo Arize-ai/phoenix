@@ -15,13 +15,13 @@ from ..llm.prompts import PromptLike
 
 __all__ = [
     "BaseDecisionAdapter",
+    "ProviderRegistration",
     "ClassificationCriterion",
     "ClassificationFailure",
     "ClassificationMetadata",
     "ClassificationResponse",
     "ClassificationResult",
     "Name",
-    "ProviderRegistration",
     "TokenUsage",
 ]
 

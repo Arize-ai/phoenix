@@ -7,7 +7,7 @@ import pytest
 
 genai = pytest.importorskip("google.genai")
 
-from phoenix.evals.llm.adapters.google.adapter import GoogleGenAIAdapter  # noqa: E402
+from phoenix.evals.llm._adapters.google.adapter import GoogleGenAIAdapter  # noqa: E402
 
 SIMPLE_SCHEMA = {
     "type": "object",

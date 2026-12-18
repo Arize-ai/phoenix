@@ -23,6 +23,8 @@ class _Settings:
     fullstory_org: Optional[str] = field(default=None)
     # Scarf.sh pixel ID for open-source analytics and usage
     scarf_sh_pixel_id: Optional[str] = field(default=None)
+    # Reo.dev client ID for developer analytics
+    reo_client_id: Optional[str] = field(default=None)
 
 
 # Singleton instance of the settings

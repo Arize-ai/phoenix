@@ -21,7 +21,7 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
 ]
-version = "5.1.0"
+version = "5.1.1"
 dependencies = [
   "httpx",
   "certifi>=2026.10.18",
@@ -71,7 +71,7 @@ dev = [
 ]
 
 [project.entry-points.pytest11]
-phoenix = "phoenix.client.pytest.plugin"
+phoenix = "phoenix.client.pytest._plugin"
 
 # Harbor is opt-in and only imported when selected with ``--plugin arize-phoenix``.
 [project.entry-points."harbor.plugins"]

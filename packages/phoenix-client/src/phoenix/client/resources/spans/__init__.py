@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Iterable, Literal, Optional, Sequence, Un
 import httpx
 from typing_extensions import TypeAlias
 
-from phoenix.client.utils.annotation_helpers import (
+from phoenix.client.utils._annotation_helpers import (
     _chunk_document_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
     _chunk_span_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
     _create_document_annotation,  # pyright: ignore[reportPrivateUsage]
@@ -18,7 +18,7 @@ from phoenix.client.utils.annotation_helpers import (
     _validate_document_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
     _validate_span_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
 )
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
     GET_SPANS_BY_ATTRIBUTE,
     GET_SPANS_FILTERS,
     GET_SPANS_ORDER,
@@ -39,7 +39,22 @@ from phoenix.client.constants.server_requirements import (
 from phoenix.client.exceptions import DuplicateSpanInfo, InvalidSpanInfo, SpanCreationError
 from phoenix.client.helpers.spans import dataframe_to_spans as _dataframe_to_spans
 from phoenix.client.types.spans import SpanQuery
-from phoenix.client.utils.id_handling import is_node_id
+from phoenix.client.utils._id_handling import is_node_id
+
+__all__ = [
+    "SpanSort",
+    "SortOrder",
+    "CreateSpansResponseBody",
+    "InsertedSpanAnnotation",
+    "InsertedSpanDocumentAnnotation",
+    "Span",
+    "SpanAnnotation",
+    "SpanAnnotationData",
+    "SpanDocumentAnnotationData",
+    "Spans",
+    "AsyncSpans",
+]
+
 
 logger = logging.getLogger(__name__)
 

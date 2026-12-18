@@ -123,6 +123,11 @@
       }(window,document,window._fs_namespace,"script",window._fs_script);
       </script>
     {%- endif %}
+    {% if reo_client_id -%}
+    <script type="text/javascript">
+      !function(){var e,t,n;e={{ reo_client_id | tojson }},t=function(){Reo.init({clientID:e,source:"internal"})},(n=document.createElement("script")).src="https://static.reo.dev/"+e+"/reo.js",n.defer=!0,n.onload=t,document.head.appendChild(n)}();
+    </script>
+    {%- endif %}
   </head>
   <body>
     <div id="root"></div>
