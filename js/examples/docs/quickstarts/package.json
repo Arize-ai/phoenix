@@ -1,0 +1,27 @@
+{
+  "name": "docs-example-quickstarts",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Phoenix Get Started guides.",
+  "scripts": {
+    "evaluate": "tsx evaluate.ts",
+    "experiment": "tsx experiment.ts",
+    "observe": "tsx app.ts",
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^4.0.91",
+    "@arizeai/openinference-instrumentation-openai": "catalog:",
+    "@arizeai/phoenix-client": "workspace:*",
+    "@arizeai/phoenix-evals": "workspace:*",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "ai": "^7.0.135",
+    "openai": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

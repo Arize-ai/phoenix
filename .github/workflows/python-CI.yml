@@ -91,8 +91,10 @@ jobs:
               - "uv.lock"
             docs_snippets:
               - "docs/**/*.mdx"
-              - "examples/quickstarts/**"
+              - "examples/docs/**"
+              - "js/examples/docs/**"
               - "scripts/sync_docs_snippets.py"
+              - "scripts/test_sync_docs_snippets.py"
             filter_dsl:
               - "js/app/src/pages/project/traceFilterDSL.ts"
               - "js/app/src/pages/project/sessionFilterDSL.ts"
@@ -473,10 +475,19 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             Makefile
+            pyproject.toml
+            scripts/uv.sh
             scripts/sync_docs_snippets.py
+            scripts/test_sync_docs_snippets.py
             docs/
-            examples/quickstarts/
-      - name: Check docs code blocks against examples/quickstarts
+            examples/docs/
+            js/examples/docs/
+      - name: Set up `uv`
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+          resolution-strategy: "lowest"
+      - name: Check docs code blocks against the docs examples
         run: make check-docs-snippets
 
   check-skill-graphql-examples:
