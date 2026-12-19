@@ -435,7 +435,6 @@
               "docs/phoenix/integrations/llm-providers/novita-ai",
               "docs/phoenix/integrations/llm-providers/ollama",
               "docs/phoenix/integrations/llm-providers/openai",
-              "docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing",
               "docs/phoenix/integrations/llm-providers/openrouter",
               "docs/phoenix/integrations/llm-providers/orcarouter",
               "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway",
@@ -451,195 +450,47 @@
             ]
           },
           {
-            "group": "TypeScript",
+            "group": "Agent Frameworks",
             "pages": [
-              {
-                "group": "BeeAI",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/beeai",
-                  "docs/phoenix/integrations/typescript/beeai/beeai-tracing-js"
-                ]
-              },
-              "docs/phoenix/integrations/typescript/claude-agent-sdk",
-              "docs/phoenix/integrations/agent-frameworks/langchain",
-              "docs/phoenix/integrations/agent-frameworks/mastra",
-              {
-                "group": "MCP",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/mcp",
-                  "docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript"
-                ]
-              },
-              "docs/phoenix/integrations/typescript/openai-agents",
-              "docs/phoenix/integrations/agent-frameworks/tanstack-ai",
-              "docs/phoenix/integrations/agent-frameworks/vercel"
-            ]
-          },
-          {
-            "group": "Python",
-            "pages": [
-              {
-                "group": "AG2",
-                "pages": [
-                  "docs/phoenix/integrations/python/ag2",
-                  "docs/phoenix/integrations/python/ag2/ag2-tracing"
-                ]
-              },
-              {
-                "group": "Agent Spec",
-                "pages": [
-                  "docs/phoenix/integrations/python/agentspec",
-                  "docs/phoenix/integrations/python/agentspec/agentspec-tracing"
-                ]
-              },
-              {
-                "group": "Agno",
-                "pages": [
-                  "docs/phoenix/integrations/python/agno",
-                  "docs/phoenix/integrations/python/agno/agno-tracing"
-                ]
-              },
-              {
-                "group": "Atomic Agents",
-                "pages": [
-                  "docs/phoenix/integrations/python/atomic-agents",
-                  "docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/ag2",
+              "docs/phoenix/integrations/agent-frameworks/agentspec",
+              "docs/phoenix/integrations/agent-frameworks/agno",
+              "docs/phoenix/integrations/agent-frameworks/arconia",
+              "docs/phoenix/integrations/agent-frameworks/atomic-agents",
               "docs/phoenix/integrations/agent-frameworks/autogen",
               "docs/phoenix/integrations/agent-frameworks/bedrock-agentcore",
-              {
-                "group": "BeeAI",
-                "pages": [
-                  "docs/phoenix/integrations/python/beeai",
-                  "docs/phoenix/integrations/python/beeai/beeai-tracing-python"
-                ]
-              },
-              "docs/phoenix/integrations/python/claude-agent-sdk",
-              {
-                "group": "CrewAI",
-                "pages": [
-                  "docs/phoenix/integrations/python/crewai",
-                  "docs/phoenix/integrations/python/crewai/crewai-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/beeai",
+              "docs/phoenix/integrations/agent-frameworks/claude-agent-sdk",
+              "docs/phoenix/integrations/agent-frameworks/crewai",
               "docs/phoenix/integrations/agent-frameworks/dspy",
               "docs/phoenix/integrations/agent-frameworks/google-adk",
               "docs/phoenix/integrations/agent-frameworks/graphite",
-              {
-                "group": "Guardrails AI",
-                "pages": [
-                  "docs/phoenix/integrations/python/guardrails-ai",
-                  "docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing"
-                ]
-              },
-              {
-                "group": "Haystack",
-                "pages": [
-                  "docs/phoenix/integrations/python/haystack",
-                  "docs/phoenix/integrations/python/haystack/haystack-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/guardrails-ai",
+              "docs/phoenix/integrations/agent-frameworks/haystack",
               "docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents",
-              {
-                "group": "Instructor",
-                "pages": [
-                  "docs/phoenix/integrations/python/instructor",
-                  "docs/phoenix/integrations/python/instructor/instructor-tracing"
-                ]
-              },
-              {
-                "group": "LiveKit Agents",
-                "pages": [
-                  "docs/phoenix/integrations/python/livekit-agents",
-                  "docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing"
-                ]
-              },
-              "docs/phoenix/integrations/agent-frameworks/llamaindex",
+              "docs/phoenix/integrations/agent-frameworks/instructor",
+              "docs/phoenix/integrations/agent-frameworks/annotation",
               "docs/phoenix/integrations/agent-frameworks/langchain",
+              "docs/phoenix/integrations/agent-frameworks/langchain4j",
               "docs/phoenix/integrations/agent-frameworks/langgraph",
-              "docs/phoenix/integrations/python/mcp-tracing",
-              {
-                "group": "Microsoft Agent Framework",
-                "pages": [
-                  "docs/phoenix/integrations/python/microsoft-agent-framework",
-                  "docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/livekit-agents",
+              "docs/phoenix/integrations/agent-frameworks/llamaindex",
+              "docs/phoenix/integrations/agent-frameworks/mastra",
+              "docs/phoenix/integrations/agent-frameworks/mcp",
+              "docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework",
               "docs/phoenix/integrations/agent-frameworks/nvidia",
-              {
-                "group": "OpenLIT",
-                "pages": [
-                  "docs/phoenix/integrations/python/openlit",
-                  "docs/phoenix/integrations/python/openlit/openlit-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/openai-agents",
+              "docs/phoenix/integrations/agent-frameworks/openlit",
               "docs/phoenix/integrations/agent-frameworks/openllmetry",
-              {
-                "group": "Pipecat",
-                "pages": [
-                  "docs/phoenix/integrations/python/pipecat",
-                  "docs/phoenix/integrations/python/pipecat/pipecat-tracing"
-                ]
-              },
-              {
-                "group": "Portkey",
-                "pages": [
-                  "docs/phoenix/integrations/python/portkey",
-                  "docs/phoenix/integrations/python/portkey/portkey-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/pipecat",
               "docs/phoenix/integrations/agent-frameworks/pydantic",
-              {
-                "group": "Restate",
-                "pages": [
-                  "docs/phoenix/integrations/python/restate",
-                  "docs/phoenix/integrations/python/restate/restate-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/restate",
               "docs/phoenix/integrations/agent-frameworks/semantic-kernel",
+              "docs/phoenix/integrations/agent-frameworks/springai",
               "docs/phoenix/integrations/agent-frameworks/strands-agents",
-              "docs/phoenix/integrations/agent-frameworks/temporal"
-            ]
-          },
-          {
-            "group": "Java",
-            "pages": [
-              {
-                "group": "Annotations",
-                "pages": [
-                  "docs/phoenix/integrations/java/annotation",
-                  "docs/phoenix/integrations/java/annotation/annotation-tracing"
-                ]
-              },
-              "docs/phoenix/integrations/agent-frameworks/google-adk",
-              {
-                "group": "LangChain4j",
-                "pages": [
-                  "docs/phoenix/integrations/java/langchain4j",
-                  "docs/phoenix/integrations/java/langchain4j/langchain4j-tracing"
-                ]
-              },
-              {
-                "group": "Spring AI",
-                "pages": [
-                  "docs/phoenix/integrations/java/springai",
-                  "docs/phoenix/integrations/java/springai/springai-tracing"
-                ]
-              },
-              "docs/phoenix/integrations/agent-frameworks/arconia"
-            ]
-          },
-          {
-            "group": ".NET",
-            "pages": [
-              {
-                "group": "Microsoft Agent Framework",
-                "pages": [
-                  "docs/phoenix/integrations/dotnet/microsoft-agent-framework",
-                  "docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing"
-                ]
-              }
+              "docs/phoenix/integrations/agent-frameworks/tanstack-ai",
+              "docs/phoenix/integrations/agent-frameworks/temporal",
+              "docs/phoenix/integrations/agent-frameworks/vercel"
             ]
           },
           {
@@ -699,6 +550,13 @@
                 "pages": [
                   "docs/phoenix/integrations/platforms/truefoundry",
                   "docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing"
+                ]
+              },
+              {
+                "group": "Portkey",
+                "pages": [
+                  "docs/phoenix/integrations/python/portkey",
+                  "docs/phoenix/integrations/python/portkey/portkey-tracing"
                 ]
               }
             ]
@@ -2066,7 +1924,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/beeai",
-      "destination": "/docs/phoenix/integrations/python/beeai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/openai",
@@ -2098,7 +1956,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/agno",
-      "destination": "/docs/phoenix/integrations/python/agno"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agno"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/autogen-support",
@@ -2106,7 +1964,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/crewai",
-      "destination": "/docs/phoenix/integrations/python/crewai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/dspy",
@@ -2114,11 +1972,11 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/guardrails-ai",
-      "destination": "/docs/phoenix/integrations/python/guardrails-ai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/haystack",
-      "destination": "/docs/phoenix/integrations/python/haystack"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/hfsmolagents",
@@ -2126,7 +1984,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/instructor",
-      "destination": "/docs/phoenix/integrations/python/instructor"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/instructor"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/llamaindex",
@@ -2166,7 +2024,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/openai-agents-sdk",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/google-genai",
@@ -2202,7 +2060,7 @@
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/crewai",
-      "destination": "/docs/phoenix/integrations/python/crewai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/google-genai-sdk",
@@ -2210,7 +2068,7 @@
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/openai-agents",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/langgraph",
@@ -2558,7 +2416,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/guardrails",
-      "destination": "/docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
     },
     {
       "source": "/docs/phoenix/integrations/portkey",
@@ -2582,7 +2440,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/agentspec",
-      "destination": "/docs/phoenix/integrations/python/agentspec/agentspec-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agentspec"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/running-pre-tested-evals/tool-calling-eval",
@@ -2766,7 +2624,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/haystack",
-      "destination": "/docs/phoenix/integrations/python/haystack/haystack-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/bedrock",
@@ -2926,7 +2784,7 @@
     },
     {
       "source": "/docs/phoenix/cookbook/agent-workflow-patterns/crewai",
-      "destination": "/docs/phoenix/integrations/python/crewai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
     },
     {
       "source": "/docs/phoenix/cookbook/agent-workflow-patterns/langgraph",
@@ -2938,7 +2796,7 @@
     },
     {
       "source": "/docs/phoenix/cookbook/agent-workflow-patterns/openai-agents",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
     },
     {
       "source": "/docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration",
@@ -3339,6 +3197,186 @@
     {
       "source": "/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js",
       "destination": "/docs/phoenix/integrations/agent-frameworks/vercel"
+    },
+    {
+      "source": "/docs/phoenix/integrations/dotnet/microsoft-agent-framework",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/annotation",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/annotation"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/annotation/annotation-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/annotation"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/langchain4j",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain4j"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/langchain4j/langchain4j-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain4j"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/springai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/springai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/springai/springai-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/springai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/ag2",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/ag2"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/ag2/ag2-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/ag2"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agentspec",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agentspec"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agentspec/agentspec-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agentspec"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agno",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agno"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agno/agno-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agno"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/atomic-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/atomic-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/atomic-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/beeai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/beeai/beeai-tracing-python",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/claude-agent-sdk",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/crewai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/crewai/crewai-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/guardrails-ai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/haystack",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/haystack/haystack-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/instructor",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/instructor"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/instructor/instructor-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/instructor"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/livekit-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/livekit-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/livekit-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/mcp-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mcp"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/microsoft-agent-framework",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/openlit",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openlit"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/openlit/openlit-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openlit"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/pipecat",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pipecat"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/pipecat/pipecat-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pipecat"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/restate",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/restate"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/restate/restate-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/restate"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/beeai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/beeai/beeai-tracing-js",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/claude-agent-sdk",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/mcp",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mcp"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mcp"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/openai-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
     }
   ]
 }

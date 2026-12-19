@@ -361,7 +361,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenaiAgentsCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/openai-agents",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/openai-agents",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai-agents",
       },
@@ -528,11 +528,11 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     configs: {
       Python: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/python/claude-agent-sdk",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk",
       },
       TypeScript: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/claude-agent-sdk",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk",
       },
     },
   },
@@ -653,13 +653,13 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <BeeAISVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/beeai",
+        docsHref: "https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-beeai",
       },
       TypeScript: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/beeai",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-beeai",
       },
