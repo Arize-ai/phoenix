@@ -1,8 +1,36 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { TextPart } from "../../src/schemas/llm/phoenixPrompt/messagePartSchemas";
 import type { PromptChatMessage } from "../../src/types/prompts";
-import { formatPromptMessages } from "../../src/utils/formatPromptMessages";
+import {
+  formatPromptMessages,
+  PromptTemplateFormatError,
+} from "../../src/utils/formatPromptMessages";
+
+/**
+ * A Mustache case shared with the server and Python client tests in
+ * tests/unit/utilities/test_mustache_formatter_parity.py
+ */
+type SharedMustacheCase = {
+  id: string;
+  template: string;
+  variables: Record<string, unknown>;
+  expected_output?: string;
+  expected_error?: boolean;
+  skip?: Partial<Record<"server" | "python_client" | "ts_client", string>>;
+};
+
+const SHARED_MUSTACHE_CASES_URL = new URL(
+  "../../../../../tests/unit/utilities/mustache_render_cases.json",
+  import.meta.url
+);
+
+const sharedMustacheCases = (
+  JSON.parse(readFileSync(SHARED_MUSTACHE_CASES_URL, "utf8")) as {
+    cases: SharedMustacheCase[];
+  }
+).cases;
 
 describe("formatPromptMessages", () => {
   it("should only format TextPart content", () => {
@@ -379,5 +407,28 @@ describe("formatPromptMessages", () => {
       type: "text",
       text: "Hello {name} {{name}}",
     });
+  });
+});
+
+describe("formatPromptMessages shared Mustache cases", () => {
+  const casesToRun = sharedMustacheCases.filter(
+    (sharedCase) => !sharedCase.skip?.ts_client
+  );
+  const casesToSkip = sharedMustacheCases.filter(
+    (sharedCase) => sharedCase.skip?.ts_client
+  );
+  it.skip.each(casesToSkip)("$id: $skip.ts_client", () => {});
+  it.each(casesToRun)("$id", (sharedCase) => {
+    const renderTemplate = () =>
+      formatPromptMessages(
+        "MUSTACHE",
+        [{ role: "user", content: sharedCase.template }],
+        sharedCase.variables
+      )[0]?.content;
+    if (sharedCase.expected_error) {
+      expect(renderTemplate).toThrow(PromptTemplateFormatError);
+    } else {
+      expect(renderTemplate()).toBe(sharedCase.expected_output);
+    }
   });
 });
