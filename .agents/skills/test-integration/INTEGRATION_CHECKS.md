@@ -6,7 +6,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 
 | Status | Integration | Document | Notes |
 |---|---|---|---|
-| Enabled | Microsoft Agent Framework .NET | `docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing.mdx` | OpenAI-backed C# agent; installs documented NuGet packages, checks output, and verifies an LLM span. |
+| Enabled | Microsoft Agent Framework .NET | `docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework.mdx` | OpenAI-backed C# agent; installs documented NuGet packages, checks output, and verifies an LLM span. |
 | Enabled | TypeSafe AI Python | `docs/phoenix/integrations/llm-providers/typesafe.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
 | Enabled | TypeSafe AI TypeScript | `docs/phoenix/integrations/llm-providers/typesafe.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
 | Enabled | Openai Python | `docs/phoenix/integrations/llm-providers/openai.mdx` | Checks documented output and Phoenix spans. |
@@ -24,8 +24,8 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Anthropic Go | `docs/phoenix/integrations/llm-providers/anthropic.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Groq Python | `docs/phoenix/integrations/llm-providers/groq.mdx` | Uses `GROQ_API_KEY`, checks output and an LLM span. |
 | Enabled | Mistral Python | `docs/phoenix/integrations/llm-providers/mistralai.mdx` | Uses `MISTRAL_API_KEY`, checks output and an LLM span. |
-| Enabled | Claude Agent SDK Python | `docs/phoenix/integrations/python/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
-| Enabled | Claude Agent SDK TypeScript | `docs/phoenix/integrations/typescript/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
+| Enabled | Claude Agent SDK Python | `docs/phoenix/integrations/agent-frameworks/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
+| Enabled | Claude Agent SDK TypeScript | `docs/phoenix/integrations/agent-frameworks/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
 | Enabled | Ollama Python | `docs/phoenix/integrations/llm-providers/ollama.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ollama Javascript | `docs/phoenix/integrations/llm-providers/ollama.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ollama Go | `docs/phoenix/integrations/llm-providers/ollama.mdx` | Checks documented output and Phoenix spans. |
@@ -37,45 +37,45 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Lint-only | Together Python Lint | `docs/phoenix/integrations/llm-providers/together.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Openrouter Python Lint | `docs/phoenix/integrations/llm-providers/openrouter.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Orcarouter Python Lint | `docs/phoenix/integrations/llm-providers/orcarouter.mdx` | Installs dependencies and syntax-checks the example. |
-| Always skip | Guardrails Python | `docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing.mdx` | The documented framework and instrumentor target the quarantined original Guardrails package; the guide needs a rewrite before end-to-end checks can run. |
+| Always skip | Guardrails Python | `docs/phoenix/integrations/agent-frameworks/guardrails-ai.mdx` | The documented framework and instrumentor target the quarantined original Guardrails package; the guide needs a rewrite before end-to-end checks can run. |
 | Enabled | Langchain Python | `docs/phoenix/integrations/agent-frameworks/langchain.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Openai Agents Typescript | `docs/phoenix/integrations/typescript/openai-agents.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Instructor Python | `docs/phoenix/integrations/python/instructor/instructor-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Openai Agents Typescript | `docs/phoenix/integrations/agent-frameworks/openai-agents.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Instructor Python | `docs/phoenix/integrations/agent-frameworks/instructor.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Llamaindex Python | `docs/phoenix/integrations/agent-frameworks/llamaindex.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Dspy Python | `docs/phoenix/integrations/agent-frameworks/dspy.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Haystack Python | `docs/phoenix/integrations/python/haystack/haystack-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Haystack Python | `docs/phoenix/integrations/agent-frameworks/haystack.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Langgraph Python | `docs/phoenix/integrations/agent-frameworks/langgraph.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Agno Python | `docs/phoenix/integrations/python/agno/agno-tracing.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Atomic Agents Python | `docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Agno Python | `docs/phoenix/integrations/agent-frameworks/agno.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Atomic Agents Python | `docs/phoenix/integrations/agent-frameworks/atomic-agents.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Autogen Agentchat Python | `docs/phoenix/integrations/agent-frameworks/autogen.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Autogen Python | `docs/phoenix/integrations/agent-frameworks/autogen.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Llamaindex Workflows Python | `docs/phoenix/integrations/agent-frameworks/llamaindex.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Microsoft Agent Framework Python | `docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Microsoft Agent Framework Python | `docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Smolagents Python | `docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Beeai Python | `docs/phoenix/integrations/python/beeai/beeai-tracing-python.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Crewai Python | `docs/phoenix/integrations/python/crewai/crewai-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Beeai Python | `docs/phoenix/integrations/agent-frameworks/beeai.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Crewai Python | `docs/phoenix/integrations/agent-frameworks/crewai.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Litellm Python | `docs/phoenix/integrations/llm-providers/litellm.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Pydantic Ai Python | `docs/phoenix/integrations/agent-frameworks/pydantic.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Portkey Python | `docs/phoenix/integrations/python/portkey/portkey-tracing.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Beeai Typescript | `docs/phoenix/integrations/typescript/beeai/beeai-tracing-js.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Beeai Typescript | `docs/phoenix/integrations/agent-frameworks/beeai.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Mastra Typescript | `docs/phoenix/integrations/agent-frameworks/mastra.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Vercel Ai Sdk Typescript | `docs/phoenix/integrations/agent-frameworks/vercel.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Ag2 Python | `docs/phoenix/integrations/python/ag2/ag2-tracing.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Openai Agents Python | `docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Ag2 Python | `docs/phoenix/integrations/agent-frameworks/ag2.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Openai Agents Python | `docs/phoenix/integrations/agent-frameworks/openai-agents.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Langchain Typescript | `docs/phoenix/integrations/agent-frameworks/langchain.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Mcp Python | `docs/phoenix/integrations/python/mcp-tracing.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Mcp Typescript | `docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Mcp Python | `docs/phoenix/integrations/agent-frameworks/mcp.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Mcp Typescript | `docs/phoenix/integrations/agent-frameworks/mcp.mdx` | Checks documented output and Phoenix spans. |
 | Env-gated | Doubleword Python | `docs/phoenix/integrations/llm-providers/doubleword.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Huggingface Inference Providers Python | `docs/phoenix/integrations/llm-providers/hugging-face-inference-providers.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Gravitee Python | `docs/phoenix/integrations/llm-providers/gravitee.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Qwen Python | `docs/phoenix/integrations/llm-providers/qwen.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Truefoundry Python | `docs/phoenix/integrations/llm-providers/truefoundry.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Env-gated | Agentspec Python | `docs/phoenix/integrations/python/agentspec/agentspec-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Always skip | Openlit Python | `docs/phoenix/integrations/python/openlit/openlit-tracing.mdx` | Routed to `always_skip` to match AX policy. |
+| Env-gated | Agentspec Python | `docs/phoenix/integrations/agent-frameworks/agentspec.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
+| Always skip | Openlit Python | `docs/phoenix/integrations/agent-frameworks/openlit.mdx` | Routed to `always_skip` to match AX policy. |
 | Env-gated | Openllmetry Python | `docs/phoenix/integrations/agent-frameworks/openllmetry.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Env-gated | Pipecat Python | `docs/phoenix/integrations/python/pipecat/pipecat-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
+| Env-gated | Pipecat Python | `docs/phoenix/integrations/agent-frameworks/pipecat.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Semantic Kernel Python | `docs/phoenix/integrations/agent-frameworks/semantic-kernel.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Lint-only | Restate Python | `docs/phoenix/integrations/python/restate/restate-tracing.mdx` | Installs dependencies and syntax-checks the example. |
+| Lint-only | Restate Python | `docs/phoenix/integrations/agent-frameworks/restate.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Temporal Python | `docs/phoenix/integrations/agent-frameworks/temporal.mdx` | Requires a Temporal server and worker that CI does not provision. |
 | Lint-only | Prismml Python | `docs/phoenix/integrations/llm-providers/prismml.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Vllm Python | `docs/phoenix/integrations/llm-providers/vllm.mdx` | Requires a locally hosted vLLM server and model runtime. |
@@ -100,7 +100,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | TrueFoundry platform | `docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing.mdx` | Dashboard configuration; no self-contained runnable example. |
 | Always skip | n8n | `docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx` | Requires a configured server and workflow. |
 | Always skip | Open WebUI | `docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx` | Requires a deployed app and collector. |
-| Always skip | LiveKit Agents | `docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx` | Requires live session and media traffic. |
+| Always skip | LiveKit Agents | `docs/phoenix/integrations/agent-frameworks/livekit-agents.mdx` | Requires live session and media traffic. |
 
 | Enabled | Google GenAI Python | `docs/phoenix/integrations/llm-providers/google-gen-ai.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
 | Enabled | Google ADK Python | `docs/phoenix/integrations/agent-frameworks/google-adk.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
