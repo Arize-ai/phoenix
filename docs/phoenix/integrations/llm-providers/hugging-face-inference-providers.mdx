@@ -1,13 +1,80 @@
 ---
 title: "Hugging Face Inference Providers"
-sidebarTitle: "Overview"
-description: "Hugging Face Inference Providers routes model calls across hosted providers through an OpenAI-compatible API. Use Phoenix tracing to observe every request your app sends through the router."
+description: "Trace every call your app sends through the Hugging Face Inference Providers router, which routes model calls across hosted providers behind an OpenAI-compatible API."
 ---
 
-<Card title="Hugging Face Inference Providers" href="https://huggingface.co/docs/inference-providers/index" icon="globe" horizontal>
-  [](https://huggingface.co/docs/inference-providers/index)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference for OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+The [Hugging Face router](https://huggingface.co/docs/inference-providers/index) has an OpenAI-compatible endpoint at `https://router.huggingface.co/v1`. Call it with the OpenAI Python client and your Hugging Face token, and the OpenAI instrumentor traces each request.
+
+<Note>
+These steps instrument the OpenAI-compatible Hugging Face router. That is separate from the [Hugging Face smolagents integration](/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing), which instruments agent framework spans.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/hugging-face-inference-providers/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. Call `register` before you create the OpenAI client.
+
+        {/* snippet: examples/docs/hugging-face-inference-providers/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "hugging-face-inference-providers-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set `HF_TOKEN` to a Hugging Face token with Inference Providers access. Do not use your OpenAI key. Point the OpenAI client at the router with `base_url`.
+
+        {/* snippet: examples/docs/hugging-face-inference-providers/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://router.huggingface.co/v1",
+            api_key=os.environ["HF_TOKEN"],
+        )
+
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Give one reason to monitor model provider latency.",
+                },
+            ],
+        )
+        print(response.choices[0].message.content)
+        ```
+
+        If the router returns "model not found", use a model that Hugging Face Inference Providers serves. Some models require you to select a provider or accept the model terms first.
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request is a `ChatCompletion` LLM span with the prompt, response, model name, token usage and latency.
+
+        If no traces appear, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_API_KEY` if your Phoenix needs one) in the shell that runs your app.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="Hugging Face Inference Providers Tracing" href="/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/huggingface.avif" href="/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing" title="Hugging Face smolagents"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

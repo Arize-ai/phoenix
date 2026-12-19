@@ -1,16 +1,91 @@
 ---
 title: "MistralAI"
-sidebarTitle: "Overview"
-description: Mistral AI develops open-weight large language models, focusing on efficiency, customization, and cost-effective AI solutions.
+description: "Trace every call your app makes to Mistral models through the Mistral AI SDK, then use a Mistral model as the judge model for your evaluators."
 ---
 
-![Mistral AI](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-mistralai.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-mistralai) |
 
-<Card title="Website" href="https://mistral.ai/" icon="globe" horizontal>
-  [](https://mistral.ai/)
-</Card>
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Requires `mistralai` 2.0 or later, which imports the client from `mistralai.client`.
+
+        {/* install: examples/docs/mistralai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-mistralai mistralai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Mistral AI here.
+
+        {/* snippet: examples/docs/mistralai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "mistralai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set `MISTRAL_API_KEY` to authenticate the calls that the SDK makes. Then call Mistral as usual.
+
+        {/* snippet: examples/docs/mistralai/python/app.py#run */}
+        ```python app.py
+        from mistralai.client import Mistral
+
+        client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
+
+        chat_response = client.chat.complete(
+            model="mistral-small-latest",
+            messages=[{"role": "user", "content": "What is the best French cheese?"}],
+        )
+        message = chat_response.choices[0].message
+        if message is not None:
+            print(message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each completion, chat completion and embedding call is an LLM span with its messages, model and token counts. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-mistralai/examples).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Evaluate with MistralAI
+
+Use a Mistral model as the judge model for Phoenix evaluators. The `LLM` wrapper calls Mistral through LiteLLM, so install `litellm` with the evals package.
+
+{/* install: examples/docs/mistralai/python/pyproject.toml#evals */}
+```bash
+pip install arize-phoenix-evals litellm
+```
+
+LiteLLM reads `MISTRAL_API_KEY` from the environment. Prefix the model name with `mistral/`.
+
+{/* snippet: examples/docs/mistralai/python/evals.py#evals */}
+```python
+from phoenix.evals import LLM
+
+llm = LLM(provider="litellm", model="mistral/mistral-large-latest")
+```
+
+To check the connection, generate text with the model:
+
+{/* snippet: examples/docs/mistralai/python/evals.py#generate */}
+```python
+response = llm.generate_text(prompt="Hello there, how are you?")
+print(response)
+```
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mistral.avif" href="/docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing" title="MistralAI Tracing"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mistral-evals.avif" href="/docs/phoenix/integrations/llm-providers/mistralai/mistralai-evals" title="MistralAI Evals"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm" title="LiteLLM"/>
 </Columns>

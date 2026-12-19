@@ -1,15 +1,63 @@
 ---
 title: "Groq"
-sidebarTitle: "Overview"
-description: Groq provides ultra-low latency inference for LLMs through its custom-built LPU™ architecture.
+description: "Trace every call your app makes to models on GroqCloud through the Groq SDK, including system, user and assistant messages and tool use."
 ---
 
-![Groq](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-groq.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-groq) |
 
-<Card title="Groq" href="https://groq.com/" icon="globe" horizontal>
-  [](https://groq.com/)
-</Card>
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/groq/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-groq groq
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Groq here.
 
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/groq.avif" href="/docs/phoenix/integrations/llm-providers/groq/groq-tracing" title="Groq Tracing"/>
-</Columns>
+        {/* snippet: examples/docs/groq/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "groq-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Call Groq as usual. The client reads `GROQ_API_KEY` from the environment. To get a key, create a free GroqCloud account and [generate a Groq API key](https://console.groq.com).
+
+        {/* snippet: examples/docs/groq/python/app.py#run */}
+        ```python app.py
+        from groq import Groq
+
+        client = Groq(
+            # This is the default and can be omitted
+            api_key=os.environ.get("GROQ_API_KEY"),
+        )
+
+        chat_completion = client.chat.completions.create(
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Explain the importance of low latency LLMs",
+                }
+            ],
+            model="openai/gpt-oss-20b",
+        )
+        print(chat_completion.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `chat.completions.create` call is an LLM span with its messages, model and token counts. The async client is traced the same way. For more examples, such as [async chat completions](https://github.com/Arize-ai/openinference/blob/main/python/instrumentation/openinference-instrumentation-groq/examples/async_chat_completions.py), see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-groq/examples).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>

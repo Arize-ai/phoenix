@@ -1,16 +1,212 @@
 ---
 title: "TypeSafe AI"
-sidebarTitle: "Overview"
-description: TypeSafe AI is a decision-model provider that answers typed questions about structured state, returning schema-validated results instead of free-form text. Phoenix traces its calls as DECISION spans.
+description: "Trace every call your app makes to TypeSafe AI, a decision-model provider that answers typed questions about structured state with schema-validated results instead of free-form text."
 ---
 
-![TypeSafe AI](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-typesafe.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript | DECISION spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-typesafe) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-typesafe) |
 
-<Card title="Website" href="https://typesafe.ai/" icon="globe" horizontal>
-  [](https://typesafe.ai/)
-</Card>
+A System One request sends a `state` and a map of typed `questions` (Noul, Choice, Score). It returns one typed `answer` per question. That makes System One a decision model, not a language model, so Phoenix records each call as a [`DECISION` span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision).
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Requires `typesafe-sdk >= 0.6.0` and `openinference-instrumentation-typesafe >= 0.1.4`.
+
+        {/* install: examples/docs/typesafe/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-typesafe typesafe-sdk
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, TypeSafe AI here.
+
+        {/* snippet: examples/docs/typesafe/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "typesafe-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set `TYPESAFE_API_KEY` to a key from the TypeSafe console. The SDK reads it from the environment. Then call `system_one` as usual.
+
+        {/* snippet: examples/docs/typesafe/python/app.py#run */}
+        ```python app.py expandable
+        from typesafe_sdk import Choice, Noul, Score, TypeSafeClient
+
+        client = TypeSafeClient()
+        response = client.system_one(
+            state={"document": "I was charged twice. Please fix this ASAP."},
+            questions={
+                "billing": Noul(instructions="Is this ticket about billing?"),
+                "tone": Choice(
+                    instructions="What is the customer's tone?",
+                    criteria={"calm": None, "frustrated": None, "angry": None},
+                ),
+                "urgency": Score(
+                    instructions="How urgent is this ticket?",
+                    criteria=["can wait", "this week", "today"],
+                ),
+            },
+        )
+        print(response.nouls["billing"].noul)
+        print(response.choices["tone"].choice)
+        print(response.scores["urgency"].score)
+        ```
+
+        `AsyncTypeSafeClient` is instrumented the same way. You can pass questions as SDK objects, as above, or as raw dictionaries.
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `system_one` call is a DECISION span with:
+
+        - `input.value`: the request body (`state`, `model`, `questions`) as JSON
+        - `llm.invocation_parameters`: the call configuration, which is the `model` and any `extra_body` fields
+        - `output.value`: the response body (`model`, `answers`, `usage`) as JSON
+        - `decision.system` and `decision.provider`: both `typesafe`
+        - `decision.request.model_name` (for example `jev-latest`), `decision.response.model_name` (the resolved model, for example `jev-1.13.0`), and `decision.model_name` (the response model when reported, else the requested one)
+        - `decision.token_count.input` and `decision.token_count.output`, from the response's `usage`
+
+        A System One call is not a chat exchange. The `state` and the `answers` are recorded only as `input.value` and `output.value`, not as `llm.input_messages` or `llm.output_messages`.
+
+        Earlier releases recorded the model and usage under `llm.*`, and releases before 0.1.3 recorded the calls as LLM spans.
+      </Step>
+    </Steps>
+
+    ### Hide inputs and outputs
+
+    The `state` and the `questions` are recorded only in `input.value`. So `TraceConfig(hide_inputs=True)` keeps the whole request off the span, and `hide_outputs=True` does the same for the answers. `llm.invocation_parameters` holds no request content, only the model and any `extra_body` fields. If those fields are sensitive, mask them with `hide_llm_invocation_parameters`.
+
+    {/* snippet: examples/docs/typesafe/python/trace_config.py#trace-config */}
+    ```python
+    from openinference.instrumentation import TraceConfig
+    from openinference.instrumentation.typesafe import TypeSafeAIInstrumentor
+    from phoenix.otel import register
+
+    tracer_provider = register(
+        project_name=os.environ.get("PHOENIX_PROJECT_NAME", "typesafe-app"),
+    )
+
+    TypeSafeAIInstrumentor().instrument(
+        tracer_provider=tracer_provider,
+        config=TraceConfig(hide_inputs=True, hide_outputs=True),
+    )
+    ```
+
+    To stop tracing for a block of code, use `suppress_tracing()`. The context attributes `using_session`, `using_user` and `using_attributes` add session, user, metadata and tag information to the spans the block produces.
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        Requires Node.js 20 or later and `@arizeai/openinference-instrumentation-typesafe >= 0.4.1`.
+
+        {/* install: js/examples/docs/typesafe/package.json */}
+        ```bash
+        npm install @arizeai/openinference-instrumentation-typesafe @arizeai/phoenix-otel @typesafe-ai/sdk
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. The file exports the instrumentation, so the app can patch the SDK after it imports it.
+
+        {/* snippet: js/examples/docs/typesafe/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { TypeSafeInstrumentation } from "@arizeai/openinference-instrumentation-typesafe";
+        import { register } from "@arizeai/phoenix-otel";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "typesafe-app",
+        });
+
+        // Exported so the app can patch the SDK module after it imports it.
+        export const instrumentation = new TypeSafeInstrumentation({
+          tracerProvider: provider,
+        });
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set `TYPESAFE_API_KEY` to a key from the TypeSafe console. The SDK reads it from the environment.
+
+        <Note>
+        The TypeSafe SDK is an ESM module, so call `manuallyInstrument()` after you import it. This patches the client method and keeps the module's exports intact.
+        </Note>
+
+        Spans are exported in batches. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/typesafe/app.ts */}
+        ```typescript app.ts expandable
+        import * as TypeSafe from "@typesafe-ai/sdk";
+
+        import { instrumentation, provider } from "./instrumentation.js";
+
+        instrumentation.manuallyInstrument(TypeSafe);
+        const { TypeSafeClient, choice } = TypeSafe;
+
+        const client = new TypeSafeClient();
+
+        try {
+          const { data, requestId } = await client
+            .systemOne({
+              state: { document: "I was charged twice. Please fix this ASAP." },
+              questions: {
+                category: choice("What is this ticket about?", {
+                  billing: null,
+                  technical: null,
+                  other: null,
+                }),
+              },
+            })
+            .withResponse();
+          console.log(data.answers.category, requestId);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `systemOne` call is a DECISION span with:
+
+        - The full `state` and `questions` sent to TypeSafe as `input.value` (JSON)
+        - The typed `answers` returned as `output.value` (JSON)
+        - `decision.system` and `decision.provider`: both `typesafe`
+        - `decision.request.model_name`, `decision.response.model_name` (the resolved model), and `decision.model_name`
+        - `decision.token_count.input` and `decision.token_count.output`, when the SDK reports them
+
+        `client.models.list()` is not instrumented. Earlier releases recorded the model and usage under `llm.*`, and releases before 0.3.0 recorded the calls as LLM spans.
+      </Step>
+    </Steps>
+
+    ### Hide inputs and outputs
+
+    To mask sensitive request and response payloads before they leave your process, pass `traceConfig` to the instrumentation:
+
+    {/* snippet: js/examples/docs/typesafe/trace-config.ts#trace-config */}
+    ```typescript
+    const instrumentation = new TypeSafeInstrumentation({
+      tracerProvider: provider,
+      traceConfig: {
+        hideInputs: true,
+        hideOutputs: true,
+      },
+    });
+    ```
+
+    The [package README](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-typesafe) lists every `traceConfig` masking option and the SDK compatibility table.
+  </Tab>
+</Tabs>
+
+Phoenix names the decision model in the span's input card. The model and its usage follow the OpenInference [decision span conventions](https://openinf.dev/spec/spans/decision.html) and live under `decision.*` rather than `llm.*`, so decision-model calls stay out of Phoenix's LLM span token counts. Their tokens and cost appear in cost summaries, priced against decision-model prices (see [Cost Tracking](/docs/phoenix/tracing/how-to-tracing/cost-tracking#decision-spans)).
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/typesafe-python.avif" title="TypeSafe AI Tracing (Python)" href="/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/typesafe-typescript.avif" title="TypeSafe AI Tracing (TypeScript)" href="/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

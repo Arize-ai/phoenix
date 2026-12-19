@@ -1,0 +1,13 @@
+[project]
+name = "docs-example-typesafe"
+version = "0.0.0"
+description = "Runnable code behind the TypeSafe AI integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-typesafe>=0.1.4",
+  "typesafe-sdk>=0.6.0",
+]
+
+[tool.uv]
+package = false
