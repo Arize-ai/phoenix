@@ -1106,11 +1106,11 @@ class TestRetentionRuns:
         assert run.num_traces_deleted == len(num_spans_per_expired_trace)
         assert run.num_spans_deleted == sum(num_spans_per_expired_trace)
 
-    async def test_records_a_run_that_deletes_nothing(
+    async def test_records_no_run_that_deletes_nothing(
         self,
         db: DbSessionFactory,
     ) -> None:
-        policy_id, policy_name = await self._seed_traces_with_spans(
+        _, policy_name = await self._seed_traces_with_spans(
             db, num_spans_per_expired_trace=[]
         )
 
@@ -1118,8 +1118,7 @@ class TestRetentionRuns:
             db, policy_name, batch_size=2, ran_at=datetime(2026, 12, 1, tzinfo=timezone.utc)
         )
 
-        (run,) = await self._list_runs(db)
-        assert (run.policy_id, run.num_traces_deleted, run.num_spans_deleted) == (policy_id, 0, 0)
+        assert await self._list_runs(db) == []
 
     async def test_records_only_committed_batches_when_a_later_batch_fails(
         self,

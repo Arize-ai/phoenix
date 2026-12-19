@@ -898,7 +898,7 @@ class ProjectTraceRetentionPolicy(HasId):
 
 
 class ProjectTraceRetentionRun(HasId):
-    """One application of a trace retention policy and the rows it deleted."""
+    """One application of a trace retention policy that deleted traces, and what it deleted."""
 
     __tablename__ = "project_trace_retention_runs"
     policy_id: Mapped[Optional[int]] = mapped_column(
