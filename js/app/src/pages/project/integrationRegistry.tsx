@@ -395,7 +395,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         ],
         getImplementationCode: getStrandsAgentsCodePython,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/strands-agents",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-strands-agents",
       },
@@ -639,7 +639,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <PydanticAISVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/pydantic",
+        docsHref: "https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pydantic-ai",
       },
@@ -682,7 +682,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getMastraCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/mastra/mastra-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/mastra",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-mastra",
       },
@@ -705,7 +705,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getTanStackAiCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/tanstack-ai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-tanstack-ai",
       },
@@ -749,7 +749,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <AutogenSVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/autogen",
+        docsHref: "https://arize.com/docs/phoenix/integrations/agent-frameworks/autogen",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-autogen",
       },
@@ -1112,7 +1112,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenLLMetryCodePython,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/python/openllmetry/openllmetry-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/openllmetry",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openllmetry",
       },

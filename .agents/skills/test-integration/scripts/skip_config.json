@@ -140,11 +140,11 @@
       "reason": "The example defines a voice pipeline but requires a connected transport and client audio session; CI validates the code without starting an interactive session."
     },
     {
-      "doc": "docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/bedrock-agentcore.mdx",
       "reason": "Requires AWS Bedrock model access and an AgentCore deployment; CI validates the documented example without provisioning cloud resources."
     },
     {
-      "doc": "docs/phoenix/integrations/typescript/vercel/eve-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/vercel.mdx",
       "reason": "Eve requires a Vercel runtime and provider gateway credentials; CI validates the tracing setup syntax without deploying it."
     },
     {
@@ -266,21 +266,21 @@
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/openllmetry/openllmetry-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/openllmetry.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/semantic-kernel.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/tanstack-ai.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],

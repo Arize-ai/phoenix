@@ -124,7 +124,7 @@ description: "Trace the agent runs, Gemini calls and tool calls of an app built 
 
     {/* install: examples/docs/google-adk/python/pyproject.toml#agent-engine */}
     ```bash
-    pip install google-cloud-aiplatform[agent_engines,adk]
+    pip install "google-cloud-aiplatform[agent_engines,adk]"
     ```
 
     Deploy the agent module from your main application. Set `PHOENIX_COLLECTOR_ENDPOINT` to the full OTLP traces URL of your Phoenix, with the `/v1/traces` path. Agent Engine sends spans to this URL from Google Cloud, not from your machine, so a `localhost` URL does not work.

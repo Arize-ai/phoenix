@@ -48,6 +48,11 @@ updates:
       - dependency-name: "@aws-sdk/client-bedrock-agent-runtime"
       - dependency-name: "@aws-sdk/client-bedrock-runtime"
       - dependency-name: "@typesafe-ai/sdk"
+      - dependency-name: "ai"
+      - dependency-name: "@ai-sdk/openai"
+      - dependency-name: "@ai-sdk/otel"
+      - dependency-name: "@arizeai/openinference-vercel"
+      - dependency-name: "zod"
     groups:
       docs-examples-typescript:
         patterns: ["*"]

@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.108",
-    "@ai-sdk/otel": "^1.0.152",
+    "@ai-sdk/openai": "catalog:",
+    "@ai-sdk/otel": "catalog:",
     "@arizeai/phoenix-otel": "workspace:*",
-    "ai": "^7.0.152"
+    "ai": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

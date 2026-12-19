@@ -311,53 +311,48 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Agno Tracing](https://arize.com/docs/phoenix/integrations/python/agno/agno-tracing): Auto-instrument Agno agent workflows
 - [Atomic Agents Tracing](https://arize.com/docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing): Auto-instrument Atomic Agents agent runs and tool calls
 - [AgentSpec Tracing](https://arize.com/docs/phoenix/integrations/python/agentspec/agentspec-tracing): Auto-instrument AgentSpec agents
-- [AutoGen Tracing](https://arize.com/docs/phoenix/integrations/python/autogen/autogen-tracing): Auto-instrument AutoGen conversations
-- [AutoGen AgentChat Tracing](https://arize.com/docs/phoenix/integrations/python/autogen/autogen-agentchat-tracing): Trace AutoGen AgentChat multi-agent conversations
+- [AutoGen](https://arize.com/docs/phoenix/integrations/agent-frameworks/autogen): Trace the teams, agents, tool calls and model calls of an AutoGen AgentChat app with OpenInference
 - [BeeAI Tracing (Python)](https://arize.com/docs/phoenix/integrations/python/beeai/beeai-tracing-python): Auto-instrument BeeAI agent workflows
 - [Claude Agent SDK (Python)](https://arize.com/docs/phoenix/integrations/python/claude-agent-sdk): Instrument Claude Agent SDK with OpenInference
 - [CrewAI Tracing](https://arize.com/docs/phoenix/integrations/python/crewai/crewai-tracing): Auto-instrument CrewAI agent crews
-- [DSPy Tracing](https://arize.com/docs/phoenix/integrations/python/dspy/dspy-tracing): Auto-instrument DSPy modules and optimizers
-- [Google ADK Tracing (Python)](https://arize.com/docs/phoenix/integrations/python/google-adk/google-adk-tracing): Auto-instrument Google ADK agents
-- [Graphite Integration Guide](https://arize.com/docs/phoenix/integrations/python/graphite/graphite-integration-guide): Instrument Graphite multi-agent workflows and send spans to Phoenix
+- [DSPy](https://arize.com/docs/phoenix/integrations/agent-frameworks/dspy): Trace DSPy modules, predictors and their LiteLLM model calls with the OpenInference DSPy and LiteLLM instrumentors
+- [Google ADK](https://arize.com/docs/phoenix/integrations/agent-frameworks/google-adk): Trace the agent runs, Gemini calls and tool calls of a Google Agent Development Kit app in Python or Java, and deploy a traced agent to Vertex AI Agent Engine
+- [Graphite](https://arize.com/docs/phoenix/integrations/agent-frameworks/graphite): Trace the assistants, workflows, nodes and tools of a Graphite (grafi) app, and its OpenAI calls, with phoenix.otel and Graphite's runtime tracer
 - [Guardrails AI Tracing](https://arize.com/docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing): Auto-instrument Guardrails AI validation
 - [Haystack Tracing](https://arize.com/docs/phoenix/integrations/python/haystack/haystack-tracing): Auto-instrument Haystack pipelines
-- [smolagents Tracing](https://arize.com/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing): Auto-instrument Hugging Face smolagents
+- [Hugging Face Smolagents](https://arize.com/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents): Trace smolagents agent runs, steps, model calls and tool calls with the OpenInference smolagents instrumentor.
 - [Instructor Tracing](https://arize.com/docs/phoenix/integrations/python/instructor/instructor-tracing): Auto-instrument Instructor structured outputs
 - [LangChain](https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain): Trace LangChain and LangChain.js chains, agents, model calls and tool calls
-- [LangGraph Tracing](https://arize.com/docs/phoenix/integrations/python/langgraph/langgraph-tracing): Auto-instrument LangGraph stateful workflows
-- [LlamaIndex Tracing](https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing): Auto-instrument LlamaIndex queries and pipelines
-- [LlamaIndex Workflows Tracing](https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing): Trace LlamaIndex workflow orchestration
+- [LangGraph](https://arize.com/docs/phoenix/integrations/agent-frameworks/langgraph): Trace LangGraph graph runs, nodes, model calls and tool calls with the OpenInference LangChain instrumentor
+- [LlamaIndex](https://arize.com/docs/phoenix/integrations/agent-frameworks/llamaindex): Trace LlamaIndex queries, retrievals, LLM calls and Workflows with the LlamaIndexInstrumentor, with notes for legacy llama-index versions.
 - [MCP Tracing (Python)](https://arize.com/docs/phoenix/integrations/python/mcp-tracing): Trace MCP client and server interactions
 - [Microsoft Agent Framework Tracing](https://arize.com/docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing): Reshape Microsoft Agent Framework spans into OpenInference with a span processor
-- [NeMo Agent Tracing](https://arize.com/docs/phoenix/integrations/python/nvidia/nemo-agent-tracing): Trace NVIDIA NeMo agent workflows
+- [NVIDIA](https://arize.com/docs/phoenix/integrations/agent-frameworks/nvidia): Trace NVIDIA NeMo Agent Toolkit workflows in Phoenix by adding a phoenix tracing section to the workflow config
 - [Pipecat Tracing](https://arize.com/docs/phoenix/integrations/python/pipecat/pipecat-tracing): Auto-instrument Pipecat voice agents with one span per conversation turn and sessions grouped by conversation id
 - [Portkey Tracing](https://arize.com/docs/phoenix/integrations/python/portkey/portkey-tracing): Auto-instrument Portkey gateway calls
-- [Pydantic AI Tracing](https://arize.com/docs/phoenix/integrations/python/pydantic/pydantic-tracing): Auto-instrument Pydantic AI agents
-- [Pydantic Evals](https://arize.com/docs/phoenix/integrations/python/pydantic/pydantic-evals): Use Pydantic AI evaluation framework
+- [Pydantic AI](https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic): Trace Pydantic AI agent runs, model calls and tool calls with the OpenInference span processor, then score the traces with Pydantic Evals and log the results to Phoenix as span annotations
 - [Restate Tracing](https://arize.com/docs/phoenix/integrations/python/restate/restate-tracing): Trace durable AI agent executions powered by Restate, unifying workflow and LLM spans in Phoenix
-- [Strands Agents Tracing](https://arize.com/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing): Auto-instrument Strands Agents with openinference-instrumentation-strands-agents
-- [Bedrock AgentCore Tracing](https://arize.com/docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing): Trace Strands agents deployed on AWS Bedrock AgentCore Runtime with OpenInference
+- [Strands Agents](https://arize.com/docs/phoenix/integrations/agent-frameworks/strands-agents): Trace Strands agent invocations, model calls, tool calls and event loop cycles by turning Strands' native OpenTelemetry spans into OpenInference spans
+- [Bedrock AgentCore](https://arize.com/docs/phoenix/integrations/agent-frameworks/bedrock-agentcore): Trace Strands agents deployed on AWS Bedrock AgentCore Runtime and send the agent, chain and LLM spans of each invocation to Phoenix
 - [LiveKit Agents Tracing](https://arize.com/docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing): Send LiveKit Agents' built-in OpenTelemetry spans for voice sessions, turns, and model calls to Phoenix
 - [OpenLIT Tracing](https://arize.com/docs/phoenix/integrations/python/openlit/openlit-tracing): Convert OpenLIT OpenTelemetry spans to OpenInference with a span processor
-- [OpenLLMetry Tracing](https://arize.com/docs/phoenix/integrations/python/openllmetry/openllmetry-tracing): Convert Traceloop OpenLLMetry spans to OpenInference with a span processor
-- [Semantic Kernel Tracing](https://arize.com/docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing): Trace Python Semantic Kernel apps by converting OpenLIT spans to OpenInference
-- [Temporal Tracing](https://arize.com/docs/phoenix/integrations/python/temporal/temporal-tracing): Trace Temporal workflows, activities, and inner LLM calls with Temporal's OpenTelemetry plugin
+- [OpenLLMetry & Traceloop](https://arize.com/docs/phoenix/integrations/agent-frameworks/openllmetry): Trace apps instrumented with Traceloop's OpenLLMetry SDK by converting their OpenTelemetry spans to OpenInference with a span processor
+- [Semantic Kernel](https://arize.com/docs/phoenix/integrations/agent-frameworks/semantic-kernel): Trace Python Semantic Kernel apps by converting OpenLIT's OpenTelemetry spans to OpenInference with the openinference-instrumentation-openlit span processor.
+- [Temporal](https://arize.com/docs/phoenix/integrations/agent-frameworks/temporal): Trace Temporal client calls, workflows and activities with Temporal's OpenTelemetry plugin, with the LLM calls inside activities from an OpenInference instrumentor in the same trace
 
 ### TypeScript Frameworks
 
 - [BeeAI Tracing (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/beeai/beeai-tracing-js): Auto-instrument BeeAI in TypeScript
 - [Claude Agent SDK (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/claude-agent-sdk): Instrument Claude Agent SDK in TypeScript
-- [Mastra Tracing](https://arize.com/docs/phoenix/integrations/typescript/mastra/mastra-tracing): Auto-instrument Mastra agent workflows
+- [Mastra](https://arize.com/docs/phoenix/integrations/agent-frameworks/mastra): Trace Mastra agent runs, tool calls and model calls in TypeScript with the @mastra/arize exporter
 - [MCP Tracing (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript): Trace MCP interactions in TypeScript
 - [OpenAI Agents SDK (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/openai-agents): Trace @openai/agents runs, handoffs, and guardrails with @arizeai/openinference-instrumentation-openai-agents
-- [TanStack AI Tracing](https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing): Auto-instrument TanStack AI chat, tool calls, and agent loops
-- [Vercel AI SDK Tracing](https://arize.com/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js): Trace Vercel AI SDK v7 calls with @arizeai/phoenix-otel, including experimental_decide decision models as DECISION spans
-- [Vercel Eve Tracing](https://arize.com/docs/phoenix/integrations/typescript/vercel/eve-tracing): Trace Vercel Eve filesystem-first agents by registering the @arizeai/openinference-vercel span processor
+- [TanStack AI](https://arize.com/docs/phoenix/integrations/agent-frameworks/tanstack-ai): Trace TanStack AI chat, tool-calling and agent-loop runs with the OpenInference middleware: AGENT, LLM and TOOL spans, streaming and non-streaming calls, and a custom tracer.
+- [Vercel](https://arize.com/docs/phoenix/integrations/agent-frameworks/vercel): Trace Vercel AI SDK calls, agents and decision models in Node.js, Next.js and Vercel Eve through the AI SDK's OpenTelemetry integration
 
 ### Java Frameworks
 
-- [Arconia Tracing](https://arize.com/docs/phoenix/integrations/java/arconia/arconia-tracing): Auto-instrument Spring Boot and Spring AI applications
-- [Google ADK Tracing (Java)](https://arize.com/docs/phoenix/integrations/java/google-adk/google-adk-tracing): Attach the OpenInference Java agent JAR to enrich Google ADK spans — no code changes
+- [Arconia](https://arize.com/docs/phoenix/integrations/agent-frameworks/arconia): Trace Spring AI model calls in a Spring Boot app with Arconia's OpenInference semantic conventions and the Phoenix Dev Service
 - [LangChain4j Tracing](https://arize.com/docs/phoenix/integrations/java/langchain4j/langchain4j-tracing): Auto-instrument LangChain4j chains and agents
 - [Spring AI Tracing](https://arize.com/docs/phoenix/integrations/java/springai/springai-tracing): Auto-instrument Spring AI applications
 - [Java Annotation Tracing](https://arize.com/docs/phoenix/integrations/java/annotation/annotation-tracing): Trace Java AI apps with OpenInference @Agent, @Chain, @LLM, and @Tool annotations
@@ -413,8 +408,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Java Frameworks — Additional
 
-- [Arconia Integration](https://arize.com/docs/phoenix/integrations/java/arconia): Connect Arconia's cloud-native Spring tooling to Phoenix
-- [Google ADK Integration (Java)](https://arize.com/docs/phoenix/integrations/java/google-adk): Connect Google Agent Development Kit agents written in Java to Phoenix
 - [LangChain4j Integration](https://arize.com/docs/phoenix/integrations/java/langchain4j): Connect LangChain4j Java chains and agents to Phoenix
 - [Spring AI Integration](https://arize.com/docs/phoenix/integrations/java/springai): Connect Spring AI applications to Phoenix
 - [Java Annotations Integration](https://arize.com/docs/phoenix/integrations/java/annotation): Add annotation-driven OpenInference tracing to Java AI apps with @Agent, @Tool, and @Span
@@ -422,10 +415,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 ### TypeScript Frameworks — Additional
 
 - [BeeAI Integration (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/beeai): Connect BeeAI agent composition to Phoenix from TypeScript
-- [Mastra Integration](https://arize.com/docs/phoenix/integrations/typescript/mastra): Connect Mastra TypeScript agent workflows to Phoenix
 - [MCP Integration (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/mcp): Connect Model Context Protocol clients and servers to Phoenix from TypeScript
-- [TanStack AI Integration](https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai): Connect TanStack AI chat and agent loops to Phoenix
-- [Vercel Integration](https://arize.com/docs/phoenix/integrations/typescript/vercel): Connect Vercel AI SDK and Eve agents to Phoenix
 
 ### Python Frameworks — Additional
 
@@ -433,31 +423,17 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Agent Spec Integration](https://arize.com/docs/phoenix/integrations/python/agentspec): Connect Open Agent Spec agentic systems to Phoenix
 - [Agno Integration](https://arize.com/docs/phoenix/integrations/python/agno): Connect Agno model-agnostic Python agents to Phoenix
 - [Atomic Agents Integration](https://arize.com/docs/phoenix/integrations/python/atomic-agents): Connect Atomic Agents schema-driven agents and tools to Phoenix
-- [AutoGen Integration](https://arize.com/docs/phoenix/integrations/python/autogen): Connect AutoGen multi-agent conversations to Phoenix
 - [BeeAI Integration (Python)](https://arize.com/docs/phoenix/integrations/python/beeai): Connect BeeAI agent composition to Phoenix from Python
 - [CrewAI Integration](https://arize.com/docs/phoenix/integrations/python/crewai): Connect CrewAI role-playing agent crews to Phoenix
-- [DSPy Integration](https://arize.com/docs/phoenix/integrations/python/dspy): Connect DSPy modules and optimizers to Phoenix
-- [Google ADK Integration (Python)](https://arize.com/docs/phoenix/integrations/python/google-adk): Connect Google ADK Gemini agents to Phoenix
-- [Graphite Integration](https://arize.com/docs/phoenix/integrations/python/graphite): Connect Graphite's visual multi-agent workflows to Phoenix
 - [Guardrails AI Integration](https://arize.com/docs/phoenix/integrations/python/guardrails-ai): Connect Guardrails AI input/output validators to Phoenix
 - [Haystack Integration](https://arize.com/docs/phoenix/integrations/python/haystack): Connect Haystack search and QA pipelines to Phoenix
-- [Hugging Face Smolagents Integration](https://arize.com/docs/phoenix/integrations/python/hugging-face-smolagents): Connect Hugging Face smolagents to Phoenix
 - [Instructor Integration](https://arize.com/docs/phoenix/integrations/python/instructor): Connect Instructor structured-output calls to Phoenix
-- [LangGraph Integration](https://arize.com/docs/phoenix/integrations/python/langgraph): Connect LangGraph stateful graph pipelines to Phoenix
-- [LlamaIndex Integration](https://arize.com/docs/phoenix/integrations/python/llamaindex): Connect LlamaIndex ingestion, indexing, and retrieval to Phoenix
-- [NVIDIA NeMo Integration](https://arize.com/docs/phoenix/integrations/python/nvidia): Connect the NVIDIA NeMo Agent Toolkit to Phoenix
 - [Portkey Integration](https://arize.com/docs/phoenix/integrations/python/portkey): Connect the Portkey AI gateway's routing and caching to Phoenix
-- [Pydantic AI Integration](https://arize.com/docs/phoenix/integrations/python/pydantic): Connect Pydantic AI agents and its evals framework to Phoenix
 - [Restate Integration](https://arize.com/docs/phoenix/integrations/python/restate): Connect Restate durable agent executions to Phoenix
-- [Strands Agents Integration](https://arize.com/docs/phoenix/integrations/python/strands-agents): Connect Strands Agents model-driven orchestration to Phoenix
-- [Bedrock AgentCore Integration](https://arize.com/docs/phoenix/integrations/python/bedrock-agentcore): Connect agents running on the AWS Bedrock AgentCore managed runtime to Phoenix
 - [LiveKit Agents Integration](https://arize.com/docs/phoenix/integrations/python/livekit-agents): Connect LiveKit real-time voice and multimodal agents to Phoenix
 - [Microsoft Agent Framework Integration (Python)](https://arize.com/docs/phoenix/integrations/python/microsoft-agent-framework): Connect Python Microsoft Agent Framework agents and multi-agent orchestration to Phoenix
 - [OpenLIT Integration](https://arize.com/docs/phoenix/integrations/python/openlit): Route OpenLIT-instrumented providers, frameworks, and vector DBs into Phoenix
-- [OpenLLMetry & Traceloop Integration](https://arize.com/docs/phoenix/integrations/python/openllmetry): Route Traceloop SDK OpenLLMetry instrumentations into Phoenix
 - [Pipecat Integration](https://arize.com/docs/phoenix/integrations/python/pipecat): Connect Pipecat real-time voice and multimodal agents to Phoenix
-- [Semantic Kernel Integration](https://arize.com/docs/phoenix/integrations/python/semantic-kernel): Connect Microsoft Semantic Kernel functions, plugins, and prompts to Phoenix
-- [Temporal Integration](https://arize.com/docs/phoenix/integrations/python/temporal): Connect Temporal durable workflows and activities to Phoenix
 
 ### LLM Providers — Additional
 
