@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fromPhoenixLLMEvaluator } from "../../../src/experiments/helpers/fromPhoenixLLMEvaluator";
 import { getExperimentEvaluators } from "../../../src/experiments/helpers/getExperimentEvaluators";
 import type { Evaluator } from "../../../src/types/experiments";
+import {
+  createCriteriaEvaluator,
+  SENTIMENT_ONLY_REPLY,
+} from "../criteriaEvaluatorFixture";
 
 // Mock the fromPhoenixLLMEvaluator function
 const mockFromPhoenixEvaluator = vi.fn();
@@ -21,6 +25,14 @@ describe("getExperimentEvaluators", () => {
     vi.mocked(fromPhoenixLLMEvaluator).mockImplementation(
       mockFromPhoenixEvaluator
     );
+  });
+
+  it("rejects a criteria classification evaluator, which records one evaluation per criterion", () => {
+    expect(() =>
+      getExperimentEvaluators([
+        createCriteriaEvaluator({ reply: SENTIMENT_ONLY_REPLY }),
+      ])
+    ).toThrow(/one evaluation per criterion/);
   });
 
   describe("ClassificationEvaluator handling", () => {

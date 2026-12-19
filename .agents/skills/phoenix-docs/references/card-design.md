@@ -7,7 +7,7 @@ Card art is a quiet signpost. The card title carries the words. The art tells th
 1. **One idea per card.** A logo, a logo with one qualifier, or one gesture from the product. Nothing else.
 2. **Flat.** No gradients, glows, shadows, textures, patterns or decorative lines.
 3. **Black and white first.** Shapes use the docs' neutral grays. Color appears once, and only in a topic drawing.
-4. **No text.** Words in art are unreadable at card size and duplicate the title.
+4. **No text.** Words in art are unreadable at card size and repeat the card title or the page heading.
 5. **Designed for the smallest card.** A 1200 px canvas shows at 158 CSS px in a 4-column grid, about one eighth of its size. Draw so the art still reads there.
 6. **The name is the picture.** Cards with the same art share one name and one file (see [card-images.md](card-images.md)).
 
@@ -34,7 +34,7 @@ Content centers on an optical center slightly above the middle of the canvas.
 | Raised | `#2B2D31` gray-800 | Header bands |
 | Focal | `#39C7FF` cyan | The one shape the reader should look at, in topic drawings only |
 
-All colors come from the docs' neutral ramp and accent in `docs/style.css`. Do not add brand colors.
+All colors come from the docs' neutral ramp and accent in `docs/style.css`. Do not add brand colors. Banners swap these roles for a palette; see [Page banners](#page-banners).
 
 ## Logo cards
 
@@ -109,15 +109,16 @@ Dataset-source drawings live in `scripts/dataset_card_design.py`. A four-point s
 
 ## Page banners
 
-A banner opens a docs page and says one thing: the page name, set large and heavy beside one piece of art. Exact values live in `scripts/banner_design.py`.
+A banner opens a docs page with one piece of art, centred. The page heading sits right below it, so the banner never repeats the page title or carries any other text. Exact values live in `scripts/banner_design.py`.
 
-- **Canvas.** 1536 × 512 (3:1) on the same flat ground as the cards. It shows at 689 CSS px on desktop and 350 px on a phone.
-- **Grid.** Twelve 90 px columns with 24 px gutters, 96 px side margins and 88 px top and bottom margins. The title takes columns 1–6, column 7 stays empty, and the art takes columns 8–12.
-- **Title.** Geist Bold in ink, one size on every banner, with its cap height centred on the canvas. A long name wraps to two balanced lines. `cards.py` rejects a title that needs three. Banners are the one place art carries text. They have no label above the title and no description below it.
+- **Canvas.** 1600 × 320 (5:1), a short strip, so the page heading and first steps stay near the top. It shows at up to 689 CSS px on desktop and 350 px on a phone. `docs/style.css` holds every banner to 5:1 with `object-fit: cover`, so art made for another canvas loses only ground.
+- **Grid.** Twelve 94 px columns with 24 px gutters, 104 px side margins and 48 px top and bottom margins. The art centres in columns 2–11; columns 1 and 12 stay empty.
+- **Palette.** Each banner uses one palette from `[palettes]` in `cards.toml`. A palette gives each color role in the table above (ground, ink, secondary, guide, raised, focal) one color. The page key picks the palette, so banners rotate through the set and a page keeps its palette when other banners change. A banner may name its palette with `palette`. `graphite` is the cards' own palette. Every color must be a token in `docs/style.css` (the neutral ramp, the page grounds or the accent), and ink, secondary and focal must stand out from the ground. Cards stay in graphite: a grid of different grounds reads as a pattern, not as a set of choices.
+- **No text.** No title, label, description or caption. The manifest `title` is the image's alt text only.
 - **Art.** Exactly one of:
-  - a topic drawing, scaled into the art columns;
+  - a topic drawing, scaled into the art box;
   - one brand mark, sized by visual weight like a logo card;
-  - two to six brand marks in equal cells: one row of up to four, or two rows for five or six.
+  - two to six brand marks in one centred row of equal cells. Cells have a maximum width, so a few marks stay together as a group. A wide mark may use more of its cell's width, so it keeps the weight of its neighbours.
 - **Banner-only drawings.** A drawing that only banners need lives in `banner_design.py`, drawn with the card vocabulary in card coordinates, so it can move to `card_design.py` later. Moving it changes every card's fingerprint. `settings` shows three labelled switches; the one switched on is cyan. A switch means a setting.
 
 ## Do not
@@ -126,5 +127,4 @@ A banner opens a docs page and says one thing: the page name, set large and heav
 - Use brand colors, a second accent, or cyan on a logo card.
 - Put badges, tiles or stickers in a corner.
 - Add decoration: dot grids, rails, frames, glows or noise.
-- Put text in the art. A banner's title is the only exception.
-- Add a subtitle, label or second line of copy to a banner.
+- Put text in the art, banners included. A banner must not repeat the page title.

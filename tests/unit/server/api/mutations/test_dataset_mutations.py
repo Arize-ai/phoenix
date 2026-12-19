@@ -1,14 +1,27 @@
+import logging
 import textwrap
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
+from unittest.mock import patch
 
+import anyio
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import func, insert, select
+from sqlalchemy.exc import OperationalError
+from starlette.types import ASGIApp
 from strawberry.relay import GlobalID
 
 from phoenix.config import DEFAULT_PROJECT_NAME
 from phoenix.db import models
 from phoenix.server.api.types.DatasetExample import DatasetExample
+from phoenix.server.cleanup import lifecycle
+from phoenix.server.dml_event import (
+    DatasetDeleteEvent,
+    DmlEvent,
+    ProjectDeleteEvent,
+    SpanDeleteEvent,
+)
 from phoenix.server.types import DbSessionFactory
 from tests.unit.graphql import AsyncGraphQLClient
 
@@ -211,7 +224,27 @@ async def test_add_span_to_dataset(
                                     "input": {"input": "chain-span-input-value"},
                                     "output": {"output": "chain-span-output-value"},
                                     "metadata": {
+                                        "span_id": "1",
+                                        "trace_id": "1",
+                                        "parent_id": None,
+                                        "name": "chain span",
                                         "span_kind": "CHAIN",
+                                        "status_code": "OK",
+                                        "status_message": "okay",
+                                        "latency_ms": 30000.0,
+                                        "start_time": "2021-01-01T00:00:00+00:00",
+                                        "end_time": "2021-01-01T00:00:30+00:00",
+                                        "events": [],
+                                        "attributes": {
+                                            "input": {
+                                                "value": "chain-span-input-value",
+                                                "mime_type": "text/plain",
+                                            },
+                                            "output": {
+                                                "value": "chain-span-output-value",
+                                                "mime_type": "text/plain",
+                                            },
+                                        },
                                         "annotations": {
                                             "test annotation": [
                                                 {
@@ -243,7 +276,35 @@ async def test_add_span_to_dataset(
                                         ]
                                     },
                                     "metadata": {
+                                        "span_id": "2",
+                                        "trace_id": "1",
+                                        "parent_id": "1",
+                                        "name": "retriever span",
                                         "span_kind": "RETRIEVER",
+                                        "status_code": "OK",
+                                        "status_message": "okay",
+                                        "latency_ms": 15000.0,
+                                        "start_time": "2021-01-01T00:00:05+00:00",
+                                        "end_time": "2021-01-01T00:00:20+00:00",
+                                        "events": [],
+                                        "attributes": {
+                                            "input": {
+                                                "value": "retriever-span-input",
+                                                "mime_type": "text/plain",
+                                            },
+                                            "retrieval": {
+                                                "documents": [
+                                                    {
+                                                        "document": {
+                                                            "content": (
+                                                                "retrieved-document-content"
+                                                            ),
+                                                            "score": 1,
+                                                        }
+                                                    },
+                                                ],
+                                            },
+                                        },
                                         "annotations": {},
                                     },
                                 }
@@ -258,7 +319,40 @@ async def test_add_span_to_dataset(
                                         ]
                                     },
                                     "metadata": {
+                                        "span_id": "3",
+                                        "trace_id": "1",
+                                        "parent_id": "1",
+                                        "name": "llm span",
                                         "span_kind": "LLM",
+                                        "status_code": "OK",
+                                        "status_message": "okay",
+                                        "latency_ms": 15000.0,
+                                        "start_time": "2021-01-01T00:00:05+00:00",
+                                        "end_time": "2021-01-01T00:00:20+00:00",
+                                        "events": [],
+                                        "attributes": {
+                                            "llm": {
+                                                "input_messages": [
+                                                    {
+                                                        "message": {
+                                                            "role": "user",
+                                                            "content": "user-message-content",
+                                                        }
+                                                    }
+                                                ],
+                                                "output_messages": [
+                                                    {
+                                                        "message": {
+                                                            "role": "assistant",
+                                                            "content": (
+                                                                "assistant-message-content"
+                                                            ),
+                                                        }
+                                                    },
+                                                ],
+                                                "invocation_parameters": {"temperature": 1},
+                                            },
+                                        },
                                         "annotations": {},
                                     },
                                     "output": {
@@ -912,6 +1006,53 @@ class TestDeleteDatasetExamplesScope:
         assert response.errors
         assert "not the specified dataset" in response.errors[0].message
 
+    async def test_created_at_is_set_by_database_in_utc(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+        dataset_with_revisions: None,
+    ) -> None:
+        # Monkeypatch _LOCAL_TIMEZONE to an offset that differs from UTC.
+        # The old code passed naive datetime.now() through normalize_datetime,
+        # which stamps it with _LOCAL_TIMEZONE. A wrong cached offset produces
+        # timestamps shifted by that offset, making the assertions fail.
+        fake_tz = timezone(timedelta(hours=5))
+        before = datetime.now(timezone.utc).replace(microsecond=0)
+        with patch("phoenix.datetime_utils._LOCAL_TIMEZONE", fake_tz):
+            response = await gql_client.execute(
+                query=self._MUTATION,
+                variables={
+                    "input": {
+                        "datasetId": str(GlobalID("Dataset", str(1))),
+                        "exampleIds": [
+                            str(GlobalID(type_name=DatasetExample.__name__, node_id=str(1)))
+                        ],
+                    }
+                },
+            )
+        after = datetime.now(timezone.utc)
+        assert not response.errors
+        async with db() as session:
+            version = (
+                await session.scalars(
+                    select(models.DatasetVersion).order_by(models.DatasetVersion.id.desc()).limit(1)
+                )
+            ).first()
+            assert version is not None
+            assert version.created_at.tzinfo is not None
+            assert before <= version.created_at <= after
+            revisions = (
+                await session.scalars(
+                    select(models.DatasetExampleRevision).where(
+                        models.DatasetExampleRevision.dataset_version_id == version.id,
+                    )
+                )
+            ).all()
+            assert len(revisions) > 0
+            for revision in revisions:
+                assert revision.created_at.tzinfo is not None
+                assert before <= revision.created_at <= after
+
 
 async def test_delete_a_dataset(
     db: DbSessionFactory,
@@ -949,6 +1090,243 @@ async def test_delete_a_dataset(
     assert not dataset
 
 
+async def test_delete_a_dataset_stops_running_experiments(
+    app: FastAPI,
+    asgi_app: ASGIApp,
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert asgi_app is not None
+    async with db() as session:
+        session.add(models.Dataset(id=1, name="dataset-1", description=None, metadata_={}))
+        session.add(models.DatasetVersion(id=1, dataset_id=1, metadata_={}))
+        await session.flush()
+        session.add_all(
+            [
+                models.Experiment(
+                    id=0,
+                    dataset_id=1,
+                    dataset_version_id=1,
+                    name="exp-0",
+                    repetitions=1,
+                    metadata_={},
+                ),
+                models.Experiment(
+                    id=1,
+                    dataset_id=1,
+                    dataset_version_id=1,
+                    name="exp-1",
+                    repetitions=1,
+                    metadata_={},
+                ),
+            ]
+        )
+
+    runner = app.state.lifespan_state["experiment_runner"]
+
+    class _RunningExperimentStub:
+        def __init__(self) -> None:
+            self.stopped = False
+            self._drained = anyio.Event()
+            self._drained.set()
+
+        def stop(self) -> None:
+            self.stopped = True
+
+    stub_initial = _RunningExperimentStub()
+    stub_resumed = _RunningExperimentStub()
+    stub_concurrent = _RunningExperimentStub()
+    runner._experiments[0] = stub_initial
+
+    stop_calls: list[tuple[int, bool]] = []
+    original_stop = runner.stop_experiment
+
+    async def spy_stop_experiment(experiment_id: int) -> bool:
+        async with db() as session:
+            dataset_exists = (
+                await session.scalar(select(models.Dataset.id).where(models.Dataset.id == 1))
+            ) is not None
+        stop_calls.append((experiment_id, dataset_exists))
+        result = await original_stop(experiment_id)
+        if len(stop_calls) == 1:
+            # Simulate an experiment resuming and another starting between pre-delete stop and DELETE.
+            runner._experiments[0] = stub_resumed
+            async with db() as session:
+                session.add(
+                    models.Experiment(
+                        id=2,
+                        dataset_id=1,
+                        dataset_version_id=1,
+                        name="concurrent-experiment",
+                        repetitions=1,
+                        metadata_={},
+                    )
+                )
+            runner._experiments[2] = stub_concurrent
+        return bool(result)
+
+    monkeypatch.setattr(runner, "stop_experiment", spy_stop_experiment)
+
+    dataset_id = GlobalID(type_name="Dataset", node_id=str(1))
+    mutation = textwrap.dedent(
+        """
+        mutation ($datasetId: ID!) {
+          deleteDataset(input: { datasetId: $datasetId }) {
+            dataset {
+              id
+            }
+          }
+        }
+        """
+    )
+    response = await gql_client.execute(
+        query=mutation,
+        variables={"datasetId": str(dataset_id)},
+    )
+    assert not response.errors
+
+    assert stub_initial.stopped
+    assert stub_resumed.stopped
+    assert stub_concurrent.stopped
+    assert runner._experiments == {}
+    pre_delete_stops = {exp_id for exp_id, exists in stop_calls if exists}
+    post_delete_stops = {exp_id for exp_id, exists in stop_calls if not exists}
+    assert pre_delete_stops == {0, 1}
+    assert post_delete_stops == {0, 1, 2}
+
+    async with db() as session:
+        assert (
+            await session.scalar(select(models.Dataset.id).where(models.Dataset.id == 1))
+        ) is None
+        assert (
+            await session.scalars(
+                select(models.Experiment.id).where(models.Experiment.dataset_id == 1)
+            )
+        ).all() == []
+
+
+async def test_delete_dataset_deletes_eval_traces_in_batches(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(lifecycle, "CLEANUP_BATCH_ROWS", 2)
+    now = datetime.now(timezone.utc)
+    eval_trace_ids = [f"dataset-eval-trace-{idx}" for idx in range(5)]
+
+    async with db() as session:
+        dataset_rowid = await session.scalar(
+            insert(models.Dataset)
+            .values(name="dataset-with-eval-traces", metadata_={})
+            .returning(models.Dataset.id)
+        )
+        assert dataset_rowid is not None
+        version_id = await session.scalar(
+            insert(models.DatasetVersion)
+            .values(dataset_id=dataset_rowid, metadata_={})
+            .returning(models.DatasetVersion.id)
+        )
+        example_id = await session.scalar(
+            insert(models.DatasetExample)
+            .values(dataset_id=dataset_rowid)
+            .returning(models.DatasetExample.id)
+        )
+        exp_project_id = await session.scalar(
+            insert(models.Project)
+            .values(name="dataset-experiment-project")
+            .returning(models.Project.id)
+        )
+        eval_project_id = await session.scalar(
+            insert(models.Project)
+            .values(name="dataset-eval-traces-project")
+            .returning(models.Project.id)
+        )
+        assert (
+            version_id is not None
+            and example_id is not None
+            and exp_project_id is not None
+            and eval_project_id is not None
+        )
+        experiment_id = await session.scalar(
+            insert(models.Experiment)
+            .values(
+                dataset_id=dataset_rowid,
+                dataset_version_id=version_id,
+                name="dataset-experiment",
+                repetitions=5,
+                metadata_={},
+                project_name="dataset-experiment-project",
+            )
+            .returning(models.Experiment.id)
+        )
+        assert experiment_id is not None
+        for idx, trace_id in enumerate(eval_trace_ids, start=1):
+            await session.execute(
+                insert(models.Trace).values(
+                    project_rowid=eval_project_id,
+                    trace_id=trace_id,
+                    start_time=now,
+                    end_time=now,
+                )
+            )
+            run_id = await session.scalar(
+                insert(models.ExperimentRun)
+                .values(
+                    experiment_id=experiment_id,
+                    dataset_example_id=example_id,
+                    repetition_number=idx,
+                    output={"result": "ok"},
+                    start_time=now,
+                    end_time=now,
+                )
+                .returning(models.ExperimentRun.id)
+            )
+            assert run_id is not None
+            await session.execute(
+                insert(models.ExperimentRunAnnotation).values(
+                    experiment_run_id=run_id,
+                    name="correctness",
+                    annotator_kind="LLM",
+                    trace_id=trace_id,
+                    metadata_={},
+                    start_time=now,
+                    end_time=now,
+                )
+            )
+        await session.execute(
+            insert(models.Trace).values(
+                project_rowid=eval_project_id,
+                trace_id="dataset-unrelated-trace",
+                start_time=now,
+                end_time=now,
+            )
+        )
+
+    dataset_id = GlobalID(type_name="Dataset", node_id=str(dataset_rowid))
+    mutation = """
+      mutation ($datasetId: ID!) {
+        deleteDataset(input: { datasetId: $datasetId }) {
+          dataset {
+            id
+          }
+        }
+      }
+    """
+    response = await gql_client.execute(query=mutation, variables={"datasetId": str(dataset_id)})
+    assert not response.errors
+
+    async with db() as session:
+        remaining_traces = list(await session.scalars(select(models.Trace.trace_id)))
+        live_projects = list(
+            await session.scalars(
+                select(models.Project.name).where(models.Project.deleted_at.is_(None))
+            )
+        )
+    assert remaining_traces == ["dataset-unrelated-trace"]
+    assert "dataset-experiment-project" not in live_projects
+
+
 async def test_deleting_a_nonexistent_dataset_fails(gql_client: AsyncGraphQLClient) -> None:
     dataset_id = GlobalID(type_name="Dataset", node_id=str(1))
     mutation = textwrap.dedent(
@@ -971,6 +1349,228 @@ async def test_deleting_a_nonexistent_dataset_fails(gql_client: AsyncGraphQLClie
     assert (errors := response.errors)
     assert len(errors) == 1
     assert f"Unknown dataset: {dataset_id}" in errors[0].message
+
+
+async def test_delete_dataset_deletes_only_sdk_eval_traces(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    from secrets import token_hex
+
+    from phoenix.db.types.evaluators import InputMapping
+    from phoenix.db.types.identifier import Identifier
+
+    now_time = datetime.now(timezone.utc)
+    async with db() as session:
+        target_dataset = models.Dataset(name=f"target-ds-{token_hex(4)}", metadata_={})
+        sdk_evaluators_project = models.Project(name="evaluators")
+        evaluator_sink_project = models.Project(name=f"ds-eval-sink-{token_hex(4)}")
+        evaluator = models.BuiltinEvaluator(
+            name=Identifier(f"ds-builtin-{token_hex(4)}"),
+            kind="BUILTIN",
+            key=token_hex(8),
+            input_schema={},
+            output_configs=[],
+        )
+        session.add_all(
+            [
+                target_dataset,
+                sdk_evaluators_project,
+                evaluator_sink_project,
+                evaluator,
+            ]
+        )
+        await session.flush()
+
+        target_version = models.DatasetVersion(dataset_id=target_dataset.id, metadata_={})
+        target_example = models.DatasetExample(dataset_id=target_dataset.id)
+        dataset_binding = models.DatasetEvaluators(
+            dataset_id=target_dataset.id,
+            evaluator_id=evaluator.id,
+            project_id=evaluator_sink_project.id,
+            name=Identifier(f"ds-eval-{token_hex(4)}"),
+            output_configs=[],
+            input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+        )
+        sdk_trace = models.Trace(
+            project_rowid=sdk_evaluators_project.id,
+            trace_id=f"sdk-eval-{token_hex(8)}",
+            start_time=now_time,
+            end_time=now_time,
+        )
+        sink_trace = models.Trace(
+            project_rowid=evaluator_sink_project.id,
+            trace_id=f"sink-eval-{token_hex(8)}",
+            start_time=now_time,
+            end_time=now_time,
+        )
+        session.add_all(
+            [
+                target_version,
+                target_example,
+                dataset_binding,
+                sdk_trace,
+                sink_trace,
+            ]
+        )
+        await session.flush()
+
+        target_experiment = models.Experiment(
+            dataset_id=target_dataset.id,
+            dataset_version_id=target_version.id,
+            name="target-running-exp",
+            repetitions=1,
+            metadata_={},
+        )
+        session.add(target_experiment)
+        await session.flush()
+
+        experiment_run = models.ExperimentRun(
+            experiment_id=target_experiment.id,
+            dataset_example_id=target_example.id,
+            repetition_number=1,
+            output={"output": "done"},
+            start_time=now_time,
+            end_time=now_time,
+        )
+        session.add(experiment_run)
+        await session.flush()
+        session.add_all(
+            [
+                models.ExperimentRunAnnotation(
+                    experiment_run_id=experiment_run.id,
+                    name="sdk-eval",
+                    annotator_kind="CODE",
+                    score=1.0,
+                    trace_id=sdk_trace.trace_id,
+                    metadata_={},
+                    start_time=now_time,
+                    end_time=now_time,
+                ),
+                models.ExperimentRunAnnotation(
+                    experiment_run_id=experiment_run.id,
+                    name="server-eval",
+                    annotator_kind="LLM",
+                    score=1.0,
+                    trace_id=sink_trace.trace_id,
+                    metadata_={},
+                    start_time=now_time,
+                    end_time=now_time,
+                ),
+            ]
+        )
+        await session.flush()
+        target_dataset_id = target_dataset.id
+        sdk_trace_rowid = sdk_trace.id
+        sink_trace_rowid = sink_trace.id
+
+    mutation = """
+      mutation ($datasetId: ID!) {
+        deleteDataset(input: { datasetId: $datasetId }) {
+          dataset {
+            id
+          }
+        }
+      }
+    """
+    response = await gql_client.execute(
+        query=mutation,
+        variables={"datasetId": str(GlobalID("Dataset", str(target_dataset_id)))},
+    )
+    assert not response.errors
+
+    async with db() as session:
+        assert await session.get(models.Trace, sdk_trace_rowid) is None
+        assert await session.get(models.Trace, sink_trace_rowid) is not None
+
+
+async def test_delete_dataset_reports_success_and_logs_when_the_trace_drain_fails(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+    recorded_dml_events: list[DmlEvent],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from secrets import token_hex
+
+    from phoenix.server.cleanup import lifecycle
+
+    async with db() as session:
+        dataset = models.Dataset(name=f"drain-fails-{token_hex(4)}", metadata_={})
+        session.add(dataset)
+        await session.flush()
+        dataset_version = models.DatasetVersion(dataset_id=dataset.id, metadata_={})
+        dataset_example = models.DatasetExample(dataset_id=dataset.id)
+        sdk_evaluators_project = models.Project(name="evaluators")
+        experiment_project = models.Project(name=f"Experiment-{token_hex(12)}")
+        session.add_all(
+            [dataset_version, dataset_example, sdk_evaluators_project, experiment_project]
+        )
+        await session.flush()
+        sdk_trace = models.Trace(
+            project_rowid=sdk_evaluators_project.id,
+            trace_id=f"sdk-eval-{token_hex(8)}",
+            start_time=datetime.now(timezone.utc),
+            end_time=datetime.now(timezone.utc),
+        )
+        experiment = models.Experiment(
+            dataset_id=dataset.id,
+            dataset_version_id=dataset_version.id,
+            name="exp",
+            repetitions=1,
+            metadata_={},
+            project_name=experiment_project.name,
+        )
+        session.add_all([sdk_trace, experiment])
+        await session.flush()
+        experiment_run = models.ExperimentRun(
+            experiment_id=experiment.id,
+            dataset_example_id=dataset_example.id,
+            repetition_number=1,
+            output={"output": "ok"},
+            start_time=datetime.now(timezone.utc),
+            end_time=datetime.now(timezone.utc),
+        )
+        session.add(experiment_run)
+        await session.flush()
+        session.add(
+            models.ExperimentRunAnnotation(
+                experiment_run_id=experiment_run.id,
+                name="sdk-eval",
+                annotator_kind="CODE",
+                score=1.0,
+                trace_id=sdk_trace.trace_id,
+                metadata_={},
+                start_time=datetime.now(timezone.utc),
+                end_time=datetime.now(timezone.utc),
+            )
+        )
+        await session.flush()
+        dataset_id = dataset.id
+        experiment_project_id = experiment_project.id
+
+    async def _drain_fails(*args: Any, **kwargs: Any) -> None:
+        raise OperationalError("DELETE FROM traces", {}, Exception("trace drain failed"))
+
+    monkeypatch.setattr(lifecycle, "delete_standalone_traces_by_trace_id", _drain_fails)
+    dataset_gid = str(GlobalID("Dataset", str(dataset_id)))
+    with caplog.at_level(logging.ERROR, logger=lifecycle.__name__):
+        response = await gql_client.execute(
+            query="mutation ($id: ID!) { deleteDataset(input: { datasetId: $id }) { dataset { id } } }",
+            variables={"id": dataset_gid},
+        )
+    assert not response.errors
+    assert response.data == {"deleteDataset": {"dataset": {"id": dataset_gid}}}
+    [log_record] = [record for record in caplog.records if record.name == lifecycle.__name__]
+    assert log_record.getMessage() == f"Failed to clean up eval traces for dataset {dataset_id}"
+    assert log_record.exc_info is not None
+    assert "trace drain failed" in str(log_record.exc_info[1])
+
+    async with db() as session:
+        assert await session.get(models.Dataset, dataset_id) is None
+    assert DatasetDeleteEvent((dataset_id,)) in recorded_dml_events
+    assert SpanDeleteEvent((experiment_project_id,)) in recorded_dml_events
+    assert ProjectDeleteEvent((experiment_project_id,)) in recorded_dml_events
 
 
 async def test_add_examples_with_intra_batch_duplicate_external_id_returns_conflict_error(
@@ -1191,10 +1791,10 @@ async def spans(db: DbSessionFactory) -> list[models.Span]:
 
 
 @pytest.fixture
-async def span_annotation(db: DbSessionFactory) -> None:
+async def span_annotation(db: DbSessionFactory, spans: list[models.Span]) -> None:
     async with db() as session:
         span_annotation = models.SpanAnnotation(
-            span_rowid=1,
+            span_rowid=spans[0].id,
             name="test annotation",
             annotator_kind="HUMAN",
             label="ambiguous",

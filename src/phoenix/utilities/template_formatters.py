@@ -19,13 +19,33 @@ from typing_extensions import assert_never
 
 from phoenix.db.types.prompts import PromptTemplateFormat
 
+VariableType = Literal["string", "traversed", "section"]
+
+# A root named by more than one kind of token takes the widest of them: a section
+# and a traversal both read the value's structure, so neither can be a string.
+_VARIABLE_TYPE_PRECEDENCE: dict[VariableType, int] = {
+    "string": 0,
+    "traversed": 1,
+    "section": 2,
+}
+
+
+def _widen_variable_type(
+    variables: dict[str, VariableType], name: str, variable_type: VariableType
+) -> None:
+    current = variables.get(name)
+    if current is None or (
+        _VARIABLE_TYPE_PRECEDENCE[variable_type] > _VARIABLE_TYPE_PRECEDENCE[current]
+    ):
+        variables[name] = variable_type
+
 
 @dataclass(frozen=True)
 class ParsedVariable:
     """Represents a parsed template variable with type information."""
 
     name: str
-    variable_type: Literal["string", "section"]
+    variable_type: VariableType
 
 
 @dataclass
@@ -41,6 +61,10 @@ class ParsedVariables:
     def section_variables(self) -> set[str]:
         """Return names of variables expecting structured data."""
         return {v.name for v in self.variables if v.variable_type == "section"}
+
+    def traversed_variables(self) -> set[str]:
+        """Return names of variables a dotted token reads into, e.g. ``{{input.input}}``."""
+        return {v.name for v in self.variables if v.variable_type == "traversed"}
 
     def string_variables(self) -> set[str]:
         """Return names of variables expecting string data."""
@@ -237,6 +261,8 @@ class NoOpFormatter(TemplateFormatter):
 
 _FIELD_NAME_PART_RE = re.compile(r"\.([^.\[\]]+)|\[([^\[\]]+)\]")
 
+_LITERAL_BRACE_HINT = "To include a literal brace, double it: '{{' or '}}'."
+
 
 class _SafeFieldFormatter(Formatter):
     """
@@ -254,18 +280,78 @@ class _SafeFieldFormatter(Formatter):
     def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
         first = re.match(r"^[^.\[\]]*", field_name).group(0)  # type: ignore[union-attr]
         rest = field_name[len(first) :]
-        key: Any = int(first) if first.isdigit() else first
-        obj = self.get_value(key, args, kwargs)
-        for attr, index in _FIELD_NAME_PART_RE.findall(rest):
-            if attr:
-                if attr.startswith("_"):
-                    raise TemplateFormatterError(
-                        f"Access to attribute '{attr}' is not permitted in templates"
-                    )
-                obj = getattr(obj, attr)
-            else:
-                obj = obj[int(index) if index.lstrip("-").isdigit() else index]
+        if not first or (first.isdigit() and first not in kwargs):
+            raise TemplateFormatterError(
+                f"Positional field '{{{field_name}}}' is not supported in templates; "
+                f"use a named variable. {_LITERAL_BRACE_HINT}"
+            )
+        try:
+            obj = self.get_value(first, args, kwargs)
+            for attr, index in _FIELD_NAME_PART_RE.findall(rest):
+                if attr:
+                    if attr.startswith("_"):
+                        raise TemplateFormatterError(
+                            f"Access to attribute '{attr}' is not permitted in templates"
+                        )
+                    obj = getattr(obj, attr)
+                else:
+                    obj = obj[int(index) if index.lstrip("-").isdigit() else index]
+        except (AttributeError, IndexError, KeyError, TypeError) as exc:
+            # The exception text names wrapper classes such as DotDict, so it is not reused.
+            raise TemplateFormatterError(
+                f"Template variable '{field_name}' could not be resolved"
+            ) from exc
         return obj, first
+
+    def render(self, *, template: str, variables: Mapping[str, Any], nesting_depth: int = 0) -> str:
+        """
+        Render the template the way ``str.format`` does, raising TemplateFormatterError
+        that names the offending field for unresolved paths, positional fields, and
+        unsupported conversions or format specs.
+        """
+        rendered_parts: list[str] = []
+        for literal_text, field_name, format_spec, conversion in _parse_f_string(template):
+            rendered_parts.append(literal_text)
+            if field_name is None:
+                continue
+            if nesting_depth > 1:
+                # Same limit as str.format: a format spec may contain fields, theirs may not.
+                raise TemplateFormatterError(
+                    f"Template variable '{field_name}' is nested too deeply in a format spec"
+                )
+            value, _ = self.get_field(field_name, (), variables)
+            try:
+                value = self.convert_field(value, conversion)
+            except ValueError as exc:
+                raise TemplateFormatterError(
+                    f"Conversion '!{conversion}' on template variable '{field_name}' "
+                    "is not supported"
+                ) from exc
+            rendered_format_spec = (
+                self.render(
+                    template=format_spec, variables=variables, nesting_depth=nesting_depth + 1
+                )
+                if format_spec
+                else ""
+            )
+            try:
+                rendered_parts.append(self.format_field(value, rendered_format_spec))
+            except (TypeError, ValueError) as exc:
+                # Name the spec as written in the template, not as substituted.
+                raise TemplateFormatterError(
+                    f"Format spec ':{format_spec}' is not supported for the value of "
+                    f"template variable '{field_name}'"
+                ) from exc
+        return "".join(rendered_parts)
+
+
+def _parse_f_string(template: str) -> list[tuple[str, str | None, str | None, str | None]]:
+    try:
+        return list(Formatter().parse(template))
+    except ValueError as exc:
+        raise TemplateFormatterError(
+            f"Invalid f-string template: {exc}. {_LITERAL_BRACE_HINT}"
+        ) from exc
 
 
 class FStringTemplateFormatter(TemplateFormatter):
@@ -297,7 +383,28 @@ class FStringTemplateFormatter(TemplateFormatter):
     """
 
     def parse(self, template: str) -> set[str]:
-        return set(field_name for _, field_name, _, _ in Formatter().parse(template) if field_name)
+        return set(field_name for _, field_name, _, _ in _parse_f_string(template) if field_name)
+
+    def parse_with_types(self, template: str) -> ParsedVariables:
+        """
+        Extract root variable names with type info from an f-string template.
+
+        A path variable like ``{reference.label}`` or ``{items[0]}`` names the
+        root (``reference``, ``items``) and types it as "traversed", since the
+        rest of the path is read off the root's structure.
+        """
+        variables: dict[str, VariableType] = {}
+        for field_name in self.parse(template):
+            root_name = _extract_root_variable(field_name)
+            _widen_variable_type(
+                variables, root_name, "string" if root_name == field_name else "traversed"
+            )
+        return ParsedVariables(
+            variables=frozenset(
+                ParsedVariable(name=name, variable_type=variable_type)
+                for name, variable_type in variables.items()
+            )
+        )
 
     # Shared formatter that blocks traversal into "private"/dunder attributes,
     # preventing format-string injection (e.g. {x.__class__.__init__.__globals__}).
@@ -306,7 +413,7 @@ class FStringTemplateFormatter(TemplateFormatter):
     def _format(self, template: str, variable_names: Iterable[str], **variables: Any) -> str:
         # Wrap dict and list variables to support attribute access (e.g., {user.name})
         wrapped_variables = {key: _wrap_value(value) for key, value in variables.items()}
-        return self._formatter.vformat(template, (), wrapped_variables)
+        return self._formatter.render(template=template, variables=wrapped_variables)
 
 
 class MustacheTemplateFormatter(TemplateFormatter):
@@ -359,29 +466,32 @@ class MustacheTemplateFormatter(TemplateFormatter):
 
     def _extract_variables_from_parse_tree_with_types(
         self, parse_tree: list[Any]
-    ) -> dict[str, Literal["string", "section"]]:
+    ) -> dict[str, VariableType]:
         """
         Extract top-level variable names with type info from a pystache parse tree.
 
         Section variables ({{#name}} or {{^name}}) are typed as "section".
+        A dotted token ({{name.member}}) types its root as "traversed", since
+        Mustache reaches the member by walking the root's structure.
         Regular variables are typed as "string", including:
           - Escaped variables: {{name}}
           - Unescaped triple-brace: {{{name}}}
           - Unescaped ampersand: {{& name}}
         """
-        variables: dict[str, Literal["string", "section"]] = {}
+        variables: dict[str, VariableType] = {}
         for node in parse_tree:
             if isinstance(node, (_SectionNode, _InvertedNode)):
                 key = self._extract_key(node)
                 if key:
-                    root_name = self._get_root_variable_name(key)
-                    variables[root_name] = "section"
+                    _widen_variable_type(variables, self._get_root_variable_name(key), "section")
                 continue
             if isinstance(node, (_EscapeNode, _LiteralNode)):
                 key = self._extract_key(node)
                 if key:
                     root_name = self._get_root_variable_name(key)
-                    variables.setdefault(root_name, "string")
+                    _widen_variable_type(
+                        variables, root_name, "string" if root_name == key else "traversed"
+                    )
         return variables
 
     def parse(self, template: str) -> set[str]:

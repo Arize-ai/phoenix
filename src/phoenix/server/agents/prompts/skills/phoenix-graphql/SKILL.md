@@ -7,7 +7,6 @@ description: >
   that eliminate the need for introspection; (2) when the user asks for help writing
   GraphQL queries for their own scripts, tools, or integrations against Phoenix —
   it covers the endpoint, authentication, and client examples.
-summary: Answer data questions with efficient GraphQL queries, or get working GraphQL for your own scripts and integrations against the Phoenix API.
 ---
 
 ### Two modes
@@ -34,6 +33,7 @@ Per-entity field references and examples are split into reference files. Load **
 - [Datasets](references/datasets.md): Dataset and DatasetExample examples, versions, splits, and labels.
 - [Experiments](references/experiments.md): Experiment and ExperimentRun runs, aggregate metrics, and comparison.
 - [Prompts](references/prompts.md): Prompt and PromptVersion versions, templates, and tags.
+- [Project evaluators](references/project-evaluators.md): Online evaluators on a project, page by page: the evaluators table (status, queue, scores, failures, lag, cost), the queue strip and charts, the details tabs, the compare page, and the enable, clear-queue, and delete mutations.
 - [Annotations](references/annotations.md): Span, trace, session, and experiment-run annotation fields; how to read them; and the mutations that write notes, labels, and annotation configs.
 - [Filter expressions](references/filter-expressions.md): The span, trace, and session filter languages (`filterCondition`, `traceFilterCondition`, `sessionFilterCondition`), including vocabulary, operators, root-span scoping, and compiled examples. Load it before writing any condition beyond the one-liners below.
 

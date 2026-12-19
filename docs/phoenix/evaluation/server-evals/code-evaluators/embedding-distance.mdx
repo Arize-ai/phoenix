@@ -1,6 +1,6 @@
 ---
 title: "Embedding Distance"
-sidebarTitle: "Embedding Distance"
+sidebarTitle: "Embedding distance"
 description: "Score semantic similarity between two strings using an embeddings API."
 ---
 
@@ -148,7 +148,7 @@ Each `evaluate(...)` call makes **two** embedding requests (one for `output`, on
 - If `reference` is fixed across many examples (e.g. a shared gold answer), pre-compute its embedding once and store it on the example. The evaluator then needs only one API call per row, or none at all if you also pre-embed the output.
 </Warning>
 
-## Related
+## Next steps
 
-- [Pairwise Evaluator](/docs/phoenix/evaluation/server-evals/code-evaluators/pairwise) — apply embedding distance to two candidate outputs and pick a winner.
-- [scikit-learn TF-IDF](/docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn) — a cheaper, offline alternative when embeddings are overkill.
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator in Phoenix from this code.
+- [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): attach the evaluator to a dataset to evaluate each experiment.

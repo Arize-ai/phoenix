@@ -1,0 +1,188 @@
+# Python SDK
+
+Install, configure, and use the Python SDK to manage sandboxes from Python.
+
+The Python SDK is a Python library for managing sandboxes from code. It lets a Python program or agent control the lifecycle of a sandbox without writing HTTP requests.
+
+Daytona provides the Python SDK as a synchronous root client and an asynchronous root client with the same methods. Each root client reaches the platform through a version namespace, one for the v2 platform and one for the v0 platform, and builds every namespace client itself. The client holds one credential for both namespaces. It keeps its network connections open until the program closes it.
+
+Use the Python SDK to run sandboxes from Python 3.10 or later. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import resource types, such as Sandbox and ImageBuilder, from daytona.v2.
+
+## Contents
+
+- [Install the Python SDK](#install-the-python-sdk)
+- [Configure the client](#configure-the-client)
+- [Create a sandbox](#create-a-sandbox)
+- [Reference](#reference)
+
+## Install the Python SDK
+
+Install the Python SDK to call sandboxes from a Python program. An installation downloads a package and its dependencies into a Python environment.
+
+**CLI:**
+
+```bash
+# The SDK
+pip install "daytona>=2,<3"
+
+# With OpenTelemetry request spans
+pip install "daytona[otel]>=2,<3"
+
+# With the v0 namespace
+pip install "daytona[v0-sdk]>=2,<3"
+```
+
+## Configure the client
+
+Configure the client to choose its credential and how it connects to the platform. A configuration is the set of values that a program starts with instead of values written into its code.
+
+**Sync:**
+
+```python
+from daytona import Daytona, DaytonaConfig
+
+# Using environment variables (DAYTONA_API_KEY)
+with Daytona() as daytona:
+    sandbox = daytona.v2.create()
+    daytona.v2.delete(sandbox)
+
+# Using explicit configuration
+config = DaytonaConfig(
+    api_key="YOUR_API_KEY",
+    request_timeout=30,
+)
+with Daytona(config) as daytona:
+    sandbox = daytona.v2.create(region="us")
+    daytona.v2.delete(sandbox)
+```
+
+| **Parameter**             | **Description**                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `api_key`                 | Sets the project API key.<br />**Default:** the value of DAYTONA_API_KEY                                          |
+| `jwt_token`               | Sets the JWT of a signed-in user, which the client exchanges for a short-lived project token.<br />**Default:** the value of DAYTONA_JWT_TOKEN |
+| `project_id`              | Scopes the JWT to a project for daytona.v2.<br />**Default:** the value of DAYTONA_PROJECT_ID                     |
+| `organization_id`         | Scopes the JWT to an organization for daytona.v0.<br />**Default:** the value of DAYTONA_ORGANIZATION_ID           |
+| `request_timeout`         | Sets the total time of one daytona.v2 request, in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
+| `connection_pool_maxsize` | Sets the maximum number of live and keep-alive HTTP connections.<br />**Format:** a positive integer              |
+| `otel_enabled`            | Emits client spans when the otel extra is installed.<br />**Default:** the value of DAYTONA_OTEL_ENABLED           |
+| `target`                  | Sets the default region of daytona.v0, and is deprecated.                                                         |
+
+**Async:**
+
+```python
+import asyncio
+from daytona import AsyncDaytona, DaytonaConfig
+
+async def main():
+    # Using environment variables (DAYTONA_API_KEY)
+    async with AsyncDaytona() as daytona:
+        sandbox = await daytona.v2.create()
+        await daytona.v2.delete(sandbox)
+
+    # Using explicit configuration
+    config = DaytonaConfig(
+        api_key="YOUR_API_KEY",
+        request_timeout=30,
+    )
+    async with AsyncDaytona(config) as daytona:
+        sandbox = await daytona.v2.create(region="us")
+        await daytona.v2.delete(sandbox)
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+| **Parameter**             | **Description**                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `api_key`                 | Sets the project API key.<br />**Default:** the value of DAYTONA_API_KEY                                          |
+| `jwt_token`               | Sets the JWT of a signed-in user, which the client exchanges for a short-lived project token.<br />**Default:** the value of DAYTONA_JWT_TOKEN |
+| `project_id`              | Scopes the JWT to a project for daytona.v2.<br />**Default:** the value of DAYTONA_PROJECT_ID                     |
+| `organization_id`         | Scopes the JWT to an organization for daytona.v0.<br />**Default:** the value of DAYTONA_ORGANIZATION_ID           |
+| `request_timeout`         | Sets the total time of one daytona.v2 request, in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
+| `connection_pool_maxsize` | Sets the maximum number of live and keep-alive HTTP connections.<br />**Format:** a positive integer              |
+| `otel_enabled`            | Emits client spans when the otel extra is installed.<br />**Default:** the value of DAYTONA_OTEL_ENABLED           |
+| `target`                  | Sets the default region of daytona.v0, and is deprecated.                                                         |
+
+## Create a sandbox
+
+Create a sandbox to run code in an isolated virtual machine. Creation provisions a resource and returns a handle to it once the resource is ready.
+
+**Sync:**
+
+```python
+from daytona import Daytona
+
+def main():
+    # Initialize the SDK (reads DAYTONA_API_KEY from the environment)
+    with Daytona() as daytona:
+        # Create a new sandbox
+        sandbox = daytona.v2.create(wait_seconds=60)
+
+        # Execute a command
+        result = sandbox.exec("echo 'Hello, World!'")
+        print(result.output)
+
+        daytona.v2.delete(sandbox)
+
+if __name__ == "__main__":
+    main()
+```
+
+| **Parameter**  | **Description**                                                                   |
+| -------------- | --------------------------------------------------------------------------------- |
+| `wait_seconds` | Sets how long the create waits for the sandbox to start, in seconds.<br />**Default:** `60` |
+
+**Async:**
+
+```python
+import asyncio
+from daytona import AsyncDaytona
+
+async def main():
+    # Initialize the SDK (reads DAYTONA_API_KEY from the environment)
+    async with AsyncDaytona() as daytona:
+        # Create a new sandbox
+        sandbox = await daytona.v2.create(wait_seconds=60)
+
+        # Execute a command
+        result = await sandbox.exec("echo 'Hello, World!'")
+        print(result.output)
+
+        await daytona.v2.delete(sandbox)
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+| **Parameter**  | **Description**                                                                   |
+| -------------- | --------------------------------------------------------------------------------- |
+| `wait_seconds` | Sets how long the create waits for the sandbox to start, in seconds.<br />**Default:** `60` |
+
+## Reference
+
+A library reference is the documentation of every class, method, and type that a library exposes. It is generated from the source code of the library, so it matches the released package.
+
+The reference of the Python SDK has one page for each part of the client, from the root client to its error types.
+
+Open a page to look up the parameters, defaults, and return values of a method.
+
+- [Daytona](./reference/daytona.md)
+- [Sandbox](./reference/sandbox.md)
+- [FileSystem](./reference/file-system.md)
+- [Git](./reference/git.md)
+- [Process](./reference/process.md)
+- [Interpreter](./reference/interpreter.md)
+- [ComputerUse](./reference/computer-use.md)
+- [Ports](./reference/ports.md)
+- [Docker](./reference/docker.md)
+- [Image](./reference/image.md)
+- [Snapshot](./reference/snapshot.md)
+- [Volume](./reference/volume.md)
+- [Reservations](./reference/reservations.md)
+- [MacModels](./reference/mac-models.md)
+- [Secret](./reference/secret.md)
+- [Mcp](./reference/mcp.md)
+- [Services](./reference/services.md)
+- [Types](./reference/types.md)
+- [Shared errors](./reference/shared-errors.md)
+- [Errors](./reference/errors.md)

@@ -1,30 +1,16 @@
 ---
 title: "Annotating via the Client"
+sidebarTitle: "User feedback"
 description: Use the phoenix client to capture end-user feedback
 ---
 
-<Info>
-This assumes annotations as of `arize-phoenix>=9.0.0`.
+import Diagram from "/docs/snippets/diagram.mdx";
 
-</Info>
+Collect feedback from the users of your application and log it to Phoenix as span annotations.
 
-<Frame caption="">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/3e4a596d-image.jpeg" alt="Application, backend, and Phoenix sequence for capturing feedback on a span" />
-</Frame>
+<Diagram name="feedback-span-id" title="How user feedback reaches the span it rates" wide="680x244" narrow="340x476" version="41fd3f8bbf743447" />
 
-When building LLM applications, it is important to collect feedback to understand how your app is performing in production. Phoenix lets you attach feedback to spans and traces in the form of annotations.
-
-Annotations come from a few different sources:
-
-* Human Annotators
-
-* End users of your application
-
-* LLMs-as-Judges
-
-* Basic code checks
-
-You can use the Phoenix SDK and API to attach feedback to a span.
+The frontend sends a question to the backend. The backend runs a traced call and exports its spans to Phoenix. While the root span of the call is active, the backend reads its span ID from OpenTelemetry and returns it with the answer. Later, the user rates the answer, and the frontend sends the feedback back with the same span ID. The backend logs the feedback to Phoenix as a span annotation. Phoenix attaches the annotation to the span that has that span ID.
 
 Phoenix expects feedback to be in the form of an **annotation.** Annotations consist of these fields:
 
@@ -95,7 +81,7 @@ If you're self-hosting Phoenix, be sure to change the endpoint in the code below
 
     client = Client()
     annotation = client.spans.add_span_annotation(
-        annotation_name="user feedback",
+        annotation_name="user_feedback",
         annotator_kind="HUMAN",
         span_id=span_id,
         label="thumbs-up",
@@ -173,7 +159,7 @@ If you're self-hosting Phoenix, be sure to change the endpoint in the code below
 
   </Tab>
 
-  <Tab title="curl">
+  <Tab title="curl" icon="terminal">
 
     ```powershell
     curl -X 'POST' \
@@ -205,3 +191,8 @@ If you're self-hosting Phoenix, be sure to change the endpoint in the code below
   </Tab>
 
 </Tabs>
+
+## Next steps
+
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): see the feedback as annotations on each span.
+- [Annotation concepts](/docs/phoenix/tracing/concepts-tracing/annotations-concepts): annotator kinds, sources, and annotation configs.

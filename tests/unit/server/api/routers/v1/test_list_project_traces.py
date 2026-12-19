@@ -386,7 +386,7 @@ class TestListProjectTraces:
         httpx_client: httpx2.AsyncClient,
         db: DbSessionFactory,
     ) -> None:
-        project, _, _, _ = await _insert_project_with_traces(
+        project, _, spans, _ = await _insert_project_with_traces(
             db, num_traces=1, num_spans_per_trace=1
         )
 
@@ -409,7 +409,7 @@ class TestListProjectTraces:
         span_rowid = from_global_id_with_expected_type(
             GlobalID.from_id(span_data["id"]), SpanNodeType.__name__
         )
-        assert span_rowid > 0
+        assert span_rowid == spans[0].id
 
     async def test_list_traces_filter_by_session_id_string(
         self,

@@ -12,6 +12,7 @@ from openinference.semconv.trace import SpanAttributes
 from sqlalchemy import desc, select
 from strawberry import ID, UNSET, lazy
 from strawberry.relay import Connection, GlobalID, Node, NodeID
+from strawberry.scalars import JSON
 from strawberry.types import Info
 from typing_extensions import TypeAlias
 
@@ -62,6 +63,21 @@ class SpanErrorTypeCount:
         ),
     )
     count: int
+
+
+async def _is_session_owner_tombstoned(
+    info: Info[Context, None], project_session_rowid: int
+) -> bool:
+    """Session readers treat a session owned by a tombstoned project as not found."""
+    owner_rowid = await info.context.data_loaders.project_session_fields.load(
+        (project_session_rowid, models.ProjectSession.project_id),
+    )
+    if owner_rowid is None:
+        return True
+    live_owner_rowid = await info.context.data_loaders.project_fields.load(
+        (owner_rowid, models.Project.id),
+    )
+    return live_owner_rowid is None
 
 
 @strawberry.type
@@ -168,6 +184,8 @@ class Trace(Node):
             )
         if project_session_rowid is None:
             return None
+        if await _is_session_owner_tombstoned(info, project_session_rowid):
+            return None
         from phoenix.server.api.types.ProjectSession import ProjectSession
 
         return GlobalID(type_name=ProjectSession.__name__, node_id=str(project_session_rowid))
@@ -184,6 +202,8 @@ class Trace(Node):
                 (self.id, models.Trace.project_session_rowid),
             )
         if project_session_rowid is None:
+            return None
+        if await _is_session_owner_tombstoned(info, project_session_rowid):
             return None
 
         stmt = select(models.ProjectSession).filter_by(id=project_session_rowid)
@@ -204,6 +224,29 @@ class Trace(Node):
         if span_rowid is None:
             return None
         return Span(id=span_rowid)
+
+    @strawberry.field(
+        description=(
+            "The canonical context that online evaluators bind against when they "
+            "run on this trace. Null whenever a live evaluation would refuse this "
+            "trace: it has no root span to evaluate."
+        ),
+    )  # type: ignore
+    async def evaluation_context(
+        self,
+        info: Info[Context, None],
+    ) -> Optional[JSON]:
+        from phoenix.server.online_eval.bound_variables import load_trace_bound_variables
+        from phoenix.server.online_eval.executor import load_trace_eval_context
+
+        async with info.context.db.read() as session:
+            vocabularies = await load_trace_bound_variables(session, [self.id])
+            context = await load_trace_eval_context(
+                session,
+                trace_rowid=self.id,
+                vocabulary=vocabularies[self.id],
+            )
+        return None if context is None else JSON(context)
 
     @strawberry.field(
         description='The first non-null "user.id" span attribute in the trace, '

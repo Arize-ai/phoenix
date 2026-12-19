@@ -1,5 +1,91 @@
 # @arizeai/phoenix-client
 
+## 8.2.0
+
+### Minor Changes
+
+- 20e9aec: Add dataset evaluator bindings to the `evaluators` subpath: `createDatasetEvaluator`, `getDatasetEvaluators`, `getDatasetEvaluator`, `updateDatasetEvaluator`, `deleteDatasetEvaluator`, and `deleteDatasetEvaluators` (Phoenix server >= 23.0.0). Datasets are selected by `dataset`, `datasetId`, or `datasetName`. `createDatasetEvaluator` requires `evaluatorId` (an existing LLM, code, built-in, or decision evaluator) and `inputMapping`; an output config override holds at least one config, and a `null` on `updateDatasetEvaluator`'s patch restores inheritance from the shared definition. Decision bindings always inherit their output configs. LLM bindings accept only categorical overrides. Deleting a binding removes its dedicated evaluator trace project and the recorded evaluator traces stored there, while keeping the shared definition, prompt, and dataset. `deleteDatasetEvaluators` takes the dataset and sends the ids as repeated `dataset_evaluator_id` query parameters, atomically. `EvaluatorDefinition` and `EvaluatorType` now include the read-only built-in variant.
+- 20e9aec: Add an `evaluators` subpath for shared evaluator definitions over REST (Phoenix server >= 23.0.0): `getEvaluators` lists definitions with `type: "llm" | "code"`, `name`, and `limit`; `getEvaluator` reads one; `createEvaluator` creates an unbound definition discriminated by `type`, pinning an LLM evaluator to an existing prompt version with `prompt: { selector: { type: "version", prompt_version_id } }`; `updateEvaluator` takes a patch discriminated the same way and moves an LLM evaluator between prompt versions through the same `prompt.selector`; `deleteEvaluator` deletes an unbound LLM or code evaluator, keeping an LLM evaluator's prompt; `getCodeEvaluatorVersions` lists a code evaluator's history; `createCodeEvaluatorVersion` appends immutable code, optionally with the configuration it needs and an `expectedCurrentVersionId` guard, reporting `was_created`; and `getSandboxConfigs` lists the sandboxes code evaluators can run in. A failed request throws `HttpError` whose `problem` carries the server's `code`, a finer `reason` when it sends one, and recovery fields such as `existing_id` or `binding_counts`. The definition, patch, create, version, sandbox config, input mapping, and output configuration types are exported from the same subpath.
+- 20e9aec: Add project evaluator bindings to the `evaluators` subpath: `createProjectEvaluator`, `getProjectEvaluators`, `getProjectEvaluator`, `updateProjectEvaluator`, `deleteProjectEvaluator`, and `deleteProjectEvaluators` (Phoenix server >= 23.0.0). `createProjectEvaluator` requires `evaluatorId` (an existing LLM or code evaluator) and runs it on a project's incoming traces with a `SPAN`, `TRACE`, or `SESSION` target, a sampling rate, an optional filter written in that target's language, and a quiet-period delay for traces and sessions. Projects are selected by name or GlobalID. Deleting a binding removes its dedicated evaluator trace project and the recorded evaluator traces stored there, while keeping the shared definition, prompt, source project, and its original traces. `deleteProjectEvaluators` takes the project and sends the ids as repeated `project_evaluator_id` query parameters on the project's evaluator collection, atomically. `createProjectEvaluator` takes `tracingEnabled` (default on); with it off, evaluations write their annotations but no trace, which saves storage but leaves the binding's cost and evaluation time unmeasured. `updateProjectEvaluator` changes it with `tracing_enabled` in the patch.
+- 20e9aec: Add `customProviderId` to the `promptVersion()` builder so a prompt version can target a custom model provider configured in Phoenix (server >= 23.0.0). The value is sent as `custom_provider_id` alongside `modelProvider`, which still selects the invocation parameter format. Versions built without it are unchanged. `createPrompt` checks the server version before sending a version with `custom_provider_id`, since an older server would silently drop the field.
+
+### Patch Changes
+
+- 20e9aec: Update generated OpenAPI types with `409` conflict responses on `deleteProject`, `deleteProjectTraces`, `deleteDatasetById`, and `deleteExperiment`.
+- 20e9aec: Decision evaluator definitions describe their version as `decision: { decision_id, selector, resolved_decision_version_id }`, the same shape LLM evaluators use for `prompt`. `px evaluator list|get` shows a decision evaluator's version, or `latest (<id>)` when it runs the decision's newest version.
+
+## 8.1.0
+
+### Minor Changes
+
+- d4c40ea: `runExperiment`, `evaluateExperiment` and `resumeEvaluation` accept a phoenix-evals criteria classification evaluator and record one evaluation per criterion, named after the criterion. A criterion that could not be classified is recorded with no score or label, its reason as the explanation and `failure_kind` in the metadata. `resumeEvaluation` re-runs the evaluator when any of its criteria's evaluations is missing or errored.
+- da8995e: Add `getModelProviders` under the `models` subpath to list the server's enabled built-in model providers.
+
+### Patch Changes
+
+- 78526fd: Add the optional `tags` field to the generated prompt creation API types.
+  The `createPrompt()` helper does not yet expose tags.
+- c55e498: Fix experiments treating a label-list classification evaluator (such as `createLanguageDetectionEvaluator`) as a criteria evaluator. Its `choices` is an array of string labels, which the criteria guard matched on `Array.isArray` alone, producing `undefined` evaluation names and throwing `criterionResults.map is not a function` on every run. The guard now requires the array items to be criterion objects.
+- 97b94d2: Add the `409 Conflict` response to the generated types for `POST /v1/projects` (`createProject`), which the server now returns when a project with the same name already exists.
+- d8b20d4: fix(phoenix-client): preserve non-string enum values when converting prompt schemas
+- 88ad514: Add generated types for the `GET /v1/spans/{span_identifier}` REST route, which fetches a single span by its global ID or OpenTelemetry span ID.
+- 2639a86: Add the 409 response to the generated `DELETE /v1/prompts/{prompt_identifier}` types. The server returns it when an LLM evaluator uses the prompt.
+- 83af35d: fix(client): JSON-quote `getSpans` string attribute filters that the server would decode, such as `'"hello"'` or `"NaN"`, so they match the stored string
+- 1757995: Add the new `sort` fields (`end_time`, `latency_ms`, `name`, `cumulative_llm_token_count_total`, `status_code`) for `GET /v1/projects/{project_identifier}/spans` (`getSpans`), and the `sort` and `order` query parameters for `GET /v1/projects/{project_identifier}/spans/otlpv1` (`spanSearch`), to the generated types.
+
+## 8.0.4
+
+### Patch Changes
+
+- 264ff3c: fix(phoenix-client): send prompt extra_body fields as top-level SDK parameters
+- c822820: Add generated types for the `DELETE /v1/datasets/{id}/examples` REST route, which permanently deletes dataset examples.
+
+## 8.0.3
+
+### Patch Changes
+
+- ea5a688: Acceptance criteria results now report `eligibleRunCount` (non-skipped runs in the suite) next to `sampleCount` (runs that logged the criterion's annotation), and the reporter shows coverage as `70 of 100 runs`. Pass/fail semantics are unchanged: a criterion is computed over the runs that logged its annotation.
+
+## 8.0.2
+
+### Patch Changes
+
+- 02ed180: Remove Slack community links from the package README
+- Updated dependencies [02ed180]
+  - @arizeai/phoenix-config@0.5.2
+  - @arizeai/phoenix-otel@3.1.1
+
+## 8.0.1
+
+### Patch Changes
+
+- Updated dependencies [f35755b]
+  - @arizeai/phoenix-otel@3.1.0
+
+## 8.0.0
+
+### Major Changes
+
+- 80bac51: Move `@arizeai/phoenix-otel` to OpenTelemetry JS 3 (`@opentelemetry/sdk-trace` 3.x, `@opentelemetry/api` 1.10) so spans created by apps on OpenTelemetry JS 3 are recorded after `register()`. `register()` now returns the `@opentelemetry/sdk-trace` `TracerProvider` (still exported as the `NodeTracerProvider` type), which no longer has a `register()` method. Custom `spanProcessors` must come from `@opentelemetry/sdk-trace` and take an options object, e.g. `new BatchSpanProcessor({ exporter })`; `BatchSpanProcessor` and `SimpleSpanProcessor` are now re-exported from `@arizeai/phoenix-otel`. See the package's `MIGRATION.md`. A `tracerProvider` passed to `@arizeai/phoenix-client` `evaluateExperiment()` must now be an `@opentelemetry/sdk-trace` 3.x `TracerProvider`. `register()` no longer applies the `OTEL_TRACES_SAMPLER`, `OTEL_SPAN_*`, `OTEL_ATTRIBUTE_*`, or `OTEL_BSP_*` environment variables. Node.js 22.15 or newer is now required.
+
+### Patch Changes
+
+- Updated dependencies [80bac51]
+  - @arizeai/phoenix-otel@3.0.0
+
+## 7.18.2
+
+### Patch Changes
+
+- 6e6e101: fix(phoenix-client): preserve literal dollar sequences in prompt variables
+
+## 7.18.1
+
+### Patch Changes
+
+- 6a60c71: fix(phoenix-client): preserve the error status of failed experiment task spans
+- 491ae7a: fix(phoenix-client): preserve system and developer instructions when converting prompts to Anthropic, omitting empty text blocks from the system array
+
 ## 7.18.0
 
 ### Minor Changes

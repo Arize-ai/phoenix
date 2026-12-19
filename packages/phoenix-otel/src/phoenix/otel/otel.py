@@ -494,10 +494,21 @@ class BatchSpanProcessor(_BatchSpanProcessor):
         endpoint: Optional[str] = None,
         headers: Optional[Dict[str, str]] = None,
         protocol: Optional[Literal["http/protobuf", "grpc"]] = None,
-    ):
+        *,
+        max_queue_size: Optional[int] = None,
+        schedule_delay_millis: Optional[float] = None,
+        max_export_batch_size: Optional[int] = None,
+        export_timeout_millis: Optional[float] = None,
+    ) -> None:
         if span_exporter is None:
             span_exporter = _default_exporter(endpoint, protocol, headers)
-        super().__init__(span_exporter)
+        super().__init__(
+            span_exporter,
+            max_queue_size=max_queue_size,
+            schedule_delay_millis=schedule_delay_millis,
+            max_export_batch_size=max_export_batch_size,
+            export_timeout_millis=export_timeout_millis,
+        )
 
 
 class HTTPSpanExporter(_HTTPSpanExporter):
@@ -738,7 +749,9 @@ def _construct_phoenix_cloud_endpoint(parsed_endpoint: ParseResult) -> ParseResu
 
 
 def _construct_grpc_endpoint(parsed_endpoint: ParseResult) -> ParseResult:
-    return parsed_endpoint._replace(netloc=f"{parsed_endpoint.hostname}:{get_env_grpc_port()}")
+    hostname = parsed_endpoint.hostname
+    host = f"[{hostname}]" if hostname and ":" in hostname else hostname
+    return parsed_endpoint._replace(netloc=f"{host}:{get_env_grpc_port()}")
 
 
 _KNOWN_PROVIDERS = {
@@ -755,7 +768,10 @@ def _normalized_endpoint(
 ) -> Tuple[ParseResult, str]:
     if endpoint is None:
         base_endpoint = get_env_collector_endpoint() or "http://localhost:6006"
-        parsed = urlparse(base_endpoint)
+        # A value without an authority marker (e.g. `localhost:6006`) must be parsed
+        # with a leading `//`, otherwise `localhost` is read as the URL scheme and
+        # the hostname resolves to None.
+        parsed = urlparse(base_endpoint if _has_scheme(base_endpoint) else f"//{base_endpoint}")
         if parsed.hostname in _KNOWN_PROVIDERS:
             parsed = _KNOWN_PROVIDERS[parsed.hostname](parsed)
         elif use_http:

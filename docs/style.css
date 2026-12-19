@@ -10,14 +10,25 @@
      colors.light   -> emphasis in dark mode         (#39C7FF)
      colors.dark    -> button/hover fills, both modes (#009DD2)
 
+   The chrome is meant to recede behind the content: controls sit on a soft
+   fill instead of an outline, hairlines replace borders, and the accent is
+   kept for the few marks that say "you are here" (active sidebar leaf, active
+   TOC entry, active tab underline, eyebrow, primary button). Body links are
+   near-black / near-white with an accent underline, so a paragraph with
+   several links still reads as one paragraph.
+
    The token set defines Phoenix as dark-only, so light-mode values are derived.
    The brand cyan #009DD2 is only 3.1:1 on white, so light-mode emphasis uses a
-   darkened #00769E — 5.1:1 on the page and 4.6:1 on the accent-soft pill.
+   darkened #00769E — 5.1:1 on the page and 4.6:1 on the accent-soft fill.
 
    Mintlify injects its theme into `:root` as space-separated RGB triples
    consumed via `rgb(var(--x))`, so overrides here use triples, not hex. Its
    component hooks (`card`, `callout`, `code-block`, …) are class names despite
    being documented as element selectors.
+
+   Specificity: Mintlify colours most chrome with `dark:` utilities, which
+   compile to `.foo:is(.dark *)` — (0,2,0). A rule that must hold in dark mode
+   therefore needs an id, a doubled class, or an attribute alongside its class.
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;600&display=swap');
@@ -28,6 +39,7 @@
 
 html:root {
   --font-family-mono-custom: 'Geist Mono';
+  --px-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* --------------------------------------------------------------------------
@@ -55,75 +67,67 @@ html:root {
 /* --------------------------------------------------------------------------
    3. Design tokens
    Section 4 reads only from here, so retuning the palette means editing only
-   this section.
+   this section. Contrast ratios are against the page background.
+     t1  headings, links, strong      light 19.6:1 · dark 18.9:1
+     t2  body text                    light 10.4:1 · dark 12.3:1
+     t3  muted: nav, TOC, captions    light  6.9:1 · dark  8.0:1
    -------------------------------------------------------------------------- */
 
 html:root {
-  --px-radius-sm: 2px;
+  --px-radius-sm: 4px;
   --px-radius-md: 6px;
-  --px-radius-lg: 8px;
+  --px-radius-lg: 10px;
+  --px-radius-pill: 9999px;
 
   --px-accent-bg: #009DD2;
+  --px-on-accent: #08090A; /* 6.4:1 on #009DD2; white text there is 3.1:1 */
 }
 
 html:not(.dark) {
   --px-bg: #FFFFFF;
   --px-surface: #F7F7F8;
-  --px-code-bg: #F1F2F3;
-  --px-chip: #E9EAEC;
-  --px-line: rgba(8, 9, 10, 0.18);
+  --px-fill: rgba(8, 9, 10, 0.045);
+  --px-fill-hover: rgba(8, 9, 10, 0.075);
+  --px-line: rgba(8, 9, 10, 0.08);
+  --px-line-strong: rgba(8, 9, 10, 0.14);
 
   --px-t1: #08090A;
-  --px-t2: #2B2D31;
-  --px-t3: #3D4046;
+  --px-t2: #3D4046;
+  --px-t3: #565A62;
 
   --px-accent: #00769E; /* darkened from the brand cyan, for AA on white */
-  --px-accent-line: rgba(0, 157, 210, 0.55);
-  --px-accent-soft: #E7F3FD;
-  --px-on-accent: #08090A;
+  --px-accent-line: rgba(0, 118, 158, 0.4);
+  --px-accent-soft: rgba(0, 118, 158, 0.08);
 
-  --px-note: #E8F3EC;
-  --px-note-line: rgba(30, 70, 50, 0.24);
-  --px-note-t: #1B4230;
-  --px-warn: #FBEEE0;
-  --px-warn-line: rgba(90, 50, 0, 0.24);
-  --px-warn-t: #54300A;
-  --px-blue: #E7F3FD;
-  --px-blue-line: rgba(0, 82, 125, 0.24);
-  --px-blue-t: #00527D;
-  --px-danger: #FFEBE9;
-  --px-danger-line: rgba(207, 34, 46, 0.28);
-  --px-danger-t: #A40E26;
+  /* Callout rules and icons; each is at least 3:1 on its own tint. */
+  --px-note: #00769E;
+  --px-info: #7C8088;
+  --px-tip: #237A4C;
+  --px-warn: #9A5B0B;
+  --px-danger: #CF222E;
 }
 
 html.dark {
   --px-bg: #08090A;
-  --px-surface: #151616;
-  --px-code-bg: #050506;
-  --px-chip: #1E2226;
-  --px-line: rgba(194, 196, 234, 0.20);
+  --px-surface: #101113;
+  --px-fill: rgba(255, 255, 255, 0.055);
+  --px-fill-hover: rgba(255, 255, 255, 0.09);
+  --px-line: rgba(255, 255, 255, 0.08);
+  --px-line-strong: rgba(255, 255, 255, 0.14);
 
-  --px-t1: #FFFFFF;
-  --px-t2: #D5D7DB;
+  --px-t1: #F7F7F8;
+  --px-t2: #C9CBD0;
   --px-t3: #A1A4AB;
 
   --px-accent: #39C7FF;
   --px-accent-line: rgba(57, 199, 255, 0.45);
-  --px-accent-soft: #122F3B;
-  --px-on-accent: #08090A;
+  --px-accent-soft: rgba(57, 199, 255, 0.1);
 
-  --px-note: #10241A;
-  --px-note-line: rgba(159, 224, 188, 0.30);
-  --px-note-t: #9FE0BC;
-  --px-warn: #2A1B0A;
-  --px-warn-line: rgba(255, 201, 138, 0.30);
-  --px-warn-t: #FFC98A;
-  --px-blue: #0A1A24;
-  --px-blue-line: rgba(57, 195, 255, 0.30);
-  --px-blue-t: #97D8FF;
-  --px-danger: #2A0F12;
-  --px-danger-line: rgba(255, 138, 148, 0.30);
-  --px-danger-t: #FFB3B8;
+  --px-note: #39C7FF;
+  --px-info: #A1A4AB;
+  --px-tip: #6FCF97;
+  --px-warn: #F5B35C;
+  --px-danger: #FF7B84;
 }
 
 /* --------------------------------------------------------------------------
@@ -131,27 +135,74 @@ html.dark {
    -------------------------------------------------------------------------- */
 
 /* --- Type ---------------------------------------------------------------- */
-/* The H1 is the only size set here; everything else keeps Mintlify's
-   responsive scale. Note that card titles are also <h2>, so a blanket
-   `#content h2` font-size would inflate them too. */
+/* Prose colours go through the typography plugin's own variables, so one rule
+   recolours every element it styles (lists, quotes, rules, captions) in both
+   modes: the id outranks `.prose-invert`, which would otherwise swap them for
+   its dark set. */
 
 #content {
   line-height: 1.75;
+  color: var(--px-t2);
+  --tw-prose-body: var(--px-t2);
+  --tw-prose-headings: var(--px-t1);
+  --tw-prose-lead: var(--px-t3);
+  --tw-prose-links: var(--px-t1);
+  --tw-prose-bold: var(--px-t1);
+  --tw-prose-counters: var(--px-t3);
+  --tw-prose-bullets: var(--px-t3);
+  --tw-prose-hr: var(--px-line);
+  --tw-prose-quotes: var(--px-t2);
+  --tw-prose-quote-borders: var(--px-line-strong);
+  --tw-prose-captions: var(--px-t3);
+  --tw-prose-code: var(--px-t1);
+  --tw-prose-th-borders: var(--px-line-strong);
+  --tw-prose-td-borders: var(--px-line);
 }
 
-#page-title,
-#content h1 {
-  font-size: clamp(2rem, 1.4rem + 2.1vw, 2.875rem); /* 32 -> 46px */
-  line-height: 1.12; /* stock 36px was set for a 30px font */
-  letter-spacing: -0.02em;
+#page-title {
+  font-size: clamp(1.875rem, 1.45rem + 1.4vw, 2.5rem); /* 30 -> 40px */
+  line-height: 1.15;
+  letter-spacing: -0.028em;
   font-weight: 600;
+  color: var(--px-t1);
+}
+
+/* The page description; the only prose block inside the page header. */
+#header .prose {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--px-t3);
+}
+
+/* Kicker above the title: the same mono label as the sidebar section headers,
+   in the accent, so it reads as a location rather than a second heading. */
+#header .eyebrow {
+  font-family: var(--px-font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--px-accent);
 }
 
 #content h2,
 #content h3,
 #content h4 {
-  letter-spacing: -0.01em;
   font-weight: 600;
+  color: var(--px-t1);
+}
+
+/* Direct children only: card titles are also <h2>, and must keep their size. */
+#content > h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  margin-top: 2.75rem;
+}
+
+#content > h3 {
+  font-size: 1.1875rem;
+  letter-spacing: -0.012em;
+  margin-top: 2rem;
 }
 
 /* Tabular figures keep columns of numbers aligned. */
@@ -163,14 +214,23 @@ html.dark {
 
 /* --- Links and focus ----------------------------------------------------- */
 
-/* Prose links render as `<a class="link">`, so an earlier `:not(.link)` here
-   excluded exactly the links this was meant to style. Cards are also anchors, so
-   they stay excluded. Colour is set explicitly rather than left to Mintlify's
-   link token, which does not resolve to the brand accent. */
-#content a:not(.card) {
+/* Prose links render as `<a class="link">` with a `border-bottom` underline.
+   Cards are also anchors, so they stay excluded. The link is told apart from
+   body text by weight and the underline, not by hue, so it passes WCAG 1.4.1
+   without a bright colour; hover brings the accent in. Callouts keep their own
+   `[&_a]:text-current!`, which is meant to win here. Heading anchors
+   (`.anchor-link`) are icon buttons, not prose, so they get no underline. */
+#content a:not(.card):not(.anchor-link) {
+  color: var(--px-t1);
+  font-weight: 500;
+  border-bottom: 1px solid var(--px-accent-line);
+  text-decoration: none;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+#content a:not(.card):not(.anchor-link):hover {
   color: var(--px-accent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  border-bottom-color: currentColor;
 }
 
 /* Drawn as an outline rather than a box-shadow. An outline follows the
@@ -200,68 +260,182 @@ html.dark :focus-visible {
 }
 
 /* --- Top navigation ------------------------------------------------------ */
+/* One hairline under the whole header. Mintlify also rules off the logo row on
+   its own; on desktop the tab row already separates the two, so that inner
+   rule is dropped. On mobile it stays, between the logo and breadcrumb rows. */
 
 #navbar {
   background: var(--px-bg);
   border-bottom: 1px solid var(--px-line);
 }
 
-/* Rule between the logo row and the tab row. Anchored to the tab row so the
-   vertical position needs no hardcoded header height, and drawn as a 100vw
-   pseudo-element to break out of the `max-w-8xl` container it sits in. */
-#navbar div:has(> .nav-tabs) {
-  position: relative;
+#navbar #navbar-transition {
+  border-bottom-color: transparent;
 }
 
-#navbar div:has(> .nav-tabs)::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 100vw;
-  margin-left: -50vw;
-  border-top: 1px solid var(--px-line);
-  pointer-events: none;
+@media (min-width: 1024px) {
+  #navbar .border-b {
+    border-bottom-color: transparent;
+  }
 }
 
-.nav-tabs-item[data-active] {
-  box-shadow: inset 0 -2px 0 var(--px-accent);
+/* The wordmark is part of the logo PNG, so the image height sets its text
+   size. At Mintlify's 28px the wordmark reads no larger than the tab labels. */
+#navbar .nav-logo {
+  height: 2rem;
 }
 
-#search-bar-entry {
-  background: var(--px-surface);
-  border: 1px solid var(--px-line);
+/* Desktop header: a compact logo row over a short tab row (52 + 40 px instead
+   of 64 + 48). Mintlify sizes the sticky sidebar from
+   `--mintlify-slot-header-height`, so setting it keeps the sidebar flush; the
+   table of contents hard-codes 9.5rem (header + 2.5rem), so it is reset from
+   the same variable. Controls in the logo row shrink to match. */
+@media (min-width: 1024px) {
+  :root {
+    --px-header-row: 3.25rem;
+    --px-tabs-row: 2.5rem;
+    --topbar-tabs-height: var(--px-tabs-row);
+    --mintlify-slot-header-height: calc(var(--px-header-row) + var(--px-tabs-row));
+  }
+
+  #navbar .h-16 {
+    height: var(--px-header-row);
+  }
+
+  #navbar div:has(> .nav-tabs) {
+    height: var(--px-tabs-row);
+  }
+
+  #navbar .nav-tabs {
+    column-gap: 1.25rem;
+  }
+
+  #navbar .nav-logo {
+    height: 1.875rem;
+  }
+
+  #search-bar-entry {
+    height: 2rem;
+  }
+
+  #navbar .product-selector--desktop,
+  #navbar .product-selector--desktop button {
+    height: 1.75rem;
+  }
+
+  #content-side-layout.sticky {
+    top: calc(var(--mintlify-slot-header-height) + 2.5rem);
+    height: calc(100vh - var(--mintlify-slot-header-height) - 2.5rem);
+  }
+}
+
+/* Search and assistant entries are soft pills. The outline Mintlify draws is a
+   `ring-1` box-shadow, and dark mode adds a `brightness` filter that lifts the
+   field off the page; both go so the fill alone defines the control. */
+#search-bar-entry,
+#assistant-entry,
+[data-layout-item='assistant-entry'] {
+  background: var(--px-fill);
+  border: 0;
+  box-shadow: none;
+  filter: none;
+  border-radius: var(--px-radius-pill);
+  color: var(--px-t3);
+}
+
+#search-bar-entry:hover,
+#assistant-entry:hover,
+[data-layout-item='assistant-entry']:hover {
+  background: var(--px-fill-hover);
+  filter: none;
+}
+
+#search-bar-entry [data-search-item='trigger-hint'] {
+  font-family: var(--px-font-mono);
+  font-weight: 500;
+  color: var(--px-t3);
+}
+
+[data-layout-item='navbar-primary'],
+#topbar-cta-button {
+  background: var(--px-t1);
+  color: var(--px-bg);
+  border: 0;
+  border-radius: var(--px-radius-pill);
+  font-weight: 500;
+}
+
+html.dark [data-layout-item='navbar-primary'],
+html.dark #topbar-cta-button {
+  background: var(--px-accent-bg);
+  color: var(--px-on-accent);
+}
+
+/* Inactive tabs are muted; the active tab is full-strength text over Mintlify's
+   own 1.5px accent bar (its child div). */
+#navbar .nav-tabs-item {
+  color: var(--px-t3);
+  font-weight: 500;
+}
+
+#navbar .nav-tabs-item:hover,
+#navbar .nav-tabs-item[data-active] {
+  color: var(--px-t1);
+}
+
+/* The nav highlights follow the primary button: ink in light mode, cyan in
+   dark mode. */
+#navbar .nav-tabs-item[data-active] > div {
+  background: var(--px-t1);
+}
+
+html.dark #navbar .nav-tabs-item[data-active] > div {
+  background: var(--px-accent);
+}
+
+/* The global ring is drawn around the whole full-height tab, which boxes the
+   label and its accent bar. Inset it and round it so it hugs the label. */
+#navbar .nav-tabs-item:focus-visible {
+  outline-offset: -6px;
   border-radius: var(--px-radius-md);
 }
 
-#assistant-entry {
-  background: var(--px-surface);
-  border: 1px solid var(--px-accent-line);
+/* Mintlify focuses the tab that a `#tab-id` link opens, so the ring also shows
+   on page load. Keep it inside the tab and rounded, not a square box. The
+   padding gives the ring room around the label; the negative margin cancels
+   it, so the tabs do not move. */
+li[role='tab'] {
+  padding-inline: 8px;
+  margin-inline: -8px;
+}
+
+li[role='tab']:focus-visible {
+  outline-offset: -2px;
   border-radius: var(--px-radius-md);
 }
 
-/* Inline <svg> with a real <path>, unlike the site's masked icons, so it takes
-   `color`. Setting `background` here would paint a block behind the glyph. */
-#assistant-entry svg {
-  color: var(--px-accent);
+[data-layout-item='banner'] {
+  background: var(--px-surface);
+  color: var(--px-t1);
+  border-bottom: 1px solid var(--px-line);
 }
 
-/* --- Copy page control --------------------------------------------------- */
-/* Two separate buttons: the label carries the id, the chevron has a generated
+/* --- Copy page control and product selector ------------------------------ */
+/* Both are split buttons. Each half sits on the soft fill with no outline; the
+   1px gap between halves lets the page show through as the divider.
+
+   Two separate buttons: the label carries the id, the chevron has a generated
    one and is reached via `aria-haspopup`. Do NOT match it positionally —
    opening the menu injects sibling positioning elements into this container, so
    `:last-child` stops matching and the chevron snaps back to its native
    `h-[34px] aspect-square`, visibly shrinking mid-interaction.
    `align-items: stretch` keeps both halves the same height. */
 
-#page-context-menu {
-  font-size: 0.9375rem;
-  align-items: stretch;
-}
-
+#page-context-menu,
 .page-context-dropdown {
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   align-items: stretch;
+  gap: 1px;
 }
 
 .product-selector {
@@ -272,68 +446,69 @@ html.dark :focus-visible {
 }
 
 .product-selector--desktop {
-  margin-left: 0.75rem;
+  margin-left: 0.5rem;
   align-self: center;
 }
 
-#page-context-menu-button {
-  padding: 10px 14px;
+#page-context-menu-button,
+#page-context-menu > button[aria-haspopup],
+.page-context-dropdown__label,
+.page-context-dropdown__chevron {
+  background: var(--px-fill);
+  border: 0;
+  color: var(--px-t2);
+}
+
+#page-context-menu-button:hover,
+#page-context-menu > button[aria-haspopup]:hover,
+.page-context-dropdown__label:hover,
+.page-context-dropdown__chevron:hover {
+  background: var(--px-fill-hover);
+  color: var(--px-t1);
+}
+
+#page-context-menu-button,
+.page-context-dropdown__label {
+  padding: 6px 12px;
   border-radius: var(--px-radius-md) 0 0 var(--px-radius-md);
-  background: var(--px-surface);
-  border-color: var(--px-line);
 }
 
 .page-context-dropdown__label {
   display: inline-flex;
   align-items: center;
-  padding: 10px 14px;
-  border: 1px solid var(--px-line);
-  border-radius: var(--px-radius-md) 0 0 var(--px-radius-md);
-  background: var(--px-surface);
-  border-color: var(--px-line);
-  color: var(--px-t1);
   font-family: inherit;
-  font-weight: 400;
+  font-weight: 500;
   text-decoration: none;
 }
 
 #page-context-menu-button > div {
-  font-size: 0.9375rem;
-  gap: 9px;
+  font-size: 0.8125rem;
+  gap: 7px;
 }
 
 /* A fixed height defeats the container's `align-items: stretch` (stretch only
    applies when the cross-size is auto), so clearing it and the aspect ratio
    lets this half match the label and take its width from the padding. */
-#page-context-menu > button[aria-haspopup] {
+#page-context-menu > button[aria-haspopup],
+.page-context-dropdown__chevron {
   height: auto;
   align-self: stretch;
   aspect-ratio: auto;
-  padding: 10px 11px;
+  padding: 6px 8px;
   border-radius: 0 var(--px-radius-md) var(--px-radius-md) 0;
-  background: var(--px-surface);
-  border-color: var(--px-line);
 }
 
 .page-context-dropdown__chevron {
   display: inline-flex;
   align-items: center;
-  height: auto;
-  align-self: stretch;
-  aspect-ratio: auto;
-  padding: 10px 11px;
-  border: 1px solid var(--px-line);
-  border-left: 0;
-  border-radius: 0 var(--px-radius-md) var(--px-radius-md) 0;
-  background: var(--px-surface);
   color: var(--px-t3);
   cursor: pointer;
 }
 
 .page-context-dropdown__chevron svg {
   display: block;
-  width: 1rem;
-  height: 1rem;
+  width: 0.875rem;
+  height: 0.875rem;
   transition: transform 150ms ease;
 }
 
@@ -344,13 +519,13 @@ html.dark :focus-visible {
 .page-context-dropdown__menu {
   position: absolute;
   z-index: 60;
-  top: calc(100% + 0.55rem);
+  top: calc(100% + 0.5rem);
   left: 0;
   min-width: 12.5rem;
-  padding: 0.4rem;
+  padding: 0.375rem;
   background: var(--px-bg);
   border: 1px solid var(--px-line);
-  border-radius: var(--px-radius-md);
+  border-radius: var(--px-radius-lg);
   box-shadow: 0 0.75rem 1.5rem rgb(8 9 10 / 0.18);
 }
 
@@ -362,17 +537,17 @@ html.dark :focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 2.5rem;
-  padding: 0.55rem 0.65rem;
-  color: var(--px-t1);
+  min-height: 2.25rem;
+  padding: 0.5rem 0.625rem;
+  color: var(--px-t2);
   border-radius: var(--px-radius-sm);
   text-decoration: none;
 }
 
 .page-context-dropdown__item:hover,
 .page-context-dropdown__item:focus-visible {
-  color: var(--px-accent);
-  background: var(--px-accent-soft);
+  color: var(--px-t1);
+  background: var(--px-fill);
 }
 
 .page-context-dropdown__item[data-selected='true'] {
@@ -405,17 +580,66 @@ html.dark :focus-visible {
 }
 
 /* --- Sidebar ------------------------------------------------------------- */
+/* Rules are scoped to the sidebar ids so they outrank Mintlify's `dark:`
+   colour utilities. `#mobile-nav` holds the same tree in the mobile
+   drawer. */
 
-#sidebar-content li[data-active] > a {
-  background: var(--px-accent-soft);
-  color: var(--px-accent);
-  border-radius: var(--px-radius-md);
+/* Section headers are mono kickers at full strength, so the sections still
+   anchor the muted items under them. The icon is a mask over `bg-current`, so
+   it follows the text colour. */
+:is(#sidebar-content, #mobile-nav) .sidebar-group-header {
+  font-family: var(--px-font-mono);
+  font-size: 0.6875rem;
   font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--px-t1);
 }
 
-.sidebar-group-header {
-  font-weight: 600;
+:is(#sidebar-content, #mobile-nav) .sidebar-group-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* Sections are separated by a hairline rather than by a heavier header. */
+:is(#sidebar-content, #mobile-nav) div:has(> .sidebar-group-header) + div:has(> .sidebar-group-header) {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--px-line);
+}
+
+:is(#sidebar-content, #mobile-nav) li > :is(a, button) {
+  color: var(--px-t3);
+  font-weight: 400;
+  border-radius: var(--px-radius-md);
+}
+
+:is(#sidebar-content, #mobile-nav) li > :is(a, button):hover {
   color: var(--px-t1);
+  background: var(--px-fill);
+}
+
+/* Only the page itself is highlighted. A group whose root page is the current
+   page is marked active too, and Mintlify fills it the same way, which put two
+   stacked highlights on one page; the open group's own label stays plain. The
+   `text-shadow` is Mintlify's faux-bold. */
+:is(#sidebar-content, #mobile-nav) li[data-active] > button {
+  background: transparent;
+  color: var(--px-t1);
+  text-shadow: none;
+}
+
+:is(#sidebar-content, #mobile-nav) li[data-active] > a {
+  background: var(--px-fill-hover);
+  color: var(--px-t1);
+  font-weight: 500;
+  text-shadow: none;
+}
+
+html.dark :is(#sidebar-content, #mobile-nav) li[data-active] > a {
+  background: var(--px-accent-soft);
+  color: var(--px-accent);
 }
 
 /* Quickstart, Coding Agents, and PXI are groups only so they can expand; keyed
@@ -428,14 +652,101 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
 }
 
 /* --- Table of contents --------------------------------------------------- */
-/* `data-active` is applied client-side on scroll, so it is absent from SSR. */
+/* A 1px rail down the left; each entry overlaps it with its own 1px edge, and
+   the active entry lights that edge in the accent. `data-active` is applied
+   client-side on scroll, so it is absent from SSR. */
 
-/* Active entry is marked by colour alone — Mintlify also bolds it, which the
-   design does not. */
-.toc-item[data-active],
-.toc-item[data-active] a {
-  color: var(--px-accent);
+[data-layout-item='toc-title'] {
+  font-family: var(--px-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--px-t3);
+}
+
+#table-of-contents-content {
+  border-left: 1px solid var(--px-line);
+}
+
+#table-of-contents-content a {
+  display: block;
+  margin-left: -1px;
+  padding-left: 0.875rem;
+  border-left: 1px solid transparent;
+  color: var(--px-t3);
   font-weight: 400;
+}
+
+#table-of-contents-content a:hover {
+  color: var(--px-t1);
+}
+
+#table-of-contents-content .toc-item[data-depth='1'] > a {
+  padding-left: 1.625rem;
+}
+
+/* Colour and edge only — Mintlify also bolds it, which the design does not. */
+#table-of-contents-content .toc-item[data-active] > a {
+  color: var(--px-accent);
+  border-left-color: var(--px-accent);
+}
+
+/* --- Tabs ---------------------------------------------------------------- */
+/* Page tabs and code-group tabs share the nav tabs' treatment: muted until
+   active, then full-strength text over a thin accent underline. */
+
+.tabs [data-component-part='tabs-list'] {
+  border-bottom-color: var(--px-line);
+}
+
+.tabs [data-component-part='tab-button'] {
+  color: var(--px-t3);
+  font-weight: 500;
+}
+
+.tabs [data-component-part='tab-button'][data-active='true'] {
+  color: var(--px-t1);
+  border-bottom-color: var(--px-accent);
+}
+
+/* Tab icons are masks over a fixed fill (accent when active, near-black or
+   near-white otherwise), so they drifted from their muted labels. Following
+   the label colour keeps each tab one tone. Doubled for the `dark:` fill. */
+.tab-icon.tab-icon {
+  background-color: currentColor;
+}
+
+/* Code-group tabs are a quiet header strip: muted labels, and the active one in
+   full-strength text over the accent underline that Mintlify draws as the
+   tab's second child. The code sits in an inset panel below the strip. */
+.code-group [role='tab'] {
+  color: var(--px-t3);
+  font-weight: 500;
+  transition: color 120ms ease;
+}
+
+.code-group [role='tab'] > div:first-child {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+.code-group [role='tab']:hover {
+  color: var(--px-t1);
+}
+
+.code-group [role='tab'][aria-selected='true'] {
+  color: var(--px-t1);
+}
+
+.code-group [role='tab'][aria-selected='true'] > div:not(:first-child) {
+  background-color: var(--px-accent) !important;
+}
+
+.code-group [role='tab']:focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: -2px;
+  border-radius: var(--px-radius-sm);
 }
 
 /* --- Surfaces ------------------------------------------------------------ */
@@ -461,23 +772,81 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
   border-radius: var(--px-radius-lg);
 }
 
+/* Page banners: the generated art that opens a page. A short strip keeps the
+   heading and first steps near the top. `cover` holds every banner to the
+   strip whatever its canvas; the art is centred with empty margins, so the
+   crop removes only ground. */
+img[src*='/docs-cards/banners/'] {
+  width: 100%;
+  aspect-ratio: 5 / 1;
+  object-fit: cover;
+}
+
 .accordion.accordion,
 .accordion-group.accordion-group {
-  border-radius: var(--px-radius-md);
+  border-radius: var(--px-radius-lg);
   border-color: var(--px-line);
 }
 
 .accordion.accordion {
-  background: var(--px-surface);
+  background: transparent;
+}
+
+.accordion-group.accordion-group > .accordion {
+  border-color: var(--px-line);
+}
+
+/* The header row: a light hover fill, the title in body weight over a muted
+   description, and the caret in the muted tone. */
+.accordion.accordion > summary {
+  padding: 0.875rem 1.25rem;
+  transition: background-color 120ms ease;
+}
+
+.accordion.accordion > summary:hover {
+  background: var(--px-fill);
+}
+
+.accordion.accordion [data-component-part='accordion-title'] {
+  color: var(--px-t1);
+  font-weight: 600;
+}
+
+.accordion.accordion [data-component-part='accordion-description'] {
+  color: var(--px-t2);
+  font-size: 0.875rem;
+}
+
+.accordion.accordion [data-component-part='accordion-caret-right'] svg {
+  color: var(--px-t3);
+}
+
+/* Opening by click or by a `#id` link focuses the summary. The details element
+   clips overflow, so the default ring showed only as a line under the header.
+   Draw it inside the row instead, and only for keyboard focus. */
+.accordion.accordion > summary:focus {
+  outline: none;
+}
+
+.accordion.accordion > summary:focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: -2px;
+}
+
+/* The open body sits under a hairline, so the header reads as a row and the
+   content as its panel. */
+.accordion.accordion[open] > summary + div {
+  border-top: 1px solid var(--px-line);
+  padding: 1rem 1.25rem 1.25rem;
 }
 
 /* --- Code ---------------------------------------------------------------- */
 
 .code-block.code-block,
 .code-group.code-group {
-  background: var(--px-code-bg);
+  background: var(--px-surface);
   border-color: var(--px-line);
-  border-radius: var(--px-radius-md);
+  border-radius: var(--px-radius-lg);
 }
 
 /* The inner scroll surface needs `!important` twice over: Shiki writes its theme
@@ -485,22 +854,26 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
    `html.dark .code-block-background { … !important }` also applies — which
    outranks a bare class even when important, hence the second rule. */
 .code-block-background {
-  background: var(--px-code-bg) !important;
+  background: var(--px-bg) !important;
 }
 
 html.dark .code-block-background {
-  background: var(--px-code-bg) !important;
+  background: var(--px-bg) !important;
 }
 
 #content :not(pre) > code {
-  background: var(--px-chip);
+  background: var(--px-fill);
+  color: var(--px-t1);
+  font-size: 0.85em;
+  padding: 0.15em 0.4em;
+  border: 0;
   border-radius: var(--px-radius-sm);
 }
 
 /* A code block without a `<CodeGroup>` puts its copy and Ask AI buttons over the
    code itself, and Mintlify backs them with a right-edge fade whose colors are
    written inline from the Shiki theme (`#FFFFFF` / `#0D1117`). Those cannot
-   track `--px-code-bg`, so the fade reads as a smear across the code field
+   track the surface token, so the fade reads as a smear across the code field
    rather than a fade into it. Grouped blocks keep their fade — their buttons
    live in the tab strip, so nothing overlaps the code. */
 .code-block:has([data-floating-buttons]) [data-fade-overlay] {
@@ -512,7 +885,7 @@ html.dark .code-block-background {
    the overlay element stays in the DOM. Applied by hand so a long line scrolling
    past passes behind an opaque chip rather than colliding with the glyphs. */
 [data-floating-buttons] button {
-  background: var(--px-chip);
+  background: var(--px-surface);
 }
 
 /* Code inside a callout sits on the page background, not the code surface — the
@@ -527,72 +900,51 @@ html.dark .callout .code-block-background {
 }
 
 /* --- Callouts ------------------------------------------------------------ */
-/* `data-callout-type` is undocumented but present on every callout. Callout
-   text is coloured by `!important` utilities, so overrides need it too. */
+/* Each type sets one colour; the shared rule turns it into a faint tint, a
+   barely-there outline and the icon colour. The text stays body colour, so a
+   callout reads as part of the page and its type is carried by the icon.
+   `data-callout-type` is undocumented but present on every callout. Callout
+   text and icons are coloured by `!important` utilities and `dark:` classes,
+   so the text colour needs `!important` too. */
 
-.callout {
-  border-radius: var(--px-radius-lg);
-}
-
+.callout[data-callout-type='note'] { --px-callout: var(--px-note); }
 .callout[data-callout-type='callout'],
-.callout[data-callout-type='info'] {
-  background: var(--px-surface);
-  border-color: var(--px-line);
+.callout[data-callout-type='info'] { --px-callout: var(--px-info); }
+.callout[data-callout-type='tip'],
+.callout[data-callout-type='check'] { --px-callout: var(--px-tip); }
+.callout[data-callout-type='warning'] { --px-callout: var(--px-warn); }
+.callout[data-callout-type='danger'] { --px-callout: var(--px-danger); }
+
+.callout.callout {
+  background: color-mix(in srgb, var(--px-callout) 6%, var(--px-bg));
+  border: 1px solid color-mix(in srgb, var(--px-callout) 16%, transparent);
+  border-radius: var(--px-radius-lg);
+  padding: 0.875rem 1.125rem;
 }
 
-.callout[data-callout-type='callout'] [data-component-part='callout-content'],
-.callout[data-callout-type='info'] [data-component-part='callout-content'] {
+.callout [data-component-part='callout-icon'] svg {
+  color: var(--px-callout);
+}
+
+.callout [data-component-part='callout-content'] {
   color: var(--px-t2) !important;
 }
 
-.callout[data-callout-type='tip'],
-.callout[data-callout-type='check'] {
-  background: var(--px-note);
-  border-color: var(--px-note-line);
-}
-
-.callout[data-callout-type='tip'] [data-component-part='callout-content'],
-.callout[data-callout-type='check'] [data-component-part='callout-content'] {
-  color: var(--px-note-t) !important;
-}
-
-.callout[data-callout-type='warning'] {
-  background: var(--px-warn);
-  border-color: var(--px-warn-line);
-}
-
-.callout[data-callout-type='warning'] [data-component-part='callout-content'] {
-  color: var(--px-warn-t) !important;
-}
-
-.callout[data-callout-type='note'] {
-  background: var(--px-blue);
-  border-color: var(--px-blue-line);
-}
-
-.callout[data-callout-type='note'] [data-component-part='callout-content'] {
-  color: var(--px-blue-t) !important;
-}
-
-.callout[data-callout-type='danger'] {
-  background: var(--px-danger);
-  border-color: var(--px-danger-line);
-}
-
-.callout[data-callout-type='danger'] [data-component-part='callout-content'] {
-  color: var(--px-danger-t) !important;
+.callout [data-component-part='callout-content'] strong {
+  color: var(--px-t1) !important;
 }
 
 /* --- Steps --------------------------------------------------------------- */
-/* The numbered indicator ships as a plain grey disc. The design draws it as an
-   accent-soft disc with a hairline accent ring and accent numeral. Reached via
-   `data-component-part`, which is stabler than the generated
-   `group/step-indicator` class (and needs no escaping). */
+/* The numbered indicator is a neutral disc: the steps' order is structure, not
+   emphasis, so it does not take the accent. Reached via `data-component-part`,
+   which is stabler than the generated `group/step-indicator` class (and needs
+   no escaping). */
 
 [data-component-part='step-number'] > div {
-  background: var(--px-accent-soft);
-  border: 1px solid var(--px-accent-line);
-  color: var(--px-accent);
+  background: var(--px-fill);
+  border: 0;
+  color: var(--px-t1);
+  font-family: var(--px-font-mono);
   font-weight: 500;
 }
 
@@ -626,15 +978,29 @@ html.dark .callout .code-block-background {
 }
 
 /* --- Tables -------------------------------------------------------------- */
+/* Rows are separated by hairlines only; the heading row gets the one stronger
+   rule. */
 
 #content th {
   color: var(--px-t1);
   font-weight: 600;
-  border-bottom: 1px solid var(--px-line);
+  border-bottom: 1px solid var(--px-line-strong);
 }
 
 #content td {
   border-bottom: 1px solid var(--px-line);
+}
+
+#content tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* --- Assistant bar ------------------------------------------------------- */
+
+[data-layout-item='assistant-bar'] {
+  background: var(--px-surface);
+  border-color: var(--px-line);
+  border-radius: var(--px-radius-pill);
 }
 
 /* --- Footer -------------------------------------------------------------- */
@@ -681,4 +1047,327 @@ table {
     font-weight: 500;
     color: var(--primary);
     text-decoration: none;
+}
+
+/* An attribute or field name in the first column must not break mid-word
+   (`llm.token_count.prompt_de` / `tails.*`). Mintlify wraps tables in a
+   horizontal scroll area, so a long name widens the column or scrolls. */
+#content td code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+#content td:first-child code {
+  white-space: nowrap;
+}
+
+/* Mintlify gives every cell `min-width: 150px`, so a table with five or more
+   columns overflows the content column. Wide tables get a smaller minimum. */
+#content table:has(th:nth-child(5)) :is(th, td) {
+  min-width: 7.5rem;
+}
+
+/* --- Home page ----------------------------------------------------------- */
+/* The hero, the parts lists of integrations and deployments, and the buttons
+   on docs/phoenix.mdx. Each part is a link with a small dark key that crops the
+   card art to its mark, like a key on a keypad. Selectors that Mintlify's prose
+   or `dark:` utilities also style are doubled, as in Surfaces. */
+
+.px-home-hero {
+  margin: 0.5rem 0 1.75rem;
+}
+
+.px-home-hero .px-home-hero__headline {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--px-t1);
+}
+
+.px-home-hero .px-home-hero__lead {
+  margin: 0;
+  max-width: 38rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--px-t2);
+}
+
+.px-home-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+#content .px-home-hero a.px-home-button.px-home-button {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--px-line-strong);
+  border-radius: var(--px-radius-md);
+  background: var(--px-bg);
+  color: var(--px-t1);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+#content .px-home-hero a.px-home-button.px-home-button:hover {
+  border-color: var(--px-t3);
+  color: var(--px-t1);
+}
+
+/* Light mode: an ink button, like the header's primary pill. Saturated cyan
+   with black text read as too loud on white. Dark mode keeps the cyan. */
+#content .px-home-hero a.px-home-button.px-home-button--primary {
+  border-color: var(--px-t1);
+  background: var(--px-t1);
+  color: var(--px-bg);
+}
+
+#content .px-home-hero a.px-home-button.px-home-button--primary:hover {
+  border-color: var(--px-accent);
+  background: var(--px-accent);
+  color: var(--px-bg);
+}
+
+html.dark #content .px-home-hero a.px-home-button.px-home-button--primary {
+  border-color: var(--px-accent-bg);
+  background: var(--px-accent-bg);
+  color: var(--px-on-accent);
+}
+
+html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover {
+  border-color: var(--px-accent);
+  background: var(--px-accent);
+  color: var(--px-on-accent);
+}
+
+#content .px-home-hero a.px-home-button:focus-visible,
+#content .px-home-parts a.px-home-part:focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: 2px;
+}
+
+#content .px-home-reasons ul {
+  display: grid;
+  counter-reset: reason;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  column-gap: 1.75rem;
+  list-style: none;
+  padding: 0;
+}
+
+#content .px-home-reasons ul > li {
+  counter-increment: reason;
+  position: relative;
+  margin: 0;
+  padding-block: 1rem;
+  border-top: 1px solid var(--px-line-strong);
+  color: var(--px-t2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+#content .px-home-reasons ul > li::before {
+  content: counter(reason, decimal-leading-zero);
+  position: absolute;
+  inset: 1.125rem auto auto 0;
+  background: none;
+  color: var(--px-accent);
+  font: 500 0.75rem/1.25rem var(--px-font-mono);
+}
+
+#content .px-home-reasons strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--px-t1);
+}
+
+/* One scrolling row of integrations per kind of source. */
+.px-home-parts {
+  margin: 0.5rem 0;
+}
+
+.px-home-parts__row {
+  display: grid;
+  row-gap: 0.5rem;
+  padding: 0.75rem 0;
+}
+
+.px-home-parts .px-home-parts__label {
+  margin: 0;
+  font-family: var(--px-font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--px-t3);
+}
+
+/* Each row scrolls sideways in a loop. The track holds the list twice and
+   moves by half its width, so the loop has no seam. Hover or keyboard focus
+   pauses it; the copy is hidden from assistive technology and the tab order.
+   With reduced motion, the copy goes away and the list wraps. */
+.px-home-parts__viewport {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+}
+
+.px-home-parts__marquee {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  animation: px-home-marquee 60s linear infinite;
+}
+
+.px-home-parts__marquee--reverse {
+  animation-direction: reverse;
+}
+
+.px-home-parts__row:hover .px-home-parts__marquee,
+.px-home-parts__row:focus-within .px-home-parts__marquee {
+  animation-play-state: paused;
+}
+
+@keyframes px-home-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.px-home-parts__items {
+  display: flex;
+  flex: none;
+  gap: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-home-parts__marquee {
+    width: auto;
+    animation: none;
+  }
+
+  .px-home-parts__viewport {
+    mask-image: none;
+  }
+
+  .px-home-parts__items {
+    flex-wrap: wrap;
+    flex: 1;
+  }
+
+  .px-home-parts__items--copy {
+    display: none;
+  }
+}
+
+#content .px-home-parts a.px-home-part.px-home-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 0.25rem;
+  border: 0;
+  color: var(--px-t1);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+#content .px-home-parts a.px-home-part.px-home-part:hover {
+  color: var(--px-t1);
+  text-decoration: underline;
+  text-decoration-color: var(--px-line);
+  text-underline-offset: 0.25em;
+}
+
+.px-home-part__name {
+  white-space: nowrap;
+}
+
+.px-home-parts--deploy {
+  margin-block: 1rem;
+}
+
+/* The card art is a 16:9 dark panel with a white mark in the middle. The key
+   shows only the middle, and a blend mode drops the panel so the mark sits
+   on the page by itself. */
+.px-home-part__mark {
+  position: relative;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  overflow: hidden;
+}
+
+.px-home-part__mark img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 160%;
+  margin: 0;
+  border-radius: 0;
+  transform: translate(-50%, -50%);
+  filter: invert(1) brightness(1.1);
+  mix-blend-mode: multiply;
+}
+
+html.dark .px-home-part__mark img {
+  filter: invert(1) brightness(1.1) invert(1);
+  mix-blend-mode: screen;
+}
+
+#content .px-home-parts a.px-home-parts__more {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+#content .px-home-parts a.px-home-parts__more::after {
+  content: " \2192";
+}
+
+/* The feature tabs stack their panels in one grid cell, so the tallest panel
+   sets the height and switching tabs does not move the sections below. The
+   inactive panels keep Mintlify's `hidden` class; here they are invisible
+   instead of removed, which also hides them from assistive technology. */
+.px-home-features .tabs > [data-component-part='tabs-list'] + div {
+  display: grid;
+}
+
+.px-home-features [data-component-part='tab-content'] {
+  grid-area: 1 / 1;
+}
+
+.px-home-features [data-component-part='tab-content'].hidden {
+  display: block;
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .px-home-hero .px-home-hero__headline {
+    font-size: 1.5rem;
+  }
+
+}
+
+/* A <Diagram> renders four iframes (two themes, two layouts) and Mintlify wraps
+   each in a div with 20px margins. Only one iframe shows, but the empty wrappers
+   kept their margins and left a gap of about 60px under every diagram. The
+   margin moves to the iframe, which has none when it is hidden. */
+div.justify-center:has(> iframe[src*='/docs-diagrams/']) {
+  margin-block: 0;
+}
+
+div.justify-center > iframe[src*='/docs-diagrams/'] {
+  margin-block: 1.25rem;
 }

@@ -36,7 +36,6 @@ Default to **including** every published `.mdx` page that exists in `docs.json` 
 - Pre-built evaluation metrics — list each metric page (faithfulness, toxicity, hallucination, RAG relevance, etc.) so agents can find them by name
 - Evaluation integrations — list each provider's evals page (Ragas, Cleanlab, UQLM, MLflow, OpenAI evals, Anthropic evals, etc.); these are real docs pages with usable code
 - Release notes — list each individual release note. Group by year under a `## Release Notes` section with `### YYYY` subsections so the section stays scannable
-- Cookbook pages with substantial prose content (code samples, written explanation, configuration walkthroughs)
 
 **Include as individual entries under Integrations:**
 - All LLM provider pages (OpenAI, Anthropic, Bedrock, Google GenAI, etc.) and their tracing/evals sub-pages
@@ -49,7 +48,6 @@ Default to **including** every published `.mdx` page that exists in `docs.json` 
 - Agent-assisted setup page — for AI coding agents, not human developers or LLM documentation consumers
 - Interactive demos and sandbox links (e.g., Phoenix Demo) — agents cannot interact with live demos
 - Colab / Jupyter notebook links (e.g., End-to-End Features Notebook) — agents cannot parse `.ipynb` hosted on Colab
-- Cookbook pages that are **only** a Colab embed with no prose
 - Bare external links that have no docs page behind them (e.g., a raw `github.com` URL). Note: docs *about* GitHub (issues, contributing) are fine to keep
 - Translated pages (`documentation/jp.mdx`, `zh.mdx`)
 - Draft or temporary pages
@@ -145,7 +143,6 @@ Some false positives are expected — directory URLs that resolve via the docs f
 11. **SDK & API Reference** — Python, TypeScript, REST, OpenInference
 12. **Self-Hosting** — deployment and configuration
 13. **Phoenix Cloud** — managed service
-14. **Cookbooks** — example notebooks
 
 ## Writing good titles
 

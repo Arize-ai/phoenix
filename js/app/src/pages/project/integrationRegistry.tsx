@@ -944,7 +944,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenLLMetryCodePython,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/tracing/concepts-tracing/translating-conventions",
+          "https://arize.com/docs/phoenix/integrations/python/openllmetry/openllmetry-tracing",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openllmetry",
       },

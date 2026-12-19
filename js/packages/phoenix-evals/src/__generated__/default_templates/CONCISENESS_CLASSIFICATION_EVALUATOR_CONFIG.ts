@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const CONCISENESS_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const CONCISENESS_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "conciseness",
   description: "Evaluate whether model outputs are concise and free of unnecessary content.",
   optimizationDirection: "MAXIMIZE",
@@ -57,4 +57,4 @@ Is the output concise or verbose?
   "concise": 1,
   "verbose": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

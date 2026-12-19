@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test prompt versions on a dataset, then move the tag</title>
+<meta name="description" content="Three versions of an evaluator prompt, tested on a dataset in the playground. Version 1 agrees with 28 of 40 expected outputs, version 2 with 33, and version 3 with 37. Saving a version does not change what the project runs: the project evaluator keeps running version 1, the version its tag points to. When the tag moves to version 3, new traces in the project are evaluated with version 3.">
+<meta name="diagram-wide" content="680x224">
+<meta name="diagram-narrow" content="340x540">
+<meta name="diagram-stills" content="3.6,5.6,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--surface); stroke: var(--line-soft); }
+  .best { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+  .meter { fill: var(--chip); }
+  .meter-fill { fill: var(--accent); }
+  .rail { stroke: var(--line); stroke-width: 1.5; }
+  .node { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .node-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .tag { fill: var(--accent); }
+  .tag-text { font-family: var(--mono); font-size: 10px; fill: var(--surface); letter-spacing: 0.06em; }
+  .flow { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .arrow { fill: var(--line); }
+  .name { font-size: 13px; fill: var(--t1); }
+  .value { font-family: var(--mono); font-size: 11px; fill: var(--t3); }
+  .version { font-family: var(--mono); font-size: 11px; fill: var(--t1); }
+  .ann { fill: var(--accent-soft); }
+  .ann-text { font-family: var(--mono); font-size: 10px; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp } = Diagram;
+
+const VERSIONS = [
+  { name: "v1", agree: 28, at: 0.2 },
+  { name: "v2", agree: 33, at: 1.4 },
+  { name: "v3", agree: 37, at: 2.6 },
+];
+const EXAMPLES = 40;
+const BEST_AT = 4.0;
+const MOVE = [4.8, 5.8];
+// New traces in the project, and the time each one arrives.
+const TRACES = [0.6, 1.8, 3.0, 4.2, 6.4, 7.4, 8.4];
+const VISIBLE = { wide: 4, narrow: 3 };
+
+Diagram.start({
+  duration: 9.6,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const VISIBLE_TRACES = VISIBLE[layout];
+    // Three columns side by side, or three blocks stacked.
+    const columns = narrow
+      ? [{ x: 0, y: 0, w: width }, { x: 0, y: 236, w: width }, { x: 0, y: 376, w: width }]
+      : [{ x: 0, y: 0, w: 200 }, { x: 244, y: 0, w: 188 }, { x: 476, y: 0, w: 204 }];
+    const heads = [
+      { kicker: "PLAYGROUND", label: "Dataset, 40 examples" },
+      { kicker: "EVALUATOR PROMPT", label: "Versions + tag" },
+      { kicker: "PROJECT", label: "Incoming traces" },
+    ];
+    heads.forEach((head, i) => {
+      const c = columns[i];
+      el("text", { class: "kicker", x: c.x, y: c.y + 16, text: head.kicker }, svg);
+      el("text", { class: "label", x: c.x, y: c.y + 36, text: head.label }, svg);
+    });
+
+    // Playground: each version and how many results agree with the expected outputs.
+    const pg = columns[0];
+    const rowH = 44;
+    const pgTop = pg.y + 54;
+    const versionRows = VERSIONS.map((version, i) => {
+      const y = pgTop + i * (rowH + 8);
+      const g = el("g", { opacity: 0 }, svg);
+      el("rect", { class: "row", x: pg.x, y, width: pg.w, height: rowH, rx: 6 }, g);
+      el("text", { class: "version", x: pg.x + 12, y: y + 18, text: version.name }, g);
+      el("text", { class: "value", x: pg.x + pg.w - 12, y: y + 18, "text-anchor": "end", text: `${version.agree}/${EXAMPLES} match` }, g);
+      const meterW = pg.w - 24;
+      el("rect", { class: "meter", x: pg.x + 12, y: y + 28, width: meterW, height: 5, rx: 2.5 }, g);
+      const fill = el("rect", { class: "meter-fill", x: pg.x + 12, y: y + 28, width: 0, height: 5, rx: 2.5 }, g);
+      return { g, fill, meterW, y };
+    });
+    const best = el("rect", { class: "best", x: pg.x + 0.75, y: versionRows[2].y, width: pg.w - 1.5, height: rowH, rx: 6, opacity: 0 }, svg);
+
+    // Evaluator prompt: a rail of versions, and the tag that the project follows.
+    const ev = columns[1];
+    const railY = narrow ? ev.y + 80 : ev.y + 128;
+    const nodeX = VERSIONS.map((_, i) => ev.x + 24 + i * ((ev.w - 48) / 2));
+    el("line", { class: "rail", x1: nodeX[0], y1: railY, x2: nodeX[2], y2: railY }, svg);
+    const nodes = VERSIONS.map((version, i) => {
+      const g = el("g", { opacity: 0 }, svg);
+      const circle = el("circle", { class: "node", cx: nodeX[i], cy: railY, r: 9 }, g);
+      el("text", { class: "version", x: nodeX[i], y: railY + 28, "text-anchor": "middle", text: version.name }, g);
+      return { g, circle };
+    });
+    const tag = el("g", {}, svg);
+    el("rect", { class: "tag", x: -20, y: -11, width: 40, height: 18, rx: 4 }, tag);
+    el("path", { class: "tag", d: "M-5 7 L0 12 L5 7 Z" }, tag);
+    el("text", { class: "tag-text", x: 0, y: 2, "text-anchor": "middle", text: "TAG" }, tag);
+    const tagY = railY - 26;
+
+    // Project: traces arrive; each result names the version that evaluated it.
+    const pr = columns[2];
+    const traceH = 30;
+    const prTop = pr.y + 54;
+    const traceRows = TRACES.map((at, i) => {
+      const g = el("g", { opacity: 0 }, svg);
+      el("rect", { class: "row", x: 0, y: 0, width: pr.w, height: traceH, rx: 6 }, g);
+      el("text", { class: "name", x: 12, y: 19.5, text: `trace ${i + 1}` }, g);
+      el("rect", { class: "ann", x: pr.w - 108, y: 7, width: 96, height: 16, rx: 4 }, g);
+      el("text", { class: "ann-text", x: pr.w - 60, y: 18.5, "text-anchor": "middle", text: "" }, g);
+      return { g, at, label: g.lastChild };
+    });
+
+    // Dashed links between the three parts.
+    const link = (x1, y1, x2, y2) => {
+      el("path", { class: "flow", d: `M${x1} ${y1} L${x2} ${y2}` }, svg);
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      el("path", { class: "arrow", d: "M0 0 L-7 -4 L-7 4 Z", transform: `translate(${x2} ${y2}) rotate(${(angle * 180) / Math.PI})` }, svg);
+    };
+    if (narrow) {
+      link(width / 2, pgTop + 3 * (rowH + 8) + 2, width / 2, ev.y - 6);
+      link(width / 2, railY + 40, width / 2, pr.y - 6);
+    } else {
+      link(pg.x + pg.w + 8, railY, ev.x - 8, railY);
+      link(ev.x + ev.w + 4, railY, pr.x - 8, railY);
+    }
+
+    return (t) => {
+      VERSIONS.forEach((version, i) => {
+        const shown = ease(seg(t, version.at, version.at + 0.4));
+        versionRows[i].g.setAttribute("opacity", shown);
+        versionRows[i].fill.setAttribute("width", versionRows[i].meterW * (version.agree / EXAMPLES) * ease(seg(t, version.at + 0.2, version.at + 1)));
+        nodes[i].g.setAttribute("opacity", shown);
+      });
+      const bestOn = seg(t, BEST_AT, BEST_AT + 0.4);
+      best.setAttribute("opacity", bestOn);
+
+      const move = ease(seg(t, ...MOVE));
+      const tagX = lerp(nodeX[0], nodeX[2], move);
+      tag.setAttribute("transform", `translate(${tagX} ${tagY})`);
+      const current = move >= 1 ? 2 : 0;
+      nodes.forEach((node, i) => node.circle.setAttribute("class", i === current ? "node-on" : "node"));
+
+      const arrived = TRACES.filter((at) => t >= at).length;
+      traceRows.forEach((row, i) => {
+        const position = arrived - 1 - i;
+        const appear = ease(seg(t, row.at, row.at + 0.4));
+        const slide = position >= 0 ? position - (1 - ease(seg(t, TRACES[arrived - 1], TRACES[arrived - 1] + 0.4))) : 0;
+        const y = prTop + clamp(slide, -1, VISIBLE_TRACES) * (traceH + 6);
+        row.g.setAttribute("transform", `translate(${pr.x} ${y})`);
+        const fadeOut = position >= VISIBLE_TRACES - 1 ? clamp(VISIBLE_TRACES - slide) : 1;
+        row.g.setAttribute("opacity", position >= 0 ? appear * fadeOut : 0);
+        row.label.textContent = `annotation · ${row.at >= MOVE[1] ? "v3" : "v1"}`;
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

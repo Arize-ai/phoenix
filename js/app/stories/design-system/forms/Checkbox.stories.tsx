@@ -43,6 +43,7 @@ const SELECTIONS: { label: string; props: Partial<CheckboxProps> }[] = [
 const STATES: { label: string; props: Partial<CheckboxProps> }[] = [
   { label: "Default", props: {} },
   { label: "Hovered", props: { isHovered: true } },
+  { label: "Read only", props: { isReadOnly: true } },
   { label: "Disabled", props: { isDisabled: true } },
   { label: "Invalid", props: { isInvalid: true } },
 ];

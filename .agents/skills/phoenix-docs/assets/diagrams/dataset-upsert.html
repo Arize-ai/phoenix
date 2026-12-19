@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How an upload with example_id_key produces the next dataset version</title>
+<meta name="description" content="Version 3 of a dataset holds examples ex-001, ex-002 and ex-003. An upload with create_dataset and example_id_key holds ex-001 with the same content, ex-002 with a changed answer, and a new ID, ex-004. Phoenix matches the rows by ID. ex-001 is unchanged and keeps its version 3 revision. ex-002 is updated. ex-003 is not in the upload, so it is deleted from version 4. ex-004 is created. Only the created, updated and deleted examples get a new revision in version 4.">
+<meta name="diagram-wide" content="680x268">
+<meta name="diagram-narrow" content="340x548">
+<meta name="diagram-stills" content="1.2,4.4,10">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--surface); stroke: var(--line-soft); stroke-width: 1; }
+  .row-active { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
+  .row-changed { fill: var(--accent-soft); stroke: none; }
+  .row-removed { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 3; }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 3; }
+  .slot-active { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .id { font-family: var(--mono); font-size: 13px; fill: var(--t1); }
+  .value { font-size: 13px; fill: var(--t2); }
+  .faded { fill: var(--t3); }
+  .strike { stroke: var(--t3); stroke-width: 1.2; }
+  .link { stroke: var(--line); stroke-width: 1.2; fill: none; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .arrow { fill: var(--line); }
+  .arrow-on { fill: var(--accent); }
+  .tag-same { fill: var(--chip); }
+  .tag-change { fill: var(--surface); }
+  .tag-removed { fill: var(--accent-soft); }
+  .tag-text-same { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t3); }
+  .tag-text-change { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--accent); }
+  .code { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+// One entry per example ID. A null value means the ID is not on that side.
+const ROWS = [
+  { id: "ex-001", before: "4", upload: "4", outcome: "unchanged" },
+  { id: "ex-002", before: "7", upload: "11", outcome: "updated" },
+  { id: "ex-003", before: "Blue", upload: null, outcome: "deleted" },
+  { id: "ex-004", before: null, upload: "Paris", outcome: "created" },
+];
+const BEFORE_AT = 0.1;
+const UPLOAD_AT = 0.8;
+const STEP_AT = [1.9, 3.5, 5.1, 6.7];
+const STEP = 1.4;
+const CAPTION_AT = 8.3;
+const ROW_H = 34;
+const ROW_GAP = 8;
+const TAG_W = 80;
+const PAD = 16;
+
+Diagram.start({
+  duration: 10,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const rowsTop = 50;
+    const rowsBottom = rowsTop + ROWS.length * (ROW_H + ROW_GAP) - ROW_GAP;
+    // Version 3 and the upload side by side; version 4 to their right, or below them.
+    const columns = narrow
+      ? [
+          { x: 0, w: 152, top: rowsTop },
+          { x: 188, w: 152, top: rowsTop },
+          { x: 0, w: width, top: rowsBottom + 30 + rowsTop },
+        ]
+      : [
+          { x: 0, w: 156, top: rowsTop },
+          { x: 220, w: 156, top: rowsTop },
+          { x: 440, w: 240, top: rowsTop },
+        ];
+    const heads = [
+      { kicker: "CURRENT", label: "Version 3" },
+      { kicker: "UPLOAD", label: "Incoming rows" },
+      { kicker: "NEW VERSION", label: "Version 4" },
+    ];
+    heads.forEach((head, i) => {
+      const column = columns[i];
+      const headTop = column.top - rowsTop;
+      el("text", { class: "kicker", x: column.x, y: headTop + 16, text: head.kicker }, svg);
+      el("text", { class: "label", x: column.x, y: headTop + 36, text: head.label }, svg);
+    });
+    const rowY = (column, i) => column.top + i * (ROW_H + ROW_GAP);
+    // The value column starts a fixed gap after the widest ID.
+    const probe = el("text", { class: "id", text: "ex-000" }, svg);
+    const valueOffset = PAD + probe.getComputedTextLength() + 14;
+    probe.remove();
+
+    const drawRow = ({ column, i, value, parent }) => {
+      const y = rowY(column, i);
+      const g = el("g", { opacity: 0 }, parent);
+      const box = el("rect", { class: "row", x: column.x + 0.75, y: y + 0.75, width: column.w - 1.5, height: ROW_H - 1.5, rx: 6 }, g);
+      const idText = el("text", { class: "id", x: column.x + PAD, y: y + 21.5, text: ROWS[i].id }, g);
+      const valueText = el("text", { class: "value", x: column.x + valueOffset, y: y + 21.5, text: value }, g);
+      return { g, box, idText, valueText, y };
+    };
+    const drawSlot = ({ column, i }) => {
+      const y = rowY(column, i);
+      const g = el("g", { opacity: 0 }, svg);
+      const slot = el("rect", { class: "slot", x: column.x + 0.75, y: y + 0.75, width: column.w - 1.5, height: ROW_H - 1.5, rx: 6 }, g);
+      el("text", { class: "chip-text", x: column.x + column.w / 2, y: y + 21, "text-anchor": "middle", text: "NO ROW" }, g);
+      return { g, slot };
+    };
+
+    const before = ROWS.map((row, i) =>
+      row.before == null ? drawSlot({ column: columns[0], i }) : drawRow({ column: columns[0], i, value: row.before, parent: svg }),
+    );
+    const upload = ROWS.map((row, i) =>
+      row.upload == null ? drawSlot({ column: columns[1], i }) : drawRow({ column: columns[1], i, value: row.upload, parent: svg }),
+    );
+
+    // Links that pair a version 3 row with the upload row of the same ID.
+    const links = ROWS.map((row, i) => {
+      if (row.before == null || row.upload == null) return null;
+      const y = rowY(columns[0], i) + ROW_H / 2;
+      const x1 = columns[0].x + columns[0].w + 4;
+      const x2 = columns[1].x - 4;
+      return el("path", { class: "link", d: `M${x1} ${y} L${x2} ${y}`, opacity: 0 }, svg);
+    });
+
+    // Wide: an arrow per row into version 4. Narrow: one arrow down into version 4.
+    const arrowHead = (x, y, angle, parent) =>
+      el("path", { class: "arrow", d: "M0 0 L-7 -4 L-7 4 Z", transform: `translate(${x} ${y}) rotate(${angle})` }, parent);
+    const feeds = narrow
+      ? []
+      : ROWS.map((_, i) => {
+          const y = rowY(columns[1], i) + ROW_H / 2;
+          const g = el("g", { opacity: 0 }, svg);
+          const line = el("path", { class: "link", d: `M${columns[1].x + columns[1].w + 4} ${y} L${columns[2].x - 6} ${y}` }, g);
+          const head = arrowHead(columns[2].x - 4, y, 0, g);
+          return { g, line, head };
+        });
+    if (narrow) {
+      const x = width / 2;
+      // The arrowhead stops 4 px above the cap height of the version 4 kicker.
+      const tipY = columns[2].top - rowsTop + 4;
+      el("path", { class: "link", d: `M${x} ${rowsBottom + 6} L${x} ${tipY - 2}` }, svg);
+      arrowHead(x, tipY, 90, svg);
+    }
+
+    // Version 4: one row per ID, with its outcome.
+    const after = ROWS.map((row, i) => {
+      const column = columns[2];
+      const value = row.outcome === "deleted" ? row.before : row.upload;
+      const drawn = drawRow({ column, i, value, parent: svg });
+      const changed = row.outcome !== "unchanged";
+      if (row.outcome === "deleted") {
+        drawn.box.setAttribute("class", "row-removed");
+        drawn.idText.setAttribute("class", "id faded");
+        drawn.valueText.setAttribute("class", "value faded");
+        const end = column.x + valueOffset + drawn.valueText.getComputedTextLength() + 4;
+        el("line", { class: "strike", x1: column.x + PAD - 4, y1: drawn.y + 17, x2: end, y2: drawn.y + 17 }, drawn.g);
+      } else if (changed) {
+        drawn.box.setAttribute("class", "row-changed");
+      }
+      const tagX = column.x + column.w - TAG_W - PAD;
+      const tagClass = { unchanged: "tag-same", updated: "tag-change", created: "tag-change", deleted: "tag-removed" }[row.outcome];
+      el("rect", { class: tagClass, x: tagX, y: drawn.y + 8, width: TAG_W, height: 18, rx: 4 }, drawn.g);
+      el("text", { class: changed ? "tag-text-change" : "tag-text-same", x: tagX + TAG_W / 2, y: drawn.y + 20.5, "text-anchor": "middle", text: row.outcome.toUpperCase() }, drawn.g);
+      return drawn;
+    });
+
+    // Caption: what gets a new revision.
+    const caption = el("g", { opacity: 0 }, svg);
+    const lastRowBottom = narrow ? columns[2].top + ROWS.length * (ROW_H + ROW_GAP) - ROW_GAP : rowsBottom;
+    const captionTop = lastRowBottom + 30;
+    const captionLines = narrow
+      ? [
+          [["Rows match by ", false], ["example_id_key", true], [".", false]],
+          [["Only created, updated and deleted", false]],
+          [["examples get a new revision.", false]],
+          [["Unchanged examples keep theirs.", false]],
+        ]
+      : [
+          [["Rows match by ", false], ["example_id_key", true], [". Only created, updated and deleted examples get a new revision;", false]],
+          [["an unchanged example keeps the revision it had in version 3.", false]],
+        ];
+    captionLines.forEach((parts, line) => {
+      const text = el("text", { class: "body", x: 0, y: captionTop + line * 19 }, caption);
+      parts.forEach(([part, code]) => el("tspan", { class: code ? "code" : null, text: part }, text));
+    });
+
+    return (t) => {
+      ROWS.forEach((row, i) => {
+        before[i].g.setAttribute("opacity", ease(seg(t, BEFORE_AT + i * 0.12, BEFORE_AT + i * 0.12 + 0.4)));
+        upload[i].g.setAttribute("opacity", ease(seg(t, UPLOAD_AT + i * 0.12, UPLOAD_AT + i * 0.12 + 0.4)));
+
+        const start = STEP_AT[i];
+        const active = t >= start && t < start + STEP;
+        if (before[i].box) before[i].box.setAttribute("class", active ? "row-active" : "row");
+        if (upload[i].box) upload[i].box.setAttribute("class", active ? "row-active" : "row");
+        if (before[i].slot) before[i].slot.setAttribute("class", active ? "slot-active" : "slot");
+        if (upload[i].slot) upload[i].slot.setAttribute("class", active ? "slot-active" : "slot");
+        if (links[i]) {
+          links[i].setAttribute("opacity", ease(seg(t, start, start + 0.3)));
+          links[i].setAttribute("class", active ? "link-on" : "link");
+        }
+        if (feeds[i]) {
+          feeds[i].g.setAttribute("opacity", ease(seg(t, start + 0.4, start + 0.7)));
+          feeds[i].line.setAttribute("class", active ? "link-on" : "link");
+          feeds[i].head.setAttribute("class", active ? "arrow-on" : "arrow");
+        }
+        const enter = ease(seg(t, start + 0.5, start + 0.9));
+        after[i].g.setAttribute("opacity", enter);
+        after[i].g.setAttribute("transform", `translate(${lerp(narrow ? 0 : -14, 0, enter)} ${lerp(narrow ? -8 : 0, 0, enter)})`);
+      });
+      caption.setAttribute("opacity", ease(seg(t, CAPTION_AT, CAPTION_AT + 0.5)));
+    };
+  },
+});
+</script>
+</body>
+</html>

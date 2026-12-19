@@ -28,7 +28,6 @@ import {
   usePaginationFragment,
   usePreloadedQuery,
 } from "react-relay";
-import { useSearchParams } from "react-router";
 
 import {
   ColorSwatch,
@@ -61,7 +60,16 @@ import {
 } from "@phoenix/components/core/tooltip";
 import { LineClamp } from "@phoenix/components/core/utility/LineClamp";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
+import { DecisionAnswerList } from "@phoenix/components/decision/DecisionAnswerList";
+import {
+  formatDecisionAnswers,
+  type NormalizedDecisionAnswer,
+} from "@phoenix/components/decision/decisionAnswers";
 import { useExperimentColors } from "@phoenix/components/experiment";
+import {
+  getDecisionRunAnswers,
+  getDecisionTaskQuestions,
+} from "@phoenix/components/experiment/decisionRunOutput";
 import { borderedTableCSS, tableCSS } from "@phoenix/components/table/styles";
 import type {
   AppTableFeatures,
@@ -70,11 +78,18 @@ import type {
 } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { SELECTED_SPAN_NODE_ID_PARAM } from "@phoenix/constants/searchParams";
+import { useStableSearchParams } from "@phoenix/hooks";
 import type { ExperimentCompareListPageQuery } from "@phoenix/pages/experiment/__generated__/ExperimentCompareListPageQuery.graphql";
 import type { ExperimentComparePageQueriesCompareListQuery as ExperimentComparePageQueriesCompareListQueryType } from "@phoenix/pages/experiment/__generated__/ExperimentComparePageQueriesCompareListQuery.graphql";
-import { ExperimentCompareDetailsDialog } from "@phoenix/pages/experiment/ExperimentCompareDetailsDialog";
+import {
+  ExperimentCompareSlideover,
+  findNavigationItemIndex,
+  getCompareRowProps,
+  useExperimentCompareSlideoverState,
+} from "@phoenix/pages/experiment/compareSlideover";
 import { ExperimentComparePageQueriesCompareListQuery } from "@phoenix/pages/experiment/ExperimentComparePageQueries";
 import { TraceDetailsDialog } from "@phoenix/pages/experiment/TraceDetailsDialog";
+import type { SelectedTraceDetails } from "@phoenix/pages/experiment/TraceDetailsDrawer";
 import { isObject } from "@phoenix/typeUtils";
 import { datasetEvaluatorsToAnnotationConfigs } from "@phoenix/utils/datasetEvaluatorUtils";
 import {
@@ -141,26 +156,25 @@ export function ExperimentCompareListPage({
 }: {
   queryRef: PreloadedQuery<ExperimentComparePageQueriesCompareListQueryType>;
 }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, updateSearchParams] = useStableSearchParams();
   const clearSelectedSpanSearchParam = useCallback(() => {
-    // Clear the URL search params for the span selection
-    setSearchParams(
-      (prev) => {
-        const newParams = new URLSearchParams(prev);
-        newParams.delete(SELECTED_SPAN_NODE_ID_PARAM);
-        return newParams;
+    updateSearchParams({
+      update: (currentSearchParams) => {
+        currentSearchParams.delete(SELECTED_SPAN_NODE_ID_PARAM);
+        return currentSearchParams;
       },
-      { replace: true }
-    );
-  }, [setSearchParams]);
-  const experimentIds = useMemo(
-    () => searchParams.getAll("experimentId"),
-    [searchParams]
+    });
+  }, [updateSearchParams]);
+  // Keyed on the picked IDs rather than the search params, which also carry
+  // view state that changes without the selection changing
+  const experimentIdsKey = JSON.stringify(searchParams.getAll("experimentId"));
+  const experimentIds: string[] = useMemo(
+    () => JSON.parse(experimentIdsKey),
+    [experimentIdsKey]
   );
 
-  const [selectedExampleIndex, setSelectedExampleIndex] = useState<
-    number | null
-  >(null);
+  const { state: slideoverState, openExample } =
+    useExperimentCompareSlideoverState();
   const [selectedTraceDetails, setSelectedTraceDetails] = useState<{
     traceId: string;
     projectId: string;
@@ -199,9 +213,6 @@ export function ExperimentCompareListPage({
                   experiment: node {
                     id
                     repetitions
-                    datasetVersion {
-                      id
-                    }
                     averageRunLatencyMs
                     runCount
                     costSummary {
@@ -214,6 +225,7 @@ export function ExperimentCompareListPage({
                       annotationName
                       meanScore
                     }
+                    ...decisionRunOutput_experiment
                   }
                 }
               }
@@ -295,6 +307,7 @@ export function ExperimentCompareListPage({
                     annotations {
                       edges {
                         annotation: node {
+                          ...decisionAnnotation_annotation @relay(mask: false)
                           name
                           score
                           label
@@ -328,6 +341,8 @@ export function ExperimentCompareListPage({
                           annotations {
                             edges {
                               annotation: node {
+                                ...decisionAnnotation_annotation
+                                  @relay(mask: false)
                                 name
                                 score
                                 label
@@ -388,6 +403,17 @@ export function ExperimentCompareListPage({
       {}
     );
   }, [annotationConfigs]);
+
+  const decisionQuestionsByExperimentId = useMemo(
+    () =>
+      new Map(
+        experiments.map((experiment) => [
+          experiment.id,
+          getDecisionTaskQuestions(experiment),
+        ])
+      ),
+    [experiments]
+  );
 
   const datasetId = aggregateData?.dataset.id;
   const baseExperiment = experiments[0];
@@ -481,8 +507,21 @@ export function ExperimentCompareListPage({
           referenceOutput: example.revision.referenceOutput,
           outputs: {
             baseExperimentValue: baseExperimentRun.output,
+            baseExperimentAnswers: getDecisionRunAnswers({
+              questions:
+                decisionQuestionsByExperimentId.get(baseExperiment?.id) ?? null,
+              output: baseExperimentRun.output,
+            }),
             compareExperimentValues: compareExperimentRuns.map(
               (run) => run?.output
+            ),
+            compareExperimentAnswers: repeatedRunGroups.map((group) =>
+              getDecisionRunAnswers({
+                questions:
+                  decisionQuestionsByExperimentId.get(group.experimentId) ??
+                  null,
+                output: group.runs[0]?.output,
+              })
             ),
           },
           tokens: {
@@ -514,12 +553,29 @@ export function ExperimentCompareListPage({
         return tableData;
       }) ?? []
     );
-  }, [data, annotationSummaries, compareExperimentIds, experimentIds]);
+  }, [
+    data,
+    annotationSummaries,
+    baseExperiment?.id,
+    compareExperimentIds,
+    decisionQuestionsByExperimentId,
+    experimentIds,
+  ]);
 
   type TableRow = (typeof tableData)[number];
   const columnHelper = useMemo(
     () => createColumnHelper<AppTableFeatures, TableRow>(),
     []
+  );
+
+  const hasRepetitions = baseExperiment.repetitions > 1;
+  const getRowNavigationItem = useCallback(
+    (row: Pick<TableRow, "example" | "externalId" | "repetitionNumber">) => ({
+      exampleId: row.example,
+      exampleExternalId: row.externalId,
+      baseRepetitionNumber: hasRepetitions ? row.repetitionNumber : undefined,
+    }),
+    [hasRepetitions]
   );
 
   const fetchMoreOnBottomReached = useCallback(
@@ -548,7 +604,7 @@ export function ExperimentCompareListPage({
     > = {
       header: "example",
       accessorKey: "example",
-      size: 110,
+      size: 200,
       cell: ({ row }) => {
         return (
           <Flex direction="row" gap="size-100" alignItems="center">
@@ -561,9 +617,7 @@ export function ExperimentCompareListPage({
               <IconButton
                 size="S"
                 aria-label="View experiment run details"
-                onPress={() => {
-                  setSelectedExampleIndex(row.index);
-                }}
+                onPress={() => openExample(getRowNavigationItem(row.original))}
                 css={css`
                   flex: none;
                 `}
@@ -658,18 +712,13 @@ export function ExperimentCompareListPage({
                 >
                   <ColorSwatch color={baseExperimentColor} shape="circle" />
                 </span>
-                <ContentPreviewTooltip content={value.baseExperimentValue}>
-                  <TextOverflow>
-                    <Text size="S" fontFamily="mono">
-                      {isObject(value.baseExperimentValue)
-                        ? JSON.stringify(value.baseExperimentValue)
-                        : String(value.baseExperimentValue)}
-                    </Text>
-                  </TextOverflow>
-                </ContentPreviewTooltip>
+                <ExperimentOutputPreview
+                  value={value.baseExperimentValue}
+                  decisionAnswers={value.baseExperimentAnswers}
+                />
               </Flex>
             </li>
-            {value.compareExperimentValues.map((value, index) => (
+            {value.compareExperimentValues.map((compareValue, index) => (
               <li key={index}>
                 <Flex direction="row" gap="size-100" alignItems="center">
                   <span
@@ -682,16 +731,11 @@ export function ExperimentCompareListPage({
                       shape="circle"
                     />
                   </span>
-                  {value ? (
-                    <ContentPreviewTooltip content={value}>
-                      <TextOverflow>
-                        <Text size="S" fontFamily="mono">
-                          {isObject(value)
-                            ? JSON.stringify(value)
-                            : String(value)}
-                        </Text>
-                      </TextOverflow>
-                    </ContentPreviewTooltip>
+                  {compareValue ? (
+                    <ExperimentOutputPreview
+                      value={compareValue}
+                      decisionAnswers={value.compareExperimentAnswers[index]}
+                    />
                   ) : (
                     <Text size="S" fontFamily="mono" color="gray-500">
                       not run
@@ -1164,6 +1208,8 @@ export function ExperimentCompareListPage({
     columnHelper,
     experiments,
     getExperimentColor,
+    getRowNavigationItem,
+    openExample,
   ]);
 
   // This component isn't compiled (it calls `useVirtualizer`), so memoize by
@@ -1246,9 +1292,41 @@ export function ExperimentCompareListPage({
       header.column.getSize();
   }
 
-  const exampleIds = useMemo(() => {
-    return rows.map((row) => row.original.example);
-  }, [rows]);
+  const navigationItems = useMemo(
+    () => rows.map((row) => getRowNavigationItem(row.original)),
+    [rows, getRowNavigationItem]
+  );
+  const { selectedExampleId, baseRepetitionNumber } = slideoverState;
+  const selectedRowId = useMemo(
+    () =>
+      rows[
+        findNavigationItemIndex({
+          items: navigationItems,
+          selectedExampleId,
+          baseRepetitionNumber,
+        })
+      ]?.id ?? null,
+    [rows, navigationItems, selectedExampleId, baseRepetitionNumber]
+  );
+  const loadNextPage = useCallback(() => {
+    loadNext(PAGE_SIZE);
+  }, [loadNext]);
+  const openTraceDialog = useCallback(
+    ({ traceId, projectId, title }: SelectedTraceDetails) => {
+      // A span selection left in the URL by another view (e.g. the grid
+      // view's trace drawer) belongs to a different trace, so drop it before
+      // this trace renders.
+      clearSelectedSpanSearchParam();
+      setSelectedTraceDetails({ traceId, projectId, dialogTitle: title });
+    },
+    [clearSelectedSpanSearchParam]
+  );
+  const handleRowClick = (rowId: string) => {
+    const row = rows.find((candidate) => candidate.id === rowId);
+    if (row != null) {
+      openExample(getRowNavigationItem(row.original));
+    }
+  };
 
   return (
     <View overflow="auto">
@@ -1311,72 +1389,34 @@ export function ExperimentCompareListPage({
                 table={table}
                 virtualRows={virtualizer.getVirtualItems()}
                 totalHeight={virtualizer.getTotalSize()}
+                selectedRowId={selectedRowId}
+                onRowClick={handleRowClick}
               />
             ) : (
               <TableBody
                 table={table}
                 virtualRows={virtualizer.getVirtualItems()}
                 totalHeight={virtualizer.getTotalSize()}
+                selectedRowId={selectedRowId}
+                onRowClick={handleRowClick}
               />
             )}
           </table>
         </div>
       </Flex>
-      <ViewportModalOverlay
-        isOpen={selectedExampleIndex !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) {
-            setSelectedExampleIndex(null);
-          }
-        }}
-      >
-        <ViewportModal size="fullscreen">
-          {selectedExampleIndex !== null &&
-            datasetId &&
-            rows[selectedExampleIndex] && (
-              <ExperimentCompareDetailsDialog
-                repetitionNumber={
-                  baseExperiment?.repetitions > 1
-                    ? rows[selectedExampleIndex].original.repetitionNumber
-                    : undefined
-                }
-                datasetId={datasetId}
-                datasetVersionId={baseExperiment?.datasetVersion?.id}
-                selectedExampleIndex={selectedExampleIndex}
-                selectedExampleId={rows[selectedExampleIndex].original.example}
-                selectedExampleExternalId={
-                  rows[selectedExampleIndex].original.externalId
-                }
-                baseExperimentId={baseExperiment?.id}
-                compareExperimentIds={compareExperimentIds}
-                exampleIds={exampleIds}
-                onExampleChange={(exampleIndex) => {
-                  if (
-                    exampleIndex === exampleIds.length - 1 &&
-                    !isLoadingNext &&
-                    hasNext
-                  ) {
-                    loadNext(PAGE_SIZE);
-                  }
-                  if (exampleIndex >= 0 && exampleIndex < exampleIds.length) {
-                    setSelectedExampleIndex(exampleIndex);
-                  }
-                }}
-                openTraceDialog={(traceId, projectId, title) => {
-                  // A span selection left in the URL by another view (e.g.
-                  // the grid view's trace drawer) belongs to a different
-                  // trace, so drop it before this trace renders.
-                  clearSelectedSpanSearchParam();
-                  setSelectedTraceDetails({
-                    traceId,
-                    projectId,
-                    dialogTitle: title,
-                  });
-                }}
-              />
-            )}
-        </ViewportModal>
-      </ViewportModalOverlay>
+      {datasetId && baseExperiment != null ? (
+        <ExperimentCompareSlideover
+          datasetId={datasetId}
+          baseExperimentId={baseExperiment.id}
+          compareExperimentIds={compareExperimentIds}
+          navigationItems={navigationItems}
+          totalItemCount={baseExperiment.runCount}
+          hasMoreItems={hasNext}
+          isLoadingMoreItems={isLoadingNext}
+          onLoadMoreItems={loadNextPage}
+          onOpenTrace={openTraceDialog}
+        />
+      ) : null}
       <ViewportModalOverlay
         isOpen={selectedTraceDetails !== null}
         onOpenChange={(isOpen) => {
@@ -1484,8 +1524,14 @@ function TableBody<T extends RowData>({
   table,
   virtualRows,
   totalHeight,
+  selectedRowId,
+  onRowClick,
 }: {
   table: Table<T>;
+  /** The row whose run is open in the compare slideover */
+  selectedRowId?: string | null;
+  /** Called with a row's ID when the row itself, not a control in it, is clicked */
+  onRowClick: (rowId: string) => void;
   /**
    * Read from the virtualizer by the caller: the virtualizer is a stable
    * object, so a compiled body reading it directly would never see new rows.
@@ -1502,10 +1548,17 @@ function TableBody<T extends RowData>({
     <tbody>
       {virtualRows.map((virtualRow, index) => {
         const row = rows[virtualRow.index];
+        const compareRowProps = getCompareRowProps({
+          rowId: row.id,
+          selectedRowId,
+          onRowClick,
+        });
         return (
           <tr
             key={row.id}
+            {...compareRowProps}
             style={{
+              ...compareRowProps.style,
               height: `${virtualRow.size}px`,
               transform: `translateY(${
                 virtualRow.start - index * virtualRow.size
@@ -1547,7 +1600,9 @@ function TableBody<T extends RowData>({
 //special memoized wrapper for our table body that we will use during column resizing
 export const MemoizedTableBody = memo(
   TableBody,
-  (prev, next) => prev.table.options.data === next.table.options.data
+  (prev, next) =>
+    prev.table.options.data === next.table.options.data &&
+    prev.selectedRowId === next.selectedRowId
 ) as typeof TableBody;
 
 const getAnnotationValue = (annotation: Annotation | undefined) => {
@@ -1561,11 +1616,45 @@ const calculateAverage = (
   return total === null || runCount === 0 ? null : total / runCount;
 };
 
+/** A run's output on one line, with the full output on hover. */
+function ExperimentOutputPreview({
+  value,
+  decisionAnswers,
+}: {
+  value: unknown;
+  decisionAnswers: NormalizedDecisionAnswer[] | null | undefined;
+}) {
+  if (decisionAnswers) {
+    return (
+      <ContentPreviewTooltip
+        content={value}
+        preview={<DecisionAnswerList answers={decisionAnswers} />}
+      >
+        <TextOverflow>
+          <Text size="S">{formatDecisionAnswers(decisionAnswers)}</Text>
+        </TextOverflow>
+      </ContentPreviewTooltip>
+    );
+  }
+  return (
+    <ContentPreviewTooltip content={value}>
+      <TextOverflow>
+        <Text size="S" fontFamily="mono">
+          {isObject(value) ? JSON.stringify(value) : String(value)}
+        </Text>
+      </TextOverflow>
+    </ContentPreviewTooltip>
+  );
+}
+
 function ContentPreviewTooltip({
   content,
+  preview,
   children,
 }: {
   content: unknown;
+  /** Shown instead of the content, when the content has a richer view. */
+  preview?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -1584,13 +1673,14 @@ function ContentPreviewTooltip({
           overflow-y: auto;
         `}
       >
-        {isObject(content) ? (
-          <JSONText json={content} disableTitle space={2} />
-        ) : (
-          <Text size="S" fontFamily="mono">
-            {String(content)}
-          </Text>
-        )}
+        {preview ??
+          (isObject(content) ? (
+            <JSONText json={content} disableTitle space={2} />
+          ) : (
+            <Text size="S" fontFamily="mono">
+              {String(content)}
+            </Text>
+          ))}
       </RichTooltip>
     </TooltipTrigger>
   );

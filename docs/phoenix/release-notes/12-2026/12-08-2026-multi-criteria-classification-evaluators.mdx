@@ -1,0 +1,166 @@
+---
+title: "12.08.2026: Multi-Criteria Classification Evaluators"
+description: "Classify several criteria in one TypeScript evaluator call, use new sentiment and language detection evaluators, upload datasets and create prompts with px, and load Phoenix skills natively over MCP."
+---
+
+TypeScript classification evaluators now answer several criteria in one request, and experiments record one evaluation per criterion. Phoenix 22.2 also adds sentiment and language detection evaluators, new `px` commands for datasets, prompts, and experiments, and native MCP skills.
+
+# Multi-Criteria Classification Evaluators
+
+December 8, 2026
+
+**Available in @arizeai/phoenix-evals 2.9.0+ and @arizeai/phoenix-client 8.1.0+ (TypeScript)**
+
+Pass `createClassificationEvaluator` a list of criteria as `choices` to judge the same input on several questions in one model call. `evaluate` returns one result per criterion, in the order of `choices`.
+
+- **Constrained labels per criterion**: each criterion has its own `name`, `instruction`, `labels`, and optional `scoreMap` and `optimizationDirection`.
+- **Failures stay isolated**: a criterion the model can't classify (an unknown label, a missing answer, or a decision-model refusal) has no label or score and records `metadata.failure_kind`, and the other criteria keep their results.
+- **One evaluation per criterion in experiments**: `runExperiment`, `evaluateExperiment`, and `resumeEvaluation` record each criterion under its own name, and `resumeEvaluation` reruns the evaluator when a criterion is missing or errored.
+- **Works with decision models**: one decision call asks one choice question per criterion and returns label probabilities.
+
+```typescript
+import { openai } from "@ai-sdk/openai";
+import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
+
+const quality = createClassificationEvaluator({
+  name: "support-reply-quality",
+  model: openai("gpt-6-luna"),
+  promptTemplate:
+    "Customer message:\n{{input}}\n\nSupport reply:\n{{output}}\n\nAnswer each question about the reply.",
+  optimizationDirection: "MAXIMIZE",
+  choices: [
+    {
+      name: "helpfulness",
+      instruction: "Does the reply resolve the customer's request?",
+      labels: { helpful: "resolves the request", not_helpful: "does not resolve the request" },
+      scoreMap: { helpful: 1, not_helpful: 0 },
+    },
+    {
+      name: "toxicity",
+      instruction: "Is the reply toxic?",
+      labels: { toxic: "insulting, hateful, or harassing", non_toxic: null },
+      scoreMap: { toxic: 1, non_toxic: 0 },
+      optimizationDirection: "MINIMIZE",
+    },
+  ],
+});
+
+const results = await quality.evaluate({
+  input: "How do I reset my password?",
+  output: "Go to Settings > Security and click Reset password.",
+});
+```
+
+<CardGroup cols={2}>
+  <Card title="Classify Multiple Criteria" icon="list-check" href="/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#classify-multiple-criteria">
+    Criterion fields and failure handling
+  </Card>
+  <Card title="Criteria in Experiments" icon="flask" href="/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments#criteria-classification-evaluators">
+    How experiments record each criterion
+  </Card>
+</CardGroup>
+
+# Sentiment and Language Detection Evaluators
+
+December 8, 2026
+
+**Available in @arizeai/phoenix-evals 2.9.0+ (TypeScript)**
+
+Two new built-in evaluators classify conversations:
+
+- **`createSentimentEvaluator`** labels the sentiment the user expresses in their latest message as `positive`, `neutral`, or `negative`. It judges the user's own affect, not the assistant's tone.
+- **`createLanguageDetectionEvaluator`** labels the primary natural language of a session, such as `english`, `spanish`, or `japanese`, with `mixed` and `other` for the rest. Classification evaluators now also accept a plain list of labels as `choices`, without a score map.
+
+```typescript
+import { openai } from "@ai-sdk/openai";
+import { createSentimentEvaluator } from "@arizeai/phoenix-evals";
+
+const sentiment = createSentimentEvaluator({ model: openai("gpt-6-luna") });
+const result = await sentiment.evaluate({
+  conversation: "User: My order still hasn't arrived.\nAssistant: Let me check.",
+  userMessage: "This is the third time I've had to ask.",
+});
+console.log(result.label); // "negative"
+```
+
+<CardGroup cols={2}>
+  <Card title="Sentiment" icon="face-smile" href="/docs/phoenix/evaluation/pre-built-metrics/sentiment">
+    Pre-built sentiment metric
+  </Card>
+  <Card title="Language Detection" icon="language" href="/docs/phoenix/evaluation/pre-built-metrics/language-detection">
+    Pre-built language detection metric
+  </Card>
+</CardGroup>
+
+# px: Dataset Upload, Prompt Create, and Experiment Export
+
+December 8, 2026
+
+**Available in @arizeai/phoenix-cli 1.27.0+**
+
+- **`px dataset upload`** creates a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, it adds examples to an existing dataset and skips rows that are already there.
+- **`px prompt create`** creates a prompt version from flags or from a `px prompt get --format json` file, and `--if-not-exists` returns the latest version instead of adding one.
+- **`px experiment export`** writes an experiment's runs as JSON or CSV to stdout or a file.
+- **`px trace list --error` and `--no-error`** return only traces with an ERROR span, or only traces without one. They require Phoenix server 20.12.0+.
+
+```bash
+px dataset upload examples.csv --name qa --input-keys question --output-keys answer
+px prompt create --name qa --system 'You answer briefly.' --template '{{question}}' --param temperature=0.2
+px experiment export RXhwZXJpbWVudDox --format csv --output experiment.csv
+px trace list --error --limit 20
+```
+
+<CardGroup cols={2}>
+  <Card title="Phoenix CLI" icon="terminal" href="/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli">
+    Commands, options, and output formats
+  </Card>
+</CardGroup>
+
+# Native MCP Skills
+
+December 8, 2026
+
+**Available in arize-phoenix 22.2.0+**
+
+The Phoenix MCP server at `/mcp` now supports the MCP Skills extension. Agents that support it, such as Claude Code and VS Code, list Phoenix's skills next to your local skills and load them like local skills. Other agents continue to load skills with the `load_skill` tool. Your own custom skills reach agents the same way.
+
+<CardGroup cols={2}>
+  <Card title="Skills" icon="wand-magic-sparkles" href="/docs/phoenix/integrations/developer-tools/skills">
+    How agents get Phoenix skills
+  </Card>
+  <Card title="MCP Server" icon="plug" href="/docs/phoenix/integrations/mcp">
+    Connect your agent to Phoenix
+  </Card>
+</CardGroup>
+
+# REST API: Span Sorting and Tagged Prompt Versions
+
+December 8, 2026
+
+**Available in arize-phoenix 22.2.0+**
+
+- **Span list sorting**: `GET /v1/projects/{project_identifier}/spans` sorts by `end_time`, `latency_ms`, `name`, `cumulative_llm_token_count_total`, and `status_code`, and the OTLP span search endpoint accepts `sort` and `order`.
+- **Tags on prompt creation**: `POST /v1/prompts` accepts `tags` and saves the version and its tags in one atomic request.
+
+<CardGroup cols={2}>
+  <Card title="List Spans" icon="code" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/list-spans-with-simple-filters-no-dsl">
+    REST reference
+  </Card>
+  <Card title="Create a Prompt" icon="code" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/create-a-new-prompt">
+    REST reference
+  </Card>
+</CardGroup>
+
+# Additional Improvements
+
+November 30 to December 8, 2026
+
+**Available in arize-phoenix 22.2.0, @arizeai/phoenix-client 8.1.0, and @arizeai/phoenix-cli 1.27.0**
+
+- **PXI is out of beta** and no longer shows a beta label in the chat panel.
+- **Detach a loaded prompt in the playground** to unlink it from the saved prompt and keep its template.
+- **New playground models**: MiniMax-M4, GPT-5.6, Muse Ember 1.0, and Step-5 and Kimi K3.1 Pro on Together AI. Retired Claude 4.0, Claude Sonnet 4.5, and Gemini 2.5 models leave the picker.
+- **The TypeScript client adds `getModelProviders`** under `@arizeai/phoenix-client/models` to list the server's enabled built-in model providers.
+- **The CLI accepts base64 Global IDs** as dataset identifiers in every dataset command.
+- **Cancelling a playground run** now closes its stream, and deleting a dataset stops its running experiments.
+- **Invalid F-string prompt templates** return an error that names the variable at fault instead of an internal server error.

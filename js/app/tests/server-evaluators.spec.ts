@@ -1,19 +1,6 @@
 import { randomUUID } from "crypto";
-import { expect, test, type Page } from "@playwright/test";
-
-function datasetRow(page: Page, datasetName: string) {
-  return page.getByTestId("datasets-table").getByRole("row").filter({
-    hasText: datasetName,
-  });
-}
-
-function datasetNameLink(page: Page, datasetName: string) {
-  return datasetRow(page, datasetName)
-    .locator("a")
-    .filter({
-      hasText: new RegExp(`^${datasetName}$`),
-    });
-}
+import type { Request } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test.describe.serial("Server Evaluators", () => {
   const datasetName = `test-dataset-${randomUUID()}`;
@@ -49,12 +36,6 @@ test.describe.serial("Server Evaluators", () => {
 
     // Wait for dialog to close and verify we're on the new dataset page
     await expect(page.getByTestId("dialog")).not.toBeVisible();
-
-    // Wait for the dataset to appear in the table
-    await expect(datasetRow(page, datasetName)).toBeVisible();
-
-    // Navigate to the dataset to verify it was created
-    await datasetNameLink(page, datasetName).click({ force: true });
     await page.waitForURL("**/datasets/**/examples");
 
     // Verify dataset was created
@@ -271,12 +252,10 @@ test.describe.serial("Server Evaluators", () => {
     // Click the label text instead which properly toggles the switch.
     await page.getByText("Case sensitive", { exact: true }).click();
 
-    // Click Update button. Scope to the dialog so the accessible name does not
-    // also match the "Dismiss update notification" button in the version notice.
-    await page
-      .getByTestId("dialog")
-      .getByRole("button", { name: "Update" })
-      .click();
+    // Click Update button. Target the form's submit test id so the click does
+    // not also match the "Dismiss update notification" button in the version
+    // notice.
+    await page.getByTestId("builtin-evaluator-form-submit-button").click();
 
     // Wait for dialog to close
     await expect(page.getByTestId("dialog")).not.toBeVisible();
@@ -382,11 +361,12 @@ test.describe.serial("Server Evaluators", () => {
     await descriptionInput.clear();
     await descriptionInput.fill(updatedDescription);
 
-    // Click Update button. Scope to the dialog so the accessible name does not
-    // also match the "Dismiss update notification" button in the version notice.
+    // Click Update button. Scope to the dialog and match exactly so the
+    // accessible name does not also match the "Dismiss update notification"
+    // button in the version notice.
     await page
       .getByTestId("dialog")
-      .getByRole("button", { name: "Update" })
+      .getByRole("button", { name: "Update", exact: true })
       .click();
 
     // Wait for dialog to close
@@ -551,5 +531,73 @@ test.describe.serial("Server Evaluators", () => {
     await expect(
       page.getByRole("heading", { name: prebuiltCodeEvaluatorName })
     ).toBeVisible();
+  });
+
+  test("does not show a cached prompt after deleting its evaluator", async ({
+    page,
+  }) => {
+    await page.goto("/prompts");
+    const associatedPromptRow = page.getByRole("row").filter({
+      has: page.getByRole("link", {
+        name: new RegExp(`^${prebuiltLLMEvaluatorName}-evaluator-`),
+      }),
+    });
+    await expect(associatedPromptRow).toBeVisible();
+
+    await page.getByRole("link", { name: /^Datasets & Experiments/ }).click();
+    await page.getByRole("link", { name: datasetName }).click();
+    await page.getByRole("tab", { name: /Evaluators/i }).click();
+    const evaluatorRow = page.getByRole("row").filter({
+      has: page.getByRole("link", {
+        name: prebuiltLLMEvaluatorName,
+        exact: true,
+      }),
+    });
+    await evaluatorRow
+      .getByRole("button", { name: "Evaluator actions" })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("checkbox", { name: "Delete associated prompt" })
+    ).toBeChecked();
+    await dialog.getByRole("button", { name: "Delete Evaluator" }).click();
+    await expect(evaluatorRow).toHaveCount(0);
+
+    // Hold the list request so a fast response cannot hide a stale first paint.
+    const isPromptsListRequest = (request: Request): boolean => {
+      if (!request.url().endsWith("/graphql") || request.method() !== "POST") {
+        return false;
+      }
+      const query: unknown = request.postDataJSON()?.query;
+      return (
+        typeof query === "string" &&
+        /^query (promptsLoaderQuery|PromptsTablePromptsQuery)\b/.test(query)
+      );
+    };
+    let resumeList = (): void => undefined;
+    const holdList = new Promise<void>((resolve) => {
+      resumeList = resolve;
+    });
+    await page.route("**/graphql", async (route) => {
+      if (isPromptsListRequest(route.request())) {
+        await holdList;
+      }
+      await route.continue();
+    });
+
+    try {
+      await Promise.all([
+        page.waitForRequest(isPromptsListRequest),
+        page.getByRole("link", { name: /^Prompts\b/ }).click(),
+      ]);
+      await expect(page).toHaveURL(/\/prompts$/);
+      await expect(associatedPromptRow).toHaveCount(0);
+    } finally {
+      resumeList();
+    }
+
+    await expect(page.getByRole("link", { name: "New Prompt" })).toBeVisible();
+    await expect(associatedPromptRow).toHaveCount(0);
   });
 });
