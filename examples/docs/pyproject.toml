@@ -23,6 +23,7 @@ exclude = [
   "openlit/python",
   "prompt-flow/python",
   "semantic-kernel/python",
+  "uqlm/python",
 ]
 
 [tool.uv.sources]
