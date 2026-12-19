@@ -1,4 +1,6 @@
 import { css } from "@emotion/react";
+import { Suspense } from "react";
+import type { PreloadedQuery } from "react-relay";
 import { usePreloadedQuery } from "react-relay";
 import { useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
@@ -14,7 +16,10 @@ import {
   GENERAL_USAGE_NUM_DAYS,
   settingsGeneralPageLoaderGQL,
 } from "@phoenix/pages/settings/settingsGeneralPageLoader";
-import { UsageSummaryCard } from "@phoenix/pages/settings/usage/UsageSummaryCard";
+import {
+  UsageSummaryCard,
+  UsageSummaryCardSkeleton,
+} from "@phoenix/pages/settings/usage/UsageSummaryCard";
 
 const gridCSS = css`
   display: grid;
@@ -39,13 +44,29 @@ const formCSS = css`
   padding: var(--global-dimension-size-200);
 `;
 
+function GeneralUsageSummary({
+  queryRef,
+  currentStart,
+}: {
+  queryRef: PreloadedQuery<settingsGeneralPageLoaderQuery>;
+  currentStart: Date;
+}) {
+  const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
+    settingsGeneralPageLoaderGQL,
+    queryRef
+  );
+  return (
+    <UsageSummaryCard
+      query={data}
+      numDays={GENERAL_USAGE_NUM_DAYS}
+      currentStart={currentStart}
+    />
+  );
+}
+
 export function SettingsGeneralPage() {
   const loaderData = useLoaderData<settingsGeneralPageLoaderType>();
   invariant(loaderData, "loaderData is required");
-  const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
-    settingsGeneralPageLoaderGQL,
-    loaderData.queryRef
-  );
   return (
     <div css={gridCSS}>
       <Card title="Platform">
@@ -63,11 +84,14 @@ export function SettingsGeneralPage() {
           <PlatformVersionStatus />
         </form>
       </Card>
-      <UsageSummaryCard
-        query={data}
-        numDays={GENERAL_USAGE_NUM_DAYS}
-        currentStart={loaderData.timeRanges.current.start}
-      />
+      <Suspense
+        fallback={<UsageSummaryCardSkeleton numDays={GENERAL_USAGE_NUM_DAYS} />}
+      >
+        <GeneralUsageSummary
+          queryRef={loaderData.queryRef}
+          currentStart={loaderData.timeRanges.current.start}
+        />
+      </Suspense>
       <CanManageRetentionPolicy>
         <div css={fullWidthCSS}>
           <GlobalRetentionPolicyCard />

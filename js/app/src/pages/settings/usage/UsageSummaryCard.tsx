@@ -2,14 +2,26 @@ import { css } from "@emotion/react";
 import { useMemo } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import { Card, Flex, Link, Text, View } from "@phoenix/components";
+import {
+  Card,
+  Flex,
+  Link,
+  Skeleton,
+  Text,
+  TextSkeleton,
+  View,
+} from "@phoenix/components";
 import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
 
 import type { UsageSummaryCard_query$key } from "./__generated__/UsageSummaryCard_query.graphql";
 import { sumTableBytes } from "./databaseSize";
 import { DatabaseUsage } from "./DatabaseUsage";
 import { getSpanVolumeChangeText, summarizeSpanVolume } from "./spanVolume";
-import { SpanVolumeSparkChart } from "./SpanVolumeSparkChart";
+import {
+  SPAN_VOLUME_SPARK_CHART_HEIGHT,
+  SpanVolumeSparkChart,
+} from "./SpanVolumeSparkChart";
+import { USAGE_METER_HEIGHT } from "./UsageMeter";
 import { UsageStat } from "./UsageStat";
 
 const figuresCSS = css`
@@ -89,16 +101,52 @@ export function UsageSummaryCard({
           </Text>
         </UsageStat>
       </div>
-      <View
-        paddingX="size-200"
-        paddingY="size-100"
-        borderTopWidth="thin"
-        borderColor="default"
-      >
-        <Flex direction="row" justifyContent="end">
-          <Link to="/settings/data">View usage & retention</Link>
-        </Flex>
-      </View>
+      <UsageSummaryCardFooter />
+    </Card>
+  );
+}
+
+function UsageSummaryCardFooter() {
+  return (
+    <View
+      paddingX="size-200"
+      paddingY="size-100"
+      borderTopWidth="thin"
+      borderColor="default"
+    >
+      <Flex direction="row" justifyContent="end">
+        <Link to="/settings/data">View usage & retention</Link>
+      </Flex>
+    </View>
+  );
+}
+
+function UsageStatSkeleton({
+  detailHeight,
+}: {
+  detailHeight: number | string;
+}) {
+  return (
+    <Flex direction="column" gap="size-100">
+      <TextSkeleton size="S" width="var(--global-dimension-size-800)" />
+      <TextSkeleton size="XL" width="var(--global-dimension-size-1200)" />
+      <Skeleton height={detailHeight} />
+      <TextSkeleton size="XS" width="var(--global-dimension-size-1600)" />
+    </Flex>
+  );
+}
+
+/**
+ * {@link UsageSummaryCard} while its figures load, at the loaded card's size.
+ */
+export function UsageSummaryCardSkeleton({ numDays }: { numDays: number }) {
+  return (
+    <Card title="Usage" subTitle={`Last ${numDays} days`}>
+      <div css={figuresCSS} role="status" aria-label="Loading usage">
+        <UsageStatSkeleton detailHeight={USAGE_METER_HEIGHT} />
+        <UsageStatSkeleton detailHeight={SPAN_VOLUME_SPARK_CHART_HEIGHT} />
+      </div>
+      <UsageSummaryCardFooter />
     </Card>
   );
 }
