@@ -108,6 +108,7 @@ class NoOpFormatterBase(BaseTemplateFormatter):
 
 # Larger values let a short template build an arbitrarily long string.
 _MAX_FORMAT_SPEC_WIDTH = 1_000
+_MAX_FORMAT_SPEC_WIDTH_DIGITS = len(str(_MAX_FORMAT_SPEC_WIDTH))
 
 # The width and precision of Python's standard format spec:
 # [[fill]align][sign]["z"]["#"]["0"][width][grouping]["." precision][type]
@@ -176,9 +177,15 @@ def _list_field_steps(*, field_name: str, root_name: str) -> list[_FieldStep]:
         if attribute is not None:
             steps.append(_FieldStep(is_attribute=True, key=attribute))
         else:
-            steps.append(
-                _FieldStep(is_attribute=False, key=int(index) if index.isdecimal() else index)
-            )
+            key: str | int = index
+            if index.isdecimal():
+                try:
+                    key = int(index)
+                except ValueError:
+                    raise TemplateRenderError(
+                        f"Template field '{field_name}' could not be resolved"
+                    ) from None
+            steps.append(_FieldStep(is_attribute=False, key=key))
         position = match.end()
     return steps
 
@@ -231,6 +238,14 @@ def _resolve_f_string_field(*, field_name: str, variables: Mapping[str, Any]) ->
     return value
 
 
+def _size_exceeds_limit(size: str) -> bool:
+    significant_digits = size.lstrip("0")
+    return (
+        len(significant_digits) > _MAX_FORMAT_SPEC_WIDTH_DIGITS
+        or int(significant_digits or "0") > _MAX_FORMAT_SPEC_WIDTH
+    )
+
+
 def _check_format_spec_size(*, field_name: str, format_spec: str, rendered_spec: str) -> None:
     """Rejects a width or precision above `_MAX_FORMAT_SPEC_WIDTH` in `rendered_spec`.
 
@@ -239,7 +254,7 @@ def _check_format_spec_size(*, field_name: str, format_spec: str, rendered_spec:
     """
     match = cast(re.Match[str], _FORMAT_SPEC_SIZE_PATTERN.match(rendered_spec))
     for size in (match.group("width"), match.group("precision")):
-        if size and int(size) > _MAX_FORMAT_SPEC_WIDTH:
+        if size and _size_exceeds_limit(size):
             raise TemplateRenderError(
                 f"Format spec ':{format_spec}' on template field '{field_name}' sets a width "
                 f"or precision larger than {_MAX_FORMAT_SPEC_WIDTH}"

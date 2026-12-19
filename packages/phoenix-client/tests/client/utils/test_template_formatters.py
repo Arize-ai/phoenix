@@ -323,11 +323,26 @@ class TestFStringFieldAccess:
             pytest.param(
                 "{score:.{digits}f}", {"score": 0.5, "digits": 5000}, id="nested-precision"
             ),
+            pytest.param("{label:>" + "9" * 5000 + "}", {"label": "ok"}, id="width-past-int-limit"),
+            pytest.param(
+                "{label:>{width}}",
+                {"label": "ok", "width": "9" * 5000},
+                id="nested-width-past-int-limit",
+            ),
+            pytest.param(
+                "{score:." + "9" * 5000 + "f}",
+                {"score": 0.5},
+                id="precision-past-int-limit",
+            ),
         ],
     )
     def test_width_and_precision_are_capped(self, template: str, variables: dict[str, Any]) -> None:
         with pytest.raises(TemplateRenderError, match="larger than 1000"):
             _format_f_string(template, variables)
+
+    def test_index_past_int_limit_raises_template_render_error(self) -> None:
+        with pytest.raises(TemplateRenderError, match="could not be resolved"):
+            _format_f_string("{items[" + "9" * 5000 + "]}", {"items": ["a"]})
 
     @pytest.mark.parametrize(
         "template, variables, expected",
