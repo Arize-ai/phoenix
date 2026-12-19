@@ -32,9 +32,11 @@ members = [
     "docs-example-cohere",
     "docs-example-deepseek",
     "docs-example-doubleword",
+    "docs-example-dspy",
     "docs-example-fireworks-ai",
     "docs-example-google-adk",
     "docs-example-google-gen-ai",
+    "docs-example-graphite",
     "docs-example-gravitee",
     "docs-example-groq",
     "docs-example-hugging-face-inference-providers",
@@ -1012,6 +1014,15 @@ wheels = [
 ]
 
 [[package]]
+name = "diskcache"
+version = "5.6.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/6b/06b84518f61ca6f965c2b68c46d2b2ee90121eff18f101d8a3f59c94d4a3/diskcache-5.6.4.tar.gz", hash = "sha256:2aef168044f9ca1323b7771423b60f63af912430795f82e868891bf4f2f0a21c", size = 68052, upload-time = "2026-12-15T06:08:04.97Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/15/5f/95d2929ca0075b9f0a58661e2b5c3e3eb2f57a934073538655b9dafae726/diskcache-5.6.4-py3-none-any.whl", hash = "sha256:b7e1a5b62f7a3846abce2e809251c681af45e53f6b1f2ef30d354026cdafb622", size = 45631, upload-time = "2026-12-15T06:08:03.536Z" },
+]
+
+[[package]]
 name = "distro"
 version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1194,6 +1205,27 @@ requires-dist = [
 ]
 
 [[package]]
+name = "docs-example-dspy"
+version = "0.0.0"
+source = { virtual = "dspy/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "dspy" },
+    { name = "litellm" },
+    { name = "openinference-instrumentation-dspy" },
+    { name = "openinference-instrumentation-litellm" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "dspy" },
+    { name = "litellm" },
+    { name = "openinference-instrumentation-dspy" },
+    { name = "openinference-instrumentation-litellm" },
+]
+
+[[package]]
 name = "docs-example-fireworks-ai"
 version = "0.0.0"
 source = { virtual = "fireworks-ai/python" }
@@ -1264,6 +1296,23 @@ requires-dist = [
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
     { name = "google-genai", specifier = ">=1.0.0" },
+]
+
+[[package]]
+name = "docs-example-graphite"
+version = "0.0.0"
+source = { virtual = "graphite/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "grafi" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "grafi" },
+    { name = "openinference-instrumentation-openai" },
 ]
 
 [[package]]
@@ -1792,6 +1841,30 @@ wheels = [
 ]
 
 [[package]]
+name = "dspy"
+version = "3.5.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "cachetools" },
+    { name = "certifi" },
+    { name = "cloudpickle" },
+    { name = "diskcache" },
+    { name = "gepa", marker = "python_full_version < '3.15'" },
+    { name = "json-repair" },
+    { name = "jsonschema" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "regex" },
+    { name = "requests" },
+    { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/78/db/a4542c6bc669a6f8f0a687816429a2bfc58a38026f4413cc85b854b1ded6/dspy-3.5.1.tar.gz", hash = "sha256:468c6de2d0150dc266cf4cacb70e969412daf5ecf155f3707243cfbf41892c12", size = 1205875, upload-time = "2026-12-18T21:57:45.655Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/45/4a/f7d980a65fb9d1400f7491e0a5044badb9a83bc86e72e369cb49091c2fa5/dspy-3.5.1-py3-none-any.whl", hash = "sha256:09eb855b864042640dd79483d5aad621ce6c156b79a8d44b2c3f5a43a233b514", size = 1323767, upload-time = "2026-12-18T21:57:44.496Z" },
+]
+
+[[package]]
 name = "email-validator"
 version = "2.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2120,6 +2193,15 @@ wheels = [
 ]
 
 [[package]]
+name = "gepa"
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/95/56/925779e5690971f1b022f7d107caf015c33ec09560261273ec137e23a8f2/gepa-0.1.4.tar.gz", hash = "sha256:6dd153a676ae5481764860d19286a9c0e8ddb5ef70d7f13044faf24978bdb6b8", size = 351343, upload-time = "2026-07-15T14:53:59.929Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fd/77/5b3a281cfd9caaa9e68349b434cf27f1ca448003ee0067a1ae2184dc52d1/gepa-0.1.4-py3-none-any.whl", hash = "sha256:12b971039599625c156d2231f6d72a29c31a22e9c237689459b5f1a3c353f532", size = 290167, upload-time = "2026-07-15T14:53:58.422Z" },
+]
+
+[[package]]
 name = "google-adk"
 version = "2.17.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2383,6 +2465,25 @@ wheels = [
 [package.optional-dependencies]
 grpc = [
     { name = "grpcio" },
+]
+
+[[package]]
+name = "grafi"
+version = "0.0.36"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "docstring-parser" },
+    { name = "loguru" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+    { name = "opentelemetry-exporter-otlp-proto-grpc" },
+    { name = "opentelemetry-sdk" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c1/d5/cd4904b9e5c3365d8539a20032062bb60c19296e6bff16bda960e7d6973c/grafi-0.0.36.tar.gz", hash = "sha256:32aa6f383161db1bf9e8091484e228a735736f15868d39c99994e0f01edb2013", size = 1608237, upload-time = "2026-06-23T20:18:04.288Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/08/64118cad9d7a3dcf4245fbc9fd64f97c14e89168af102b08bc358150797c/grafi-0.0.36-py3-none-any.whl", hash = "sha256:3544c3dec5b226191b7497367a4398fa636aec4b90703d2b5051c91090ae17ca", size = 157120, upload-time = "2026-06-23T20:18:02.847Z" },
 ]
 
 [[package]]
@@ -2832,6 +2933,15 @@ wheels = [
 ]
 
 [[package]]
+name = "json-repair"
+version = "0.64.10"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a1/9c/1128b9589faeeafe8781d681b41e48cd50bec29f55be83f6ac735aa98db7/json_repair-0.64.10.tar.gz", hash = "sha256:5ecac863042edc067673a6d94f900c8f52840346107068e5f03422c84ce1666d", size = 57551, upload-time = "2026-12-01T04:36:53.051Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6e/11/8cc9e39ff1c5766904ae793a054690831bab32ca314bc0da6fd325e92893/json_repair-0.64.10-py3-none-any.whl", hash = "sha256:4e2bc466cae5f6846b539d6c582f1346a6328f0a4894a7a05942a56bde10a4ea", size = 55822, upload-time = "2026-12-01T04:36:51.675Z" },
+]
+
+[[package]]
 name = "jsonpatch"
 version = "1.49"
 source = { registry = "https://pypi.org/simple" }
@@ -3148,6 +3258,19 @@ httpx = [
 ]
 rich = [
     { name = "rich" },
+]
+
+[[package]]
+name = "loguru"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "win32-setctime", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/61/ce/b5bb93d4d9fc7a067f69140b3bb3782f6ad6360bc76e99b6e3d386cb1320/loguru-0.8.0.tar.gz", hash = "sha256:fb3e4623288e37700a0577f6e0ce776cc1860b5d95c657d67f07a2476b304867", size = 71232, upload-time = "2026-11-11T18:50:26.248Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c8/00/9ee7c8da7342b1a5524bca9d036f89e7d1d1e5a6345c9623763eeeac941f/loguru-0.8.0-py3-none-any.whl", hash = "sha256:e0fba09d6f76ba2d2f4bd1757122942f5a670c702e988b5efaeab99dacba0069", size = 69409, upload-time = "2026-11-11T18:50:24.148Z" },
 ]
 
 [[package]]
@@ -3948,6 +4071,24 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b5/f3/c14108dde0884e22a0c2a84174c18416fe2416cdf4cf9df9b43e10610061/openinference_instrumentation_cohere-0.1.29.tar.gz", hash = "sha256:14f62f0be4c055482a5101e5268f9d25fe138a65128735e89144e40ab0231661", size = 18066, upload-time = "2026-12-17T04:46:12.968Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/91/e2/3a1249f83068709a21a0362dea3208d8e2b185377c777457cfbb907ad30d/openinference_instrumentation_cohere-0.1.29-py3-none-any.whl", hash = "sha256:f42ec898e9be428154e94f62a02e7330f2e86c9c7718b922e7ee80b8fc1214ce", size = 22862, upload-time = "2026-12-17T04:46:11.123Z" },
+]
+
+[[package]]
+name = "openinference-instrumentation-dspy"
+version = "0.1.62"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "openinference-instrumentation" },
+    { name = "openinference-semantic-conventions" },
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-instrumentation" },
+    { name = "opentelemetry-semantic-conventions" },
+    { name = "typing-extensions" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d2/d0/1715757b06f48bace515414d002844658fc9e9d368d0c6dea2adf5c52f90/openinference_instrumentation_dspy-0.1.62.tar.gz", hash = "sha256:cba3b1df9d07e2e4c05f668ba29deffeedddda3c62a794e1e8261c1e7cdb9fc7", size = 35389, upload-time = "2026-12-17T04:46:19.294Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5f/cd/b65aee6304f8ed7771ff878ef304b73478987bd82a01e44c4d3974166754/openinference_instrumentation_dspy-0.1.62-py3-none-any.whl", hash = "sha256:e260dca1cebf11933effea032318b8a457fced5449859bb4c722162c179ecbbc", size = 18181, upload-time = "2026-12-17T04:46:18.114Z" },
 ]
 
 [[package]]
@@ -6037,6 +6178,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/86/eb/20b6cdf273913d0ad05a6a14aed4b9a85591c18a987a3d47f20fa13dcc47/websockets-15.0.1-cp313-cp313-win32.whl", hash = "sha256:ba9e56e8ceeeedb2e080147ba85ffcd5cd0711b89576b83784d8605a7df455fa", size = 176393, upload-time = "2025-03-05T20:02:53.814Z" },
     { url = "https://files.pythonhosted.org/packages/1b/6c/c65773d6cab416a64d191d6ee8a8b1c68a09970ea6909d16965d26bfed1e/websockets-15.0.1-cp313-cp313-win_amd64.whl", hash = "sha256:e09473f095a819042ecb2ab9465aee615bd9c2028e4ef7d933600a8401c79561", size = 176837, upload-time = "2025-03-05T20:02:55.237Z" },
     { url = "https://files.pythonhosted.org/packages/fa/a8/5b41e0da817d64113292ab1f8247140aac61cbf6cfd085d6a0fa77f4984f/websockets-15.0.1-py3-none-any.whl", hash = "sha256:f7a866fbc1e97b5c617ee4116daaa09b722101d4a3c170c787450ba409f9736f", size = 169743, upload-time = "2025-03-05T20:03:39.41Z" },
+]
+
+[[package]]
+name = "win32-setctime"
+version = "1.2.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1a/e4/f0f252c65f9bf7c4042b1f707ef338d49f799da582234e1d3e6e2cfca291/win32_setctime-1.2.1.tar.gz", hash = "sha256:077b35471bf1ff1d71e165c919ddc0cecf51b8e1802f5d820d33a96e2f6717dd", size = 4983, upload-time = "2026-10-25T18:21:32.318Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bd/df/5593480bc1e932eeae28e4fa182ab68174edd0d77409ced3b6491d02d1d5/win32_setctime-1.2.1-py3-none-any.whl", hash = "sha256:a9edc685b35414bec69392c866ed82456ad125ac4a6a4b703ec1d8b462d4f477", size = 4215, upload-time = "2026-10-25T18:21:30.939Z" },
 ]
 
 [[package]]

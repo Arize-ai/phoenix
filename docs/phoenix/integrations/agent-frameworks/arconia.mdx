@@ -1,0 +1,155 @@
+---
+title: "Arconia"
+description: "Trace the Spring AI model calls in your Spring Boot app with Arconia's OpenInference semantic conventions."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Java | Spring AI model and tool spans | [Arconia OpenInference semantic conventions](https://docs.arconia.io/arconia/latest/observability/semantic-conventions/openinference/) |
+
+[Arconia](https://docs.arconia.io/) is an open-source framework that you add to an existing Spring Boot application to improve developer experience, reduce boilerplate and adopt cloud native patterns. Spring AI instruments its models, tools and workflows. Arconia exports that telemetry with the OpenInference semantic conventions, so Phoenix shows it as LLM traces.
+
+<Tabs>
+  <Tab title="Java" icon="java">
+    <Steps>
+      <Step title="Install">
+        You need Java 21 or later. To use the Arconia Phoenix Dev Service, you also need Docker or Podman.
+
+        Add the dependencies. The Arconia BOM (`io.arconia:arconia-bom`) and the Spring AI BOM (`org.springframework.ai:spring-ai-bom`) manage their versions.
+
+        <CodeGroup>
+        ```groovy build.gradle expandable
+        dependencies {
+            implementation 'io.arconia:arconia-openinference-ai-semantic-conventions'
+            implementation 'io.arconia:arconia-opentelemetry-spring-boot-starter'
+
+            implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+            implementation 'org.springframework.ai:spring-ai-starter-model-mistral-ai'
+
+            testAndDevelopmentOnly 'io.arconia:arconia-dev-services-phoenix'
+        }
+        ```
+
+        ```xml pom.xml expandable
+        <dependencies>
+          <dependency>
+              <groupId>io.arconia</groupId>
+              <artifactId>arconia-openinference-ai-semantic-conventions</artifactId>
+          </dependency>
+          <dependency>
+              <groupId>io.arconia</groupId>
+              <artifactId>arconia-opentelemetry-spring-boot-starter</artifactId>
+          </dependency>
+          <dependency>
+              <groupId>org.springframework.ai</groupId>
+              <artifactId>spring-ai-starter-model-mistral-ai</artifactId>
+          </dependency>
+          <dependency>
+              <groupId>org.springframework.boot</groupId>
+              <artifactId>spring-boot-starter-webmvc</artifactId>
+          </dependency>
+          <dependency>
+            <groupId>io.arconia</groupId>
+            <artifactId>arconia-dev-services-phoenix</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+          </dependency>
+        </dependencies>
+        ```
+        </CodeGroup>
+      </Step>
+      <Step title="Connect to Phoenix">
+        If you added the Arconia Phoenix Dev Service, your application starts a Phoenix instance when it starts, and connects to it. You do not need code or configuration. The application logs show the URL of the Phoenix UI:
+
+        ```text
+        ...Phoenix UI: http://localhost:<port>
+        ```
+
+        By default, Arconia exports traces with OTLP in the HTTP/Protobuf format. For more about the Dev Service, see [Phoenix Dev Service](https://docs.arconia.io/arconia/latest/dev-services/phoenix/).
+
+        If you do not use the Dev Service, [start Phoenix](/docs/phoenix/get-started#run-phoenix) yourself and leave it running.
+
+        <Warning>
+        If you do not use the Phoenix Dev Service, point Arconia at your Phoenix instance. Its default OTLP HTTP/Protobuf target is `http://localhost:4318`, which is *not* where Phoenix listens.
+        </Warning>
+
+        Set the OTLP endpoint to your Phoenix, for example `http://localhost:6006` for a local Phoenix. If your Phoenix has authentication on, send your API key in the `Authorization` header. Phoenix puts the traces in the project that the `openinference.project.name` resource attribute names, or in the `default` project.
+
+        ```yaml application.yml
+        arconia:
+          otel:
+            exporter:
+              otlp:
+                endpoint: ${PHOENIX_COLLECTOR_ENDPOINT}
+                headers:
+                  Authorization: Bearer ${PHOENIX_API_KEY}
+            resource:
+              attributes:
+                openinference.project.name: arconia-app
+        ```
+
+        In `application.properties`, the keys are `arconia.otel.exporter.otlp.endpoint`, `arconia.otel.exporter.otlp.headers[Authorization]` and `arconia.otel.resource.attributes.openinference.project.name`. You can also use the standard OpenTelemetry environment variables:
+
+        ```bash
+        export OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:6006"
+        export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <your-phoenix-api-key>"
+        export OTEL_RESOURCE_ATTRIBUTES="openinference.project.name=arconia-app"
+        ```
+      </Step>
+      <Step title="Run your app">
+        Arconia plugs into Spring Boot and Spring AI. You do not change your code: Spring AI makes a span each time your app calls a model, and Arconia sends it to Phoenix. Set the API key of your model provider, for example `spring.ai.mistralai.api-key` for Mistral AI.
+
+        ```java ArconiaTracingApplication.java expandable
+        package io.arconia.demo;
+
+        import org.slf4j.Logger;
+        import org.slf4j.LoggerFactory;
+        import org.springframework.ai.chat.client.ChatClient;
+        import org.springframework.boot.SpringApplication;
+        import org.springframework.boot.autoconfigure.SpringBootApplication;
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.RestController;
+
+        @SpringBootApplication
+        public class ArconiaTracingApplication {
+            public static void main(String[] args) {
+                SpringApplication.run(ArconiaTracingApplication.class, args);
+            }
+        }
+
+        @RestController
+        class ChatController {
+
+            private static final Logger logger = LoggerFactory.getLogger(ChatController.class);
+            private final ChatClient chatClient;
+
+            ChatController(ChatClient.Builder chatClientBuilder) {
+                this.chatClient = chatClientBuilder.clone().build();
+            }
+
+            @GetMapping("/chat")
+            String chat(String question) {
+                logger.info("Received question: {}", question);
+                return chatClient
+                        .prompt(question)
+                        .call()
+                        .content();
+            }
+        }
+        ```
+
+        The complete app is in the [Arconia examples](https://github.com/arconia-io/arconia-examples/tree/main/arconia-opentelemetry/spring-ai-phoenix).
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request to `/chat` is a trace, with spans for the chat client call and the model call. Use the traces to monitor latency and errors, see token counts and costs, find slow steps, and run evaluations on the model outputs.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/spring.avif" href="/docs/phoenix/integrations/java/springai" title="Spring AI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain-java.avif" href="/docs/phoenix/integrations/java/langchain4j" title="LangChain4j"/>
+</Columns>
