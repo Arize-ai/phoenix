@@ -67,7 +67,7 @@
     },
     {
       "doc": "docs/phoenix/integrations/platforms/prompt-flow.mdx",
-      "reason": "The page documents Prompt Flow configuration rather than a self-contained runnable CI example."
+      "reason": "Prompt Flow needs a different openai major version than the shared harness environment installs."
     },
     {
       "doc": "docs/phoenix/integrations/platforms/truefoundry.mdx",
