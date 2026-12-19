@@ -84,4 +84,4 @@ description: "Trace calls to Claude through the Anthropic SDK, and use Claude as
 - Update `docs.json`. An integration is one page entry, not a group.
 - Add a redirect in `docs.json` from every removed URL to the new page.
 - Update the links to the old URLs across `docs/`, and the entries in `docs/phoenix/llms.txt`.
-- Repoint the page's entries in `scripts/testing/integration_docs/integrations.json`.
+- Repoint the page's entries in `scripts/testing/integration_docs/integrations.json`. Give each entry the `tab` it tests; its sections are then the step titles in that tab.

@@ -41,6 +41,10 @@ updates:
     allow:
       - dependency-name: "openai"
       - dependency-name: "@arizeai/openinference-instrumentation-openai"
+      - dependency-name: "@anthropic-ai/sdk"
+      - dependency-name: "langchain"
+      - dependency-name: "@langchain/core"
+      - dependency-name: "@langchain/anthropic"
     groups:
       docs-examples-typescript:
         patterns: ["*"]

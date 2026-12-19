@@ -177,7 +177,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getLanggraphCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/langchain",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-langchain",
       },
@@ -213,7 +213,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getLangchainCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/langchain",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-langchain",
       },
@@ -261,7 +261,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenaiCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/openai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai",
       },
@@ -513,7 +513,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getAnthropicCodeTypescript,
         envVars: ANTHROPIC_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/anthropic",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-anthropic",
       },

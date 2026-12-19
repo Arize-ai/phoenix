@@ -274,13 +274,9 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### LLM Providers
 
-- [OpenAI Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-tracing): Auto-instrument the OpenAI Python SDK, including the Decisions API, with openinference-instrumentation-openai
+- [OpenAI](https://arize.com/docs/phoenix/integrations/llm-providers/openai): Trace the OpenAI SDK, including the Decisions API, in Python, TypeScript and Go, and use OpenAI models as judge models
 - [OpenAI Agents SDK Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing): Trace OpenAI Agents SDK workflows including tool calls and handoffs
-- [OpenAI Node.js SDK](https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk): Instrument OpenAI calls, including the Decisions API, in TypeScript/Node.js
-- [OpenAI Go SDK](https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk): Instrument openai/openai-go, including the Decisions API, with openinference-instrumentation-openai-go middleware
-- [Anthropic Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing): Auto-instrument Anthropic Python SDK
-- [Anthropic TypeScript SDK](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript): Instrument Anthropic calls in TypeScript
-- [Anthropic SDK Go](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go): Instrument anthropics/anthropic-sdk-go with openinference-instrumentation-anthropic-sdk-go middleware
+- [Anthropic](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic): Trace the Anthropic SDK in Python, TypeScript and Go, and use Claude as a judge model
 - [Amazon Bedrock Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing): Auto-instrument Bedrock SDK with openinference-instrumentation-bedrock
 - [Amazon Bedrock Agents Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing): Trace Bedrock agent orchestration workflows
 - [Amazon Bedrock Agent Runtime JS](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js): Instrument Bedrock Agent Runtime in TypeScript
@@ -335,7 +331,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Haystack Tracing](https://arize.com/docs/phoenix/integrations/python/haystack/haystack-tracing): Auto-instrument Haystack pipelines
 - [smolagents Tracing](https://arize.com/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing): Auto-instrument Hugging Face smolagents
 - [Instructor Tracing](https://arize.com/docs/phoenix/integrations/python/instructor/instructor-tracing): Auto-instrument Instructor structured outputs
-- [LangChain Tracing](https://arize.com/docs/phoenix/integrations/python/langchain/langchain-tracing): Auto-instrument LangChain chains and agents
+- [LangChain](https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain): Trace LangChain and LangChain.js chains, agents, model calls and tool calls
 - [LangGraph Tracing](https://arize.com/docs/phoenix/integrations/python/langgraph/langgraph-tracing): Auto-instrument LangGraph stateful workflows
 - [LlamaIndex Tracing](https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing): Auto-instrument LlamaIndex queries and pipelines
 - [LlamaIndex Workflows Tracing](https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing): Trace LlamaIndex workflow orchestration
@@ -359,7 +355,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 - [BeeAI Tracing (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/beeai/beeai-tracing-js): Auto-instrument BeeAI in TypeScript
 - [Claude Agent SDK (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/claude-agent-sdk): Instrument Claude Agent SDK in TypeScript
-- [LangChain.js Tracing](https://arize.com/docs/phoenix/integrations/typescript/langchain/langchain-js): Auto-instrument LangChain.js chains and agents
 - [Mastra Tracing](https://arize.com/docs/phoenix/integrations/typescript/mastra/mastra-tracing): Auto-instrument Mastra agent workflows
 - [MCP Tracing (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript): Trace MCP interactions in TypeScript
 - [OpenAI Agents SDK (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/openai-agents): Trace @openai/agents runs, handoffs, and guardrails with @arizeai/openinference-instrumentation-openai-agents
@@ -435,7 +430,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 ### TypeScript Frameworks — Additional
 
 - [BeeAI Integration (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/beeai): Connect BeeAI agent composition to Phoenix from TypeScript
-- [LangChain.js Integration](https://arize.com/docs/phoenix/integrations/typescript/langchain): Connect LangChain.js chains, memory, and agents to Phoenix
 - [Mastra Integration](https://arize.com/docs/phoenix/integrations/typescript/mastra): Connect Mastra TypeScript agent workflows to Phoenix
 - [MCP Integration (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/mcp): Connect Model Context Protocol clients and servers to Phoenix from TypeScript
 - [TanStack AI Integration](https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai): Connect TanStack AI chat and agent loops to Phoenix
@@ -457,7 +451,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Haystack Integration](https://arize.com/docs/phoenix/integrations/python/haystack): Connect Haystack search and QA pipelines to Phoenix
 - [Hugging Face Smolagents Integration](https://arize.com/docs/phoenix/integrations/python/hugging-face-smolagents): Connect Hugging Face smolagents to Phoenix
 - [Instructor Integration](https://arize.com/docs/phoenix/integrations/python/instructor): Connect Instructor structured-output calls to Phoenix
-- [LangChain Integration (Python)](https://arize.com/docs/phoenix/integrations/python/langchain): Connect LangChain chains, memory, and agents to Phoenix
 - [LangGraph Integration](https://arize.com/docs/phoenix/integrations/python/langgraph): Connect LangGraph stateful graph pipelines to Phoenix
 - [LlamaIndex Integration](https://arize.com/docs/phoenix/integrations/python/llamaindex): Connect LlamaIndex ingestion, indexing, and retrieval to Phoenix
 - [NVIDIA NeMo Integration](https://arize.com/docs/phoenix/integrations/python/nvidia): Connect the NVIDIA NeMo Agent Toolkit to Phoenix
@@ -477,14 +470,12 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 ### LLM Providers — Additional
 
 - [Amazon Bedrock Integration](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock): Pick a Bedrock tracing or evals path across Python, TypeScript, and Agents
-- [Anthropic Integration](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic): Pick an Anthropic Claude tracing or evals path across Python, TypeScript, and Go
 - [Cohere Integration](https://arize.com/docs/phoenix/integrations/llm-providers/cohere): Trace Cohere chat, search, and RAG model calls in Phoenix
 - [Google GenAI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai): Pick a Google GenAI and Gemini tracing or evals path
 - [Groq Integration](https://arize.com/docs/phoenix/integrations/llm-providers/groq): Trace Groq's low-latency LPU inference calls in Phoenix
 - [LiteLLM Integration](https://arize.com/docs/phoenix/integrations/llm-providers/litellm): Trace and evaluate calls routed through LiteLLM's unified 100+ model interface
 - [MistralAI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/mistralai): Trace and evaluate Mistral open-weight model calls in Phoenix
 - [Ollama Integration](https://arize.com/docs/phoenix/integrations/llm-providers/ollama): Trace chat calls made with the local Ollama Python client in Phoenix
-- [OpenAI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/openai): Pick an OpenAI tracing or evals path across Python, Node.js, Go, and Agents SDK
 - [OpenRouter Integration](https://arize.com/docs/phoenix/integrations/llm-providers/openrouter): Trace calls routed through OpenRouter's unified multi-model API
 - [OrcaRouter Integration](https://arize.com/docs/phoenix/integrations/llm-providers/orcarouter): Trace calls through OrcaRouter's OpenAI-compatible gateway to 200+ models
 - [Cloudflare AI Gateway Integration](https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway): Send Cloudflare AI Gateway traces to Phoenix
