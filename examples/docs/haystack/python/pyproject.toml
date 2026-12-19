@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-haystack"
+version = "0.0.0"
+description = "Runnable code behind the Haystack integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-haystack",
+  "openinference-instrumentation-openai",
+  "haystack-ai",
+  "openai",
+]
+
+[tool.uv]
+package = false

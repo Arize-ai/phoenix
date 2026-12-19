@@ -1,0 +1,118 @@
+---
+title: "Restate"
+description: "Trace durable AI agents that run on Restate, with the agent's LLM and tool spans and Restate's workflow steps in one trace."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, LLM and tool spans under Restate's workflow spans | [Restate tracing](https://docs.restate.dev/ai/ecosystem-integrations/arize-phoenix) with an [OpenInference](https://github.com/Arize-ai/openinference) instrumentor |
+
+[Restate](https://restate.dev/) is a durable execution platform that makes AI agents and workflows resilient and resumable. It handles retries, recovery, orchestration, agent-to-agent communication, human-in-the-loop approvals, and task control (cancel, kill, rollback). Restate exports its execution traces, such as workflow steps, durable tool steps and human approvals, as OpenTelemetry spans. `RestateTracerProvider` puts the spans of your agent framework under Restate's parent span, so one trace in Phoenix shows both.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        This example uses the [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) with Restate. The `serve` extra of `restate-sdk` installs the HTTP/2 server that `restate.serve` uses. In zsh, put the requirement in quotes: `"restate-sdk[serve]"`.
+
+        {/* install: examples/docs/restate/python/pyproject.toml */}
+        ```bash
+        pip install 'restate-sdk[serve]' openai-agents arize-phoenix-otel openinference-instrumentation-openai-agents
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. Give the instrumentor a `RestateTracerProvider` that wraps the Phoenix tracer provider, so that the agent spans nest under Restate's spans.
+
+        {/* snippet: examples/docs/restate/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from openinference.instrumentation.openai_agents import OpenAIAgentsInstrumentor
+        from phoenix.otel import register
+        from restate.ext.tracing import RestateTracerProvider
+
+        # Initialize Phoenix (sets up the global OTel tracer provider + exporter)
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "restate-app"),
+        )
+
+        # Nest the OpenAI Agents SDK spans under Restate's spans
+        OpenAIAgentsInstrumentor().instrument(
+            tracer_provider=RestateTracerProvider(tracer_provider),
+        )
+        ```
+
+        <Info>
+          The trace hierarchy in Phoenix mirrors the actual execution flow. Agentic steps (LLM calls, tool invocations) and durable workflow steps (side effects, state updates, retries) appear in the same trace.
+        </Info>
+      </Step>
+      <Step title="Run your app">
+        Define an agent service with durable tool execution through [Restate's OpenAI Agents SDK integration](https://docs.restate.dev/ai/sdk-integrations/openai-agents-sdk). The agent reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/restate/python/app.py#run */}
+        ```python app.py expandable
+        import asyncio
+
+        import restate
+        from agents import Agent
+        from restate.ext.openai import DurableRunner, durable_function_tool, restate_context
+
+
+        # Durable tool — retried and recovered on failure
+        @durable_function_tool
+        async def get_weather(city: str) -> dict:
+            """Get the current weather for a given city."""
+
+            # Do durable steps using the Restate context
+            async def call_weather_api(city: str) -> dict:
+                return {"temperature": 23, "description": "Sunny and warm."}
+
+            return await restate_context().run_typed("Get weather", call_weather_api, city=city)
+
+
+        weather_agent = Agent(
+            name="WeatherAgent",
+            instructions="You are a helpful agent that provides weather updates.",
+            tools=[get_weather],
+        )
+
+        agent_service = restate.Service("agent")
+
+
+        # Serve your agent as an HTTP handler
+        @agent_service.handler()
+        async def run(_ctx: restate.Context, message: str) -> str:
+            result = await DurableRunner.run(weather_agent, message)
+            return result.final_output
+
+
+        # Run the agent as an ASGI app
+        app = restate.app(services=[agent_service])
+
+        if __name__ == "__main__":
+            try:
+                # Serves on port 9080 (or $PORT) until you stop it
+                asyncio.run(restate.serve(app))
+            finally:
+                tracer_provider.force_flush()
+        ```
+
+        Run `python app.py` to serve the agent. Then start a Restate server, register the service, and send it a request, as the [Restate Phoenix documentation](https://docs.restate.dev/ai/ecosystem-integrations/arize-phoenix#run-the-example) shows.
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent invocation is a trace with Restate's spans for the invocation and its durable steps, and the agent, LLM and tool spans under them. For each LLM call, you can inspect the inputs, outputs, model configuration and token usage next to the entries of Restate's execution journal.
+      </Step>
+    </Steps>
+
+    ### Use another agent framework
+
+    Restate also supports other agent frameworks, such as Pydantic AI and Google ADK. Install the [OpenInference instrumentor](https://github.com/Arize-ai/openinference/tree/main) for your framework and pass it the same `RestateTracerProvider`. For the full list of frameworks, see the [Restate AI documentation](https://docs.restate.dev/ai). For a complete project, see the [Restate and Phoenix example](https://github.com/restatedev/ai-examples/tree/main/openai-agents/examples/arize_phoenix).
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-agents.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing" title="OpenAI Agents SDK"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/temporal.avif" href="/docs/phoenix/integrations/python/temporal" title="Temporal"/>
+</Columns>

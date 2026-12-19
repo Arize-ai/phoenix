@@ -1,0 +1,14 @@
+[project]
+name = "docs-example-restate"
+version = "0.0.0"
+description = "Runnable code behind the Restate integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "restate-sdk[serve]",
+  "openai-agents",
+  "arize-phoenix-otel",
+  "openinference-instrumentation-openai-agents",
+]
+
+[tool.uv]
+package = false

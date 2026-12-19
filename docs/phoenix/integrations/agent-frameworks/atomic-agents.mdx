@@ -1,0 +1,179 @@
+---
+title: "Atomic Agents"
+description: "Trace agent runs, tool calls and model calls in your Atomic Agents app through the framework's own OpenTelemetry instrumentor."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, tool and LLM spans | [Atomic Agents observability](https://eigenwise.github.io/atomic-agents/guides/observability.html), built into the framework |
+
+[Atomic Agents](https://github.com/eigenwise/atomic-agents) builds agents from small, single-purpose components. Each agent is a typed function: a Pydantic input schema in, a Pydantic output schema out, with the LLM call handled by [Instructor](https://python.useinstructor.com/). From version 2.15.0, the framework emits OpenTelemetry GenAI spans (`invoke_agent`, `execute_tool`, `chat`). With the `phoenix` extra, it adds the OpenInference span kinds and attributes, so you need no provider instrumentor.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Atomic Agents 2.15.0 and newer requires Python 3.12 or newer. The `phoenix` extra installs `openinference-instrumentation` and `openinference-semantic-conventions` next to `opentelemetry-api`. In zsh, put the requirement in quotes: `"atomic-agents[phoenix]"`.
+
+        {/* install: examples/docs/atomic-agents/python/pyproject.toml */}
+        ```bash
+        pip install 'atomic-agents[phoenix]' arize-phoenix-otel sympy
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` finds the Atomic Agents instrumentor through its `openinference_instrumentor` entry point, so you need no extra code.
+
+        {/* snippet: examples/docs/atomic-agents/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "atomic-agents-app"),
+            auto_instrument=True,
+        )
+        ```
+
+        <Info>
+          To turn on the instrumentor by hand, for example with your own `TracerProvider`, call `AtomicAgentsInstrumentor().instrument(tracer_provider=tracer_provider, config=TracingConfig(...))` from `atomic_agents.observability`. `TracingConfig` controls input and output hiding, the attribute size cap, and whether LLM spans are emitted. It also accepts an OpenInference `TraceConfig`.
+        </Info>
+      </Step>
+      <Step title="Run your app">
+        Atomic Agents has no built-in tool-calling loop: your code calls an agent, then a tool, then another agent. Each call is a root span of its own, so wrap a unit of work in a parent span to get one trace per turn. The OpenAI client reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/atomic-agents/python/app.py#run */}
+        ```python app.py expandable
+        import instructor
+        import openai
+        from atomic_agents import (
+            AgentConfig,
+            AtomicAgent,
+            BaseIOSchema,
+            BaseTool,
+            BaseToolConfig,
+            BasicChatInputSchema,
+            BasicChatOutputSchema,
+        )
+        from pydantic import Field
+        from sympy import sympify
+
+        tracer = tracer_provider.get_tracer(__name__)
+        client = instructor.from_openai(openai.OpenAI())
+
+
+        class CalculationPlanSchema(BaseIOSchema):
+            """An arithmetic expression that answers the user's question."""
+
+            expression: str = Field(
+                ..., description="A Python arithmetic expression, for example '12 * 7 + 3'."
+            )
+
+
+        class CalculatorInputSchema(BaseIOSchema):
+            """Expression to evaluate."""
+
+            expression: str = Field(...)
+
+
+        class CalculatorOutputSchema(BaseIOSchema):
+            """Result of the evaluation."""
+
+            result: str = Field(...)
+
+
+        class CalculatorTool(BaseTool[CalculatorInputSchema, CalculatorOutputSchema]):
+            def run(self, params: CalculatorInputSchema) -> CalculatorOutputSchema:
+                return CalculatorOutputSchema(result=str(sympify(params.expression)))
+
+
+        class CalculationResultSchema(BaseIOSchema):
+            """The question together with the evaluated expression."""
+
+            question: str = Field(...)
+            expression: str = Field(...)
+            result: str = Field(...)
+
+
+        planner = AtomicAgent[BasicChatInputSchema, CalculationPlanSchema](
+            AgentConfig(
+                client=client,
+                model="gpt-5.6-terra",
+                name="planner",
+                model_api_parameters={"reasoning_effort": "none"},
+            )
+        )
+        answerer = AtomicAgent[CalculationResultSchema, BasicChatOutputSchema](
+            AgentConfig(
+                client=client,
+                model="gpt-5.6-terra",
+                name="answerer",
+                model_api_parameters={"reasoning_effort": "none"},
+            )
+        )
+        calculator = CalculatorTool(BaseToolConfig(title="calculator"))
+
+        question = "If 3 friends split a 47 euro bill and add a 15 percent tip, how much does each pay?"
+
+        with tracer.start_as_current_span("answer_question", openinference_span_kind="chain") as turn:
+            turn.set_input(question)
+            plan = planner.run(BasicChatInputSchema(chat_message=question))
+            calculation = calculator.run(CalculatorInputSchema(expression=plan.expression))
+            answer = answerer.run(
+                CalculationResultSchema(
+                    question=question, expression=plan.expression, result=calculation.result
+                )
+            )
+            turn.set_output(answer.chat_message)
+
+        print(answer.chat_message)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. A successful run produces this trace:
+
+        ```text
+        CHAIN  answer_question
+        ├── AGENT  invoke_agent planner
+        │   └── LLM  chat gpt-5.6-terra
+        ├── TOOL   execute_tool calculator
+        └── AGENT  invoke_agent answerer
+            └── LLM  chat gpt-5.6-terra
+        ```
+
+        - **Agent spans** carry `gen_ai.agent.name` (the `AgentConfig.name`, or the class when unset), `gen_ai.request.model`, `gen_ai.provider.name`, the input and output as JSON, token usage totals and the number of LLM attempts. They also carry `atomic_agents.*` attributes for the Instructor mode, the schema names, the history size at the start of the turn, the registered context providers and a hash of the static system prompt sections.
+        - **Tool spans** carry `gen_ai.tool.name`, `gen_ai.tool.description`, the input JSON schema and the tool's input and output.
+        - **LLM spans** carry the request and response model and the usage of each attempt, including cached and reasoning tokens. When Instructor retries, the span gets a `validation_error` event.
+        - **Streaming runs** (`run_stream`, `run_async_stream`) record the final response. If the consumer stops early, they record the last partial response and `atomic_agents.stream.closed_early`.
+
+        To group spans by conversation or user, wrap calls in `using_session`, `using_user` or `using_metadata` from `openinference.instrumentation`. `using_session` also sets `gen_ai.conversation.id`. To redact agent, tool and LLM payloads, set `ATOMIC_AGENTS_TRACE_HIDE_INPUTS=true` and `ATOMIC_AGENTS_TRACE_HIDE_OUTPUTS=true`. `OPENINFERENCE_HIDE_INPUTS` and `OPENINFERENCE_HIDE_OUTPUTS` also work.
+
+        For a complete project, see the [Phoenix tracing example](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/phoenix-tracing) in the Atomic Agents repository.
+      </Step>
+    </Steps>
+
+    ### Use the provider instrumentor's LLM spans
+
+    Atomic Agents emits one LLM span per Instructor attempt, with the model, token usage, retry count and validation errors. The provider instrumentor's LLM spans include the full message lists instead. To use them, install the instrumentor and turn off the Atomic Agents LLM spans:
+
+    <Warning>
+      Run only one of the two. If both are on, every model call appears twice.
+    </Warning>
+
+    {/* install: examples/docs/atomic-agents/python/pyproject.toml#openai-instrumentor */}
+    ```bash
+    pip install openinference-instrumentation-openai
+    ```
+
+    ```bash
+    export ATOMIC_AGENTS_TRACE_LLM_SPANS=false
+    ```
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/instructor.avif" href="/docs/phoenix/integrations/python/instructor" title="Instructor"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>
