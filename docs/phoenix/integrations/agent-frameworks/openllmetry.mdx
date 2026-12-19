@@ -1,0 +1,98 @@
+---
+title: "OpenLLMetry & Traceloop"
+description: "Trace LLM apps that use Traceloop's OpenLLMetry instrumentations, by converting their OpenTelemetry spans to OpenInference before they go to Phoenix."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openllmetry) span processor |
+
+[OpenLLMetry](https://github.com/traceloop/openllmetry) is Traceloop's open-source set of OpenTelemetry instrumentations for 20+ LLM providers and frameworks. The [Traceloop SDK](https://www.traceloop.com/docs/openllmetry/introduction) (`traceloop-sdk`) is the `Traceloop.init()` wrapper that turns on those instrumentations. The same setup works for both. The `openinference-instrumentation-openllmetry` span processor converts OpenLLMetry's spans to OpenInference semantic conventions before they are exported to Phoenix.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        `traceloop-sdk` imports `httpx` but does not declare it as a dependency, so install `httpx` explicitly.
+
+        {/* install: examples/docs/openllmetry/python/pyproject.toml */}
+        ```bash
+        pip install traceloop-sdk openinference-instrumentation-openllmetry arize-phoenix-otel openai httpx
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your API keys as environment variables:
+
+        ```bash
+        export OPENAI_API_KEY=[your_key_here]
+        export PHOENIX_PROJECT_NAME=openllmetry
+        export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        export PHOENIX_API_KEY=[your_phoenix_api_key]
+        ```
+
+        Save this as `instrumentation.py`. It passes the OpenInference span processor and a Phoenix exporter to `Traceloop.init()`. The conversion processor must come before the exporting processor.
+
+        {/* snippet: examples/docs/openllmetry/python/instrumentation.py */}
+        ```python instrumentation.py
+        import os
+        from typing import cast
+
+        from openinference.instrumentation.openllmetry import OpenInferenceSpanProcessor
+        from opentelemetry import trace
+        from opentelemetry.sdk.trace import TracerProvider
+        from phoenix.otel import PROJECT_NAME, HTTPSpanExporter, SimpleSpanProcessor
+        from traceloop.sdk import Traceloop
+
+        project_name = os.environ["PHOENIX_PROJECT_NAME"]
+
+        # HTTPSpanExporter reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY.
+        Traceloop.init(
+            app_name=project_name,
+            disable_batch=True,
+            processor=[OpenInferenceSpanProcessor(), SimpleSpanProcessor(HTTPSpanExporter())],
+            resource_attributes={PROJECT_NAME: project_name},
+        )
+        # Traceloop.init() installs an SDK TracerProvider as the global provider.
+        tracer_provider = cast(TracerProvider, trace.get_tracer_provider())
+        ```
+
+        <Info>
+          To use individual instrumentors instead of the Traceloop SDK, install the OpenLLMetry instrumentor that you need, such as `opentelemetry-instrumentation-openai`. Instrument it against a Phoenix tracer provider that has `OpenInferenceSpanProcessor()` added before the exporter. The conversion step is the same.
+        </Info>
+      </Step>
+      <Step title="Run your app">
+        OpenLLMetry instruments every provider that it supports in the same way. To trace a different provider, replace the OpenAI client with [another supported provider](https://www.traceloop.com/docs/openllmetry/tracing/supported), and keep the setup. Import `instrumentation.py` first, and flush the tracer provider before the process exits. Run it with `python app.py`.
+
+        {/* snippet: examples/docs/openllmetry/python/app.py */}
+        ```python app.py
+        # Import instrumentation first so Traceloop.init() activates OpenLLMetry's
+        # instrumentation before the OpenAI client is used.
+        from instrumentation import tracer_provider
+        from openai import OpenAI
+
+        # The client reads OPENAI_API_KEY from the environment.
+        client = OpenAI()
+
+        response = client.chat.completions.create(
+            model="gpt-5.4-mini",
+            messages=[
+                {"role": "user", "content": "Write a haiku about observability."},
+            ],
+        )
+
+        print(response.choices[0].message.content)
+        tracer_provider.force_flush()
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the `openllmetry` project in Phoenix. The trace contains an `openai.chat` span with the LLM span kind, the prompt and the response, the model name and the token usage.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

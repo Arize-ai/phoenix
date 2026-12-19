@@ -1,0 +1,196 @@
+---
+title: "Bedrock AgentCore"
+description: "Trace Strands agents that you deploy on AWS Bedrock AgentCore Runtime, and send the agent, chain and LLM spans of each invocation to Phoenix."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, chain and LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-strands-agents) |
+
+[AWS Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a managed runtime for agentic applications. Your agent code runs as a containerized service that AWS provisions and operates. AgentCore works with Strands Agents, CrewAI, LangGraph, LlamaIndex, Google ADK and the OpenAI Agents SDK. The agent exports its spans to Phoenix through the same span processor as the [Strands Agents integration](/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing).
+
+<Note>
+  This is a deployment workflow. The AgentCore starter toolkit ships your agent file to AWS: it provisions an ECR repository, builds and pushes the agent container, creates an IAM execution role, and launches the runtime. The deployed container sends spans over the network, so it needs a Phoenix instance that it can reach, such as a self-hosted Phoenix with a public endpoint. A `localhost` Phoenix works only when you run the agent locally.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        You need:
+
+        - Python 3.10 or later.
+        - A Phoenix instance that AWS can reach, and a Phoenix API key if your instance has authentication on.
+        - An AWS account with [Bedrock model access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html) for the model that your agent uses, Bedrock AgentCore in your AWS region, and IAM permissions to create ECR repositories, execution roles and AgentCore runtimes. The [Bedrock AgentCore docs](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) list the current regions.
+        - Docker running locally. The starter toolkit builds the agent container image on your machine before it pushes it to ECR.
+
+        {/* install: examples/docs/bedrock-agentcore/python/pyproject.toml */}
+        ```bash
+        pip install bedrock-agentcore bedrock-agentcore-starter-toolkit openinference-instrumentation-strands-agents strands-agents arize-phoenix-otel
+        ```
+
+        Put the runtime dependencies in your project's `requirements.txt`. The starter toolkit installs them into the AgentCore container at deploy time.
+
+        {/* snippet: examples/docs/bedrock-agentcore/python/requirements.txt */}
+        ```text requirements.txt
+        bedrock-agentcore
+        openinference-instrumentation-strands-agents
+        strands-agents
+        arize-phoenix-otel
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your Phoenix and AWS credentials as environment variables:
+
+        ```bash
+        export PHOENIX_COLLECTOR_ENDPOINT=https://phoenix.example.com
+        export PHOENIX_API_KEY=[your_phoenix_api_key]
+        export PHOENIX_PROJECT_NAME=bedrock-agentcore
+
+        # AWS credentials, either long-lived or SSO/STS temporary credentials
+        export AWS_ACCESS_KEY_ID=[your_aws_access_key_id]
+        export AWS_SECRET_ACCESS_KEY=[your_aws_secret_access_key]
+        export AWS_REGION=us-west-2  # an AgentCore region
+        export AWS_SESSION_TOKEN=[your_session_token]  # only for SSO, STS, or federated credentials
+        ```
+
+        Save the agent's runtime file as `strands_claude.py`. AgentCore packages this file into the deployable container. `register()` reads `PHOENIX_COLLECTOR_ENDPOINT`, `PHOENIX_API_KEY` and `PHOENIX_PROJECT_NAME`, and installs the Phoenix tracer provider globally. AgentCore registers its own tracer provider by default, so you turn off its built-in OpenTelemetry when you deploy, in the next step.
+
+        <Info>
+          Processor order matters. `register()` installs a default exporter-backed processor. `StrandsAgentsToOpenInferenceProcessor()` replaces that default, and the `BatchSpanProcessor` that you add after it exports the converted OpenInference spans to Phoenix.
+        </Info>
+
+        `BatchSpanProcessor` exports on a timer, so the entrypoint calls `tracer_provider.force_flush()` before it returns. Each invocation's spans then arrive in Phoenix when the invocation ends.
+
+        {/* snippet: examples/docs/bedrock-agentcore/python/strands_claude.py#agent */}
+        ```python strands_claude.py
+        import os
+        from typing import Any
+
+        from bedrock_agentcore.runtime import BedrockAgentCoreApp
+        from openinference.instrumentation.strands_agents import (
+            StrandsAgentsToOpenInferenceProcessor,
+        )
+        from phoenix.otel import BatchSpanProcessor, HTTPSpanExporter, register
+        from strands import Agent
+        from strands.models.bedrock import BedrockModel
+
+        # register() reads PHOENIX_PROJECT_NAME, PHOENIX_COLLECTOR_ENDPOINT, and
+        # PHOENIX_API_KEY from the environment, and makes Phoenix the global tracer
+        # provider so Strands' internal tracer finds it.
+        tracer_provider = register()
+
+        # This processor rewrites Strands' native spans into OpenInference spans, so it
+        # must run before the Phoenix exporter that sends spans to your collector.
+        tracer_provider.add_span_processor(StrandsAgentsToOpenInferenceProcessor())
+        tracer_provider.add_span_processor(BatchSpanProcessor(HTTPSpanExporter()))
+
+        # AgentCore calls strands_agent_bedrock for every /invocations request.
+        app = BedrockAgentCoreApp()
+
+
+        @app.entrypoint
+        def strands_agent_bedrock(payload: dict[str, Any], context: Any = None) -> str:
+            agent = Agent(
+                name="OceanAssistant",
+                model=BedrockModel(
+                    model_id="us.anthropic.claude-sonnet-4-6",
+                    region_name=os.environ.get("AWS_REGION", "us-west-2"),
+                ),
+                system_prompt="Answer concisely in two sentences.",
+            )
+            response = agent(payload.get("prompt", ""))
+            # Export this invocation's spans now, not on the batch timer.
+            tracer_provider.force_flush()
+            return str(response)
+
+
+        if __name__ == "__main__":
+            app.run()
+        ```
+      </Step>
+      <Step title="Run your app">
+        To test the agent before you deploy it, run the same file locally. `app.run()` serves the agent on port 8080, with the same `/invocations` contract that AgentCore uses. Locally, you can set `PHOENIX_COLLECTOR_ENDPOINT` to `http://localhost:6006`.
+
+        ```bash
+        python strands_claude.py
+        ```
+
+        In another terminal, send a request:
+
+        ```bash
+        curl -X POST http://localhost:8080/invocations \
+          -H "Content-Type: application/json" \
+          -d '{"prompt": "Why is the ocean salty? Answer in two sentences."}'
+        ```
+
+        <Warning>
+          The `BedrockModel(region_name=...)` region and the AgentCore Runtime region must be the same. If they are not, the model call fails with `ValidationException`.
+        </Warning>
+
+        To deploy, save this as `deploy.py`. It configures and launches the AgentCore deployment, then invokes the agent once. The starter toolkit creates the ECR repository and the execution role on the first run.
+
+        {/* snippet: examples/docs/bedrock-agentcore/python/deploy.py#deploy */}
+        ```python deploy.py
+        import os
+
+        from bedrock_agentcore_starter_toolkit import Runtime
+        from boto3.session import Session
+
+        region = Session().region_name
+
+        agentcore_runtime = Runtime()
+
+        agentcore_runtime.configure(
+            entrypoint="strands_claude.py",
+            auto_create_execution_role=True,
+            auto_create_ecr=True,
+            requirements_file="requirements.txt",
+            region=region,
+            agent_name="strands_agentcore_phoenix_observability",
+            memory_mode="NO_MEMORY",
+            # Disable AgentCore's built-in OpenTelemetry, because strands_claude.py
+            # registers its own Phoenix tracer provider.
+            disable_otel=True,
+        )
+
+        # Pass the Phoenix settings to the deployed container as environment variables.
+        agentcore_runtime.launch(
+            env_vars={
+                "PHOENIX_COLLECTOR_ENDPOINT": os.environ["PHOENIX_COLLECTOR_ENDPOINT"],
+                "PHOENIX_API_KEY": os.environ["PHOENIX_API_KEY"],
+                "PHOENIX_PROJECT_NAME": os.environ["PHOENIX_PROJECT_NAME"],
+                # AWS recommends this when you use a non-AWS observability backend,
+                # so AgentCore doesn't also export to CloudWatch.
+                "DISABLE_ADOT_OBSERVABILITY": "true",
+            },
+        )
+
+        # invoke() posts to the AgentCore Runtime endpoint and returns the response.
+        result = agentcore_runtime.invoke({"prompt": "Why is the ocean salty? Answer in two sentences."})
+        print(result)
+        ```
+
+        ```bash
+        python deploy.py
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each invocation is one trace, with the same shape as a [Strands Agents](/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing) trace: an `invoke_agent OceanAssistant` agent span around an `execute_event_loop_cycle` chain span and a `chat` LLM span for the `us.anthropic.claude-sonnet-4-6` call, with the prompt, the response and the token usage. The first invocation after `launch` can take a minute or two while the container starts.
+      </Step>
+    </Steps>
+
+    ### Troubleshooting
+
+    - **`Overriding of current TracerProvider is not allowed`.** AgentCore registers its own tracer provider when it starts. Pass `disable_otel=True` to `configure(...)`, and set `DISABLE_ADOT_OBSERVABILITY=true` in `env_vars` at `launch(...)`, so that `register()` can install the Phoenix tracer provider.
+    - **No spans from the deployed agent.** Make sure that `PHOENIX_COLLECTOR_ENDPOINT` points to a Phoenix instance that AWS can reach (not `localhost`), and that `env_vars` passes `PHOENIX_API_KEY`.
+    - **`AccessDeniedException` from Bedrock when you invoke the agent.** The auto-created execution role has minimal permissions. Attach `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` to it. The role ARN is in the return value of `configure(...)`.
+    - **Spans for an invocation arrive late.** `BatchSpanProcessor` exports on a timer. Call `tracer_provider.force_flush()` before your `@app.entrypoint` function returns, as `strands_claude.py` does.
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock" title="Amazon Bedrock"/>
+</Columns>
