@@ -111,6 +111,19 @@ describe("px setup doctor", () => {
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
+  it("passes the version check for a server with a Python release suffix", async () => {
+    mockProcessExit();
+    mock.server.use(serverVersionHandler("13.5.0rc1"), viewerHandler(VIEWER));
+
+    const output = await runDoctorRaw(["--api-key", "phx-key"]);
+
+    expect(output.checks[2]).toMatchObject({
+      name: "version",
+      status: "pass",
+    });
+    expect(output.checks[2]?.message).toContain("13.5.0");
+  });
+
   it("runs against the generated handlers alone", async () => {
     const exitSpy = mockProcessExit();
 

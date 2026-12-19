@@ -1,5 +1,4 @@
 import {
-  formatApiError,
   HttpError,
   type componentsV1,
   type pathsV1,
@@ -13,6 +12,7 @@ import {
 import { createOAuthFetch, hasOAuthCredentials } from "../authFetch";
 import { createPhoenixClient } from "../client";
 import type { PhoenixConfig } from "../config";
+import { formatApiError } from "../formatApiError";
 import { formatPxiRuntimeError } from "./preflight";
 import type {
   ModelSelection,

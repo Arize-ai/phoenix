@@ -1,8 +1,8 @@
 import type { operations } from "../__generated__/api/v1";
 import { createClient } from "../client";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { ClientFn } from "../types/core";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 
 /**
  * Parameters to get span annotations from a project using auto-generated types

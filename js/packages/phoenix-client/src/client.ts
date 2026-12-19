@@ -20,7 +20,7 @@ import { parseSemanticVersion } from "./utils/semverUtils";
 /**
  * The HTTP response header that carries the Phoenix server version string.
  */
-export const PHOENIX_SERVER_VERSION_HEADER = "x-phoenix-server-version";
+const PHOENIX_SERVER_VERSION_HEADER = "x-phoenix-server-version";
 
 export type pathsV1 = oapiPathsV1;
 export type componentsV1 = oapiComponentsV1;

@@ -6,9 +6,9 @@ import {
   LIST_PROJECT_SESSIONS,
   LIST_SESSIONS_FILTER_EXPRESSION,
 } from "../constants/serverRequirements";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { ClientFn } from "../types/core";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 import type { Session } from "../types/sessions";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
 import { toSession } from "./sessionUtils";

@@ -1,8 +1,4 @@
 import { SuiteSummaryReportRun } from "../testing/report-run";
-import {
-  formatSuiteSummary,
-  printSuiteSummaries,
-} from "../testing/reporter-format";
 
 /**
  * Vitest reporter for `@arizeai/phoenix-client/vitest`.
@@ -28,5 +24,3 @@ export default class PhoenixVitestReporter {
     this.report.finish();
   }
 }
-
-export { formatSuiteSummary, printSuiteSummaries };

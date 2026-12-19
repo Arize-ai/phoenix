@@ -2,10 +2,10 @@ import invariant from "tiny-invariant";
 
 import { createClient } from "../client";
 import { SET_PROJECT_ANNOTATION_CONFIGS } from "../constants/serverRequirements";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { AnnotationConfig } from "../types/annotationConfigs";
 import type { ClientFn } from "../types/core";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
 
 /**
