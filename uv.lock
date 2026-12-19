@@ -31,6 +31,7 @@ arize-phoenix-client = "2099-12-31T00:00:00Z"
 arize-phoenix-evals = "2099-12-31T00:00:00Z"
 arize-phoenix-otel = "2099-12-31T00:00:00Z"
 arize-phoenix-sqlean = "2099-12-31T00:00:00Z"
+atif = "2099-12-31T00:00:00Z"
 openinference-instrumentation = "2099-12-31T00:00:00Z"
 openinference-semantic-conventions = "2099-12-31T00:00:00Z"
 
@@ -886,6 +887,7 @@ evals = [
     { name = "arize-phoenix-evals" },
 ]
 harbor = [
+    { name = "atif", extra = ["pydantic"], marker = "python_full_version >= '3.12' and python_full_version < '3.15'" },
     { name = "harbor", marker = "python_full_version >= '3.12' and python_full_version < '3.15'" },
 ]
 pytest = [
@@ -895,6 +897,7 @@ pytest = [
 [package.dev-dependencies]
 dev = [
     { name = "anthropic" },
+    { name = "atif", extra = ["pydantic"], marker = "python_full_version >= '3.12' and python_full_version < '3.15'" },
     { name = "deepdiff" },
     { name = "google-genai" },
     { name = "harbor", marker = "python_full_version >= '3.12' and python_full_version < '3.15'" },
@@ -916,6 +919,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-evals", marker = "extra == 'evals'", editable = "packages/phoenix-evals" },
+    { name = "atif", extras = ["pydantic"], marker = "python_full_version >= '3.12' and python_full_version < '3.15' and extra == 'harbor'", specifier = ">=2.0.0" },
     { name = "certifi", specifier = ">=2026.10.18" },
     { name = "harbor", marker = "python_full_version >= '3.12' and python_full_version < '3.15' and extra == 'harbor'", specifier = ">=0.21.0" },
     { name = "httpx" },
@@ -933,6 +937,7 @@ provides-extras = ["pytest", "evals", "harbor"]
 [package.metadata.requires-dev]
 dev = [
     { name = "anthropic", specifier = ">=1,<2" },
+    { name = "atif", extras = ["pydantic"], marker = "python_full_version >= '3.12' and python_full_version < '3.15'", specifier = ">=2.0.0" },
     { name = "deepdiff", specifier = "==8.6.2" },
     { name = "google-genai", specifier = ">=2.17.0" },
     { name = "harbor", marker = "python_full_version >= '3.12' and python_full_version < '3.15'", specifier = ">=0.21.0" },
@@ -1323,6 +1328,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/3a/3c/38104e60cda6131977f95b634d45536ddc1cde53ef8bc765f9056e3e17ee/asyncpg-0.32.0-cp315-cp315t-win32.whl", hash = "sha256:d148cb6a9081ed999ca3cd0d95fb9eaf79bf17d885bba93c83de52273d2fe0af", size = 592437, upload-time = "2026-10-06T20:32:21.668Z" },
     { url = "https://files.pythonhosted.org/packages/95/09/85cba249db0910708826ea428b32a4a05630df993621c369bdb8d42c73c5/asyncpg-0.32.0-cp315-cp315t-win_amd64.whl", hash = "sha256:e101801b4124e905da0732cf2b0d838f682a9ea5273d7cced3d54bdbe744e6f7", size = 672417, upload-time = "2026-10-06T20:32:23.147Z" },
     { url = "https://files.pythonhosted.org/packages/38/11/ec5f7f306dd361aa9558f002cbb6acfa1e9ba32fa59b8f53135fbdfa14f1/asyncpg-0.32.0-cp315-cp315t-win_arm64.whl", hash = "sha256:3bbf08c08e31f43be858255614518e78cdfb343571e557e818e9fe736334f4c8", size = 622767, upload-time = "2026-10-06T20:32:24.64Z" },
+]
+
+[[package]]
+name = "atif"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c3/d2/eb43747207f40fff5862d02aeb47d658b9fa66d9a1e28f505893aea1e8df/atif-2.0.0.tar.gz", hash = "sha256:20c75b375062c4870c962161438e981ef81c2188bff2208c3bdce73d8fe2ff90", size = 418008, upload-time = "2026-12-18T17:23:35.145Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/07/81cbfc5d0940cb7079c12c0e0995d70fe5876d17d89549a6315b3c379e1c/atif-2.0.0-py3-none-any.whl", hash = "sha256:23a8a81d64e5ccab7b96f95e351f4314931f677e034202f04c741ba3528309e2", size = 511047, upload-time = "2026-12-18T17:23:34.09Z" },
+]
+
+[package.optional-dependencies]
+pydantic = [
+    { name = "pydantic" },
 ]
 
 [[package]]
@@ -5905,7 +5924,7 @@ name = "protobuf-py"
 version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "protobuf-py-ext", marker = "(platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'x86_64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'AMD64' and platform_python_implementation == 'CPython' and sys_platform == 'win32') or (platform_machine == 'ARM64' and platform_python_implementation == 'CPython' and sys_platform == 'win32')" },
+    { name = "protobuf-py-ext", marker = "platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin' or (platform_machine == 'aarch64' or platform_machine == 'x86_64') and platform_python_implementation == 'CPython' and sys_platform == 'linux' or (platform_machine == 'AMD64' or platform_machine == 'ARM64') and platform_python_implementation == 'CPython' and sys_platform == 'win32'" },
     { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/71/2a/6a08d3a3ddbfd745f987c5ff22129a979ea74319fbfe5b9d59c7a6730d25/protobuf_py-0.6.0.tar.gz", hash = "sha256:be6b8d84ba54380ca5e5e50f20e4dd42df81c845cf9dc8c021f147d8c516b341", size = 161533, upload-time = "2026-09-30T06:45:41.388Z" }

@@ -260,6 +260,8 @@ For comparisons, check `reward` coverage before calculating an aggregate. Then u
 
 ATIF is the default trace mode. The plugin reads saved trajectories after the final trial attempt, converts them to OpenInference spans, and uploads them to the experiment's Phoenix project. The sandbox does not need a Phoenix endpoint or Phoenix credentials.
 
+The plugin reads each agent's `trajectory.json`. If an agent wrote only an ATIF v2 file, `trajectory.atif.jsonl`, the plugin converts it to ATIF v1 and records it the same way. When both files exist, the plugin reads `trajectory.json`, so a trial records one trace. The conversion drops ATIF v2 detail that v1 cannot hold, such as retry and fork branches.
+
 One Harbor trial becomes one trace and one Phoenix session. A multi-step trial adds a span for each attempted step:
 
 ```text

@@ -46,6 +46,7 @@ __all__ = [
 
 _NAMESPACE = "phoenix.harbor.atif.v1"
 _CANONICAL_FILENAME = "trajectory.json"
+_V2_FILENAME = "trajectory.atif.jsonl"
 _PRODUCER_TRAJECTORY_ID_KEY = "phoenix.harbor.producer_trajectory_id"
 _PRODUCER_SESSION_ID_KEY = "phoenix.harbor.producer_session_id"
 
@@ -94,8 +95,7 @@ def extract_harbor_run_output(trial_result: TrialResult) -> dict[str, Any] | Non
     response, as is common for tasks whose result lives only in the environment.
     """
     location = _terminal_agent_location(trial_result)
-    root_path = location.directory / _CANONICAL_FILENAME
-    if not root_path.is_file():
+    if _find_root_path(location.directory) is None:
         return None
 
     trial_name = str(trial_result.trial_name)
@@ -184,12 +184,13 @@ def build_harbor_trace(
     missing: list[str] = []
     documents_by_step: dict[str | None, list[MutableMapping[str, Any]]] = {}
     for location in _root_locations(trial_result):
-        root_path = location.directory / _CANONICAL_FILENAME
-        if root_path.is_file():
+        if _find_root_path(location.directory) is not None:
             documents = documents_by_step.setdefault(location.step_name, [])
             documents.extend(_load_root(loader, location, trial_result))
         else:
-            missing.append(_display_path(root_path, loader.trial_root))
+            missing.append(
+                _display_path(location.directory / _CANONICAL_FILENAME, loader.trial_root)
+            )
 
     if missing:
         loader.warn(
@@ -245,10 +246,14 @@ def _load_root(
 
     Returns the documents this root added to the loader.
     """
+    root_path = _find_root_path(location.directory)
+    if root_path is None:
+        return []
     loaded_before = set(loader.documents)
-    document = _load_file(
+    load = _load_v2_file if root_path.name == _V2_FILENAME else _load_file
+    document = load(
         loader,
-        path=location.directory / _CANONICAL_FILENAME,
+        path=root_path,
         allowed_directory=location.directory.resolve(),
         role=location.role,
         step_name=location.step_name,
@@ -401,7 +406,7 @@ def _update_metadata(span: v1.Span, values: Mapping[str, Any]) -> None:
 
 
 def _root_locations(trial_result: TrialResult) -> tuple[_RootLocation, ...]:
-    """Return the role directories whose ``trajectory.json`` is a trial root.
+    """Return the role directories whose trajectory file is a trial root.
 
     A single-step trial has an agent root and, for simulated-user trials, a
     user-agent root. A multi-step trial has one agent root per attempted step;
@@ -423,12 +428,26 @@ def _root_locations(trial_result: TrialResult) -> tuple[_RootLocation, ...]:
                 (
                     name
                     for name in reversed(step_names)
-                    if (paths.step_agent_dir(name) / _CANONICAL_FILENAME).is_file()
+                    if _find_root_path(paths.step_agent_dir(name)) is not None
                 ),
                 step_names[-1],
             )
         ]
     return tuple(_RootLocation(paths.step_agent_dir(name), "agent", name) for name in step_names)
+
+
+def _find_root_path(directory: Path) -> Path | None:
+    """Return the root trajectory file of a role directory, or None.
+
+    ``trajectory.json`` wins when both exist: Harbor keeps it beside any v2 file
+    it converted from it, and reading it keeps traces of dual-version runs
+    unchanged.
+    """
+    for filename in (_CANONICAL_FILENAME, _V2_FILENAME):
+        path = directory / filename
+        if path.is_file():
+            return path
+    return None
 
 
 def _terminal_agent_location(trial_result: TrialResult) -> _RootLocation:
@@ -621,18 +640,167 @@ def _load_file(
     return document
 
 
+def _load_v2_file(
+    loader: _Loader,
+    *,
+    path: Path,
+    allowed_directory: Path,
+    role: _Role,
+    step_name: str | None,
+    fallback_timestamp: datetime | None,
+) -> MutableMapping[str, Any] | None:
+    """Load an ATIF v2 root as the v1 documents it downgrades to.
+
+    A v2 file holds every trajectory of the run, so references are not read
+    from disk. Consecutive top-level documents linked by
+    ``continued_trajectory_ref`` are the segments of one continuation chain.
+    Subagent refs are rewritten to the loaded subagents' trial-scoped IDs.
+    """
+    canonical_path = _accepted_path(loader, path, allowed_directory, None, suffix=".jsonl")
+    if canonical_path is None:
+        return None
+    roots, subagents = _read_v2_documents(loader, canonical_path)
+    if not roots:
+        return None
+    documents = [*roots, *subagents]
+    producer_ids = [document.get("trajectory_id") for document in documents]
+    relative_path = _display_path(canonical_path, loader.trial_root)
+    for index, document in enumerate(documents):
+        loader.documents[
+            canonical_path
+            if index == 0
+            else canonical_path.with_name(f"{canonical_path.name}#{index}")
+        ] = document
+        _normalize_document(
+            loader,
+            document,
+            role=role,
+            step_name=step_name,
+            relative_path=relative_path if index == 0 else f"{relative_path}#{index}",
+            index_path="root",
+            fallback_timestamp=fallback_timestamp,
+        )
+
+    chain_root_id = ""
+    chain_index = 0
+    for index, document in enumerate(roots):
+        if index > 0 and roots[index - 1].get("continued_trajectory_ref"):
+            chain_index += 1
+            document[_IS_CONTINUATION_KEY] = True
+            document[_CONTINUATION_INDEX_KEY] = chain_index
+            document[_CONTINUATION_OF_KEY] = chain_root_id
+        else:
+            chain_root_id = cast(str, document["trajectory_id"])
+            chain_index = 0
+
+    loaded_ids = {
+        producer_id: cast(str, document["trajectory_id"])
+        for producer_id, document in zip(producer_ids, documents)
+        if isinstance(producer_id, str)
+    }
+    for document in _documents_with_embedded_subagents(documents):
+        for ref in _subagent_references(document):
+            producer_ref_id = ref.get("trajectory_id")
+            if isinstance(producer_ref_id, str) and producer_ref_id in loaded_ids:
+                ref["trajectory_id"] = loaded_ids[producer_ref_id]
+    for document in documents:
+        _resolve_document_references(
+            loader,
+            document,
+            physical_path=None,
+            allowed_directory=allowed_directory,
+            role=role,
+            step_name=step_name,
+            fallback_timestamp=fallback_timestamp,
+        )
+    return documents[0]
+
+
+def _read_v2_documents(
+    loader: _Loader,
+    canonical_path: Path,
+) -> tuple[list[MutableMapping[str, Any]], list[MutableMapping[str, Any]]]:
+    """Downgrade an ATIF v2 file with the ``atif`` SDK into root and subagent documents.
+
+    The SDK downgrades only top-level trajectories and embeds the subagents it
+    can. A subagent that a v1 source kept in its own file comes back as a ref
+    alone, so each referenced subagent left out is downgraded separately.
+    Returns two empty lists, with a warning, when the file cannot be read.
+    """
+    display_path = _display_path(canonical_path, loader.trial_root)
+    try:
+        import atif
+        from atif.errors import AtifError
+    except ImportError:
+        loader.warn(
+            f"Skipped Harbor ATIF v2 root {display_path!r}: install the 'atif' package "
+            "(pip install 'arize-phoenix-client[harbor]') to record ATIF v2 trajectories."
+        )
+        return [], []
+
+    def to_documents(trajectories: Sequence[Any]) -> list[MutableMapping[str, Any]]:
+        return [
+            cast(
+                MutableMapping[str, Any],
+                Trajectory.model_validate(trajectory.model_dump(mode="json")).model_dump(
+                    mode="json", exclude_none=True
+                ),
+            )
+            for trajectory in trajectories
+        ]
+
+    try:
+        consolidated = atif.load_trajectories(canonical_path)
+        roots = to_documents(atif.downgrade_to_v1(consolidated))
+        subagents: list[MutableMapping[str, Any]] = []
+        subagent_ids = {
+            entry.trajectory_id
+            for entry in consolidated.trajectories
+            if entry.trajectory.parent_reason == "subagent"
+        }
+        requested_ids: set[str] = set()
+        pending = [*roots]
+        while pending:
+            loaded_ids = {
+                document.get("trajectory_id")
+                for document in _documents_with_embedded_subagents([*roots, *subagents])
+            }
+            referenced_ids = {
+                ref_id
+                for document in _documents_with_embedded_subagents(pending)
+                for ref in _subagent_references(document)
+                if isinstance(ref_id := ref.get("trajectory_id"), str)
+            }
+            missing_ids = sorted((referenced_ids & subagent_ids) - loaded_ids - requested_ids)
+            requested_ids.update(missing_ids)
+            pending = [
+                document
+                for trajectory_id in missing_ids
+                for document in to_documents(
+                    atif.downgrade_to_v1(consolidated, trajectory_id=trajectory_id)
+                )
+            ]
+            subagents.extend(pending)
+        return roots, subagents
+    except (OSError, ValueError, AtifError) as error:
+        loader.warn(f"Skipped invalid Harbor ATIF v2 root {display_path!r}: {error}")
+        return [], []
+
+
 def _accepted_path(
     loader: _Loader,
     path: Path,
     allowed_directory: Path,
     reference: str | None,
+    *,
+    suffix: Literal[".json", ".jsonl"] = ".json",
 ) -> Path | None:
     """Return the canonical path of a JSON file inside the role directory, or None."""
     try:
         allowed_directory.relative_to(loader.trial_root.resolve(strict=True))
         canonical_path = path.resolve(strict=True)
         canonical_path.relative_to(allowed_directory)
-        if not canonical_path.is_file() or canonical_path.suffix.lower() != ".json":
+        if not canonical_path.is_file() or canonical_path.suffix.lower() != suffix:
             raise ValueError("reference is not a regular JSON file")
     except (OSError, ValueError) as error:
         if reference is not None:
@@ -727,7 +895,7 @@ def _resolve_document_references(
     loader: _Loader,
     document: MutableMapping[str, Any],
     *,
-    physical_path: Path,
+    physical_path: Path | None,
     allowed_directory: Path,
     role: _Role,
     step_name: str | None,
@@ -737,7 +905,7 @@ def _resolve_document_references(
 
     Prefer an embedded child when a ref supplies both an ID and a path. Each
     continuation carries its first document's identity so the converter can
-    keep it beneath the same caller.
+    keep it beneath the same caller. Without a ``physical_path`` no file is read.
     """
     embedded_ids = {child["trajectory_id"] for child in _embedded_subagents(document)}
     for child in _embedded_subagents(document):
@@ -758,6 +926,8 @@ def _resolve_document_references(
         reference = ref.get("trajectory_path") if isinstance(ref, MutableMapping) else None
         if not isinstance(reference, str) or not reference:
             return True
+        if physical_path is None:
+            return bool(ref.get("trajectory_id"))
         target = _local_reference(loader, reference=reference, referring_path=physical_path)
         child = (
             _load_file(
@@ -781,7 +951,7 @@ def _resolve_document_references(
         refs[:] = [ref for ref in refs if resolve(ref)]
 
     continuation = document.get("continued_trajectory_ref")
-    if isinstance(continuation, str) and continuation:
+    if physical_path is not None and isinstance(continuation, str) and continuation:
         target = _local_reference(loader, reference=continuation, referring_path=physical_path)
         if target is not None:
             _load_file(

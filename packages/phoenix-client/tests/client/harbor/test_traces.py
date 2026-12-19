@@ -16,6 +16,8 @@ import pytest
 
 pytest.importorskip("harbor", reason="Harbor requires Python >=3.12 and <3.15")
 
+import atif
+from atif import v1 as atif_v1
 from harbor.models.job.config import JobConfig
 from harbor.models.job.lock import TaskLock
 from harbor.models.trial.config import AgentConfig, TaskConfig, TrialConfig
@@ -127,6 +129,46 @@ def context(
 def write(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value))
+
+
+def write_v2(
+    path: Path,
+    document: dict[str, Any],
+    *,
+    linked: dict[str, dict[str, Any]] | None = None,
+) -> None:
+    """Write a v1 document, and the files it references, as one ATIF v2 file."""
+    files = linked or {}
+    upgraded = atif.upgrade_v1(
+        atif_v1.Trajectory.model_validate(document),
+        resolver=lambda reference: (
+            atif_v1.Trajectory.model_validate(files[reference]) if reference in files else None
+        ),
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atif.dump(upgraded, path)
+
+
+def write_records(path: Path, *, records: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(record) + "\n" for record in records))
+
+
+def summarize_span_tree(trace: Any) -> list[tuple[str, str, str | None, Any]]:
+    """Return each span's name, kind, parent name, and token count."""
+    names = {span["context"]["span_id"]: span["name"] for span in trace.spans}
+    return sorted(
+        (
+            (
+                span["name"],
+                span["span_kind"],
+                names.get(span.get("parent_id")),
+                span["attributes"].get("llm.token_count.total"),
+            )
+            for span in trace.spans
+        ),
+        key=str,
+    )
 
 
 def build(tmp_path: Path, **kwargs: Any) -> Any:
@@ -959,3 +1001,217 @@ def test_zero_llm_control_step_keeps_trace_without_inventing_work(tmp_path: Path
 
     assert trace is not None
     assert [span["span_kind"] for span in trace.spans] == ["CHAIN", "AGENT", "CHAIN"]
+
+
+class TestAtifV2Roots:
+    def test_v2_root_builds_the_same_tree_as_its_v1_source(self, tmp_path: Path) -> None:
+        parent = trajectory()
+        child = trajectory(session_id="embedded-session")
+        child["trajectory_id"] = "embedded-original"
+        parent["subagent_trajectories"] = [child]
+        parent["steps"][1]["metrics"] = {"prompt_tokens": 12, "completion_tokens": 3}
+        parent["steps"][1]["tool_calls"] = [
+            {"tool_call_id": "call-1", "function_name": "delegate", "arguments": {}}
+        ]
+        parent["steps"][1]["observation"] = {
+            "results": [
+                {
+                    "source_call_id": "call-1",
+                    "content": "delegated",
+                    "subagent_trajectory_ref": [{"trajectory_id": "embedded-original"}],
+                }
+            ]
+        }
+        write(tmp_path / "v1/task-a__1/agent/trajectory.json", parent)
+        write_v2(tmp_path / "v2/task-a__1/agent/trajectory.atif.jsonl", parent)
+
+        from_v1 = build(tmp_path / "v1")
+        from_v2 = build(tmp_path / "v2")
+
+        assert from_v1 is not None and from_v2 is not None
+        assert from_v2.source_paths == ("agent/trajectory.atif.jsonl",)
+        assert summarize_span_tree(from_v2) == summarize_span_tree(from_v1)
+        assert len(agent_roots(from_v2)) == 2
+
+    def test_v2_subagent_from_a_separate_v1_file_stays_linked(self, tmp_path: Path) -> None:
+        parent = trajectory()
+        parent["steps"][1]["tool_calls"] = [
+            {"tool_call_id": "call-1", "function_name": "delegate", "arguments": {}}
+        ]
+        parent["steps"][1]["observation"] = {
+            "results": [
+                {
+                    "source_call_id": "call-1",
+                    "content": "delegated",
+                    "subagent_trajectory_ref": [
+                        {"trajectory_id": "child-original", "trajectory_path": "child.json"}
+                    ],
+                }
+            ]
+        }
+        child = trajectory(session_id="child-session")
+        child["trajectory_id"] = "child-original"
+        child["steps"][-1]["message"] = "Child done"
+        write(tmp_path / "v1/task-a__1/agent/trajectory.json", parent)
+        write(tmp_path / "v1/task-a__1/agent/child.json", child)
+        write_v2(
+            tmp_path / "v2/task-a__1/agent/trajectory.atif.jsonl",
+            parent,
+            linked={"child.json": child},
+        )
+
+        from_v1 = build(tmp_path / "v1")
+        from_v2 = build(tmp_path / "v2")
+
+        assert from_v1 is not None and from_v2 is not None
+        assert from_v2.source_paths == (
+            "agent/trajectory.atif.jsonl",
+            "agent/trajectory.atif.jsonl#1",
+        )
+        assert summarize_span_tree(from_v2) == summarize_span_tree(from_v1)
+        tool_ids = {
+            span["context"]["span_id"] for span in from_v2.spans if span["span_kind"] == "TOOL"
+        }
+        assert sum(span.get("parent_id") in tool_ids for span in agent_roots(from_v2)) == 1
+
+    def test_v1_root_is_read_when_both_versions_exist(self, tmp_path: Path) -> None:
+        newer = trajectory()
+        newer["steps"][-1]["message"] = "From v2"
+        write(tmp_path / "task-a__1/agent/trajectory.json", trajectory())
+        write_v2(tmp_path / "task-a__1/agent/trajectory.atif.jsonl", newer)
+        *_, result = context(tmp_path)
+
+        trace = build(tmp_path)
+
+        assert trace is not None
+        assert trace.source_paths == ("agent/trajectory.json",)
+        assert len(agent_roots(trace)) == 1
+        assert extract_harbor_run_output(result) == {
+            "messages": [{"role": "assistant", "content": "Done"}]
+        }
+
+    def test_v2_continuation_segments_keep_their_chain(self, tmp_path: Path) -> None:
+        root = trajectory()
+        root["continued_trajectory_ref"] = "trajectory.cont-1.json"
+        continuation = trajectory(session_id="producer-session-cont-1")
+        continuation["trajectory_id"] = "producer-trajectory-cont-1"
+        continuation["steps"][-1]["message"] = "Finished"
+        write_v2(
+            tmp_path / "task-a__1/agent/trajectory.atif.jsonl",
+            root,
+            linked={"trajectory.cont-1.json": continuation},
+        )
+        *_, result = context(tmp_path)
+
+        trace = build(tmp_path)
+
+        assert trace is not None
+        assert trace.source_paths == (
+            "agent/trajectory.atif.jsonl",
+            "agent/trajectory.atif.jsonl#1",
+        )
+        assert [span["name"] for span in agent_roots(trace)] == [
+            "terminus-2",
+            "terminus-2 (continuation 1)",
+        ]
+        assert extract_harbor_run_output(result) == {
+            "messages": [{"role": "assistant", "content": "Finished"}]
+        }
+
+    def test_native_v2_actions_become_tool_spans(self, tmp_path: Path) -> None:
+        agent = {"name": "claude-code", "version": "2.0.15", "model": {"name": "claude-sonnet-4-5"}}
+        write_records(
+            tmp_path / "task-a__1/agent/trajectory.atif.jsonl",
+            records=[
+                {
+                    "type": "meta",
+                    "meta": {"schema_version": "ATIF-v2.0", "document_type": "trajectories"},
+                },
+                {"type": "trajectory", "trajectory_id": "traj-1", "trajectory": {"agent": agent}},
+                {
+                    "type": "step",
+                    "trajectory_id": "traj-1",
+                    "step": {
+                        "step_id": 1,
+                        "source": "user",
+                        "start_time": NOW,
+                        "content": [{"type": "text", "text": "Run the tests."}],
+                    },
+                },
+                {
+                    "type": "step",
+                    "trajectory_id": "traj-1",
+                    "step": {
+                        "step_id": 2,
+                        "source": "agent",
+                        "start_time": NOW,
+                        "content": [
+                            {"type": "text", "text": "Running them."},
+                            {"type": "action", "action_id": "toolu_01"},
+                        ],
+                        "actions": [
+                            {
+                                "action_id": "toolu_01",
+                                "type": "tool",
+                                "name": "Bash",
+                                "arguments": {"command": "pytest"},
+                                "output": [{"type": "text", "text": "1 passed"}],
+                            }
+                        ],
+                        "metrics": {"input_tokens": 100, "output_tokens": 10},
+                    },
+                },
+                {
+                    "type": "step",
+                    "trajectory_id": "traj-1",
+                    "step": {
+                        "step_id": 3,
+                        "source": "agent",
+                        "start_time": NOW,
+                        "content": [{"type": "text", "text": "All tests pass."}],
+                    },
+                },
+                {
+                    "type": "trajectory",
+                    "trajectory_id": "traj-1#retry-1",
+                    "trajectory": {
+                        "agent": agent,
+                        "parent_trajectory_id": "traj-1",
+                        "parent_reason": "retry",
+                        "parent_steps_excluded": True,
+                        "first_step_id": 3,
+                    },
+                },
+                {
+                    "type": "step",
+                    "trajectory_id": "traj-1#retry-1",
+                    "step": {
+                        "step_id": 3,
+                        "source": "agent",
+                        "start_time": NOW,
+                        "content": [{"type": "text", "text": "Discarded retry."}],
+                    },
+                },
+            ],
+        )
+        *_, result = context(tmp_path)
+
+        trace = build(tmp_path)
+
+        assert trace is not None
+        assert [span["name"] for span in agent_roots(trace)] == ["claude-code"]
+        tools = [span for span in trace.spans if span["span_kind"] == "TOOL"]
+        assert [span["name"] for span in tools] == ["Bash"]
+        assert extract_harbor_run_output(result) == {
+            "messages": [{"role": "assistant", "content": "All tests pass."}]
+        }
+
+    def test_invalid_v2_root_is_skipped(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        path = tmp_path / "task-a__1/agent/trajectory.atif.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text('{"type": "meta", "meta": {"schema_version": "ATIF-v2.0"}}\n')
+
+        assert build(tmp_path) is None
+        assert "invalid Harbor ATIF v2 root 'agent/trajectory.atif.jsonl'" in caplog.text
