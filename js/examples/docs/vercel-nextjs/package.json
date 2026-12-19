@@ -1,0 +1,24 @@
+{
+  "name": "docs-example-vercel-nextjs",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Next.js section of the Vercel integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/otel": "^1.0.152",
+    "@arizeai/openinference-semantic-conventions": "^2.18.1",
+    "@arizeai/openinference-vercel": "^3.3.3",
+    "@opentelemetry/api": "^1.9.0",
+    "@vercel/otel": "^2.3.0",
+    "ai": "^7.0.152"
+  },
+  "devDependencies": {
+    "@ai-sdk/openai": "^4.0.108",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}
