@@ -639,7 +639,8 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <PydanticAISVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pydantic-ai",
       },
@@ -653,7 +654,8 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <BeeAISVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-beeai",
       },
@@ -749,7 +751,8 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <AutogenSVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/agent-frameworks/autogen",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/autogen",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-autogen",
       },
