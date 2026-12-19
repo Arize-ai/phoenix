@@ -145,11 +145,15 @@ description: "Trace the agent runs, model calls and tool calls of your Pydantic 
         ```
       </Step>
       <Step title="Generate traces to evaluate">
-        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`. `auto_instrument=True` turns on the OpenInference OpenAI instrumentor. The OpenAI client reads `OPENAI_API_KEY`.
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`, in the project `PHOENIX_PROJECT_NAME` (default `pydantic-evals-tutorial`). `auto_instrument=True` turns on the OpenInference OpenAI instrumentor. The OpenAI client reads `OPENAI_API_KEY`.
 
         {/* snippet: examples/docs/pydantic/python/evals.py#setup */}
         ```python evals.py
+        import os
+
         from phoenix.otel import register
+
+        project_name = os.environ.get("PHOENIX_PROJECT_NAME", "pydantic-evals-tutorial")
 
         tracer_provider = register(
             project_name=project_name,

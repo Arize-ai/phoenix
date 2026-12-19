@@ -1,12 +1,11 @@
 """Run Pydantic Evals over traces from Phoenix, then log the results to Phoenix."""
 
+# docs:start setup
 import os
-import time
+
+from phoenix.otel import register
 
 project_name = os.environ.get("PHOENIX_PROJECT_NAME", "pydantic-evals-tutorial")
-
-# docs:start setup
-from phoenix.otel import register
 
 tracer_provider = register(
     project_name=project_name,
@@ -60,6 +59,8 @@ spans = phoenix_client.spans.get_spans_dataframe(query=query, project_identifier
 # docs:end export
 
 # Phoenix writes spans in the background, so wait until the new spans are there.
+import time
+
 for _ in range(30):
     if len(spans) >= len(inputs):
         break
