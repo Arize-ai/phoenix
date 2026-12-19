@@ -29,6 +29,31 @@ print(result)  # Counts of spans received and queued
 If Phoenix is running elsewhere, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_API_KEY` if it has authentication enabled) before creating the client. See [Connect to Phoenix](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-existing-traces#connect-to-phoenix).
 </Info>
 
+### ATIF v2 files
+
+The helper accepts ATIF v1 documents. To upload an ATIF v2 file such as Harbor's `trajectory.atif.jsonl`, convert it to v1 with the [`atif` package](https://pypi.org/project/atif/) first. The package needs Python 3.12 or later.
+
+```bash
+pip install 'atif[pydantic]'
+```
+
+```python
+import atif
+from phoenix.client import Client
+from phoenix.client.helpers.atif import upload_atif_trajectories_as_spans
+
+document = atif.load_trajectories("trajectory.atif.jsonl")
+trajectories = [
+    trajectory.model_dump(mode="json", exclude_none=True)
+    for trajectory in atif.downgrade_to_v1(document)
+]
+
+client = Client()
+upload_atif_trajectories_as_spans(client, trajectories, project_name="my-agent-eval")
+```
+
+The conversion keeps steps, tool calls, metrics, continuations, and subagents. It drops ATIF v2 detail that v1 cannot hold, such as retry and fork branches. If the v2 file was converted from v1 files, subagents from separate v1 files are not included.
+
 ### Trace hierarchy
 
 Each trajectory gets an AGENT root. Each fresh agent step gets an `iteration N` CHAIN span, with its LLM and TOOL spans as children:
