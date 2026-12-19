@@ -4,6 +4,7 @@ import logging
 from asyncio import create_task, gather, sleep
 from datetime import datetime, timedelta, timezone
 from time import time
+from typing import Optional
 
 import sqlalchemy as sa
 from sqlalchemy.orm import selectinload
@@ -11,6 +12,7 @@ from sqlalchemy.orm import selectinload
 from phoenix.db.constants import DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
 from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.models import Project, ProjectSession, ProjectTraceRetentionPolicy, Trace
+from phoenix.db.types.trace_retention import MaxCountRule, MaxDaysRule
 from phoenix.server.dml_event import SpanDeleteEvent
 from phoenix.server.dml_event_handler import DmlEventHandler
 from phoenix.server.prometheus import (
@@ -79,49 +81,86 @@ class TraceDataSweeper(DaemonTask):
             return False
         return True
 
+    async def _project_ids_for_policy(self, policy: ProjectTraceRetentionPolicy) -> list[int]:
+        if policy.id == DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID:
+            stmt = sa.select(Project.id).where(
+                Project.trace_retention_policy_id.is_(None),
+                Project.deleted_at.is_(None),
+            )
+            async with self._db() as session:
+                return list((await session.scalars(stmt)).all())
+        return [project.id for project in policy.projects if project.deleted_at is None]
+
+    async def _delete_in_batches(self, deletion_filter: sa.ColumnElement[bool]) -> bool:
+        while self._running:
+            candidate_ids = (
+                sa.select(Trace.id).where(deletion_filter).limit(_TRACE_DELETE_BATCH_SIZE)
+            )
+            if self._db.dialect is SupportedSQLDialect.POSTGRESQL:
+                candidate_ids = candidate_ids.with_for_update(skip_locked=True)
+            stmt = (
+                sa.delete(Trace).where(Trace.id.in_(candidate_ids)).returning(Trace.project_rowid)
+            )
+            async with self._db() as session:
+                deleted_project_rowids = (await session.scalars(stmt)).all()
+            # Publish only committed changes, including batches before a later failure.
+            # RETURNING is bounded by the batch size even for a large backlog.
+            if deleted_project_rowids:
+                self._dml_event_handler.put(
+                    SpanDeleteEvent(tuple(sorted(set(deleted_project_rowids))))
+                )
+            if len(deleted_project_rowids) < _TRACE_DELETE_BATCH_SIZE:
+                return True
+        return False
+
     async def _apply(self, policy: ProjectTraceRetentionPolicy) -> None:
         """Delete matching traces in independently committed batches.
 
-        PostgreSQL skips locked candidates. Batching limits deleted rows,
-        not statement duration.
+        When ``max_count`` is active, each project's ``(start_time, id)`` cutoff
+        is computed once per sweep before batched deletion so large projects do
+        not re-rank all traces on every batch. PostgreSQL skips locked candidates.
         """
         try:
-            project_rowids = (
-                (
+            if not self._running:
+                return
+            rule = policy.rule.root
+            if isinstance(rule, MaxDaysRule):
+                project_rowids = (
                     sa.select(Project.id).where(
                         Project.trace_retention_policy_id.is_(None),
                         Project.deleted_at.is_(None),
                     )
+                    if policy.id == DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
+                    else [project.id for project in policy.projects if project.deleted_at is None]
                 )
-                if policy.id == DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
-                else [project.id for project in policy.projects if project.deleted_at is None]
-            )
-            # For max_count rules the filter's row_number() window is re-evaluated per batch
-            # over all of the policy's traces. The batch limit bounds deletions, not the
-            # ranking work, which can still exceed the statement timeout.
-            deletion_filter = policy.rule.deletion_filter(project_rowids)
-            while self._running:
-                candidate_ids = (
-                    sa.select(Trace.id).where(deletion_filter).limit(_TRACE_DELETE_BATCH_SIZE)
-                )
-                if self._db.dialect is SupportedSQLDialect.POSTGRESQL:
-                    candidate_ids = candidate_ids.with_for_update(skip_locked=True)
-                stmt = (
-                    sa.delete(Trace)
-                    .where(Trace.id.in_(candidate_ids))
-                    .returning(Trace.project_rowid)
-                )
-                async with self._db() as session:
-                    deleted_project_rowids = (await session.scalars(stmt)).all()
-                # Publish only committed changes, including batches before a later failure.
-                # RETURNING is bounded by the batch size even for a large backlog.
-                if deleted_project_rowids:
-                    self._dml_event_handler.put(
-                        SpanDeleteEvent(tuple(sorted(set(deleted_project_rowids))))
+                if not await self._delete_in_batches(rule.deletion_filter(project_rowids)):
+                    return
+            else:
+                now = self._now()
+                for project_id in await self._project_ids_for_policy(policy):
+                    if not self._running:
+                        return
+                    cutoff_stmt = (
+                        rule.cutoff_query(project_id)
+                        if isinstance(rule, MaxCountRule)
+                        else rule.cutoff_query(project_id, now=now)
                     )
-                if len(deleted_project_rowids) < _TRACE_DELETE_BATCH_SIZE:
-                    RETENTION_POLICY_EXECUTIONS.labels(status="success").inc()
-                    break
+                    cutoff: Optional[tuple[datetime, int]] = None
+                    if cutoff_stmt is not None:
+                        async with self._db() as session:
+                            row = (await session.execute(cutoff_stmt)).first()
+                        cutoff = (row[0], row[1]) if row is not None else None
+                    deletion_filter = (
+                        rule.cutoff_deletion_filter(project_id, cutoff)
+                        if isinstance(rule, MaxCountRule)
+                        else rule.cutoff_deletion_filter(project_id, cutoff, now=now)
+                    )
+                    if deletion_filter is None:
+                        continue
+                    if not await self._delete_in_batches(deletion_filter):
+                        return
+
+            RETENTION_POLICY_EXECUTIONS.labels(status="success").inc()
         except Exception:
             logger.exception(f"Failed to apply retention policy '{policy.name}' (id={policy.id})")
             RETENTION_POLICY_EXECUTIONS.labels(status="error").inc()
