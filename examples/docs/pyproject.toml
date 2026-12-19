@@ -14,9 +14,12 @@ members = ["*/python"]
 exclude = [
   "agentspec/python",
   "atomic-agents/python",
+  "azure-ai-evaluation/python",
   "beeai/python",
+  "cleanlab/python",
   "crewai/python",
   "guardrails-ai/python",
+  "mlflow/python",
   "openlit/python",
   "prompt-flow/python",
   "semantic-kernel/python",

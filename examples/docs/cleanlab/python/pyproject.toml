@@ -1,0 +1,18 @@
+[project]
+name = "docs-example-cleanlab"
+version = "0.0.0"
+description = "Runnable code behind the Cleanlab integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-client",
+  "cleanlab-tlm",
+  "pandas",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+arize-phoenix-client = { path = "../../../../packages/phoenix-client", editable = true }
+arize-phoenix-evals = { path = "../../../../packages/phoenix-evals", editable = true }
+arize-phoenix-otel = { path = "../../../../packages/phoenix-otel", editable = true }

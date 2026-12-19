@@ -3,12 +3,16 @@ title: "Microsoft Azure AI Evaluation"
 description: "Use Microsoft Azure AI Evaluation evaluators such as GroundednessEvaluator to grade Phoenix traces and to score Phoenix experiments."
 ---
 
+| Languages | Results in Phoenix | Library |
+| --- | --- | --- |
+| Python | Span annotations · Experiment evaluations | [azure-ai-evaluation](https://pypi.org/project/azure-ai-evaluation/) |
+
 The [Microsoft Azure AI Evaluation](https://learn.microsoft.com/en-us/python/api/overview/azure/ai-evaluation-readme) library ships LLM-as-a-judge evaluators (groundedness, relevance, coherence, fluency, content safety) along with deterministic NLP scorers (BLEU, F1, ROUGE, METEOR). You can use them with Phoenix in two ways:
 
 - **Flow 1** grades existing Phoenix traces with `GroundednessEvaluator` and logs the scores back as span annotations.
 - **Flow 2** uploads a small dataset, runs a Phoenix experiment with the same evaluator, and records a score for each run.
 
-Both flows share the same setup. Run the code blocks below in order in a single Python session, because each block builds on imports and variables from earlier ones.
+Both flows share the same setup. The code blocks below are parts of one script, `app.py`. Run them in order, because each block uses imports and variables from earlier ones.
 
 ## Prerequisites
 
@@ -18,6 +22,7 @@ Both flows share the same setup. Run the code blocks below in order in a single 
 
 ## Install
 
+{/* install: examples/docs/azure-ai-evaluation/python/pyproject.toml */}
 ```bash
 pip install azure-ai-evaluation arize-phoenix-otel arize-phoenix-client openai openinference-instrumentation-openai pandas
 ```
@@ -34,13 +39,14 @@ export OPENAI_API_KEY="<your-openai-api-key>"
 
 ## Define the evaluator
 
-The shared setup creates a Microsoft `GroundednessEvaluator` backed by `gpt-4.1-mini`, the two-row dataset that both flows score, and a Phoenix client. The judge model is pinned to `gpt-4.1-mini` because `azure-ai-evaluation` sends the legacy `max_tokens` parameter, which the GPT-5 and o-series reasoning models reject. `gpt-4.1-mini` accepts `max_tokens` natively.
+The shared setup creates a Microsoft `GroundednessEvaluator` backed by `gpt-4.1-mini`, the two-row dataset that both flows score, and a Phoenix client. The judge model is pinned to `gpt-4.1-mini` because `azure-ai-evaluation` sends the legacy `max_tokens` parameter, which the GPT-5 and o-series reasoning models reject. `gpt-4.1-mini` accepts `max_tokens` natively. The judge calls `OPENAI_BASE_URL` if you set it, and `https://api.openai.com/v1` if you do not.
 
-```python
-# combined.py
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#evaluator */}
+```python app.py
 import json
 import os
 import time
+from typing import Any
 
 import pandas as pd
 from azure.ai.evaluation import GroundednessEvaluator
@@ -53,10 +59,10 @@ TIMESTAMP = int(time.time())
 # directly contradicts the context.
 groundedness = GroundednessEvaluator(
     model_config={
-        "type":     "openai",
-        "api_key":  os.environ["OPENAI_API_KEY"],
-        "model":    "gpt-4.1-mini",
-        "base_url": "https://api.openai.com/v1",
+        "type": "openai",
+        "api_key": os.environ["OPENAI_API_KEY"],
+        "model": "gpt-4.1-mini",
+        "base_url": os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
     }
 )
 
@@ -64,13 +70,13 @@ groundedness = GroundednessEvaluator(
 # row 1 is hallucinated. Both flows grade these same rows.
 ROWS = [
     {
-        "input":     "What is the capital of France?",
-        "output":    "Paris is the capital of France.",
+        "input": "What is the capital of France?",
+        "output": "Paris is the capital of France.",
         "reference": "Paris is the capital and most populous city of France.",
     },
     {
-        "input":     "What is the capital of France?",
-        "output":    "Berlin is the capital of France.",
+        "input": "What is the capital of France?",
+        "output": "Berlin is the capital of France.",
         "reference": "Paris is the capital and most populous city of France.",
     },
 ]
@@ -82,13 +88,16 @@ px_client = Client()
 
 ### Trace some LLM calls
 
-Register Phoenix tracing with OpenAI auto-instrumentation, make two calls that each echo a known answer so the trace contains predictable text, then pull the resulting spans back from Phoenix.
+Register Phoenix tracing with OpenAI auto-instrumentation, make two calls that each echo a known answer so the trace contains predictable text, then pull the resulting spans back from Phoenix. The spans go to the project in `PHOENIX_PROJECT_NAME`, or to a new `azure-ai-evaluation-tracing-example-<timestamp>` project if it is not set.
 
-```python
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#trace */}
+```python app.py
 from openai import OpenAI
 from phoenix.otel import register
 
-PROJECT_NAME = f"azure-ai-evaluation-tracing-example-{TIMESTAMP}"
+PROJECT_NAME = os.environ.get(
+    "PHOENIX_PROJECT_NAME", f"azure-ai-evaluation-tracing-example-{TIMESTAMP}"
+)
 
 # auto_instrument=True picks up the installed OpenInference OpenAI instrumentor.
 tracer_provider = register(project_name=PROJECT_NAME, auto_instrument=True)
@@ -107,10 +116,7 @@ for row in ROWS:
             },
             {
                 "role": "user",
-                "content": (
-                    f"Question: {row['input']}\n"
-                    f"Answer (reply verbatim): {row['output']}"
-                ),
+                "content": (f"Question: {row['input']}\nAnswer (reply verbatim): {row['output']}"),
             },
         ],
     )
@@ -134,17 +140,18 @@ spans_df = spans_df.sort_values("start_time").reset_index(drop=True)
 
 `GroundednessEvaluator` is synchronous, so call it once per span with the question, the response from the span, and the reference context. The OpenAI instrumentor records the full response as JSON in `attributes.output.value`, so the code reads the message text out of it.
 
-The raw `groundedness` value is a 1–5 score from the judge model and can drift by one point between runs. The examples grade on `groundedness_result` (`pass` or `fail` against the default threshold of 3) and normalizes it to `1.0` or `0.0` so the score is stable across runs. To keep the raw 1–5 number, use `float(result["groundedness"])` instead.
+The raw `groundedness` value is a 1–5 score from the judge model and can drift by one point between runs. The example grades on `groundedness_result` (`pass` or `fail` against the default threshold of 3) and normalizes it to `1.0` or `0.0` so the score is stable across runs. To keep the raw 1–5 number, use `float(result["groundedness"])` instead.
 
-```python
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#evaluate */}
+```python app.py
 scores = []
 labels = []
 explanations = []
-for i, row in spans_df.iterrows():
+for row, output_value in zip(ROWS, spans_df["attributes.output.value"]):
     result = groundedness(
-        query=ROWS[i]["input"],
-        response=json.loads(row["attributes.output.value"])["choices"][0]["message"]["content"],
-        context=ROWS[i]["reference"],
+        query=row["input"],
+        response=json.loads(output_value)["choices"][0]["message"]["content"],
+        context=row["reference"],
     )
     passed = result["groundedness_result"] == "pass"
     scores.append(1.0 if passed else 0.0)
@@ -156,12 +163,13 @@ for i, row in spans_df.iterrows():
 
 `log_span_annotations_dataframe` reads a dataframe indexed by span ID with `score`, `label`, and `explanation` columns, and attaches each row to its span as an annotation.
 
-```python
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#log */}
+```python app.py
 eval_df = pd.DataFrame(
     {
-        "span_id":     spans_df["context.span_id"],
-        "score":       scores,
-        "label":       labels,
+        "span_id": spans_df["context.span_id"],
+        "score": scores,
+        "label": labels,
         "explanation": explanations,
     }
 ).set_index("span_id")
@@ -174,9 +182,9 @@ px_client.spans.log_span_annotations_dataframe(
 
 flow1_display = pd.DataFrame(
     {
-        "input":  [r["input"]  for r in ROWS],
+        "input": [r["input"] for r in ROWS],
         "output": [r["output"] for r in ROWS],
-        "score":  scores,
+        "score": scores,
     }
 )
 print("Flow 1 results:")
@@ -192,7 +200,7 @@ Flow 1 results:
 1  What is the capital of France?  Berlin is the capital of France.    0.0
 ```
 
-Open the `azure-ai-evaluation-tracing-example-<timestamp>` project in Phoenix (the name printed above). Each traced `ChatCompletion` span now has a `groundedness` annotation with the score, the `grounded` or `ungrounded` label, and the judge's explanation.
+Open the project in Phoenix (the name printed above). Each traced `ChatCompletion` span now has a `groundedness` annotation with the score, the `grounded` or `ungrounded` label, and the judge's explanation.
 
 <Note>
 `azure-ai-evaluation` calls the judge model through the OpenAI SDK, so the auto-instrumentation also traces the judge calls into the same project as additional `ChatCompletion` spans. Only the two spans fetched before evaluation are annotated.
@@ -202,7 +210,8 @@ Open the `azure-ai-evaluation-tracing-example-<timestamp>` project in Phoenix (t
 
 ### Create a dataset
 
-```python
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#dataset */}
+```python app.py
 DATASET_NAME = f"azure-ai-evaluation-experiment-example-ds-{TIMESTAMP}"
 dataset = px_client.datasets.create_dataset(
     name=DATASET_NAME,
@@ -218,8 +227,9 @@ print(f"Dataset: {DATASET_NAME}")
 
 The task returns the stored answer for each example so the experiment grades the same two responses as Flow 1. In a real experiment, the task would call your application.
 
-```python
-def task(input, expected):
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#task */}
+```python app.py
+def task(input: dict[str, Any], expected: dict[str, Any]) -> str:
     return expected["output"]
 ```
 
@@ -227,8 +237,11 @@ def task(input, expected):
 
 Phoenix binds experiment evaluator arguments by name: `input` and `metadata` are the example's input and metadata, and `output` is the task's result. Return a dictionary with `score`, `label`, and `explanation`.
 
-```python
-def groundedness_eval(input, output, metadata):
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#wrap */}
+```python app.py
+def groundedness_eval(
+    input: dict[str, Any], output: Any, metadata: dict[str, Any]
+) -> dict[str, Any]:
     result = groundedness(
         query=input["input"],
         response=output if isinstance(output, str) else str(output),
@@ -244,7 +257,8 @@ def groundedness_eval(input, output, metadata):
 
 ### Run the experiment
 
-```python
+{/* snippet: examples/docs/azure-ai-evaluation/python/app.py#experiment */}
+```python app.py
 from phoenix.client.experiments import run_experiment
 
 EXPERIMENT_NAME = f"azure-ai-evaluation-experiment-example-{TIMESTAMP}"
@@ -257,16 +271,17 @@ experiment = run_experiment(
 print(f"Experiment: {EXPERIMENT_NAME}")
 
 outputs = {run["id"]: run["output"] for run in experiment["task_runs"]}
-flow2_display = pd.DataFrame(
-    [
-        {
-            "output": outputs[ev.experiment_run_id],
-            "score":  ev.result["score"],
-            "label":  ev.result["label"],
-        }
-        for ev in experiment["evaluation_runs"]
-    ]
-).sort_values("score", ascending=False, ignore_index=True)
+flow2_rows = []
+for ev in experiment["evaluation_runs"]:
+    if isinstance(ev.result, dict):
+        flow2_rows.append(
+            {
+                "output": outputs[ev.experiment_run_id],
+                "score": ev.result.get("score"),
+                "label": ev.result.get("label"),
+            }
+        )
+flow2_display = pd.DataFrame(flow2_rows).sort_values("score", ascending=False, ignore_index=True)
 print("Flow 2 results:")
 print(flow2_display.to_string())
 ```
@@ -291,10 +306,9 @@ Open **Datasets** in Phoenix and select `azure-ai-evaluation-experiment-example-
 - **Using safety evaluators (HateUnfairness, Violence, and others).** These require an Azure AI Foundry project instead of a `model_config`. See [Microsoft's risk and safety evaluators](https://learn.microsoft.com/en-us/azure/ai-foundry/concepts/evaluation-evaluators/risk-safety-evaluators).
 - **Using a different score scale.** Microsoft's LLM-judged evaluators (Groundedness, Relevance, Coherence, Fluency, Similarity, Retrieval) return scores on a 1–5 scale. To project to 0–1, normalize with `score = (raw - 1) / 4`.
 
-## Resources
+## Related
 
-<CardGroup>
-  <Card title="Azure AI Evaluation documentation" href="https://learn.microsoft.com/en-us/python/api/overview/azure/ai-evaluation-readme" icon="book" horizontal />
-  <Card title="azure-ai-evaluation on PyPI" href="https://pypi.org/project/azure-ai-evaluation/" icon="box" horizontal />
-  <Card title="Ragas evaluation with Phoenix" href="/docs/phoenix/integrations/evaluation-integrations/ragas" icon="book" horizontal />
-</CardGroup>
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ragas.avif" href="/docs/phoenix/integrations/evaluation-integrations/ragas" title="Ragas"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

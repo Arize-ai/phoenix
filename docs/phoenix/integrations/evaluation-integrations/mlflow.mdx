@@ -3,24 +3,64 @@ title: "MLflow"
 description: "Use Phoenix evaluators as MLflow scorers for GenAI evaluation workflows."
 ---
 
+| Languages | Phoenix evaluators | Library |
+| --- | --- | --- |
+| Python | `Hallucination` · `QA` · `Relevance` · `Toxicity` · `Summarization` | [mlflow](https://pypi.org/project/mlflow/) |
+
 [MLflow](https://mlflow.org/) includes built-in support for Phoenix evaluators through its third-party scorer interface. This allows Phoenix users to run their existing evaluation metrics within MLflow's `mlflow.genai.evaluate()` pipeline alongside experiment tracking and model management.
+
+## Install
+
+MLflow's Phoenix scorers were added in `mlflow` 3.9.0. They use the Phoenix evaluators from `arize-phoenix-evals` 2.x, which version 3.0.0 removed, so install a version below 3.
+
+{/* install: examples/docs/mlflow/python/pyproject.toml */}
+```bash
+pip install mlflow 'arize-phoenix-evals<3'
+```
 
 ## Using Phoenix Evaluators in MLflow
 
-Phoenix evaluators such as `Hallucination`, `QACorrectness`, and `Toxicity` can be used directly as MLflow scorers:
+Phoenix evaluators such as `Hallucination`, `QA`, and `Toxicity` can be used directly as MLflow scorers. Each row of the evaluation data has the question in `inputs`, the answer in `outputs`, and the reference text in `expectations`:
 
-```python
-from mlflow.genai.scorers.phoenix import Hallucination, QACorrectness
+{/* snippet: examples/docs/mlflow/python/app.py#dataset */}
+```python app.py
+eval_dataset = [
+    {
+        "inputs": {"question": "What is the capital of France?"},
+        "outputs": "Paris is the capital of France.",
+        "expectations": {"context": "Paris is the capital and most populous city of France."},
+    },
+    {
+        "inputs": {"question": "What is the capital of France?"},
+        "outputs": "Berlin is the capital of France.",
+        "expectations": {"context": "Paris is the capital and most populous city of France."},
+    },
+]
+```
 
-import mlflow
+Pass the scorers to `mlflow.genai.evaluate()`. The `openai:/gpt-4o` judge reads `OPENAI_API_KEY` from the environment.
+
+{/* snippet: examples/docs/mlflow/python/app.py#evaluate */}
+```python app.py
+import mlflow.genai
+from mlflow.genai.scorers.phoenix import get_scorer
 
 results = mlflow.genai.evaluate(
     data=eval_dataset,
     scorers=[
-        Hallucination(model="openai:/gpt-4o"),
-        QACorrectness(model="openai:/gpt-4o"),
+        get_scorer("Hallucination", model="openai:/gpt-4o"),
+        get_scorer("QA", model="openai:/gpt-4o"),
     ],
 )
 ```
 
+`get_scorer` takes the metric name. Each metric is also a class in `mlflow.genai.scorers.phoenix`, such as `Hallucination(model="openai:/gpt-4o")`.
+
 For details on available scorers and configuration, see the [MLflow Phoenix integration docs](https://mlflow.org/docs/latest/genai/eval-monitor/scorers/third-party/phoenix.html).
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ragas.avif" href="/docs/phoenix/integrations/evaluation-integrations/ragas" title="Ragas"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/azure.avif" href="/docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation" title="Microsoft Azure AI Evaluation"/>
+</Columns>
