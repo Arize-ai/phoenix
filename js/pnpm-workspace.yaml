@@ -2,7 +2,17 @@ packages:
   - app
   - packages/*
   - examples/apps/*
+  - examples/docs/*
   - benchmarks/*
+
+# Versions of the third-party packages the docs examples (examples/docs/*)
+# share. Dependabot bumps these entries; see .github/dependabot.yml.
+catalog:
+  "@arizeai/openinference-instrumentation-openai": ^4.4.0
+  "@types/node": ^26.6.6
+  openai: ^7.30.1
+  tsx: ^4.23.15
+  typescript: ^7.0.2
 
 minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
@@ -43,6 +53,12 @@ packageExtensions:
   "@browser-ai/core":
     dependencies:
       "@ai-sdk/provider": "*"
+  # The OpenInference instrumentations import the SDK they patch for its types
+  # without declaring it, so each docs example would type-check against
+  # whichever SDK version pnpm hoists. As a peer, it resolves to the example's.
+  "@arizeai/openinference-instrumentation-openai":
+    peerDependencies:
+      openai: "*"
 
 allowBuilds:
   "@mongodb-js/zstd": false
