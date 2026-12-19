@@ -1,0 +1,118 @@
+---
+title: "AutoGen"
+description: "Trace the teams, agents, tool calls and model calls of your AutoGen AgentChat app."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Chain, agent, tool and LLM spans | OpenInference for [AutoGen AgentChat](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-autogen-agentchat) and [OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[AutoGen AgentChat](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/index.html) is the framework in Microsoft's AutoGen for multi-agent applications.
+
+<Note>
+  If your app imports `autogen` (the AutoGen 0.2 API, now maintained as AG2 Classic), use the [AG2 integration](/docs/phoenix/integrations/python/ag2/ag2-tracing). `openinference-instrumentation-autogen` is a deprecated compatibility facade that delegates to `AG2Instrumentor`. For new applications, install `openinference-instrumentation-ag2`.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The OpenAI instrumentor records the model calls that the agents make through OpenAI. If your agents use a different model provider, install the OpenInference instrumentor for that provider instead.
+
+        {/* install: examples/docs/autogen/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-autogen-agentchat openinference-instrumentation-openai autogen-agentchat autogen-ext openai tiktoken
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, AutoGen AgentChat and OpenAI here.
+
+        {/* snippet: examples/docs/autogen/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "autogen-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run a team of two agents, a primary and a critic. `OpenAIChatCompletionClient` reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/autogen/python/app.py#run */}
+        ```python app.py
+        import asyncio
+
+        from autogen_agentchat.agents import AssistantAgent
+        from autogen_agentchat.conditions import MaxMessageTermination, TextMentionTermination
+        from autogen_agentchat.teams import RoundRobinGroupChat
+        from autogen_ext.models.openai import OpenAIChatCompletionClient
+
+
+        async def main() -> None:
+            model_client = OpenAIChatCompletionClient(
+                model="gpt-5.6-sol",
+                # AutoGen's built-in model table stops at GPT-5, so describe newer models yourself.
+                model_info={
+                    "vision": True,
+                    "function_calling": True,
+                    "json_output": True,
+                    "structured_output": True,
+                    "family": "unknown",
+                },
+            )
+
+            # Create two agents: a primary and a critic
+            primary_agent = AssistantAgent(
+                "primary",
+                model_client=model_client,
+                system_message="You are a helpful AI assistant.",
+            )
+
+            critic_agent = AssistantAgent(
+                "critic",
+                model_client=model_client,
+                system_message="""
+                Provide constructive feedback.
+                Respond with 'APPROVE' when your feedbacks are addressed.
+                """,
+            )
+
+            # Termination condition: stop when the critic says "APPROVE"
+            text_termination = TextMentionTermination("APPROVE")
+
+            # Create a team with both agents
+            team = RoundRobinGroupChat(
+                [primary_agent, critic_agent],
+                termination_condition=text_termination | MaxMessageTermination(4),
+            )
+
+            # Run the team on a task
+            result = await team.run(task="Write a short poem about the fall season.")
+            await model_client.close()
+            print(result)
+
+
+        asyncio.run(main())
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each team run is a trace: a CHAIN span for the team, with AGENT spans for the agents' turns, TOOL spans for their tool calls and LLM spans for the model calls, with their prompts and responses.
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/agentchat-phoenix.png" alt="AutoGen AgentChat spans and model output in Phoenix" />
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ag2.avif" href="/docs/phoenix/integrations/python/ag2" title="AG2"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>
