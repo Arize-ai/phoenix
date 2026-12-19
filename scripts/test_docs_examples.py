@@ -1,6 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
+import re
 import tempfile
 import textwrap
 import unittest
@@ -78,6 +79,16 @@ class PythonProjectsTestCase(unittest.TestCase):
         command, cwd = build_run_command(self.root / "crewai" / "python")
         self.assertEqual(cwd, self.root / "crewai" / "python")
         self.assertEqual(command[-2:], ["python", "app.py"])
+
+
+class DependabotTestCase(unittest.TestCase):
+    def test_dependabot_bumps_every_python_lock(self) -> None:
+        config = (docs_examples.REPO_ROOT / ".github" / "dependabot.yml").read_text()
+        uv_entry = config.split('package-ecosystem: "uv"', 1)[1].split("package-ecosystem", 1)[0]
+        directories = set(re.findall(r'- "(/examples/docs[^"]*)"', uv_entry))
+        projects = [docs_examples.PYTHON_ROOT, *list_standalone_python_projects()]
+        expected = {"/" + str(project.relative_to(docs_examples.REPO_ROOT)) for project in projects}
+        self.assertEqual(directories, expected)
 
 
 if __name__ == "__main__":

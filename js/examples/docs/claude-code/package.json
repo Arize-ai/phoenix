@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.351"
+    "@anthropic-ai/claude-agent-sdk": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
