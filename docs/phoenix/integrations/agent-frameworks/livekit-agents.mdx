@@ -7,16 +7,16 @@ description: "Send the built-in OpenTelemetry spans of LiveKit Agents to Phoenix
 | --- | --- | --- |
 | Python | Agent session, turn, speaking and model spans | LiveKit's [built-in OpenTelemetry tracing](https://docs.livekit.io/deploy/observability/tracing/) |
 
-[LiveKit Agents](https://docs.livekit.io/agents/) is an open-source framework for building real-time voice and multimodal AI agents. It includes built-in OpenTelemetry tracing: give LiveKit a tracer provider, and it emits spans for agent sessions, turns, speaking activity and model calls. Point that tracer provider at Phoenix to see every session in one place.
-
-<Note>
-  LiveKit has a native OpenTelemetry pipeline, so you do not need a LiveKit-specific OpenInference instrumentor.
-</Note>
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [LiveKit Agents](https://docs.livekit.io/agents/) is an open-source framework for building real-time voice and multimodal AI agents. It includes built-in OpenTelemetry tracing: give LiveKit a tracer provider, and it emits spans for agent sessions, turns, speaking activity and model calls. Point that tracer provider at Phoenix to see every session in one place.
+
+        <Note>
+        LiveKit has a native OpenTelemetry pipeline, so you do not need a LiveKit-specific OpenInference instrumentor.
+        </Note>
+
         {/* install: examples/docs/livekit-agents/python/pyproject.toml */}
         ```bash
         pip install arize-phoenix-otel livekit-agents

@@ -7,13 +7,11 @@ description: "Trace the structured output calls that Instructor makes, together 
 | --- | --- | --- |
 | Python | Instructor and LLM spans | OpenInference for [Instructor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-instructor) and [OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
 
-[Instructor](https://python.useinstructor.com/) is a library that gets structured output from LLMs, validated against a Pydantic model.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
-        Also install the OpenInference instrumentor for the model SDK that Instructor calls. This example uses OpenAI, so it installs `openinference-instrumentation-openai`.
+        [Instructor](https://python.useinstructor.com/) is a library that gets structured output from LLMs, validated against a Pydantic model. Also install the OpenInference instrumentor for the model SDK that Instructor calls. This example uses OpenAI, so it installs `openinference-instrumentation-openai`.
 
         {/* install: examples/docs/instructor/python/pyproject.toml */}
         ```bash
