@@ -8,10 +8,6 @@ import {
   PromptTemplateFormatError,
 } from "../../src/utils/formatPromptMessages";
 
-/**
- * A Mustache case shared with the server and Python client tests in
- * tests/unit/utilities/test_mustache_formatter_parity.py
- */
 type SharedMustacheCase = {
   id: string;
   template: string;

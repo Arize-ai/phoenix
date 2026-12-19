@@ -9,9 +9,6 @@ import { assertUnreachable } from "./assertUnreachable";
 /**
  * An error for a prompt template that can't be rendered with the given
  * variables, such as a missing variable or an unclosed section
- *
- * The SDK converters rethrow it instead of returning `null`, because only the
- * caller can fix the template or the variables.
  */
 export class PromptTemplateFormatError extends Error {
   constructor(message: string) {
@@ -52,13 +49,6 @@ export function formatPromptMessages(
   }));
 }
 
-/**
- * Build a function that formats one piece of prompt text
- * @param params - the formatting parameters
- * @param params.format - the template format of the prompt
- * @param params.variables - the variables to use in the formatting
- * @returns A function that formats text in the given template format
- */
 function buildTextFormatter({
   format,
   variables,
@@ -87,21 +77,8 @@ function buildTextFormatter({
 }
 
 /**
- * Render a Mustache template the way the Phoenix server does
- *
- * Dotted names such as `{{ input.query }}` read nested values, and sections,
- * inverted sections, and comments follow the Mustache spec. Values are
- * inserted as they are, with no HTML escaping, and a value that contains
- * `{{...}}` is never rendered as a template. Every partial, such as
- * `{{> name}}`, renders as an empty string.
- *
- * @param params - the rendering parameters
- * @param params.template - the Mustache template to render
- * @param params.variables - the variables to render the template with
- * @returns The rendered text
- * @throws {PromptTemplateFormatError} If a top-level tag reads a variable
- * that isn't in `variables`, or if the template has an unclosed or mismatched
- * section
+ * Render a Mustache template the way the Phoenix server does: no HTML
+ * escaping, empty partials, and an error for a missing top-level variable
  */
 function renderMustache({
   template,
@@ -132,11 +109,8 @@ function renderMustache({
 }
 
 /**
- * List the variables that a Mustache template's top-level tags read
- *
- * A dotted tag such as `{{ input.query }}` reads the variable `input`. Tags
- * inside a section are left out, because Mustache can resolve them from the
- * section's value.
+ * Tags inside a section are skipped, because they can resolve from the
+ * section's value
  */
 function listMustacheRootVariableNames(template: string): string[] {
   return Mustache.parse(template)
@@ -145,15 +119,10 @@ function listMustacheRootVariableNames(template: string): string[] {
     .filter((variableName) => variableName !== "" && variableName !== ".");
 }
 
-/**
- * Token types of Mustache tags that read a variable: escaped and unescaped
- * variable tags, sections, and inverted sections
- */
+/** mustache.js token types for variable, unescaped, section, and inverted-section tags */
 const MUSTACHE_VARIABLE_TOKEN_TYPES = new Set(["name", "&", "#", "^"]);
 
-/**
- * Resolve every partial to nothing, so a template can't pull in other text
- */
+/** Resolve every partial to nothing, so a template can't pull in other text */
 function renderEmptyPartial(): undefined {
   return undefined;
 }

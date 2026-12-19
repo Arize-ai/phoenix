@@ -325,8 +325,7 @@ class FStringBaseTemplateFormatter(BaseTemplateFormatter):
         return _render_f_string(template=template, variables=variables, nesting_depth=0)
 
 
-# The pystache parse-tree nodes for tags that read a variable: sections, inverted sections,
-# and escaped and unescaped variable tags. Partial, comment, and delimiter tags read none.
+# Partial, comment, and set-delimiter nodes read no variable.
 _MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
     pystache_parser._SectionNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
     pystache_parser._InvertedNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
@@ -336,16 +335,11 @@ _MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
 
 
 def _to_mustache_data(value: Any) -> Any:
-    """Returns a copy of a variable that holds only data, for pystache to render.
+    """Copies a variable as plain data, replacing any other object with its `str()`.
 
-    Mappings become dicts and lists and tuples become lists, with their items copied
-    the same way. Strings, numbers, booleans, and `None` are kept. Any other value,
-    including callables and objects such as Pydantic models, becomes its `str()`.
-
-    pystache looks up a dotted name on an object with `getattr` and calls what it
-    finds, and it renders a callable's return value as a template. Prompt templates
-    come from the Phoenix server, where other users can edit them, so a template
-    must not reach methods or private attributes of the caller's objects.
+    pystache reads attributes with `getattr`, calls what it finds, and renders a
+    callable's result as a template. Other users can edit prompt templates on the
+    server, so a template must not reach the caller's objects.
     """
     if isinstance(value, Mapping):
         mapping: Mapping[Any, Any] = value
@@ -358,16 +352,11 @@ def _to_mustache_data(value: Any) -> Any:
 
 
 def _get_mustache_root_name(tag_key: str) -> str:
-    """Returns the variable that a Mustache tag reads first, such as `input` for `input.query`."""
     return tag_key.split(".")[0]
 
 
 def _list_mustache_root_names(parsed_template: Any) -> Iterator[str]:
-    """Yields the variables that a template's top-level tags read.
-
-    Tags inside a section are left out, because Mustache can resolve them from the
-    section's value. The implicit iterator `{{.}}` reads no variable.
-    """
+    """Skips tags inside sections, because they can resolve from the section's value."""
     for node in parsed_template._parse_tree:
         if isinstance(node, _MUSTACHE_VARIABLE_NODE_TYPES):
             tag_key = getattr(node, "key", None)
@@ -376,11 +365,6 @@ def _list_mustache_root_names(parsed_template: Any) -> Iterator[str]:
 
 
 def _parse_mustache(template: str) -> Any:
-    """Parses a Mustache template with pystache.
-
-    Raises:
-        TemplateFormatterError: If the template has an unclosed or mismatched section.
-    """
     try:
         parsed_template: Any = pystache.parse(template, raise_on_mismatch=True)  # pyright: ignore[reportUnknownMemberType]
     except pystache_parser.ParsingError as error:  # pyright: ignore[reportUnknownMemberType]
@@ -393,18 +377,18 @@ def _render_value_unescaped(text: str) -> str:
 
 
 class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
-    """Mustache template formatter that renders templates the way the Phoenix server does.
+    """A Mustache template formatter that renders templates the way the Phoenix server does.
 
-    Templates are rendered with pystache, the library the server uses, so they support
-    the full Mustache syntax: dotted names such as `{{ input.query }}`, sections,
-    inverted sections, and comments. Values are inserted as they are, with no HTML
-    escaping, and a value that contains `{{...}}` is never rendered as a template.
-    Every partial, such as `{{> name}}`, renders as an empty string, so a template
-    can't read files. A template reads only data: an object that isn't a mapping,
-    list, tuple, string, number, boolean, or `None`, such as a Pydantic model, renders
-    as its `str()`, and a template can't read its attributes or call its methods.
-    A variable that a top-level tag reads must be supplied, but a missing key inside
-    it, such as `query` in `{{ input.query }}`, renders as an empty string.
+    It renders with pystache, as the server does, so templates support dotted names
+    such as `{{ input.query }}`, sections, inverted sections, and comments. Values are
+    inserted without HTML escaping, and a value that contains `{{...}}` is never
+    rendered as a template. Every partial, such as `{{> name}}`, renders empty.
+
+    A template reads only data. Any object other than a mapping, list, tuple, string,
+    number, boolean, or `None`, such as a Pydantic model, renders as its `str()`.
+
+    Each variable that a top-level tag reads must be supplied. A missing key inside
+    one, such as `query` in `{{ input.query }}`, renders as an empty string.
 
     Example::
 
@@ -416,8 +400,7 @@ class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
     """
 
     def __init__(self) -> None:
-        # Without a partials mapping, pystache loads `{{> name}}` from the filesystem.
-        # An empty mapping renders every partial as an empty string.
+        # Without a partials mapping, pystache reads partials from the filesystem.
         self._renderer: Any = pystache.Renderer(escape=_render_value_unescaped, partials={})
 
     def parse(self, template: str) -> set[str]:
