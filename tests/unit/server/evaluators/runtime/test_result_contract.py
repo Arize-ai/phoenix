@@ -81,14 +81,15 @@ class _JudgeClient:
 
     supports_forced_tool_choice = True
 
-    def __init__(self, *tool_calls: tuple[str, dict[str, Any]]) -> None:
+    def __init__(self, *tool_calls: tuple[str, dict[str, Any] | str]) -> None:
         self._tool_calls = tool_calls
 
     async def chat_completion_create(self, **_: Any) -> AsyncIterator[Any]:
         for index, (name, arguments) in enumerate(self._tool_calls):
+            encoded_arguments = arguments if isinstance(arguments, str) else json.dumps(arguments)
             yield ToolCallChunk(
                 id=f"call-{index}",
-                function=FunctionCallChunk(name=name, arguments=json.dumps(arguments)),
+                function=FunctionCallChunk(name=name, arguments=encoded_arguments),
             )
 
 
@@ -337,3 +338,50 @@ async def test_llm_unanswered_output_and_disallowed_label_are_errors_per_output(
         isinstance(result.get("error_exc"), EvaluatorResultValidationError) for result in results
     )
     assert all(result["label"] is None and result["score"] is None for result in results)
+
+
+@pytest.mark.parametrize(
+    "raw_arguments",
+    [
+        pytest.param('{"label": "good"', id="truncated-json"),
+        pytest.param("", id="empty-json"),
+        pytest.param("[]", id="json-array"),
+        pytest.param("null", id="json-null"),
+        pytest.param('"good"', id="json-string"),
+    ],
+)
+async def test_llm_malformed_or_non_object_tool_arguments_fail_only_that_output(
+    db: DbSessionFactory,
+    kinds: dict[str, _Kind],
+    monkeypatch: pytest.MonkeyPatch,
+    raw_arguments: str,
+) -> None:
+    async def _partial_failure_client(**_: Any) -> _JudgeClient:
+        return _JudgeClient(
+            ("quality", raw_arguments),
+            ("relevance", {"label": "relevant"}),
+        )
+
+    monkeypatch.setattr(
+        "phoenix.server.evaluators.resolution.get_chat_client",
+        _partial_failure_client,
+    )
+    async with db() as session:
+        evaluator = await build_evaluator_from_definition(
+            definition=kinds["LLM"].definition, session=session, decrypt=lambda value: value
+        )
+    results = await evaluator.evaluate(
+        context=_CONTEXT, input_mapping=kinds["LLM"].mapping, name="judge", output_configs=_CONFIGS
+    )
+    assert [result["name"] for result in results] == ["judge.quality", "judge.relevance"]
+
+    failed_result, valid_result = results
+    assert failed_result["error"] is not None
+    assert "has no attribute" not in failed_result["error"]
+    assert isinstance(failed_result.get("error_exc"), EvaluatorResultValidationError)
+    assert failed_result["label"] is None
+    assert failed_result["score"] is None
+
+    assert valid_result["error"] is None
+    assert valid_result["label"] == "relevant"
+    assert valid_result["score"] == 1.0
