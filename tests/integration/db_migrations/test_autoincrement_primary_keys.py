@@ -267,6 +267,7 @@ async def test_evaluator_bindings_autoincrement_at_head(
 @pytest.mark.parametrize(
     "table_name",
     [
+        "project_trace_retention_runs",
         "eval_work_units",
         "eval_session_work_units",
         "eval_trace_work_units",

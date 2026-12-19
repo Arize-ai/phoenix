@@ -897,6 +897,21 @@ class ProjectTraceRetentionPolicy(HasId):
     )
 
 
+class ProjectTraceRetentionRun(HasId):
+    """One application of a trace retention policy and the rows it deleted."""
+
+    __tablename__ = "project_trace_retention_runs"
+    policy_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("project_trace_retention_policies.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    ran_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False, index=True)
+    num_traces_deleted: Mapped[int] = mapped_column(Integer, nullable=False)
+    num_spans_deleted: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (dict(sqlite_autoincrement=True),)
+
+
 class Project(HasId):
     __tablename__ = "projects"
     name: Mapped[str]

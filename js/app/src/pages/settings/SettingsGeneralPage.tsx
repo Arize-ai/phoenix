@@ -3,22 +3,18 @@ import { usePreloadedQuery } from "react-relay";
 import { useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
 
-import {
-  Card,
-  CopyField,
-  CopyInput,
-  Label,
-  Text,
-  View,
-} from "@phoenix/components";
+import { Card, CopyField, CopyInput, Label, Text } from "@phoenix/components";
 import { CanManageRetentionPolicy } from "@phoenix/components/auth";
 import { PlatformVersionStatus } from "@phoenix/components/nav";
 import { BASE_URL, VERSION } from "@phoenix/config";
 import type { settingsGeneralPageLoaderQuery } from "@phoenix/pages/settings/__generated__/settingsGeneralPageLoaderQuery.graphql";
-import { DBUsagePieChart } from "@phoenix/pages/settings/DBUsagePieChart";
 import { GlobalRetentionPolicyCard } from "@phoenix/pages/settings/GlobalRetentionPolicyCard";
 import type { settingsGeneralPageLoaderType } from "@phoenix/pages/settings/settingsGeneralPageLoader";
-import { settingsGeneralPageLoaderGQL } from "@phoenix/pages/settings/settingsGeneralPageLoader";
+import {
+  GENERAL_USAGE_NUM_DAYS,
+  settingsGeneralPageLoaderGQL,
+} from "@phoenix/pages/settings/settingsGeneralPageLoader";
+import { UsageSummaryCard } from "@phoenix/pages/settings/usage/UsageSummaryCard";
 
 const gridCSS = css`
   display: grid;
@@ -48,7 +44,7 @@ export function SettingsGeneralPage() {
   invariant(loaderData, "loaderData is required");
   const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
     settingsGeneralPageLoaderGQL,
-    loaderData
+    loaderData.queryRef
   );
   return (
     <div css={gridCSS}>
@@ -67,11 +63,11 @@ export function SettingsGeneralPage() {
           <PlatformVersionStatus />
         </form>
       </Card>
-      <Card title="Database Usage">
-        <View padding="size-200">
-          <DBUsagePieChart query={data} />
-        </View>
-      </Card>
+      <UsageSummaryCard
+        query={data}
+        numDays={GENERAL_USAGE_NUM_DAYS}
+        currentStart={loaderData.timeRanges.current.start}
+      />
       <CanManageRetentionPolicy>
         <div css={fullWidthCSS}>
           <GlobalRetentionPolicyCard />

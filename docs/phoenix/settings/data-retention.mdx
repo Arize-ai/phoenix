@@ -52,7 +52,7 @@ docker run -e PHOENIX_DEFAULT_RETENTION_POLICY_DAYS=30 arizephoenix/phoenix
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-general-default-retention-2026-12.webp" alt="General settings page with the Default Project Retention Policy panel. Maximum Trace Retention in Days is 0, next to the platform details and the database usage chart" />
 </Frame>
 
-To keep traces for a fixed number of days in all projects, set the max days on the `Default` policy. It applies to current and future projects. To give one project a different policy, for example to delete playground spans sooner, create a policy on the **Data Retention** tab.
+To keep traces for a fixed number of days in all projects, set the max days on the `Default` policy. It applies to current and future projects. To give one project a different policy, for example to delete playground spans sooner, create a policy on the **Usage & Retention** tab.
 
 <Frame caption="The preview at the right of the dialog describes what the new policy deletes and when">
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-retention-new-policy-2026-12.webp" alt="New Retention Policy dialog with the name one week, 7 days, no trace count and the schedule 0 0 * * 0. The preview reads: This policy will delete traces older than 7 days, at 12:00 AM, only on Sunday (UTC)" />
@@ -119,11 +119,23 @@ A background sweep enforces these limits about once an hour. Both persisted-chat
 
 Deleting a chat is permanent, whether it ages out under a retention limit, an administrator removes it from the assistant sessions card, or the user deletes it themselves.
 
+## Monitor usage
+
+The **Settings → Usage & Retention** tab shows how much data Phoenix receives and keeps:
+
+* **Span volume** - the spans that all projects received each day in the last 7, 30 or 90 days, compared with the period before. Deleted projects are not counted.
+* **Projects** - the number of projects, and how many of them received traces in the last hour.
+* **Database** - the approximate space that the database uses. If an allocated capacity is set with `PHOENIX_DATABASE_ALLOCATED_STORAGE_CAPACITY_GIBIBYTES`, it also shows the percentage used.
+* **Removed by retention** - the spans that retention policies deleted in the selected period. Phoenix records each policy run from this release on.
+* **By project** - the spans of each project in the selected period, its share of all spans, its retention policy and its oldest trace. If a project is on the `Default` policy and keeps traces forever, select **Add policy** to create a policy for it.
+
+The **Usage** card on the **General** tab shows the database size and the spans of the last 30 days.
+
 ## Frequently Asked Questions
 
 ### Why doesn't my storage usage decrease after deleting traces?
 
-When you delete traces in Phoenix, the usage metrics in the Settings page will not immediately reflect the freed space. This is because PostgreSQL does not immediately reclaim disk space from deleted rows — instead, it marks them for cleanup through a process called **vacuuming**. PostgreSQL's autovacuum daemon handles this automatically over time. For more details, see the [PostgreSQL documentation on Routine Vacuuming](https://www.postgresql.org/docs/current/routine-vacuuming.html).
+When you delete traces in Phoenix, the database size on the **Usage & Retention** and **General** tabs will not immediately reflect the freed space. This is because PostgreSQL does not immediately reclaim disk space from deleted rows — instead, it marks them for cleanup through a process called **vacuuming**. PostgreSQL's autovacuum daemon handles this automatically over time. For more details, see the [PostgreSQL documentation on Routine Vacuuming](https://www.postgresql.org/docs/current/routine-vacuuming.html).
 
 ## Next steps
 

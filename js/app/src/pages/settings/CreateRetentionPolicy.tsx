@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ConnectionHandler, graphql, useMutation } from "react-relay";
 
-import { Alert } from "@phoenix/components";
+import { Alert, Text, View } from "@phoenix/components";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 
@@ -12,10 +12,19 @@ import type {
 import type { RetentionPolicyFormParams } from "./RetentionPolicyForm";
 import { RetentionPolicyForm } from "./RetentionPolicyForm";
 
+export type RetentionPolicyProject = {
+  id: string;
+  name: string;
+};
+
 /**
  * A Wrapper around the RetentionPolicyForm component that is used to create a new retention policy.
  */
-export function CreateRetentionPolicy(props: { onCreate: () => void }) {
+export function CreateRetentionPolicy(props: {
+  onCreate: () => void;
+  /** A project to apply the new policy to. */
+  project?: RetentionPolicyProject;
+}) {
   const [error, setError] = useState<string | null>(null);
   const notifySuccess = useNotifySuccess();
   const [submit, isSubmitting] = useMutation<CreateRetentionPolicyMutation>(
@@ -31,6 +40,23 @@ export function CreateRetentionPolicy(props: { onCreate: () => void }) {
               edgeTypeName: "ProjectTraceRetentionPolicyEdge"
             ) {
             ...RetentionPoliciesTable_retentionPolicy
+            projects(first: 1000) {
+              edges {
+                node {
+                  id
+                  ...UsageByProjectCard_projectRetentionPolicy
+                }
+              }
+            }
+          }
+          query {
+            projectTraceRetentionPolicies(first: 1000) {
+              edges {
+                node {
+                  ...RetentionPoliciesTable_retentionPolicy
+                }
+              }
+            }
           }
         }
       }
@@ -81,14 +107,16 @@ export function CreateRetentionPolicy(props: { onCreate: () => void }) {
           cronExpression: params.schedule,
           rule,
           name: params.name,
+          addProjects: props.project ? [props.project.id] : undefined,
         },
         connectionId,
       },
       onCompleted: () => {
         notifySuccess({
           title: "Retention policy created successfully",
-          message:
-            "The retention policy has been created. You can now add this policy to projects.",
+          message: props.project
+            ? `The retention policy has been created and applied to ${props.project.name}.`
+            : "The retention policy has been created. You can now add this policy to projects.",
         });
         props.onCreate();
       },
@@ -103,6 +131,14 @@ export function CreateRetentionPolicy(props: { onCreate: () => void }) {
   return (
     <>
       {error && <Alert variant="danger">{error}</Alert>}
+      {props.project && (
+        <View paddingX="size-200" paddingTop="size-200">
+          <Text>
+            {"Applies to "}
+            <Text weight="heavy">{props.project.name}</Text>
+          </Text>
+        </View>
+      )}
       <RetentionPolicyForm
         onSubmit={onSubmit}
         isSubmitting={isSubmitting}

@@ -65,3 +65,15 @@ describe("SettingsPage access control without authentication", () => {
     }
   );
 });
+
+describe("SettingsPage tabs", () => {
+  it("lists Usage & Retention second, after General", async () => {
+    await renderSettingsPage("/settings/general");
+
+    const tabLabels = Array.from(
+      container.querySelectorAll('[role="tab"]'),
+      (tab) => tab.textContent
+    );
+    expect(tabLabels.slice(0, 2)).toEqual(["General", "Usage & Retention"]);
+  });
+});

@@ -995,3 +995,184 @@ class TestRetentionSkipsTombstonedProjects:
             )
         assert remaining_trace_ids == {tombstoned_trace_id}
         dml_event_handler.put.assert_called_once_with(SpanDeleteEvent((live_project.id,)))
+
+
+class TestRetentionRuns:
+    """Each application of a policy leaves one record of what it deleted."""
+
+    @staticmethod
+    def _make_span(trace_rowid: int, start_time: datetime) -> models.Span:
+        return models.Span(
+            trace_rowid=trace_rowid,
+            span_id=token_hex(8),
+            parent_id=None,
+            name=token_hex(8),
+            span_kind="CHAIN",
+            start_time=start_time,
+            end_time=start_time + timedelta(seconds=1),
+            attributes={},
+            events=[],
+            status_code="OK",
+            status_message="",
+            cumulative_error_count=0,
+            cumulative_llm_token_count_prompt=0,
+            cumulative_llm_token_count_completion=0,
+        )
+
+    async def _seed_traces_with_spans(
+        self,
+        db: DbSessionFactory,
+        *,
+        num_spans_per_expired_trace: list[int],
+    ) -> tuple[int, str]:
+        """Add a project whose expired traces have the given numbers of spans, a recent
+        trace with one span, and a policy for the project. Returns the policy id and name."""
+        now = datetime.now(timezone.utc)
+        async with db() as session:
+            project = models.Project(name=token_hex(8))
+            session.add(project)
+            await session.flush()
+            for index, num_spans in enumerate(
+                [*num_spans_per_expired_trace, 1],
+            ):
+                is_recent = index == len(num_spans_per_expired_trace)
+                start_time = now - (timedelta(hours=1) if is_recent else timedelta(days=8 + index))
+                trace = models.Trace(
+                    project_rowid=project.id,
+                    trace_id=token_hex(16),
+                    start_time=start_time,
+                    end_time=start_time + timedelta(seconds=1),
+                )
+                session.add(trace)
+                await session.flush()
+                session.add_all(self._make_span(trace.id, start_time) for _ in range(num_spans))
+            policy = models.ProjectTraceRetentionPolicy(
+                name=token_hex(8),
+                rule=TraceRetentionRule(root=MaxDaysRule(max_days=7)),
+                cron_expression=TraceRetentionCronExpression(root="0 * * * *"),
+                projects=[project],
+            )
+            session.add(policy)
+            await session.flush()
+            return policy.id, policy.name
+
+    @staticmethod
+    async def _list_runs(
+        db: DbSessionFactory,
+    ) -> list[models.ProjectTraceRetentionRun]:
+        async with db() as session:
+            return list(
+                (
+                    await session.scalars(
+                        sa.select(models.ProjectTraceRetentionRun).order_by(
+                            models.ProjectTraceRetentionRun.id
+                        )
+                    )
+                ).all()
+            )
+
+    async def _apply(
+        self,
+        db: DbSessionFactory,
+        policy_name: str,
+        *,
+        batch_size: int,
+        ran_at: datetime,
+    ) -> None:
+        sweeper = TraceDataSweeper(db=db, dml_event_handler=MagicMock())
+        sweeper._running = True
+        (policy,) = [p for p in await sweeper._get_policies() if p.name == policy_name]
+        with (
+            patch("phoenix.server.retention._TRACE_DELETE_BATCH_SIZE", batch_size, create=True),
+            patch.object(TraceDataSweeper, "_now", return_value=ran_at),
+        ):
+            await sweeper._apply(policy)
+
+    async def test_records_deleted_traces_and_spans_across_batches(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        num_spans_per_expired_trace = [3, 1, 4, 1, 5]
+        policy_id, policy_name = await self._seed_traces_with_spans(
+            db, num_spans_per_expired_trace=num_spans_per_expired_trace
+        )
+        ran_at = datetime(2026, 12, 1, 3, tzinfo=timezone.utc)
+
+        await self._apply(db, policy_name, batch_size=2, ran_at=ran_at)
+
+        (run,) = await self._list_runs(db)
+        assert run.policy_id == policy_id
+        assert run.ran_at == ran_at
+        assert run.num_traces_deleted == len(num_spans_per_expired_trace)
+        assert run.num_spans_deleted == sum(num_spans_per_expired_trace)
+
+    async def test_records_a_run_that_deletes_nothing(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        policy_id, policy_name = await self._seed_traces_with_spans(
+            db, num_spans_per_expired_trace=[]
+        )
+
+        await self._apply(
+            db, policy_name, batch_size=2, ran_at=datetime(2026, 12, 1, tzinfo=timezone.utc)
+        )
+
+        (run,) = await self._list_runs(db)
+        assert (run.policy_id, run.num_traces_deleted, run.num_spans_deleted) == (policy_id, 0, 0)
+
+    async def test_records_only_committed_batches_when_a_later_batch_fails(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        _, policy_name = await self._seed_traces_with_spans(
+            db, num_spans_per_expired_trace=[2, 2, 2, 2, 2]
+        )
+        num_trace_deletes = 0
+
+        def fail_second_trace_delete(
+            conn: Any,
+            cursor: Any,
+            statement: str,
+            parameters: Any,
+            context: Any,
+            executemany: bool,
+        ) -> None:
+            nonlocal num_trace_deletes
+            if "DELETE FROM traces" in statement:
+                num_trace_deletes += 1
+                if num_trace_deletes == 2:
+                    raise RuntimeError("the database failed the second batch")
+
+        sa.event.listen(sa.engine.Engine, "before_cursor_execute", fail_second_trace_delete)
+        try:
+            await self._apply(
+                db, policy_name, batch_size=2, ran_at=datetime(2026, 12, 1, tzinfo=timezone.utc)
+            )
+        finally:
+            sa.event.remove(sa.engine.Engine, "before_cursor_execute", fail_second_trace_delete)
+
+        (run,) = await self._list_runs(db)
+        assert (run.num_traces_deleted, run.num_spans_deleted) == (2, 4)
+
+    async def test_keeps_runs_of_a_deleted_policy(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        policy_id, policy_name = await self._seed_traces_with_spans(
+            db, num_spans_per_expired_trace=[2, 3]
+        )
+        await self._apply(
+            db, policy_name, batch_size=10, ran_at=datetime(2026, 12, 1, tzinfo=timezone.utc)
+        )
+
+        async with db() as session:
+            await session.execute(
+                sa.delete(models.ProjectTraceRetentionPolicy).where(
+                    models.ProjectTraceRetentionPolicy.id == policy_id
+                )
+            )
+
+        (run,) = await self._list_runs(db)
+        assert run.policy_id is None
+        assert (run.num_traces_deleted, run.num_spans_deleted) == (2, 5)
