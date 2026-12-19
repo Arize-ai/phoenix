@@ -21,6 +21,7 @@ import { RetentionPoliciesTable } from "./RetentionPoliciesTable";
 import type { SettingsDataLoaderType } from "./settingsDataPageLoader";
 import { settingsDataPageLoaderGql } from "./settingsDataPageLoader";
 import { DatabaseStatCard } from "./usage/DatabaseStatCard";
+import { DatabaseTablesCard } from "./usage/DatabaseTablesCard";
 import { ProjectsStatCard } from "./usage/ProjectsStatCard";
 import { RemovedByRetentionStatCard } from "./usage/RemovedByRetentionStatCard";
 import { SpanVolumeCard } from "./usage/SpanVolumeCard";
@@ -77,6 +78,7 @@ export function SettingsDataPage() {
         <RemovedByRetentionStatCard query={data} numDays={numDays} />
       </div>
       <UsageByProjectCard query={data} numDays={numDays} />
+      <DatabaseTablesCard query={data} />
       <Card
         title="Retention Policies"
         titleExtra={
