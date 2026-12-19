@@ -1,13 +1,85 @@
 ---
 title: "Qwen"
-sidebarTitle: "Overview"
-description: "Qwen models are available through Alibaba Cloud Model Studio's OpenAI-compatible API. Use Phoenix tracing to observe your Qwen model calls."
+description: "Trace calls to Qwen models through the OpenAI-compatible API of Alibaba Cloud Model Studio, with the OpenAI Python SDK."
 ---
 
-<Card title="Qwen" href="https://qwenlm.github.io/" icon="globe" horizontal>
-**Website**: [](https://qwenlm.github.io/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[Qwen](https://qwenlm.github.io/) models are available through Alibaba Cloud Model Studio, which has an [OpenAI-compatible API mode](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope). The OpenAI instrumentor traces your OpenAI SDK calls to it. There is no separate Qwen instrumentor.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/qwen/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
+
+        {/* snippet: examples/docs/qwen/python/app.py#connect */}
+        ```python
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "qwen-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your DashScope or Model Studio API key, not an OpenAI key. Set the OpenAI-compatible base URL for your region:
+
+        ```bash
+        export DASHSCOPE_API_KEY="<your-dashscope-api-key>"
+        export QWEN_BASE_URL="https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+        ```
+
+        <Tip>
+        Alibaba Cloud can give a workspace-specific or regional compatible-mode endpoint. If the endpoint in your Model Studio console is different, set `QWEN_BASE_URL` to it.
+        </Tip>
+
+        Point the OpenAI client at Model Studio. If you get endpoint or model errors, check that `QWEN_BASE_URL` matches your region or workspace, and replace `qwen-plus` with a Qwen model that you can use.
+
+        {/* snippet: examples/docs/qwen/python/app.py#run */}
+        ```python
+        from openai import OpenAI
+
+        client = OpenAI(
+            base_url=os.environ.get(
+                "QWEN_BASE_URL", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+            ),
+            api_key=os.environ["DASHSCOPE_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="qwen-plus",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Why should AI agent traces include tool-call context?",
+                },
+            ],
+        )
+
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/qwen.avif" title="Qwen Tracing" href="/docs/phoenix/integrations/llm-providers/qwen/qwen-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

@@ -1,13 +1,78 @@
 ---
 title: "Z.ai"
-sidebarTitle: "Overview"
-description: "Z.ai provides GLM models through an OpenAI-compatible API. Use Phoenix tracing to observe your GLM model calls through the OpenAI Python SDK."
+description: "Trace calls to GLM models through the OpenAI-compatible Z.ai API, with the OpenAI Python SDK."
 ---
 
-<Card title="Z.ai" href="https://z.ai/" icon="globe" horizontal>
-**Website**: [](https://z.ai/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[Z.ai](https://z.ai/) gives GLM models through an API that is compatible with the [OpenAI SDK](https://docs.z.ai/guides/develop/openai/python). The OpenAI instrumentor traces your OpenAI SDK calls to it. There is no separate Z.ai instrumentor.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/z-ai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
+
+        {/* snippet: examples/docs/z-ai/python/app.py#connect */}
+        ```python
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "z-ai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your Z.ai API key, not an OpenAI key:
+
+        ```bash
+        export ZAI_API_KEY="<your-zai-api-key>"
+        ```
+
+        Some Z.ai plans use a different OpenAI-compatible base URL. Find the endpoint in your Z.ai console. If it is not `https://api.z.ai/api/paas/v4/`, set `ZAI_BASE_URL` to it. If the model is not found, replace `glm-5.3` with a model in your Z.ai account.
+
+        {/* snippet: examples/docs/z-ai/python/app.py#run */}
+        ```python
+        from openai import OpenAI
+
+        client = OpenAI(
+            base_url=os.environ.get("ZAI_BASE_URL", "https://api.z.ai/api/paas/v4/"),
+            api_key=os.environ["ZAI_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="glm-5.3",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "What production signal should an LLM observability tool capture?",
+                },
+            ],
+        )
+
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/zai.avif" title="Z.ai Tracing" href="/docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>
