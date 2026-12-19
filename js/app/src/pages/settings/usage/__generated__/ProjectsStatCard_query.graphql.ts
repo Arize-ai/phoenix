@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<db4bd310b5cc4659c80d9e5c5ecced46>>
+ * @generated SignedSource<<a0a99f39d6e4daf7a1358bfe5bc26422>>
  * @lightSyntaxTransform
  */
 
@@ -17,6 +17,9 @@ export type ProjectsStatCard_query$data = {
         readonly endTime: string | null;
       };
     }>;
+    readonly pageInfo: {
+      readonly hasNextPage: boolean;
+    };
   };
   readonly " $fragmentType": "ProjectsStatCard_query";
 };
@@ -67,6 +70,24 @@ const node: ReaderFragment = {
         {
           "alias": null,
           "args": null,
+          "concreteType": "PageInfo",
+          "kind": "LinkedField",
+          "name": "pageInfo",
+          "plural": false,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "hasNextPage",
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
           "concreteType": "ProjectEdge",
           "kind": "LinkedField",
           "name": "edges",
@@ -101,6 +122,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "4a0970a761bcfc2f00876150ce8b2df7";
+(node as any).hash = "988b787956ff4c27c4004f26e3d4f132";
 
 export default node;

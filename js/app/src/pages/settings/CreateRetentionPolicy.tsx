@@ -40,14 +40,6 @@ export function CreateRetentionPolicy(props: {
               edgeTypeName: "ProjectTraceRetentionPolicyEdge"
             ) {
             ...RetentionPoliciesTable_retentionPolicy
-            projects(first: 1000) {
-              edges {
-                node {
-                  id
-                  ...UsageByProjectCard_projectRetentionPolicy
-                }
-              }
-            }
           }
           query {
             projectTraceRetentionPolicies(first: 1000) {

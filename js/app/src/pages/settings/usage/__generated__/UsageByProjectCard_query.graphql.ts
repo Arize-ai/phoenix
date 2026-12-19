@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<eced7af5fe14df40c62d583c69e6c595>>
+ * @generated SignedSource<<3626bd34a45dac0b19c838d937c71054>>
  * @lightSyntaxTransform
  */
 
@@ -10,6 +10,7 @@
 import { ReaderFragment } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type UsageByProjectCard_query$data = {
+  readonly numProjects: number;
   readonly projects: {
     readonly edges: ReadonlyArray<{
       readonly node: {
@@ -22,6 +23,9 @@ export type UsageByProjectCard_query$data = {
         readonly " $fragmentSpreads": FragmentRefs<"UsageByProjectCard_projectRetentionPolicy">;
       };
     }>;
+    readonly pageInfo: {
+      readonly hasNextPage: boolean;
+    };
   };
   readonly " $fragmentType": "UsageByProjectCard_query";
 };
@@ -73,6 +77,13 @@ return {
   "selections": [
     {
       "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "numProjects",
+      "storageKey": null
+    },
+    {
+      "alias": null,
       "args": [
         {
           "kind": "Literal",
@@ -97,6 +108,24 @@ return {
       "name": "projects",
       "plural": false,
       "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "PageInfo",
+          "kind": "LinkedField",
+          "name": "pageInfo",
+          "plural": false,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "hasNextPage",
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        },
         {
           "alias": null,
           "args": null,
@@ -228,6 +257,6 @@ return {
 };
 })();
 
-(node as any).hash = "f5e4ca3101512fdaad0dfba5a8011455";
+(node as any).hash = "9ddb3c452f669fdb4034b71c5b6712f5";
 
 export default node;

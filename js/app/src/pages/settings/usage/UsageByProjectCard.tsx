@@ -1,9 +1,16 @@
 import { useMemo, useState } from "react";
 import { graphql, readInlineData, useFragment } from "react-relay";
 
-import { Card, ViewportModal, ViewportModalOverlay } from "@phoenix/components";
+import {
+  Card,
+  Text,
+  View,
+  ViewportModal,
+  ViewportModalOverlay,
+} from "@phoenix/components";
 import { DEFAULT_RETENTION_POLICY_NAME } from "@phoenix/constants";
 import { useViewerCanManageRetentionPolicy } from "@phoenix/contexts/ViewerContext";
+import { formatInt } from "@phoenix/utils/numberFormatUtils";
 import { createPolicyRuleSummaryText } from "@phoenix/utils/retentionPolicyUtils";
 
 import { NewRetentionPolicyDialog } from "../NewRetentionPolicyDialog";
@@ -54,10 +61,14 @@ export function UsageByProjectCard({
     graphql`
       fragment UsageByProjectCard_query on Query
       @argumentDefinitions(timeRange: { type: "TimeRange!" }) {
+        numProjects
         projects(
           first: 1000
           filter: { kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR] }
         ) {
+          pageInfo {
+            hasNextPage
+          }
           edges {
             node {
               id
@@ -117,6 +128,18 @@ export function UsageByProjectCard({
           canManageRetentionPolicy ? setProjectToAddPolicyTo : undefined
         }
       />
+      {data.projects.pageInfo.hasNextPage && (
+        <View
+          paddingX="size-200"
+          paddingY="size-100"
+          borderTopWidth="thin"
+          borderColor="default"
+        >
+          <Text size="XS" color="text-700">
+            {`Lists and ranks only the first ${formatInt(data.projects.edges.length)} of ${formatInt(data.numProjects)} projects.`}
+          </Text>
+        </View>
+      )}
       <ViewportModalOverlay
         isOpen={projectToAddPolicyTo != null}
         onOpenChange={(isOpen) => {
