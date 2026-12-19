@@ -1223,6 +1223,80 @@ describe("getModelConfigFromAttributes", () => {
       parsingErrors: [],
     });
   });
+
+  it("should prefer llm.request.model_name over llm.model_name when replaying Azure /openai/v1/ spans", () => {
+    const parsedAttributes = {
+      llm: {
+        provider: "azure",
+        model_name: "gpt-4o-2024-11-20",
+        request: {
+          model_name: "my-gpt4o-deployment",
+        },
+        response: {
+          model_name: "gpt-4o-2024-11-20",
+        },
+      },
+      url: {
+        full: "https://example.openai.azure.com/openai/v1/chat/completions",
+        path: "chat/completions",
+      },
+    };
+    expect(getBaseModelConfigFromAttributes(parsedAttributes)).toEqual({
+      modelConfig: {
+        modelName: "my-gpt4o-deployment",
+        provider: "AZURE_OPENAI",
+        endpoint: "https://example.openai.azure.com",
+        baseUrl: "https://example.openai.azure.com/openai/v1/",
+        invocationParameters: getDefaultInvocationConfig("AZURE_OPENAI"),
+      },
+      parsingErrors: [],
+    });
+  });
+
+  it("should prefer llm.request.model_name for Bedrock prompt router and alias spans and fall back when blank", () => {
+    const routerArn =
+      "arn:aws:bedrock:us-east-1:123456789012:default-prompt-router/amazon.nova:1";
+    expect(
+      getBaseModelConfigFromAttributes({
+        llm: {
+          provider: "aws",
+          model_name: "us.amazon.nova-pro-v1:0",
+          request: {
+            model_name: routerArn,
+          },
+          response: {
+            model_name: "us.amazon.nova-pro-v1:0",
+          },
+        },
+      })
+    ).toEqual({
+      modelConfig: {
+        modelName: routerArn,
+        provider: "AWS",
+        invocationParameters: getDefaultInvocationConfig("AWS"),
+      },
+      parsingErrors: [],
+    });
+
+    expect(
+      getBaseModelConfigFromAttributes({
+        llm: {
+          provider: "openai",
+          model_name: "gpt-4o-2024-08-06",
+          request: {
+            model_name: "   ",
+          },
+        },
+      })
+    ).toEqual({
+      modelConfig: {
+        modelName: "gpt-4o-2024-08-06",
+        provider: "OPENAI",
+        invocationParameters: getDefaultInvocationConfig("OPENAI"),
+      },
+      parsingErrors: [],
+    });
+  });
 });
 
 describe("extractVariablesFromInstances", () => {
