@@ -1276,6 +1276,57 @@ class TestBedrockClient:
             },
         ]
 
+    @pytest.mark.parametrize("stream_model_output", [True, False])
+    async def test_cached_prompt_tokens_are_counted_in_the_prompt(
+        self, stream_model_output: bool
+    ) -> None:
+        """Converse leaves cached tokens out of inputTokens, so the prompt count adds them
+        back and records them as prompt details, as the other clients do."""
+        usage = {
+            "inputTokens": 3,
+            "cacheReadInputTokens": 2900,
+            "cacheWriteInputTokens": 100,
+            "outputTokens": 4,
+            "totalTokens": 3007,
+        }
+
+        class FakeBedrockRuntime:
+            async def converse(self, **_: Any) -> dict[str, Any]:
+                return {"output": {"message": {"content": [{"text": "ok"}]}}, "usage": usage}
+
+            async def converse_stream(self, **_: Any) -> dict[str, Any]:
+                async def events() -> AsyncIterator[dict[str, Any]]:
+                    yield {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "ok"}}}
+                    yield {"metadata": {"usage": usage}}
+
+                return {"stream": events()}
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield FakeBedrockRuntime()
+
+        exporter = InMemorySpanExporter()
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        client = BedrockClient(
+            client_factory=LLMClientFactory(create_client, ("aws", "test")),
+            model_name="openai.gpt-6-luna",
+            provider="aws",
+        )
+        async for _ in client.chat_completion_create(
+            messages=[create_playground_message(ChatCompletionMessageRole.USER, "Say ok.")],
+            tools=None,
+            tracer=provider.get_tracer(__name__),
+            stream_model_output=stream_model_output,
+        ):
+            pass
+        attributes = exporter.get_finished_spans()[0].attributes or {}
+        assert attributes[SpanAttributes.LLM_TOKEN_COUNT_PROMPT] == 3003
+        assert attributes[SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ] == 2900
+        assert attributes[SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE] == 100
+        assert attributes[SpanAttributes.LLM_TOKEN_COUNT_COMPLETION] == 4
+        assert attributes[SpanAttributes.LLM_TOKEN_COUNT_TOTAL] == 3007
+
 
 class TestGetOpenAIClientClass:
     """Tests for the get_openai_client_class helper function."""
