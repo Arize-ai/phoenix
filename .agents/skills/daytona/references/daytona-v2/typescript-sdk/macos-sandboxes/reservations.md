@@ -53,11 +53,11 @@ console.log(reservation.id, reservation.status)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `autoRenew` | Turns on [automatic renewal](#automatic-renewal).<br />**Default:** the organization's auto-reserve setting |
 | `autoRenewWhenEmpty` | Extends automatic renewal to the periods when no sandbox on the Mac is running or paused.<br />**Default:** `false` |
 | `idempotencyKey` | Makes a retried purchase return the same reservation.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
-| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, or `m5pro-15c-48g` |
+| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4-10c-24g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, or `m5pro-15c-48g` |
 | `periods` | Sets how many periods to buy.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** the period limit of the region, up to `30` |
 
 > **Notes:**
@@ -92,12 +92,12 @@ console.log(`reserved ${batch.reserved} of ${batch.requested} Macs`)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `count` | Sets how many Macs to reserve.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `autoRenewWhenEmpty` | Extends automatic renewal to the periods when no sandbox on the Mac is running or paused.<br />**Default:** `false` |
 | `idempotencyKey` | Makes a retried purchase return the same reservations.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
 | `minCount` | Sets the fewest Macs to accept when fewer than the count are available.<br />**Default:** the count<br />**Minimum:** `1`<br />**Maximum:** the count |
-| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, or `m5pro-15c-48g` |
+| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4-10c-24g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, or `m5pro-15c-48g` |
 | `periods` | Sets how many periods to buy for each Mac.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** the period limit of the region, up to `30` |
 
 > **Notes:**

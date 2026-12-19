@@ -11,6 +11,7 @@ Use macOS storage to make room for Xcode and the output of large builds. For the
 | **Mac model** | **ID** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- | --- |
 | **Apple M4** | `m4-10c-16g` | 80 GiB, or the disk size of a captured image | 80 GiB | 80 GiB |
+| **Apple M4** | `m4-10c-24g` | 151 GiB, or the disk size of a captured image | 80 GiB | 335 GiB |
 | **Apple M4 Pro** | `m4pro-12c-24g` | 122 GiB, or the disk size of a captured image | 80 GiB | 276 GiB |
 | **Apple M4 Pro** | `m4pro-12c-48g` | 102 GiB, or the disk size of a captured image | 80 GiB | 236 GiB |
 | **Apple M5 Pro** | `m5pro-15c-24g` | 127 GiB, or the disk size of a captured image | 80 GiB | 287 GiB |

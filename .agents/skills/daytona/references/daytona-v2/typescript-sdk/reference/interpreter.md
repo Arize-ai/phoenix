@@ -385,7 +385,9 @@ runs; a context takes its environment when it is created.
   environment when it is created. The language's shared context keeps the
   environment of the run that started it: a later context-free run with a
   different non-empty `env` throws `UnsupportedOperationError` (400) and
-  the code does not run.
+  the code does not run. The code can read these variables: pass
+  credentials for HTTPS APIs as project secrets attached to the sandbox
+  instead.
 - `timeoutSeconds?` _number_ - Caller wait budget in seconds; omitted or `0` waits unbounded. It is
   enforced client-side and covers the whole run:
 
@@ -471,7 +473,7 @@ An interpreter context's serialized identity (`context.toJSON()`), the same shap
   kernel failed to install or start.
 - `contextId?` _string_
 - `cwd?` _string_ - The context's working directory, fixed for its life.
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - The context's environment, fixed for its life. Code run in the context can read it: pass credentials for HTTPS APIs as project secrets attached to the sandbox instead.
 
 ***
 

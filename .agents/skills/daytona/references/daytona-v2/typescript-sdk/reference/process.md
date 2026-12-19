@@ -11,6 +11,9 @@
 - [SessionRunOptions](#sessionrunoptions)
 - [SessionStartOptions](#sessionstartoptions)
 - [SessionJSON](#sessionjson)
+- [ProcessExitAction](#processexitaction)
+- [ProcessExitActionKind](#processexitactionkind)
+- [ProcessExitActionStatus](#processexitactionstatus)
 - [ProcessHandleJSON](#processhandlejson)
 - [ProcessKind](#processkind)
 - [ProcessReportedKind](#processreportedkind)
@@ -799,7 +802,7 @@ Settings for the persistent shell, inherited by every command.
 
 - `tag?` _string_ - Immutable tag inherited by every command run in this shell.
 - `cwd?` _string_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Every command in the session and everything it starts can read these variables: pass credentials for HTTPS APIs as project secrets attached to the sandbox instead.
 - `shell?` _string_ - A POSIX shell (bash, sh, dash, zsh, ksh) on Linux and macOS; another
   shell is refused when the session is created.
 - `login?` _boolean_
@@ -850,6 +853,47 @@ A shell session's serialized identity (`session.toJSON()`), the same shape the P
 
 - `sandboxId` _string_
 - `sessionId` _string_
+
+***
+
+## ProcessExitAction
+
+A sandbox's process exit action. Every field but `status` / `rawStatus` is
+absent when `status` is `unset`.
+
+**Properties**:
+
+- `status` _ProcessExitActionStatus_
+- `rawStatus` _string_
+- `id?` _string_ - Pass it as `ifMatch` to `cancelProcessExitAction()`.
+- `pid?` _number_
+- `action?` _ProcessExitActionKind \| 'unknown'_
+- `rawAction?` _string_
+- `delaySeconds?` _number_
+- `createdAt?` _string_ - RFC 3339; absent for an action armed in another sandbox whose memory this one was restored from.
+
+***
+
+## ProcessExitActionKind
+
+```ts
+type ProcessExitActionKind = 'delete' | 'stop' | 'pause'
+```
+
+What a process exit action does to the sandbox once the process exits.
+
+***
+
+## ProcessExitActionStatus
+
+```ts
+type ProcessExitActionStatus = 'unset' | 'armed' | 'fired' | 'unknown'
+```
+
+`unset`: nothing is armed. `armed`: the process runs, or it has exited and
+the delay has not elapsed yet. `fired`: the process exited and the delay
+elapsed; the action is being run. `unknown`: a status this release does not
+know (the wire value is on `rawStatus`).
 
 ***
 
@@ -1023,7 +1067,7 @@ type StdinMode = 'closed' | 'open'
 - `name?` _string_
 - `tag?` _string_ - Groups this process for `list({ tag })` and `killAll({ tag })`: a safe identifier (`[A-Za-z0-9._-]`, 1-128 characters, not `.` or `..`).
 - `cwd?` _string_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Extra environment variables, readable by the process and everything it starts: pass credentials for HTTPS APIs as project secrets attached to the sandbox instead.
 - `user?` _string_
 - `shell?` _string_
 - `login?` _boolean_
@@ -1054,7 +1098,7 @@ Options of `pty.start()` / `pty.attach()`.
 
 - `terminal?` _TerminalSize_ - Terminal size; 80 columns by 24 rows when omitted (see `TerminalSize` for the limits).
 - `cwd?` _string_
-- `env?` _Readonly\<Record\<string, string\>\>_ - Extra environment; `TERM` defaults to `xterm-256color` unless set here.
+- `env?` _Readonly\<Record\<string, string\>\>_ - Extra environment; `TERM` defaults to `xterm-256color` unless set here. The PTY's process and everything it starts can read it: pass credentials for HTTPS APIs as project secrets attached to the sandbox instead.
 - `name?` _string_
 - `user?` _string_
 - `shell?` _string_

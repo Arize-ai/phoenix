@@ -35,6 +35,10 @@ type CreateGPUOptions struct {
 	// Volumes attaches volumes.
 	Volumes []VolumeMount
 	// Env sets environment variables; nil omits it and an empty map sends {}.
+	// Any code in the sandbox can read them: pass credentials for HTTPS APIs as
+	// Secrets instead, which reach only HTTPS requests to each secret's allowed
+	// domains and never enter the sandbox.
+	// A GB10 create takes neither Env nor Secrets yet.
 	Env map[string]string
 	// Resources requests CPU cores and MiB capacity; zero axes use defaults.
 	Resources *Resources

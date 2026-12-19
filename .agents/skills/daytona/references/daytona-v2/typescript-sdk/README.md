@@ -115,6 +115,7 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
 - [Desktop](./reference/desktop.md)
+- [ProcessExitAction](./reference/process-exit-action.md)
 - [Registries](./reference/registries.md)
 - [SandboxMcp](./reference/sandbox-mcp.md)
 - [Types](./reference/types.md)

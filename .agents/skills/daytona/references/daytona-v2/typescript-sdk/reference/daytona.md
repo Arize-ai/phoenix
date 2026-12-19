@@ -1119,7 +1119,9 @@ example) see the smaller figure; size them explicitly.
   least 1 core and 2048 MiB for XFCE, 2 cores and 8192 MiB for GNOME; lower limits
   reject with `BadRequestError`.
 - `volumes?` _readonly VolumeMount\[\]_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Environment variables, readable by any code in the sandbox: pass credentials
+  for HTTPS APIs as `secrets` instead, which reach only HTTPS requests to each
+  secret's allowed domains and never enter the sandbox.
 - `resources?` _Resources_
 - `cpuArch?` _CpuArch_
 - `cpuType?` _string_
@@ -1511,7 +1513,9 @@ One page of `Daytona.list()`; filtering belongs to `search()`.
   least 1 core and 2048 MiB for XFCE, 2 cores and 8192 MiB for GNOME; lower limits
   reject with `BadRequestError`.
 - `volumes?` _readonly VolumeMount\[\]_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Environment variables, readable by any code in the sandbox: pass credentials
+  for HTTPS APIs as `secrets` instead, which reach only HTTPS requests to each
+  secret's allowed domains and never enter the sandbox.
 - `resources?` _Resources_
 - `cpuArch?` _CpuArch_
 - `cpuType?` _string_
@@ -1568,7 +1572,9 @@ CPU selectors do not apply.
   or one with characters outside printable ASCII with `400 BAD_REQUEST` (it
   travels as an HTTP header).
 - `volumes?` _readonly VolumeMount\[\]_ - Read-write disk volumes. Cannot be combined with `persistent: true`.
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Environment variables, readable by any code in the sandbox: pass credentials
+  for HTTPS APIs as `secrets` instead, which reach only HTTPS requests to each
+  secret's allowed domains and never enter the sandbox.
 - `secrets?` _readonly (string \| SandboxSecretAttachment)\[\]_ - Project secret names or attachments with environment aliases, as on `create`.
   Values are write-only and restricted to each secret's allowed domains. Needs `read:secrets` permission.
 - `resources?` _MacosResources_ - Physical cores and MiB; omitted axes use the platform defaults.
@@ -1635,7 +1641,10 @@ hardware, so there is no `persistent`, `spot`, `cpuArch` or `cpuType`.
 - `gpuCount?` _number_ - The number of GPUs to attach (default 1). Only its type is checked
   locally (an integer); the API owns the range.
 - `volumes?` _readonly VolumeMount\[\]_
-- `env?` _Readonly\<Record\<string, string\>\>_
+- `env?` _Readonly\<Record\<string, string\>\>_ - Environment variables, readable by any code in the sandbox: pass credentials
+  for HTTPS APIs as `secrets` instead, which reach only HTTPS requests to each
+  secret's allowed domains and never enter the sandbox. A GB10 create takes
+  neither `env` nor `secrets` yet.
 - `resources?` _Resources_
 - `secrets?` _readonly (string \| SandboxSecretAttachment)\[\]_
 - `user?` _string_

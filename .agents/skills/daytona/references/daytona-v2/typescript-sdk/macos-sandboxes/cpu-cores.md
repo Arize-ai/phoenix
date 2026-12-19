@@ -11,6 +11,7 @@ Use macOS CPU cores to give a build or a test suite the processors it needs, or 
 | **Mac model** | **ID** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- | --- |
 | **Apple M4** | `m4-10c-16g` | 10 cores | 4 cores | 10 cores |
+| **Apple M4** | `m4-10c-24g` | 5 cores | 4 cores | 10 cores |
 | **Apple M4 Pro** | `m4pro-12c-24g` | 6 cores | 4 cores | 12 cores |
 | **Apple M4 Pro** | `m4pro-12c-48g` | 6 cores | 4 cores | 12 cores |
 | **Apple M5 Pro** | `m5pro-15c-24g` | 7 cores | 4 cores | 15 cores |

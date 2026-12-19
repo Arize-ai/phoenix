@@ -163,6 +163,64 @@ curl 'https://api.daytona.com/orgs/ORG_ID/projects' \
 | `projects[].updated_at` | Time when the project was last updated.<br />**Format:** an RFC 3339 timestamp |
 | `next_cursor` | Cursor of the next page.<br />**Optional**<br />**Value:** `null` for the last page |
 
+### Search projects
+
+Search projects to find the ones that match a text query or a set of filters. A search matches stored resources against the query and filters and returns them sorted, one page at a time.
+
+**CLI:**
+
+```bash
+daytona project search web --sort updated_at --order desc --org ORG_ID
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `[query]` | Matches free text against any part of the name, ignoring letter case. |
+| `--all` | Follows every page until the results are exhausted. |
+| `--created-end-at` | Matches the projects created before this time.<br />**Format:** an RFC 3339 timestamp |
+| `--created-start-at` | Matches the projects created at or after this time.<br />**Format:** an RFC 3339 timestamp |
+| `--cursor` | Continues from a previous page.<br />**Format:** the cursor that a previous page with the same filters and sort prints |
+| `--id` | Matches the projects with these IDs.<br />**Maximum:** 50 IDs<br />**Format:** a comma-separated list of project IDs, repeatable |
+| `--limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `--name` | Matches one project name exactly. |
+| `--name-prefix` | Matches the names that start with this prefix, with letter case. |
+| `--order` | Sets the sort order.<br />**Default:** `asc`<br />**Value:** `asc` or `desc` |
+| `--sort` | Sets the sort field.<br />**Default:** `name`<br />**Value:** `name`, `created_at`, or `updated_at` |
+| `--updated-end-at` | Matches the projects last updated before this time.<br />**Format:** an RFC 3339 timestamp |
+| `--updated-start-at` | Matches the projects last updated at or after this time.<br />**Format:** an RFC 3339 timestamp |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot search projects.
+> - **Effects:** Results can lag briefly behind a change, so [get a project by ID](#get-by-id) when you need its current state.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORG_ID/projects/search?q=web&sort=updated_at&order=desc' \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `created_end_at` | Matches the projects created before this time.<br />**Format:** an RFC 3339 timestamp |
+| `created_start_at` | Matches the projects created at or after this time.<br />**Format:** an RFC 3339 timestamp |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of a previous page with the same filters and sort |
+| `ids` | Matches the projects with these IDs.<br />**Maximum:** 50 IDs<br />**Format:** a comma-separated list of project IDs |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `name` | Matches one project name exactly. |
+| `name_prefix` | Matches the names that start with this prefix, with letter case. |
+| `order` | Sets the sort order.<br />**Default:** `"asc"`<br />**Value:** `asc` or `desc` |
+| `q` | Matches free text against any part of the name, ignoring letter case. |
+| `sort` | Sets the sort field.<br />**Default:** `"name"`<br />**Value:** `name`, `created_at`, or `updated_at` |
+| `updated_end_at` | Matches the projects last updated before this time.<br />**Format:** an RFC 3339 timestamp |
+| `updated_start_at` | Matches the projects last updated at or after this time.<br />**Format:** an RFC 3339 timestamp |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot search projects.
+> - **Effects:** Results can lag briefly behind a change, so [get a project by ID](#get-by-id) when you need its current state.
+
 ### Select project
 
 Select a project to make it the target of the commands that follow. A selection is a default that a client keeps between commands, so each command does not have to name its target.

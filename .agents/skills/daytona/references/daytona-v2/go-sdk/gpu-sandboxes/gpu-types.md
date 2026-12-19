@@ -8,77 +8,31 @@ Daytona gives each GPU sandbox a GPU type, which names the model of every card t
 
 Use GPU types to choose the GPU that a model fits on, by its memory and its speed. For the CPU side of the host, see [GPU CPU cores](./cpu-cores.md). A type matched to the model holds its weights in GPU memory and runs it at the speed that the work needs.
 
-| **Vendor** | **GPU type**    |
-| ---------- | --------------- |
-| **NVIDIA** | H100            |
-| **NVIDIA** | GB10            |
-| **NVIDIA** | H200            |
-| **NVIDIA** | B200            |
-| **NVIDIA** | B300            |
-| **NVIDIA** | RTX PRO 6000    |
-| **NVIDIA** | RTX 5090        |
-| **NVIDIA** | RTX 4090        |
-| **NVIDIA** | L40S            |
-| **AMD**    | Instinct MI355X |
+| **Vendor** | **GPU type** |
+| ---------- | ------------ |
+| **NVIDIA** | GB10         |
+| **NVIDIA** | RTX 4090     |
+| **NVIDIA** | RTX 5090     |
+| **NVIDIA** | L40S         |
+| **NVIDIA** | RTX PRO 6000 |
+| **NVIDIA** | H100         |
+| **NVIDIA** | H200         |
+| **AMD**    | MI355X       |
+| **NVIDIA** | B200         |
+| **NVIDIA** | B300         |
 
 ## Contents
 
-- [NVIDIA H100](#nvidia-h100)
 - [NVIDIA GB10](#nvidia-gb10)
+- [NVIDIA RTX 4090](#nvidia-rtx-4090)
+- [NVIDIA RTX 5090](#nvidia-rtx-5090)
+- [NVIDIA L40S](#nvidia-l40s)
+- [NVIDIA RTX PRO 6000](#nvidia-rtx-pro-6000)
+- [NVIDIA H100](#nvidia-h100)
 - [NVIDIA H200](#nvidia-h200)
+- [AMD MI355X](#amd-mi355x)
 - [NVIDIA B200](#nvidia-b200)
 - [NVIDIA B300](#nvidia-b300)
-- [NVIDIA RTX PRO 6000](#nvidia-rtx-pro-6000)
-- [NVIDIA RTX 5090](#nvidia-rtx-5090)
-- [NVIDIA RTX 4090](#nvidia-rtx-4090)
-- [NVIDIA L40S](#nvidia-l40s)
-- [AMD Instinct MI355X](#amd-instinct-mi355x)
-
-## NVIDIA H100
-
-The NVIDIA H100 is a GPU type that a GPU sandbox can be created on.
-
-**main.go:**
-
-```go
-package main
-
-import (
-	"context"
-	"fmt"
-	"log"
-
-	"go.daytona.com/sdk/v2"
-)
-
-func main() {
-	ctx := context.Background()
-	client, err := daytona.New()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer client.Close()
-
-	sandbox, err := client.CreateGPU(ctx, "{imageId}", &daytona.CreateGPUOptions{ // [!code highlight]
-		GPUType:  []daytona.GPUType{daytona.GPUTypeH100}, // [!code highlight] [!code word:GPUTypeH100:1]
-		GPUCount: 2, // [!code highlight]
-	}) // [!code highlight]
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println(sandbox.ID())
-}
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID |
-| `GPUCount` | Sets the number of GPUs, each a whole card that no other sandbox uses.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** `8`, or `1` with gb10 |
-| `GPUType` | Sets the GPU types in order of preference.<br />**Default:** the platform's default type<br />**Format:** a list of type names, with gb10 never beside another type<br />**Value:** `daytona.GPUTypeH100` |
-
-> **Notes:**
->
-> - **Compatibility:** An image [captured](../images.md#capture-images) from an arm64 sandbox cannot boot on an H100.
 
 ## NVIDIA GB10
 
@@ -132,9 +86,75 @@ func main() {
 > - **Prerequisites:** The image must be [pulled](../images.md#pull-images) from a registry.
 > - **Compatibility:** A gb10 sandbox cannot take environment variables, secrets, a default user, forwarded ports, or volumes. It runs on arm64, so the image must hold an arm64 build.
 
+## NVIDIA RTX 4090
+
+The NVIDIA RTX 4090 is a GPU type that a GPU sandbox can be created on.
+
+## NVIDIA RTX 5090
+
+The NVIDIA RTX 5090 is a GPU type that a GPU sandbox can be created on.
+
+## NVIDIA L40S
+
+The NVIDIA L40S is a GPU type that a GPU sandbox can be created on.
+
+## NVIDIA RTX PRO 6000
+
+The NVIDIA RTX PRO 6000 is a GPU type that a GPU sandbox can be created on.
+
+## NVIDIA H100
+
+The NVIDIA H100 is a GPU type that a GPU sandbox can be created on.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	sandbox, err := client.CreateGPU(ctx, "{imageId}", &daytona.CreateGPUOptions{ // [!code highlight]
+		GPUType:  []daytona.GPUType{daytona.GPUTypeH100}, // [!code highlight] [!code word:GPUTypeH100:1]
+		GPUCount: 2, // [!code highlight]
+	}) // [!code highlight]
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(sandbox.ID())
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID |
+| `GPUCount` | Sets the number of GPUs, each a whole card that no other sandbox uses.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** `8`, or `1` with gb10 |
+| `GPUType` | Sets the GPU types in order of preference.<br />**Default:** the platform's default type<br />**Format:** a list of type names, with gb10 never beside another type<br />**Value:** `daytona.GPUTypeH100` |
+
+> **Notes:**
+>
+> - **Compatibility:** An image [captured](../images.md#capture-images) from an arm64 sandbox cannot boot on an H100.
+
 ## NVIDIA H200
 
 The NVIDIA H200 is a GPU type that a GPU sandbox can be created on.
+
+## AMD MI355X
+
+The AMD MI355X is a GPU type that a GPU sandbox can be created on.
 
 ## NVIDIA B200
 
@@ -143,23 +163,3 @@ The NVIDIA B200 is a GPU type that a GPU sandbox can be created on.
 ## NVIDIA B300
 
 The NVIDIA B300 is a GPU type that a GPU sandbox can be created on.
-
-## NVIDIA RTX PRO 6000
-
-The NVIDIA RTX PRO 6000 is a GPU type that a GPU sandbox can be created on.
-
-## NVIDIA RTX 5090
-
-The NVIDIA RTX 5090 is a GPU type that a GPU sandbox can be created on.
-
-## NVIDIA RTX 4090
-
-The NVIDIA RTX 4090 is a GPU type that a GPU sandbox can be created on.
-
-## NVIDIA L40S
-
-The NVIDIA L40S is a GPU type that a GPU sandbox can be created on.
-
-## AMD Instinct MI355X
-
-The AMD Instinct MI355X is a GPU type that a GPU sandbox can be created on.

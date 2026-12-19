@@ -11,6 +11,7 @@ Use macOS memory to give a large build or a simulator the room it needs, or to f
 | **Mac model** | **ID** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- | --- |
 | **Apple M4** | `m4-10c-16g` | 16 GiB | 4 GiB | 16 GiB |
+| **Apple M4** | `m4-10c-24g` | 12 GiB | 4 GiB | 24 GiB |
 | **Apple M4 Pro** | `m4pro-12c-24g` | 12 GiB | 4 GiB | 24 GiB |
 | **Apple M4 Pro** | `m4pro-12c-48g` | 24 GiB | 4 GiB | 48 GiB |
 | **Apple M5 Pro** | `m5pro-15c-24g` | 12 GiB | 4 GiB | 24 GiB |
