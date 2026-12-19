@@ -1,13 +1,106 @@
 ---
 title: "Gravitee"
-sidebarTitle: "Overview"
-description: "The Gravitee AI Gateway LLM Proxy is a governed, OpenAI-compatible front door to your LLM providers. Use Phoenix tracing to observe every request your app sends through the gateway."
+description: "Trace the calls your app sends through the Gravitee AI Gateway LLM Proxy, a governed, OpenAI-compatible front door to your LLM providers, with the OpenAI SDK."
 ---
 
-<Card title="Gravitee" href="https://www.gravitee.io/" icon="globe" horizontal>
-  [](https://www.gravitee.io/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+The [Gravitee AI Gateway LLM Proxy](https://documentation.gravitee.io/apim/ai-agent-management/llm-proxy) is one OpenAI-compatible endpoint in front of OpenAI, Anthropic, Gemini, Bedrock, Vertex AI and any OpenAI-compatible provider. The gateway applies subscriptions, token-based rate limiting and guard rails. The proxy exposes `/chat/completions`, `/responses`, `/embeddings` and `/models` at `https://<gateway-host>/<context-path>`, so the OpenAI client works with `base_url` set to the proxy. The OpenAI instrumentor, which also traces OpenAI's hosted API, traces each call.
+
+<Note>
+The instrumentor traces **your application's** calls to the gateway and makes OpenInference LLM spans with prompts, responses and token counts. Gravitee's own OpenTelemetry support makes gateway HTTP spans instead, which do not have LLM attributes.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        You need a deployed Gravitee LLM Proxy API and a subscription API key for a plan on that API. The LLM Proxy needs a self-hosted or hybrid APIM installation (4.10 or later) and an [Enterprise license](https://documentation.gravitee.io/apim/introduction/enterprise-edition). See [Proxy your LLMs](https://documentation.gravitee.io/apim/ai-agent-management/llm-proxy/proxy-your-llms).
+
+        {/* install: examples/docs/gravitee/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your LLM Proxy URL, subscription API key and model ID, and your Phoenix connection details, as environment variables:
+
+        ```bash
+        export GRAVITEE_BASE_URL="https://<gateway-host>/<context-path>"
+        export GRAVITEE_API_KEY="<your-subscription-api-key>"
+        export GRAVITEE_MODEL="<context-path>:<model-name>"  # for example llmtest:gpt-5.4-mini
+        export PHOENIX_COLLECTOR_ENDPOINT="<your-phoenix-collector-endpoint>"  # use http://localhost:6006 for local Phoenix
+        export PHOENIX_API_KEY="<your-phoenix-api-key>"  # required if your Phoenix has authentication on
+        ```
+
+        The base URL is your Gateway URL plus the LLM Proxy context path, with no `/v1` segment, for example `https://gateway.example.com/llmtest`. The OpenAI client adds `/chat/completions` itself, so a `/v1` segment causes a `404`.
+
+        Model IDs are namespaced by context path, in the format `context-path:model-name`. Copy the exact ID from `curl $GRAVITEE_BASE_URL/models`.
+
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. Call `register` before you create the OpenAI client.
+
+        {/* snippet: examples/docs/gravitee/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "gravitee-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        An API Key plan expects the subscription key in a custom header, `X-Gravitee-Api-Key` by default, not in `Authorization: Bearer`. If you pass the key only as `api_key=`, the gateway returns `401`. If your plan uses a different header name, use that name in `default_headers`.
+
+        {/* snippet: examples/docs/gravitee/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        # Point the OpenAI client at the Gravitee LLM Proxy context path.
+        client = openai.OpenAI(
+            base_url=os.environ["GRAVITEE_BASE_URL"],
+            # An API Key plan reads the subscription key from a custom header, so the
+            # `api_key` argument is unused. The OpenAI client still requires a value.
+            api_key="unused",
+            default_headers={"X-Gravitee-Api-Key": os.environ["GRAVITEE_API_KEY"]},
+        )
+
+        response = client.chat.completions.create(
+            # Model IDs are namespaced by context path, such as llmtest:gpt-5.4-mini.
+            # List yours with `curl $GRAVITEE_BASE_URL/models`.
+            model=os.environ["GRAVITEE_MODEL"],
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Why is the ocean salty? Answer in two sentences.",
+                },
+            ],
+        )
+        print(response.choices[0].message.content)
+        ```
+
+        <Tip>
+        If your LLM Proxy uses a JWT or OAuth2 plan, Gravitee reads a bearer token from the `Authorization` header. Pass the token as `api_key=` and remove `default_headers`.
+        </Tip>
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+
+        If no traces appear, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_API_KEY`, if your Phoenix needs one) in the shell that runs your app. If the Gravitee spans are missing, call `register` before you create the client, and make sure `openinference-instrumentation-openai` is installed so that `auto_instrument=True` finds it.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="Gravitee Tracing" href="/docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm" title="LiteLLM"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/portkey.avif" href="/docs/phoenix/integrations/python/portkey" title="Portkey"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/cloudflare.avif" href="/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway" title="Cloudflare AI Gateway"/>
 </Columns>
