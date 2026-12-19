@@ -5,21 +5,14 @@ description: "Trace the agent turns, LLM calls and tool calls of your AG2 multi-
 
 | Languages | Traces | Instrumentation |
 | --- | --- | --- |
-| Python | Agent, LLM and tool spans | AG2 1.x: AG2's built-in `TelemetryMiddleware`. AG2 Classic: [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-ag2) |
-
-[AG2](https://github.com/ag2ai/ag2) is an open-source Python framework for multi-agent LLM apps. AG2 1.x is a redesign of the framework. It ships as the `ag2` package, is imported as `ag2`, and is built around an `Agent` primitive, a middleware pipeline, tools and multi-agent networks.
-
-The 0.x line, imported as `autogen`, is maintained as [AG2 Classic](https://github.com/ag2ai/ag2classic). It has a different API, built around `ConversableAgent`. Phoenix traces both lines, with different mechanisms:
-
-| Line | Import | How Phoenix traces it |
-| --- | --- | --- |
-| AG2 1.x | `ag2` | AG2's built-in `TelemetryMiddleware`, exported over OTLP |
-| AG2 Classic (0.14) | `autogen` | `openinference-instrumentation-ag2`, in [AG2 Classic](#ag2-classic) |
+| Python | Agent, LLM and tool spans | AG2 1.x: AG2's built-in `TelemetryMiddleware`, exported over OTLP. AG2 Classic (0.14): [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-ag2) |
 
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [AG2](https://github.com/ag2ai/ag2) 1.x ships as the `ag2` package. It is a redesign of the framework, built around an `Agent` primitive, a middleware pipeline, tools and multi-agent networks. The 0.x line, imported as `autogen`, is maintained as [AG2 Classic](https://github.com/ag2ai/ag2classic), with a different API built around `ConversableAgent`. To trace AG2 Classic, go to [AG2 Classic](#ag2-classic).
+
         AG2 1.x emits OpenTelemetry spans through `TelemetryMiddleware`, with the [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). No OpenInference instrumentor is necessary. Phoenix converts the `gen_ai.*` attributes to OpenInference when it receives the spans.
 
         <Note>
@@ -106,15 +99,15 @@ The 0.x line, imported as `autogen`, is maintained as [AG2 Classic](https://gith
 
     ### Redact span content
 
-    `TelemetryMiddleware` records message content, tool arguments and tool results by default. To keep prompts and results out of your traces, set `capture_content=False`:
+    `TelemetryMiddleware` records message content, tool arguments and tool results by default. To keep prompts and results out of your traces, create the middleware with `capture_content=False` and pass it to the agent in `middleware`:
 
     {/* snippet: examples/docs/ag2/python/redact.py#redact */}
     ```python
-    TelemetryMiddleware(
+    telemetry = TelemetryMiddleware(
         tracer_provider=tracer_provider,
         agent_name="assistant",
         capture_content=False,
-    ),
+    )
     ```
 
     The [AG2 docs](https://docs.ag2.ai/) give the full `TelemetryMiddleware` reference.
