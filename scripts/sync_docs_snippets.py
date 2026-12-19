@@ -132,16 +132,16 @@ def format_python_requirement(requirement: str, sourced: set[str]) -> str:
     match = PYTHON_REQUIREMENT.match(requirement.strip())
     if not match:
         raise SnippetError(f"cannot parse requirement {requirement!r}")
-    name = match.group("name") + (match.group("extras") or "")
+    extras = match.group("extras") or ""
+    name = match.group("name") + extras
     rest = match.group("rest").strip()
-    if normalize_python_name(match.group("name")) in sourced or not rest:
-        return name
     is_lower_bound = ";" not in rest and all(
         clause.strip().startswith(">=") for clause in rest.split(",")
     )
-    if is_lower_bound:
-        return name
-    return f'"{match.group("name")}{match.group("extras") or ""}{rest}"'
+    if normalize_python_name(match.group("name")) in sourced or not rest or is_lower_bound:
+        # Shells such as zsh expand the brackets of an unquoted extra as a glob.
+        return f'"{name}"' if extras else name
+    return f'"{name}{rest}"'
 
 
 def render_pip_install(manifest: Path, group: str | None) -> list[str]:

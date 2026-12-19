@@ -4,7 +4,7 @@ The runnable code behind the code blocks in the Phoenix docs. Each page that sho
 
 | Language | Where | Toolchain |
 | --- | --- | --- |
-| Python | `examples/docs/<page>/python/` | A member of the uv workspace in this directory, with its own `uv.lock` |
+| Python | `examples/docs/<page>/python/` | A member of the uv workspace in this directory, which shares one `uv.lock` |
 | TypeScript | `js/examples/docs/<page>/` | A member of the pnpm workspace in `js/` |
 | Go | `examples/docs/<page>/go/` | A plain Go module |
 
@@ -33,5 +33,7 @@ make run-docs-example EXAMPLE=js/examples/docs/quickstarts/app.ts
 2. Run it once against a local Phoenix and look at its spans.
 3. Mark the lines a page shows with `docs:start <name>` and `docs:end <name>` comments.
 4. Copy the code and install commands into the pages: `make sync-docs-snippets`. CI runs `make check-docs-snippets` and fails when a page drifts from its example.
+
+If a new Python example needs versions that another example cannot install with, declare the two members as conflicting in `[tool.uv] conflicts` in `pyproject.toml`, with a comment that says why. uv then resolves them apart, and the type-check checks them in separate environments.
 
 `uv run --script scripts/sync_docs_snippets.py --help` explains the page markers. The phoenix-docs skill has the integration page template.
