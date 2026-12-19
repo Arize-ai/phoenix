@@ -94,6 +94,24 @@ class TestInstallPython(SyncTestCase):
 
         self.assertEqual(block, ["pip install arize-phoenix-client"])
 
+    def test_renders_a_dependency_group(self) -> None:
+        self.write(
+            "examples/docs/demo/python/pyproject.toml",
+            """
+            [project]
+            name = "demo"
+            version = "0.0.0"
+            dependencies = ["openai"]
+
+            [dependency-groups]
+            evals = ["arize-phoenix-evals", "anthropic>=1.14.0"]
+            """,
+        )
+
+        block = self.sync_block("{/* install: examples/docs/demo/python/pyproject.toml#evals */}")
+
+        self.assertEqual(block, ["pip install arize-phoenix-evals anthropic"])
+
 
 class TestInstallNpm(SyncTestCase):
     def test_renders_workspace_catalog_and_caret_bare_and_other_specs_pinned(self) -> None:
@@ -213,7 +231,7 @@ class TestMarkers(SyncTestCase):
 
         self.assertEqual(len(problems), 2)
         self.assertIn("need a pyproject.toml, package.json or go.mod", problems[0])
-        self.assertIn("install markers take no #region", problems[1])
+        self.assertIn("only a pyproject.toml install marker takes a #group", problems[1])
 
 
 if __name__ == "__main__":
