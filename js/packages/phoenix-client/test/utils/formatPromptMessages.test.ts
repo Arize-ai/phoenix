@@ -443,6 +443,15 @@ describe("formatPromptMessages Mustache data access", () => {
     expect(rendered).not.toContain("wiped");
   });
 
+  it("renders objects and arrays of objects in plain tags and sections", () => {
+    expect(
+      renderMustacheText({
+        template: "[{{ o }}][{{ list }}][{{#list}}<{{.}}>{{/list}}][{{ o.a }}]",
+        variables: { o: { a: 1 }, list: [1, { b: 2 }] },
+      })
+    ).toBe("[[object Object]][1,[object Object]][<1><[object Object]>][1]");
+  });
+
   it("renders a class instance as its string instead of reading its fields", () => {
     class Repository {
       token = "hidden";

@@ -1,6 +1,7 @@
 import inspect
 import os
 from collections.abc import Iterator
+from enum import Enum
 from types import CoroutineType, GeneratorType
 from typing import Any, Mapping
 
@@ -239,6 +240,22 @@ class TestMustacheTemplateFormatter:
         )
         assert output == "[][][][record]"
         assert record.num_calls == 0
+
+    def test_str_subclass_methods_and_attributes_are_not_reachable(self) -> None:
+        num_calls: list[str] = []
+
+        class _Color(str, Enum):
+            RED = "red"
+
+            def describe(self) -> str:
+                num_calls.append("describe")
+                return "described"
+
+        output = MustacheBaseTemplateFormatter().format(
+            "[{{ c }}][{{ c.describe }}][{{ c.name }}]", variables={"c": _Color.RED}
+        )
+        assert output == "[red][][]"
+        assert num_calls == []
 
     def test_callable_value_is_not_called(self) -> None:
         def _build_template_text() -> str:

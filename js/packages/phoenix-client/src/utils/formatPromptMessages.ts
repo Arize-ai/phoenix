@@ -133,6 +133,11 @@ function toMustacheData(value: unknown): unknown {
   }
   if (isPlainObject(value)) {
     const data: Record<string, unknown> = Object.create(null);
+    // A copy has no prototype, so it needs its own conversion to text. A
+    // symbol key keeps the conversion out of reach of template names.
+    Object.defineProperty(data, Symbol.toPrimitive, {
+      value: renderPlainObjectAsText,
+    });
     for (const [key, descriptor] of Object.entries(
       Object.getOwnPropertyDescriptors(value)
     )) {
@@ -143,6 +148,10 @@ function toMustacheData(value: unknown): unknown {
     return data;
   }
   return String(value);
+}
+
+function renderPlainObjectAsText(): string {
+  return "[object Object]";
 }
 
 function isPlainObject(value: unknown): value is object {
@@ -172,8 +181,8 @@ function renderEmptyPartial(): undefined {
   return undefined;
 }
 
-function insertValueUnescaped(value: string): string {
-  return value;
+function insertValueUnescaped(value: unknown): string {
+  return String(value);
 }
 
 /**

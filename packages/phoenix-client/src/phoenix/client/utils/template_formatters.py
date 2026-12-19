@@ -346,8 +346,16 @@ def _to_mustache_data(value: Any) -> Any:
         return {key: _to_mustache_data(item) for key, item in mapping.items()}
     if isinstance(value, (list, tuple)):
         return [_to_mustache_data(item) for item in cast(Iterable[Any], value)]
-    if value is None or isinstance(value, (str, int, float)):
+    if value is None or type(value) in (str, int, float, bool):
         return value
+    # Subclasses such as `StrEnum` and `numpy.float64` would still expose their
+    # attributes and methods, so they become their base type.
+    if isinstance(value, str):
+        return str.__str__(value)
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        return float(value)
     return str(value)
 
 
