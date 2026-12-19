@@ -7,14 +7,14 @@ description: "Trace the agents and flows you define with Open Agent Spec, on any
 | --- | --- | --- |
 | Python | Agent, LLM, tool and chain spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-agentspec) |
 
-[Open Agent Spec (Agent Spec)](https://oracle.github.io/agent-spec/) is a portable language for defining agentic systems. It defines building blocks for standalone agents and structured agentic workflows, and common ways of composing them into multi-agent systems.
-
-[Agent Spec Tracing](https://oracle.github.io/agent-spec/development/agentspec/tracing.html) is an extension of Agent Spec that standardizes how agent and flow executions emit traces. Runtime adapters emit consistent traces across different frameworks, and consumers such as observability backends ingest one format regardless of the producer. The OpenInference `AgentSpecInstrumentor` turns those traces into spans and sends them to Phoenix.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [Open Agent Spec (Agent Spec)](https://oracle.github.io/agent-spec/) is a portable language for defining agentic systems. It defines building blocks for standalone agents and structured agentic workflows, and common ways of composing them into multi-agent systems.
+
+        [Agent Spec Tracing](https://oracle.github.io/agent-spec/development/agentspec/tracing.html) is an extension of Agent Spec that standardizes how agent and flow executions emit traces. Runtime adapters emit consistent traces across different frameworks, and consumers such as observability backends ingest one format regardless of the producer. The OpenInference `AgentSpecInstrumentor` turns those traces into spans and sends them to Phoenix.
+
         This installs the [LangGraph adapter](https://oracle.github.io/agent-spec/development/adapters/langgraph.html) for Agent Spec, which runs Agent Spec workflows with [LangGraph](https://www.langchain.com/langgraph) as a backend. For the other adapters and how to install them, see the [Agent Spec installation instructions](https://oracle.github.io/agent-spec/development/installation.html#extra-dependencies).
 
         {/* install: examples/docs/agentspec/python/pyproject.toml */}

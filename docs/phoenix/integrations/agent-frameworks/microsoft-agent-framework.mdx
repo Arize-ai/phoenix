@@ -7,12 +7,12 @@ description: "Trace Microsoft Agent Framework agents, their model calls and thei
 | --- | --- | --- |
 | Python · C# | Agent, LLM, tool and chain spans | Python: [OpenInference span processor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-agent-framework). C#: the SDK's [OpenTelemetry GenAI spans](https://opentelemetry.io/docs/specs/semconv/gen-ai/), which Phoenix converts to OpenInference |
 
-[Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/) is Microsoft's open-source SDK for building production AI agents: chat, tools and multi-agent orchestration. The framework emits OpenTelemetry spans that follow the GenAI semantic conventions. In Python, a span processor rewrites them into OpenInference spans. In C#, Phoenix converts them when they arrive, so no OpenInference package is necessary.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/?pivots=programming-language-python) is Microsoft's open-source SDK for building production AI agents: chat, tools and multi-agent orchestration. It emits OpenTelemetry spans that follow the GenAI semantic conventions, and a span processor rewrites them into OpenInference spans.
+
         <Note>
         This example was tested with `agent-framework-openai` 1.17.0 and `openinference-instrumentation-agent-framework` 0.1.13. Microsoft Agent Framework evolves quickly. If a newer release changes the API, pin the version with `pip install "agent-framework-openai==1.17.0"`.
         </Note>
@@ -117,6 +117,8 @@ description: "Trace Microsoft Agent Framework agents, their model calls and thei
   <Tab title="C#" icon="microsoft">
     <Steps>
       <Step title="Install">
+        The [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/?pivots=programming-language-csharp) C# SDK emits OpenTelemetry spans that follow the GenAI semantic conventions. Phoenix converts them to OpenInference when they arrive, so you only need the OpenTelemetry SDK and an OTLP exporter. No OpenInference package is necessary.
+
         You need the .NET 10 SDK and an `OPENAI_API_KEY` from the [OpenAI Platform](https://platform.openai.com/api-keys).
 
         Create a console project and add the Microsoft Agent Framework OpenAI connector and the OpenTelemetry Protocol exporter:

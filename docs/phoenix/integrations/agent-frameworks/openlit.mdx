@@ -7,12 +7,12 @@ description: "Convert the OpenTelemetry spans of an OpenLIT-instrumented app to 
 | --- | --- | --- |
 | Python | LLM spans from OpenLIT's instrumentations | [OpenInference OpenLIT span processor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openlit) |
 
-[OpenLIT](https://github.com/openlit/openlit) is an open-source, OpenTelemetry-native observability package that auto-instruments 20+ LLM providers, frameworks, and vector databases. If your application already uses OpenLIT, the OpenInference span processor converts OpenLIT's spans to OpenInference semantic conventions, so they display in Phoenix with span kinds, inputs, outputs, and token counts. For the instrumentations OpenLIT supports, see the [OpenLIT documentation](https://docs.openlit.io/).
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [OpenLIT](https://github.com/openlit/openlit) is an open-source, OpenTelemetry-native observability package that auto-instruments 20+ LLM providers, frameworks, and vector databases. If your application already uses OpenLIT, the OpenInference span processor converts OpenLIT's spans to OpenInference semantic conventions, so they display in Phoenix with span kinds, inputs, outputs, and token counts. For the instrumentations OpenLIT supports, see the [OpenLIT documentation](https://docs.openlit.io/).
+
         This example traces a [LangGraph](https://langchain-ai.github.io/langgraph/) agent that calls OpenAI:
 
         {/* install: examples/docs/openlit/python/pyproject.toml */}

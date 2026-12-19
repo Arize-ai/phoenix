@@ -7,7 +7,8 @@ dependencies = [
   "arize-phoenix-otel",
   "openinference-instrumentation-openlit",
   "openlit",
-  "langchain-openai",
+  # AIMessage.text is a property from langchain-core 1.0, which langchain-openai 1.0 requires.
+  "langchain-openai>=1.0",
   "langgraph",
 ]
 
