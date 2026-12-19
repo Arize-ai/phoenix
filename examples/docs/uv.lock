@@ -30,8 +30,13 @@ members = [
     "docs-example-cerebras",
     "docs-example-cloudflare-ai-gateway",
     "docs-example-cohere",
+    "docs-example-deepseek",
+    "docs-example-doubleword",
+    "docs-example-fireworks-ai",
     "docs-example-google-gen-ai",
+    "docs-example-gravitee",
     "docs-example-langchain",
+    "docs-example-ollama",
     "docs-example-openai",
     "docs-example-quickstarts",
     "docs-example-vertexai",
@@ -982,6 +987,57 @@ requires-dist = [
 ]
 
 [[package]]
+name = "docs-example-deepseek"
+version = "0.0.0"
+source = { virtual = "deepseek/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[[package]]
+name = "docs-example-doubleword"
+version = "0.0.0"
+source = { virtual = "doubleword/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[[package]]
+name = "docs-example-fireworks-ai"
+version = "0.0.0"
+source = { virtual = "fireworks-ai/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[[package]]
 name = "docs-example-google-gen-ai"
 version = "0.0.0"
 source = { virtual = "google-gen-ai/python" }
@@ -1012,6 +1068,23 @@ evals = [
 ]
 
 [[package]]
+name = "docs-example-gravitee"
+version = "0.0.0"
+source = { virtual = "gravitee/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+]
+
+[[package]]
 name = "docs-example-langchain"
 version = "0.0.0"
 source = { virtual = "langchain/python" }
@@ -1026,6 +1099,23 @@ requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
     { name = "langchain-openai" },
     { name = "openinference-instrumentation-langchain" },
+]
+
+[[package]]
+name = "docs-example-ollama"
+version = "0.0.0"
+source = { virtual = "ollama/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "ollama" },
+    { name = "openinference-instrumentation-ollama" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "ollama", specifier = ">=0.4.0" },
+    { name = "openinference-instrumentation-ollama" },
 ]
 
 [[package]]
@@ -2663,6 +2753,19 @@ wheels = [
 ]
 
 [[package]]
+name = "ollama"
+version = "0.6.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2b/27/5be700d820dc5e429519777bb97102576042e1168ccd138c61774b7eb6d2/ollama-0.6.5.tar.gz", hash = "sha256:0d1eb35e5ed7ab98c87a08b2f9012abb491ce96cedfcc06ee3985f384d5284cd", size = 59995, upload-time = "2026-12-03T22:42:47.785Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/8a/5566abb4bd6c283be2c1bf10f9d2a82cca1634bb4a98461f7abef0b4e5b6/ollama-0.6.5-py3-none-any.whl", hash = "sha256:0f728db8cfe36eb84e7b0cecdc320033dd6a9ccd4444fd0fdb82fd06c07fca8c", size = 16955, upload-time = "2026-12-03T22:42:46.76Z" },
+]
+
+[[package]]
 name = "openai"
 version = "3.74.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2780,6 +2883,24 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/55/74/7b74ccfa1cd0a91eb01213574c852d5fa32e73cc4450507153d7a9f00c3e/openinference_instrumentation_langchain-0.1.94.tar.gz", hash = "sha256:0db133c51b9e29c89633b0d2d1f545e2765209a6f9c45108d6407ede3e98110a", size = 98420, upload-time = "2026-12-17T04:46:19.575Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/39/75/d76279abae4a42ca1efcffff1036740c1562086d1110d9210db09de4aa40/openinference_instrumentation_langchain-0.1.94-py3-none-any.whl", hash = "sha256:ee4090fd073384fb9c60be2430a6a626125fa5f86c98bb771183041f6d2dee90", size = 32162, upload-time = "2026-12-17T04:46:18.409Z" },
+]
+
+[[package]]
+name = "openinference-instrumentation-ollama"
+version = "0.1.27"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "openinference-instrumentation" },
+    { name = "openinference-semantic-conventions" },
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-instrumentation" },
+    { name = "opentelemetry-semantic-conventions" },
+    { name = "typing-extensions" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/59/08/e92ecf0ef3f771575638723ec065372205b98de10865147804a529c680da/openinference_instrumentation_ollama-0.1.27.tar.gz", hash = "sha256:edb66aa33a10a320e6683c7be29fca2fe6f91a8a8d76b14ed9a436fd4c29a790", size = 15361, upload-time = "2026-12-17T04:46:20.15Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/49/5fcf1d744b6987caaaf6a16c91c79d4bbc5edb6f0d55627c58629f115cf0/openinference_instrumentation_ollama-0.1.27-py3-none-any.whl", hash = "sha256:ccb6e664d02e2d248637d62cf1c9a0ffb13dc52613e24c4300270925ccf2db3c", size = 20239, upload-time = "2026-12-17T04:46:19.103Z" },
 ]
 
 [[package]]

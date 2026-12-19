@@ -174,14 +174,14 @@
       "reason": "Cerebras credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/deepseek.mdx",
       "env_vars": [
         "DEEPSEEK_API_KEY"
       ],
       "reason": "A DeepSeek API key is not provisioned in docs CI. The live example runs when the key is configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/fireworks-ai.mdx",
       "env_vars": [
         "FIREWORKS_API_KEY",
         "FIREWORKS_MODEL"
@@ -225,7 +225,7 @@
       "reason": "Vertex AI evaluations need a configured Google Cloud project and Application Default Credentials."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/doubleword.mdx",
       "env_vars": [
         "DOUBLEWORD_API_KEY"
       ],
@@ -239,12 +239,13 @@
       "reason": "A Hugging Face token with Inference Providers access is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/gravitee.mdx",
       "env_vars": [
         "GRAVITEE_BASE_URL",
-        "GRAVITEE_API_KEY"
+        "GRAVITEE_API_KEY",
+        "GRAVITEE_MODEL"
       ],
-      "reason": "A deployed Gravitee LLM Proxy and subscription key are not provisioned in docs CI."
+      "reason": "A deployed Gravitee LLM Proxy, subscription key and model ID are not provisioned in docs CI."
     },
     {
       "doc": "docs/phoenix/integrations/llm-providers/qwen/qwen-tracing.mdx",
