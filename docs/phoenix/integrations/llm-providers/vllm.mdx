@@ -29,7 +29,7 @@ Use both when you can. The server spans show inference-server timing and request
         `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your OpenAI client sends requests.
 
         {/* snippet: examples/docs/vllm/python/app.py#connect */}
-        ```python
+        ```python app.py
         import os
 
         from phoenix.otel import register
@@ -41,12 +41,18 @@ Use both when you can. The server spans show inference-server timing and request
         ```
       </Step>
       <Step title="Run your app">
-        Set `VLLM_MODEL` to the model that your vLLM server serves. The client sends requests to `http://localhost:8000/v1`. For a different server, set `VLLM_BASE_URL`.
+        Set `VLLM_MODEL` to the model that your vLLM server serves:
+
+        ```bash
+        export VLLM_MODEL="<model-name-served-by-vllm>"
+        ```
+
+        The client sends requests to `http://localhost:8000/v1`. For a different server, set `VLLM_BASE_URL`.
 
         vLLM's OpenAI-compatible server needs no API key unless you start it with `--api-key`. The OpenAI client still needs a value that is not empty, so the example uses `EMPTY`. If you started vLLM with `--api-key`, set `VLLM_API_KEY` to that key.
 
         {/* snippet: examples/docs/vllm/python/app.py#run */}
-        ```python
+        ```python app.py
         from openai import OpenAI
 
         client = OpenAI(
@@ -74,7 +80,13 @@ Use both when you can. The server spans show inference-server timing and request
 
     ### Export vLLM server spans
 
-    vLLM uses OTLP/gRPC by default. Phoenix receives OTLP/HTTP at `<PHOENIX_COLLECTOR_ENDPOINT>/v1/traces`, so set the exporter protocol before you start vLLM. `openinference.project.name` sets the Phoenix project of the server spans. Without it, they go to the default project. This example sends spans to a local Phoenix at `http://localhost:6006`:
+    vLLM uses OTLP/gRPC by default. Phoenix receives OTLP/HTTP at `<PHOENIX_COLLECTOR_ENDPOINT>/v1/traces`, so set the exporter protocol before you start vLLM. `openinference.project.name` sets the Phoenix project of the server spans. Without it, they go to the default project.
+
+    <Warning>
+    Current vLLM releases include the core OpenTelemetry packages for server-side tracing. If you use an older or custom vLLM image and it fails on startup after you add `--otlp-traces-endpoint`, install the matching OpenTelemetry exporter packages in the same environment or container image.
+    </Warning>
+
+    This example sends spans to a local Phoenix at `http://localhost:6006`:
 
     ```bash
     export OTEL_SERVICE_NAME="vllm-server"
@@ -90,10 +102,6 @@ Use both when you can. The server spans show inference-server timing and request
     ```bash
     export OTEL_EXPORTER_OTLP_TRACES_HEADERS="authorization=Bearer <your-phoenix-api-key>"
     ```
-
-    <Warning>
-    Current vLLM releases include the core OpenTelemetry packages for server-side tracing. If you use an older or custom vLLM image and it fails on startup after you add `--otlp-traces-endpoint`, install the matching OpenTelemetry exporter packages in the same environment or container image.
-    </Warning>
 
     If no server spans appear, check that `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf` is set and that `--otlp-traces-endpoint` ends in `/v1/traces`. The server spans do not include the prompt and response text. To see them, trace your app's calls as in the steps above.
   </Tab>

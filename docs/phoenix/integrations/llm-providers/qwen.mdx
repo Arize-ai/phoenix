@@ -22,7 +22,7 @@ description: "Trace calls to Qwen models through the OpenAI-compatible API of Al
         `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
 
         {/* snippet: examples/docs/qwen/python/app.py#connect */}
-        ```python
+        ```python app.py
         import os
 
         from phoenix.otel import register
@@ -45,10 +45,10 @@ description: "Trace calls to Qwen models through the OpenAI-compatible API of Al
         Alibaba Cloud can give a workspace-specific or regional compatible-mode endpoint. If the endpoint in your Model Studio console is different, set `QWEN_BASE_URL` to it.
         </Tip>
 
-        Point the OpenAI client at Model Studio. If you get endpoint or model errors, check that `QWEN_BASE_URL` matches your region or workspace, and replace `qwen-plus` with a Qwen model that you can use.
+        Point the OpenAI client at Model Studio. If `QWEN_BASE_URL` is not set, the example uses `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`. If you get endpoint or model errors, check that `QWEN_BASE_URL` matches your region or workspace, and replace `qwen-plus` with a Qwen model that you can use.
 
         {/* snippet: examples/docs/qwen/python/app.py#run */}
-        ```python
+        ```python app.py
         from openai import OpenAI
 
         client = OpenAI(
@@ -73,6 +73,8 @@ description: "Trace calls to Qwen models through the OpenAI-compatible API of Al
       </Step>
       <Step title="See the trace">
         Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+
+        If no spans appear, make sure that `openinference-instrumentation-openai` is installed in the same environment as your app.
       </Step>
     </Steps>
   </Tab>
