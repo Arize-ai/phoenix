@@ -1,8 +1,8 @@
 """Use Gemini on Vertex AI as the judge model, through the Google Gen AI SDK."""
 
+# docs:start vertexai
 import os
 
-# docs:start vertexai
 from phoenix.evals import LLM
 
 llm = LLM(
