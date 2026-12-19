@@ -1,0 +1,82 @@
+---
+title: "Instructor"
+description: "Trace the structured output calls that Instructor makes, together with the model calls of the provider SDK under it."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Instructor and LLM spans | OpenInference for [Instructor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-instructor) and [OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[Instructor](https://python.useinstructor.com/) is a library that gets structured output from LLMs, validated against a Pydantic model.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Also install the OpenInference instrumentor for the model SDK that Instructor calls. This example uses OpenAI, so it installs `openinference-instrumentation-openai`.
+
+        {/* install: examples/docs/instructor/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-instructor openinference-instrumentation-openai instructor openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Instructor and OpenAI here.
+
+        {/* snippet: examples/docs/instructor/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "my-llm-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Use Instructor as usual. The OpenAI client reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/instructor/python/app.py#run */}
+        ```python app.py
+        import instructor
+        from openai import OpenAI
+        from pydantic import BaseModel
+
+
+        # Define your desired output structure
+        class UserInfo(BaseModel):
+            name: str
+            age: int
+
+
+        # Patch the OpenAI client
+        client = instructor.from_openai(OpenAI())
+
+        # Extract structured data from natural language
+        user_info = client.chat.completions.create(
+            model="gpt-5.6-terra",
+            reasoning_effort="none",
+            response_model=UserInfo,
+            messages=[{"role": "user", "content": "John Doe is 30 years old."}],
+        )
+
+        print(user_info.name)
+        # > John Doe
+        print(user_info.age)
+        # > 30
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each Instructor call is a trace, with the LLM spans of the model calls under it. Every call of the underlying model (completions, chat completions, embeddings) appears in Phoenix.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

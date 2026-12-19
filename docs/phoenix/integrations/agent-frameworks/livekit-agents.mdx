@@ -1,0 +1,126 @@
+---
+title: "LiveKit Agents"
+description: "Send the built-in OpenTelemetry spans of LiveKit Agents to Phoenix, to see the sessions, turns and model calls of your voice and multimodal agents."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent session, turn, speaking and model spans | LiveKit's [built-in OpenTelemetry tracing](https://docs.livekit.io/deploy/observability/tracing/) |
+
+[LiveKit Agents](https://docs.livekit.io/agents/) is an open-source framework for building real-time voice and multimodal AI agents. It includes built-in OpenTelemetry tracing: give LiveKit a tracer provider, and it emits spans for agent sessions, turns, speaking activity and model calls. Point that tracer provider at Phoenix to see every session in one place.
+
+<Note>
+  LiveKit has a native OpenTelemetry pipeline, so you do not need a LiveKit-specific OpenInference instrumentor.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/livekit-agents/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel livekit-agents
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your Phoenix endpoint and your LiveKit server credentials as environment variables:
+
+        ```bash
+        export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        export PHOENIX_API_KEY=[your_phoenix_api_key]
+        export LIVEKIT_URL=[your_livekit_server_url]
+        export LIVEKIT_API_KEY=[your_livekit_api_key]
+        export LIVEKIT_API_SECRET=[your_livekit_api_secret]
+        ```
+
+        Save this as `instrumentation.py`. It creates a Phoenix tracer provider and gives it to LiveKit. LiveKit can also attach metadata to every span, which is useful for stable session or room attributes.
+
+        {/* snippet: examples/docs/livekit-agents/python/instrumentation.py */}
+        ```python instrumentation.py
+        import os
+
+        from livekit.agents.telemetry import set_tracer_provider
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.util.types import AttributeValue
+        from phoenix.otel import BatchSpanProcessor, register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "livekit-agents"),
+        )
+
+        # When you pass metadata, LiveKit adds its own span processor to the provider,
+        # which would replace register()'s default exporter. Add the Phoenix exporter
+        # explicitly so it stays in place.
+        tracer_provider.add_span_processor(BatchSpanProcessor())
+
+
+        def configure_livekit_tracing(
+            metadata: dict[str, AttributeValue] | None = None,
+        ) -> TracerProvider:
+            set_tracer_provider(tracer_provider, metadata=metadata)
+            return tracer_provider
+        ```
+      </Step>
+      <Step title="Run your app">
+        <Note>
+        This example shows how to add Phoenix tracing to an existing LiveKit Agents app. Configure `AgentSession` with the STT, LLM and TTS plugins that your app uses, and launch the worker as the [LiveKit quickstart](https://docs.livekit.io/agents/start/voice-ai/) describes.
+        </Note>
+
+        Configure tracing before the agent session starts, then flush the spans when the job shuts down.
+
+        {/* snippet: examples/docs/livekit-agents/python/agent.py#agent */}
+        ```python agent.py
+        from instrumentation import configure_livekit_tracing
+        from livekit.agents import Agent, AgentSession, JobContext
+
+
+        class Assistant(Agent):
+            def __init__(self) -> None:
+                super().__init__(instructions="You are a helpful voice AI assistant.")
+
+
+        async def entrypoint(ctx: JobContext) -> None:
+            tracer_provider = configure_livekit_tracing(
+                metadata={
+                    "session.id": ctx.room.name,
+                    "livekit.room.name": ctx.room.name,
+                }
+            )
+
+            async def flush_trace() -> None:
+                tracer_provider.force_flush()
+
+            ctx.add_shutdown_callback(flush_trace)
+
+            session = AgentSession()
+            await session.start(agent=Assistant(), room=ctx.room)
+        ```
+
+        Setting `session.id` in the metadata groups the spans of each room into a Phoenix [session](/docs/phoenix/tracing/llm-traces/sessions).
+      </Step>
+      <Step title="See the trace">
+        Run an agent session and open the `livekit-agents` project in Phoenix. The spans depend on your LiveKit version and plugins. The trace includes:
+
+        * Agent session and turn spans
+        * User and agent speaking spans
+        * Lifecycle spans for agent activity
+        * Model and realtime-model spans, with metrics
+        * The metadata that you attach through `set_tracer_provider`
+
+        LiveKit spans are native OpenTelemetry spans. To also capture the prompt, response, token and tool details of the LLM SDK that your agent calls, add the matching [OpenInference instrumentor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation) and give it the same `tracer_provider`.
+      </Step>
+    </Steps>
+
+    ### Troubleshooting
+
+    * **No spans in Phoenix.** Make sure that `configure_livekit_tracing()` runs before `AgentSession.start(...)`, and that `force_flush()` runs before the worker exits.
+    * **Spans go to the wrong project.** Set `PHOENIX_PROJECT_NAME` in the environment of the worker, or change the `project_name` default in `instrumentation.py`.
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/pipecat.avif" href="/docs/phoenix/integrations/python/pipecat" title="Pipecat"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

@@ -1,0 +1,12 @@
+[project]
+name = "docs-example-livekit-agents"
+version = "0.0.0"
+description = "Runnable code behind the LiveKit Agents integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "livekit-agents",
+]
+
+[tool.uv]
+package = false

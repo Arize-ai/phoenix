@@ -78,7 +78,7 @@
       "reason": "The example installs its validator from PyPI and needs only OPENAI_API_KEY, but has not run in CI since the move to the merged page. Move it to skip_if_missing_env once a run passes."
     },
     {
-      "doc": "docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/livekit-agents.mdx",
       "reason": "Requires a live LiveKit agent session and media traffic; CI cannot provision an interactive session."
     },
     {
