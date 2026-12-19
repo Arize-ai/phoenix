@@ -32,6 +32,7 @@ export const ProjectCodeEvaluatorDialogContent = ({
   onSubmit,
   isSubmitting,
   error,
+  banner,
   mode = "create",
   canDescribeInputs,
 }: {
@@ -58,6 +59,7 @@ export const ProjectCodeEvaluatorDialogContent = ({
   onSubmit: () => void;
   isSubmitting: boolean;
   error?: string;
+  banner?: ReactNode;
   mode?: "create" | "update";
   /**
    * Off when adding an existing evaluator: input descriptions belong to its
@@ -75,6 +77,7 @@ export const ProjectCodeEvaluatorDialogContent = ({
       isSubmitDisabled={gate.isSubmitDisabled}
       submitHint={gate.submitHint}
       error={error}
+      banner={banner}
       errorTitle={
         mode === "create"
           ? "Failed to add evaluator"

@@ -77,21 +77,6 @@ export function canOpenEvaluatorInPlayground(kind: EvaluatorKind): boolean {
   return kind !== "BUILTIN" && kind !== "DECISION";
 }
 
-/**
- * Drops the path of each variable that also has a literal. The server uses
- * the literal, so the path never applies.
- */
-export function dropPathsShadowedByLiterals(
-  inputMapping: EvaluatorInputMapping
-): EvaluatorInputMapping {
-  const pathMapping = Object.fromEntries(
-    Object.entries(inputMapping.pathMapping).filter(
-      ([variable]) => !Object.hasOwn(inputMapping.literalMapping, variable)
-    )
-  );
-  return { ...inputMapping, pathMapping };
-}
-
 /** Returns whether a mapping value survives persistence. */
 /**
  * Reads a built-in evaluator's boolean argument. A saved literal may be the

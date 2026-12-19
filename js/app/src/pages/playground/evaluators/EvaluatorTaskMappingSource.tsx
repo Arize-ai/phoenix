@@ -13,7 +13,8 @@ import { createEvaluatorMappingSource } from "./evaluatorResults";
  * itself, `input`, `output` and `metadata`, as the span it may have been
  * converted from. So the Input mapping tab offers exactly the paths a run
  * resolves here and online. Without a dataset, or with an empty one, the
- * store's dataset default stands in.
+ * store's dataset default stands in as a placeholder that paths are not
+ * checked against.
  */
 export function EvaluatorTaskMappingSource({
   datasetId,
@@ -61,6 +62,7 @@ export function EvaluatorTaskMappingSource({
       source: revision
         ? createEvaluatorMappingSource(revision)
         : EVALUATOR_MAPPING_SOURCE_DEFAULT,
+      isPlaceholder: revision == null,
     });
   }, [store, revision]);
 

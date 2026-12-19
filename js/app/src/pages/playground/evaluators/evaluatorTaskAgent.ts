@@ -297,8 +297,8 @@ export function createEvaluatorTaskAgentHost({
     if (outputConfigs) state.setOutputConfigs(outputConfigs);
 
     if (input.inputMapping) {
-      state.setPathMapping(input.inputMapping.pathMapping);
-      state.setLiteralMapping(input.inputMapping.literalMapping);
+      // Replaced, not set, so the mapping rows rebuild from it.
+      state.replaceInputMapping(input.inputMapping);
     }
 
     if (input.includeExplanation != null) {
