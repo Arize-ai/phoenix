@@ -123,6 +123,32 @@ A sandbox with no image build (for example a registry image) raises
 `NotFoundError`. Retained-tail truncation is indicated in the text.
 Use `follow_build_logs` for live output and completeness metadata.
 
+#### Sandbox.cancel\_process\_exit\_action
+
+```python
+def cancel_process_exit_action(*, if_match: Optional[str] = None) -> None
+```
+
+Cancel this sandbox's process exit action before it fires
+(`DELETE /sandboxes/{id}/process-exit-action`).
+
+Without `if_match`, the armed action is read first and cancelled; none
+armed raises `NotFoundError`; the read needs `read:sandboxes`
+too. With `if_match`, the action's `id`
+(from `create_process_exit_action` or `get_process_exit_action`),
+only that action is cancelled: another one armed since raises
+`PreconditionFailedError` (`STALE_PROCESS_EXIT_ACTION`) and stays
+armed, which can also happen without `if_match` when another action is
+armed between the read and the cancel. `if_match` must be a non-empty
+string of printable ASCII without leading or trailing spaces, or it raises
+`BadRequestError` before any request; the API answers any other id
+that is not an action id with `BadRequestError`.
+
+None armed raises `NotFoundError`; one that has already fired
+raises `ConflictError`. Cancelling a `delete` action, or one whose
+`created_at` is `None`, also needs the permission to delete the
+sandbox.
+
 #### Sandbox.capture\_image
 
 ```python
@@ -186,6 +212,39 @@ overrides the deployment's default lifetime, capped server-side; an
 unknown operation or an over-cap TTL is a 400, never a silent
 narrowing. The token cannot be refreshed and cannot mint further
 credentials — mint a fresh one here instead.
+
+#### Sandbox.create\_process\_exit\_action
+
+```python
+def create_process_exit_action(*,
+                               pid: int,
+                               action: ProcessExitActionKind,
+                               delay_seconds: int = 0) -> ProcessExitAction
+```
+
+Delete, stop or pause this sandbox when one of its processes exits
+(`POST /sandboxes/{id}/process-exit-action`).
+
+`pid` is the id of a process running in the sandbox (`ProcessInfo.pid`
+of a started process); `delay_seconds` waits that many whole seconds
+(0 to 86400) after it exits before the action runs. The action is armed
+with this client's credential, from outside the sandbox: nothing is
+placed inside it. A `delete` action also needs the permission to delete
+the sandbox. `stop` and `pause` need a persistent sandbox (`pause`:
+Linux, without volumes); on a sandbox with zero data retention they raise
+`FeatureNotEnabledError`.
+
+A sandbox holds one process exit action at a time: arming another raises
+`ConflictError` (cancel the current one first). The sandbox must be
+running; one that is not, or that does not support process exit actions
+yet, raises `ConflictError` too. A sandbox class without them
+(macOS), or `pause` outside Linux, raises
+`NotSupportedForClassError`, and a `pid` that is not a running
+process raises `BadRequestError`. The process is tracked by its
+identity, not its number: a later process that reuses the pid does not
+keep the action from firing. After `ServiceUnavailableError` the
+action may have been armed anyway: read it with
+`get_process_exit_action` before arming again.
 
 #### Sandbox.create\_snapshot
 
@@ -305,6 +364,8 @@ part of the result. For a long-running server use
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process; use `execution_timeout` for that.
@@ -393,6 +454,18 @@ it returns the handle — check `fork.state`.
 ```python
 def get_network_policy() -> NetworkPolicyInfo
 ```
+
+#### Sandbox.get\_process\_exit\_action
+
+```python
+def get_process_exit_action() -> ProcessExitAction
+```
+
+Read this sandbox's process exit action (`GET /sandboxes/{id}/process-exit-action`).
+
+`status` is `"unset"` when none is armed, `"armed"` while the
+process runs or its delay has not elapsed, and `"fired"` once the action
+is being run.
 
 #### Sandbox.get\_secrets
 
@@ -751,7 +824,9 @@ Processes, PTYs, and sessions started after this call inherit the updated
 environment. Running processes and already-running session kernels keep
 their current environment unchanged. `unset` removes only values
 previously set through `update_env()`; image-level environment entries
-remain untouched.
+remain untouched. The processes, PTYs and sessions started afterwards can
+read these variables; pass credentials for HTTPS APIs as project secrets
+attached to the sandbox instead.
 
 #### Sandbox.update\_lifecycle\_policy
 
@@ -1174,6 +1249,13 @@ pause/resume; `None` until known.
 @property
 def ports() -> PortsService
 ```
+
+Listening ports and preview URLs.
+
+A URL that opens without any credential: `ports.expose(port, public=True)`.
+`ports.preview_link(port)` gives a private URL plus a token to send in
+the `X-Daytona-Preview-Token` header. `ports.signed_preview_link(port)`
+gives a private, time-limited URL that carries a token.
 
 #### Sandbox.process
 
@@ -1856,6 +1938,13 @@ Docker Engine status inside the sandbox; see `AsyncDockerService`.
 def ports() -> AsyncPortsService
 ```
 
+Listening ports and preview URLs.
+
+A URL that opens without any credential: `ports.expose(port, public=True)`.
+`ports.preview_link(port)` gives a private URL plus a token to send in
+the `X-Daytona-Preview-Token` header. `ports.signed_preview_link(port)`
+gives a private, time-limited URL that carries a token.
+
 #### AsyncSandbox.mcp
 
 ```python
@@ -1924,6 +2013,8 @@ part of the result. For a long-running server use
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process; use `execution_timeout` for that.
@@ -2007,7 +2098,9 @@ Processes, PTYs, and sessions started after this call inherit the updated
 environment. Running processes and already-running session kernels keep
 their current environment unchanged. `unset` removes only values
 previously set through `update_env()`; image-level environment entries
-remain untouched.
+remain untouched. The processes, PTYs and sessions started afterwards can
+read these variables; pass credentials for HTTPS APIs as project secrets
+attached to the sandbox instead.
 
 #### AsyncSandbox.refresh\_data
 
@@ -2435,6 +2528,77 @@ the proxy. `if_match` is the `etag` of the last read or update.
 async def reset_network_policy(*, if_match: str) -> NetworkPolicyInfo
 ```
 
+#### AsyncSandbox.create\_process\_exit\_action
+
+```python
+async def create_process_exit_action(*,
+                                     pid: int,
+                                     action: ProcessExitActionKind,
+                                     delay_seconds: int = 0) -> ProcessExitAction
+```
+
+Delete, stop or pause this sandbox when one of its processes exits
+(`POST /sandboxes/{id}/process-exit-action`).
+
+`pid` is the id of a process running in the sandbox (`ProcessInfo.pid`
+of a started process); `delay_seconds` waits that many whole seconds
+(0 to 86400) after it exits before the action runs. The action is armed
+with this client's credential, from outside the sandbox: nothing is
+placed inside it. A `delete` action also needs the permission to delete
+the sandbox. `stop` and `pause` need a persistent sandbox (`pause`:
+Linux, without volumes); on a sandbox with zero data retention they raise
+`FeatureNotEnabledError`.
+
+A sandbox holds one process exit action at a time: arming another raises
+`ConflictError` (cancel the current one first). The sandbox must be
+running; one that is not, or that does not support process exit actions
+yet, raises `ConflictError` too. A sandbox class without them
+(macOS), or `pause` outside Linux, raises
+`NotSupportedForClassError`, and a `pid` that is not a running
+process raises `BadRequestError`. The process is tracked by its
+identity, not its number: a later process that reuses the pid does not
+keep the action from firing. After `ServiceUnavailableError` the
+action may have been armed anyway: read it with
+`get_process_exit_action` before arming again.
+
+#### AsyncSandbox.get\_process\_exit\_action
+
+```python
+async def get_process_exit_action() -> ProcessExitAction
+```
+
+Read this sandbox's process exit action (`GET /sandboxes/{id}/process-exit-action`).
+
+`status` is `"unset"` when none is armed, `"armed"` while the
+process runs or its delay has not elapsed, and `"fired"` once the action
+is being run.
+
+#### AsyncSandbox.cancel\_process\_exit\_action
+
+```python
+async def cancel_process_exit_action(*, if_match: Optional[str] = None) -> None
+```
+
+Cancel this sandbox's process exit action before it fires
+(`DELETE /sandboxes/{id}/process-exit-action`).
+
+Without `if_match`, the armed action is read first and cancelled; none
+armed raises `NotFoundError`; the read needs `read:sandboxes`
+too. With `if_match`, the action's `id`
+(from `create_process_exit_action` or `get_process_exit_action`),
+only that action is cancelled: another one armed since raises
+`PreconditionFailedError` (`STALE_PROCESS_EXIT_ACTION`) and stays
+armed, which can also happen without `if_match` when another action is
+armed between the read and the cancel. `if_match` must be a non-empty
+string of printable ASCII without leading or trailing spaces, or it raises
+`BadRequestError` before any request; the API answers any other id
+that is not an action id with `BadRequestError`.
+
+None armed raises `NotFoundError`; one that has already fired
+raises `ConflictError`. Cancelling a `delete` action, or one whose
+`created_at` is `None`, also needs the permission to delete the
+sandbox.
+
 #### AsyncSandbox.get\_secrets
 
 ```python
@@ -2846,6 +3010,10 @@ class PreviewEndpoint()
 
 A sandbox HTTP preview endpoint.
 
+When `public` is `True`, `url` opens without any credential (see
+`daytona.v2.ports.AsyncPortsService.expose`); otherwise it needs a
+preview token.
+
 **Attributes**:
 
 - `port` _int_
@@ -2872,8 +3040,10 @@ Example — curl a private endpoint::
     link = await sandbox.ports.preview_link(8080)
     # curl -H "X-Daytona-Preview-Token: \<link.token>" \<link.url>
 
-For a shareable URL that works in a browser without extra headers, use
-`daytona.v2.ports.AsyncPortsService.signed_preview_link` instead.
+For a private URL that carries its own token (no headers, time-limited),
+use `daytona.v2.ports.AsyncPortsService.signed_preview_link`. For a
+URL that opens without any credential, expose the port with
+`public=True` (`daytona.v2.ports.AsyncPortsService.expose`).
 
 **Attributes**:
 
@@ -2888,10 +3058,13 @@ For a shareable URL that works in a browser without extra headers, use
 class SignedPreviewLink()
 ```
 
-Self-contained signed URL for one sandbox port.
+Private, time-limited URL for one sandbox port that carries its own token.
 
-The token is embedded in the hostname — no extra headers or credentials are
-needed. The link expires at `expires_at`, which the contract requires
+The token is embedded in the hostname, so no request headers are needed,
+but the URL is not credential-free: anyone who holds it can open the port
+until it expires. For a URL that needs no credential, expose the port with
+`public=True` (`daytona.v2.ports.AsyncPortsService.expose`). The
+link expires at `expires_at`, which the contract requires
 (a response without it is a `BadRequestError`). Expire it early with
 `daytona.v2.ports.AsyncPortsService.expire_signed_preview_links`,
 which expires every signed preview link of the sandbox.

@@ -29,6 +29,7 @@
 - [CpuCatalog](#cpucatalog)
 - [CreateBuildContextUploadRequest](#createbuildcontextuploadrequest)
 - [CreateGpuSandboxRequest](#creategpusandboxrequest)
+- [CreateImageCopyRequest](#createimagecopyrequest)
 - [CreateImageMultipartRequest](#createimagemultipartrequest)
 - [CreateImageRequest](#createimagerequest)
 - [CreateInvitationRequest](#createinvitationrequest)
@@ -68,6 +69,7 @@
 - [Image](#image)
 - [ImageBuildPage](#imagebuildpage)
 - [ImageConversion](#imageconversion)
+- [ImageCopy](#imagecopy)
 - [ImageOrigin](#imageorigin)
 - [ImagePage](#imagepage)
 - [ImagePlatformFilter](#imageplatformfilter)
@@ -136,6 +138,8 @@
 - [ProjectMemberList](#projectmemberlist)
 - [ProjectMemberPage](#projectmemberpage)
 - [ProjectPage](#projectpage)
+- [ProjectSearchPage](#projectsearchpage)
+- [ProjectSearchSort](#projectsearchsort)
 - [ProjectServiceAccountList](#projectserviceaccountlist)
 - [ProjectServiceAccountPage](#projectserviceaccountpage)
 - [PublicImageSource](#publicimagesource)
@@ -158,6 +162,10 @@
 - [SandboxClass](#sandboxclass)
 - [SandboxCreateOperation](#sandboxcreateoperation)
 - [SandboxEventTicket](#sandboxeventticket)
+- [SandboxIdentity](#sandboxidentity)
+- [SandboxIdentityFetch](#sandboxidentityfetch)
+- [SandboxIdentitySettings](#sandboxidentitysettings)
+- [SandboxIdentityToken](#sandboxidentitytoken)
 - [SandboxLabels](#sandboxlabels)
 - [SandboxLifecyclePolicy](#sandboxlifecyclepolicy)
 - [SandboxList](#sandboxlist)
@@ -182,6 +190,7 @@
 - [SetProjectBudgetRequest](#setprojectbudgetrequest)
 - [SetProjectDataPolicyRequest](#setprojectdatapolicyrequest)
 - [SetRegistryRequest](#setregistryrequest)
+- [SetSandboxIdentityRequest](#setsandboxidentityrequest)
 - [SetSandboxLabelsRequest](#setsandboxlabelsrequest)
 - [SetSandboxNetworkPolicyRequest](#setsandboxnetworkpolicyrequest)
 - [SetSandboxPortRequest](#setsandboxportrequest)
@@ -305,12 +314,16 @@
 - [RegionProxyToken](#regionproxytoken)
 - [RegistrationToken](#registrationtoken)
 - [RegistryKind](#registrykind)
+- [MacReservationListItem](#macreservationlistitem)
 - [Role](#role)
 - [DesktopSettings](#desktopsettings)
 - [ImageReference](#imagereference)
 - [LifecyclePolicy](#lifecyclepolicy)
 - [PortAssignment](#portassignment)
 - [SnapshotReference](#snapshotreference)
+- [SandboxIdentityBinding](#sandboxidentitybinding)
+- [SandboxIdentityFetchAudience](#sandboxidentityfetchaudience)
+- [IdentityTokenAlgorithm](#identitytokenalgorithm)
 - [SandboxListItem](#sandboxlistitem)
 - [ProcessExitActionStatus](#processexitactionstatus)
 - [SandboxSecretAttachmentBinding](#sandboxsecretattachmentbinding)
@@ -606,6 +619,8 @@ Settings for creating a GPU sandbox from an image.
 | `gpu` | integer (int32) | Yes | Number of GPUs passed through to the sandbox's virtual machine. Each one is a whole card that no other sandbox uses. Must be 1 with `gpu_type` `gb10`, which takes a whole DGX Spark. |
 | `gpu_type` | null \| [GpuTypeSelector](#gputypeselector) | No | The GPU type to run on, or several in order of preference. Absent means any type the platform offers by default. An unknown type is a 400 that lists the valid ones. `gb10` takes a whole DGX Spark (one container with its one GPU) and cannot be listed with other types. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
+| `identity` | null \| [SandboxIdentitySettings](#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`). Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](#sandboxidentitytoken) | No | Identity token bindings: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. Not supported with `gpu_type` `gb10`. |
 | `image` | string | Yes | Image ID or name. |
 | `labels` | map of string | No | User-defined labels. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](#updatesandboxlifecyclepolicyrequest) | No | Automatic timeout and idle-expiry behavior. |
@@ -619,6 +634,16 @@ Settings for creating a GPU sandbox from an image.
 | `user` | string \| null | No | Default operating-system user. |
 | `volumes` | array of [VolumeMount](#volumemount) | No | Bucket volumes to mount before the sandbox's entrypoint starts. A disk volume is a 400. |
 | `wait_seconds` | integer (int64) \| null | No | Seconds to wait before returning. Defaults to 3; `0` returns immediately. |
+
+## CreateImageCopyRequest
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `destination_project_id` | string (uuid) | Yes | The project that will own the new image. |
+| `name` | string | Yes | A permanent image name in the destination project. |
+| `region_id` | string | Yes | The source image's home region ID. |
+| `source_image_id` | string | Yes | The source image ID. Image names are not accepted. |
+| `source_project_id` | string (uuid) | Yes | The project that owns the source image. |
 
 ## CreateImageMultipartRequest
 
@@ -665,6 +690,8 @@ Settings for creating a macOS sandbox.
 | `disk_mib` | integer (int32) \| null | No | Disk for this sandbox in MiB, macOS included, at least 81920. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). For a create from a captured image, omitted or null uses the image's `disk_mib`, and a smaller value returns 400. The disk and the disk volumes must fit the disk space of the sandbox's Mac (`sandbox_disk_mib` in `GET /mac-models`). |
 | `env` | map of string | No | Sandbox-specific environment variables. Names must be valid environment variable names. |
 | `idempotency_key` | string \| null | No | Idempotency key; the `Idempotency-Key` header wins if both are set. It also covers a reservation the create buys: a retry never buys two. |
+| `identity` | null \| [SandboxIdentitySettings](#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`), as on the Linux create. Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](#sandboxidentitytoken) | No | Identity token bindings, as on the Linux create: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. |
 | `image` | string | Yes | The macOS image, by name or `img_…` id: a platform macOS image, typically `base-macos`, or a macOS image of this project in the request's region, such as an image captured from a macOS sandbox. |
 | `labels` | map of string | No | User-defined labels. Not visible inside the sandbox. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](#updatesandboxlifecyclepolicyrequest) | No | Sandbox lifecycle policy: idle stop and delete timeouts and a wall-clock deadline. Use `POST /sandboxes/{id}/pause` to pause a macOS sandbox. Project lifecycle defaults do not apply to macOS: omitted fields use platform defaults. |
@@ -683,9 +710,11 @@ Settings for creating a macOS sandbox.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `expires_at` | string (date-time) \| null | No | Optional expiry; must be in the future. Absent means it never expires. |
+| `assignable_project_permissions` | array of string \| null | No | The project permissions the key may grant to the project API keys it creates. Required with `service_account_id`, and not allowed without it. |
+| `expires_at` | string (date-time) \| null | No | Future expiration time. Required for `copy:images` and for keys owned by service accounts. A service account key must expire within 365 days. Other keys never expire if omitted. |
 | `name` | string | Yes | The key's display name: at most 128 characters after trimming, with no control characters. |
 | `org_permissions` | array of string | Yes | The organization permissions the key holds. Required, with at least one entry: a key never gets a default or implied permission set. A project permission is not a valid value here. |
+| `service_account_id` | string (uuid) \| null | No | The service account that owns the key. A key owned by a service account can also create projects for that service account and manage project API keys in the projects it is a member of. Creating one also requires permission to manage service accounts. |
 
 ## CreateOrganizationRegionRequest
 
@@ -832,6 +861,8 @@ Settings for creating a Linux sandbox from an image.
 | `disk_mib` | integer (int32) \| null | No | Writable disk size in MiB. |
 | `env` | map of string | No | Sandbox-specific environment variables (real values, verbatim). Names must be POSIX-ish identifiers (`[A-Za-z_][A-Za-z0-9_]*`). Names the platform reserves for its own use, including every `DAYTONA_*` name other than `DAYTONA_API_URL`, `DAYTONA_OTEL_ENDPOINT` and `DAYTONA_DOCKER_START` (so `DAYTONA_SANDBOX_TOKEN` too), fail the create with 400 naming the key. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
+| `identity` | null \| [SandboxIdentitySettings](#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`). Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](#sandboxidentitytoken) | No | Identity token bindings: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. |
 | `image` | string \| null | No | Image name or `img_…` id. Omit to boot the platform default image. |
 | `kvm` | boolean | No | Whether the sandbox gets nested virtualization: it boots with `/dev/kvm`, so it can run virtual machines of its own. Requires kvm sandboxes to be enabled for the organization. A kvm sandbox cannot be persistent and cannot have volumes, project secrets, a desktop or a network policy. Defaults to `false`. |
 | `labels` | map of string | No | User-defined labels. |
@@ -1051,6 +1082,14 @@ An image format conversion result.
 | `id` | string | Yes | The image ID. |
 | `status` | string | Yes | The image's status after the call: `pending`/`building` while it converts, or its own status when it was already at the current format. |
 | `to_format` | integer (int32) | Yes | The format the conversion targets: the current one. |
+
+## ImageCopy
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `error` | string \| null | No | The reason a copy failed, or null. |
+| `id` | string | Yes | The destination image ID. |
+| `status` | string | Yes | The copy status, pending, ready or failed. |
 
 ## ImageOrigin
 
@@ -1287,6 +1326,7 @@ An organization API key without its secret token.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `assignable_project_permissions` | array of string \| null | No | The project permissions the API key may grant to the project API keys it creates, or null for a key a person owns. |
 | `created_at` | string (date-time) | Yes | When the API key was created. |
 | `created_by` | string (uuid) \| null | No | The user who created the API key, when visible. |
 | `expires_at` | string (date-time) \| null | No | When the API key expires, or null when it does not expire. |
@@ -1294,10 +1334,12 @@ An organization API key without its secret token.
 | `key_prefix` | string \| null | No | The recognizable leading token characters, when available. |
 | `key_suffix` | string \| null | No | The recognizable trailing token characters, when available. |
 | `last_used_at` | string (date-time) \| null | No | When the API key was last used, or null when unknown. |
+| `minted_key_count` | integer (int64) \| null | No | How many active project API keys this key created, or null for a key a person owns. |
 | `name` | string | Yes | The API key name. |
 | `org_id` | string (uuid) | Yes | The organization ID. |
 | `org_permissions` | array of string | Yes | The organization permissions granted to the API key. |
 | `revoked_at` | string (date-time) \| null | No | When the API key was revoked, or null while active. |
+| `service_account_id` | string (uuid) \| null | No | The service account that owns the API key, or null for a key a person owns. A key owned by a service account can create projects and API keys for that service account. |
 
 ## OrganizationApiKeyPage
 
@@ -1598,6 +1640,7 @@ Type: string: `delete`, `stop`, `pause`
 |-------|------|----------|-------------|
 | `created_at` | string (date-time) | Yes | When the project was created. |
 | `created_by` | string (uuid) \| null | No | The user who created the project, when visible. |
+| `created_by_service_account_id` | string (uuid) \| null | No | The service account whose organization API key created the project, when visible. |
 | `data_policy` | [DataPolicy](#datapolicy) | No | The project's own data policy. The policy new sandboxes are created under is `zdr` when the project or its organization is `zdr`. |
 | `default` | boolean | Yes | Whether this is the organization's default project. |
 | `id` | string (uuid) | Yes | The project ID. |
@@ -1715,6 +1758,21 @@ A page of projects.
 |-------|------|----------|-------------|
 | `next_cursor` | string \| null | No | The cursor for the next page, or null when this is the last page. |
 | `projects` | array of [Project](#project) | Yes | The projects in this page. |
+
+## ProjectSearchPage
+
+A page of matching projects.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `next_cursor` | string \| null | No | Continuation token; null on the last page. |
+| `projects` | array of [Project](#project) | Yes | Matching projects in this page. |
+| `total` | integer (int64) | Yes | Number of matching projects, exact when `total_relation` is `eq`. |
+| `total_relation` | [SearchTotalRelation](#searchtotalrelation) | Yes | Whether total is exact (`eq`) or a lower bound (`gte`). |
+
+## ProjectSearchSort
+
+Type: string: `name`, `created_at`, `updated_at`
 
 ## ProjectServiceAccountList
 
@@ -1834,7 +1892,7 @@ GET /reservations response.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `next_cursor` | string \| null | No | The cursor for the next page, or null on the last page. |
-| `reservations` | array of [MacReservation](#macreservation) | Yes | The reservations in this page. |
+| `reservations` | array of [MacReservationListItem](#macreservationlistitem) | Yes | The reservations in this page. |
 
 ## RoleChangeImpact
 
@@ -1954,6 +2012,60 @@ The result of an accepted sandbox create.
 | `expires_in_ms` | integer (int64) | Yes | Milliseconds until the ticket expires unused. |
 | `subprotocol` | string | Yes | Subprotocol of the event stream. Request it together with the ticket: `Sec-WebSocket-Protocol: daytona.events.v1, daytona.ticket.<ticket>`. |
 | `ticket` | string | Yes | Single-use value that opens the event stream. Present it as the subprotocol `daytona.ticket.<ticket>`, next to `subprotocol`. |
+
+## SandboxIdentity
+
+A sandbox's identity bindings and fetch endpoint: the complete desired
+configuration and how far the sandbox has applied it.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `applied_revision` | integer (int64) \| null | No | Revision the sandbox has applied, or null before the first one. |
+| `desired_revision` | integer (int64) | Yes | Revision of the desired state, shared with the sandbox secrets. |
+| `error` | string \| null | No | Failure detail when the desired state could not be applied. |
+| `fetch` | null \| [SandboxIdentityFetch](#sandboxidentityfetch) | No | The sandbox's identity token fetch endpoint, with defaults filled, or null when it has none. |
+| `identity_tokens` | array of [SandboxIdentityBinding](#sandboxidentitybinding) | Yes | The sandbox's identity token bindings, with defaults filled. |
+| `status` | string \| null | No | Application status: `pending`, `applied` or `failed`; null before the first change. |
+
+## SandboxIdentityFetch
+
+The identity token fetch endpoint: the sandbox fetches a short-lived
+identity token for one of `audiences` from `http://169.254.255.1:15082`
+(`PUT /v1/identity/session` for a session token, then
+`GET /v1/identity/token?audience=<audience>` with it in
+`Daytona-Metadata-Token`).
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `audiences` | array of [SandboxIdentityFetchAudience](#sandboxidentityfetchaudience) | Yes | The audiences the sandbox may fetch a token for: 1 to 5, each listed once. |
+| `claim_labels` | array of string | No | Up to 5 sandbox label keys whose current values the tokens carry in their `labels` claim. |
+| `expiration_seconds` | integer (int64) | No | The tokens' lifetime in seconds, 60 to 900. |
+
+## SandboxIdentitySettings
+
+The sandbox's identity settings beside its `identity_tokens`.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `fetch` | null \| [SandboxIdentityFetch](#sandboxidentityfetch) | No | The identity token fetch endpoint. Omit it for none. |
+
+## SandboxIdentityToken
+
+An identity token binding: the sandbox gets a placeholder in the
+environment variable `name`, and a request it sends over verified TLS to
+one of `allowed_domains` carries a short-lived identity token for
+`audience` in place of the placeholder.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `alg` | [IdentityTokenAlgorithm](#identitytokenalgorithm) | No | The token's signing algorithm. |
+| `allowed_domains` | array of string | Yes | The hosts the token may be sent to: 1 to 50 hostnames or `*.` wildcards below a public suffix. `*` is not accepted. |
+| `audience` | string | Yes | The token's audience (`aud`): 1 to 512 bytes, no control characters, not starting with `daytona:`. |
+| `claim_labels` | array of string | No | Up to 5 sandbox label keys whose current values the token carries in its `labels` claim. |
+| `expiration_seconds` | integer (int64) | No | The token's lifetime in seconds, 300 to 3600. |
+| `header` | string \| null | No | A request header the token is also sent in, replacing the header the sandbox sent. |
+| `name` | string | Yes | The guest environment variable that holds the placeholder: a letter or underscore, then letters, digits and underscores, at most 256 characters, not starting with a platform-reserved prefix such as `DAYTONA_`. Unique within the sandbox, and not one of its secret or `env` variables. |
+| `prefix` | string \| null | No | Printable ASCII sent before the token in `header`, such as `Bearer `. Requires `header`. |
 
 ## SandboxLabels
 
@@ -2163,6 +2275,13 @@ Registry credentials. Passwords are encrypted at rest and are write-only.
 | `kind` | string: `basic`, `ghcr`, `gcr`, `ecr`, `ecr_role` | No | The authentication kind. For `ecr_role`, the username is the role ARN and the password is ignored. |
 | `password` | string | No | Registry password/token (max 64 KiB). Write-only — never echoed back by any public read endpoint. Required for every kind but `ecr_role`, which ignores it. |
 | `username` | string | Yes | The registry username. |
+
+## SetSandboxIdentityRequest
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `fetch` | null \| [SandboxIdentityFetch](#sandboxidentityfetch) | No | The identity token fetch endpoint. Omit it, or send null, to remove it. |
+| `identity_tokens` | array of [SandboxIdentityToken](#sandboxidentitytoken) | Yes | The complete desired set of identity token bindings. A binding that keeps its name keeps its placeholder. Required; send `[]` to remove every binding. |
 
 ## SetSandboxLabelsRequest
 
@@ -3080,7 +3199,7 @@ A Mac core is one CPU of the Mac (Apple Silicon has no SMT).
 | `allow_domains` | array of string \| null | No | Domain names allowed by the policy, or null when domain filtering is not configured. |
 | `block_all` | boolean | Yes | Whether traffic is denied unless an allow rule matches. |
 | `outbound_proxy` | [OutboundProxy](#outboundproxy) | No | The forward proxy the sandbox's egress is sent through, or omitted when egress is not proxied. |
-| `version` | integer (int32) | Yes | Policy format version: `3` when `outbound_proxy` is set, else `2`. |
+| `version` | integer (int32) | Yes | Policy format version: `4` when `outbound_proxy.identity` is true, `3` when `outbound_proxy` is set otherwise, else `2`. |
 
 ## GpuLimits
 
@@ -3333,6 +3452,12 @@ run out.
 
 Type: string: `basic`, `ghcr`, `gcr`, `ecr`, `ecr_role`
 
+## MacReservationListItem
+
+A Mac reservation with its pagination cursor.
+
+Type: [MacReservation](#macreservation) & object
+
 ## Role
 
 | Field | Type | Required | Description |
@@ -3397,6 +3522,37 @@ Snapshot used to create a sandbox.
 | `id` | string | Yes | The snapshot ID. |
 | `name` | string \| null | No | The snapshot name, when one is assigned. |
 
+## SandboxIdentityBinding
+
+An identity token binding as the sandbox holds it.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `alg` | [IdentityTokenAlgorithm](#identitytokenalgorithm) | Yes | The token's signing algorithm. |
+| `allowed_domains` | array of string | Yes | The hosts the token may be sent to. |
+| `audience` | string | Yes | The token's audience (`aud`). |
+| `claim_labels` | array of string | Yes | The sandbox label keys the token carries in its `labels` claim. |
+| `expiration_seconds` | integer (int64) | Yes | The token's lifetime in seconds. |
+| `header` | string \| null | No | The request header the token is also sent in, or null. |
+| `name` | string | Yes | The guest environment variable that holds the placeholder. |
+| `prefix` | string \| null | No | The text sent before the token in `header`, or null. |
+
+## SandboxIdentityFetchAudience
+
+One audience of the fetch endpoint and the algorithm its tokens are
+signed with.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `alg` | [IdentityTokenAlgorithm](#identitytokenalgorithm) | No | The token's signing algorithm. |
+| `audience` | string | Yes | The token's audience (`aud`): 1 to 512 bytes, no control characters, not starting with `daytona:`. |
+
+## IdentityTokenAlgorithm
+
+The algorithm a token is signed with.
+
+Type: string: `ES256`, `ML-DSA-65`
+
 ## SandboxListItem
 
 One sandbox in a paginated response.
@@ -3440,6 +3596,7 @@ The forward proxy a network policy sends egress through, as requested.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `credentials_secret` | string \| null | No | Name of a project secret whose value is `username:password`, sent to the proxy as HTTP basic proxy authorization. The value never enters the sandbox. The secret's `allowed_domains` must include the proxy host; an IP address host requires `["*"]`. Naming a secret requires permission to read the project's secrets, except when a policy update keeps the secret and `url` the current policy already has. Omitted or null means the proxy is used without credentials. |
+| `identity` | boolean | No | Sends the sandbox's identity token to the proxy on every `CONNECT`, in the `Daytona-Identity-Token` header, with the proxy URL's origin as the token's audience. Requires an `https` proxy and permission to read the project's secrets, except when a policy update keeps `identity` and the `url` the current policy already has. Defaults to `false`. |
 | `url` | string | Yes | The proxy URL: `http://` or `https://`, a host, and an optional port (default 80 for `http`, 443 for `https`). It must not contain credentials, a path other than `/`, a query, or a fragment. A host that is an IP address in a private or reserved range is rejected. `https` is required when `credentials_secret` is set. |
 
 ## SnapshotClass
@@ -3604,6 +3761,7 @@ The forward proxy a network policy sends egress through.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `credentials_secret` | string | No | Name of the project secret that holds the proxy credentials, or omitted when the proxy is used without credentials. |
+| `identity` | boolean | No | Whether the sandbox sends its identity token to the proxy; omitted when it does not. |
 | `url` | string | Yes | The proxy URL in normalized form: `<scheme>://<host>:<port>`, with the host lowercased, an IPv6 address in brackets, and the scheme's default port filled in. |
 
 ## PaymentMethodBrand

@@ -43,7 +43,7 @@ Environment variables are named values that a process inherits from the process 
 | **`DAYTONA_PROJECT`**     | The project ID or name that CLI commands act in, in place of the one saved in the profile. <br /> Optional; overridden by `--project` |
 | **`DAYTONA_PROFILE`**     | The saved [CLI profile](#profiles) to use, which must exist. <br /> Optional; overridden by `--profile` |
 | **`DAYTONA_YES`**         | Confirms the CLI commands that ask first, as `--yes` does, when set to `1` or `true`. <br /> Optional |
-| **`DAYTONA_CONFIG_DIR`**  | The directory where the CLI keeps profiles, credentials, and settings. <br /> Optional; defaults to `$XDG_CONFIG_HOME/daytona`, then `~/.config/daytona` |
+| **`DAYTONA_CONFIG_DIR`**  | The directory where the CLI keeps profiles, credentials, and settings. <br /> Optional; defaults to `$XDG_CONFIG_HOME/daytona` when `XDG_CONFIG_HOME` is an absolute path, otherwise `~/.config/daytona` |
 
 **.env:**
 
@@ -53,7 +53,7 @@ DAYTONA_API_KEY=YOUR_API_KEY
 
 > **Notes:**
 >
-> - **Compatibility:** The SDKs and the CLI do not read a `.env` file, so load it into the environment of the program first, for example with a dotenv library.
+> - **Compatibility:** SDK 2.x and the CLI do not read a `.env` file, so load it into the environment of the program first, for example with a dotenv library.
 
 **Bash/Zsh:**
 
@@ -118,7 +118,7 @@ sandbox = daytona.v2.create(region="earth")
 | `api_key` | Sets the API key that authenticates the client.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `jwt_token` | Sets the OIDC token of a signed-in user in place of an API key.<br />**Default:** the DAYTONA_JWT_TOKEN environment variable |
 | `project_id` | Sets the project that the JWT is scoped to.<br />**Default:** the DAYTONA_PROJECT_ID environment variable |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `request_timeout` | Sets the time limit of one request in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 
 > **Notes:**

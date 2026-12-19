@@ -11,6 +11,7 @@ Use Mac models to match a reservation to the size of your builds and tests, sinc
 | **Model** | **CPU cores** | **Memory** | **Disk** | **Sandboxes per Mac** |
 | --- | --- | --- | --- | --- |
 | **Apple M4** | 10 | 16 GiB | 80 GiB | 1 |
+| **Apple M4** | 10 | 24 GiB | 335 GiB | Up to 2 |
 | **Apple M4 Pro** | 12 | 24 GiB | 276 GiB | Up to 2 |
 | **Apple M4 Pro** | 12 | 48 GiB | 236 GiB | Up to 2 |
 | **Apple M5 Pro** | 15 | 24 GiB | 287 GiB | Up to 2 |
@@ -72,17 +73,18 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Limits the catalog to one region.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `Region` | Limits the catalog to one region.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 
 ## Contents
 
-- [Apple M4](#apple-m4)
+- [Apple M4 with 16 GiB](#apple-m4-with-16-gib)
+- [Apple M4 with 24 GiB](#apple-m4-with-24-gib)
 - [Apple M4 Pro with 24 GiB](#apple-m4-pro-with-24-gib)
 - [Apple M4 Pro with 48 GiB](#apple-m4-pro-with-48-gib)
 - [Apple M5 Pro with 24 GiB](#apple-m5-pro-with-24-gib)
 - [Apple M5 Pro with 48 GiB](#apple-m5-pro-with-48-gib)
 
-## Apple M4
+## Apple M4 with 16 GiB
 
 The Apple M4 is a Mac model that a macOS sandbox can be created on.
 
@@ -127,8 +129,61 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `Model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g` |
+| `Reservation` | Sets the [reservation](./reservations.md#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `new` for a new reservation of the cheapest model that fits |
+
+> **Notes:**
+>
+> - **Effects:** The reservation serves every project of the organization. A sandbox created while the reservation waits for a Mac starts once a Mac takes it.
+
+## Apple M4 with 24 GiB
+
+The Apple M4 is a Mac model that a macOS sandbox can be created on.
+
+1. Go to [Daytona Reservations ↗](https://app.daytona.com/dashboard/reservations)
+2. Click **Reserve a Mac**
+3. Select the **Region**
+4. Select the **Mac model**
+5. Click **Reserve a Mac**
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// [!code word:m4-10c-24g:1]
+	reservation, err := client.Reservations().Create(ctx, "us-east-bos-1", &daytona.CreateReservationOptions{Model: "m4-10c-24g"}) // [!code highlight] [!code word:Model:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	_, err = client.CreateMacOS(ctx, "base-macos", &daytona.CreateMacOSOptions{Reservation: reservation.ID})
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `Model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-24g` |
 | `Reservation` | Sets the [reservation](./reservations.md#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `new` for a new reservation of the cheapest model that fits |
 
 > **Notes:**
@@ -180,7 +235,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `Model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4pro-12c-24g` |
 | `Reservation` | Sets the [reservation](./reservations.md#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `new` for a new reservation of the cheapest model that fits |
 
@@ -233,7 +288,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `Model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4pro-12c-48g` |
 | `Reservation` | Sets the [reservation](./reservations.md#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `new` for a new reservation of the cheapest model that fits |
 
@@ -286,7 +341,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `Model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m5pro-15c-24g` |
 | `Reservation` | Sets the [reservation](./reservations.md#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `new` for a new reservation of the cheapest model that fits |
 
@@ -339,7 +394,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `Model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m5pro-15c-48g` |
 | `Reservation` | Sets the [reservation](./reservations.md#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `new` for a new reservation of the cheapest model that fits |
 

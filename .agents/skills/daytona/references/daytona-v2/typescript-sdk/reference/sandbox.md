@@ -107,6 +107,39 @@ Use followBuildLogs for live output and completeness metadata.
 
 - `Promise<string>`
 
+#### cancelProcessExitAction()
+
+```ts
+cancelProcessExitAction(options: CancelProcessExitActionOptions = {}): Promise<void>;
+```
+
+Cancel this sandbox's process exit action before it fires
+(`DELETE /sandboxes/{id}/process-exit-action`).
+
+Without `ifMatch` (omitted or `null`), the armed action is read first and
+cancelled; none armed throws `NotFoundError`. The read needs
+`read:sandboxes` too. With `ifMatch`, the action's `id` (from
+`createProcessExitAction()` or `getProcessExitAction()`), only that action
+is cancelled: another one armed since throws `PreconditionFailedError`
+(`STALE_PROCESS_EXIT_ACTION`) and stays armed, which can also happen
+without `ifMatch` when another action is armed between the read and the
+cancel. `ifMatch` must be a non-empty string of printable ASCII without
+leading or trailing spaces, or it throws `BadRequestError` before any
+request; the API answers any other id that is not an action id with
+`BadRequestError`.
+
+None armed throws `NotFoundError`; one that has already fired throws
+`ConflictError`. Cancelling a `delete` action, or one without `createdAt`,
+also needs the permission to delete the sandbox.
+
+**Parameters**:
+
+- `options` _CancelProcessExitActionOptions = \{\}_
+
+**Returns**:
+
+- `Promise<void>`
+
 #### captureImage()
 
 ```ts
@@ -202,6 +235,43 @@ wait read nothing).
 **Returns**:
 
 - `string | undefined`
+
+#### createProcessExitAction()
+
+```ts
+createProcessExitAction(
+   options: CreateProcessExitActionOptions): Promise<ProcessExitAction>;
+```
+
+Delete, stop or pause this sandbox when one of its processes exits
+(`POST /sandboxes/{id}/process-exit-action`).
+
+`pid` is the id of a process running in the sandbox (`ProcessInfo.pid` of
+a started process); `delaySeconds` waits that many whole seconds (0 to
+86400) after it exits before the action runs. The action is armed with
+this client's credential, from outside the sandbox: nothing is placed
+inside it. A `delete` action also needs the permission to delete the
+sandbox. `stop` and `pause` need a persistent sandbox (`pause`: Linux,
+without volumes); on a sandbox with zero data retention they throw
+`FeatureNotEnabledError`.
+
+A sandbox holds one process exit action at a time: arming another throws
+`ConflictError` (cancel the current one first). The sandbox must be
+running; one that is not, or that does not support process exit actions
+yet, throws `ConflictError` too. A sandbox class without them (macOS), or
+`pause` outside Linux, throws `NotSupportedForClassError`, and a `pid`
+that is not a running process throws `BadRequestError`. The process is tracked by its identity, not its
+number: a later process that reuses the pid does not keep the action from
+firing. After `ServiceUnavailableError` the action may have been armed
+anyway: read it with `getProcessExitAction()` before arming again.
+
+**Parameters**:
+
+- `options` _CreateProcessExitActionOptions_
+
+**Returns**:
+
+- `Promise<ProcessExitAction>`
 
 #### createSnapshot()
 
@@ -513,6 +583,20 @@ getNetworkPolicy(): Promise<NetworkPolicyInfo>;
 
 - `Promise<NetworkPolicyInfo>`
 
+#### getProcessExitAction()
+
+```ts
+getProcessExitAction(): Promise<ProcessExitAction>;
+```
+
+Read this sandbox's process exit action (`GET /sandboxes/{id}/process-exit-action`).
+`status` is `unset` when none is armed, `armed` while the process runs or
+its delay has not elapsed, and `fired` once the action is being run.
+
+**Returns**:
+
+- `Promise<ProcessExitAction>`
+
 #### getSecrets()
 
 ```ts
@@ -792,6 +876,13 @@ across pause/resume; undefined until known.
 ```ts
 get ports(): PortsService;
 ```
+
+Listening ports and preview URLs; see `PortsService`.
+
+A URL that opens without any credential: `ports.expose(port, { public: true })`.
+`ports.previewLink(port)` gives a private URL plus a token to send in the
+`X-Daytona-Preview-Token` header. `ports.signedPreviewLink(port)` gives a
+private, time-limited URL that carries a token.
 
 **Returns**:
 
@@ -1359,6 +1450,9 @@ updateEnv(
 ```
 
 Update the extra environment layer used by processes created after this call.
+The processes, PTYs and sessions started afterwards can read these
+variables: pass credentials for HTTPS APIs as project secrets attached to
+the sandbox instead.
 
 **Parameters**:
 
@@ -1802,6 +1896,10 @@ An attached secret and the environment variable it is injected under.
 
 ## PreviewEndpoint
 
+A sandbox HTTP preview endpoint. When `public` is `true`, `url` opens without
+any credential (see `PortsService.expose`); otherwise it needs a
+preview token.
+
 **Properties**:
 
 - `port` _number_
@@ -1821,8 +1919,9 @@ sandbox access token (a JWT) it also works as `Authorization: Bearer` or
 `?daytona_token=`; an opaque preview token works only in the header.
 Public endpoints set `token` to `''` and need no credential.
 
-For a shareable URL that works in a browser without extra headers, use
-`PortsService.signedPreviewLink` instead.
+For a private URL that carries its own token (no headers, time-limited), use
+`PortsService.signedPreviewLink`. For a URL that opens without any
+credential, expose the port with `{ public: true }` (`PortsService.expose`).
 
 **Example:**
 
@@ -1843,10 +1942,13 @@ const response = await fetch(link.url, {
 
 ## SignedPreviewLink
 
-Self-contained signed URL for one sandbox port.
+Private, time-limited URL for one sandbox port that carries its own token.
 
-The token is embedded in the hostname — no extra headers or credentials are
-needed. The link expires at `expiresAt` (RFC 3339). Expire it early with
+The token is embedded in the hostname, so no request headers are needed, but
+the URL is not credential-free: anyone who holds it can open the port until
+it expires. For a URL that needs no credential, expose the port with
+`{ public: true }` (`PortsService.expose`). The link expires at
+`expiresAt` (RFC 3339). Expire it early with
 `PortsService.expireSignedPreviewLinks`, which expires every signed
 preview link of the sandbox.
 

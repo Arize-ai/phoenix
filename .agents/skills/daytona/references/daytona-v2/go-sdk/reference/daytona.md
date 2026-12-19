@@ -880,6 +880,9 @@ type CreateMacOSOptions struct {
 	// Volumes attaches disk volumes; the API refuses these with Persistent true.
 	Volumes []VolumeMount
 	// Env sets environment variables; nil omits it and an empty map sends {}.
+	// Any code in the sandbox can read them: pass credentials for HTTPS APIs as
+	// Secrets instead, which reach only HTTPS requests to each secret's allowed
+	// domains and never enter the sandbox.
 	Env map[string]string
 	// Secrets attaches project secret names; nil omits it and an empty slice sends [].
 	// It cannot accompany SecretAttachments.
@@ -932,6 +935,9 @@ type CreateOptions struct {
 	// Volumes attaches volumes. Mount-path restrictions are enforced by the API.
 	Volumes []VolumeMount
 	// Env sets environment variables; nil omits it and an empty map sends {}.
+	// Any code in the sandbox can read them: pass credentials for HTTPS APIs as
+	// Secrets instead, which reach only HTTPS requests to each secret's allowed
+	// domains and never enter the sandbox.
 	Env map[string]string
 	// Resources requests CPU cores and MiB capacity; zero axes use defaults.
 	Resources *Resources
@@ -1003,6 +1009,9 @@ type IfMatchOptions struct {
 
 IfMatchOptions requires an exact ETag from the last read. Nil options or an
 empty IfMatch return ErrBadRequest; no unconditional update is performed.
+CancelProcessExitAction is the exception: with nil options or an empty
+IfMatch it reads the armed action's ID and cancels it; a non-empty IfMatch is
+sent as given.
 
 ## ImageBuildLimits
 
