@@ -45,6 +45,10 @@ Teach the subject, not the document. Do not describe the page, guide, section, o
 
 Use the product terms in [references/terminology.md](references/terminology.md). For example, write "project evaluator", not "online eval".
 
+## Code blocks and integration pages
+
+A new or changed code block comes from an example in the repo that CI type-checks, not from code typed into the page. [references/integration-pages.md](references/integration-pages.md) gives the workflow (write the example, type-check it, run it once, mark the regions, sync) and the integration page template. Read it before you add or change a code block or an integration page.
+
 ## Accessible images and videos
 
 - Give informative images meaningful alt text that describes their purpose in the surrounding content. Inspect the image before describing it.

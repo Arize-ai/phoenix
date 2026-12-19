@@ -18,7 +18,7 @@ In its simplest form, the support agent makes one OpenAI call per customer quest
 
     Save this as `observe.py`:
 
-    {/* snippet: examples/quickstarts/python/observe.py#call */}
+    {/* snippet: examples/docs/quickstarts/python/observe.py#call */}
     ```python
     from openai import OpenAI
 
@@ -58,7 +58,7 @@ In its simplest form, the support agent makes one OpenAI call per customer quest
 
     Save this as `app.ts`. It imports `instrumentation.ts`, which the next step adds.
 
-    {/* snippet: examples/quickstarts/typescript/app.ts#call */}
+    {/* snippet: js/examples/docs/quickstarts/app.ts#call */}
     ```typescript
     import "./instrumentation";
     import OpenAI from "openai";
@@ -110,7 +110,7 @@ Register Phoenix as the trace destination and turn on auto-instrumentation. Do i
 
         Add this to the top of `observe.py`:
 
-        {/* snippet: examples/quickstarts/python/observe.py#register */}
+        {/* snippet: examples/docs/quickstarts/python/observe.py#register */}
         ```python
         from phoenix.otel import register
 
@@ -131,7 +131,7 @@ Register Phoenix as the trace destination and turn on auto-instrumentation. Do i
 
         Save this as `instrumentation.ts`. `app.ts` imports it before anything else.
 
-        {/* snippet: examples/quickstarts/typescript/instrumentation.ts#register */}
+        {/* snippet: js/examples/docs/quickstarts/instrumentation.ts#register */}
         ```typescript
         import OpenAI from "openai";
         import { OpenAIInstrumentation } from "@arizeai/openinference-instrumentation-openai";
@@ -197,4 +197,4 @@ Open the `support-agent` project in Phoenix. It has one trace per question. Sele
 
 - [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators): add an evaluator that checks each new answer of the support agent.
 - [Projects](/docs/phoenix/tracing/llm-traces/projects): the tabs of a project and what each one shows.
-- [Quickstart code](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts): the complete quickstart code, ready to run.
+- [Quickstart code](https://github.com/Arize-ai/phoenix/tree/main/examples/docs): the complete quickstart code, ready to run.
