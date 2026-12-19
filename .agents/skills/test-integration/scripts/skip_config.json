@@ -74,23 +74,23 @@
       "reason": "Requires TrueFoundry dashboard configuration; no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing.mdx",
-      "reason": "The original guardrails-ai framework has been quarantined on PyPI and replaced by the guardrails-ai-sdk hosted-service client. This doc and openinference-instrumentation-guardrails target the original framework internals; rewrite the doc and add a matching instrumentor before enabling end-to-end checks."
+      "doc": "docs/phoenix/integrations/agent-frameworks/guardrails-ai.mdx",
+      "reason": "The example installs its validator from PyPI and needs only OPENAI_API_KEY, but has not run in CI since the move to the merged page. Move it to skip_if_missing_env once a run passes."
     },
     {
-      "doc": "docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/livekit-agents.mdx",
       "reason": "Requires a live LiveKit agent session and media traffic; CI cannot provision an interactive session."
     },
     {
-      "doc": "docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/nvidia.mdx",
       "reason": "The page relies on external configuration and workflow setup rather than a self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/python/openlit/openlit-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/openlit.mdx",
       "reason": "AX-aligned policy: keep OpenLIT out of automated integration runs pending a separate compatibility review."
     },
     {
-      "doc": "docs/phoenix/integrations/python/temporal/temporal-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/temporal.mdx",
       "reason": "Requires a running Temporal server and worker that CI does not provision."
     }
   ],
@@ -100,7 +100,7 @@
       "reason": "AWS credentials are short-lived in CI, and CI cannot provision a Bedrock Agent for each run; validate the examples without making a Bedrock request."
     },
     {
-      "doc": "docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/strands-agents.mdx",
       "reason": "Routes through Bedrock and inherits its short-lived CI credential constraint."
     },
     {
@@ -128,7 +128,7 @@
       "reason": "Live execution requires a Scalekit development environment; validate the documented code without calling the service."
     },
     {
-      "doc": "docs/phoenix/integrations/python/restate/restate-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/restate.mdx",
       "reason": "Requires a running Restate service; validate the documented example without making a service request."
     },
     {
@@ -136,15 +136,15 @@
       "reason": "Requires a locally hosted PrismML server and model; validate the documented example without provisioning the model."
     },
     {
-      "doc": "docs/phoenix/integrations/python/pipecat/pipecat-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/pipecat.mdx",
       "reason": "The example defines a voice pipeline but requires a connected transport and client audio session; CI validates the code without starting an interactive session."
     },
     {
-      "doc": "docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/bedrock-agentcore.mdx",
       "reason": "Requires AWS Bedrock model access and an AgentCore deployment; CI validates the documented example without provisioning cloud resources."
     },
     {
-      "doc": "docs/phoenix/integrations/typescript/vercel/eve-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/vercel.mdx",
       "reason": "Eve requires a Vercel runtime and provider gateway credentials; CI validates the tracing setup syntax without deploying it."
     },
     {
@@ -259,28 +259,28 @@
       "reason": "A TrueFoundry gateway token is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/agentspec/agentspec-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/agentspec.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/openllmetry/openllmetry-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/openllmetry.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/semantic-kernel.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/tanstack-ai.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
@@ -294,11 +294,11 @@
       "reason": "The TYPESAFE_API_KEY secret is not provisioned for docs CI. Add it to run this live check."
     },
     {
-      "doc": "docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
-      "reason": "The Microsoft Agent Framework C# example requires an OpenAI API key."
+      "reason": "The Microsoft Agent Framework Python and C# examples require an OpenAI API key."
     }
   ]
 }

@@ -1,0 +1,1389 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "version": 2,
+  "name": "Docs",
+  "colors": {
+    "primary": "#16A34A"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Introduction",
+        "pages": [
+          "phoenix",
+          "PROMPT"
+        ]
+      },
+      {
+        "group": "I18n",
+        "pages": [
+          "i18n/README.ar",
+          "i18n/README.bn",
+          "i18n/README.cs",
+          "i18n/README.da",
+          "i18n/README.de",
+          "i18n/README.el",
+          "i18n/README.es",
+          "i18n/README.fi",
+          "i18n/README.fr",
+          "i18n/README.he",
+          "i18n/README.hi",
+          "i18n/README.hu",
+          "i18n/README.id",
+          "i18n/README.it",
+          "i18n/README.ja",
+          "i18n/README.ko",
+          "i18n/README.nl",
+          "i18n/README.no",
+          "i18n/README.pl",
+          "i18n/README.pt-BR",
+          "i18n/README.pt-PT",
+          "i18n/README.ro",
+          "i18n/README.ru",
+          "i18n/README.sv",
+          "i18n/README.th",
+          "i18n/README.tl",
+          "i18n/README.tr",
+          "i18n/README.uk",
+          "i18n/README.ur",
+          "i18n/README.vi",
+          "i18n/README.zh",
+          "i18n/README.zh-TW"
+        ]
+      },
+      {
+        "group": "Phoenix",
+        "pages": [
+          "phoenix/get-started",
+          "phoenix/integrations",
+          "phoenix/learn",
+          "phoenix/production-guide",
+          "phoenix/pxi",
+          "phoenix/pxi-advanced",
+          "phoenix/release-notes",
+          "phoenix/sdk-api-reference",
+          "phoenix/self-hosting",
+          "phoenix/skill",
+          {
+            "group": "Datasets and experiments",
+            "pages": [
+              "phoenix/datasets-and-experiments/concepts-datasets",
+              "phoenix/datasets-and-experiments/how-to-datasets",
+              "phoenix/datasets-and-experiments/overview-datasets",
+              "phoenix/datasets-and-experiments/quickstart-datasets",
+              {
+                "group": "How to datasets",
+                "pages": [
+                  "phoenix/datasets-and-experiments/how-to-datasets/creating-datasets",
+                  "phoenix/datasets-and-experiments/how-to-datasets/exporting-datasets",
+                  "phoenix/datasets-and-experiments/how-to-datasets/linking-examples-to-spans",
+                  "phoenix/datasets-and-experiments/how-to-datasets/updating-datasets"
+                ]
+              },
+              {
+                "group": "How to experiments",
+                "pages": [
+                  "phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change",
+                  "phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators",
+                  "phoenix/datasets-and-experiments/how-to-experiments/repetitions",
+                  "phoenix/datasets-and-experiments/how-to-experiments/running-experiments",
+                  "phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background",
+                  "phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui",
+                  "phoenix/datasets-and-experiments/how-to-experiments/splits",
+                  "phoenix/datasets-and-experiments/how-to-experiments/using-evaluators"
+                ]
+              },
+              {
+                "group": "Tutorial",
+                "pages": [
+                  "phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
+                  "phoenix/datasets-and-experiments/tutorial/iteration-workflow-experiments",
+                  "phoenix/datasets-and-experiments/tutorial/run-experiments-with-code-evals",
+                  "phoenix/datasets-and-experiments/tutorial/run-experiments-with-llm-judge"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Documentation",
+            "pages": [
+              "phoenix/documentation/jp",
+              "phoenix/documentation/zh"
+            ]
+          },
+          {
+            "group": "Evaluation",
+            "pages": [
+              "phoenix/evaluation/concepts-evals",
+              "phoenix/evaluation/evals",
+              "phoenix/evaluation/how-to-evals",
+              "phoenix/evaluation/llm-evals",
+              "phoenix/evaluation/pre-built-metrics",
+              "phoenix/evaluation/python-quickstart",
+              "phoenix/evaluation/typescript-quickstart",
+              {
+                "group": "Concepts evals",
+                "pages": [
+                  "phoenix/evaluation/concepts-evals/building-your-own-evals",
+                  "phoenix/evaluation/concepts-evals/code-evaluators",
+                  "phoenix/evaluation/concepts-evals/decision-models-as-a-judge",
+                  "phoenix/evaluation/concepts-evals/evaluating-multi-agent-systems",
+                  "phoenix/evaluation/concepts-evals/evaluation-types",
+                  "phoenix/evaluation/concepts-evals/evaluators",
+                  "phoenix/evaluation/concepts-evals/input-mapping",
+                  "phoenix/evaluation/concepts-evals/llm-as-a-judge"
+                ]
+              },
+              {
+                "group": "How to evals",
+                "pages": [
+                  "phoenix/evaluation/how-to-evals/batch-evaluations",
+                  "phoenix/evaluation/how-to-evals/code-evaluator-output-shapes",
+                  "phoenix/evaluation/how-to-evals/code-evaluators",
+                  "phoenix/evaluation/how-to-evals/configuring-the-decision-model",
+                  "phoenix/evaluation/how-to-evals/configuring-the-llm",
+                  "phoenix/evaluation/how-to-evals/custom-llm-evaluators",
+                  "phoenix/evaluation/how-to-evals/multiple-criteria",
+                  "phoenix/evaluation/how-to-evals/prompt-formats"
+                ]
+              },
+              {
+                "group": "Integrations",
+                "pages": [
+                  "phoenix/evaluation/integrations/harbor-ci",
+                  "phoenix/evaluation/integrations/overview",
+                  "phoenix/evaluation/integrations/pytest",
+                  "phoenix/evaluation/integrations/vitest-jest"
+                ]
+              },
+              {
+                "group": "Llm evals",
+                "pages": [
+                  "phoenix/evaluation/llm-evals/evaluator-traces",
+                  "phoenix/evaluation/llm-evals/executors",
+                  "phoenix/evaluation/llm-evals/use-any-llm"
+                ]
+              },
+              {
+                "group": "Pre built metrics",
+                "pages": [
+                  "phoenix/evaluation/pre-built-metrics/completeness",
+                  "phoenix/evaluation/pre-built-metrics/conciseness",
+                  "phoenix/evaluation/pre-built-metrics/correctness",
+                  "phoenix/evaluation/pre-built-metrics/exact-match",
+                  "phoenix/evaluation/pre-built-metrics/faithfulness",
+                  "phoenix/evaluation/pre-built-metrics/hallucination",
+                  "phoenix/evaluation/pre-built-metrics/language-detection",
+                  "phoenix/evaluation/pre-built-metrics/matches-regex",
+                  "phoenix/evaluation/pre-built-metrics/pii-detection",
+                  "phoenix/evaluation/pre-built-metrics/precision-recall-fscore",
+                  "phoenix/evaluation/pre-built-metrics/refusal",
+                  "phoenix/evaluation/pre-built-metrics/retrieval-relevance",
+                  "phoenix/evaluation/pre-built-metrics/sentiment",
+                  "phoenix/evaluation/pre-built-metrics/tool-invocation",
+                  "phoenix/evaluation/pre-built-metrics/tool-response-handling",
+                  "phoenix/evaluation/pre-built-metrics/tool-selection",
+                  "phoenix/evaluation/pre-built-metrics/toxicity",
+                  "phoenix/evaluation/pre-built-metrics/user-friction"
+                ]
+              },
+              {
+                "group": "Project evaluators",
+                "pages": [
+                  "phoenix/evaluation/project-evaluators/add-a-project-evaluator",
+                  "phoenix/evaluation/project-evaluators/monitor",
+                  "phoenix/evaluation/project-evaluators/overview",
+                  "phoenix/evaluation/project-evaluators/reference"
+                ]
+              },
+              {
+                "group": "Server evals",
+                "pages": [
+                  "phoenix/evaluation/server-evals/code-evaluators",
+                  "phoenix/evaluation/server-evals/input-mapping",
+                  "phoenix/evaluation/server-evals/llm-evaluators",
+                  "phoenix/evaluation/server-evals/overview",
+                  {
+                    "group": "Code evaluators",
+                    "pages": [
+                      "phoenix/evaluation/server-evals/code-evaluators/composite",
+                      "phoenix/evaluation/server-evals/code-evaluators/embedding-distance",
+                      "phoenix/evaluation/server-evals/code-evaluators/json-distance",
+                      "phoenix/evaluation/server-evals/code-evaluators/llm-jury",
+                      "phoenix/evaluation/server-evals/code-evaluators/pairwise",
+                      "phoenix/evaluation/server-evals/code-evaluators/regex-match",
+                      "phoenix/evaluation/server-evals/code-evaluators/scikit-learn"
+                    ]
+                  }
+                ]
+              },
+              {
+                "group": "Tutorials",
+                "pages": [
+                  "phoenix/evaluation/tutorials/customize-eval-template",
+                  "phoenix/evaluation/tutorials/customize-your-llm-endpoint",
+                  "phoenix/evaluation/tutorials/run-evals-with-built-in-evals"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Get started",
+            "pages": [
+              "phoenix/get-started/get-started-experiments",
+              "phoenix/get-started/get-started-project-evaluators",
+              "phoenix/get-started/get-started-tracing"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "phoenix/integrations/mcp",
+              "phoenix/integrations/model-context-protocol",
+              "phoenix/integrations/sign-up-for-phoenix-sign-up",
+              {
+                "group": "Agent frameworks",
+                "pages": [
+                  "phoenix/integrations/agent-frameworks/ag2",
+                  "phoenix/integrations/agent-frameworks/agentspec",
+                  "phoenix/integrations/agent-frameworks/agno",
+                  "phoenix/integrations/agent-frameworks/annotation",
+                  "phoenix/integrations/agent-frameworks/arconia",
+                  "phoenix/integrations/agent-frameworks/atomic-agents",
+                  "phoenix/integrations/agent-frameworks/autogen",
+                  "phoenix/integrations/agent-frameworks/bedrock-agentcore",
+                  "phoenix/integrations/agent-frameworks/beeai",
+                  "phoenix/integrations/agent-frameworks/claude-agent-sdk",
+                  "phoenix/integrations/agent-frameworks/crewai",
+                  "phoenix/integrations/agent-frameworks/dspy",
+                  "phoenix/integrations/agent-frameworks/google-adk",
+                  "phoenix/integrations/agent-frameworks/graphite",
+                  "phoenix/integrations/agent-frameworks/guardrails-ai",
+                  "phoenix/integrations/agent-frameworks/haystack",
+                  "phoenix/integrations/agent-frameworks/hugging-face-smolagents",
+                  "phoenix/integrations/agent-frameworks/instructor",
+                  "phoenix/integrations/agent-frameworks/langchain",
+                  "phoenix/integrations/agent-frameworks/langchain4j",
+                  "phoenix/integrations/agent-frameworks/langgraph",
+                  "phoenix/integrations/agent-frameworks/livekit-agents",
+                  "phoenix/integrations/agent-frameworks/llamaindex",
+                  "phoenix/integrations/agent-frameworks/mastra",
+                  "phoenix/integrations/agent-frameworks/mcp",
+                  "phoenix/integrations/agent-frameworks/microsoft-agent-framework",
+                  "phoenix/integrations/agent-frameworks/nvidia",
+                  "phoenix/integrations/agent-frameworks/openai-agents",
+                  "phoenix/integrations/agent-frameworks/openlit",
+                  "phoenix/integrations/agent-frameworks/openllmetry",
+                  "phoenix/integrations/agent-frameworks/pipecat",
+                  "phoenix/integrations/agent-frameworks/pydantic",
+                  "phoenix/integrations/agent-frameworks/restate",
+                  "phoenix/integrations/agent-frameworks/semantic-kernel",
+                  "phoenix/integrations/agent-frameworks/springai",
+                  "phoenix/integrations/agent-frameworks/strands-agents",
+                  "phoenix/integrations/agent-frameworks/tanstack-ai",
+                  "phoenix/integrations/agent-frameworks/temporal",
+                  "phoenix/integrations/agent-frameworks/vercel"
+                ]
+              },
+              {
+                "group": "Coding agents",
+                "pages": [
+                  "phoenix/integrations/coding-agents/antigravity",
+                  "phoenix/integrations/coding-agents/claude-code",
+                  "phoenix/integrations/coding-agents/codex",
+                  "phoenix/integrations/coding-agents/copilot",
+                  "phoenix/integrations/coding-agents/cursor",
+                  "phoenix/integrations/coding-agents/devin",
+                  "phoenix/integrations/coding-agents/gemini",
+                  "phoenix/integrations/coding-agents/kiro",
+                  "phoenix/integrations/coding-agents/oh-my-pi",
+                  "phoenix/integrations/coding-agents/opencode"
+                ]
+              },
+              {
+                "group": "Developer tools",
+                "pages": [
+                  "phoenix/integrations/developer-tools/cli",
+                  "phoenix/integrations/developer-tools/coding-agents",
+                  "phoenix/integrations/developer-tools/skills"
+                ]
+              },
+              {
+                "group": "Evaluation integrations",
+                "pages": [
+                  "phoenix/integrations/evaluation-integrations/azure-ai-evaluation",
+                  "phoenix/integrations/evaluation-integrations/cleanlab",
+                  "phoenix/integrations/evaluation-integrations/harbor",
+                  "phoenix/integrations/evaluation-integrations/mlflow",
+                  "phoenix/integrations/evaluation-integrations/ragas",
+                  "phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics",
+                  "phoenix/integrations/evaluation-integrations/uqlm"
+                ]
+              },
+              {
+                "group": "Llm providers",
+                "pages": [
+                  "phoenix/integrations/llm-providers/amazon-bedrock",
+                  "phoenix/integrations/llm-providers/anthropic",
+                  "phoenix/integrations/llm-providers/baseten",
+                  "phoenix/integrations/llm-providers/cerebras",
+                  "phoenix/integrations/llm-providers/cloudflare-ai-gateway",
+                  "phoenix/integrations/llm-providers/cohere",
+                  "phoenix/integrations/llm-providers/deepseek",
+                  "phoenix/integrations/llm-providers/doubleword",
+                  "phoenix/integrations/llm-providers/fireworks-ai",
+                  "phoenix/integrations/llm-providers/google-gen-ai",
+                  "phoenix/integrations/llm-providers/gravitee",
+                  "phoenix/integrations/llm-providers/groq",
+                  "phoenix/integrations/llm-providers/hugging-face-inference-providers",
+                  "phoenix/integrations/llm-providers/litellm",
+                  "phoenix/integrations/llm-providers/mistralai",
+                  "phoenix/integrations/llm-providers/novita-ai",
+                  "phoenix/integrations/llm-providers/ollama",
+                  "phoenix/integrations/llm-providers/openai",
+                  "phoenix/integrations/llm-providers/openrouter",
+                  "phoenix/integrations/llm-providers/orcarouter",
+                  "phoenix/integrations/llm-providers/prismml",
+                  "phoenix/integrations/llm-providers/qwen",
+                  "phoenix/integrations/llm-providers/together",
+                  "phoenix/integrations/llm-providers/truefoundry",
+                  "phoenix/integrations/llm-providers/typesafe",
+                  "phoenix/integrations/llm-providers/vertexai",
+                  "phoenix/integrations/llm-providers/vllm",
+                  "phoenix/integrations/llm-providers/xai",
+                  "phoenix/integrations/llm-providers/z-ai"
+                ]
+              },
+              {
+                "group": "Platforms",
+                "pages": [
+                  "phoenix/integrations/platforms/claude-managed-agents",
+                  "phoenix/integrations/platforms/dify",
+                  "phoenix/integrations/platforms/langflow",
+                  "phoenix/integrations/platforms/n8n",
+                  "phoenix/integrations/platforms/openwebui",
+                  "phoenix/integrations/platforms/prompt-flow",
+                  "phoenix/integrations/platforms/scalekit",
+                  "phoenix/integrations/platforms/truefoundry",
+                  {
+                    "group": "Claude managed agents",
+                    "pages": [
+                      "phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing"
+                    ]
+                  },
+                  {
+                    "group": "Dify",
+                    "pages": [
+                      "phoenix/integrations/platforms/dify/dify-tracing"
+                    ]
+                  },
+                  {
+                    "group": "Langflow",
+                    "pages": [
+                      "phoenix/integrations/platforms/langflow/langflow-tracing"
+                    ]
+                  },
+                  {
+                    "group": "N8n",
+                    "pages": [
+                      "phoenix/integrations/platforms/n8n/n8n-tracing"
+                    ]
+                  },
+                  {
+                    "group": "Openwebui",
+                    "pages": [
+                      "phoenix/integrations/platforms/openwebui/openwebui-tracing"
+                    ]
+                  },
+                  {
+                    "group": "Prompt flow",
+                    "pages": [
+                      "phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing"
+                    ]
+                  },
+                  {
+                    "group": "Scalekit",
+                    "pages": [
+                      "phoenix/integrations/platforms/scalekit/scalekit-tracing"
+                    ]
+                  },
+                  {
+                    "group": "Truefoundry",
+                    "pages": [
+                      "phoenix/integrations/platforms/truefoundry/truefoundry-tracing"
+                    ]
+                  }
+                ]
+              },
+              {
+                "group": "Python",
+                "pages": [
+                  "phoenix/integrations/python/portkey",
+                  {
+                    "group": "Portkey",
+                    "pages": [
+                      "phoenix/integrations/python/portkey/portkey-tracing"
+                    ]
+                  }
+                ]
+              },
+              {
+                "group": "Sandboxes",
+                "pages": [
+                  "phoenix/integrations/sandboxes/daytona",
+                  "phoenix/integrations/sandboxes/docker",
+                  "phoenix/integrations/sandboxes/e2b",
+                  "phoenix/integrations/sandboxes/modal",
+                  "phoenix/integrations/sandboxes/vercel"
+                ]
+              },
+              {
+                "group": "Vector databases",
+                "pages": [
+                  "phoenix/integrations/vector-databases/qdrant"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Learn",
+            "pages": [
+              "phoenix/learn/add-context-to-traces",
+              "phoenix/learn/build-test-cases",
+              "phoenix/learn/capture-first-run",
+              "phoenix/learn/choose-evals",
+              "phoenix/learn/ci-checks",
+              "phoenix/learn/code-checks",
+              "phoenix/learn/compare-experiments",
+              "phoenix/learn/find-failures",
+              "phoenix/learn/harbor-agent-tests",
+              "phoenix/learn/investigate-failure",
+              "phoenix/learn/llm-judge",
+              "phoenix/learn/playground-evals",
+              "phoenix/learn/production-evals",
+              "phoenix/learn/read-agent-run",
+              "phoenix/learn/run-experiment",
+              "phoenix/learn/sessions",
+              "phoenix/learn/ship-decision"
+            ]
+          },
+          {
+            "group": "Prompt engineering",
+            "pages": [
+              "phoenix/prompt-engineering/concepts-prompts",
+              "phoenix/prompt-engineering/overview-prompts",
+              "phoenix/prompt-engineering/tutorial",
+              {
+                "group": "Concepts prompts",
+                "pages": [
+                  "phoenix/prompt-engineering/concepts-prompts/context-engineering-basics",
+                  "phoenix/prompt-engineering/concepts-prompts/prompts-concepts"
+                ]
+              },
+              {
+                "group": "How to prompts",
+                "pages": [
+                  "phoenix/prompt-engineering/how-to-prompts/configure-ai-providers",
+                  "phoenix/prompt-engineering/how-to-prompts/create-a-decision",
+                  "phoenix/prompt-engineering/how-to-prompts/create-a-prompt",
+                  "phoenix/prompt-engineering/how-to-prompts/tag-a-prompt",
+                  "phoenix/prompt-engineering/how-to-prompts/test-a-prompt",
+                  "phoenix/prompt-engineering/how-to-prompts/use-provider-tools",
+                  "phoenix/prompt-engineering/how-to-prompts/using-a-prompt",
+                  "phoenix/prompt-engineering/how-to-prompts/using-the-playground"
+                ]
+              },
+              {
+                "group": "Overview prompts",
+                "pages": [
+                  "phoenix/prompt-engineering/overview-prompts/prompt-management",
+                  "phoenix/prompt-engineering/overview-prompts/prompt-playground",
+                  "phoenix/prompt-engineering/overview-prompts/prompts-in-code",
+                  "phoenix/prompt-engineering/overview-prompts/span-replay"
+                ]
+              },
+              {
+                "group": "Tutorial",
+                "pages": [
+                  "phoenix/prompt-engineering/tutorial/compare-prompt-versions",
+                  "phoenix/prompt-engineering/tutorial/identify-and-edit-prompts",
+                  "phoenix/prompt-engineering/tutorial/optimize-prompts-automatically",
+                  "phoenix/prompt-engineering/tutorial/test-prompts-at-scale"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Release notes",
+            "pages": [
+              "phoenix/release-notes/2026",
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/01-2025/01-18-2025-automatic-and-manual-span-tracing"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/01-2026/01-05-2026-appended-messages-for-playground-experiments",
+                  "phoenix/release-notes/01-2026/01-17-2026-phoenix-cli-ai-agent-debugging",
+                  "phoenix/release-notes/01-2026/01-21-2026-cli-datasets-experiments-annotations",
+                  "phoenix/release-notes/01-2026/01-21-2026-create-datasets-from-traces",
+                  "phoenix/release-notes/01-2026/01-22-2026-cli-prompt-commands"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/02-2025/02-18-2025-one-line-instrumentation",
+                  "phoenix/release-notes/02-2025/02-19-2025-prompts"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/02-2026/02-01-2026-tool-selection-and-tool-invocation-evaluators",
+                  "phoenix/release-notes/02-2026/02-10-2026-claude-opus-4-6-model-support",
+                  "phoenix/release-notes/02-2026/02-11-2026-custom-providers",
+                  "phoenix/release-notes/02-2026/02-12-2026-dataset-evaluators",
+                  "phoenix/release-notes/02-2026/02-12-2026-openai-responses-api-support",
+                  "phoenix/release-notes/02-2026/02-14-2026-phoenix-13-0",
+                  "phoenix/release-notes/02-2026/02-27-2026-cli-sessions-and-rest-api"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/03-2025/03-06-2025-project-improvements",
+                  "phoenix/release-notes/03-2025/03-07-2025-model-config-enhancements-for-prompts",
+                  "phoenix/release-notes/03-2025/03-07-2025-new-prompt-playground-evals-and-integration-support",
+                  "phoenix/release-notes/03-2025/03-14-2025-openai-agents-instrumentation",
+                  "phoenix/release-notes/03-2025/03-18-2025-resize-span-trace-and-session-tables",
+                  "phoenix/release-notes/03-2025/03-19-2025-access-to-new-integrations-in-projects",
+                  "phoenix/release-notes/03-2025/03-20-2025-delete-experiment-from-action-menu",
+                  "phoenix/release-notes/03-2025/03-21-2025-environment-variable-based-admin-user-configuration",
+                  "phoenix/release-notes/03-2025/03-24-2025-tracing-configuration-tab",
+                  "phoenix/release-notes/03-2025/03-27-2025-span-view-improvements"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/03-2026/03-05-2026-sdk-session-retrieval",
+                  "phoenix/release-notes/03-2026/03-08-2026-new-playground-providers-and-project-settings",
+                  "phoenix/release-notes/03-2026/03-11-2026-session-turns-api",
+                  "phoenix/release-notes/03-2026/03-13-2026-rest-api-improvements",
+                  "phoenix/release-notes/03-2026/03-22-2026-cli-and-user-api",
+                  "phoenix/release-notes/03-2026/03-24-2026-prompt-version-diff-and-evals-updates",
+                  "phoenix/release-notes/03-2026/03-30-2026-delete-prompts-api"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/04-2025/04-01-2025-support-for-mcp-span-tool-info-in-openai-agents-sdk",
+                  "phoenix/release-notes/04-2025/04-02-2025-improved-span-annotation-editor",
+                  "phoenix/release-notes/04-2025/04-03-2025-phoenix-client-prompt-tagging",
+                  "phoenix/release-notes/04-2025/04-09-2025-new-rest-api-for-projects-with-rbac",
+                  "phoenix/release-notes/04-2025/04-09-2025-project-management-api-enhancements",
+                  "phoenix/release-notes/04-2025/04-15-2025-display-tool-call-and-result-ids-in-span-details",
+                  "phoenix/release-notes/04-2025/04-16-2025-api-key-generation-via-api",
+                  "phoenix/release-notes/04-2025/04-18-2025-tracing-for-mcp-client-server-applications",
+                  "phoenix/release-notes/04-2025/04-25-2025-scroll-selected-span-into-view",
+                  "phoenix/release-notes/04-2025/04-28-2025-improved-shutdown-handling",
+                  "phoenix/release-notes/04-2025/04-28-2025-tls-support-for-phoenix-server",
+                  "phoenix/release-notes/04-2025/04-30-2025-span-querying-and-data-extraction-for-phoenix-client"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/04-2026/04-01-2026-get-traces-secrets-api-and-python-314",
+                  "phoenix/release-notes/04-2026/04-03-2026-atif-trajectory-upload",
+                  "phoenix/release-notes/04-2026/04-07-2026-phoenix-v14-breaking-changes",
+                  "phoenix/release-notes/04-2026/04-07-2026-postgresql-read-replica",
+                  "phoenix/release-notes/04-2026/04-10-2026-shareable-url-redirects",
+                  "phoenix/release-notes/04-2026/04-13-2026-phoenix-otel-ts-1-0",
+                  "phoenix/release-notes/04-2026/04-14-2026-cli-annotation-commands",
+                  "phoenix/release-notes/04-2026/04-16-2026-azure-managed-identity-postgres",
+                  "phoenix/release-notes/04-2026/04-20-2026-span-attribute-filter-cli-notes-and-opus-4-7",
+                  "phoenix/release-notes/04-2026/04-22-2026-secrets-ui-and-evaluator-trace-id",
+                  "phoenix/release-notes/04-2026/04-24-2026-phoenix-otel-python-0-16",
+                  "phoenix/release-notes/04-2026/04-24-2026-trace-notes-api",
+                  "phoenix/release-notes/04-2026/04-28-2026-session-notes-api",
+                  "phoenix/release-notes/04-2026/04-29-2026-dataset-upsert",
+                  "phoenix/release-notes/04-2026/04-30-2026-annotation-enhancements",
+                  "phoenix/release-notes/04-2026/04-30-2026-cli-auth-profiles"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/05-2025/05-05-2025-openinference-google-genai-instrumentation",
+                  "phoenix/release-notes/05-2025/05-09-2025-annotations-data-retention-policies-hotkeys",
+                  "phoenix/release-notes/05-2025/05-14-2025-experiments-in-the-js-client",
+                  "phoenix/release-notes/05-2025/05-20-2025-datasets-and-experiment-evaluations-in-the-js-client",
+                  "phoenix/release-notes/05-2025/05-30-2025-xai-and-deepseek-support-in-playground"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/05-2026/05-01-2026-tanstack-ai-tracing",
+                  "phoenix/release-notes/05-2026/05-05-2026-provider-tools",
+                  "phoenix/release-notes/05-2026/05-05-2026-rest-api-updates",
+                  "phoenix/release-notes/05-2026/05-08-2026-otlp-project-header",
+                  "phoenix/release-notes/05-2026/05-10-2026-playground-preferences",
+                  "phoenix/release-notes/05-2026/05-13-2026-playground-thinking-controls",
+                  "phoenix/release-notes/05-2026/05-13-2026-session-and-annotations",
+                  "phoenix/release-notes/05-2026/05-15-2026-otel-semconv-conversion",
+                  "phoenix/release-notes/05-2026/05-15-2026-session-feedback-and-atif",
+                  "phoenix/release-notes/05-2026/05-21-2026-code-evaluators",
+                  "phoenix/release-notes/05-2026/05-27-2026-drag-to-zoom"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/06-2025/06-03-2025-deploy-via-helm",
+                  "phoenix/release-notes/06-2025/06-04-2025-ollama-support-in-playground",
+                  "phoenix/release-notes/06-2025/06-06-2025-experiment-progress-graph",
+                  "phoenix/release-notes/06-2025/06-12-2025-dataset-filtering",
+                  "phoenix/release-notes/06-2025/06-13-2025-enhanced-span-creation-and-logging",
+                  "phoenix/release-notes/06-2025/06-13-2025-session-filtering",
+                  "phoenix/release-notes/06-2025/06-25-2025-amazon-bedrock-support-in-playground",
+                  "phoenix/release-notes/06-2025/06-25-2025-cost-tracking"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/06-2026/06-02-2026-pxi-agent",
+                  "phoenix/release-notes/06-2026/06-10-2026-pxi-agent-update",
+                  "phoenix/release-notes/06-2026/06-11-2026-time-range-and-pxi-slash-commands",
+                  "phoenix/release-notes/06-2026/06-16-2026-time-range-metrics-and-sharing",
+                  "phoenix/release-notes/06-2026/06-24-2026-annotations-labels-and-pxi-server-tools",
+                  "phoenix/release-notes/06-2026/06-26-2026-eval-ci-pytest-vitest-jest",
+                  "phoenix/release-notes/06-2026/06-30-2026-pxi-terminal-client-and-annotation-summary"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/07-2025/07-02-2025-cursor-mcp-button",
+                  "phoenix/release-notes/07-2025/07-03-2025-cost-summaries-in-trace-headers",
+                  "phoenix/release-notes/07-2025/07-07-2025-databse-disk-usage-monitor",
+                  "phoenix/release-notes/07-2025/07-09-2025-baseline-for-experiment-comparisons",
+                  "phoenix/release-notes/07-2025/07-13-2025-experiments-module-in-phoenix-client",
+                  "phoenix/release-notes/07-2025/07-18-2025-openinference-java",
+                  "phoenix/release-notes/07-2025/07-21-2025-project-and-trace-management-via-graphql",
+                  "phoenix/release-notes/07-2025/07-25-2025-average-metrics-in-experiment-comparison-table",
+                  "phoenix/release-notes/07-2025/07-25-2025-project-dashboards",
+                  "phoenix/release-notes/07-2025/07-29-2025-google-genai-evals"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/07-2026/07-07-2026-metric-charts-trace-search-and-rest-api",
+                  "phoenix/release-notes/07-2026/07-14-2026-command-palette-sessions-and-tables",
+                  "phoenix/release-notes/07-2026/07-17-2026-oauth2-authorization-server",
+                  "phoenix/release-notes/07-2026/07-22-2026-mcp-setup-provider-filter-and-evals",
+                  "phoenix/release-notes/07-2026/07-28-2026-experiment-charts-span-downloads-and-root-span-filters"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/08-2025/08-03-2025-delete-spans-via-rest-api",
+                  "phoenix/release-notes/08-2025/08-04-2025-manual-project-creation-and-trace-duplication",
+                  "phoenix/release-notes/08-2025/08-05-2025-claude-opus-4-1-support",
+                  "phoenix/release-notes/08-2025/08-06-2025-expanded-search-capabilities",
+                  "phoenix/release-notes/08-2025/08-07-2025-improved-error-handling-in-prompt-playground",
+                  "phoenix/release-notes/08-2025/08-09-2025-playground-support-for-gpt-5",
+                  "phoenix/release-notes/08-2025/08-12-2025-ui-design-overhauls",
+                  "phoenix/release-notes/08-2025/08-14-2025-trace-transfer-for-long-term-storage",
+                  "phoenix/release-notes/08-2025/08-15-2025-enhance-experiment-comparison-views",
+                  "phoenix/release-notes/08-2025/08-20-2025-new-experiment-and-annotation-quick-filters",
+                  "phoenix/release-notes/08-2025/08-22-2025-new-trace-timeline-view",
+                  "phoenix/release-notes/08-2025/08-28-2025-new-arize-phoenix-client-package"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/08-2026/08-04-2026-chat-completions-proxy-ai-query-and-annotation-charts",
+                  "phoenix/release-notes/08-2026/08-11-2026-persistent-agent-sessions",
+                  "phoenix/release-notes/08-2026/08-12-2026-session-filters-rest-api-and-endpoint-config",
+                  "phoenix/release-notes/08-2026/08-17-2026-trace-filters-and-analytics-sql",
+                  "phoenix/release-notes/08-2026/08-25-2026-pxi-browser-actions-and-retrieval-relevance"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/09-2025/09-03-2025-add-methods-to-log-document-annotations",
+                  "phoenix/release-notes/09-2025/09-04-2025-experiment-lists-page-frontend-enhancements",
+                  "phoenix/release-notes/09-2025/09-08-2025-experiment-annotation-popover-in-detail-view",
+                  "phoenix/release-notes/09-2025/09-12-2025-enable-paging-in-experiment-compare-details",
+                  "phoenix/release-notes/09-2025/09-15-2025-prompt-labels",
+                  "phoenix/release-notes/09-2025/09-17-2025-experiment-compare-details-slideover-in-list-view",
+                  "phoenix/release-notes/09-2025/09-22-2025-helm-configurable-image-registry-and-ipv6-support",
+                  "phoenix/release-notes/09-2025/09-23-2025-repetitions-in-experiment-compare-slideover",
+                  "phoenix/release-notes/09-2025/09-24-2025-custom-http-headers-for-requests-in-playground",
+                  "phoenix/release-notes/09-2025/09-25-2025-repetitions",
+                  "phoenix/release-notes/09-2025/09-26-2025-session-annotations",
+                  "phoenix/release-notes/09-2025/09-27-2025-dataset-splits",
+                  "phoenix/release-notes/09-2025/09-29-2025-day-0-support-for-claude-sonnet-4.5"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/09-2026/09-01-2026-github-issues-pii-detection-and-client-updates",
+                  "phoenix/release-notes/09-2026/09-08-2026-harbor-plugin-for-agent-benchmarks",
+                  "phoenix/release-notes/09-2026/09-08-2026-model-providers-trace-filters-and-pxi",
+                  "phoenix/release-notes/09-2026/09-14-2026-coding-agent-plugins-and-error-analysis",
+                  "phoenix/release-notes/09-2026/09-29-2026-editable-dataset-examples-and-trace-metrics"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/10-2025/10-03-2025-prompt-version-editing-in-playground",
+                  "phoenix/release-notes/10-2025/10-05-2025-load-prompt-by-tag-into-playground",
+                  "phoenix/release-notes/10-2025/10-06-2025-paginate-compare-experiments",
+                  "phoenix/release-notes/10-2025/10-08-2025-dataset-labels",
+                  "phoenix/release-notes/10-2025/10-10-2025-viewer-role",
+                  "phoenix/release-notes/10-2025/10-13-2025-view-traces-in-compare-experiments",
+                  "phoenix/release-notes/10-2025/10-15-2025-enhanced-filtering-for-examples-table",
+                  "phoenix/release-notes/10-2025/10-18-2025-filter-annotations-in-compare-experiments-slideover",
+                  "phoenix/release-notes/10-2025/10-20-2025-splits",
+                  "phoenix/release-notes/10-2025/10-24-2025-filter-prompts-page-by-label",
+                  "phoenix/release-notes/10-2025/10-26-2025-add-split-edit-menu-to-examples",
+                  "phoenix/release-notes/10-2025/10-28-2025-enable-aws-iam-auth-for-db-configuration",
+                  "phoenix/release-notes/10-2025/10-30-2025-metadata-support-for-experiment-run-annotations"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/10-2026/10-01-2026-trace-tree-evals-and-decision-spans",
+                  "phoenix/release-notes/10-2026/10-13-2026-docker-sandboxes-and-mcp-graphql-tools",
+                  "phoenix/release-notes/10-2026/10-16-2026-claude-managed-agents-tracing-and-gemini-4-argon",
+                  "phoenix/release-notes/10-2026/10-27-2026-decision-model-evaluators-and-project-onboarding"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/11-2025/11-01-2025-resume-experiments-and-evaluations",
+                  "phoenix/release-notes/11-2025/11-03-2025-playground-dataset-label-display",
+                  "phoenix/release-notes/11-2025/11-05-2025-metadata-for-prompts",
+                  "phoenix/release-notes/11-2025/11-07-2025-timezone-preference",
+                  "phoenix/release-notes/11-2025/11-09-2025-openinference-typescript-2-0",
+                  "phoenix/release-notes/11-2025/11-12-2025-updated-anthropic-model-list",
+                  "phoenix/release-notes/11-2025/11-19-2025-expanded-provider-support-with-openai-5-1-+-gemini-3",
+                  "phoenix/release-notes/11-2025/11-23-2025-repetitions-for-manual-playground-invocations",
+                  "phoenix/release-notes/11-2025/11-25-2025-split-assignments-when-uploading-a-dataset",
+                  "phoenix/release-notes/11-2025/11-27-2025-show-server-credential-setup-in-playground-api-keys",
+                  "phoenix/release-notes/11-2025/11-29-2025-add-support-for-claude-opus-4-5"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/11-2026/11-02-2026-authentication-by-default-and-decision-annotations",
+                  "phoenix/release-notes/11-2026/11-18-2026-python-decision-model-evaluators-and-opentelemetry-js-3",
+                  "phoenix/release-notes/11-2026/11-23-2026-decision-and-embedding-model-costs",
+                  "phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare"
+                ]
+              },
+              {
+                "group": "2025",
+                "pages": [
+                  "phoenix/release-notes/12-2025/12-01-2025-splits-on-experiments-table",
+                  "phoenix/release-notes/12-2025/12-03-2025-typescript-create-evaluator",
+                  "phoenix/release-notes/12-2025/12-04-2025-evaluator-message-formats",
+                  "phoenix/release-notes/12-2025/12-06-2025-ldap-authentication-support",
+                  "phoenix/release-notes/12-2025/12-09-2025-span-notes-api",
+                  "phoenix/release-notes/12-2025/12-12-2025-support-for-gemini-tool-calls",
+                  "phoenix/release-notes/12-2025/12-20-2025-improved-user-preferences"
+                ]
+              },
+              {
+                "group": "2026",
+                "pages": [
+                  "phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators",
+                  "phoenix/release-notes/12-2026/12-12-2026-python-multi-criteria-evaluators",
+                  "phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions"
+                ]
+              },
+              {
+                "group": "2024",
+                "pages": [
+                  "phoenix/release-notes/2024/07-02-2024-function-call-evaluations",
+                  "phoenix/release-notes/2024/07-03-2024-datasets-and-experiments",
+                  "phoenix/release-notes/2024/07-18-2024-guardrails-ai-integrations",
+                  "phoenix/release-notes/2024/09-26-2024-authentication-and-rbac",
+                  "phoenix/release-notes/2024/11-18-2024-prompt-playground",
+                  "phoenix/release-notes/2024/12-09-2024-sessions"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Resources",
+            "pages": [
+              "phoenix/resources/frequently-asked-questions",
+              "phoenix/resources/github",
+              "phoenix/resources/openinference",
+              "phoenix/resources/phoenix-to-arize-ax-migration",
+              "phoenix/resources/python-api",
+              "phoenix/resources/typescript-api",
+              {
+                "group": "Frequently asked questions",
+                "pages": [
+                  "phoenix/resources/frequently-asked-questions/braintrust-open-source-alternative-llm-evaluation-platform-comparison",
+                  "phoenix/resources/frequently-asked-questions/langfuse-alternative-arize-phoenix-vs-langfuse-key-differences",
+                  "phoenix/resources/frequently-asked-questions/open-source-langsmith-alternative-arize-phoenix-vs.-langsmith",
+                  "phoenix/resources/frequently-asked-questions/what-is-the-difference-between-phoenix-and-arize"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Sdk api reference",
+            "pages": [
+              {
+                "group": "Openinference sdk",
+                "pages": [
+                  "phoenix/sdk-api-reference/openinference-sdk/openinference-java",
+                  "phoenix/sdk-api-reference/openinference-sdk/openinference-javascript",
+                  "phoenix/sdk-api-reference/openinference-sdk/openinference-python"
+                ]
+              },
+              {
+                "group": "Python",
+                "pages": [
+                  "phoenix/sdk-api-reference/python/arize-phoenix-client",
+                  "phoenix/sdk-api-reference/python/arize-phoenix-evals",
+                  "phoenix/sdk-api-reference/python/arize-phoenix-otel"
+                ]
+              },
+              {
+                "group": "Rest api",
+                "pages": [
+                  "phoenix/sdk-api-reference/rest-api/api-reference",
+                  "phoenix/sdk-api-reference/rest-api/overview",
+                  {
+                    "group": "Api reference",
+                    "pages": [
+                      "phoenix/sdk-api-reference/rest-api/api-reference/annotationconfig",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/annotations",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/datasets",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/decisions",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/evaluators",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/experiments",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/projects",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/prompts",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/secrets",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/sessions",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/spans",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/traces",
+                      "phoenix/sdk-api-reference/rest-api/api-reference/users",
+                      {
+                        "group": "Agent sessions",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/chat-with-a-session",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/compact-a-session",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/create-a-session",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/get-a-session-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/list-session-messages",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/list-sessions",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/submit-tool-outputs",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/agent-sessions/update-a-session"
+                        ]
+                      },
+                      {
+                        "group": "Annotation configs",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/assign-an-annotation-configuration-to-a-project",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/create-an-annotation-configuration",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/delete-an-annotation-configuration",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/get-an-annotation-configuration-by-id-or-name",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/list-annotation-configurations",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/list-annotation-configurations-assigned-to-a-project",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/replace-the-set-of-annotation-configurations-assigned-to-a-project",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/unassign-an-annotation-configuration-from-a-project",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotation-configs/update-an-annotation-configuration"
+                        ]
+                      },
+                      {
+                        "group": "Annotations",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotations/delete-session-annotations-by-filter",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotations/delete-span-annotations-by-filter",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotations/delete-trace-annotations-by-filter",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotations/get-session-annotations-for-a-list-of-session_ids",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotations/get-span-annotations-for-a-list-of-span_ids",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/annotations/get-trace-annotations-for-a-list-of-trace_ids"
+                        ]
+                      },
+                      {
+                        "group": "Api keys",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/api-keys/create-a-system-api-key",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/api-keys/create-an-api-key-for-the-authenticated-user",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/api-keys/delete-a-system-api-key",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/api-keys/delete-a-user-api-key",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/api-keys/list-all-user-api-keys",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/api-keys/list-system-api-keys",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/api-keys/list-the-authenticated-users-api-keys"
+                        ]
+                      },
+                      {
+                        "group": "Chat completions",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/chat-completions/openai-compatible-chat-completions"
+                        ]
+                      },
+                      {
+                        "group": "Dataset labels",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/apply-a-label-to-a-dataset",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/create-a-dataset-label",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/delete-a-dataset-label-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/get-a-dataset-label-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/list-dataset-labels",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/list-the-labels-applied-to-a-dataset",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/remove-a-label-from-a-dataset",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/replace-the-set-of-labels-applied-to-a-dataset",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/update-a-dataset-label-by-id"
+                        ]
+                      },
+                      {
+                        "group": "Datasets",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/delete-dataset-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/download-dataset-examples-as-csv-file",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/download-dataset-examples-as-jsonl-file",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/download-dataset-examples-as-openai-evals-jsonl-file",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/download-dataset-examples-as-openai-fine-tuning-jsonl-file",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/get-dataset-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/get-examples-from-a-dataset",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/list-dataset-versions",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/list-datasets",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/permanently-delete-dataset-examples",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/datasets/upload-dataset-from-json-csv-or-pyarrow"
+                        ]
+                      },
+                      {
+                        "group": "Decisions",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/apply-a-label-to-a-decision",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/clone-a-decision",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-label",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-or-add-a-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-label",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-version-tag",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-label",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-tag",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-the-latest-decision-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-a-decisions-labels",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-labels",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-version-tags",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-versions",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decisions",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/remove-a-label-from-a-decision",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/replace-a-decisions-labels",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/tag-a-decision-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision-label"
+                        ]
+                      },
+                      {
+                        "group": "Evaluators",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-code-evaluator-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-dataset-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-project-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluators",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluators",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluators",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluators",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluators",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/list-code-evaluator-versions",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-dataset-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-evaluator",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-project-evaluator"
+                        ]
+                      },
+                      {
+                        "group": "Experiments",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/assign-a-tag-to-an-experiment",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/create-experiment-on-a-dataset",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/create-or-update-evaluation-for-an-experiment-run",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/create-run-for-an-experiment",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/delete-experiment-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/download-experiment-runs-as-a-csv-file",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/download-experiment-runs-as-a-json-file",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-experiment-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-evaluations-for-an-experiment",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-runs-for-an-experiment",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/list-experiments-by-dataset",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/list-runs-for-an-experiment",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/list-the-tags-applied-to-an-experiment",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/remove-a-tag-from-an-experiment",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/experiments/update-an-experiment-by-id"
+                        ]
+                      },
+                      {
+                        "group": "Projects",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/projects/create-a-new-project",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/projects/delete-a-project-by-id-or-name",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/projects/get-project-by-id-or-name",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/projects/list-all-projects",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/projects/update-a-project-by-id-or-name"
+                        ]
+                      },
+                      {
+                        "group": "Prompts",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/add-tag-to-prompt-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/clone-a-prompt",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/create-a-new-prompt",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/create-prompt-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/delete-a-prompt",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/delete-a-tag-from-a-prompt-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/get-latest-prompt-version",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/get-prompt-version-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/get-prompt-version-by-tag",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/list-all-prompts",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/list-prompt-version-tags",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/prompts/list-prompt-versions"
+                        ]
+                      },
+                      {
+                        "group": "Secrets",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/secrets/upsert-or-delete-secrets"
+                        ]
+                      },
+                      {
+                        "group": "Sessions",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/sessions/bulk-delete-sessions",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/sessions/create-a-session-note",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/sessions/create-session-annotations",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/sessions/delete-a-session-by-identifier",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/sessions/get-session-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/sessions/list-project-sessions",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/sessions/list-session-annotations"
+                        ]
+                      },
+                      {
+                        "group": "Spans",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/annotate-span-documents",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/create-a-span-note",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/create-span-annotations",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/create-spans",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/delete-a-span-by-span_identifier",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/get-a-single-span-by-span_identifier",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/list-spans-with-simple-filters-no-dsl",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/spans/search-spans-with-simple-filters-no-dsl"
+                        ]
+                      },
+                      {
+                        "group": "Traces",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/traces/create-a-trace-note",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/traces/create-trace-annotations",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/traces/delete-a-trace-by-identifier",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/traces/delete-traces-from-a-project",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/traces/list-traces-for-a-project"
+                        ]
+                      },
+                      {
+                        "group": "Users",
+                        "pages": [
+                          "phoenix/sdk-api-reference/rest-api/api-reference/users/create-a-new-user",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/users/delete-a-user-by-id",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/users/get-the-authenticated-user",
+                          "phoenix/sdk-api-reference/rest-api/api-reference/users/list-all-users"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "group": "Typescript",
+                "pages": [
+                  "phoenix/sdk-api-reference/typescript/arizeai-openinference-core",
+                  "phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli",
+                  "phoenix/sdk-api-reference/typescript/arizeai-phoenix-client",
+                  "phoenix/sdk-api-reference/typescript/arizeai-phoenix-evals",
+                  "phoenix/sdk-api-reference/typescript/arizeai-phoenix-otel",
+                  "phoenix/sdk-api-reference/typescript/overview",
+                  {
+                    "group": "Packages",
+                    "pages": [
+                      {
+                        "group": "Phoenix client",
+                        "pages": [
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/annotations",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/ci-evals",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/ci-evals-annotations",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/ci-evals-jest",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/ci-evals-vitest",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/datasets",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/document-annotations",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/model-providers",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/overview",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/projects",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/prompts",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/secrets",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/session-annotations",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/sessions",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/span-annotations",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/spans",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/traces",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-client/users"
+                        ]
+                      },
+                      {
+                        "group": "Phoenix evals",
+                        "pages": [
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification-metrics",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-evals/create-evaluator",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-evals/llm-evaluators",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-evals/overview",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-evals/phoenix-integration",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-evals/templates"
+                        ]
+                      },
+                      {
+                        "group": "Phoenix otel",
+                        "pages": [
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-otel/context-attributes",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-otel/manual-spans",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-otel/overview",
+                          "phoenix/sdk-api-reference/typescript/packages/phoenix-otel/tracing-helpers"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Self hosting",
+            "pages": [
+              "phoenix/self-hosting/architecture",
+              "phoenix/self-hosting/configuration",
+              "phoenix/self-hosting/license",
+              {
+                "group": "Advanced",
+                "pages": [
+                  "phoenix/self-hosting/advanced/encryption"
+                ]
+              },
+              {
+                "group": "Configuration",
+                "pages": [
+                  "phoenix/self-hosting/configuration/using-amazon-aurora",
+                  "phoenix/self-hosting/configuration/using-azure-managed-identity"
+                ]
+              },
+              {
+                "group": "Deployment options",
+                "pages": [
+                  "phoenix/self-hosting/deployment-options/aws-with-cloudformation",
+                  "phoenix/self-hosting/deployment-options/azure",
+                  "phoenix/self-hosting/deployment-options/docker",
+                  "phoenix/self-hosting/deployment-options/google-cloud-run",
+                  "phoenix/self-hosting/deployment-options/kubernetes",
+                  "phoenix/self-hosting/deployment-options/kubernetes-helm",
+                  "phoenix/self-hosting/deployment-options/railway",
+                  "phoenix/self-hosting/deployment-options/render",
+                  "phoenix/self-hosting/deployment-options/terminal"
+                ]
+              },
+              {
+                "group": "Features",
+                "pages": [
+                  "phoenix/self-hosting/features/authentication",
+                  "phoenix/self-hosting/features/email",
+                  "phoenix/self-hosting/features/management",
+                  "phoenix/self-hosting/features/provisioning",
+                  "phoenix/self-hosting/features/sandbox-runtimes"
+                ]
+              },
+              {
+                "group": "Misc",
+                "pages": [
+                  "phoenix/self-hosting/misc/frequently-asked-questions"
+                ]
+              },
+              {
+                "group": "Security",
+                "pages": [
+                  "phoenix/self-hosting/security/network-security",
+                  "phoenix/self-hosting/security/privacy"
+                ]
+              },
+              {
+                "group": "Upgrade",
+                "pages": [
+                  "phoenix/self-hosting/upgrade/migrations"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Settings",
+            "pages": [
+              "phoenix/settings/access-control-rbac",
+              "phoenix/settings/api-keys",
+              "phoenix/settings/custom-ai-providers",
+              "phoenix/settings/data-retention",
+              "phoenix/settings/sandboxes",
+              "phoenix/settings/secrets",
+              {
+                "group": "Sandboxes",
+                "pages": [
+                  "phoenix/settings/sandboxes/daytona",
+                  "phoenix/settings/sandboxes/deno",
+                  "phoenix/settings/sandboxes/e2b",
+                  "phoenix/settings/sandboxes/modal",
+                  "phoenix/settings/sandboxes/vercel",
+                  "phoenix/settings/sandboxes/wasm"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Tracing",
+            "pages": [
+              "phoenix/tracing/llm-traces",
+              "phoenix/tracing/tutorial",
+              {
+                "group": "Concepts tracing",
+                "pages": [
+                  "phoenix/tracing/concepts-tracing/annotations-concepts",
+                  "phoenix/tracing/concepts-tracing/faqs-tracing",
+                  "phoenix/tracing/concepts-tracing/how-tracing-works",
+                  "phoenix/tracing/concepts-tracing/what-are-traces",
+                  {
+                    "group": "Otel openinference",
+                    "pages": [
+                      "phoenix/tracing/concepts-tracing/otel-openinference/span-kinds"
+                    ]
+                  }
+                ]
+              },
+              {
+                "group": "How to tracing",
+                "pages": [
+                  "phoenix/tracing/how-to-tracing/advanced",
+                  "phoenix/tracing/how-to-tracing/cost-tracking",
+                  "phoenix/tracing/how-to-tracing/feedback-and-annotations",
+                  "phoenix/tracing/how-to-tracing/filter-expressions",
+                  "phoenix/tracing/how-to-tracing/importing-and-exporting-traces",
+                  "phoenix/tracing/how-to-tracing/setup-tracing",
+                  {
+                    "group": "Add metadata",
+                    "pages": [
+                      "phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+                    ]
+                  },
+                  {
+                    "group": "Advanced",
+                    "pages": [
+                      "phoenix/tracing/how-to-tracing/advanced/constructing-urls",
+                      "phoenix/tracing/how-to-tracing/advanced/masking-span-attributes",
+                      "phoenix/tracing/how-to-tracing/advanced/modifying-spans",
+                      "phoenix/tracing/how-to-tracing/advanced/multimodal-tracing",
+                      "phoenix/tracing/how-to-tracing/advanced/suppress-tracing"
+                    ]
+                  },
+                  {
+                    "group": "Feedback and annotations",
+                    "pages": [
+                      "phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-auto-instrumented-spans",
+                      "phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui",
+                      "phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback",
+                      "phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces",
+                      "phoenix/tracing/how-to-tracing/feedback-and-annotations/llm-evaluations"
+                    ]
+                  },
+                  {
+                    "group": "Importing and exporting traces",
+                    "pages": [
+                      "phoenix/tracing/how-to-tracing/importing-and-exporting-traces/exporting-annotated-spans",
+                      "phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans",
+                      "phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories",
+                      "phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-existing-traces"
+                    ]
+                  },
+                  {
+                    "group": "Setup tracing",
+                    "pages": [
+                      "phoenix/tracing/how-to-tracing/setup-tracing/instrument",
+                      "phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions",
+                      "phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel"
+                    ]
+                  }
+                ]
+              },
+              {
+                "group": "Llm traces",
+                "pages": [
+                  "phoenix/tracing/llm-traces/how-to-annotate-traces",
+                  "phoenix/tracing/llm-traces/metrics",
+                  "phoenix/tracing/llm-traces/projects",
+                  "phoenix/tracing/llm-traces/sessions"
+                ]
+              },
+              {
+                "group": "Tutorial",
+                "pages": [
+                  "phoenix/tracing/tutorial/annotations-and-evaluations",
+                  "phoenix/tracing/tutorial/sessions",
+                  "phoenix/tracing/tutorial/your-first-traces"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Use cases",
+            "pages": [
+              "phoenix/use-cases/rag-evaluation"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

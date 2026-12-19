@@ -72,7 +72,7 @@ class TestInstallPython(SyncTestCase):
             block,
             [
                 "pip install arize-phoenix-otel openinference-instrumentation-anthropic"
-                ' anthropic langchain[anthropic] "numpy<3" "pandas>=2,<3"'
+                ' anthropic "langchain[anthropic]" "numpy<3" "pandas>=2,<3"'
             ],
         )
 

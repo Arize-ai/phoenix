@@ -13,7 +13,7 @@
     "@langchain/anthropic": "catalog:",
     "@langchain/core": "catalog:",
     "langchain": "catalog:",
-    "zod": "^4.6.7"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

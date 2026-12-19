@@ -515,6 +515,7 @@ check-docs-snippets: ## Ensure the docs' fenced code blocks match the docs examp
 
 typecheck-docs-examples: ## Type check the docs examples (pyright, tsc, go vet) against the Phoenix packages (needs pnpm install in js/)
 	@echo -e "$(CYAN)Type checking the docs examples...$(NC)"
+	@cd $(CURDIR)/scripts && $(UV) run --script test_docs_examples.py
 	@PNPM=$(PNPM) $(UV) run --script $(CURDIR)/scripts/docs_examples.py typecheck
 	@echo -e "$(GREEN)✓ Done$(NC)"
 

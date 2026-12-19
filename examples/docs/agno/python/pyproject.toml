@@ -1,0 +1,14 @@
+[project]
+name = "docs-example-agno"
+version = "0.0.0"
+description = "Runnable code behind the Agno integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-agno",
+  "agno",
+  "openai",
+]
+
+[tool.uv]
+package = false

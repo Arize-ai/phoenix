@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-temporal"
+version = "0.0.0"
+description = "Runnable code behind the Temporal integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "temporalio>=1.23.0",
+  "opentelemetry-sdk",
+  "arize-phoenix-otel",
+  "openinference-instrumentation-openai",
+  "openai",
+]
+
+[tool.uv]
+package = false
