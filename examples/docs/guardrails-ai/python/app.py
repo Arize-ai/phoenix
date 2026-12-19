@@ -13,11 +13,13 @@ tracer_provider = register(
 
 # docs:start run
 import openai
-from guardrails import Guard
-from guardrails.hub import TwoWords
+from guardrails import Guard, OnFailAction
+from guardrails_ai.two_words import TwoWords
 
+# A validator raises ValidationError on a failed check unless you set on_fail.
+# FIX replaces the reply with its first two words.
 guard = Guard().use(
-    TwoWords(),
+    TwoWords(on_fail=OnFailAction.FIX),
 )
 response = guard(
     llm_api=openai.chat.completions.create,

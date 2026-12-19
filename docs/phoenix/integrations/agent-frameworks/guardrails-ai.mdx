@@ -7,23 +7,19 @@ description: "Trace the guards that validate your LLM calls with Guardrails AI, 
 | --- | --- | --- |
 | Python | Guard spans, with LLM spans for the model calls | Guardrails AI's own OpenInference spans, or [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-guardrails) for `guardrails-ai` earlier than 0.5.1 |
 
-[Guardrails AI](https://www.guardrailsai.com/) is an open-source Python framework that adds programmable input and output validators to LLM applications, so that model interactions stay safe, structured and compliant.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [Guardrails AI](https://www.guardrailsai.com/) is an open-source Python framework that adds programmable input and output validators to LLM applications, so that model interactions stay safe, structured and compliant.
+
         From `guardrails-ai` 0.5.1, Guardrails records its own guard spans, with OpenInference attributes, through the global tracer provider. `openinference-instrumentation-guardrails` supports `guardrails-ai` 0.4.5 to 0.5.0 only. If you use one of those versions, install it too, and `auto_instrument=True` turns it on. The OpenAI instrumentor records the model calls that the guard makes.
+
+        Guardrails Hub validators are packages on PyPI, named `guardrails-ai-<name>`. The example installs the `TwoWords` validator as `guardrails-ai-two-words`. The `guardrails hub install` command is deprecated.
 
         {/* install: examples/docs/guardrails-ai/python/pyproject.toml */}
         ```bash
-        pip install arize-phoenix-otel openinference-instrumentation-openai guardrails-ai openai
-        ```
-
-        Install the validator that the example uses from the Guardrails Hub:
-
-        ```bash
-        guardrails hub install hub://guardrails/two_words
+        pip install arize-phoenix-otel openinference-instrumentation-openai guardrails-ai guardrails-ai-two-words openai
         ```
       </Step>
       <Step title="Connect to Phoenix">
@@ -42,16 +38,18 @@ description: "Trace the guards that validate your LLM calls with Guardrails AI, 
         ```
       </Step>
       <Step title="Run your app">
-        Run your guard as usual. Current Guardrails versions take the prompt as `messages`, not as `prompt`. The OpenAI client reads `OPENAI_API_KEY` from the environment.
+        Run your guard as usual. Current Guardrails versions take the prompt as `messages`, not as `prompt`. Import each validator from its `guardrails_ai.<name>` package, not from `guardrails.hub`. A failed check raises `ValidationError` unless you set the validator's `on_fail` action. The OpenAI client reads `OPENAI_API_KEY` from the environment.
 
         {/* snippet: examples/docs/guardrails-ai/python/app.py#run */}
         ```python app.py
         import openai
-        from guardrails import Guard
-        from guardrails.hub import TwoWords
+        from guardrails import Guard, OnFailAction
+        from guardrails_ai.two_words import TwoWords
 
+        # A validator raises ValidationError on a failed check unless you set on_fail.
+        # FIX replaces the reply with its first two words.
         guard = Guard().use(
-            TwoWords(),
+            TwoWords(on_fail=OnFailAction.FIX),
         )
         response = guard(
             llm_api=openai.chat.completions.create,

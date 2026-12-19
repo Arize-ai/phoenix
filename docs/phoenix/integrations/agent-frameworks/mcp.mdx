@@ -7,16 +7,16 @@ description: "Trace MCP clients and servers, with the client's request and the s
 | --- | --- | --- |
 | Python · TypeScript | Context propagation between client and server, for the spans that other instrumentation records | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-mcp) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-mcp) |
 
-[Model Context Protocol (MCP)](https://modelcontextprotocol.io/) is an open protocol that connects AI assistants to tools and data sources. The OpenInference MCP instrumentor propagates the trace context from an MCP client to its server, so the spans of both processes appear in one trace, in the correct hierarchy.
-
-<Note>
-  The MCP instrumentor does not record its own spans. Record OpenTelemetry spans in both the client and the server, for example with an LLM instrumentor or your own spans, to see a unified trace.
-</Note>
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) is an open protocol that connects AI assistants to tools and data sources. The OpenInference MCP instrumentor propagates the trace context from an MCP client to its server, so the spans of both processes appear in one trace, in the correct hierarchy.
+
+        <Note>
+          The MCP instrumentor does not record its own spans. Record OpenTelemetry spans in both the client and the server, for example with an LLM instrumentor or your own spans, to see a unified trace.
+        </Note>
+
         The example uses the OpenAI Agents SDK as the MCP client and FastMCP for the server. The OpenAI instrumentor records the model calls in both processes.
 
         {/* install: examples/docs/mcp/python/pyproject.toml */}
@@ -192,6 +192,12 @@ description: "Trace MCP clients and servers, with the client's request and the s
   <Tab title="TypeScript" icon="js">
     <Steps>
       <Step title="Install">
+        [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) is an open protocol that connects AI assistants to tools and data sources. The OpenInference MCP instrumentor propagates the trace context from an MCP client to its server, so the spans of both processes appear in one trace, in the correct hierarchy.
+
+        <Note>
+          The MCP instrumentor does not record its own spans. Record OpenTelemetry spans in both the client and the server, for example with an LLM instrumentor or your own spans, to see a unified trace.
+        </Note>
+
         {/* install: js/examples/docs/mcp/package.json */}
         ```bash
         npm install @arizeai/openinference-instrumentation-mcp @arizeai/phoenix-otel @modelcontextprotocol/sdk @opentelemetry/api

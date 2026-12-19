@@ -7,12 +7,12 @@ description: "Trace every crew, agent, task and model call in your CrewAI app."
 | --- | --- | --- |
 | Python | Crew, agent and tool spans, with LLM spans from the instrumentor of the model client | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-crewai) |
 
-[CrewAI](https://www.crewai.com/) is an open-source Python framework that puts role-playing, autonomous AI agents together into collaborative crews and flows.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [CrewAI](https://www.crewai.com/) is an open-source Python framework that puts role-playing, autonomous AI agents together into collaborative crews and flows.
+
         The CrewAI instrumentor records the crew, its agents and their tasks. To see the model calls, also install the instrumentor of the client that CrewAI calls models through. That client depends on your CrewAI version:
 
         - CrewAI earlier than 0.63.0 calls models through LangChain. Install `openinference-instrumentation-langchain`.
