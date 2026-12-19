@@ -40,7 +40,7 @@ from ._criteria import (
 from ._tracing import trace
 from .decision import DecisionModel
 from .llm import LLM, PromptLike
-from .llm.prompts import PromptTemplate, Template
+from .llm.prompts import PromptTemplate, Template, serialize_variable_value
 from .utils import (
     _deprecate_positional_args,
     _deprecate_source_and_heuristic,
@@ -85,12 +85,7 @@ def _smart_string_coerce(value: Any) -> str:
         >>> _smart_string_coerce([1, 2, 3])
         '[1, 2, 3]'
     """
-    if isinstance(value, str):
-        return value
-    try:
-        return json.dumps(value, ensure_ascii=False)
-    except (TypeError, ValueError):
-        return str(value)
+    return serialize_variable_value(value)
 
 
 SmartString = Annotated[str, BeforeValidator(_smart_string_coerce)]
@@ -682,6 +677,8 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
         # If no explicit input_schema, build a type-aware Pydantic model:
         #   - section vars ({{#var}}, {{^var}}) → Any, passed through unchanged
         #     so pystache can iterate lists / use dicts for conditionals
+        #   - f-string vars with a format spec ({score:.2f}) → Any, so the spec
+        #     formats the original value rather than its string form
         #   - string vars ({{var}}, {var}) → SmartString, JSON-serialised if
         #     not already a string (produces valid JSON, unlike str())
         if input_schema is None:
