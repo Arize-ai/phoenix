@@ -684,11 +684,10 @@ class FStringFormatter(TemplateFormatter):
         return variable_types
 
 
-# A replacement field as `str.format` reads it: a variable name, then attribute
-# (`.name`) and index (`[0]`) lookups, an optional conversion, and an optional
-# standard format spec. Names can hold any character that `str.format` doesn't
-# treat as syntax, such as `{user-name}`, except quotes and commas, so JSON such
-# as `{"key": "value"}` doesn't match.
+# Matches a `str.format` replacement field: a name, `.attr` and `[index]`
+# lookups, a conversion, and a standard format spec. Names accept anything
+# `str.format` accepts, such as `{user-name}`, except quotes and commas, which
+# keep JSON such as `{"key": "value"}` from matching.
 _DETECTABLE_F_STRING_FIELD_PATTERN = re.compile(
     r"(?P<name>[^.\[\]!:'\",{}]+)"
     r"(?:\.[^.\[\]!:'\",{}]+|\[[^\[\]{}]+\])*"
@@ -712,9 +711,8 @@ def detect_template_format(template: str) -> TemplateFormat:
     """Detect whether a template uses mustache ({{variable}}) or f-string ({variable}) format.
 
     A single-brace field counts as an f-string variable when it's a valid
-    replacement field, including attribute and index lookups and a standard
-    format spec, such as `{user.name}`, `{items[0]}`, and `{score:.2f}`. JSON
-    objects such as `{"key": "value"}` don't count.
+    replacement field, such as `{user.name}`, `{items[0]}`, or `{score:.2f}`.
+    JSON objects such as `{"key": "value"}` don't count.
 
     **Note**: Escaped JSON in f-strings ({{...}}) looks identical to mustache variables.
     Use explicit template_format parameter for ambiguous cases.
