@@ -88,6 +88,35 @@ class TestMustacheFormatterExtractVariablesWithTypes:
         assert "name" not in result
         assert "email" not in result
 
+    def test_vars_inside_inverted_section_are_extracted(self) -> None:
+        """An inverted section renders against the template's own variables."""
+        formatter = MustacheFormatter()
+        result = formatter.extract_variables_with_types("{{^urgent}}{{customer_name}}{{/urgent}}")
+        assert result == {"urgent": "section", "customer_name": "string"}
+
+    def test_sections_inside_inverted_section_are_extracted(self) -> None:
+        formatter = MustacheFormatter()
+        result = formatter.extract_variables_with_types(
+            "{{^done}}{{#steps}}{{name}}{{/steps}}{{/done}}"
+        )
+        assert result == {"done": "section", "steps": "section"}
+
+    def test_inverted_section_inside_section_reads_item_vars(self) -> None:
+        formatter = MustacheFormatter()
+        result = formatter.extract_variables_with_types(
+            "{{#users}}{{^admin}}{{name}}{{/admin}}{{/users}}"
+        )
+        assert result == {"users": "section"}
+
+    def test_inverted_section_vars_render(self) -> None:
+        template = PromptTemplate(template="{{^urgent}}Dear {{customer_name}},{{/urgent}}")
+        assert set(template.variables) == {
+            "urgent",
+            "customer_name",
+        }
+        rendered = template.render({"urgent": False, "customer_name": "Ada"})
+        assert rendered[0]["content"] == "Dear Ada,"
+
 
 # ---------------------------------------------------------------------------
 # extract_variables_with_types — FStringFormatter (all string)
@@ -104,6 +133,21 @@ class TestFStringFormatterExtractVariablesWithTypes:
         formatter = FStringFormatter()
         result = formatter.extract_variables_with_types("No variables here")
         assert result == {}
+
+    def test_format_spec_vars_keep_their_value(self) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types("{score:.2f} by {name} on turn {turn:03d}")
+        assert result == {"score": "section", "name": "string", "turn": "section"}
+
+    def test_conversion_vars_keep_their_value(self) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types("{doc!r} for {name}")
+        assert result == {"doc": "section", "name": "string"}
+
+    def test_format_spec_takes_precedence_over_plain_field(self) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types("{score} rounds to {score:.2f}")
+        assert result == {"score": "section"}
 
 
 _CANARY_ENV_VAR = "PHOENIX_EVALS_TEMPLATE_TEST_CANARY"
@@ -332,7 +376,7 @@ class TestFStringFormatterFieldAccess:
             pytest.param(
                 "{flag} {count} {empty}",
                 {"flag": True, "count": 3, "empty": None},
-                "True 3 None",
+                "true 3 null",
                 id="scalars",
             ),
             pytest.param("{user.name}", {"user.name": "dotted"}, "dotted", id="dotted-key"),
@@ -349,6 +393,83 @@ class TestFStringFormatterFieldAccess:
     def test_missing_variable_raises_key_error(self) -> None:
         with pytest.raises(KeyError):
             FStringFormatter().render("{missing}", {})
+
+
+# ---------------------------------------------------------------------------
+# Rendering non-string values
+# ---------------------------------------------------------------------------
+
+
+class TestNonStringValuesRenderAsJson:
+    @pytest.mark.parametrize(
+        "template, template_format",
+        [
+            pytest.param("Context: {{doc}}", TemplateFormat.MUSTACHE, id="mustache"),
+            pytest.param("Context: {doc}", TemplateFormat.F_STRING, id="f-string"),
+        ],
+    )
+    def test_dict_values_render_as_json(
+        self, template: str, template_format: TemplateFormat
+    ) -> None:
+        prompt = PromptTemplate(template=template, template_format=template_format)
+        rendered = prompt.render({"doc": {"text": "héllo", "tags": ["a", "b"], "n": 1}})
+        assert rendered[0]["content"] == 'Context: {"text": "héllo", "tags": ["a", "b"], "n": 1}'
+
+    def test_message_list_values_render_as_json(self) -> None:
+        prompt = PromptTemplate(
+            template=[
+                {"role": "system", "content": "Labels: {{labels}}"},
+                {"role": "user", "content": [{"type": "text", "text": "Flags: {{flags}}"}]},
+            ]
+        )
+        rendered = prompt.render({"labels": ["good", "bad"], "flags": {"strict": True}})
+        assert rendered[0]["content"] == 'Labels: ["good", "bad"]'
+        assert rendered[1]["content"] == [{"type": "text", "text": 'Flags: {"strict": true}'}]
+
+    def test_deprecated_template_values_render_as_json(self) -> None:
+        with pytest.warns(DeprecationWarning):
+            template = Template(template="Context: {{doc}}")
+        assert template.render({"doc": {"text": "hello"}}) == 'Context: {"text": "hello"}'
+
+    def test_values_json_cannot_represent_render_as_str(self) -> None:
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": {1, 2}})
+        assert rendered == "Value: {1, 2}"
+
+    def test_mustache_section_values_keep_their_structure(self) -> None:
+        rendered = MustacheFormatter().render(
+            "{{#docs}}- {{text}}\n{{/docs}}{{^docs}}none{{/docs}}",
+            {"docs": [{"text": "a"}, {"text": "b"}]},
+        )
+        assert rendered == "- a\n- b\n"
+
+    def test_mustache_dotted_lookup_reads_root_object(self) -> None:
+        rendered = MustacheFormatter().render("{{user.name}}", {"user": {"name": "Ada"}})
+        assert rendered == "Ada"
+
+    def test_f_string_format_spec_formats_original_value(self) -> None:
+        rendered = FStringFormatter().render(
+            "{score:.2f} ({score}), turn {turn:03d}", {"score": 0.87654, "turn": 7}
+        )
+        assert rendered == "0.88 (0.87654), turn 007"
+
+    @pytest.mark.parametrize(
+        "value, expected",
+        [
+            pytest.param({"a": 1}, '|{"a": 1}  |', id="dict"),
+            pytest.param([1, 2], "|[1, 2]    |", id="list"),
+            pytest.param(None, "|null      |", id="none"),
+            pytest.param("text", "|text      |", id="string"),
+            pytest.param(7, "|7         |", id="int"),
+        ],
+    )
+    def test_f_string_format_spec_on_json_value_formats_its_json(
+        self, value: Any, expected: str
+    ) -> None:
+        assert FStringFormatter().render("|{value:<10}|", {"value": value}) == expected
+
+    def test_f_string_conversion_uses_python_value(self) -> None:
+        rendered = FStringFormatter().render("{doc!r}", {"doc": {"a": 1}})
+        assert rendered == "{'a': 1}"
 
 
 # ---------------------------------------------------------------------------

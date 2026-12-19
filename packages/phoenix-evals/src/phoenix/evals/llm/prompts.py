@@ -10,6 +10,7 @@ The module supports template rendering with variable substitution using either
 mustache ({{variable}}) or f-string ({variable}) syntax.
 """
 
+import json
 import re
 import warnings
 from abc import ABC, abstractmethod
@@ -265,6 +266,21 @@ class Message(TypedDict):
 PromptLike = Union[str, List[Dict[str, Any]], List[Message]]
 
 
+def serialize_variable_value(value: Any) -> str:
+    """Returns the text that a template variable's value renders as.
+
+    A string renders as is. Any other value renders as JSON, so a dict reaches
+    the prompt as `{"key": "value"}` rather than as a Python repr. A value that
+    JSON can't represent renders with `str()`.
+    """
+    if isinstance(value, str):
+        return value
+    try:
+        return json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return str(value)
+
+
 class TemplateFormatter(ABC):
     """Abstract base class for template formatters."""
 
@@ -298,8 +314,10 @@ class TemplateFormatter(ABC):
     ) -> Dict[str, Literal["string", "section"]]:
         """Extract variable names with type info from a template.
 
-        Default implementation treats all variables as "string" type.
-        Override in subclasses for richer type information (e.g., Mustache sections).
+        A "string" variable renders as text, and a non-string value is
+        JSON-serialized. A "section" variable keeps its value as is, because the
+        template reads into it or formats it. The default implementation treats
+        all variables as "string".
 
         Args:
             template (str): The template string to analyze.
@@ -308,6 +326,13 @@ class TemplateFormatter(ABC):
             Dict mapping variable names to "string" or "section".
         """
         return {var: "string" for var in self.extract_variables(template)}
+
+
+def _list_parse_tree_nodes(parsed: Any) -> List[Any]:
+    """Returns the top-level nodes of a template that pystache parsed."""
+    if isinstance(parsed, list):
+        return parsed
+    return list(getattr(parsed, "_parse_tree", []))
 
 
 class MustacheFormatter(TemplateFormatter):
@@ -331,9 +356,15 @@ class MustacheFormatter(TemplateFormatter):
             variables (Dict[str, Any]): The variables to substitute.
 
         Returns:
-            str: The rendered template. Values are **not** HTML-escaped.
+            str: The rendered template. Values are **not** HTML-escaped, and a
+            non-string value of a "string" variable is JSON-serialized.
         """
-        return self._renderer.render(template, variables)  # type: ignore
+        variable_types = self.extract_variables_with_types(template)
+        serialized_variables = {
+            name: serialize_variable_value(value) if variable_types.get(name) == "string" else value
+            for name, value in variables.items()
+        }
+        return self._renderer.render(template, serialized_variables)  # type: ignore
 
     def extract_variables(self, template: str) -> List[str]:
         """Extract variable names from a mustache template.
@@ -358,7 +389,9 @@ class MustacheFormatter(TemplateFormatter):
         and should accept any Python value (list, dict, etc.) so pystache can
         iterate or conditionally render them. All other variables (``{{var}}``,
         ``{{{var}}}``) are typed as ``"string"`` and will be JSON-serialized if
-        they are not already strings.
+        they are not already strings. Variables inside an inverted section are
+        top-level variables, but variables inside a section are read from each
+        item and aren't included.
 
         When the same variable name appears as both a section and a string node
         (uncommon but valid), ``"section"`` takes precedence.
@@ -370,30 +403,30 @@ class MustacheFormatter(TemplateFormatter):
             Dict mapping each top-level variable name to ``"string"`` or
             ``"section"``.
         """
-        parsed = pystache.parse(template)
-        parse_tree: List[Any] = []
-        if hasattr(parsed, "_parse_tree"):
-            parse_tree = parsed._parse_tree
-        elif isinstance(parsed, list):
-            parse_tree = parsed
-
         variables: Dict[str, Literal["string", "section"]] = {}
-        for node in parse_tree:
-            if isinstance(node, (_SectionNode, _InvertedNode)):
-                key = getattr(node, "key", None)
-                if key and isinstance(key, str):
-                    root = key if key == "." else key.split(".")[0]
-                    variables[root] = "section"
-            elif isinstance(node, (_EscapeNode, _LiteralNode)):
-                key = getattr(node, "key", None)
-                if key and isinstance(key, str):
-                    root = key if key == "." else key.split(".")[0]
-                    # Dotted lookups (e.g. {{user.name}}) require the root
-                    # object to remain structured so Mustache can traverse it.
-                    if "." in key and key != ".":
+        # An inverted section renders only when its key is empty, against the
+        # same context as the rest of the template, so its variables are
+        # top-level variables. A section's variables are read from each item.
+        pending_parse_trees = [_list_parse_tree_nodes(pystache.parse(template))]
+        while pending_parse_trees:
+            for node in pending_parse_trees.pop():
+                if isinstance(node, (_SectionNode, _InvertedNode)):
+                    key = getattr(node, "key", None)
+                    if key and isinstance(key, str):
+                        root = key if key == "." else key.split(".")[0]
                         variables[root] = "section"
-                    else:
-                        variables.setdefault(root, "string")
+                    if isinstance(node, _InvertedNode):
+                        pending_parse_trees.append(_list_parse_tree_nodes(node.parsed_section))
+                elif isinstance(node, (_EscapeNode, _LiteralNode)):
+                    key = getattr(node, "key", None)
+                    if key and isinstance(key, str):
+                        root = key if key == "." else key.split(".")[0]
+                        # Dotted lookups (e.g. {{user.name}}) require the root
+                        # object to remain structured so Mustache can traverse it.
+                        if "." in key and key != ".":
+                            variables[root] = "section"
+                        else:
+                            variables.setdefault(root, "string")
         return variables
 
 
@@ -542,6 +575,9 @@ def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_dep
                 f"Template field '{field_name}' is nested too deeply in a format spec"
             )
         value = _resolve_f_string_field(field_name=field_name, variables=variables)
+        if conversion is None and not format_spec:
+            rendered_parts.append(serialize_variable_value(value))
+            continue
         try:
             value = formatter.convert_field(value, conversion)
         except ValueError:
@@ -558,6 +594,10 @@ def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_dep
         _check_format_spec_size(
             field_name=field_name, format_spec=format_spec or "", rendered_spec=rendered_spec
         )
+        if getattr(type(value), "__format__", None) is object.__format__:
+            # Values such as dicts, lists, and None accept no format spec, so the
+            # spec applies to the JSON text they render as without one.
+            value = serialize_variable_value(value)
         try:
             rendered_parts.append(format(value, rendered_spec))
         except (TypeError, ValueError):
@@ -575,6 +615,11 @@ class FStringFormatter(TemplateFormatter):
     Fields support attribute and index lookups, such as `{user.name}` and
     `{items[0]}`. Positional fields, names that start with `_`, and lookups
     that reach code or interpreter state raise `PhoenixTemplateRenderError`.
+
+    A field without a format spec or conversion renders a non-string value as
+    JSON. A field with one, such as `{score:.2f}`, formats the value as
+    `str.format` does, except that a value with no format spec support, such
+    as a dict or `None`, is formatted as its JSON text.
     """
 
     def render(self, template: str, variables: Dict[str, Any]) -> str:
@@ -612,6 +657,31 @@ class FStringFormatter(TemplateFormatter):
                 field_names.append(field_name)
 
         return field_names
+
+    def extract_variables_with_types(
+        self, template: str
+    ) -> Dict[str, Literal["string", "section"]]:
+        """Extract variable names with type info from an f-string template.
+
+        A variable with a format spec or a conversion, such as `{score:.2f}` or
+        `{doc!r}`, is typed as "section" so that it keeps its value for the spec
+        or conversion to format. All other variables are typed as "string".
+
+        Args:
+            template (str): The f-string template to analyze.
+
+        Returns:
+            Dict mapping each variable name to "string" or "section".
+        """
+        variable_types: Dict[str, Literal["string", "section"]] = {}
+        for _, field_name, format_spec, conversion in Formatter().parse(template):
+            if field_name is None:
+                continue
+            if format_spec or conversion:
+                variable_types[field_name] = "section"
+            else:
+                variable_types.setdefault(field_name, "string")
+        return variable_types
 
 
 def detect_template_format(template: str) -> TemplateFormat:
@@ -1199,9 +1269,11 @@ class PromptTemplate:
 
         Section variables (``{{#var}}``, ``{{^var}}``) are classified as
         ``"section"`` and accept any Python value (list, dict, bool, etc.) so
-        pystache can iterate or conditionally render them.  All other variables
-        are classified as ``"string"`` and will be JSON-serialised when a
-        non-string value is supplied.
+        pystache can iterate or conditionally render them. The roots of dotted
+        Mustache lookups (``{{user.name}}``) and f-string variables with a format
+        spec (``{score:.2f}``) are also ``"section"``, so they keep their value.
+        All other variables are classified as ``"string"`` and will be
+        JSON-serialised when a non-string value is supplied.
 
         When the same variable appears in multiple messages or content parts,
         ``"section"`` takes precedence over ``"string"``.
