@@ -1,17 +1,49 @@
 ---
 title: "Dify"
-sidebarTitle: "Overview"
-description: Dify lets you visually build, orchestrate, and deploy AI-native apps using LLMs, with low-code workflows and agent frameworks for fast deployment.
+description: "Send the traces of your Dify apps to Phoenix, with workflow steps, tool calls and session data, from Dify's monitoring settings."
 ---
 
-<Card title="Dify" href="https://dify.ai/" icon="globe" horizontal>
-  [](https://dify.ai/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| No code | Workflow steps, tool calls and session data | Dify's [built-in Phoenix tracing](https://docs.dify.ai/en/guides/monitoring/integrate-external-ops-tools/integrate-phoenix) |
+
+<Tabs>
+  <Tab title="Dify UI" icon="browser">
+    <Steps>
+      <Step title="Install">
+        [Dify](https://dify.ai/) lets you build, orchestrate and deploy AI apps with low-code workflows and agents. Dify sends traces to Phoenix itself, so you install nothing in your app.
+
+        You need a running Phoenix that Dify can reach over the network. To run one locally, in a container, or on your own infrastructure, see [Start Phoenix](/docs/phoenix/get-started#run-phoenix). A local instance serves at `http://localhost:6006`.
+      </Step>
+      <Step title="Connect to Phoenix">
+        Dify needs the Phoenix endpoint, such as `https://phoenix.example.com`. If your Phoenix has [authentication](/docs/phoenix/self-hosting/features/authentication) on, Dify also needs an API key from the **Settings** page of your Phoenix.
+
+        1. Open the Dify application that you want to monitor.
+        2. In the left sidebar, go to **Monitoring**.
+        3. On the **Monitoring** page, select Phoenix in the **Tracing** drop-down.
+        4. Enter your Phoenix endpoint and API key, then save. The **Monitoring** page shows the status of the connection.
+
+        <Frame>
+          <iframe src="https://cdn.iframe.ly/JC08HhsU" allowFullScreen className="aspect-video" title="Configure Phoenix tracing on the Dify Monitoring page"></iframe>
+        </Frame>
+      </Step>
+      <Step title="Run your app">
+        Run your Dify app as usual, for example from its chat or workflow page. Dify sends a trace to Phoenix for each run.
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each trace shows the workflow steps, tool calls and session data of a run. The [Dify documentation](https://docs.dify.ai/en/guides/monitoring/integrate-external-ops-tools/integrate-phoenix) lists the data that Dify captures.
+
+        <Frame>
+        ![Dify workflow trace and span attributes in Phoenix](https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-dify-traces.png)
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/dify.avif">
-    [**Dify Tracing**](/docs/phoenix/integrations/platforms/dify/dify-tracing)
-  </Card>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langflow.avif" href="/docs/phoenix/integrations/platforms/langflow" title="Langflow"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/n8n.avif" href="/docs/phoenix/integrations/platforms/n8n" title="n8n"/>
 </Columns>
-
-

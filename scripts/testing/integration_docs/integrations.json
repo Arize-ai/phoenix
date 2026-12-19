@@ -1008,19 +1008,20 @@
     },
     {
       "id": "portkey-python",
-      "document": "docs/phoenix/integrations/python/portkey/portkey-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/portkey.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Basic Usage with OpenAI",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY",
         "PORTKEY_API_KEY"
       ],
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -1342,15 +1343,17 @@
     },
     {
       "id": "claude-managed-agents-python-lint",
-      "document": "docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/claude-managed-agents.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup tracing",
-      "run_section": "Run Claude Managed Agents",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
-        "language": "python"
+        "language": "python",
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "verification": {
         "kind": "phoenix_spans"
@@ -1358,26 +1361,27 @@
     },
     {
       "id": "scalekit-javascript-lint",
-      "document": "docs/phoenix/integrations/platforms/scalekit/scalekit-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/scalekit.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Setup",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
         "language": "javascript",
         "filename": "instrumentation.ts",
-        "run_filename": "example.ts",
+        "run_filename": "app.ts",
         "code_block_index": "0",
-        "run_code_block_index": "2"
+        "run_code_block_index": "1"
       },
       "additional_sections": [
         {
-          "section": "Setup",
+          "section": "Run your app",
           "filename": "traced-tools.ts",
           "language": "javascript",
-          "code_block_index": "1"
+          "code_block_index": "0"
         }
       ],
       "verification": {
@@ -1788,10 +1792,12 @@
     },
     {
       "id": "dify-always-skip",
-      "document": "docs/phoenix/integrations/platforms/dify/dify-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/dify.mdx",
+      "tab": "Dify UI",
       "language": "skip",
-      "install_section": "",
-      "run_section": "",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "skip_only",
@@ -1803,10 +1809,12 @@
     },
     {
       "id": "langflow-always-skip",
-      "document": "docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/langflow.mdx",
+      "tab": "Docker",
       "language": "skip",
-      "install_section": "",
-      "run_section": "",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "skip_only",
@@ -1818,10 +1826,12 @@
     },
     {
       "id": "prompt-flow-always-skip",
-      "document": "docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/prompt-flow.mdx",
+      "tab": "Python",
       "language": "skip",
-      "install_section": "",
-      "run_section": "",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "skip_only",
@@ -1850,10 +1860,12 @@
     },
     {
       "id": "truefoundry-always-skip",
-      "document": "docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/truefoundry.mdx",
+      "tab": "TrueFoundry dashboard",
       "language": "skip",
-      "install_section": "",
-      "run_section": "",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "skip_only",
@@ -1880,10 +1892,12 @@
     },
     {
       "id": "n8n-always-skip",
-      "document": "docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/n8n.mdx",
+      "tab": "Self-hosted",
       "language": "skip",
-      "install_section": "",
-      "run_section": "",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "skip_only",
@@ -1895,10 +1909,12 @@
     },
     {
       "id": "openwebui-always-skip",
-      "document": "docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx",
+      "document": "docs/phoenix/integrations/platforms/openwebui.mdx",
+      "tab": "Self-hosted",
       "language": "skip",
-      "install_section": "",
-      "run_section": "",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "skip_only",
@@ -2138,14 +2154,14 @@
     {
       "id": "qdrant-python-lint",
       "document": "docs/phoenix/integrations/vector-databases/qdrant.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Full Script",
-      "run_section": "Full Script",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "setup": {
         "source": "section_code",
-        "language": "python",
-        "filename": "qdrant_trace.py"
+        "language": "python"
       },
       "output": {
         "require_non_empty": false

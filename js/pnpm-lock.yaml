@@ -113,6 +113,9 @@ catalogs:
     '@ai-sdk/otel':
       specifier: ^1.0.152
       version: 1.0.152
+    '@anthropic-ai/claude-agent-sdk':
+      specifier: ^0.3.351
+      version: 0.3.351
     '@anthropic-ai/sdk':
       specifier: ^1.16.0
       version: 1.22.0
@@ -1047,7 +1050,7 @@ importers:
   examples/docs/claude-agent-sdk:
     dependencies:
       '@anthropic-ai/claude-agent-sdk':
-        specifier: ^0.3.351
+        specifier: 'catalog:'
         version: 0.3.351(@anthropic-ai/sdk@0.111.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(supports-color@10.2.2)(zod@4.6.7))(zod@4.6.7)
       '@arizeai/openinference-instrumentation-claude-agent-sdk':
         specifier: ^0.3.14
@@ -1066,23 +1069,61 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  examples/docs/claude-code:
+    dependencies:
+      '@anthropic-ai/claude-agent-sdk':
+        specifier: 'catalog:'
+        version: 0.3.351(@anthropic-ai/sdk@0.111.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(supports-color@10.2.2)(zod@4.6.7))(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  examples/docs/claude-managed-agents:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 'catalog:'
+        version: 1.22.0(zod@4.6.7)
+      '@arizeai/openinference-core':
+        specifier: ^2.9.3
+        version: 2.9.3
+      '@arizeai/phoenix-otel':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-otel
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   examples/docs/langchain:
     dependencies:
       '@arizeai/openinference-instrumentation-langchain':
         specifier: ^4.2.1
-        version: 4.2.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(supports-color@10.2.2)
+        version: 4.2.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(supports-color@10.2.2)
       '@arizeai/phoenix-otel':
         specifier: workspace:*
         version: link:../../../packages/phoenix-otel
       '@langchain/anthropic':
         specifier: 'catalog:'
-        version: 1.6.10(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))
+        version: 1.6.10(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))
       '@langchain/core':
         specifier: 'catalog:'
         version: 1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
       langchain:
         specifier: 'catalog:'
-        version: 1.6.12(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(ws@8.22.2)
+        version: 1.6.12(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(ws@8.22.2)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1250,6 +1291,25 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  examples/docs/scalekit:
+    dependencies:
+      '@arizeai/phoenix-otel':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-otel
+      '@scalekit-sdk/node':
+        specifier: ^2.24.0
+        version: 2.24.0(debug@4.4.3(supports-color@10.2.2))(express@5.3.0(supports-color@10.2.2))(supports-color@10.2.2)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   examples/docs/tanstack-ai:
     dependencies:
       '@arizeai/openinference-tanstack-ai':
@@ -1369,7 +1429,7 @@ importers:
         version: 1.10.0
       '@vercel/otel':
         specifier: ^2.3.0
-        version: 2.3.0(@opentelemetry/api-logs@0.223.3)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.301.1(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))
+        version: 2.3.0(@opentelemetry/api-logs@0.223.3)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.223.3(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))
       ai:
         specifier: 'catalog:'
         version: 7.0.152(zod@4.6.7)
@@ -2507,6 +2567,9 @@ packages:
     peerDependencies:
       ai: ^6.0.0
 
+  '@bufbuild/protobuf@2.17.0':
+    resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
+
   '@cfworker/json-schema@4.1.6':
     resolution: {integrity: sha512-YzVGTHXf4bzlyAL5KAvHYCdNbbt6zM5cYkAgxqxQPDQM6aZ4ShIIN5yJ+6q7YeonnevxT8k/LmD2tJi/jOiKkg==}
 
@@ -2628,6 +2691,18 @@ packages:
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
+
+  '@connectrpc/connect-node@2.4.1':
+    resolution: {integrity: sha512-5fq5fnDwO/MK5geNMqPm3pGw3Ayumz6mBqkucqAhSV9rxC2ZMvQOXLLl3jRAikGW3juZl3HV2ll1UXCaTRklWA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.7.0
+      '@connectrpc/connect': 2.4.1
+
+  '@connectrpc/connect@2.4.1':
+    resolution: {integrity: sha512-Ks663P4Zr4+VEkiw5MNW0egdpZ7u6XBN2SIeWilzQr83/wgoxc4N2tILJhFdj7HH4i3XfrTZwvkK9OTiiuk7RA==}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.7.0
 
   '@csstools/color-helpers@5.1.0':
     resolution: {integrity: sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==}
@@ -3928,6 +4003,12 @@ packages:
     engines: {node: ^18.19.0 || >=20.6.0}
     peerDependencies:
       '@opentelemetry/api': ^1.0.0
+
+  '@opentelemetry/instrumentation@0.223.3':
+    resolution: {integrity: sha512-gx9tVXX/+xB6V2uQ8sx74vCtUgMNBlLCkwoINBfVVKAfu1EIcA1aY+IQUfs8MQ0CIk8JslNocQUyU3JIP890Iw==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': ^1.3.0
 
   '@opentelemetry/instrumentation@0.301.1':
     resolution: {integrity: sha512-gKk+ExdRO31HuMf6/iY9JIow2I/qnPqQbu+wnhMXNtl4dPsLEBOWqvK/i08Pv5zCLRHxCYZzKr8s0pfztS+Odg==}
@@ -5345,6 +5426,18 @@ packages:
 
   '@sagold/json-query@6.2.0':
     resolution: {integrity: sha512-7bOIdUE6eHeoWtFm8TvHQHfTVSZuCs+3RpOKmZCDBIOrxpvF/rNFTeuvIyjHva/RR0yVS3kQtr+9TW72LQEZjA==}
+
+  '@scalekit-sdk/node@2.24.0':
+    resolution: {integrity: sha512-PYjtRIOTkE1cSzLDYQkRZ5R0l2eXjA1HviyhmuH4Tfb2qkNuPT3A8S8nvOWrT5dlNAvOpR2EtckNSVjq482QGg==}
+    engines: {node: '>=18.14.1'}
+    peerDependencies:
+      express: ^4.18.0 || ^5.0.0
+      next: ^13.4.0 || ^14.0.0 || ^15.0.0 || ^16.0.0
+    peerDependenciesMeta:
+      express:
+        optional: true
+      next:
+        optional: true
 
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
@@ -11794,7 +11887,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@arizeai/openinference-instrumentation-langchain@4.2.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(supports-color@10.2.2)':
+  '@arizeai/openinference-instrumentation-langchain@4.2.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(supports-color@10.2.2)':
     dependencies:
       '@arizeai/openinference-core': 2.8.3
       '@arizeai/openinference-semantic-conventions': 2.17.0
@@ -12465,6 +12558,8 @@ snapshots:
       '@mediapipe/tasks-text': 0.10.35
       ai: 7.0.152(zod@4.6.7)
 
+  '@bufbuild/protobuf@2.17.0': {}
+
   '@cfworker/json-schema@4.1.6': {}
 
   '@changesets/apply-release-plan@8.1.1':
@@ -12682,6 +12777,15 @@ snapshots:
 
   '@colors/colors@1.5.0':
     optional: true
+
+  '@connectrpc/connect-node@2.4.1(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.1(@bufbuild/protobuf@2.17.0))':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.4.1(@bufbuild/protobuf@2.17.0)
+
+  '@connectrpc/connect@2.4.1(@bufbuild/protobuf@2.17.0)':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
 
   '@csstools/color-helpers@5.1.0': {}
 
@@ -13467,7 +13571,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@langchain/anthropic@1.6.10(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))':
+  '@langchain/anthropic@1.6.10(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))':
     dependencies:
       '@anthropic-ai/sdk': 1.22.0(zod@4.6.7)
       '@langchain/core': 1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
@@ -13509,7 +13613,7 @@ snapshots:
     dependencies:
       '@langchain/core': 1.2.2(@opentelemetry/api@1.9.1)(openai@6.49.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
 
-  '@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))':
+  '@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))':
     dependencies:
       '@langchain/core': 1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
 
@@ -13521,7 +13625,7 @@ snapshots:
       p-queue: 9.3.5
       p-retry: 7.1.1
 
-  '@langchain/langgraph-sdk@1.18.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@langchain/langgraph-sdk@1.18.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@langchain/core': 1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
       '@langchain/protocol': 0.0.21
@@ -13544,11 +13648,11 @@ snapshots:
       - react
       - react-dom
 
-  '@langchain/langgraph@1.8.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)':
+  '@langchain/langgraph@1.8.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)':
     dependencies:
       '@langchain/core': 1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
-      '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))
-      '@langchain/langgraph-sdk': 1.18.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))
+      '@langchain/langgraph-sdk': 1.18.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@langchain/protocol': 0.0.21
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
@@ -14225,6 +14329,15 @@ snapshots:
       '@opentelemetry/sdk-trace': 2.12.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/semantic-conventions': 1.45.0
     optional: true
+
+  '@opentelemetry/instrumentation@0.223.3(@opentelemetry/api@1.10.0)(supports-color@10.2.2)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/api-logs': 0.223.3
+      import-in-the-middle: 3.6.0
+      require-in-the-middle: 8.0.1(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
 
   '@opentelemetry/instrumentation@0.301.1(@opentelemetry/api@1.10.0)(supports-color@10.2.2)':
     dependencies:
@@ -15207,6 +15320,20 @@ snapshots:
       '@sagold/json-pointer': 5.1.2
       ebnf: 1.9.1
 
+  '@scalekit-sdk/node@2.24.0(debug@4.4.3(supports-color@10.2.2))(express@5.3.0(supports-color@10.2.2))(supports-color@10.2.2)':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.4.1(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-node': 2.4.1(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.1(@bufbuild/protobuf@2.17.0))
+      axios: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      jose: 6.2.17
+      qs: 6.17.2
+    optionalDependencies:
+      express: 5.3.0(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
   '@sec-ant/readable-stream@0.4.1': {}
 
   '@shikijs/core@1.29.2':
@@ -15973,11 +16100,11 @@ snapshots:
 
   '@vercel/oidc@3.2.0': {}
 
-  '@vercel/otel@2.3.0(@opentelemetry/api-logs@0.223.3)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.301.1(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))':
+  '@vercel/otel@2.3.0(@opentelemetry/api-logs@0.223.3)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.223.3(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/api-logs': 0.223.3
-      '@opentelemetry/instrumentation': 0.301.1(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+      '@opentelemetry/instrumentation': 0.223.3(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
       '@opentelemetry/resources': 3.1.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-logs': 0.223.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-metrics': 2.12.1(@opentelemetry/api@1.10.0)
@@ -18616,11 +18743,11 @@ snapshots:
       - react-dom
       - ws
 
-  langchain@1.6.12(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(ws@8.22.2):
+  langchain@1.6.12(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(ws@8.22.2):
     dependencies:
       '@langchain/core': 1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
-      '@langchain/langgraph': 1.8.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)
-      '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))
+      '@langchain/langgraph': 1.8.1(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)
+      '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.6(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2))
       langsmith: 0.12.0(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.301.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(openai@7.77.0(@aws-sdk/credential-provider-node@3.973.1)(@smithy/signature-v4@5.7.6)(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(ws@8.22.2)
       zod: 4.6.7
     transitivePeerDependencies:

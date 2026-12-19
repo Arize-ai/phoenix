@@ -364,68 +364,9 @@
                   "phoenix/integrations/platforms/n8n",
                   "phoenix/integrations/platforms/openwebui",
                   "phoenix/integrations/platforms/prompt-flow",
+                  "phoenix/integrations/platforms/portkey",
                   "phoenix/integrations/platforms/scalekit",
-                  "phoenix/integrations/platforms/truefoundry",
-                  {
-                    "group": "Claude managed agents",
-                    "pages": [
-                      "phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing"
-                    ]
-                  },
-                  {
-                    "group": "Dify",
-                    "pages": [
-                      "phoenix/integrations/platforms/dify/dify-tracing"
-                    ]
-                  },
-                  {
-                    "group": "Langflow",
-                    "pages": [
-                      "phoenix/integrations/platforms/langflow/langflow-tracing"
-                    ]
-                  },
-                  {
-                    "group": "N8n",
-                    "pages": [
-                      "phoenix/integrations/platforms/n8n/n8n-tracing"
-                    ]
-                  },
-                  {
-                    "group": "Openwebui",
-                    "pages": [
-                      "phoenix/integrations/platforms/openwebui/openwebui-tracing"
-                    ]
-                  },
-                  {
-                    "group": "Prompt flow",
-                    "pages": [
-                      "phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing"
-                    ]
-                  },
-                  {
-                    "group": "Scalekit",
-                    "pages": [
-                      "phoenix/integrations/platforms/scalekit/scalekit-tracing"
-                    ]
-                  },
-                  {
-                    "group": "Truefoundry",
-                    "pages": [
-                      "phoenix/integrations/platforms/truefoundry/truefoundry-tracing"
-                    ]
-                  }
-                ]
-              },
-              {
-                "group": "Python",
-                "pages": [
-                  "phoenix/integrations/python/portkey",
-                  {
-                    "group": "Portkey",
-                    "pages": [
-                      "phoenix/integrations/python/portkey/portkey-tracing"
-                    ]
-                  }
+                  "phoenix/integrations/platforms/truefoundry"
                 ]
               },
               {

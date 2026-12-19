@@ -11,11 +11,16 @@ updates:
       - "/examples/docs"
       - "/examples/docs/agentspec/python"
       - "/examples/docs/atomic-agents/python"
+      - "/examples/docs/azure-ai-evaluation/python"
       - "/examples/docs/beeai/python"
+      - "/examples/docs/cleanlab/python"
       - "/examples/docs/crewai/python"
       - "/examples/docs/guardrails-ai/python"
+      - "/examples/docs/mlflow/python"
       - "/examples/docs/openlit/python"
+      - "/examples/docs/prompt-flow/python"
       - "/examples/docs/semantic-kernel/python"
+      - "/examples/docs/uqlm/python"
     schedule:
       interval: "weekly"
     cooldown:
@@ -51,6 +56,7 @@ updates:
     allow:
       - dependency-name: "openai"
       - dependency-name: "@arizeai/openinference-instrumentation-openai"
+      - dependency-name: "@anthropic-ai/claude-agent-sdk"
       - dependency-name: "@anthropic-ai/sdk"
       - dependency-name: "langchain"
       - dependency-name: "@langchain/core"

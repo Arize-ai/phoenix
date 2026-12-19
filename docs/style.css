@@ -1395,3 +1395,199 @@ div.justify-center:has(> iframe[src*='/docs-diagrams/']) {
 div.justify-center > iframe[src*='/docs-diagrams/'] {
   margin-block: 1.25rem;
 }
+
+/* The integrations landing page: every integration as a tile, with filters
+   (docs/snippets/integration-tiles.jsx). */
+.px-tiles__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1.5rem 0.5rem;
+}
+
+.px-tiles__search {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+
+.px-tiles__search input {
+  width: 100%;
+  height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0 0.875rem;
+  border: 1px solid var(--px-line-strong);
+  border-radius: var(--px-radius-lg);
+  background: var(--px-bg);
+  color: var(--px-t1);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.px-tiles__search input::placeholder {
+  color: var(--px-t3);
+}
+
+.px-tiles__search input:focus-visible,
+.px-tiles button:focus-visible,
+#content .px-tiles a.px-tile:focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: 2px;
+}
+
+.px-tiles__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.px-tiles__languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: var(--px-radius-lg);
+  background: var(--px-fill);
+}
+
+.px-tiles__languages button {
+  min-width: 2.75rem;
+  height: 2.375rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--px-radius-md);
+  background: transparent;
+  color: var(--px-t2);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.px-tiles__languages button[aria-pressed="true"] {
+  background: var(--px-bg);
+  color: var(--px-t1);
+  box-shadow: 0 0 0 1px var(--px-line-strong);
+}
+
+.px-tiles__categories {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.px-tiles__categories button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--px-line-strong);
+  border-radius: var(--px-radius-pill);
+  background: var(--px-bg);
+  color: var(--px-t2);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.px-tiles__categories button[aria-pressed="true"] {
+  border-color: var(--px-t1);
+  background: var(--px-t1);
+  color: var(--px-bg);
+}
+
+.px-tiles__count {
+  font-family: var(--px-font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.px-tiles__section {
+  margin-top: 2.5rem;
+}
+
+#content .px-tiles h2.px-tiles__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--px-line);
+  color: var(--px-t1);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+#content .px-tiles h2.px-tiles__heading .px-tiles__count {
+  color: var(--px-t3);
+}
+
+.px-tiles__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+
+#content .px-tiles a.px-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--px-line);
+  border-radius: var(--px-radius-lg);
+  background: var(--px-bg);
+  color: var(--px-t1);
+  text-decoration: none;
+}
+
+#content .px-tiles a.px-tile:hover {
+  border-color: var(--px-line-strong);
+  background: var(--px-surface);
+}
+
+.px-tile__mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--px-radius-md);
+  background: var(--px-fill);
+  color: var(--px-t2);
+  font: 600 0.8125rem var(--px-font-mono);
+}
+
+.px-tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.px-tile__name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.px-tile__languages {
+  color: var(--px-t3);
+  font-family: var(--px-font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+}
+
+.px-tiles__empty {
+  margin-top: 2.5rem;
+  color: var(--px-t2);
+}
