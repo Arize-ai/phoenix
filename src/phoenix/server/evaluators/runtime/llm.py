@@ -325,38 +325,54 @@ class LLMEvaluator(BaseEvaluator):
                     for annotation_name, config in zip(annotation_names, categorical_configs):
                         scores_by_label = {value.label: value.score for value in config.values}
                         tool_call = tool_call_by_name.get(config.name)
-                        args = json.loads(tool_call["arguments"]) if tool_call is not None else {}
-                        label = args.get("label")
                         if tool_call is None:
                             invalid = (
                                 f"categorical output {annotation_name!r} was not answered: "
                                 f"the model called no tool named {config.name!r}"
                             )
-                        elif label is None:
-                            invalid = (
-                                "LLM response missing required 'label' field in tool call arguments"
-                            )
-                        elif not isinstance(label, str) or label not in scores_by_label:
-                            invalid = (
-                                f"categorical output {annotation_name!r} returned invalid label "
-                                f"{label!r}; expected one of {sorted(scores_by_label)!r}"
-                            )
                         else:
-                            results.append(
-                                EvaluationResult(
-                                    name=annotation_name,
-                                    annotator_kind="LLM",
-                                    label=label,
-                                    score=scores_by_label[label],
-                                    explanation=args.get("explanation"),
-                                    metadata={},
-                                    error=None,
-                                    trace_id=trace_id,
-                                    start_time=start_time,
-                                    end_time=datetime.now(timezone.utc),
+                            parsed_args: Any = None
+                            parse_failed = False
+                            try:
+                                parsed_args = json.loads(tool_call["arguments"])
+                            except (json.JSONDecodeError, TypeError):
+                                parse_failed = True
+                            if parse_failed:
+                                invalid = (
+                                    f"categorical output {annotation_name!r} returned invalid "
+                                    "JSON in tool call arguments"
                                 )
-                            )
-                            continue
+                            elif not isinstance(parsed_args, dict):
+                                invalid = (
+                                    f"categorical output {annotation_name!r} returned non-object "
+                                    f"JSON ({type(parsed_args).__name__}) in tool call arguments"
+                                )
+                            elif (label := parsed_args.get("label")) is None:
+                                invalid = (
+                                    "LLM response missing required 'label' field in tool call "
+                                    "arguments"
+                                )
+                            elif not isinstance(label, str) or label not in scores_by_label:
+                                invalid = (
+                                    f"categorical output {annotation_name!r} returned invalid "
+                                    f"label {label!r}; expected one of {sorted(scores_by_label)!r}"
+                                )
+                            else:
+                                results.append(
+                                    EvaluationResult(
+                                        name=annotation_name,
+                                        annotator_kind="LLM",
+                                        label=label,
+                                        score=scores_by_label[label],
+                                        explanation=parsed_args.get("explanation"),
+                                        metadata={},
+                                        error=None,
+                                        trace_id=trace_id,
+                                        start_time=start_time,
+                                        end_time=datetime.now(timezone.utc),
+                                    )
+                                )
+                                continue
                         results.append(
                             self.error_result(
                                 annotation_name,
