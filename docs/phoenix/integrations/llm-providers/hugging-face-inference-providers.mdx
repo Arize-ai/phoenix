@@ -38,7 +38,7 @@ These steps instrument the OpenAI-compatible Hugging Face router. That is separa
         ```
       </Step>
       <Step title="Run your app">
-        Set `HF_TOKEN` to a Hugging Face token with Inference Providers access. Do not use your OpenAI key. Point the OpenAI client at the router with `base_url`.
+        Set `HF_TOKEN` to a Hugging Face token with Inference Providers access. An OpenAI key gets a `401` from Hugging Face. Point the OpenAI client at the router with `base_url`.
 
         {/* snippet: examples/docs/hugging-face-inference-providers/python/app.py#run */}
         ```python app.py
@@ -64,7 +64,7 @@ These steps instrument the OpenAI-compatible Hugging Face router. That is separa
         If the router returns "model not found", use a model that Hugging Face Inference Providers serves. Some models require you to select a provider or accept the model terms first.
       </Step>
       <Step title="See the trace">
-        Open the project in Phoenix. Each request is a `ChatCompletion` LLM span with the prompt, response, model name, token usage and latency.
+        Open the project in Phoenix. Each request is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
 
         If no traces appear, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_API_KEY` if your Phoenix needs one) in the shell that runs your app.
       </Step>

@@ -86,6 +86,8 @@ A System One request sends a `state` and a map of typed `questions` (Noul, Choic
 
     {/* snippet: examples/docs/typesafe/python/trace_config.py#trace-config */}
     ```python
+    import os
+
     from openinference.instrumentation import TraceConfig
     from openinference.instrumentation.typesafe import TypeSafeAIInstrumentor
     from phoenix.otel import register
@@ -203,7 +205,9 @@ A System One request sends a `state` and a map of typed `questions` (Noul, Choic
   </Tab>
 </Tabs>
 
-Phoenix names the decision model in the span's input card. The model and its usage follow the OpenInference [decision span conventions](https://openinf.dev/spec/spans/decision.html) and live under `decision.*` rather than `llm.*`, so decision-model calls stay out of Phoenix's LLM span token counts. Their tokens and cost appear in cost summaries, priced against decision-model prices (see [Cost Tracking](/docs/phoenix/tracing/how-to-tracing/cost-tracking#decision-spans)).
+Phoenix names the decision model in the span's input card. The model and its usage follow the OpenInference [decision span conventions](https://openinf.dev/spec/spans/decision.html) and live under `decision.*` rather than `llm.*`, so decision-model calls stay out of Phoenix's LLM span token counts. Cost summaries show their tokens and cost, priced against [decision-model prices](/docs/phoenix/tracing/how-to-tracing/cost-tracking#decision-spans).
+
+To use a TypeSafe AI model as the judge for your evaluators, [configure it as the decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
 
 ## Related
 

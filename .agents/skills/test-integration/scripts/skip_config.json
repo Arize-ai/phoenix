@@ -232,7 +232,7 @@
       "reason": "A Doubleword API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers.mdx",
       "env_vars": [
         "HF_TOKEN"
       ],
@@ -291,14 +291,7 @@
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/typesafe/typesafe-python.mdx",
-      "env_vars": [
-        "TYPESAFE_API_KEY"
-      ],
-      "reason": "The TYPESAFE_API_KEY secret is not provisioned for docs CI. Add it to run this live check."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/typesafe.mdx",
       "env_vars": [
         "TYPESAFE_API_KEY"
       ],
