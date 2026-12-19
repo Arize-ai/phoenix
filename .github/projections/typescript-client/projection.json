@@ -1,0 +1,28 @@
+{
+  "id": "typescript-client",
+  "title": "Phoenix TypeScript Client API",
+  "extractor": "typescript-public-api",
+  "renderer": "api",
+  "inputs": {
+    "tsconfig": "js/packages/phoenix-client/tsconfig.json",
+    "entrypoints": {
+      ".": "js/packages/phoenix-client/src/index.ts",
+      "./datasets": "js/packages/phoenix-client/src/datasets/index.ts",
+      "./evaluators": "js/packages/phoenix-client/src/evaluators/index.ts",
+      "./experiments": "js/packages/phoenix-client/src/experiments/index.ts",
+      "./models": "js/packages/phoenix-client/src/models/index.ts",
+      "./projects": "js/packages/phoenix-client/src/projects/index.ts",
+      "./prompts": "js/packages/phoenix-client/src/prompts/index.ts",
+      "./secrets": "js/packages/phoenix-client/src/secrets/index.ts",
+      "./sessions": "js/packages/phoenix-client/src/sessions/index.ts",
+      "./spans": "js/packages/phoenix-client/src/spans/index.ts",
+      "./traces": "js/packages/phoenix-client/src/traces/index.ts",
+      "./users": "js/packages/phoenix-client/src/users/index.ts",
+      "./vitest": "js/packages/phoenix-client/src/vitest/index.ts",
+      "./jest": "js/packages/phoenix-client/src/jest/index.ts",
+      "./jest/reporter": "js/packages/phoenix-client/src/jest/reporter.ts",
+      "./vitest/reporter": "js/packages/phoenix-client/src/vitest/reporter.ts",
+      "./types/*": "js/packages/phoenix-client/src/types/*.ts"
+    }
+  }
+}
