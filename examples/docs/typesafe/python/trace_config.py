@@ -1,8 +1,8 @@
 """Keep the TypeSafe AI request and answers off the span."""
 
+# docs:start trace-config
 import os
 
-# docs:start trace-config
 from openinference.instrumentation import TraceConfig
 from openinference.instrumentation.typesafe import TypeSafeAIInstrumentor
 from phoenix.otel import register

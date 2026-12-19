@@ -7,8 +7,8 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Status | Integration | Document | Notes |
 |---|---|---|---|
 | Enabled | Microsoft Agent Framework .NET | `docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing.mdx` | OpenAI-backed C# agent; installs documented NuGet packages, checks output, and verifies an LLM span. |
-| Enabled | TypeSafe AI Python | `docs/phoenix/integrations/llm-providers/typesafe/typesafe-python.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
-| Enabled | TypeSafe AI TypeScript | `docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
+| Enabled | TypeSafe AI Python | `docs/phoenix/integrations/llm-providers/typesafe.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
+| Enabled | TypeSafe AI TypeScript | `docs/phoenix/integrations/llm-providers/typesafe.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
 | Enabled | Openai Python | `docs/phoenix/integrations/llm-providers/openai.mdx` | Checks documented output and Phoenix spans. |
 | Env-gated | Baseten Python | `docs/phoenix/integrations/llm-providers/baseten.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Cerebras Python | `docs/phoenix/integrations/llm-providers/cerebras.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
@@ -22,8 +22,8 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Anthropic Python | `docs/phoenix/integrations/llm-providers/anthropic.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Anthropic Javascript | `docs/phoenix/integrations/llm-providers/anthropic.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Anthropic Go | `docs/phoenix/integrations/llm-providers/anthropic.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Groq Python | `docs/phoenix/integrations/llm-providers/groq/groq-tracing.mdx` | Uses `GROQ_API_KEY`, checks output and an LLM span. |
-| Enabled | Mistral Python | `docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing.mdx` | Uses `MISTRAL_API_KEY`, checks output and an LLM span. |
+| Enabled | Groq Python | `docs/phoenix/integrations/llm-providers/groq.mdx` | Uses `GROQ_API_KEY`, checks output and an LLM span. |
+| Enabled | Mistral Python | `docs/phoenix/integrations/llm-providers/mistralai.mdx` | Uses `MISTRAL_API_KEY`, checks output and an LLM span. |
 | Enabled | Claude Agent SDK Python | `docs/phoenix/integrations/python/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
 | Enabled | Claude Agent SDK TypeScript | `docs/phoenix/integrations/typescript/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
 | Enabled | Ollama Python | `docs/phoenix/integrations/llm-providers/ollama/ollama-tracing.mdx` | Checks documented output and Phoenix spans. |
