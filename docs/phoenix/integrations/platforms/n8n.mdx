@@ -1,13 +1,113 @@
 ---
 title: "n8n"
-sidebarTitle: "Overview"
-description: n8n is a workflow automation platform for building workflows and AI agents that connect apps, APIs, and models
+description: "Send the workflow, node and agent spans of a self-hosted n8n instance to Phoenix, to inspect workflow latency, node failures and agent behavior."
 ---
 
-<Card title="n8n" href="https://n8n.io/" icon="globe" horizontal>
-  [](https://n8n.io/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| None: environment variables only | Workflow, node, agent and LLM spans | n8n's [built-in OpenTelemetry tracing](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/trace-executions-with-opentelemetry/) |
+
+<Tabs>
+  <Tab title="Self-hosted" icon="server">
+    <Steps>
+      <Step title="Install">
+        [n8n](https://n8n.io/) is a workflow automation platform for building workflows and AI agents that connect apps, APIs and models. It exports workflow and node execution traces over OTLP. Recent n8n versions also emit agent spans that use the OpenTelemetry GenAI semantic conventions. You configure n8n with environment variables, so you do not change your workflows.
+
+        <Note>
+        n8n OpenTelemetry tracing is marked preview in n8n's documentation. OTEL tracing is available from n8n `2.19.0`, UI-based OTEL configuration is available from `2.27.0`, and agent tracing is available from `2.33.0`. Validate the behavior on your n8n version before relying on it for production operations.
+        </Note>
+
+        You need:
+
+        - A self-hosted n8n instance with OpenTelemetry tracing support. Use n8n `2.19.0` or later for workflow tracing and `2.33.0` or later for agent tracing.
+        - A running Phoenix instance that your n8n processes can reach. To run Phoenix next to n8n, [self-host Phoenix](/docs/phoenix/self-hosting).
+
+        Note your Phoenix **endpoint**, for example `http://localhost:6006` for a local instance. If authentication is enabled, also get an **API key** from the settings page.
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set these variables on each n8n process that should emit traces, including main, worker, and webhook processors in queue mode:
+
+        ```bash
+        export N8N_OTEL_ENABLED=true
+        export N8N_OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:6006
+        export N8N_OTEL_EXPORTER_OTLP_TRACING_PATH=/v1/traces
+        export N8N_OTEL_EXPORTER_SERVICE_NAME=n8n
+        export OTEL_RESOURCE_ATTRIBUTES="openinference.project.name=n8n"
+        ```
+
+        If your Phoenix instance has authentication enabled, set the endpoint to your instance URL and pass your API key as a header:
+
+        ```bash
+        export N8N_OTEL_EXPORTER_OTLP_ENDPOINT=https://phoenix.example.com
+        export N8N_OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer <your-phoenix-api-key>"
+        ```
+
+        <Note>
+        n8n appends `N8N_OTEL_EXPORTER_OTLP_TRACING_PATH` to `N8N_OTEL_EXPORTER_OTLP_ENDPOINT`. Set the endpoint to the base Phoenix URL and the tracing path to `/v1/traces`. Keep the default `http/protobuf` protocol: Phoenix receives OTLP over HTTP on the same port as its UI. When n8n runs in a container and Phoenix runs on the host, use a hostname the container can resolve, such as `http://host.docker.internal:6006`.
+        </Note>
+
+        `OTEL_RESOURCE_ATTRIBUTES` sets the Phoenix project through the `openinference.project.name` resource attribute. Without it, n8n traces land in the `default` project.
+
+        For production deployments, you can use n8n's `_FILE` variants for sensitive values when your deployment platform mounts secrets as files. The [n8n OpenTelemetry environment variables](https://docs.n8n.io/deploy/host-n8n/configure-n8n/basic-configuration/use-environment-variables/opentelemetry/) reference lists every variable.
+      </Step>
+      <Step title="Run your app">
+        Restart n8n after you set the environment variables. Then run an n8n workflow.
+
+        To run n8n in a container, with tracing pointed at a Phoenix instance on the host:
+
+        ```bash
+        docker run -it --rm --name n8n \
+          -p 5678:5678 \
+          -e N8N_OTEL_ENABLED=true \
+          -e N8N_OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:6006 \
+          -e N8N_OTEL_EXPORTER_SERVICE_NAME=n8n \
+          -e OTEL_RESOURCE_ATTRIBUTES="openinference.project.name=n8n" \
+          -v n8n_data:/home/node/.n8n \
+          docker.n8n.io/n8nio/n8n
+        ```
+
+        If you configured OpenTelemetry from the n8n UI, use n8n's **Send test trace** action to verify the exporter before you run a workflow.
+      </Step>
+      <Step title="See the trace">
+        Open the **`n8n`** project in Phoenix. n8n exports:
+
+        - `workflow.execute` spans for workflow executions
+        - `node.execute` spans for node executions
+        - W3C trace context propagation for inbound webhooks and outbound HTTP requests
+        - agent spans that use the OpenTelemetry GenAI semantic conventions, when agent tracing is enabled
+
+        When agent tracing is enabled, runs of n8n Agents appear as an agent span with LLM child spans.
+      </Step>
+    </Steps>
+
+    ### Enable n8n agent tracing
+
+    In n8n `2.33.0` or later, runs of agents built with n8n's **Agents** feature emit agent and LLM spans through the same exporter, including the model name and token counts. The **AI Agent** workflow node isn't covered: it appears only as a `node.execute` span. Agent tracing is on by default once `N8N_OTEL_ENABLED=true`. Set it explicitly to make the configuration clear:
+
+    ```bash
+    export N8N_AGENTS_TRACING_ENABLED=true
+    ```
+
+    By default, n8n agent tracing may record prompts, tool arguments, responses, and tool results. To reduce sensitive data capture:
+
+    ```bash
+    export N8N_AGENTS_TRACING_RECORD_INPUTS=false
+    export N8N_AGENTS_TRACING_RECORD_OUTPUTS=false
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+- **No traces in Phoenix.** Confirm `N8N_OTEL_ENABLED=true`, the endpoint is the base Phoenix URL that n8n can reach, and the tracing path is `/v1/traces`. For an instance with authentication, confirm the `authorization` header carries a valid API key. n8n logs an error at startup if it can't reach the endpoint.
+- **Traces land in the `default` project.** Confirm `OTEL_RESOURCE_ATTRIBUTES` includes `openinference.project.name=n8n` on every n8n process.
+- **Only production executions appear.** n8n exports production executions by default. Set `N8N_OTEL_TRACES_PRODUCTION_ONLY=false` to trace all executions, including manual test runs from the editor.
+- **Node spans are missing.** Confirm `N8N_OTEL_TRACES_INCLUDE_NODE_SPANS=true`.
+- **Agent spans are missing.** Confirm your n8n version supports agent tracing and `N8N_AGENTS_TRACING_ENABLED=true`.
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="n8n Tracing" href="/docs/phoenix/integrations/platforms/n8n/n8n-tracing" />
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/dify.avif" href="/docs/phoenix/integrations/platforms/dify" title="Dify"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langflow.avif" href="/docs/phoenix/integrations/platforms/langflow" title="Langflow"/>
 </Columns>

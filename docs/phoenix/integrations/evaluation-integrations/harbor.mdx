@@ -6,6 +6,10 @@ keywords: ["harbor", "agent evaluation", "agent benchmark", "atif", "experiments
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
+| Languages | Records | Integration |
+| --- | --- | --- |
+| None: Harbor CLI options only | Datasets, experiments, rewards as evaluations, and ATIF traces | The `arize-phoenix` Harbor plugin in [`arize-phoenix-client`](https://github.com/Arize-ai/phoenix/tree/main/packages/phoenix-client/src/phoenix/client/harbor) |
+
 [Harbor](https://harborframework.com/) runs AI agents against tasks in sandboxed environments. Its Phoenix plugin records those jobs as versioned datasets and experiments. You can compare agents, models, and repetitions in Phoenix, then open the trace behind an individual score.
 
 Harbor remains responsible for running agents and verifiers. Phoenix stores and displays the resulting tasks, runs, rewards, errors, and traces. The plugin does not rerun tasks or calculate a replacement reward.
