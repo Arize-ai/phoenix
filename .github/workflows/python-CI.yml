@@ -67,7 +67,6 @@ jobs:
               - "evals/**"
               - "src/**"
               - "tests/**"
-              - "tutorials/**"
               - "pyproject.toml"
             phoenix_client:
               - "packages/phoenix-client/**"

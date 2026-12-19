@@ -25,7 +25,6 @@
               "requirements",
               "scripts",
               "tests",
-              "tutorials",
               "uv.lock"
             ]
         },

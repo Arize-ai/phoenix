@@ -360,7 +360,6 @@ exclude = [
   "scripts/",
   "sdist/",
   "src/phoenix/vendor/json_canonicalization_scheme/",
-  "tutorials/",
   "js/",
 ]
 

@@ -34,7 +34,6 @@ venv/
 # Exclude documentation and examples
 docs/
 examples/
-tutorials/
 *.md
 !README.md
 

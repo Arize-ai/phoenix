@@ -375,7 +375,6 @@ format: format-python format-ts ## Format all code (Python + TypeScript workspac
 clean-notebooks: ## Clean Jupyter notebook output and metadata
 	@echo -e "$(CYAN)Cleaning Jupyter notebook metadata...$(NC)"
 	@find . -type f -name "*.ipynb" \
-		-not -path "*/tutorials/evals/*" \
 		-exec uv run jupyter nbconvert \
 			--ClearOutputPreprocessor.enabled=True \
 			--ClearMetadataPreprocessor.enabled=True \
