@@ -2321,6 +2321,85 @@ class TestVercelChatStreamRouterAuth:
         assert response.status_code == expected_status_code
 
 
+_MCP_APP_ROUTES = [
+    pytest.param(
+        "read_resource",
+        {"serverId": "github", "uri": "ui://github-mcp-server/issue-write"},
+        id="read_resource",
+    ),
+    pytest.param(
+        "call_tool",
+        {"serverId": "github", "name": "issue_read", "arguments": {}},
+        id="call_tool",
+    ),
+]
+
+
+class TestMcpAppRoutesAuth:
+    @pytest.mark.parametrize("route,body", _MCP_APP_ROUTES)
+    def test_unauthenticated_request_is_rejected(
+        self,
+        route: str,
+        body: dict[str, Any],
+        _app: _AppInfo,
+    ) -> None:
+        response = _httpx_client(_app).post(
+            f"/v1/agent_sessions/test-session-id/mcp_apps/{route}", json=body
+        )
+        with _EXPECTATION_401:
+            response.raise_for_status()
+
+    @pytest.mark.parametrize("route,body", _MCP_APP_ROUTES)
+    @pytest.mark.parametrize("role_or_user", list(UserRoleInput) + [_DEFAULT_ADMIN])
+    def test_roles_reach_the_session_lookup_except_viewers(
+        self,
+        role_or_user: _RoleOrUser,
+        route: str,
+        body: dict[str, Any],
+        _get_user: _GetUser,
+        _app: _AppInfo,
+    ) -> None:
+        user = _get_user(_app, role_or_user)
+        logged_in_user = user.log_in(_app)
+        response = _httpx_client(_app, logged_in_user.tokens).post(
+            f"/v1/agent_sessions/test-session-id/mcp_apps/{route}", json=body
+        )
+        expected_status_code = 403 if user.role is UserRoleInput.VIEWER else 404
+        assert response.status_code == expected_status_code
+
+    @pytest.mark.parametrize("route,body", _MCP_APP_ROUTES)
+    def test_another_users_session_is_not_found(
+        self,
+        route: str,
+        body: dict[str, Any],
+        _get_user: _GetUser,
+        _app: _AppInfo,
+    ) -> None:
+        admin = _get_user(_app, UserRoleInput.ADMIN).log_in(_app)
+        member = _get_user(_app, UserRoleInput.MEMBER).log_in(_app)
+        admin_session_response = _httpx_client(_app, admin.tokens).post(
+            "v1/agent_sessions",
+            json={
+                "title": "Admin session",
+                "is_ephemeral": False,
+                "model": {
+                    "provider_type": "builtin",
+                    "provider": "OPENAI",
+                    "model_name": "gpt-test",
+                },
+            },
+        )
+        admin_session_response.raise_for_status()
+        admin_session_id = admin_session_response.json()["data"]["id"]
+
+        response = _httpx_client(_app, member.tokens).post(
+            f"/v1/agent_sessions/{admin_session_id}/mcp_apps/{route}", json=body
+        )
+
+        assert response.status_code == 404
+        assert response.text == "Agent session not found"
+
+
 class TestBruteForceLoginProtection:
     """Tests for brute force login protection.
 

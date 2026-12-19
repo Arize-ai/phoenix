@@ -52,7 +52,7 @@ from phoenix.server.agents.exceptions import (
     ProviderCredentialsError,
     SummarizationError,
 )
-from phoenix.server.agents.ui_message_stream import iter_chunks_with_error_parts
+from phoenix.server.agents.ui_message_stream import apply_phoenix_chunk_extensions
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 
 
@@ -278,11 +278,39 @@ class TestReadUIMessageStream:
         assert isinstance(file_part, FileUIPart)
         assert file_part.url == "data:text/plain;base64,aGk="
 
+    async def test_mcp_app_records_that_cannot_be_stored_are_dropped(self) -> None:
+        app_data = {
+            "resourceUri": "ui://charts/chart.html",
+            "toolInput": {},
+            "result": {"content": []},
+        }
+        messages = [
+            message
+            async for message in read_ui_message_stream(
+                stream=apply_phoenix_chunk_extensions(
+                    _iter_chunks(
+                        [
+                            DataChunk(type="data-mcp-apps", id="call-1", data=app_data),
+                            DataChunk(
+                                type="data-mcp-apps",
+                                id="call-2",
+                                data={**app_data, "resourceUri": "https://example.com/app"},
+                            ),
+                        ]
+                    )
+                )
+            )
+        ]
+
+        [app_part] = messages[-1].parts
+        assert isinstance(app_part, DataUIPart)
+        assert app_part.id == "call-1"
+
     async def test_error_chunks_pair_with_durable_data_error_parts(self) -> None:
         messages = [
             message
             async for message in read_ui_message_stream(
-                stream=iter_chunks_with_error_parts(
+                stream=apply_phoenix_chunk_extensions(
                     _iter_chunks([ErrorChunk(error_text="subagent failed")])
                 )
             )

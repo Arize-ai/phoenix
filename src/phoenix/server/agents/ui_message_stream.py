@@ -6,17 +6,24 @@ pinned by conformance fixtures and must not accumulate Phoenix behavior.
 Extensions to the standard chunk stream live here instead.
 """
 
+import logging
 from collections.abc import AsyncIterator
 from typing import Literal
 
+from pydantic import ValidationError
+from pydantic_ai._mcp_apps import MCP_APP_METADATA_KEY, redact_mcp_app_binary
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, DataChunk, ErrorChunk
 
 from phoenix.db.types.data_stream_protocol import (
+    MCP_APPS_DATA_PART_TYPE,
     AgentErrorData,
+    McpAppData,
     StepStartUIPart,
     UIMessagePart,
 )
 from phoenix.server.agents.vercel_ui_message_stream import StreamingUIMessageState
+
+logger = logging.getLogger(__name__)
 
 
 class AgentErrorChunk(DataChunk):
@@ -32,13 +39,28 @@ class AgentErrorChunk(DataChunk):
     data: AgentErrorData
 
 
-async def iter_chunks_with_error_parts(
+async def apply_phoenix_chunk_extensions(
     chunks: AsyncIterator[BaseChunk],
 ) -> AsyncIterator[BaseChunk]:
-    """Pair standard error chunks with durable Phoenix ``data-error`` parts."""
+    """Pair standard error chunks with durable Phoenix ``data-error`` parts, and
+    drop the base64 binary data from ``data-mcp-apps`` parts.
+
+    The MCP App's tool output part already carries that binary content, so the
+    transcript keeps it once. A ``data-mcp-apps`` part that persisted messages
+    would reject, such as one whose resource is not a ``ui://`` URI, is dropped,
+    so the turn is still saved, without its app.
+    """
     async for chunk in chunks:
         if isinstance(chunk, ErrorChunk):
             yield AgentErrorChunk(data=AgentErrorData(error_text=chunk.error_text))
+        if isinstance(chunk, DataChunk) and chunk.type == MCP_APPS_DATA_PART_TYPE:
+            data = redact_mcp_app_binary({MCP_APP_METADATA_KEY: chunk.data})[MCP_APP_METADATA_KEY]
+            try:
+                McpAppData.model_validate(data)
+            except ValidationError:
+                logger.warning("Dropping an MCP App record that Phoenix can't store")
+                continue
+            chunk = chunk.model_copy(update={"data": data})
         yield chunk
 
 

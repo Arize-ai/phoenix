@@ -562,6 +562,33 @@ class NamedParentReference(TypedDict):
     name: str
 
 
+class McpAppCallToolRequestBody(TypedDict):
+    serverId: str
+    name: str
+    credentials: NotRequired[Sequence[ChatRequestCredential]]
+    arguments: NotRequired[Mapping[str, Any]]
+    isApproved: NotRequired[bool]
+
+
+class McpAppReadResourceRequestBody(TypedDict):
+    serverId: str
+    uri: str
+    credentials: NotRequired[Sequence[ChatRequestCredential]]
+
+
+class McpAppReadResourceResponseBody(TypedDict):
+    data: Mapping[str, Any]
+
+
+class McpAppToolCallApprovalRequired(TypedDict):
+    status: NotRequired[Literal["approval_required"]]
+
+
+class McpAppToolCallCompleted(TypedDict):
+    result: Mapping[str, Any]
+    status: NotRequired[Literal["completed"]]
+
+
 class OAuth2UserData(TypedDict):
     email: str
     username: str
@@ -1632,6 +1659,14 @@ class BindingCounts(TypedDict):
     dataset: int
 
 
+class McpAppData(TypedDict):
+    resourceUri: str
+    toolInput: Mapping[str, Any]
+    result: Mapping[str, Any]
+    serverId: NotRequired[str]
+    serverHash: NotRequired[str]
+
+
 class PhoenixToolCallCallbackProviderMetadata(TypedDict):
     toolExecutionEnvironment: Literal["client", "server"]
     toolInputEmittedAt: NotRequired[str]
@@ -2267,6 +2302,10 @@ class ListDatasetExamplesData(TypedDict):
 
 class ListDatasetExamplesResponseBody(TypedDict):
     data: ListDatasetExamplesData
+
+
+class McpAppCallToolResponseBody(TypedDict):
+    data: Union[McpAppToolCallCompleted, McpAppToolCallApprovalRequired]
 
 
 class PatchCodeEvaluatorRequest(TypedDict):
