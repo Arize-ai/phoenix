@@ -35,7 +35,7 @@ NC := \033[0m # No Color
 	openapi schema-openapi schema-generative-ui ui-message-stream-fixtures codegen-python-client codegen-ts-client codegen-ts-app codegen-harbor-graphql \
 	dev dev-backend dev-frontend dev-stack dev-mock-llm \
 	test test-python test-factory test-frontend test-ts test-helm test-jcs doctest typecheck typecheck-python typecheck-python-ty typecheck-frontend typecheck-ts \
-	format format-python format-frontend format-ts lint lint-python lint-frontend lint-ts clean-notebooks \
+	format format-python format-frontend format-ts lint lint-python lint-frontend lint-ts \
 	build build-python build-frontend build-ts \
 	skills skills-check codegen-prompts sync-models test-sync-models schema-ddl check-graphql-permissions check-filter-dsl-snippets check-skill-graphql-examples check-skill-filter-examples check-skill-python-examples check-skill-typescript-examples check-skill-px-commands sync-docs-snippets check-docs-snippets typecheck-docs-examples run-docs-example check-evaluator-bound-variables check-evaluator-path-parity check-prompt-compilers gen-otel-models \
 	test-integration-docs \
@@ -96,7 +96,6 @@ help: ## Show this help message
 	@echo -e "  format-python          - Format Python with ruff"
 	@echo -e "  format-frontend        - Format frontend only (js/app/)"
 	@echo -e "  format-ts              - Format all TypeScript (js/ workspace)"
-	@echo -e "  clean-notebooks        - Clean Jupyter notebook metadata"
 	@echo -e "  $(YELLOW)lint$(NC)                  - Lint all code (Python + TypeScript workspace)"
 	@echo -e "  lint-python            - Lint Python with ruff"
 	@echo -e "  lint-frontend          - Lint frontend only (js/app/)"
@@ -371,15 +370,6 @@ format-ts: ## Format all TypeScript (js/ workspace, including the app)
 
 format: format-python format-ts ## Format all code (Python + TypeScript workspace)
 	@echo -e "$(GREEN)✓ Code formatting complete$(NC)"
-
-clean-notebooks: ## Clean Jupyter notebook output and metadata
-	@echo -e "$(CYAN)Cleaning Jupyter notebook metadata...$(NC)"
-	@find . -type f -name "*.ipynb" \
-		-exec uv run jupyter nbconvert \
-			--ClearOutputPreprocessor.enabled=True \
-			--ClearMetadataPreprocessor.enabled=True \
-			--inplace {} +
-	@echo -e "$(GREEN)✓ Done$(NC)"
 
 lint-python: ## Lint Python code with ruff
 	@echo -e "$(CYAN)Linting Python code...$(NC)"

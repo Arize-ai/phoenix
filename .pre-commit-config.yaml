@@ -13,16 +13,6 @@ repos:
         entry: make lint-python
         files: \.py$
         pass_filenames: false
-      - id: clean-notebooks
-        name: clean notebooks
-        entry: >-
-          uv run jupyter nbconvert
-          --ClearOutputPreprocessor.enabled=True
-          --ClearMetadataPreprocessor.enabled=True
-          --inplace
-        language: system
-        files: \.ipynb$
-        stages: [pre-commit]
       - id: oxfmt-app
         name: oxfmt (app)
         entry: pnpm --dir app run fmt
