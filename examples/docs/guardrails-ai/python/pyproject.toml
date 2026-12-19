@@ -7,6 +7,7 @@ dependencies = [
   "arize-phoenix-otel",
   "openinference-instrumentation-openai",
   "guardrails-ai>=0.5.1",
+  "guardrails-ai-two-words",
   "openai",
 ]
 

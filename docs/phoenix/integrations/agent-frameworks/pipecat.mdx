@@ -7,12 +7,12 @@ description: "Trace Pipecat voice agents: one span per conversation turn, with t
 | --- | --- | --- |
 | Python | Turn spans, with STT, LLM, tool and TTS spans for each pipeline stage | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pipecat) |
 
-[Pipecat](https://www.pipecat.ai) is an open-source Python framework for real-time voice and multimodal conversational agents. It runs the audio transport, speech-to-text, LLM and text-to-speech stages of a conversation as one streaming pipeline. The instrumentor records each user-to-assistant turn as a parent span, with a child span for every pipeline stage that ran during the turn.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [Pipecat](https://www.pipecat.ai) is an open-source Python framework for real-time voice and multimodal conversational agents. It runs the audio transport, speech-to-text, LLM and text-to-speech stages of a conversation as one streaming pipeline. The instrumentor records each user-to-assistant turn as a parent span, with a child span for every pipeline stage that ran during the turn.
+
         Match the instrumentor to your Pipecat version. Pipecat 1.3 replaced `PipelineTask` with `PipelineWorker`, and only instrumentor 2.0 and later wraps `PipelineWorker`.
 
         | `openinference-instrumentation-pipecat` | `pipecat-ai` | Python |

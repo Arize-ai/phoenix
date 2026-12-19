@@ -2646,6 +2646,7 @@ source = { virtual = "guardrails-ai/python" }
 dependencies = [
     { name = "arize-phoenix-otel", marker = "extra == 'project-19-docs-example-crewai' or extra == 'project-26-docs-example-guardrails-ai' or extra == 'project-28-docs-example-semantic-kernel' or (extra != 'group-19-docs-example-openai-evals' and extra != 'project-19-docs-example-openai') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-22-docs-example-agentspec') or (extra == 'project-20-docs-example-openlit' and extra == 'project-22-docs-example-anthropic')" },
     { name = "guardrails-ai", marker = "extra == 'project-19-docs-example-crewai' or extra == 'project-26-docs-example-guardrails-ai' or extra == 'project-28-docs-example-semantic-kernel' or (extra != 'group-19-docs-example-openai-evals' and extra != 'project-19-docs-example-openai') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-22-docs-example-agentspec') or (extra == 'project-20-docs-example-openlit' and extra == 'project-22-docs-example-anthropic')" },
+    { name = "guardrails-ai-two-words", marker = "extra == 'project-19-docs-example-crewai' or extra == 'project-26-docs-example-guardrails-ai' or extra == 'project-28-docs-example-semantic-kernel' or (extra != 'group-19-docs-example-openai-evals' and extra != 'project-19-docs-example-openai') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-22-docs-example-agentspec') or (extra == 'project-20-docs-example-openlit' and extra == 'project-22-docs-example-anthropic')" },
     { name = "openai", version = "2.54.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'project-19-docs-example-crewai' or extra == 'project-26-docs-example-guardrails-ai' or extra == 'project-28-docs-example-semantic-kernel' or (extra != 'group-19-docs-example-openai-evals' and extra != 'project-19-docs-example-openai') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-22-docs-example-agentspec') or (extra == 'project-20-docs-example-openlit' and extra == 'project-22-docs-example-anthropic')" },
     { name = "openinference-instrumentation-openai", marker = "extra == 'project-19-docs-example-crewai' or extra == 'project-26-docs-example-guardrails-ai' or extra == 'project-28-docs-example-semantic-kernel' or (extra != 'group-19-docs-example-openai-evals' and extra != 'project-19-docs-example-openai') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-22-docs-example-agentspec') or (extra == 'project-20-docs-example-openlit' and extra == 'project-22-docs-example-anthropic')" },
 ]
@@ -2654,6 +2655,7 @@ dependencies = [
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
     { name = "guardrails-ai", specifier = ">=0.5.1" },
+    { name = "guardrails-ai-two-words" },
     { name = "openai" },
     { name = "openinference-instrumentation-openai" },
 ]
@@ -5302,6 +5304,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/e4/92/db47f09eb754de93fa337cd7c186df98cfe5150d6c45cae6b904cb148624/guardrails_ai-0.11.0.tar.gz", hash = "sha256:e49d20be90c0b87a7b58bd767523504b2b01f033cce4b4cdff07ef0e142e6096", size = 169885, upload-time = "2026-08-14T14:22:29.219Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c6/5c/5f4c357bb5a517429d2a94517f60be872d82670e9bce61a6f5f2f85976f4/guardrails_ai-0.11.0-py3-none-any.whl", hash = "sha256:da72ae291db7e45433559a8044f0ec0e5891119f53db767fe4c3c4c7093c498e", size = 237743, upload-time = "2026-08-14T14:22:27.75Z" },
+]
+
+[[package]]
+name = "guardrails-ai-two-words"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "guardrails-ai", marker = "extra == 'project-19-docs-example-crewai' or extra == 'project-26-docs-example-guardrails-ai' or extra == 'project-28-docs-example-semantic-kernel' or (extra != 'group-19-docs-example-openai-evals' and extra != 'project-19-docs-example-openai') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-22-docs-example-agentspec') or (extra == 'project-20-docs-example-openlit' and extra == 'project-22-docs-example-anthropic')" },
+    { name = "pydash", marker = "extra == 'project-19-docs-example-crewai' or extra == 'project-26-docs-example-guardrails-ai' or extra == 'project-28-docs-example-semantic-kernel' or (extra != 'group-19-docs-example-openai-evals' and extra != 'project-19-docs-example-openai') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-20-docs-example-openlit') or (extra == 'project-19-docs-example-openai' and extra == 'project-22-docs-example-agentspec') or (extra == 'project-20-docs-example-openlit' and extra == 'project-22-docs-example-anthropic')" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3c/10/1666dce1ea1928c9ae6636601abd5bbaf29ce12a22a669afad0a5dfa2854/guardrails_ai_two_words-0.1.0.tar.gz", hash = "sha256:6512fe9e163c446c98acb818c5d5185a18d9b04c6ed6043b44abb36928b193e7", size = 3763, upload-time = "2026-07-09T20:34:48.672Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c9/12/67ca7add69118f74b1b7e2b7dc810c549902b5b00a68744868c661eca1d7/guardrails_ai_two_words-0.1.0-py3-none-any.whl", hash = "sha256:ddaad0b370330cbc5e80d17240e7e9df46f59693e83c3ac3e4d624725d856fe1", size = 3520, upload-time = "2026-07-09T20:34:47.596Z" },
 ]
 
 [[package]]
