@@ -27,6 +27,7 @@ export const settingsDataPageLoaderGql = graphql`
       @arguments(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig)
     ...ProjectsStatCard_query
     ...DatabaseStatCard_query
+    ...DatabaseTablesCard_query
     ...RemovedByRetentionStatCard_query @arguments(timeRange: $timeRange)
     ...UsageByProjectCard_query @arguments(timeRange: $timeRange)
     ...RetentionPoliciesTable_policies
