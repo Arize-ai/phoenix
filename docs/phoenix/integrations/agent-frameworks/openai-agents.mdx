@@ -1,0 +1,129 @@
+---
+title: "OpenAI Agents SDK"
+description: "Trace agent runs, model calls, tool calls, handoffs and guardrails in your OpenAI Agents SDK app, in Python or TypeScript."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript | Agent, LLM, tool and guardrail spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai-agents) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai-agents) |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/openai-agents/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai-agents openai-agents
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, the OpenAI Agents SDK here.
+
+        {/* snippet: examples/docs/openai-agents/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "openai-agents-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run your agents as usual. The SDK reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/openai-agents/python/app.py#run */}
+        ```python app.py
+        from agents import Agent, Runner
+
+        agent = Agent(name="Assistant", instructions="You are a helpful assistant")
+        result = Runner.run_sync(agent, "Write a haiku about recursion in programming.")
+        print(result.final_output)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each run is a trace, with an AGENT span for the agent and LLM spans for its model calls.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        {/* install: js/examples/docs/openai-agents/package.json */}
+        ```bash
+        npm install @arizeai/openinference-instrumentation-openai-agents @arizeai/phoenix-otel @openai/agents
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. The `@openai/agents` module is instrumented by hand.
+
+        <Note>
+        The Agents SDK has its own [tracing API](https://openai.github.io/openai-agents-js/guides/tracing/), so the instrumentation adds a trace processor to the SDK. It does not patch the module. By default it replaces the SDK's built-in processors. To keep OpenAI's own tracing exporter on next to Phoenix, call `manuallyInstrument(agents, { exclusiveProcessor: false })`.
+        </Note>
+
+        {/* snippet: js/examples/docs/openai-agents/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { OpenAIAgentsInstrumentation } from "@arizeai/openinference-instrumentation-openai-agents";
+        import { register } from "@arizeai/phoenix-otel";
+        import * as agents from "@openai/agents";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "openai-agents-app",
+        });
+
+        const instrumentation = new OpenAIAgentsInstrumentation({
+          tracerProvider: provider,
+        });
+        instrumentation.manuallyInstrument(agents);
+        ```
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.ts` first, then run your agents as usual. Spans are exported in batches, so shut down the provider before the process exits to send the last spans. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/openai-agents/app.ts */}
+        ```typescript app.ts
+        import { Agent, run } from "@openai/agents";
+
+        import { provider } from "./instrumentation.js";
+
+        // The Agents SDK reads OPENAI_API_KEY from the environment.
+        const agent = new Agent({
+          name: "Assistant",
+          instructions: "You are a helpful assistant.",
+        });
+
+        try {
+          const result = await run(
+            agent,
+            "Explain the theory of relativity in simple terms."
+          );
+          console.log(result.finalOutput);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. The chat completions and the Responses transports are both traced. You see:
+
+        - **AGENT spans** for each agent in the run, with graph metadata that lets Phoenix show multi-agent handoffs as a graph
+        - **LLM spans** for model calls, with the messages, invocation parameters and token counts
+        - **TOOL spans** for function tool calls, handoffs and MCP tool listings
+        - **GUARDRAIL spans** for input and output guardrails, with whether the guardrail was triggered
+
+        The [package README](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai-agents) gives the full span coverage and the configuration options, such as `traceConfig` to mask sensitive inputs and outputs. Its [examples](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai-agents/examples) cover chat, handoffs, streaming and guardrails.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/adk.avif" href="/docs/phoenix/integrations/python/google-adk" title="Google ADK"/>
+</Columns>
