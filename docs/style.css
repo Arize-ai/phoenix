@@ -555,7 +555,7 @@ li[role='tab']:focus-visible {
 }
 
 .page-context-dropdown__item[data-selected='true']::after {
-  content: '\2713';
+  content: '✓';
   margin-left: 1.5rem;
 }
 
