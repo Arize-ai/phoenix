@@ -607,11 +607,70 @@ class TestClassificationEvaluator:
                 "score_map has labels not in labels",
                 id="score-map-unknown-label",
             ),
+            pytest.param(
+                {"name": "c", "instruction": "d", "labels": {"a": None}, "score_map": ["a"]},
+                r"^Criterion 'c' score_map must be a label->score dict, got list\.$",
+                id="list-score-map",
+            ),
+            pytest.param(
+                {"name": "c", "instruction": "d", "labels": {"a": None}, "score_map": {"a": "1"}},
+                r"^Criterion 'c' score_map\['a'\] has a non-numeric score '1'\.$",
+                id="string-score",
+            ),
+            pytest.param(
+                {
+                    "name": "c",
+                    "instruction": "d",
+                    "labels": {"a": None, "b": None},
+                    "score_map": {"a": 1, "b": None},
+                },
+                r"^Criterion 'c' score_map\['b'\] has a non-numeric score None\.$",
+                id="none-score-on-later-label",
+            ),
         ],
     )
     def test_criterion_validation(self, criterion, match):
         with pytest.raises(ValueError, match=match):
             _validate_criterion(criterion)
+
+    @pytest.mark.parametrize(
+        "score_map",
+        [
+            pytest.param({"a": 1, "b": 0}, id="ints"),
+            pytest.param({"a": 1.0, "b": 0.5}, id="floats"),
+            pytest.param({"a": np.float64(1.0), "b": np.int64(0)}, id="numpy-scalars"),
+            pytest.param({"a": True, "b": False}, id="bools"),
+        ],
+    )
+    def test_criterion_validation_accepts_numeric_scores(self, score_map):
+        _validate_criterion(
+            {
+                "name": "c",
+                "instruction": "d",
+                "labels": {"a": None, "b": None},
+                "score_map": score_map,
+            }
+        )
+
+    def test_criteria_list_rejects_malformed_score_map_before_calling_the_llm(self):
+        """A bad score_map in a criterion dict fails at construction, not after a judge call."""
+        llm = MockLLM()
+        llm.generate_classifications = MagicMock()
+        with pytest.raises(ValueError, match=r"score_map\['yes'\] has a non-numeric score 'high'"):
+            ClassificationEvaluator(
+                name="review",
+                llm=llm,
+                prompt_template="review: {text}",
+                choices=[
+                    {
+                        "name": "correct",
+                        "instruction": "Is it correct?",
+                        "labels": {"yes": None, "no": None},
+                        "score_map": {"yes": "high", "no": "low"},
+                    }
+                ],
+            )
+        llm.generate_classifications.assert_not_called()
 
     @pytest.mark.parametrize("choices", [[], {}, None], ids=["empty-list", "empty-dict", "none"])
     def test_classification_evaluator_rejects_empty_choices(self, choices):
