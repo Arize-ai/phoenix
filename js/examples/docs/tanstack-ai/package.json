@@ -1,0 +1,22 @@
+{
+  "name": "docs-example-tanstack-ai",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the TanStack AI integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arizeai/openinference-tanstack-ai": "^1.0.0",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "@tanstack/ai": "^1.15.0",
+    "@tanstack/ai-openai": "^1.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

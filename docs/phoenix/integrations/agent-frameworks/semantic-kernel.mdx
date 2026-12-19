@@ -1,0 +1,113 @@
+---
+title: "Semantic Kernel"
+description: "Trace Python Semantic Kernel apps in Phoenix by converting OpenLIT's OpenTelemetry spans to OpenInference, with prompts, responses and token usage."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenLIT span processor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openlit) |
+
+[Semantic Kernel](https://learn.microsoft.com/en-us/semantic-kernel/) is Microsoft's open-source SDK for combining LLMs with conventional code through kernel functions, plugins and prompt templates. Semantic Kernel emits OpenTelemetry spans when [OpenLIT](https://github.com/openlit/openlit) is initialized. The `openinference-instrumentation-openlit` span processor converts them into the OpenInference format that Phoenix shows.
+
+<Note>
+  These steps use the Python implementation of Semantic Kernel. The same OpenTelemetry approach applies to Semantic Kernel for [C#](https://learn.microsoft.com/en-us/semantic-kernel/concepts/enterprise-readiness/observability/?pivots=programming-language-csharp) and [Java](https://learn.microsoft.com/en-us/semantic-kernel/concepts/enterprise-readiness/observability/?pivots=programming-language-java).
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/semantic-kernel/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openlit openlit semantic-kernel openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your API keys and the Phoenix settings as environment variables:
+
+        ```bash
+        export OPENAI_API_KEY=[your_key_here]
+        export PHOENIX_PROJECT_NAME=semantic-kernel
+        export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        export PHOENIX_API_KEY=[your_phoenix_api_key]
+        ```
+
+        Save this as `instrumentation.py`. It registers Phoenix, adds the OpenInference span processor ahead of the Phoenix exporter, then initializes OpenLIT.
+
+        {/* snippet: examples/docs/semantic-kernel/python/instrumentation.py */}
+        ```python instrumentation.py
+        import os
+
+        import openlit
+        from openinference.instrumentation.openlit import OpenInferenceSpanProcessor
+        from phoenix.otel import BatchSpanProcessor, HTTPSpanExporter, register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "semantic-kernel"),
+        )
+
+        # Convert OpenLIT's spans to OpenInference. This replaces register()'s default
+        # exporter, so add the Phoenix exporter back after it.
+        tracer_provider.add_span_processor(OpenInferenceSpanProcessor())
+        tracer_provider.add_span_processor(BatchSpanProcessor(HTTPSpanExporter()))
+
+        # openlit.init() picks up the global tracer provider that register() set.
+        # disable_metrics stops OpenLIT printing metrics to the console.
+        openlit.init(disable_metrics=True)
+        ```
+
+        <Info>
+          **The order of the processors is important.** `register()` installs a default processor with an exporter. `OpenInferenceSpanProcessor()` replaces that default, and the `BatchSpanProcessor` that you add after it exports the converted spans to Phoenix.
+        </Info>
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.py` before Semantic Kernel, then use Semantic Kernel as usual. Run it with `python app.py`.
+
+        {/* snippet: examples/docs/semantic-kernel/python/app.py */}
+        ```python app.py
+        import asyncio
+
+        # Import instrumentation before Semantic Kernel, so tracing is set up first.
+        from instrumentation import tracer_provider
+        from semantic_kernel import Kernel
+        from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+        from semantic_kernel.contents import ChatHistory
+
+
+        async def main() -> None:
+            # OpenAIChatCompletion reads OPENAI_API_KEY from the environment.
+            kernel = Kernel()
+            chat = OpenAIChatCompletion(ai_model_id="gpt-5.5")
+            kernel.add_service(chat)
+
+            history = ChatHistory()
+            history.add_user_message("Why is the ocean salty? Answer in two sentences.")
+            response = await chat.get_chat_message_content(
+                chat_history=history,
+                settings=chat.get_prompt_execution_settings_class()(),
+            )
+            print(str(response))
+
+
+        asyncio.run(main())
+        tracer_provider.force_flush()
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the `semantic-kernel` project in Phoenix. Each chat completion is a `chat gpt-5.5` LLM span, with the prompt, the response and the token usage. The span name contains the model that you called.
+      </Step>
+    </Steps>
+
+    ### Troubleshooting
+
+    - **The code ran but no spans appear.** OpenLIT must be initialized after the tracer provider is registered. Make sure that `register()` and `openlit.init()` both run before any Semantic Kernel call.
+    - **Other LLM providers.** Semantic Kernel supports Azure OpenAI, Anthropic, Google and other AI services through its `connectors.ai.<provider>` modules. The same OpenLIT and OpenInference setup traces them.
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openlit.avif" href="/docs/phoenix/integrations/python/openlit/openlit-tracing" title="OpenLIT"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

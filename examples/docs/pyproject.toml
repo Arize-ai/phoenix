@@ -18,6 +18,24 @@ dev = ["pyright"]
 
 [tool.uv]
 required-version = ">=0.13.7,<0.14"
+# The Semantic Kernel example needs openlit, which caps openai below 3 and
+# anthropic below 1, and semantic-kernel, which caps pydantic below 2.14 (the
+# floor litellm sets on Python 3.15). Resolve it apart from the examples that
+# need newer versions, so they keep the versions their pages document.
+conflicts = [
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-anthropic" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-anthropic", group = "evals" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-openai" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-openai", group = "evals" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-litellm" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-litellm", group = "evals" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-amazon-bedrock" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-amazon-bedrock", group = "evals" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-mistralai" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-mistralai", group = "evals" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-vertexai" }],
+  [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-vertexai", group = "evals" }],
+]
 
 [tool.pyright]
 pythonVersion = "3.11"
