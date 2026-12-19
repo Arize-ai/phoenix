@@ -31,7 +31,7 @@ keywords: ['vercel', 'ai-sdk', 'eve', 'agents', 'next.js', 'opentelemetry', 'ope
         ```
       </Step>
       <Step title="Connect to Phoenix">
-        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. Since AI SDK v7, the SDK emits telemetry only after you register a telemetry integration with `registerTelemetry(new OpenTelemetry(...))`.
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. Since AI SDK v7, the SDK emits [telemetry](https://ai-sdk.dev/docs/ai-sdk-core/telemetry) only after you register a telemetry integration with `registerTelemetry(new OpenTelemetry(...))`.
 
         {/* snippet: js/examples/docs/vercel/instrumentation.ts */}
         ```typescript instrumentation.ts
@@ -363,6 +363,6 @@ keywords: ['vercel', 'ai-sdk', 'eve', 'agents', 'next.js', 'opentelemetry', 'ope
 <Columns cols={2}>
   <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-typescript.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
   <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/typesafe-typescript.avif" href="/docs/phoenix/integrations/llm-providers/typesafe" title="TypeSafe AI"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mastra.avif" href="/docs/phoenix/integrations/typescript/mastra" title="Mastra"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mastra.avif" href="/docs/phoenix/integrations/agent-frameworks/mastra" title="Mastra"/>
   <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain-typescript.avif" href="/docs/phoenix/integrations/agent-frameworks/langchain" title="LangChain"/>
 </Columns>
