@@ -82,7 +82,7 @@
       "reason": "Requires a live LiveKit agent session and media traffic; CI cannot provision an interactive session."
     },
     {
-      "doc": "docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/nvidia.mdx",
       "reason": "The page relies on external configuration and workflow setup rather than a self-contained CI runnable example."
     },
     {
