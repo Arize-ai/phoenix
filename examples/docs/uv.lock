@@ -69,6 +69,7 @@ members = [
     "docs-example-portkey",
     "docs-example-prismml",
     "docs-example-pydantic",
+    "docs-example-qdrant",
     "docs-example-quickstarts",
     "docs-example-qwen",
     "docs-example-ragas",
@@ -2561,6 +2562,23 @@ evals = [
     { name = "openinference-instrumentation-openai" },
     { name = "pandas" },
     { name = "pydantic-evals" },
+]
+
+[[package]]
+name = "docs-example-qdrant"
+version = "0.0.0"
+source = { virtual = "qdrant/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "datasets" },
+    { name = "qdrant-client" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "datasets" },
+    { name = "qdrant-client" },
 ]
 
 [[package]]
@@ -9395,6 +9413,15 @@ wheels = [
 ]
 
 [[package]]
+name = "portalocker"
+version = "4.5.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/22/0e/f2d4cbf18d54a7c0f9e677e2bbdbb9ce2412cd351c46d7fa2c44625a926f/portalocker-4.5.0.tar.gz", hash = "sha256:80a98b111507da89685729816248e2d52e29fa78fd2523ae1b64b55817690fce", size = 435867, upload-time = "2026-12-16T08:59:40.272Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0f/fc/5c9d32778942b254dbe29528cce6318f23bea0200a9c1b71173baffc72e1/portalocker-4.5.0-py3-none-any.whl", hash = "sha256:a7155dbbf4b07379980cc01bd2cd367bbb5fcf9646703cd9193ed364a9730c1a", size = 166169, upload-time = "2026-12-16T08:59:38.676Z" },
+]
+
+[[package]]
 name = "portkey-ai"
 version = "2.3.4"
 source = { registry = "https://pypi.org/simple" }
@@ -10406,6 +10433,26 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/eb/d7/b00074526c27e4fb2076a4d8e749c9647b8124ca21b2429f9bb8d67e6db1/pyyaml-6.0.5-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:ac872f477d3bc86414a25276fa040f2845e90436b9d1ab1615a59e67435b88df", size = 846283, upload-time = "2026-12-15T00:32:37.545Z" },
     { url = "https://files.pythonhosted.org/packages/26/16/4ac78656daf5b8882e19d779e85039bc70869a01ef8d855f9c7caf9d0319/pyyaml-6.0.5-cp315-cp315t-win_amd64.whl", hash = "sha256:0ca525bb8f626a083c253ec7ce5ab1df26e9452055511fab49b936b080a012fd", size = 163718, upload-time = "2026-12-15T00:32:38.68Z" },
     { url = "https://files.pythonhosted.org/packages/bb/39/75ea031221bd3a4529c1004e500591678965377152abb2c6fd6a6d8cbf26/pyyaml-6.0.5-cp315-cp315t-win_arm64.whl", hash = "sha256:36eb9133875df9c67a76d2896f6ca8bfd02202e7b1b133ded8986c585e7a02a3", size = 157506, upload-time = "2026-12-15T00:32:39.681Z" },
+]
+
+[[package]]
+name = "qdrant-client"
+version = "1.21.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "grpcio" },
+    { name = "httpx", extra = ["http2"] },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "portalocker" },
+    { name = "protobuf" },
+    { name = "pydantic" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/05/60/aeeafb6b49821354232615e8d7aabd6aa48abdfa7fc42817ed9caeb28b42/qdrant_client-1.21.0.tar.gz", hash = "sha256:c840b198551a32cc74dcb59392b30c6d5436cf3abce2938e55ff033e4570188d", size = 446300, upload-time = "2026-12-21T16:46:24.274Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c2/8b/d8bb96b890a39b041f4ca5f3d463e1daa6160605b6a82a6b58ac3edd7e5c/qdrant_client-1.21.0-py3-none-any.whl", hash = "sha256:d3230b84d9fbee48fe11f66d57d2d6188182dda4e4f3db7c8e9fea3293a42cc3", size = 500864, upload-time = "2026-12-21T16:46:22.54Z" },
 ]
 
 [[package]]

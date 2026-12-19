@@ -7,6 +7,10 @@ import Diagram from "/docs/snippets/diagram.mdx";
 
 [**Qdrant**](https://qdrant.tech/) is an open-source vector search engine. When you instrument a staged Qdrant hybrid search with Phoenix and OpenTelemetry, you can see which stage of the search to fix when results look wrong.
 
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | CHAIN and RETRIEVER spans | [Manual](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument), with [OpenInference](https://github.com/Arize-ai/openinference) attributes |
+
 You index 200 [AG News](https://huggingface.co/datasets/fancyzhx/ag_news) documents in [Qdrant Cloud](https://qdrant.tech/cloud/) with dense and sparse vectors via [Qdrant Cloud Inference](https://qdrant.tech/documentation/cloud/inference/). Then you run hybrid retrieval and send a trace tree to Phoenix. The tree shows what Qdrant returned and what your code kept.
 
 ## Why Trace Hybrid Search
@@ -42,473 +46,304 @@ search
 Qdrant's Query API returns only the final fused results, not the raw dense and sparse prefetch candidates. You can trace only the stages you can observe: the fused candidates and the final selected results.
 </Note>
 
-## Prerequisites
+## Trace a Hybrid Search
 
-### Qdrant Cloud with Cloud Inference
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Qdrant Cloud Inference creates the embeddings, so you don't need a local embedding server. [Create a Qdrant Cloud cluster](https://qdrant.tech/documentation/cloud/create-cluster/) and enable Cloud Inference.
 
-Qdrant Cloud Inference creates the embeddings, so you don't need a local embedding server. [Create a Qdrant Cloud cluster](https://qdrant.tech/documentation/cloud/create-cluster/) and enable Cloud Inference.
+        Install Python 3.11 or later, then install the packages:
 
-Once the cluster is ready, store the URL and API key as environment variables:
+        {/* install: examples/docs/qdrant/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel datasets qdrant-client
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        [Start Phoenix](/docs/phoenix/get-started#run-phoenix) in a separate terminal. A local instance serves its UI at `http://localhost:6006`.
 
-```bash
-export QDRANT_URL="https://your-cluster.cloud.qdrant.io"
-export QDRANT_API_KEY="your-api-key"
-```
+        `register` creates a `TracerProvider` that exports spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. The spans go to the `qdrant-staged-retrieval` project, unless you set `PHOENIX_PROJECT_NAME`.
 
-### Install
+        {/* snippet: examples/docs/qdrant/python/app.py#connect */}
+        ```python app.py
+        import os
 
-Install Python 3.11 or later, then install the packages:
+        from phoenix.otel import register
 
-```bash
-pip install arize-phoenix-otel datasets qdrant-client
-```
-
-### Launch Phoenix
-
-[Start Phoenix](/docs/phoenix/get-started#run-phoenix) in a separate terminal. A local instance serves its UI at `http://localhost:6006`. The script exports OTLP traces to `http://localhost:6006/v1/traces`.
-
-## Implementation
-
-The [full script](#full-script) follows the steps.
-
-### Set Up Tracing and Constants
-
-Define the collection and the inference models. All spans use [OpenInference](https://github.com/Arize-ai/openinference) attributes so Phoenix renders them the same way.
-
-```python
-import json
-import os
-
-from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
-from phoenix.otel import register
-from qdrant_client import QdrantClient
-
-COLLECTION = "ag-news-hybrid-tracing"
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-SPARSE_MODEL = "Qdrant/bm25"
-EMBEDDING_DIMENSION = 384
-PROJECT_NAME = "qdrant-staged-retrieval"
-```
-
-In `main()`, register a tracer provider that points at the Phoenix OTLP endpoint, and create a Qdrant client with Cloud Inference enabled:
-
-```python
-def main():
-    tracer_provider = register(
-        project_name=PROJECT_NAME,
-        endpoint="http://localhost:6006/v1/traces",
-    )
-    tracer = tracer_provider.get_tracer(__name__)
-    client = QdrantClient(
-        url=os.environ["QDRANT_URL"],
-        api_key=os.environ["QDRANT_API_KEY"],
-        cloud_inference=True,
-    )
-```
-
-- `register` creates a `TracerProvider` that batches and exports spans to Phoenix.
-- `cloud_inference=True` delegates embedding generation to Qdrant Cloud Inference.
-
-### Define the Span Helper
-
-A small context manager sets status, attributes, and error handling consistently, so `search`, `qdrant_hybrid_retrieval`, and `select_results` stay uniform.
-
-```python
-from contextlib import contextmanager
-from opentelemetry.trace import Status, StatusCode
-
-@contextmanager
-def span(tracer, name, **attributes):
-    with tracer.start_as_current_span(name) as current:
-        for key, value in attributes.items():
-            if value is not None:
-                current.set_attribute(key, value)
-        try:
-            yield current
-        except Exception as error:
-            current.set_status(Status(StatusCode.ERROR, str(error)))
-            raise
-        else:
-            current.set_status(Status(StatusCode.OK))
-```
-
-- **Status:** marks a span `OK` on success. On failure, marks it `ERROR` with the exception message.
-- **Attributes:** sets `SpanAttributes.INPUT_VALUE`, `OUTPUT_VALUE`, and custom keys such as `search.candidate_limit` when the span starts.
-
-### Load AG News
-
-Load 200 documents with stable IDs. The `id` is stored in the payload for later diagnosis.
-
-```python
-from datasets import load_dataset
-
-def load_documents():
-    dataset = load_dataset("fancyzhx/ag_news", split="train[:200]")
-    documents = []
-    for index, row in enumerate(dataset):
-        documents.append(
-            {
-                "id": str(index),
-                "text": row["text"],
-            }
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "qdrant-staged-retrieval"),
         )
-    return documents
-```
+        tracer = tracer_provider.get_tracer(__name__)
+        ```
+      </Step>
+      <Step title="Run your app">
+        Store the URL and API key of your Qdrant Cloud cluster as environment variables:
 
-### Index Documents with Dense and Sparse Vectors
+        ```bash
+        export QDRANT_URL="https://your-cluster.cloud.qdrant.io"
+        export QDRANT_API_KEY="your-api-key"
+        ```
 
-Create one collection with a dense vector and a sparse vector. Then upsert with `models.Document` so Qdrant Cloud Inference embeds the text server-side. The span records `document.count`.
+        **Set up the constants and the client.** Define the collection and the inference models, then create a Qdrant client with Cloud Inference enabled. `cloud_inference=True` delegates embedding generation to Qdrant Cloud Inference. All spans use [OpenInference](https://github.com/Arize-ai/openinference) attributes so Phoenix renders them the same way.
 
-```python
-from qdrant_client import models
+        {/* snippet: examples/docs/qdrant/python/app.py#client */}
+        ```python app.py
+        import json
 
-def index_documents(client, tracer, documents):
-    with span(
-        tracer,
-        "index_documents",
-        **{
-            SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
-            "document.count": len(documents),
-        },
-    ):
-        if client.collection_exists(COLLECTION):
-            client.delete_collection(COLLECTION)
-        client.create_collection(
-            collection_name=COLLECTION,
-            vectors_config={
-                "text-dense": models.VectorParams(
-                    size=EMBEDDING_DIMENSION,
-                    distance=models.Distance.COSINE,
-                ),
-            },
-            sparse_vectors_config={
-                "text-sparse": models.SparseVectorParams(
-                    index=models.SparseIndexParams(on_disk=False),
-                ),
-            },
+        from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
+        from qdrant_client import QdrantClient
+
+        COLLECTION = "ag-news-hybrid-tracing"
+        EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+        SPARSE_MODEL = "Qdrant/bm25"
+        EMBEDDING_DIMENSION = 384
+
+        client = QdrantClient(
+            url=os.environ["QDRANT_URL"],
+            api_key=os.environ["QDRANT_API_KEY"],
+            cloud_inference=True,
         )
-        client.upsert(
-            collection_name=COLLECTION,
-            points=[
-                models.PointStruct(
-                    id=index,
-                    vector={
-                        "text-dense": models.Document(
-                            text=document["text"],
-                            model=EMBEDDING_MODEL,
-                        ),
-                        "text-sparse": models.Document(
-                            text=document["text"],
-                            model=SPARSE_MODEL,
+        ```
+
+        **Define the span helper.** A small context manager sets status, attributes, and error handling consistently, so `search`, `qdrant_hybrid_retrieval`, and `select_results` stay uniform.
+
+        {/* snippet: examples/docs/qdrant/python/app.py#span-helper */}
+        ```python app.py
+        from collections.abc import Iterator
+        from contextlib import contextmanager
+
+        from openinference.instrumentation import OITracer
+        from opentelemetry.trace import Span, Status, StatusCode
+        from opentelemetry.util.types import AttributeValue
+
+
+        @contextmanager
+        def span(tracer: OITracer, name: str, **attributes: AttributeValue | None) -> Iterator[Span]:
+            with tracer.start_as_current_span(name) as current:
+                for key, value in attributes.items():
+                    if value is not None:
+                        current.set_attribute(key, value)
+                try:
+                    yield current
+                except Exception as error:
+                    current.set_status(Status(StatusCode.ERROR, str(error)))
+                    raise
+                else:
+                    current.set_status(Status(StatusCode.OK))
+        ```
+
+        - **Status:** marks a span `OK` on success. On failure, marks it `ERROR` with the exception message.
+        - **Attributes:** sets `SpanAttributes.INPUT_VALUE`, `OUTPUT_VALUE`, and custom keys such as `search.candidate_limit` when the span starts.
+
+        **Load AG News.** Load 200 documents with stable IDs. The `id` is stored in the payload for later diagnosis.
+
+        {/* snippet: examples/docs/qdrant/python/app.py#load-documents */}
+        ```python app.py
+        from datasets import load_dataset
+
+
+        def load_documents() -> list[dict[str, str]]:
+            dataset = load_dataset("fancyzhx/ag_news", split="train[:200]")
+            documents = []
+            for index, text in enumerate(dataset["text"]):
+                documents.append(
+                    {
+                        "id": str(index),
+                        "text": text,
+                    }
+                )
+            return documents
+        ```
+
+        **Index documents with dense and sparse vectors.** Create one collection with a dense vector and a sparse vector. Then upsert with `models.Document` so Qdrant Cloud Inference embeds the text server-side. The span records `document.count`.
+
+        {/* snippet: examples/docs/qdrant/python/app.py#index-documents */}
+        ```python app.py
+        from qdrant_client import models
+
+
+        def index_documents(
+            client: QdrantClient, tracer: OITracer, documents: list[dict[str, str]]
+        ) -> None:
+            with span(
+                tracer,
+                "index_documents",
+                **{
+                    SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
+                    "document.count": len(documents),
+                },
+            ):
+                if client.collection_exists(COLLECTION):
+                    client.delete_collection(COLLECTION)
+                client.create_collection(
+                    collection_name=COLLECTION,
+                    vectors_config={
+                        "text-dense": models.VectorParams(
+                            size=EMBEDDING_DIMENSION,
+                            distance=models.Distance.COSINE,
                         ),
                     },
-                    payload=document,
-                )
-                for index, document in enumerate(documents)
-            ],
-        )
-```
-
-- **Vectors:** `text-dense` (384 dimensions, cosine) and `text-sparse` (BM25).
-- **Document API:** `models.Document(text=..., model=...)` triggers Cloud Inference, so you don't download embedding models locally.
-
-### Run Staged Hybrid Retrieval
-
-The `search` function creates three nested spans. `qdrant_hybrid_retrieval` fuses dense and sparse prefetch results with RRF. `select_results` slices the fused list to `result_limit`.
-
-```python
-def search(client, tracer, query, candidate_limit, result_limit):
-    with span(
-        tracer,
-        "search",
-        **{
-            SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
-            SpanAttributes.INPUT_VALUE: query,
-            SpanAttributes.INPUT_MIME_TYPE: "text/plain",
-            "search.candidate_limit": candidate_limit,
-            "search.result_limit": result_limit,
-        },
-    ) as search_span:
-        with span(
-            tracer,
-            "qdrant_hybrid_retrieval",
-            **{
-                SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.RETRIEVER.value,
-                SpanAttributes.INPUT_VALUE: query,
-                SpanAttributes.INPUT_MIME_TYPE: "text/plain",
-                "retrieval.candidate_limit": candidate_limit,
-            },
-        ) as retrieval_span:
-            points = client.query_points(
-                collection_name=COLLECTION,
-                prefetch=[
-                    models.Prefetch(
-                        query=models.Document(text=query, model=EMBEDDING_MODEL),
-                        using="text-dense",
-                        limit=candidate_limit,
-                    ),
-                    models.Prefetch(
-                        query=models.Document(text=query, model=SPARSE_MODEL),
-                        using="text-sparse",
-                        limit=candidate_limit,
-                    ),
-                ],
-                query=models.FusionQuery(fusion=models.Fusion.RRF),
-                limit=candidate_limit,
-                with_payload=True,
-            ).points
-            candidates = [point.payload for point in points]
-            candidate_ids = [document["id"] for document in candidates]
-            retrieval_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(candidates))
-            retrieval_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
-            retrieval_span.set_attribute("retrieval.document_ids", candidate_ids)
-
-        with span(
-            tracer,
-            "select_results",
-            **{
-                SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
-                SpanAttributes.INPUT_VALUE: json.dumps(candidates),
-                SpanAttributes.INPUT_MIME_TYPE: "application/json",
-                "selection.result_limit": result_limit,
-            },
-        ) as selection_span:
-            results = candidates[:result_limit]
-            result_ids = [document["id"] for document in results]
-            selection_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(results))
-            selection_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
-            selection_span.set_attribute("selection.document_ids", result_ids)
-
-        response = {
-            "query": query,
-            "candidate_ids": candidate_ids,
-            "result_ids": result_ids,
-        }
-        search_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(response))
-        search_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
-        return response
-```
-
-- **Prefetch + RRF:** each `Prefetch` retrieves `candidate_limit` hits from one vector type. `Fusion.RRF` merges them without additional scoring logic.
-- **`candidate_limit` vs. `result_limit`:** `candidate_limit` controls how many fused candidates Qdrant returns. `result_limit` controls how many documents remain after selection.
-- **Span attributes:** `retrieval.document_ids` and `selection.document_ids` let you compare the two stages in Phoenix. `INPUT_VALUE` and `OUTPUT_VALUE` follow OpenInference conventions and populate the Phoenix detail panes.
-
-### Full Script
-
-<Accordion title="qdrant_trace.py">
-
-```python
-import json
-import os
-from contextlib import contextmanager
-
-from datasets import load_dataset
-from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
-from opentelemetry.trace import Status, StatusCode
-from phoenix.otel import register
-from qdrant_client import QdrantClient, models
-
-COLLECTION = "ag-news-hybrid-tracing"
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-SPARSE_MODEL = "Qdrant/bm25"
-EMBEDDING_DIMENSION = 384
-PROJECT_NAME = "qdrant-staged-retrieval"
-
-
-@contextmanager
-def span(tracer, name, **attributes):
-    with tracer.start_as_current_span(name) as current:
-        for key, value in attributes.items():
-            if value is not None:
-                current.set_attribute(key, value)
-        try:
-            yield current
-        except Exception as error:
-            current.set_status(Status(StatusCode.ERROR, str(error)))
-            raise
-        else:
-            current.set_status(Status(StatusCode.OK))
-
-
-def load_documents():
-    dataset = load_dataset("fancyzhx/ag_news", split="train[:200]")
-    documents = []
-    for index, row in enumerate(dataset):
-        documents.append(
-            {
-                "id": str(index),
-                "text": row["text"],
-            }
-        )
-    return documents
-
-
-def index_documents(client, tracer, documents):
-    with span(
-        tracer,
-        "index_documents",
-        **{
-            SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
-            "document.count": len(documents),
-        },
-    ):
-        if client.collection_exists(COLLECTION):
-            client.delete_collection(COLLECTION)
-        client.create_collection(
-            collection_name=COLLECTION,
-            vectors_config={
-                "text-dense": models.VectorParams(
-                    size=EMBEDDING_DIMENSION,
-                    distance=models.Distance.COSINE,
-                ),
-            },
-            sparse_vectors_config={
-                "text-sparse": models.SparseVectorParams(
-                    index=models.SparseIndexParams(on_disk=False),
-                ),
-            },
-        )
-        client.upsert(
-            collection_name=COLLECTION,
-            points=[
-                models.PointStruct(
-                    id=index,
-                    vector={
-                        "text-dense": models.Document(
-                            text=document["text"],
-                            model=EMBEDDING_MODEL,
-                        ),
-                        "text-sparse": models.Document(
-                            text=document["text"],
-                            model=SPARSE_MODEL,
+                    sparse_vectors_config={
+                        "text-sparse": models.SparseVectorParams(
+                            index=models.SparseIndexParams(on_disk=False),
                         ),
                     },
-                    payload=document,
                 )
-                for index, document in enumerate(documents)
-            ],
+                client.upsert(
+                    collection_name=COLLECTION,
+                    points=[
+                        models.PointStruct(
+                            id=index,
+                            vector={
+                                "text-dense": models.Document(
+                                    text=document["text"],
+                                    model=EMBEDDING_MODEL,
+                                ),
+                                "text-sparse": models.Document(
+                                    text=document["text"],
+                                    model=SPARSE_MODEL,
+                                ),
+                            },
+                            payload=document,
+                        )
+                        for index, document in enumerate(documents)
+                    ],
+                )
+        ```
+
+        - **Vectors:** `text-dense` (384 dimensions, cosine) and `text-sparse` (BM25).
+        - **Document API:** `models.Document(text=..., model=...)` triggers Cloud Inference, so you don't download embedding models locally.
+
+        **Run staged hybrid retrieval.** The `search` function creates three nested spans. `qdrant_hybrid_retrieval` fuses dense and sparse prefetch results with RRF. `select_results` slices the fused list to `result_limit`.
+
+        {/* snippet: examples/docs/qdrant/python/app.py#search */}
+        ```python app.py
+        def search(
+            *,
+            client: QdrantClient,
+            tracer: OITracer,
+            query: str,
+            candidate_limit: int,
+            result_limit: int,
+        ) -> dict[str, object]:
+            with span(
+                tracer,
+                "search",
+                **{
+                    SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
+                    SpanAttributes.INPUT_VALUE: query,
+                    SpanAttributes.INPUT_MIME_TYPE: "text/plain",
+                    "search.candidate_limit": candidate_limit,
+                    "search.result_limit": result_limit,
+                },
+            ) as search_span:
+                with span(
+                    tracer,
+                    "qdrant_hybrid_retrieval",
+                    **{
+                        SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.RETRIEVER.value,
+                        SpanAttributes.INPUT_VALUE: query,
+                        SpanAttributes.INPUT_MIME_TYPE: "text/plain",
+                        "retrieval.candidate_limit": candidate_limit,
+                    },
+                ) as retrieval_span:
+                    points = client.query_points(
+                        collection_name=COLLECTION,
+                        prefetch=[
+                            models.Prefetch(
+                                query=models.Document(text=query, model=EMBEDDING_MODEL),
+                                using="text-dense",
+                                limit=candidate_limit,
+                            ),
+                            models.Prefetch(
+                                query=models.Document(text=query, model=SPARSE_MODEL),
+                                using="text-sparse",
+                                limit=candidate_limit,
+                            ),
+                        ],
+                        query=models.FusionQuery(fusion=models.Fusion.RRF),
+                        limit=candidate_limit,
+                        with_payload=True,
+                    ).points
+                    candidates = [point.payload for point in points if point.payload is not None]
+                    candidate_ids = [document["id"] for document in candidates]
+                    retrieval_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(candidates))
+                    retrieval_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
+                    retrieval_span.set_attribute("retrieval.document_ids", candidate_ids)
+
+                with span(
+                    tracer,
+                    "select_results",
+                    **{
+                        SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
+                        SpanAttributes.INPUT_VALUE: json.dumps(candidates),
+                        SpanAttributes.INPUT_MIME_TYPE: "application/json",
+                        "selection.result_limit": result_limit,
+                    },
+                ) as selection_span:
+                    results = candidates[:result_limit]
+                    result_ids = [document["id"] for document in results]
+                    selection_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(results))
+                    selection_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
+                    selection_span.set_attribute("selection.document_ids", result_ids)
+
+                response: dict[str, object] = {
+                    "query": query,
+                    "candidate_ids": candidate_ids,
+                    "result_ids": result_ids,
+                }
+                search_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(response))
+                search_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
+                return response
+        ```
+
+        - **Prefetch + RRF:** each `Prefetch` retrieves `candidate_limit` hits from one vector type. `Fusion.RRF` merges them without additional scoring logic.
+        - **`candidate_limit` vs. `result_limit`:** `candidate_limit` controls how many fused candidates Qdrant returns. `result_limit` controls how many documents remain after selection.
+        - **Span attributes:** `retrieval.document_ids` and `selection.document_ids` let you compare the two stages in Phoenix. `INPUT_VALUE` and `OUTPUT_VALUE` follow OpenInference conventions and populate the Phoenix detail panes.
+
+        **Index and search.** Index the documents, then run a `sports` query with `candidate_limit=12` and `result_limit=6`. Call `tracer_provider.force_flush()` before the script exits, so the last spans reach Phoenix.
+
+        {/* snippet: examples/docs/qdrant/python/app.py#run */}
+        ```python app.py
+        documents = load_documents()
+        index_documents(client, tracer, documents)
+
+        response = search(
+            client=client,
+            tracer=tracer,
+            query="sports",
+            candidate_limit=12,
+            result_limit=6,
         )
+        print(json.dumps(response, indent=2))
+        ```
 
+        Put the blocks in one file, in order, and run it with the Qdrant environment variables set:
 
-def search(client, tracer, query, candidate_limit, result_limit):
-    with span(
-        tracer,
-        "search",
-        **{
-            SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
-            SpanAttributes.INPUT_VALUE: query,
-            SpanAttributes.INPUT_MIME_TYPE: "text/plain",
-            "search.candidate_limit": candidate_limit,
-            "search.result_limit": result_limit,
-        },
-    ) as search_span:
-        with span(
-            tracer,
-            "qdrant_hybrid_retrieval",
-            **{
-                SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.RETRIEVER.value,
-                SpanAttributes.INPUT_VALUE: query,
-                SpanAttributes.INPUT_MIME_TYPE: "text/plain",
-                "retrieval.candidate_limit": candidate_limit,
-            },
-        ) as retrieval_span:
-            points = client.query_points(
-                collection_name=COLLECTION,
-                prefetch=[
-                    models.Prefetch(
-                        query=models.Document(text=query, model=EMBEDDING_MODEL),
-                        using="text-dense",
-                        limit=candidate_limit,
-                    ),
-                    models.Prefetch(
-                        query=models.Document(text=query, model=SPARSE_MODEL),
-                        using="text-sparse",
-                        limit=candidate_limit,
-                    ),
-                ],
-                query=models.FusionQuery(fusion=models.Fusion.RRF),
-                limit=candidate_limit,
-                with_payload=True,
-            ).points
-            candidates = [point.payload for point in points]
-            candidate_ids = [document["id"] for document in candidates]
-            retrieval_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(candidates))
-            retrieval_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
-            retrieval_span.set_attribute("retrieval.document_ids", candidate_ids)
+        ```bash
+        python app.py
+        ```
 
-        with span(
-            tracer,
-            "select_results",
-            **{
-                SpanAttributes.OPENINFERENCE_SPAN_KIND: OpenInferenceSpanKindValues.CHAIN.value,
-                SpanAttributes.INPUT_VALUE: json.dumps(candidates),
-                SpanAttributes.INPUT_MIME_TYPE: "application/json",
-                "selection.result_limit": result_limit,
-            },
-        ) as selection_span:
-            results = candidates[:result_limit]
-            result_ids = [document["id"] for document in results]
-            selection_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(results))
-            selection_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
-            selection_span.set_attribute("selection.document_ids", result_ids)
+        The script downloads 200 AG News records, creates the `ag-news-hybrid-tracing` collection, and runs the `sports` query. It prints a JSON object with the two ID lists:
 
-        response = {
-            "query": query,
-            "candidate_ids": candidate_ids,
-            "result_ids": result_ids,
+        ```json
+        {
+          "query": "sports",
+          "candidate_ids": ["99", "33", "157", "..."],
+          "result_ids": ["99", "33", "157", "90", "66", "68"]
         }
-        search_span.set_attribute(SpanAttributes.OUTPUT_VALUE, json.dumps(response))
-        search_span.set_attribute(SpanAttributes.OUTPUT_MIME_TYPE, "application/json")
-        return response
+        ```
 
-
-def main():
-    tracer_provider = register(
-        project_name=PROJECT_NAME,
-        endpoint="http://localhost:6006/v1/traces",
-    )
-    tracer = tracer_provider.get_tracer(__name__)
-    client = QdrantClient(
-        url=os.environ["QDRANT_URL"],
-        api_key=os.environ["QDRANT_API_KEY"],
-        cloud_inference=True,
-    )
-
-    documents = load_documents()
-    index_documents(client, tracer, documents)
-
-    response = search(client, tracer, "sports", 12, 6)
-    print(json.dumps(response, indent=2))
-
-    tracer_provider.force_flush()
-    tracer_provider.shutdown()
-
-
-if __name__ == "__main__":
-    main()
-```
-
-</Accordion>
-
-### Run
-
-Run the script with the Qdrant environment variables set:
-
-```bash
-python qdrant_trace.py
-```
-
-The script downloads 200 AG News records, creates the `ag-news-hybrid-tracing` collection, and runs a `sports` query with `candidate_limit=12` and `result_limit=6`. It prints a JSON object with the two ID lists:
-
-```json
-{
-  "query": "sports",
-  "candidate_ids": ["99", "33", "157", "..."],
-  "result_ids": ["99", "33", "157", "90", "66", "68"]
-}
-```
-
-`candidate_ids` holds the fused RRF candidates. `result_ids` is the slice after selection.
+        `candidate_ids` holds the fused RRF candidates. `result_ids` is the slice after selection.
+      </Step>
+      <Step title="See the trace">
+        Open the `qdrant-staged-retrieval` project in Phoenix. Each run makes two root spans: `index_documents`, a CHAIN span with `document.count`, and `search`, a CHAIN span with a RETRIEVER child (`qdrant_hybrid_retrieval`) and a CHAIN child (`select_results`). [Observe](#observe) shows how to read them.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
 
 ## Observe
 
@@ -591,8 +426,11 @@ You now have a minimal staged tracing pattern for Qdrant hybrid search. Extend i
 - Recording scores as `retrieval.scores`.
 - Wrapping the inference calls in spans.
 
-## Resources
+For more on Qdrant's search, see [hybrid queries](https://qdrant.tech/documentation/search/hybrid-queries/) and [Cloud Inference](https://qdrant.tech/documentation/cloud/inference/).
 
-- [Qdrant hybrid queries](https://qdrant.tech/documentation/search/hybrid-queries/)
-- [Qdrant Cloud Inference](https://qdrant.tech/documentation/cloud/inference/)
-- [Phoenix manual instrumentation](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument)
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/llamaindex.avif" href="/docs/phoenix/integrations/agent-frameworks/llamaindex" title="LlamaIndex"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/haystack.avif" href="/docs/phoenix/integrations/agent-frameworks/haystack" title="Haystack"/>
+</Columns>
