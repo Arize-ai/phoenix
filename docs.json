@@ -407,12 +407,22 @@
         "pages": [
           "docs/phoenix/integrations",
           {
-            "group": "Developer Tools",
+            "group": "Coding Agents & MCP",
             "pages": [
               "docs/phoenix/integrations/developer-tools/coding-agents",
               "docs/phoenix/integrations/developer-tools/cli",
               "docs/phoenix/integrations/mcp",
-              "docs/phoenix/integrations/developer-tools/skills"
+              "docs/phoenix/integrations/developer-tools/skills",
+              "docs/phoenix/integrations/coding-agents/antigravity",
+              "docs/phoenix/integrations/coding-agents/claude-code",
+              "docs/phoenix/integrations/coding-agents/codex",
+              "docs/phoenix/integrations/coding-agents/cursor",
+              "docs/phoenix/integrations/coding-agents/devin",
+              "docs/phoenix/integrations/coding-agents/gemini",
+              "docs/phoenix/integrations/coding-agents/copilot",
+              "docs/phoenix/integrations/coding-agents/kiro",
+              "docs/phoenix/integrations/coding-agents/oh-my-pi",
+              "docs/phoenix/integrations/coding-agents/opencode"
             ]
           },
           {
@@ -422,6 +432,7 @@
               "docs/phoenix/integrations/llm-providers/anthropic",
               "docs/phoenix/integrations/llm-providers/baseten",
               "docs/phoenix/integrations/llm-providers/cerebras",
+              "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway",
               "docs/phoenix/integrations/llm-providers/cohere",
               "docs/phoenix/integrations/llm-providers/deepseek",
               "docs/phoenix/integrations/llm-providers/doubleword",
@@ -437,7 +448,6 @@
               "docs/phoenix/integrations/llm-providers/openai",
               "docs/phoenix/integrations/llm-providers/openrouter",
               "docs/phoenix/integrations/llm-providers/orcarouter",
-              "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway",
               "docs/phoenix/integrations/llm-providers/prismml",
               "docs/phoenix/integrations/llm-providers/qwen",
               "docs/phoenix/integrations/llm-providers/together",
@@ -494,114 +504,45 @@
             ]
           },
           {
-            "group": "Platform",
+            "group": "Platforms & Gateways",
             "pages": [
-              {
-                "group": "Claude Managed Agents",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/claude-managed-agents",
-                  "docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing"
-                ]
-              },
-              {
-                "group": "Dify",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/dify",
-                  "docs/phoenix/integrations/platforms/dify/dify-tracing"
-                ]
-              },
-              {
-                "group": "LangFlow",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/langflow",
-                  "docs/phoenix/integrations/platforms/langflow/langflow-tracing"
-                ]
-              },
-              {
-                "group": "n8n",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/n8n",
-                  "docs/phoenix/integrations/platforms/n8n/n8n-tracing"
-                ]
-              },
-              {
-                "group": "Open WebUI",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/openwebui",
-                  "docs/phoenix/integrations/platforms/openwebui/openwebui-tracing"
-                ]
-              },
-              {
-                "group": "Prompt Flow",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/prompt-flow",
-                  "docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing"
-                ]
-              },
-              {
-                "group": "Scalekit",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/scalekit",
-                  "docs/phoenix/integrations/platforms/scalekit/scalekit-tracing"
-                ]
-              },
-              {
-                "group": "TrueFoundry AI Gateway",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/truefoundry",
-                  "docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing"
-                ]
-              },
-              {
-                "group": "Portkey",
-                "pages": [
-                  "docs/phoenix/integrations/python/portkey",
-                  "docs/phoenix/integrations/python/portkey/portkey-tracing"
-                ]
-              }
+              "docs/phoenix/integrations/platforms/claude-managed-agents",
+              "docs/phoenix/integrations/platforms/dify",
+              "docs/phoenix/integrations/platforms/langflow",
+              "docs/phoenix/integrations/platforms/n8n",
+              "docs/phoenix/integrations/platforms/openwebui",
+              "docs/phoenix/integrations/platforms/portkey",
+              "docs/phoenix/integrations/platforms/prompt-flow",
+              "docs/phoenix/integrations/platforms/scalekit",
+              "docs/phoenix/integrations/platforms/truefoundry"
+            ]
+          },
+          {
+            "group": "Evaluation",
+            "pages": [
+              "docs/phoenix/integrations/evaluation-integrations/cleanlab",
+              "docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation",
+              "docs/phoenix/integrations/evaluation-integrations/mlflow",
+              "docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics",
+              "docs/phoenix/integrations/evaluation-integrations/ragas",
+              "docs/phoenix/integrations/evaluation-integrations/harbor",
+              "docs/phoenix/integrations/evaluation-integrations/uqlm"
+            ]
+          },
+          {
+            "group": "Sandboxes",
+            "pages": [
+              "docs/phoenix/integrations/sandboxes/daytona",
+              "docs/phoenix/integrations/sandboxes/docker",
+              "docs/phoenix/integrations/sandboxes/e2b",
+              "docs/phoenix/integrations/sandboxes/modal",
+              "docs/phoenix/integrations/sandboxes/vercel"
             ]
           },
           {
             "group": "Vector Databases",
             "pages": [
               "docs/phoenix/integrations/vector-databases/qdrant"
-            ]
-          },
-          {
-            "group": "Sandboxes",
-            "pages": [
-              "docs/phoenix/integrations/sandboxes/e2b",
-              "docs/phoenix/integrations/sandboxes/daytona",
-              "docs/phoenix/integrations/sandboxes/vercel",
-              "docs/phoenix/integrations/sandboxes/modal",
-              "docs/phoenix/integrations/sandboxes/docker"
-            ]
-          },
-          {
-            "group": "Evaluation Integrations",
-            "pages": [
-              "docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation",
-              "docs/phoenix/integrations/evaluation-integrations/harbor",
-              "docs/phoenix/integrations/evaluation-integrations/cleanlab",
-              "docs/phoenix/integrations/evaluation-integrations/mlflow",
-              "docs/phoenix/integrations/evaluation-integrations/ragas",
-              "docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics",
-              "docs/phoenix/integrations/evaluation-integrations/uqlm"
-            ]
-          },
-          {
-            "group": "Coding Agents",
-            "pages": [
-              "docs/phoenix/integrations/coding-agents/antigravity",
-              "docs/phoenix/integrations/coding-agents/claude-code",
-              "docs/phoenix/integrations/coding-agents/codex",
-              "docs/phoenix/integrations/coding-agents/copilot",
-              "docs/phoenix/integrations/coding-agents/cursor",
-              "docs/phoenix/integrations/coding-agents/devin",
-              "docs/phoenix/integrations/coding-agents/gemini",
-              "docs/phoenix/integrations/coding-agents/kiro",
-              "docs/phoenix/integrations/coding-agents/oh-my-pi",
-              "docs/phoenix/integrations/coding-agents/opencode"
             ]
           }
         ]
@@ -2420,7 +2361,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/portkey",
-      "destination": "/docs/phoenix/integrations/python/portkey/portkey-tracing"
+      "destination": "/docs/phoenix/integrations/platforms/portkey"
     },
     {
       "source": "/docs/phoenix/integrations/frameworks/autogen/autogen-tracing",
@@ -2504,7 +2445,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/frameworks/dify/dify-tracing",
-      "destination": "/docs/phoenix/integrations/platforms/dify/dify-tracing"
+      "destination": "/docs/phoenix/integrations/platforms/dify"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/bring-your-own-evaluator",
@@ -2568,7 +2509,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/langflow/langflow-tracing",
-      "destination": "/docs/phoenix/integrations/platforms/langflow/langflow-tracing"
+      "destination": "/docs/phoenix/integrations/platforms/langflow"
     },
     {
       "source": "/docs/phoenix/evaluation/evaluation",
@@ -2776,7 +2717,7 @@
     },
     {
       "source": "/docs/phoenix/cookbook/tracing/claude-managed-agents-guide",
-      "destination": "/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing"
+      "destination": "/docs/phoenix/integrations/platforms/claude-managed-agents"
     },
     {
       "source": "/docs/phoenix/cookbook/agent-workflow-patterns/autogen",
@@ -3377,6 +3318,46 @@
     {
       "source": "/docs/phoenix/integrations/typescript/openai-agents",
       "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/claude-managed-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/dify/dify-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/dify"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/langflow/langflow-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/langflow"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/n8n/n8n-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/n8n"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/openwebui/openwebui-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/openwebui"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/prompt-flow"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/scalekit/scalekit-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/scalekit"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/truefoundry"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/portkey",
+      "destination": "/docs/phoenix/integrations/platforms/portkey"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/portkey/portkey-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/portkey"
     }
   ]
 }

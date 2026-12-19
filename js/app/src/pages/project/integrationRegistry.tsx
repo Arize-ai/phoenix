@@ -610,7 +610,8 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <PortkeySVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/portkey",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/platforms/portkey",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-portkey",
       },
@@ -1094,8 +1095,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <DifySVG />,
     configs: {
       Platform: {
-        docsHref:
-          "https://arize.com/docs/phoenix/integrations/platforms/dify/dify-tracing",
+        docsHref: "https://arize.com/docs/phoenix/integrations/platforms/dify",
       },
     },
   },

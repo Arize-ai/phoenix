@@ -98,8 +98,8 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Prompt Flow | `docs/phoenix/integrations/platforms/prompt-flow.mdx` | Configuration guide; no self-contained runnable example. |
 | Always skip | NVIDIA NeMo Agent Toolkit | `docs/phoenix/integrations/agent-frameworks/nvidia.mdx` | External workflow/configuration setup; no self-contained runnable example. |
 | Always skip | TrueFoundry platform | `docs/phoenix/integrations/platforms/truefoundry.mdx` | Dashboard configuration; no self-contained runnable example. |
-| Always skip | n8n | `docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx` | Requires a configured server and workflow. |
-| Always skip | Open WebUI | `docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx` | Requires a deployed app and collector. |
+| Always skip | n8n | `docs/phoenix/integrations/platforms/n8n.mdx` | Requires a configured server and workflow. |
+| Always skip | Open WebUI | `docs/phoenix/integrations/platforms/openwebui.mdx` | Requires a deployed app and collector. |
 | Always skip | LiveKit Agents | `docs/phoenix/integrations/agent-frameworks/livekit-agents.mdx` | Requires live session and media traffic. |
 
 | Enabled | Google GenAI Python | `docs/phoenix/integrations/llm-providers/google-gen-ai.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |

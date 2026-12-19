@@ -261,7 +261,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Coding Agents
 
-- [Claude Code](https://arize.com/docs/phoenix/integrations/coding-agents/claude-code): Trace Claude Code CLI and Agent SDK sessions, tool usage, and token costs in Phoenix
+- [Claude Code](https://arize.com/docs/phoenix/integrations/coding-agents/claude-code): Trace Claude Code CLI and Claude Agent SDK sessions, tool calls and token costs in Phoenix with the coding-harness-tracing plugin, with no in-code instrumentor
 - [Antigravity](https://arize.com/docs/phoenix/integrations/coding-agents/antigravity): Trace Google Antigravity CLI and IDE turns, model calls, and tool invocations in Phoenix
 - [Devin](https://arize.com/docs/phoenix/integrations/coding-agents/devin): Trace Devin CLI interactions, per-generation model calls, token usage, and tool calls in Phoenix
 - [Codex](https://arize.com/docs/phoenix/integrations/coding-agents/codex): Trace OpenAI Codex CLI agent turns, tool calls, and API requests in Phoenix
@@ -329,7 +329,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Microsoft Agent Framework](https://arize.com/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework): Trace Microsoft Agent Framework agents, their model calls and their tool calls, in Python (OpenInference span processor) or C# (OpenTelemetry GenAI spans)
 - [NVIDIA](https://arize.com/docs/phoenix/integrations/agent-frameworks/nvidia): Trace NVIDIA NeMo Agent Toolkit workflows in Phoenix by adding a phoenix tracing section to the workflow config
 - [Pipecat](https://arize.com/docs/phoenix/integrations/agent-frameworks/pipecat): Trace Pipecat voice agents, one span per turn with STT, LLM, tool and TTS stage spans, grouped into sessions by conversation ID
-- [Portkey Tracing](https://arize.com/docs/phoenix/integrations/python/portkey/portkey-tracing): Auto-instrument Portkey gateway calls
+- [Portkey](https://arize.com/docs/phoenix/integrations/platforms/portkey): Trace LLM calls sent through the Portkey AI Gateway with the OpenAI SDK or the Portkey SDK
 - [Pydantic AI](https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic): Trace Pydantic AI agent runs, model calls and tool calls with the OpenInference span processor, then score the traces with Pydantic Evals and log the results to Phoenix as span annotations
 - [Restate](https://arize.com/docs/phoenix/integrations/agent-frameworks/restate): Trace durable AI agents on Restate, with agent LLM and tool spans nested under Restate's workflow spans
 - [Strands Agents](https://arize.com/docs/phoenix/integrations/agent-frameworks/strands-agents): Trace Strands agent invocations, model calls, tool calls and event loop cycles by turning Strands' native OpenTelemetry spans into OpenInference spans
@@ -358,15 +358,14 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Platforms
 
-- [Claude Managed Agents](https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents): Connect Anthropic's hosted managed-agent platform to Phoenix
-- [Claude Managed Agents Tracing](https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing): Send Claude Platform OTLP traces and SDK spans to Phoenix
-- [Dify Tracing](https://arize.com/docs/phoenix/integrations/platforms/dify/dify-tracing): Send traces from Dify workflows
-- [LangFlow Tracing](https://arize.com/docs/phoenix/integrations/platforms/langflow/langflow-tracing): Send traces from LangFlow workflows
-- [Prompt Flow Tracing](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing): Send traces from Azure Prompt Flow
-- [Scalekit Tracing](https://arize.com/docs/phoenix/integrations/platforms/scalekit/scalekit-tracing): Trace Scalekit AgentKit tool calls as TOOL spans with traceTool
-- [n8n Tracing](https://arize.com/docs/phoenix/integrations/platforms/n8n/n8n-tracing): Export n8n workflow, node, and agent OpenTelemetry spans to Phoenix over OTLP
-- [Open WebUI Tracing](https://arize.com/docs/phoenix/integrations/platforms/openwebui/openwebui-tracing): Export Open WebUI's built-in OpenTelemetry backend traces to Phoenix over OTLP
-- [TrueFoundry AI Gateway Tracing](https://arize.com/docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing): Configure the gateway to export a trace per request to Phoenix, no code changes
+- [Claude Managed Agents](https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents): Send Claude Platform OpenTelemetry spans and Claude SDK spans of Managed Agents sessions to Phoenix, in Python, TypeScript, Go or Java
+- [Dify](https://arize.com/docs/phoenix/integrations/platforms/dify): Send the traces of Dify apps to Phoenix from Dify's Monitoring settings
+- [Langflow](https://arize.com/docs/phoenix/integrations/platforms/langflow): Send the built-in Phoenix traces of Langflow flows to Phoenix with environment variables
+- [Prompt Flow](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow): Send the OpenTelemetry traces of Microsoft Prompt Flow flows and their OpenAI calls to Phoenix
+- [Scalekit](https://arize.com/docs/phoenix/integrations/platforms/scalekit): Trace Scalekit AgentKit tool calls in Phoenix with traceTool from @arizeai/phoenix-otel
+- [n8n](https://arize.com/docs/phoenix/integrations/platforms/n8n): Send the workflow, node and agent spans of a self-hosted n8n instance to Phoenix with environment variables, to inspect workflow latency, node failures and agent behavior
+- [Open WebUI](https://arize.com/docs/phoenix/integrations/platforms/openwebui): Send the backend OpenTelemetry spans of a self-hosted Open WebUI deployment to Phoenix over OTLP, to inspect route latency, database calls and outbound model requests
+- [TrueFoundry AI Gateway](https://arize.com/docs/phoenix/integrations/platforms/truefoundry): Configure the TrueFoundry AI Gateway to export a trace for every gateway request to Phoenix over OTLP
 
 ### Vector Databases
 
@@ -374,10 +373,10 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Evaluation Integrations
 
-- [Run experiments via Harbor](https://arize.com/docs/phoenix/integrations/evaluation-integrations/harbor): Record Harbor agent benchmarks as Phoenix experiments with rewards, infrastructure status, and ATIF traces
+- [Run experiments via Harbor](https://arize.com/docs/phoenix/integrations/evaluation-integrations/harbor): Record Harbor agent evaluation jobs as Phoenix datasets, experiments, reward evaluations and ATIF traces with the arize-phoenix Harbor plugin
 - [Cleanlab](https://arize.com/docs/phoenix/integrations/evaluation-integrations/cleanlab): Use Cleanlab TLM confidence scores to flag untrustworthy LLM outputs in Phoenix
 - [MLflow](https://arize.com/docs/phoenix/integrations/evaluation-integrations/mlflow): Use Phoenix evaluators as MLflow scorers for GenAI evaluation workflows
-- [Ragas](https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas): Evaluate agents and RAG pipelines using Ragas metrics alongside Phoenix tracing
+- [Ragas](https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas): Evaluate an OpenAI Agents SDK agent with Ragas tool call accuracy and agent goal accuracy in a Phoenix experiment
 - [UQLM Confidence & Hallucination Risk](https://arize.com/docs/phoenix/integrations/evaluation-integrations/uqlm): Score LLM response uncertainty with UQLM black-box and white-box signals in Phoenix
 - [NVIDIA RAG Metrics via Ragas](https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics): Grade traces and experiments with Ragas Answer Accuracy, Context Relevance, and Response Groundedness
 - [Microsoft Azure AI Evaluation](https://arize.com/docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation): Grade traces and score experiments with azure-ai-evaluation evaluators like GroundednessEvaluator
@@ -392,13 +391,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Platforms — Additional
 
-- [Dify Integration](https://arize.com/docs/phoenix/integrations/platforms/dify): Connect Dify's low-code LLM app builder to Phoenix
-- [LangFlow Integration](https://arize.com/docs/phoenix/integrations/platforms/langflow): Connect LangFlow's visual workflow builder to Phoenix
-- [Prompt Flow Integration](https://arize.com/docs/phoenix/integrations/platforms/prompt-flow): Connect Azure Prompt Flow orchestrations to Phoenix
-- [Scalekit Integration](https://arize.com/docs/phoenix/integrations/platforms/scalekit): Connect Scalekit AgentKit tool execution to Phoenix
-- [n8n Integration](https://arize.com/docs/phoenix/integrations/platforms/n8n): Connect n8n workflow automation and AI agents to Phoenix
-- [Open WebUI Integration](https://arize.com/docs/phoenix/integrations/platforms/openwebui): Connect the self-hosted Open WebUI chat interface to Phoenix
-- [TrueFoundry AI Gateway Integration](https://arize.com/docs/phoenix/integrations/platforms/truefoundry): Connect TrueFoundry's enterprise multi-provider AI Gateway to Phoenix with gateway-side export
 
 ### Java Frameworks — Additional
 
@@ -408,7 +400,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Python Frameworks — Additional
 
-- [Portkey Integration](https://arize.com/docs/phoenix/integrations/python/portkey): Connect the Portkey AI gateway's routing and caching to Phoenix
 
 ### LLM Providers — Additional
 
