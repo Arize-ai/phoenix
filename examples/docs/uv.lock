@@ -33,6 +33,7 @@ members = [
     "docs-example-bedrock-agentcore",
     "docs-example-cerebras",
     "docs-example-claude-agent-sdk",
+    "docs-example-claude-managed-agents",
     "docs-example-cloudflare-ai-gateway",
     "docs-example-cohere",
     "docs-example-deepseek",
@@ -1776,6 +1777,21 @@ requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
     { name = "claude-agent-sdk" },
     { name = "openinference-instrumentation-claude-agent-sdk" },
+]
+
+[[package]]
+name = "docs-example-claude-managed-agents"
+version = "0.0.0"
+source = { virtual = "claude-managed-agents/python" }
+dependencies = [
+    { name = "anthropic" },
+    { name = "arize-phoenix-otel" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anthropic", specifier = ">=1.14.0" },
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
 ]
 
 [[package]]

@@ -1,0 +1,12 @@
+[project]
+name = "docs-example-claude-managed-agents"
+version = "0.0.0"
+description = "Runnable code behind the Claude Managed Agents integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "anthropic>=1.14.0",
+]
+
+[tool.uv]
+package = false
