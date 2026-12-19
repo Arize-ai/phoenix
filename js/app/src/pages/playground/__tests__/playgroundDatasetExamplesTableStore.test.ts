@@ -63,7 +63,7 @@ function recordRun(
     repetitionNumber: 1,
     patch: { span: span(figures) },
   });
-  state.addRunCosts([{ instanceId: 1, ...figures }]);
+  state.addRunCosts([{ instanceId: 1, spanId: "span-1", ...figures }]);
   state.appendExampleDataEvaluationChunk({
     instanceId: 1,
     exampleId,

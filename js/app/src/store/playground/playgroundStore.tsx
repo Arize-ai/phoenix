@@ -633,6 +633,7 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
     operationType: "chat",
     inputMode: "manual",
     dirtyInstances: {},
+    sessionRunUsageBySpanId: {},
     input: {
       // variablesValueCache is used to store the values of variables for the
       // manual input mode. It is indexed by the variable key. It keeps old
@@ -2018,6 +2019,22 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
         },
         false,
         { type: "setRepetitionTraceId" }
+      );
+    },
+    recordSessionRunUsage: ({ spanId, instanceId, usage }) => {
+      set(
+        {
+          sessionRunUsageBySpanId: {
+            ...get().sessionRunUsageBySpanId,
+            [spanId]: {
+              instanceId,
+              cost: usage.cost,
+              tokenCount: usage.tokenCount,
+            },
+          },
+        },
+        false,
+        { type: "recordSessionRunUsage" }
       );
     },
     initExperimentRunProgress: (instanceId, progress) => {
