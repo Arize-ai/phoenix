@@ -1,0 +1,78 @@
+---
+title: "Strands Agents"
+description: "Trace the agent invocations, model calls, tool calls and event loop cycles of your Strands agents by turning Strands' own OpenTelemetry spans into OpenInference spans."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, chain, LLM and tool spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-strands-agents) |
+
+[Strands Agents](https://strandsagents.com/) is an open-source agent SDK that uses model-driven orchestration to build agents and multi-agent systems in a few lines of code. It supports many model providers, such as Amazon Bedrock, OpenAI and Anthropic. Strands records its own OpenTelemetry spans. The OpenInference span processor rewrites them into OpenInference spans for Phoenix.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/strands-agents/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-strands-agents strands-agents openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`.
+
+        <Info>
+        **Processor ordering matters.** `register()` sets Phoenix as the global tracer provider for Strands, but it also installs Phoenix's default exporter-backed processor immediately. The first `add_span_processor` call replaces that default with `StrandsAgentsToOpenInferenceProcessor()`. Then add the Phoenix exporter back after it, so that Phoenix receives the transformed OpenInference spans.
+        </Info>
+
+        {/* snippet: examples/docs/strands-agents/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from openinference.instrumentation.strands_agents import StrandsAgentsToOpenInferenceProcessor
+        from phoenix.otel import HTTPSpanExporter, SimpleSpanProcessor, register
+
+        # Strands reads the global tracer provider, so start with register() to make
+        # Phoenix's provider the process-wide default.
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "strands-agents"),
+        )
+
+        # This processor rewrites Strands' native spans into OpenInference spans, so it
+        # must run before the Phoenix exporter that sends spans to your collector.
+        tracer_provider.add_span_processor(StrandsAgentsToOpenInferenceProcessor())
+        tracer_provider.add_span_processor(
+            SimpleSpanProcessor(HTTPSpanExporter()),
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run an agent as usual. This example uses OpenAI, and the model reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/strands-agents/python/app.py#run */}
+        ```python app.py
+        from strands import Agent
+        from strands.models.openai import OpenAIModel
+
+        model = OpenAIModel(model_id="gpt-4o-mini")
+        agent = Agent(
+            model=model,
+            system_prompt="You are a helpful assistant.",
+        )
+
+        result = agent("Explain the theory of relativity in simple terms.")
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent invocation is a trace: an agent span, with chain spans for the event loop cycles, LLM spans for the model calls and tool spans for the tool calls. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-strands-agents/examples) and the [Strands Agents documentation](https://strandsagents.com/docs/user-guide/quickstart/overview/).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock" title="Amazon Bedrock"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>
