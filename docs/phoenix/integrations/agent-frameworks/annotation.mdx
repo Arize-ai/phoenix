@@ -7,12 +7,12 @@ description: "Trace a Java agent or pipeline that you built by hand: annotate it
 | --- | --- | --- |
 | Java | Agent, chain, LLM and tool spans, and any other kind through `@Span` | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/java/instrumentation/openinference-instrumentation-annotation) |
 
-[`openinference-instrumentation-annotation`](https://central.sonatype.com/artifact/com.arize/openinference-instrumentation-annotation) adds OpenInference semantics to any Java application, with no framework-specific instrumentor. A ByteBuddy agent intercepts each annotated method when its class loads and records the call as an OpenTelemetry span.
-
 <Tabs>
   <Tab title="Java" icon="java">
     <Steps>
       <Step title="Install">
+        [`openinference-instrumentation-annotation`](https://central.sonatype.com/artifact/com.arize/openinference-instrumentation-annotation) adds OpenInference semantics to any Java application, with no framework-specific instrumentor. A ByteBuddy agent intercepts each annotated method when its class loads and records the call as an OpenTelemetry span.
+
         You need Java 17 or later and Gradle. The example calls OpenAI, so you also need an `OPENAI_API_KEY` from the [OpenAI Platform](https://platform.openai.com/api-keys).
 
         <Note>
