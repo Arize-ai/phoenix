@@ -7,6 +7,23 @@ import type { ProjectsStatCard_query$key } from "./__generated__/ProjectsStatCar
 import { UsageStat } from "./UsageStat";
 
 /**
+ * How many projects sent traces recently. When only some projects are
+ * counted, the number is a lower bound.
+ */
+function getActiveProjectsText({
+  numActiveProjects,
+  isCountingSomeProjects,
+}: {
+  numActiveProjects: number;
+  isCountingSomeProjects: boolean;
+}): string {
+  const numText = formatIntCompact(numActiveProjects);
+  return isCountingSomeProjects
+    ? `At least ${numText} sent traces in the last hour`
+    : `${numText} sent traces in the last hour`;
+}
+
+/**
  * The number of projects, and how many of them received a trace since
  * `activeSince`.
  */
@@ -25,6 +42,9 @@ export function ProjectsStatCard({
           first: 1000
           filter: { kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR] }
         ) {
+          pageInfo {
+            hasNextPage
+          }
           edges {
             node {
               endTime
@@ -46,7 +66,10 @@ export function ProjectsStatCard({
       <View padding="size-200">
         <UsageStat value={formatIntCompact(data.numProjects)}>
           <Text size="XS" color="text-700">
-            {`${formatIntCompact(numActiveProjects)} sent traces in the last hour`}
+            {getActiveProjectsText({
+              numActiveProjects,
+              isCountingSomeProjects: data.projects.pageInfo.hasNextPage,
+            })}
           </Text>
         </UsageStat>
       </View>

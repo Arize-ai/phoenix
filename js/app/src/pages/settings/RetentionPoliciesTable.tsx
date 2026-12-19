@@ -55,6 +55,7 @@ const RETENTION_POLICY_FRAGMENT = graphql`
           id
           gradientStartColor
           gradientEndColor
+          ...UsageByProjectCard_projectRetentionPolicy
         }
       }
     }
