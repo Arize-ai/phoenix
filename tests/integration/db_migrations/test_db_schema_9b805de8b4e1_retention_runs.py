@@ -3,7 +3,7 @@ Schema test for the project trace retention runs migration.
 
 The migration only adds a table that records each application of a retention policy, with an
 index on when it ran. A run outlives its policy: deleting the policy sets its ``policy_id`` to
-NULL.
+NULL. The deleted counts hold values past a 32-bit integer.
 """
 
 from datetime import datetime, timezone
@@ -19,6 +19,7 @@ from . import _down, _run_async, _up, _verify_clean_state
 _DOWN = "0ac7174be711"
 _UP = "9b805de8b4e1"
 _TABLE = "project_trace_retention_runs"
+_NUM_SPANS_PAST_INT32 = 3 * 2**31
 
 
 async def test_project_trace_retention_runs_schema(
@@ -72,6 +73,10 @@ async def test_project_trace_retention_runs_schema(
         # The test connection does not enforce SQLite foreign keys.
         await _run_async(_engine, lambda conn: _delete_policy(conn, policy_id))
         assert await _run_async(_engine, lambda conn: _get_run_policy_id(conn, run_id)) is None
+    assert (
+        await _run_async(_engine, lambda conn: _get_run_num_spans_deleted(conn, run_id))
+        == _NUM_SPANS_PAST_INT32
+    )
 
     await _down(_engine, _alembic_config, _DOWN, _schema)
     assert not await _run_async(_engine, lambda conn: sa.inspect(conn).has_table(_TABLE))
@@ -98,9 +103,14 @@ def _insert_run(conn: Connection, policy_id: int) -> int:
     run_id = conn.execute(
         text(
             f"INSERT INTO {_TABLE} (policy_id, ran_at, num_traces_deleted, num_spans_deleted) "
-            "VALUES (:policy_id, :ran_at, 3, 12) RETURNING id"
+            "VALUES (:policy_id, :ran_at, :num_traces_deleted, :num_spans_deleted) RETURNING id"
         ),
-        {"policy_id": policy_id, "ran_at": datetime.now(timezone.utc)},
+        {
+            "policy_id": policy_id,
+            "ran_at": datetime.now(timezone.utc),
+            "num_traces_deleted": _NUM_SPANS_PAST_INT32 // 5,
+            "num_spans_deleted": _NUM_SPANS_PAST_INT32,
+        },
     ).scalar_one()
     conn.commit()
     assert isinstance(run_id, int)
@@ -117,4 +127,10 @@ def _delete_policy(conn: Connection, policy_id: int) -> None:
 def _get_run_policy_id(conn: Connection, run_id: int) -> object:
     return conn.execute(
         text(f"SELECT policy_id FROM {_TABLE} WHERE id = :id"), {"id": run_id}
+    ).scalar_one()
+
+
+def _get_run_num_spans_deleted(conn: Connection, run_id: int) -> object:
+    return conn.execute(
+        text(f"SELECT num_spans_deleted FROM {_TABLE} WHERE id = :id"), {"id": run_id}
     ).scalar_one()

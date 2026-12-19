@@ -174,6 +174,32 @@ class TestNumSpansRemovedByRetention:
         assert not response.errors and response.data is not None
         assert response.data["numSpansRemovedByRetention"] == 60
 
+    async def test_sums_past_a_32_bit_integer(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        start = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        num_spans_per_run = 3 * 2**31
+        async with db() as session:
+            session.add_all(
+                models.ProjectTraceRetentionRun(
+                    policy_id=None,
+                    ran_at=start + timedelta(days=day),
+                    num_traces_deleted=num_spans_per_run // 5,
+                    num_spans_deleted=num_spans_per_run,
+                )
+                for day in range(2)
+            )
+
+        response = await gql_client.execute(
+            query="query ($timeRange: TimeRange!) { numSpansRemovedByRetention(timeRange: $timeRange) }",
+            variables={"timeRange": {"start": start.isoformat()}},
+        )
+
+        assert not response.errors and response.data is not None
+        assert response.data["numSpansRemovedByRetention"] == 2 * num_spans_per_run
+
     async def test_is_zero_without_runs(
         self,
         gql_client: AsyncGraphQLClient,

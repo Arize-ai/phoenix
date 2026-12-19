@@ -33,8 +33,8 @@ def upgrade() -> None:
             nullable=True,
         ),
         sa.Column("ran_at", sa.TIMESTAMP(timezone=True), nullable=False, index=True),
-        sa.Column("num_traces_deleted", sa.Integer, nullable=False),
-        sa.Column("num_spans_deleted", sa.Integer, nullable=False),
+        sa.Column("num_traces_deleted", _Integer, nullable=False),
+        sa.Column("num_spans_deleted", _Integer, nullable=False),
         sqlite_autoincrement=True,
     )
 

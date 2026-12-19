@@ -168,8 +168,8 @@ CREATE TABLE public.project_trace_retention_runs (
     id bigserial NOT NULL,
     policy_id INTEGER,
     ran_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    num_traces_deleted INTEGER NOT NULL,
-    num_spans_deleted INTEGER NOT NULL,
+    num_traces_deleted BIGINT NOT NULL,
+    num_spans_deleted BIGINT NOT NULL,
     CONSTRAINT pk_project_trace_retention_runs PRIMARY KEY (id),
     CONSTRAINT fk_project_trace_retention_runs_policy_id_project_trace_43a9
         FOREIGN KEY (policy_id)
