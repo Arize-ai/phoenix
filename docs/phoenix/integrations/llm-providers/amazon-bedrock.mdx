@@ -1,17 +1,291 @@
 ---
 title: "Amazon Bedrock"
-sidebarTitle: "Overview"
-description: Amazon Bedrock is a managed service that provides access to top AI models for building scalable applications.
+description: "Trace the model calls and agent invocations your app sends to Amazon Bedrock through boto3 or the AWS SDK for JavaScript, then use a Bedrock model as the judge model for your evaluators."
 ---
 
-<Card title="Amazon Bedrock" href="https://aws.amazon.com/bedrock/" icon="globe" horizontal>
-  [](https://aws.amazon.com/bedrock/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript | LLM spans, agent spans with their tool, retriever and LLM spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-bedrock) and TypeScript ([Bedrock Runtime](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-bedrock), [Bedrock Agent Runtime](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-bedrock-agent-runtime)) |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/amazon-bedrock/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-bedrock boto3
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Bedrock here.
+
+        {/* snippet: examples/docs/amazon-bedrock/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "bedrock-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        <Warning>
+        Use `converse` instead of `invoke_model` for Meta models, such as Llama 3. The instrumentor does not trace the outputs of Meta models that you call with `invoke_model`. A fix is in progress.
+        </Warning>
+
+        Create the `bedrock-runtime` client after `register`, so that the instrumentor patches it. boto3 reads your AWS credentials and region (`AWS_REGION`) from the environment.
+
+        {/* snippet: examples/docs/amazon-bedrock/python/app.py#run */}
+        ```python app.py
+        import json
+
+        import boto3
+
+        session = boto3.Session()
+        client = session.client("bedrock-runtime")
+
+        body = json.dumps(
+            {
+                "anthropic_version": "bedrock-2023-05-31",
+                "max_tokens": 1024,
+                "messages": [{"role": "user", "content": "Hello there, how are you?"}],
+            }
+        )
+        response = client.invoke_model(modelId="us.anthropic.claude-sonnet-4-6", body=body)
+        response_body = json.loads(response["body"].read())
+        print(response_body["content"][0]["text"])
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `invoke_model` and `converse` call is an LLM span with its messages, model and token counts. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-bedrock/examples).
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/gifs/bedrock_tracing_eval_medium.gif" alt="Bedrock LLM spans in Phoenix, then evaluated" />
+        </Frame>
+      </Step>
+    </Steps>
+
+    ### Trace Bedrock Agents
+
+    The same instrumentor traces Bedrock Agents. Call `invoke_agent` on a `bedrock-agent-runtime` client that you create after `register`. Set `enableTrace=True`, and read the whole `completion` stream, so that the trace holds every step of the agent. The example reads the agent's IDs from `BEDROCK_AGENT_ID` and `BEDROCK_AGENT_ALIAS_ID`.
+
+    {/* snippet: examples/docs/amazon-bedrock/python/agents.py#agent */}
+    ```python agents.py
+    import time
+
+    import boto3
+
+    session = boto3.Session()
+    client = session.client("bedrock-agent-runtime")
+
+    response = client.invoke_agent(
+        inputText="What can you help me with?",
+        agentId=os.environ["BEDROCK_AGENT_ID"],
+        agentAliasId=os.environ["BEDROCK_AGENT_ALIAS_ID"],
+        sessionId=f"default-session1_{int(time.time())}",
+        enableTrace=True,
+    )
+    for event in response["completion"]:
+        if "chunk" in event:
+            print(event["chunk"]["bytes"].decode())
+    ```
+
+    Each invocation is an agent span. Under it, Phoenix shows the agent's LLM calls, its action group invocations as tool spans, and its knowledge base lookups as retriever spans.
+
+    <Frame caption="Bedrock Agent trace in Phoenix">
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/e2ec1f62-image.jpeg" alt="Phoenix trace tree showing Amazon Bedrock agent execution" />
+    </Frame>
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        `@arizeai/openinference-instrumentation-bedrock` traces the Bedrock Runtime client. `@arizeai/openinference-instrumentation-bedrock-agent-runtime` traces the Bedrock Agent Runtime client. Install the pair for the client that your app uses.
+
+        {/* install: js/examples/docs/amazon-bedrock/package.json */}
+        ```bash
+        npm install @arizeai/openinference-instrumentation-bedrock @arizeai/openinference-instrumentation-bedrock-agent-runtime @arizeai/phoenix-otel @aws-sdk/client-bedrock-agent-runtime @aws-sdk/client-bedrock-runtime
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. Instrument the `@aws-sdk/client-bedrock-runtime` module by hand. Pass the whole module, not the `BedrockRuntimeClient` class.
+
+        {/* snippet: js/examples/docs/amazon-bedrock/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { BedrockInstrumentation } from "@arizeai/openinference-instrumentation-bedrock";
+        import { register } from "@arizeai/phoenix-otel";
+        import * as BedrockRuntime from "@aws-sdk/client-bedrock-runtime";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "bedrock-app",
+        });
+
+        const instrumentation = new BedrockInstrumentation();
+        instrumentation.manuallyInstrument(BedrockRuntime);
+        ```
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.ts` first, then use Bedrock as usual. The client reads your AWS credentials from the environment. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/amazon-bedrock/app.ts */}
+        ```typescript app.ts
+        import {
+          BedrockRuntimeClient,
+          InvokeModelCommand,
+        } from "@aws-sdk/client-bedrock-runtime";
+
+        import { provider } from "./instrumentation.js";
+
+        const client = new BedrockRuntimeClient({
+          region: process.env.AWS_REGION ?? "us-east-1",
+        });
+
+        try {
+          const payload = {
+            anthropic_version: "bedrock-2023-05-31",
+            max_tokens: 1024,
+            messages: [{ role: "user", content: "Write a haiku about clouds." }],
+          };
+
+          const command = new InvokeModelCommand({
+            modelId: "us.anthropic.claude-sonnet-4-6",
+            contentType: "application/json",
+            body: JSON.stringify(payload),
+          });
+
+          const response = await client.send(command);
+          const responseBody = JSON.parse(new TextDecoder().decode(response.body));
+          console.log(responseBody.content[0].text);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `InvokeModel`, `InvokeModelWithResponseStream`, `Converse` and `ConverseStream` command is an LLM span with its messages, model and token counts.
+      </Step>
+    </Steps>
+
+    ### Trace Bedrock Agents
+
+    Save this as `agent-instrumentation.ts`. It instruments the `@aws-sdk/client-bedrock-agent-runtime` module by hand.
+
+    {/* snippet: js/examples/docs/amazon-bedrock/agent-instrumentation.ts */}
+    ```typescript agent-instrumentation.ts
+    import { BedrockAgentInstrumentation } from "@arizeai/openinference-instrumentation-bedrock-agent-runtime";
+    import { register } from "@arizeai/phoenix-otel";
+    import * as BedrockAgentRuntime from "@aws-sdk/client-bedrock-agent-runtime";
+
+    // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+    export const provider = register({
+      projectName: process.env.PHOENIX_PROJECT_NAME ?? "bedrock-agent-app",
+    });
+
+    const instrumentation = new BedrockAgentInstrumentation();
+    instrumentation.manuallyInstrument(BedrockAgentRuntime);
+    ```
+
+    Import it first, then invoke your agent. The example reads the agent's IDs from `BEDROCK_AGENT_ID` and `BEDROCK_AGENT_ALIAS_ID`. Read the whole `completion` stream, so that the trace holds every step of the agent. Run it with `npx tsx agent.ts`.
+
+    {/* snippet: js/examples/docs/amazon-bedrock/agent.ts */}
+    ```typescript agent.ts
+    import {
+      BedrockAgentRuntimeClient,
+      InvokeAgentCommand,
+    } from "@aws-sdk/client-bedrock-agent-runtime";
+
+    import { provider } from "./agent-instrumentation.js";
+
+    const client = new BedrockAgentRuntimeClient({
+      region: process.env.AWS_REGION ?? "us-east-1",
+    });
+
+    try {
+      const command = new InvokeAgentCommand({
+        agentId: process.env.BEDROCK_AGENT_ID,
+        agentAliasId: process.env.BEDROCK_AGENT_ALIAS_ID,
+        sessionId: `session-${Date.now()}`,
+        inputText: "What's the weather like today?",
+      });
+
+      const response = await client.send(command);
+
+      // The agent streams its answer; read every chunk so the trace is complete.
+      if (response.completion) {
+        for await (const event of response.completion) {
+          if (event.chunk?.bytes) {
+            console.log(new TextDecoder().decode(event.chunk.bytes));
+          }
+        }
+      }
+    } finally {
+      await provider.shutdown();
+    }
+    ```
+
+    Each invocation is an agent span. Under it, Phoenix shows the agent's LLM calls, its action group invocations as tool spans, and its knowledge base lookups as retriever spans.
+  </Tab>
+</Tabs>
+
+## Evaluate with Amazon Bedrock
+
+Use a Bedrock model as the judge model for Phoenix evaluators. Phoenix calls Bedrock through LiteLLM, so install `litellm` and `boto3`.
+
+{/* install: examples/docs/amazon-bedrock/python/pyproject.toml#evals */}
+```bash
+pip install arize-phoenix-evals litellm boto3
+```
+
+Use the `"litellm"` provider with a Bedrock model ID. LiteLLM reads AWS credentials from the standard environment variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION_NAME`.
+
+{/* snippet: examples/docs/amazon-bedrock/python/evals.py#evals */}
+```python
+from phoenix.evals import LLM, evaluate_dataframe
+from phoenix.evals.metrics import FaithfulnessEvaluator
+
+llm = LLM(provider="litellm", model="bedrock/us.anthropic.claude-sonnet-4-6")
+evaluator = FaithfulnessEvaluator(llm=llm)
+```
+
+Score a dataframe with the evaluator:
+
+{/* snippet: examples/docs/amazon-bedrock/python/evals.py#evaluate */}
+```python
+results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+```
+
+### Assume a role
+
+If you must assume an IAM role, put its credentials in the environment before you create the `LLM`. The example reads the role from `AWS_ROLE_ARN`.
+
+{/* snippet: examples/docs/amazon-bedrock/python/assume_role.py#assume-role */}
+```python
+import os
+
+import boto3
+from phoenix.evals import LLM
+
+sts_client = boto3.client("sts")
+response = sts_client.assume_role(
+    RoleArn=os.environ["AWS_ROLE_ARN"],
+    RoleSessionName="PhoenixEvalsSession",
+)
+
+creds = response["Credentials"]
+os.environ["AWS_ACCESS_KEY_ID"] = creds["AccessKeyId"]
+os.environ["AWS_SECRET_ACCESS_KEY"] = creds["SecretAccessKey"]
+os.environ["AWS_SESSION_TOKEN"] = creds["SessionToken"]
+
+llm = LLM(provider="litellm", model="bedrock/us.anthropic.claude-sonnet-4-6")
+```
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock-python.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing" title="Bedrock Tracing (Python)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock-javascript.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js" title="Bedrock Tracing (JavaScript)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock-python.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing" title="Bedrock Agents (Python)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock-javascript.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js" title="Bedrock Agents (JavaScript)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock-evals.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-evals" title="Amazon Bedrock Evals"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/agentcore.avif" href="/docs/phoenix/integrations/python/bedrock-agentcore" title="Bedrock AgentCore"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm" title="LiteLLM"/>
 </Columns>

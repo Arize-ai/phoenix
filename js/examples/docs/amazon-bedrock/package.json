@@ -1,0 +1,22 @@
+{
+  "name": "docs-example-amazon-bedrock",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Amazon Bedrock integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arizeai/openinference-instrumentation-bedrock": "^0.5.15",
+    "@arizeai/openinference-instrumentation-bedrock-agent-runtime": "^1.2.12",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "@aws-sdk/client-bedrock-agent-runtime": "^3.1189.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1189.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

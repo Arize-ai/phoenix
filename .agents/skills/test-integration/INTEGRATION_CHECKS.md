@@ -10,8 +10,8 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | TypeSafe AI Python | `docs/phoenix/integrations/llm-providers/typesafe/typesafe-python.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
 | Enabled | TypeSafe AI TypeScript | `docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
 | Enabled | Openai Python | `docs/phoenix/integrations/llm-providers/openai.mdx` | Checks documented output and Phoenix spans. |
-| Env-gated | Baseten Python | `docs/phoenix/integrations/llm-providers/baseten/baseten-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Env-gated | Cerebras Python | `docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
+| Env-gated | Baseten Python | `docs/phoenix/integrations/llm-providers/baseten.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
+| Env-gated | Cerebras Python | `docs/phoenix/integrations/llm-providers/cerebras.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Deepseek Python | `docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Fireworks Ai Python | `docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Novita Ai Python | `docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
@@ -29,8 +29,8 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Ollama Python | `docs/phoenix/integrations/llm-providers/ollama/ollama-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ollama Javascript | `docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ollama Go | `docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk.mdx` | Checks documented output and Phoenix spans. |
-| Lint-only | Amazon Bedrock Python Lint | `docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing.mdx` | Installs dependencies and syntax-checks the example. |
-| Lint-only | Amazon Bedrock JavaScript Lint | `docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js.mdx` | Matches AX policy for short-lived AWS credentials; installs dependencies and syntax-checks the example. |
+| Lint-only | Amazon Bedrock Python Lint | `docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx` | Installs dependencies and syntax-checks the example. |
+| Lint-only | Amazon Bedrock JavaScript Lint | `docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx` | Matches AX policy for short-lived AWS credentials; installs dependencies and syntax-checks the example. |
 | Lint-only | Qdrant Python | `docs/phoenix/integrations/vector-databases/qdrant.mdx` | Installs dependencies and syntax-checks the example; CI does not provision Qdrant Cloud. |
 | Lint-only | Strands Agents Python Lint | `docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Cohere Python Lint | `docs/phoenix/integrations/llm-providers/cohere/cohere-tracing.mdx` | Installs dependencies and syntax-checks the example. |
@@ -79,7 +79,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Temporal Python | `docs/phoenix/integrations/python/temporal/temporal-tracing.mdx` | Requires a Temporal server and worker that CI does not provision. |
 | Lint-only | Prismml Python | `docs/phoenix/integrations/llm-providers/prismml/prismml-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Vllm Python | `docs/phoenix/integrations/llm-providers/vllm/vllm-tracing.mdx` | Requires a locally hosted vLLM server and model runtime. |
-| Always skip | Cloudflare Ai Gateway Python | `docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing.mdx` | Requires a Cloudflare AI Gateway account and configured endpoint. |
+| Always skip | Cloudflare Ai Gateway Python | `docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway.mdx` | Requires a Cloudflare AI Gateway account and configured endpoint. |
 | Lint-only | Bedrock Agentcore Python | `docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Env-gated | Tanstack Ai Typescript | `docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Lint-only | Eve Typescript Lint | `docs/phoenix/integrations/typescript/vercel/eve-tracing.mdx` | Installs dependencies and syntax-checks the example. |
