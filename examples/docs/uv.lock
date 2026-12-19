@@ -62,6 +62,7 @@ conflicts = [[
 [manifest]
 members = [
     "docs-example-ag2",
+    "docs-example-agno",
     "docs-example-amazon-bedrock",
     "docs-example-anthropic",
     "docs-example-autogen",
@@ -209,6 +210,43 @@ openai = [
 tracing = [
     { name = "opentelemetry-sdk", version = "1.45.2", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.14' and extra != 'project-28-docs-example-semantic-kernel') or (extra == 'group-19-docs-example-openai-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-20-docs-example-litellm-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-21-docs-example-vertexai-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-22-docs-example-mistralai-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-27-docs-example-amazon-bedrock-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-19-docs-example-openai' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-20-docs-example-litellm' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-21-docs-example-vertexai' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-22-docs-example-anthropic' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-22-docs-example-mistralai' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-27-docs-example-amazon-bedrock' and extra == 'project-28-docs-example-semantic-kernel')" },
     { name = "opentelemetry-sdk", version = "1.45.3", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.14' and extra != 'project-28-docs-example-semantic-kernel') or (extra == 'group-19-docs-example-openai-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-20-docs-example-litellm-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-21-docs-example-vertexai-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-22-docs-example-anthropic-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-22-docs-example-mistralai-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'group-27-docs-example-amazon-bedrock-evals' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-19-docs-example-openai' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-20-docs-example-litellm' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-21-docs-example-vertexai' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-22-docs-example-anthropic' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-22-docs-example-mistralai' and extra == 'project-28-docs-example-semantic-kernel') or (extra == 'project-27-docs-example-amazon-bedrock' and extra == 'project-28-docs-example-semantic-kernel')" },
+]
+
+[[package]]
+name = "agno"
+version = "3.3.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "agnoctl" },
+    { name = "docstring-parser" },
+    { name = "h11" },
+    { name = "httpx", extra = ["http2"] },
+    { name = "packaging" },
+    { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'project-28-docs-example-semantic-kernel'" },
+    { name = "pydantic", version = "2.14.4", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-19-docs-example-openai-evals' or extra == 'group-20-docs-example-litellm-evals' or extra == 'group-21-docs-example-vertexai-evals' or extra == 'group-22-docs-example-anthropic-evals' or extra == 'group-22-docs-example-mistralai-evals' or extra == 'group-27-docs-example-amazon-bedrock-evals' or extra == 'project-19-docs-example-openai' or extra == 'project-20-docs-example-litellm' or extra == 'project-21-docs-example-vertexai' or extra == 'project-22-docs-example-anthropic' or extra == 'project-22-docs-example-mistralai' or extra == 'project-27-docs-example-amazon-bedrock' or extra != 'project-28-docs-example-semantic-kernel'" },
+    { name = "pydantic-settings" },
+    { name = "pyyaml" },
+    { name = "rich" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ed/c6/7edbf80f32a69b2354467183c57953c783155986b2f486c708a16e2b217b/agno-3.3.5.tar.gz", hash = "sha256:14c58accbbd762ef9edc01bae09d46d8b86085b43f2ace8407e8a4231fd8fe33", size = 5113011, upload-time = "2026-12-18T22:01:33.913Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ed/a0/606565ef65bd294feb2017077b7d77ed798507c4086b755466a990f99b49/agno-3.3.5-py3-none-any.whl", hash = "sha256:c8543a105cc35de3a509c3512271a8adeff84c8507dd269910fbf7239cd28b28", size = 5721081, upload-time = "2026-12-18T22:01:31.316Z" },
+]
+
+[[package]]
+name = "agnoctl"
+version = "0.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "questionary" },
+    { name = "rich" },
+    { name = "typer" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e8/f4/40418c3bbdc10079f01a6ac223b117ece9e16640bfa9d4680a3fbca5b81b/agnoctl-0.2.1.tar.gz", hash = "sha256:b53e9b3a4081548ac15233c5f52f70de5702c830a87a304c7797c1e22691530c", size = 101388, upload-time = "2026-09-16T17:41:39.485Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1e/e6/126f7fa607b422980986d368f691f0f8649179108e23023b3a048d6dd16c/agnoctl-0.2.1-py3-none-any.whl", hash = "sha256:b748ad43deb5d7acbf7f14988a868e22433c76fe059d6b955c34b5044e0e1ea4", size = 76512, upload-time = "2026-09-16T17:41:38.192Z" },
 ]
 
 [[package]]
@@ -1792,6 +1830,26 @@ dependencies = [
 requires-dist = [
     { name = "ag2", extras = ["openai", "tracing"], specifier = ">=1.0,<2" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+]
+
+[[package]]
+name = "docs-example-agno"
+version = "0.0.0"
+source = { virtual = "agno/python" }
+dependencies = [
+    { name = "agno" },
+    { name = "arize-phoenix-otel" },
+    { name = "openai", version = "2.54.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'project-28-docs-example-semantic-kernel'" },
+    { name = "openai", version = "3.74.1", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-19-docs-example-openai-evals' or extra == 'group-20-docs-example-litellm-evals' or extra == 'group-21-docs-example-vertexai-evals' or extra == 'group-22-docs-example-anthropic-evals' or extra == 'group-22-docs-example-mistralai-evals' or extra == 'group-27-docs-example-amazon-bedrock-evals' or extra == 'project-19-docs-example-openai' or extra == 'project-20-docs-example-litellm' or extra == 'project-21-docs-example-vertexai' or extra == 'project-22-docs-example-anthropic' or extra == 'project-22-docs-example-mistralai' or extra == 'project-27-docs-example-amazon-bedrock' or extra != 'project-28-docs-example-semantic-kernel'" },
+    { name = "openinference-instrumentation-agno" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "agno" },
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-agno" },
 ]
 
 [[package]]
@@ -6516,6 +6574,27 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/d5/42/d8f5ebf232200f12bcb95099970a963080e54d34184d2b5465cb7d6db922/openinference_instrumentation-0.1.86.tar.gz", hash = "sha256:b83e1a66197eb644ef40e7540daa0c60013de861c46dfb47271b4eef82858cf5", size = 52040, upload-time = "2026-12-11T03:14:17.701Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f1/97/743667ad626164c5fc64cc7cf7ec730f0b058553c423343467b92d425ad2/openinference_instrumentation-0.1.86-py3-none-any.whl", hash = "sha256:7c7fb8a2a9df8f3935d4135ecd26b1c5fa6ef745fea1d3991fd870da67636b91", size = 59923, upload-time = "2026-12-11T03:14:16.512Z" },
+]
+
+[[package]]
+name = "openinference-instrumentation-agno"
+version = "1.2.9"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "openinference-instrumentation" },
+    { name = "openinference-semantic-conventions" },
+    { name = "opentelemetry-api", version = "1.45.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "opentelemetry-api", version = "1.45.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
+    { name = "opentelemetry-instrumentation", version = "0.66b2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "opentelemetry-instrumentation", version = "0.66b3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
+    { name = "opentelemetry-semantic-conventions", version = "0.66b2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "opentelemetry-semantic-conventions", version = "0.66b3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
+    { name = "typing-extensions" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9d/1c/e1acf323e58c756a74227089610eebf3b4c8c4cb03a1a1f76eddb9031cac/openinference_instrumentation_agno-1.2.9.tar.gz", hash = "sha256:4143f48572f9779a79bb4e7401b1f61b6dfe738db41bcb0ed5df1e7128add156", size = 28669, upload-time = "2026-12-17T04:46:16.495Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/eb/55/04c9ca2faddec9848166e42198b049daaeb7fc1b4f5593ff2fb990581c0e/openinference_instrumentation_agno-1.2.9-py3-none-any.whl", hash = "sha256:62f98052f824db281817cdd259278ee874b1d0c2e62421c80fb212136bed8714", size = 34279, upload-time = "2026-12-17T04:46:15.405Z" },
 ]
 
 [[package]]

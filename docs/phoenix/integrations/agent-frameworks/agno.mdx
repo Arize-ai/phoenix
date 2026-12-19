@@ -1,0 +1,69 @@
+---
+title: "Agno"
+description: "Trace the runs, model calls, tool calls and team collaboration of your Agno agents."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, LLM, tool and chain spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-agno) |
+
+[Agno](https://www.agno.com/) is a Python framework for agents with tools, memory, knowledge and reasoning. Agents can use many model providers and work together in multi-agent teams.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/agno/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-agno agno openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Agno here.
+
+        {/* snippet: examples/docs/agno/python/app.py#connect */}
+        ```python
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "agno-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run an agent as usual. `OpenAIChat` reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/agno/python/app.py#run */}
+        ```python
+        from agno.agent import Agent
+        from agno.models.openai import OpenAIChat
+
+        agent = Agent(
+            model=OpenAIChat(id="gpt-4o-mini"),
+            markdown=True,
+        )
+
+        response = agent.run("Say hello in one short sentence.")
+        print(response.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace: an AGENT span for the run, with LLM spans for the model calls and TOOL spans for the tool calls. A team run and the runs of its members are also AGENT spans. A workflow run is a CHAIN span. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-agno/examples).
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/agno-example-trace.png" alt="Agno agent trace with a selected model span in Phoenix" />
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/crewai.avif" href="/docs/phoenix/integrations/python/crewai" title="CrewAI"/>
+</Columns>
