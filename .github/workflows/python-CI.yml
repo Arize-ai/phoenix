@@ -25,8 +25,6 @@ jobs:
     name: Filter Changes
     runs-on: ubuntu-latest
     outputs:
-      ipynb: ${{ steps.filter.outputs.ipynb }}
-      ipynb_files: ${{ steps.filter.outputs.ipynb_files }}
       proto: ${{ steps.filter.outputs.proto }}
       prompts: ${{ steps.filter.outputs.prompts }}
       phoenix: ${{ steps.filter.outputs.phoenix == 'true' && steps.bookkeeping.outputs.only != 'true' }}
@@ -58,8 +56,6 @@ jobs:
         with:
           list-files: shell
           filters: |
-            ipynb:
-              - "**/*.ipynb"
             prompts:
               - "prompts/**"
               - "scripts/prompts/compile_python_prompts.py"
@@ -188,8 +184,6 @@ jobs:
           PYTHON
       - name: Print Filters
         env:
-          IPYNB: ${{ steps.filter.outputs.ipynb }}
-          IPYNB_FILES: ${{ steps.filter.outputs.ipynb_files }}
           PROMPTS: ${{ steps.filter.outputs.prompts }}
           PHOENIX: ${{ steps.filter.outputs.phoenix }}
           PHOENIX_CLIENT: ${{ steps.filter.outputs.phoenix_client }}
@@ -209,8 +203,6 @@ jobs:
           EVALUATOR_PATH_PARITY: ${{ steps.filter.outputs.evaluator_path_parity }}
           PROMPT_COMPILERS: ${{ steps.filter.outputs.prompt_compilers }}
         run: |
-          echo "ipynb: $IPYNB"
-          echo "ipynb_files: $IPYNB_FILES"
           echo "prompts: $PROMPTS"
           echo "phoenix: $PHOENIX"
           echo "phoenix_client: $PHOENIX_CLIENT"
@@ -357,30 +349,6 @@ jobs:
       - name: Run JSON canonicalization schema tests
         shell: bash
         run: make test-jcs
-
-  clean-jupyter-notebooks:
-    name: Clean Jupyter Notebooks
-    needs: changes
-    if: ${{ needs.changes.outputs.ipynb == 'true' }}
-    strategy:
-      matrix:
-        py: ["3.15"]
-        os: [ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - name: Set up `uv`
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version-file: "pyproject.toml"
-          resolution-strategy: "lowest"
-          python-version: ${{ matrix.py }}
-      - name: Clean Jupyter notebooks
-        run: make clean-notebooks
-      - run: git diff --exit-code
 
   build-graphql-schema:
     name: Build GraphQL Schema
@@ -1112,7 +1080,6 @@ jobs:
       - phoenix-client
       - phoenix-evals
       - phoenix-otel
-      - clean-jupyter-notebooks
       - build-graphql-schema
       - codegen-harbor-graphql
       - check-filter-dsl-snippets
