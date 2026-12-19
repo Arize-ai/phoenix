@@ -7,12 +7,12 @@ description: "Trace durable AI agents that run on Restate, with the agent's LLM 
 | --- | --- | --- |
 | Python | Agent, LLM and tool spans under Restate's workflow spans | [Restate tracing](https://docs.restate.dev/ai/ecosystem-integrations/arize-phoenix) with an [OpenInference](https://github.com/Arize-ai/openinference) instrumentor |
 
-[Restate](https://restate.dev/) is a durable execution platform that makes AI agents and workflows resilient and resumable. It handles retries, recovery, orchestration, agent-to-agent communication, human-in-the-loop approvals, and task control (cancel, kill, rollback). Restate exports its execution traces, such as workflow steps, durable tool steps and human approvals, as OpenTelemetry spans. `RestateTracerProvider` puts the spans of your agent framework under Restate's parent span, so one trace in Phoenix shows both.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [Restate](https://restate.dev/) is a durable execution platform that makes AI agents and workflows resilient and resumable. It handles retries, recovery, orchestration, agent-to-agent communication, human-in-the-loop approvals, and task control (cancel, kill, rollback). Restate exports its execution traces, such as workflow steps, durable tool steps and human approvals, as OpenTelemetry spans.
+
         This example uses the [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) with Restate. The `serve` extra of `restate-sdk` installs the HTTP/2 server that `restate.serve` uses. In zsh, put the requirement in quotes: `"restate-sdk[serve]"`.
 
         {/* install: examples/docs/restate/python/pyproject.toml */}

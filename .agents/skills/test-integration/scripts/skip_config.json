@@ -128,7 +128,7 @@
       "reason": "Live execution requires a Scalekit development environment; validate the documented code without calling the service."
     },
     {
-      "doc": "docs/phoenix/integrations/python/restate/restate-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/restate.mdx",
       "reason": "Requires a running Restate service; validate the documented example without making a service request."
     },
     {
