@@ -273,6 +273,8 @@ To use Vertex AI, pass `vertexai=True` with your Google Cloud project and locati
 
 {/* snippet: examples/docs/google-gen-ai/python/vertexai_evals.py#vertexai */}
 ```python
+import os
+
 from phoenix.evals import LLM
 
 llm = LLM(
@@ -284,7 +286,7 @@ llm = LLM(
 )
 ```
 
-The `"vertex"` provider calls Vertex AI through LiteLLM instead. [VertexAI](/docs/phoenix/integrations/llm-providers/vertexai#evaluate-with-vertex-ai) shows it.
+The `"vertex"` provider calls Vertex AI through LiteLLM instead, as [Evaluate with Vertex AI](/docs/phoenix/integrations/llm-providers/vertexai#evaluate-with-vertex-ai) shows.
 
 The `"google"` provider supports every Gemini model in the Google Gen AI SDK, including:
 
