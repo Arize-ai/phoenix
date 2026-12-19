@@ -11,9 +11,6 @@ delegates to `AG2Instrumentor`. For new applications, install
 guide instead.
 </Warning>
 
-<Card horizontal href="https://colab.research.google.com/github/Arize-ai/phoenix/blob/main/tutorials/tracing/autogen_tutorial.ipynb" title="Google Colab" icon="python" horizontal>
-colab.research.google.com
-</Card>
 AutoGen is an agent framework from Microsoft that allows for complex Agent creation. It is unique in its ability to create multiple agents that work together.
 
 
@@ -62,9 +59,3 @@ From here you can use Autogen as normal, and Phoenix will automatically trace an
 The Phoenix support is simple in its first incarnation but allows for capturing all of the prompt and responses that occur under the framework between each agent.
 
 The individual prompt and responses are captured directly through OpenAI calls. If you're using a different underlying model provider than OpenAI, instrument your application using the respective instrumentor instead.
-
-## Resources:
-
-* [Example notebook](https://github.com/Arize-ai/phoenix/blob/main/tutorials/tracing/autogen_tutorial.ipynb)
-
-

@@ -9,7 +9,7 @@ More framework examples are in the works, let us know if you have one you want t
 
 ## Prerequisites
 Because this agent is designed to talk to a Phoenix project, you will need to have a Phoenix project with traces in it.
-If you don't have a Phoenix project, I recommend running this quickstart before running the agent: https://github.com/Arize-ai/phoenix/blob/main/tutorials/quickstarts/tracing_quickstart_openai.ipynb
+If you don't have a Phoenix project, run the [tracing quickstart](https://arize.com/docs/phoenix/get-started/get-started-tracing) before running the agent.
 
 You'll also need to have an OpenAI API key.
 
