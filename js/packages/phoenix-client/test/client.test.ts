@@ -65,4 +65,28 @@ describe("getServerVersion", () => {
     await expect(client.getServerVersion()).resolves.toEqual([20, 1, 2]);
     expect(urls).toEqual(["http://phoenix.test/arize_phoenix_version"]);
   });
+
+  it.each([
+    ["a Headers instance", new Headers({ authorization: "Bearer key" })],
+    [
+      "an array of tuples",
+      [["authorization", "Bearer key"]] as [string, string][],
+    ],
+  ])("sends configured headers given as %s", async (_name, headers) => {
+    const authorizations: (string | null)[] = [];
+    const client = createClient({
+      getEnvironmentOptions: () => ({}),
+      options: {
+        baseUrl: "http://phoenix.test",
+        headers,
+        fetch: async (input: Request) => {
+          authorizations.push(input.headers.get("authorization"));
+          return new Response("20.1.2");
+        },
+      },
+    });
+
+    await expect(client.getServerVersion()).resolves.toEqual([20, 1, 2]);
+    expect(authorizations).toEqual(["Bearer key"]);
+  });
 });
