@@ -1,0 +1,87 @@
+---
+title: "Agent Spec"
+description: "Trace the agents and flows you define with Open Agent Spec, on any runtime adapter that emits Agent Spec Tracing."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, LLM, tool and chain spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-agentspec) |
+
+[Open Agent Spec (Agent Spec)](https://oracle.github.io/agent-spec/) is a portable language for defining agentic systems. It defines building blocks for standalone agents and structured agentic workflows, and common ways of composing them into multi-agent systems.
+
+[Agent Spec Tracing](https://oracle.github.io/agent-spec/development/agentspec/tracing.html) is an extension of Agent Spec that standardizes how agent and flow executions emit traces. Runtime adapters emit consistent traces across different frameworks, and consumers such as observability backends ingest one format regardless of the producer. The OpenInference `AgentSpecInstrumentor` turns those traces into spans and sends them to Phoenix.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        This installs the [LangGraph adapter](https://oracle.github.io/agent-spec/development/adapters/langgraph.html) for Agent Spec, which runs Agent Spec workflows with [LangGraph](https://www.langchain.com/langgraph) as a backend. For the other adapters and how to install them, see the [Agent Spec installation instructions](https://oracle.github.io/agent-spec/development/installation.html#extra-dependencies).
+
+        {/* install: examples/docs/agentspec/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-agentspec 'pyagentspec[langgraph]'
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Agent Spec here.
+
+        {/* snippet: examples/docs/agentspec/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "agentspec-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Define the agent. The OpenAI model reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/agentspec/python/app.py#agent */}
+        ```python app.py
+        from pyagentspec.agent import Agent
+        from pyagentspec.llms import OpenAiConfig
+
+        agent = Agent(
+            name="assistant",
+            description="A general purpose agent without tools",
+            llm_config=OpenAiConfig(name="openai-gpt-5-mini", model_id="gpt-5-mini"),
+            system_prompt="You are a helpful assistant. Help the user answering politely.",
+        )
+        ```
+
+        Load the agent with the LangGraph adapter, then run one request.
+
+        {/* snippet: examples/docs/agentspec/python/app.py#run */}
+        ```python app.py
+        from langgraph.graph.state import CompiledStateGraph
+        from pyagentspec.adapters.langgraph import AgentSpecLoader
+
+        # Transform the Agent Spec agent into an executable LangGraph component.
+        # An Agent loads as a compiled LangGraph graph.
+        langgraph_agent = AgentSpecLoader().load_component(agent)
+        assert isinstance(langgraph_agent, CompiledStateGraph)
+
+        response = langgraph_agent.invoke(
+            input={"messages": [{"role": "user", "content": "What is one benefit of tracing AI agents?"}]},
+            config={"configurable": {"thread_id": "1"}},
+        )
+        print("AGENT >>>", response["messages"][-1].content.strip())
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace, with an AGENT span for the agent and LLM spans for its model calls. Tool calls appear as TOOL spans, and other steps, such as flows, as CHAIN spans. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-agentspec/examples).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langgraph.avif" href="/docs/phoenix/integrations/python/langgraph" title="LangGraph"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

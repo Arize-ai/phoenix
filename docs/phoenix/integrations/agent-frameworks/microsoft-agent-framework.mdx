@@ -1,0 +1,267 @@
+---
+title: "Microsoft Agent Framework"
+description: "Trace Microsoft Agent Framework agents, their model calls and their tool calls, in Python or C#."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · C# | Agent, LLM, tool and chain spans | Python: [OpenInference span processor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-agent-framework). C#: the SDK's [OpenTelemetry GenAI spans](https://opentelemetry.io/docs/specs/semconv/gen-ai/), which Phoenix converts to OpenInference |
+
+[Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/) is Microsoft's open-source SDK for building production AI agents: chat, tools and multi-agent orchestration. The framework emits OpenTelemetry spans that follow the GenAI semantic conventions. In Python, a span processor rewrites them into OpenInference spans. In C#, Phoenix converts them when they arrive, so no OpenInference package is necessary.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        <Note>
+        This example was tested with `agent-framework-openai` 1.17.0 and `openinference-instrumentation-agent-framework` 0.1.13. Microsoft Agent Framework evolves quickly. If a newer release changes the API, pin the version with `pip install "agent-framework-openai==1.17.0"`.
+        </Note>
+
+        {/* install: examples/docs/microsoft-agent-framework/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-agent-framework agent-framework-openai
+        ```
+
+        <Info>
+        Install only the connector you need. The `agent-framework` meta-package pulls in every provider connector through `agent-framework-core[all]` and can fail with `resolution-too-deep`. For another provider, install its connector instead: `agent-framework-anthropic`, `agent-framework-gemini`, `agent-framework-bedrock`, `agent-framework-mistral`, `agent-framework-ollama`, or `agent-framework-foundry` for Azure AI Foundry. The tracing setup is the same for all of them.
+        </Info>
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your API keys as environment variables:
+
+        ```bash
+        export OPENAI_API_KEY=[your_key_here]
+        export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        export PHOENIX_API_KEY=[your_phoenix_api_key]
+        export PHOENIX_PROJECT_NAME=[your_phoenix_project_name]
+        ```
+
+        <Note>
+        Instrument Agent Framework with the `openinference-instrumentation-agent-framework` processor plus `enable_instrumentation()`, regardless of model provider (OpenAI, Anthropic, Azure). Do not use a provider instrumentor such as `AnthropicInstrumentor` or `OpenAIInstrumentor`. Agent Framework drives the model through its own client layer and emits its own OpenTelemetry spans, so a provider instrumentor captures no traces.
+        </Note>
+
+        Save this as `instrumentation.py`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on.
+
+        {/* snippet: examples/docs/microsoft-agent-framework/python/instrumentation.py */}
+        ```python instrumentation.py
+        import os
+
+        from agent_framework.observability import enable_instrumentation
+        from openinference.instrumentation.agent_framework import (
+            AgentFrameworkToOpenInferenceProcessor,
+        )
+        from phoenix.otel import HTTPSpanExporter, SimpleSpanProcessor, register
+
+        # Agent Framework reads the global tracer provider, so start with register()
+        # to make Phoenix's provider the process-wide default.
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "microsoft-agent-framework-app"),
+        )
+
+        # This processor rewrites Agent Framework's native spans into OpenInference
+        # spans, so it must run before the exporter that sends spans to Phoenix.
+        # Adding a processor replaces Phoenix's default exporter, so add it back after.
+        tracer_provider.add_span_processor(AgentFrameworkToOpenInferenceProcessor())
+        tracer_provider.add_span_processor(SimpleSpanProcessor(HTTPSpanExporter()))
+
+        # enable_sensitive_data=True captures message content in spans. Required for
+        # full observability; only enable when you trust the trace destination.
+        enable_instrumentation(enable_sensitive_data=True)
+        ```
+
+        `enable_instrumentation()` must run after `register()`, and the two `add_span_processor` calls must stay in this order. If spans reach Phoenix with raw `gen_ai.*` attributes instead of OpenInference ones, the processor was added after the exporter.
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.py` first, then build and run your agent as usual.
+
+        {/* snippet: examples/docs/microsoft-agent-framework/python/app.py#run */}
+        ```python app.py
+        # Importing instrumentation first ensures tracing is set up
+        # before `agent_framework` is imported.
+        from instrumentation import tracer_provider  # noqa: I001
+
+        import asyncio
+
+        from agent_framework.openai import OpenAIChatClient
+
+
+        async def main() -> None:
+            # OpenAIChatClient reads OPENAI_API_KEY from the environment.
+            agent = OpenAIChatClient(model="gpt-5.6-sol").as_agent(
+                instructions="You are a concise factual assistant.",
+            )
+            response = await agent.run("Why is the ocean salty? Answer in two sentences.")
+            print(response.text)
+
+
+        asyncio.run(main())
+        ```
+      </Step>
+      <Step title="See the trace">
+        Each `agent.run()` call appears in Phoenix as one trace: an `AGENT` span named `invoke_agent` wrapping an `LLM` span for the chat call, carrying the system and user messages, the response, the model name, and token usage. Without `enable_sensitive_data=True`, prompts and responses are stripped from the spans.
+
+        The processor maps Agent Framework operations to OpenInference span kinds:
+
+        | Agent Framework operation | OpenInference span kind |
+        | :--- | :--- |
+        | `invoke_agent` | `AGENT` |
+        | `chat` | `LLM` |
+        | `execute_tool` | `TOOL` |
+        | `workflow.run`, `executor.process` | `CHAIN` |
+
+        Agents that share a `gen_ai.conversation.id` are grouped into a Phoenix [session](/docs/phoenix/tracing/llm-traces/sessions).
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="C#" icon="microsoft">
+    <Steps>
+      <Step title="Install">
+        You need the .NET 10 SDK and an `OPENAI_API_KEY` from the [OpenAI Platform](https://platform.openai.com/api-keys).
+
+        Create a console project and add the Microsoft Agent Framework OpenAI connector and the OpenTelemetry Protocol exporter:
+
+        ```bash
+        dotnet new console --framework net10.0 --name MicrosoftAgentFramework
+        cd MicrosoftAgentFramework
+        dotnet add package Microsoft.Agents.AI.OpenAI --version 1.24.0
+        dotnet add package OpenTelemetry.Exporter.OpenTelemetryProtocol --version 1.19.1
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set the Phoenix endpoint, the project name, and your OpenAI key:
+
+        ```bash
+        export PHOENIX_COLLECTOR_ENDPOINT="http://localhost:6006"
+        export PHOENIX_PROJECT_NAME="microsoft-agent-framework-csharp"
+        export OPENAI_API_KEY="<your-openai-api-key>"
+
+        # Only if your Phoenix instance has authentication enabled
+        # export PHOENIX_API_KEY="<your-phoenix-api-key>"
+        ```
+
+        Replace the contents of `Program.cs` with the code below. It configures an OTLP HTTP exporter that sends spans to `<PHOENIX_COLLECTOR_ENDPOINT>/v1/traces`, sets the Phoenix project with the `openinference.project.name` resource attribute, and builds one agent with a `GetWeather` function tool. GPT-6.1 Sol requires the Responses API for tool calling, so the agent uses `GetResponsesClient()`.
+
+        <Warning>
+        `EnableSensitiveData = true` records prompts, responses, tool arguments, and tool results on the spans. Enable it only when you trust the trace destination. Set it to `false` to omit message content.
+        </Warning>
+
+        ```csharp Program.cs expandable
+        #pragma warning disable OPENAI001
+
+        using Microsoft.Agents.AI;
+        using Microsoft.Extensions.AI;
+        using OpenAI;
+        using OpenAI.Responses;
+        using OpenTelemetry;
+        using OpenTelemetry.Exporter;
+        using OpenTelemetry.Resources;
+        using OpenTelemetry.Trace;
+
+        const string sourceName = "Microsoft.AgentFramework.Sample";
+        var phoenixEndpoint = Environment.GetEnvironmentVariable("PHOENIX_COLLECTOR_ENDPOINT")
+            ?? "http://localhost:6006";
+        var phoenixApiKey = Environment.GetEnvironmentVariable("PHOENIX_API_KEY");
+        var projectName = Environment.GetEnvironmentVariable("PHOENIX_PROJECT_NAME")
+            ?? "microsoft-agent-framework-csharp";
+        var openAiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY")!;
+
+        using var tracerProvider = Sdk.CreateTracerProviderBuilder()
+            .SetResourceBuilder(ResourceBuilder.CreateDefault()
+                .AddService("microsoft-agent-framework-csharp")
+                .AddAttributes(new Dictionary<string, object>
+                {
+                    ["openinference.project.name"] = projectName
+                }))
+            .AddSource(sourceName)
+            .AddOtlpExporter(options =>
+            {
+                options.Endpoint = new Uri($"{phoenixEndpoint.TrimEnd('/')}/v1/traces");
+                options.Protocol = OtlpExportProtocol.HttpProtobuf;
+                if (!string.IsNullOrEmpty(phoenixApiKey))
+                {
+                    options.Headers = $"Authorization=Bearer {phoenixApiKey}";
+                }
+            })
+            .Build();
+
+        Console.WriteLine("Phoenix tracing initialized.");
+
+        var openAiClient = new OpenAIClient(openAiKey);
+
+        var agent = openAiClient.GetResponsesClient().AsAIAgent(
+                model: "gpt-6.1-sol",
+                name: "weather-agent",
+                instructions:
+                    "You are a concise weather assistant. Always call the GetWeather " +
+                    "tool once before answering.",
+                tools: [AIFunctionFactory.Create(WeatherTools.GetWeather)])
+            .AsBuilder()
+            .UseOpenTelemetry(
+                sourceName, telemetry => telemetry.EnableSensitiveData = true)
+            .Build();
+
+        var result = await agent.RunAsync("What is the weather in San Francisco?");
+        Console.WriteLine(result);
+        ```
+
+        `UseOpenTelemetry` instruments the agent and emits spans for the agent invocation, each chat call, and each function execution. The tracer provider listens to the same source name passed to `UseOpenTelemetry` and exports those spans to Phoenix. `using var` disposes the tracer provider when the program exits, which sends the last spans.
+      </Step>
+      <Step title="Run your app">
+        Create `WeatherTools.cs` for the function tool the agent calls:
+
+        ```csharp WeatherTools.cs
+        using System.ComponentModel;
+
+        static class WeatherTools
+        {
+            [Description("Returns the current weather for a city.")]
+            public static string GetWeather(
+                [Description("The city to check.")] string city) =>
+                $"Sunny and 72°F in {city}.";
+        }
+        ```
+
+        Run the project from the `MicrosoftAgentFramework` directory:
+
+        ```bash
+        dotnet run
+        ```
+
+        You should see output like:
+
+        ```text wrap
+        Phoenix tracing initialized.
+        It's sunny and 72°F in San Francisco.
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the `microsoft-agent-framework-csharp` project in Phoenix. Each `agent.RunAsync()` call appears as one trace:
+
+        | Span | Span kind | What it shows |
+        | :--- | :--- | :--- |
+        | `invoke_agent weather-agent(...)` | `AGENT` | The root span for the run, with the agent name, the final response, the model, and total token usage |
+        | `chat gpt-6.1-sol` | `LLM` | Each model call, with input and output messages, the model name, and token counts. The agent makes one call to request the tool and one to write the answer |
+        | `execute_tool GetWeather` | `TOOL` | The function call, with its arguments and result |
+      </Step>
+    </Steps>
+
+    ### Troubleshooting
+
+    - **No traces in Phoenix.** Confirm `PHOENIX_COLLECTOR_ENDPOINT` points at your Phoenix instance and is set in the same shell that runs `dotnet run`. The exporter appends `/v1/traces` to it. If authentication is enabled, set `PHOENIX_API_KEY`.
+    - **No agent spans.** The source name passed to `UseOpenTelemetry` must match the source registered with `.AddSource(sourceName)`.
+    - **Spans land in the `default` project.** Confirm the `openinference.project.name` resource attribute is set.
+    - **Prompts or tool content are missing.** Set `EnableSensitiveData = true` in the agent's OpenTelemetry configuration.
+    - **`401` from OpenAI.** Verify `OPENAI_API_KEY` is valid and can access `gpt-6.1-sol`. Replace the model with one available to your account if needed.
+
+    For the C# observability options, see [Microsoft Agent Framework observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability?pivots=programming-language-csharp).
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/semantickernel.avif" href="/docs/phoenix/integrations/python/semantic-kernel" title="Semantic Kernel"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/autogen.avif" href="/docs/phoenix/integrations/python/autogen" title="AutoGen"/>
+</Columns>

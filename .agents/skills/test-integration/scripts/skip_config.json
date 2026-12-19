@@ -86,7 +86,7 @@
       "reason": "The page relies on external configuration and workflow setup rather than a self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/python/openlit/openlit-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/openlit.mdx",
       "reason": "AX-aligned policy: keep OpenLIT out of automated integration runs pending a separate compatibility review."
     },
     {
@@ -259,7 +259,7 @@
       "reason": "A TrueFoundry gateway token is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/agentspec/agentspec-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/agentspec.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
@@ -294,11 +294,11 @@
       "reason": "The TYPESAFE_API_KEY secret is not provisioned for docs CI. Add it to run this live check."
     },
     {
-      "doc": "docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
-      "reason": "The Microsoft Agent Framework C# example requires an OpenAI API key."
+      "reason": "The Microsoft Agent Framework Python and C# examples require an OpenAI API key."
     }
   ]
 }

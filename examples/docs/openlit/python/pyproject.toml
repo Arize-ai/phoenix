@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-openlit"
+version = "0.0.0"
+description = "Runnable code behind the OpenLIT integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-openlit",
+  "openlit",
+  "langchain-openai",
+  "langgraph",
+]
+
+[tool.uv]
+package = false
