@@ -120,7 +120,7 @@
       "reason": "No OrcaRouter API key is provisioned for docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/claude-managed-agents.mdx",
       "reason": "Requires an Anthropic-managed OTEL destination that CI cannot provision."
     },
     {
