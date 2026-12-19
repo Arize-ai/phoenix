@@ -114,7 +114,7 @@ def test_full_chat_span_round_trip() -> None:
         out[f"{SpanAttributes.LLM_OUTPUT_MESSAGES}.0.{MessageAttributes.MESSAGE_CONTENT}"]
         == "Hello!"
     )
-    assert out[f"{SpanAttributes.LLM_OUTPUT_MESSAGES}.0.message.finish_reason"] == "stop"
+    assert f"{SpanAttributes.LLM_OUTPUT_MESSAGES}.0.message.finish_reason" not in out
 
 
 def test_chat_span_output_message_without_finish_reason_keeps_output_messages() -> None:
@@ -638,6 +638,86 @@ def test_tool_call_response_part_overrides_content() -> None:
     assert not any(MessageAttributes.MESSAGE_TOOL_CALLS in k for k in out)
 
 
+def test_multiple_tool_call_response_parts_split_into_individual_messages() -> None:
+    out = get_openinference_message_attributes(
+        _input_messages(
+            [
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "type": "tool_call_response",
+                            "id": "call_a",
+                            "response": "Paris: 18C",
+                        },
+                        {
+                            "type": "tool_call_response",
+                            "id": "call_b",
+                            "response": "Berlin: 12C",
+                        },
+                    ],
+                }
+            ]
+        )
+    )
+    base0 = f"{SpanAttributes.LLM_INPUT_MESSAGES}.0"
+    base1 = f"{SpanAttributes.LLM_INPUT_MESSAGES}.1"
+    assert out[f"{base0}.{MessageAttributes.MESSAGE_ROLE}"] == "user"
+    assert out[f"{base0}.{MessageAttributes.MESSAGE_TOOL_CALL_ID}"] == "call_a"
+    assert out[f"{base0}.{MessageAttributes.MESSAGE_CONTENT}"] == "Paris: 18C"
+
+    assert out[f"{base1}.{MessageAttributes.MESSAGE_ROLE}"] == "user"
+    assert out[f"{base1}.{MessageAttributes.MESSAGE_TOOL_CALL_ID}"] == "call_b"
+    assert out[f"{base1}.{MessageAttributes.MESSAGE_CONTENT}"] == "Berlin: 12C"
+
+
+def test_multiple_tool_call_response_parts_preserves_subsequent_message_indices() -> None:
+    out = get_openinference_message_attributes(
+        _input_messages(
+            [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"type": "text", "content": "Querying weather"},
+                    ],
+                },
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "type": "tool_call_response",
+                            "id": "call_a",
+                            "response": "Paris: 18C",
+                        },
+                        {
+                            "type": "tool_call_response",
+                            "id": "call_b",
+                            "response": "Berlin: 12C",
+                        },
+                    ],
+                },
+                {
+                    "role": "user",
+                    "parts": [
+                        {"type": "text", "content": "What about Tokyo?"},
+                    ],
+                },
+            ]
+        )
+    )
+    base0 = f"{SpanAttributes.LLM_INPUT_MESSAGES}.0"
+    base1 = f"{SpanAttributes.LLM_INPUT_MESSAGES}.1"
+    base2 = f"{SpanAttributes.LLM_INPUT_MESSAGES}.2"
+    base3 = f"{SpanAttributes.LLM_INPUT_MESSAGES}.3"
+
+    assert out[f"{base0}.{MessageAttributes.MESSAGE_CONTENT}"] == "Querying weather"
+    assert out[f"{base1}.{MessageAttributes.MESSAGE_TOOL_CALL_ID}"] == "call_a"
+    assert out[f"{base1}.{MessageAttributes.MESSAGE_CONTENT}"] == "Paris: 18C"
+    assert out[f"{base2}.{MessageAttributes.MESSAGE_TOOL_CALL_ID}"] == "call_b"
+    assert out[f"{base2}.{MessageAttributes.MESSAGE_CONTENT}"] == "Berlin: 12C"
+    assert out[f"{base3}.{MessageAttributes.MESSAGE_CONTENT}"] == "What about Tokyo?"
+
+
 def test_message_name_when_present() -> None:
     out = get_openinference_message_attributes(
         _input_messages(
@@ -648,20 +728,30 @@ def test_message_name_when_present() -> None:
     assert out[f"{base}.{MessageAttributes.MESSAGE_NAME}"] == "weather_api"
 
 
-def test_output_message_emits_finish_reason() -> None:
-    out = get_openinference_message_attributes(
-        _output_messages(
+@pytest.mark.parametrize(
+    ("parts", "contents"),
+    [
+        pytest.param([{"type": "text", "content": "Done."}], ["Done."], id="text"),
+        pytest.param(
             [
-                {
-                    "role": "assistant",
-                    "finish_reason": "stop",
-                    "parts": [{"type": "text", "content": "Done."}],
-                }
-            ]
-        )
+                {"type": "tool_call_response", "id": "call_a", "response": "Paris: 18C"},
+                {"type": "tool_call_response", "id": "call_b", "response": "Berlin: 12C"},
+            ],
+            ["Paris: 18C", "Berlin: 12C"],
+            id="tool-responses",
+        ),
+    ],
+)
+def test_output_message_ignores_deprecated_finish_reason(
+    parts: list[dict[str, str]], contents: list[str]
+) -> None:
+    out = get_openinference_message_attributes(
+        _output_messages([{"role": "assistant", "finish_reason": "stop", "parts": parts}])
     )
-    base = f"{SpanAttributes.LLM_OUTPUT_MESSAGES}.0"
-    assert out[f"{base}.message.finish_reason"] == "stop"
+    prefix = SpanAttributes.LLM_OUTPUT_MESSAGES
+    for index, content in enumerate(contents):
+        assert out[f"{prefix}.{index}.{MessageAttributes.MESSAGE_CONTENT}"] == content
+    assert not any(key.endswith(".message.finish_reason") for key in out)
 
 
 def test_input_message_does_not_emit_finish_reason() -> None:
@@ -722,7 +812,7 @@ def test_output_messages_with_and_without_finish_reason_are_all_kept() -> None:
     )
     prefix = SpanAttributes.LLM_OUTPUT_MESSAGES
     assert out[f"{prefix}.0.{MessageAttributes.MESSAGE_CONTENT}"] == "first"
-    assert out[f"{prefix}.0.message.finish_reason"] == "stop"
+    assert f"{prefix}.0.message.finish_reason" not in out
     assert out[f"{prefix}.1.{MessageAttributes.MESSAGE_ROLE}"] == "assistant"
     assert out[f"{prefix}.1.{MessageAttributes.MESSAGE_CONTENT}"] == "second"
     assert f"{prefix}.1.message.finish_reason" not in out
