@@ -867,7 +867,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-client"
-version = "5.1.0"
+version = "5.1.1"
 source = { editable = "packages/phoenix-client" }
 dependencies = [
     { name = "certifi" },
@@ -951,7 +951,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-evals"
-version = "5.1.1"
+version = "5.1.2"
 source = { editable = "packages/phoenix-evals" }
 dependencies = [
     { name = "jsonpath-ng" },
@@ -1055,7 +1055,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-otel"
-version = "0.17.3"
+version = "0.17.4"
 source = { editable = "packages/phoenix-otel" }
 dependencies = [
     { name = "openinference-instrumentation" },

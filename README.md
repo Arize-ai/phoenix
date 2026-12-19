@@ -7,53 +7,21 @@
     </a>
     <br/>
     <br/>
-    <b>🇺🇸 English</b> • <a href="docs/i18n/README.zh.md">🇨🇳 中文</a> • <a href="docs/i18n/README.zh-TW.md">🇹🇼 繁體中文</a> • <a href="docs/i18n/README.ja.md">🇯🇵 日本語</a> • <a href="docs/i18n/README.pt-PT.md">🇵🇹 Português</a> • <a href="docs/i18n/README.pt-BR.md">🇧🇷 Português</a> • <a href="docs/i18n/README.ko.md">🇰🇷 한국어</a> • <a href="docs/i18n/README.es.md">🇪🇸 Español</a> • <a href="docs/i18n/README.de.md">🇩🇪 Deutsch</a> • <a href="docs/i18n/README.fr.md">🇫🇷 Français</a> • <a href="docs/i18n/README.he.md">🇮🇱 עברית</a> • <a href="docs/i18n/README.ar.md">🇸🇦 العربية</a> • <a href="docs/i18n/README.ru.md">🇷🇺 Русский</a> • <a href="docs/i18n/README.pl.md">🇵🇱 Polski</a> • <a href="docs/i18n/README.cs.md">🇨🇿 Čeština</a> • <a href="docs/i18n/README.nl.md">🇳🇱 Nederlands</a> • <a href="docs/i18n/README.tr.md">🇹🇷 Türkçe</a> • <a href="docs/i18n/README.uk.md">🇺🇦 Українська</a> • <a href="docs/i18n/README.vi.md">🇻🇳 Tiếng Việt</a> • <a href="docs/i18n/README.tl.md">🇵🇭 Tagalog</a> • <a href="docs/i18n/README.id.md">🇮🇩 Indonesia</a> • <a href="docs/i18n/README.th.md">🇹🇭 ไทย</a> • <a href="docs/i18n/README.hi.md">🇮🇳 हिन्दी</a> • <a href="docs/i18n/README.bn.md">🇧🇩 বাংলা</a> • <a href="docs/i18n/README.ur.md">🇵🇰 اردو</a> • <a href="docs/i18n/README.ro.md">🇷🇴 Română</a> • <a href="docs/i18n/README.sv.md">🇸🇪 Svenska</a> • <a href="docs/i18n/README.it.md">🇮🇹 Italiano</a> • <a href="docs/i18n/README.el.md">🇬🇷 Ελληνικά</a> • <a href="docs/i18n/README.hu.md">🇭🇺 Magyar</a> • <a href="docs/i18n/README.fi.md">🇫🇮 Suomi</a> • <a href="docs/i18n/README.da.md">🇩🇰 Dansk</a> • <a href="docs/i18n/README.no.md">🇳🇴 Norsk</a>
+    <sub><b>English</b> · <a href="docs/i18n/README.zh.md">中文</a> · <a href="docs/i18n/README.zh-TW.md">繁體中文</a> · <a href="docs/i18n/README.ja.md">日本語</a> · <a href="docs/i18n/README.pt-PT.md">Português (PT)</a> · <a href="docs/i18n/README.pt-BR.md">Português (BR)</a> · <a href="docs/i18n/README.ko.md">한국어</a> · <a href="docs/i18n/README.es.md">Español</a> · <a href="docs/i18n/README.de.md">Deutsch</a> · <a href="docs/i18n/README.fr.md">Français</a> · <a href="docs/i18n/README.he.md">עברית</a> · <a href="docs/i18n/README.ar.md">العربية</a> · <a href="docs/i18n/README.ru.md">Русский</a> · <a href="docs/i18n/README.pl.md">Polski</a> · <a href="docs/i18n/README.cs.md">Čeština</a> · <a href="docs/i18n/README.nl.md">Nederlands</a> · <a href="docs/i18n/README.tr.md">Türkçe</a> · <a href="docs/i18n/README.uk.md">Українська</a> · <a href="docs/i18n/README.vi.md">Tiếng Việt</a> · <a href="docs/i18n/README.tl.md">Tagalog</a> · <a href="docs/i18n/README.id.md">Indonesia</a> · <a href="docs/i18n/README.th.md">ไทย</a> · <a href="docs/i18n/README.hi.md">हिन्दी</a> · <a href="docs/i18n/README.bn.md">বাংলা</a> · <a href="docs/i18n/README.ur.md">اردو</a> · <a href="docs/i18n/README.ro.md">Română</a> · <a href="docs/i18n/README.sv.md">Svenska</a> · <a href="docs/i18n/README.it.md">Italiano</a> · <a href="docs/i18n/README.el.md">Ελληνικά</a> · <a href="docs/i18n/README.hu.md">Magyar</a> · <a href="docs/i18n/README.fi.md">Suomi</a> · <a href="docs/i18n/README.da.md">Dansk</a> · <a href="docs/i18n/README.no.md">Norsk</a></sub>
     <br/>
     <br/>
-    <a href="https://arize.com/docs/phoenix/">
-        <img src="https://img.shields.io/static/v1?message=Docs&logo=data:image/png;base64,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&labelColor=grey&color=blue&logoColor=white&label=%20"/>
-    </a>
-     <a target="_blank" href="https://bsky.app/profile/arize-phoenix.bsky.social">
-        <img src="https://img.shields.io/badge/-phoenix-blue.svg?color=blue&labelColor=gray&logo=bluesky">
-    </a>
-    <a target="_blank" href="https://x.com/ArizePhoenix">
-        <img src="https://img.shields.io/badge/-ArizePhoenix-blue.svg?color=blue&labelColor=gray&logo=x">
-    </a>
-    <a target="_blank" href="https://www.linkedin.com/showcase/113218220">
-        <img src="https://img.shields.io/badge/-ArizePhoenix-blue.svg?color=blue&labelColor=gray&logo=linkedin">
-    </a>
-    <a target="_blank" href="https://pypi.org/project/arize-phoenix/">
-        <img src="https://img.shields.io/pypi/v/arize-phoenix?color=blue">
-    </a>
-    <a target="_blank" href="https://anaconda.org/conda-forge/arize-phoenix">
-        <img src="https://img.shields.io/conda/vn/conda-forge/arize-phoenix.svg?color=blue">
-    </a>
-    <a target="_blank" href="https://pypi.org/project/arize-phoenix/">
-        <img src="https://img.shields.io/pypi/pyversions/arize-phoenix">
-    </a>
-    <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix/tags">
-        <img src="https://img.shields.io/docker/v/arizephoenix/phoenix?sort=semver&logo=docker&label=image&color=blue">
-    </a>
-    <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix-helm">
-        <img src="https://img.shields.io/badge/Helm-blue?style=flat&logo=helm&labelColor=grey"/>
-    </a>
-    <a target="_blank" href="https://arize.com/docs/phoenix/integrations/mcp#remote-mcp-server">
-        <img src="https://badge.mcpx.dev?status=on" title="MCP Enabled"/>
-    </a>
-    <a target="_blank" href="https://cursor.com/install-mcp?name=phoenix&config=eyJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjYwMDYvbWNwIn0%3D"><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Add Arize Phoenix MCP server to Cursor" height="20" /></a>
+    <a target="_blank" href="https://pypi.org/project/arize-phoenix/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/arize-phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=pypi&logoColor=white&label=pypi"></a>
+    <a target="_blank" href="https://hub.docker.com/r/arizephoenix/phoenix"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/arizephoenix/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=docker&logoColor=white&label=pulls"></a>
+    <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=flat-square&labelColor=24292f&color=0969da&logo=github&logoColor=white&label=stars"></a>
+    <a target="_blank" href="https://twitter.com/ArizePhoenix"><img alt="Follow Arize Phoenix on X" src="https://img.shields.io/badge/-follow-0969da?style=flat-square&labelColor=24292f&logo=x&logoColor=white"></a>
+    <a target="_blank" href="https://www.linkedin.com/showcase/113218220"><img alt="Follow Arize Phoenix on LinkedIn" src="https://img.shields.io/badge/linkedin-follow-0969da?style=flat-square&labelColor=24292f&logo=linkedin&logoColor=white"></a>
+    <a target="_blank" href="https://bsky.app/profile/arize-phoenix.bsky.social"><img alt="Follow Arize Phoenix on Bluesky" src="https://img.shields.io/badge/bluesky-follow-0969da?style=flat-square&labelColor=24292f&logo=bluesky&logoColor=white"></a>
     <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=8e8e8b34-7900-43fa-a38f-1f070bd48c64&page=README.md" />
 </p>
 
 <p align="center">
-    <a target="_blank" href="https://github.com/Arize-ai/phoenix/stargazers">
-        <img alt="Star Arize Phoenix on GitHub" src="https://img.shields.io/github/stars/Arize-ai/phoenix?style=social&label=Star%20on%20GitHub" />
-    </a>
-</p>
-
-<p align="center">
- <a href="https://www.star-history.com/arize-ai/phoenix">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" /></picture>
- </a>
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=rank" height="44" /></picture></a>
+    <a href="https://www.star-history.com/arize-ai/phoenix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Arize-ai/phoenix&type=trending" height="44" /></picture></a>
 </p>
 
 <h1 align="center">
@@ -78,8 +46,8 @@ Trace every agent run, and score it with evaluators, human annotation, and user 
 <p align="center">
     <a href="https://arize.com/docs/phoenix">
         <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ai-engineering-ring-dark.png">
-            <img alt="The AI engineering loop in Phoenix. In production, trace your agent and evaluate its runs. In development, build datasets from traces, run experiments, and test. Deploy the new version of the agent, and the loop starts again." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ai-engineering-ring-light.png" width="680">
+            <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ai-engineering-ring-dark-2026-12-18.png">
+            <img alt="The AI engineering loop in Phoenix. In production, trace your agent and evaluate its runs. In development, build datasets from traces, run experiments, and test. Deploy the new version of the agent, and the loop starts again." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ai-engineering-ring-light-2026-12-18.png" width="100%">
         </picture>
     </a>
 </p>
@@ -94,7 +62,6 @@ Trace every agent run, and score it with evaluators, human annotation, and user 
 - [Why Arize Phoenix?](#why-arize-phoenix)
 - [For Humans and Coding Agents](#for-humans-and-coding-agents)
 - [Security & Privacy](#security--privacy)
-- [Community](#community)
 
 ## Quickstart
 
@@ -134,8 +101,8 @@ Phoenix groups the traces of one conversation into a [session](https://arize.com
 
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/trace-detail-dark-2026-12.webp">
-        <img alt="A trace of a support agent in Phoenix. The span tree shows four model calls and three tool calls, with a failed issue_refund tool call. The trace has a policy-grounded score of 1.00 and a task-completed score of 0.00, next to the input and output of the agent." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/trace-detail-light-2026-12.webp" width="100%">
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/trace-detail-dark-2026-12-18.webp">
+        <img alt="A trace of a support agent in Phoenix. The span tree shows four model calls and three tool calls, with a failed issue_refund tool call. The trace has a policy-grounded score of 1.00 and a task-completed score of 0.00. A table lists the human annotations on the agent span: user feedback that the refund has not arrived, and a review that labels the run failed. The input and output of the agent follow." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/trace-detail-light-2026-12-18.webp" width="100%">
     </picture>
 </p>
 
@@ -147,8 +114,8 @@ People add annotations too. Reviewers label traces in the UI with [human annotat
 
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/project-evaluators-dark-2026-12.webp">
-        <img alt="The Evaluators tab of the support-agent project over the last hour. Charts show the evaluations added and completed, the queue size, and the lag of each evaluator. A table lists five healthy project evaluators for spans, traces, and sessions, with their mean result, queue, lag, and failure rate." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/project-evaluators-light-2026-12.webp" width="100%">
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/project-evaluators-dark-2026-12-18.webp">
+        <img alt="The Evaluators tab of the support-agent project over the last hour. Charts show the evaluations added and completed, the queue size, and the lag of each evaluator. A table lists five healthy project evaluators for spans, traces, and sessions, with their mean result, queue, lag, and failure rate." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/project-evaluators-light-2026-12-18.webp" width="100%">
     </picture>
 </p>
 
@@ -158,8 +125,8 @@ A dataset holds the examples that your agent must handle, such as the traces tha
 
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/compare-experiments-dark-2026-12.webp">
-        <img alt="The compare view of two experiments on the support-agent-failures dataset. From prompt v1 to prompt v2, correctness rises from 0.66 to 0.91 and faithfulness from 0.58 to 1.00. In the example shown, v1 promises a full refund that the policy rules out, and v2 answers from the policy." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/compare-experiments-light-2026-12.webp" width="100%">
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/compare-experiments-dark-2026-12-18.webp">
+        <img alt="The compare view of two experiments on the support-agent-failures dataset. From prompt v1 to prompt v2, correctness rises from 0.66 to 0.91 and faithfulness from 0.58 to 1.00. In the example shown, v1 promises a full refund that the policy rules out, and v2 answers from the policy." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/compare-experiments-light-2026-12-18.webp" width="100%">
     </picture>
 </p>
 
@@ -186,8 +153,8 @@ Write your evaluations as tests and [run them whenever you change your agent](ht
 
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ci-test-runs-dark-2026-12.webp">
-        <img alt="The Experiments tab of the support-agent-regression dataset after six test runs in CI. Charts show the pass rate and the cites-policy score rising from run to run, and the latency of each run, above a table of the six experiments named after their commits." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ci-test-runs-light-2026-12.webp" width="100%">
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ci-test-runs-dark-2026-12-18.webp">
+        <img alt="The Experiments tab of the support-agent-regression dataset after six test runs in CI. Charts show the pass rate and the cites-policy score rising from run to run, and the latency and cost of each run. A table lists the six experiments, named after their commits, with their cites-policy and pass scores." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/ci-test-runs-light-2026-12-18.webp" width="100%">
     </picture>
 </p>
 
@@ -197,8 +164,8 @@ Write your evaluations as tests and [run them whenever you change your agent](ht
 
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/pxi-failed-answers-dark-2026-12.webp">
-        <img alt="PXI open beside the traces of the support-agent project. Asked which answers failed the policy-grounded evaluator, it groups them into refunds the policy does not allow, offers that do not exist, and an invented date, and suggests comparing the production prompt with a version that answers only from the policy." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/pxi-failed-answers-light-2026-12.webp" width="100%">
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/pxi-failed-answers-dark-2026-12-18.webp">
+        <img alt="PXI open beside the traces of the support-agent project, filtered to the traces that failed the policy-grounded evaluator, with policy-grounded and task-completed columns. Asked which answers failed the policy-grounded evaluator, it groups them into refunds the policy does not allow, offers that do not exist, and an invented date, and suggests comparing the production prompt with a version that answers only from the policy." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/pxi-failed-answers-light-2026-12-18.webp" width="100%">
     </picture>
 </p>
 
@@ -229,8 +196,8 @@ Phoenix is built on [OpenTelemetry](https://arize.com/docs/phoenix/tracing/llm-t
 
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/agent-connect-dark.png">
-        <img alt="How your agents connect to Phoenix. Coding agents, custom agents, and app builders send data over OpenTelemetry and the SDKs, and query Phoenix through the MCP server, the px CLI, the REST API, and the GraphQL API. Phoenix provides tracing, sessions, costs, and monitoring; evaluators, human annotation, and user feedback; datasets, experiments, and the playground; prompts and decisions; and PXI, the in-app agent." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/agent-connect-light.png" width="680">
+        <source media="(prefers-color-scheme: dark)" srcset="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/agent-connect-dark-2026-12-18.png">
+        <img alt="How your agents connect to Phoenix. Coding agents, custom agents, and app builders send data over OpenTelemetry and the SDKs, and query Phoenix through the MCP server, the px CLI, the REST API, and the GraphQL API. Phoenix provides tracing, sessions, costs, and monitoring; evaluators, human annotation, and user feedback; datasets, experiments, and the playground; prompts and decisions; and PXI, the in-app agent." src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/readme/agent-connect-light-2026-12-18.png" width="100%">
     </picture>
 </p>
 
@@ -466,17 +433,6 @@ We take data security and privacy very seriously. For more details, see our [Sec
 By default, Phoenix collects basic web analytics (e.g., page views, UI interactions) to help us understand how Phoenix is used and improve the product. **None of your trace data, evaluation results, or any sensitive information is ever collected.**
 
 You can opt-out of telemetry by setting the environment variable: `PHOENIX_TELEMETRY_ENABLED=false`
-
-## Community
-
-Join our community to connect with thousands of AI builders.
-
-- 📚 Read our [documentation](https://arize.com/docs/phoenix).
-- 🌟 Leave a star on our [GitHub](https://github.com/Arize-ai/phoenix).
-- 🐞 Report bugs with [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
-- 𝕏 Follow us on [𝕏](https://twitter.com/ArizePhoenix).
-- 💼 Follow us on [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🧑‍🏫 Deep dive into everything [Agents](http://arize.com/ai-agents/) and [LLM Evaluations](https://arize.com/llm-evaluation) on Arize's Learning Hubs.
 
 ## Breaking Changes
 

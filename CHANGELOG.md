@@ -1,5 +1,25 @@
 # Changelog
 
+## [23.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.1.0...arize-phoenix-v23.2.0) (2026-12-18)
+
+
+### Features
+
+* add Reo.dev analytics to the web interface ([#18944](https://github.com/Arize-ai/phoenix/issues/18944)) ([84ff53c](https://github.com/Arize-ai/phoenix/commit/84ff53c452e7a180ddefd0fcb0081aff643f946c))
+
+
+### Bug Fixes
+
+* **cost:** update built-in model token prices ([#18886](https://github.com/Arize-ai/phoenix/issues/18886)) ([10a9794](https://github.com/Arize-ai/phoenix/commit/10a9794bb0143711d4b2896d10b2c734a5222992))
+* **deps:** update arize-phoenix-evals to 5.1.1 ([#18921](https://github.com/Arize-ai/phoenix/issues/18921)) ([2fa52c3](https://github.com/Arize-ai/phoenix/commit/2fa52c345544e9d76022daaf286aa92c9c2a86d6))
+* **server:** encode the experiment name in the JSON and CSV download filename ([#18925](https://github.com/Arize-ai/phoenix/issues/18925)) ([bdb2c61](https://github.com/Arize-ai/phoenix/commit/bdb2c6101abe68b6333702103b168819a2105932))
+
+
+### Documentation
+
+* move README badges and star-history cards into the header ([#18963](https://github.com/Arize-ai/phoenix/issues/18963)) ([7eae566](https://github.com/Arize-ai/phoenix/commit/7eae566795a1f80d507dfce4f9eaa42977cfa4ce))
+* polish README images, badges, and language bar ([#18962](https://github.com/Arize-ai/phoenix/issues/18962)) ([14bd071](https://github.com/Arize-ai/phoenix/commit/14bd07154648380df86200c1e568fda73e945571))
+
 ## [23.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.0.0...arize-phoenix-v23.1.0) (2026-12-18)
 
 

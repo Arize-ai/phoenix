@@ -114,7 +114,7 @@ async def test_experiments_api(
     response = await httpx_client.get(f"v1/experiments/{experiment_gid}/csv")
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/csv"
-    assert response.headers["content-disposition"].startswith('attachment; filename="')
+    assert response.headers["content-disposition"].startswith("attachment; filename*=UTF-8''")
 
     # Parse CSV content and verify the data
     csv_content = response.text
@@ -189,7 +189,7 @@ async def test_experiments_api(
     response = await httpx_client.get(f"v1/experiments/{experiment_gid}/csv")
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/csv"
-    assert response.headers["content-disposition"].startswith('attachment; filename="')
+    assert response.headers["content-disposition"].startswith("attachment; filename*=UTF-8''")
 
     # Parse CSV content and verify the data with annotations
     csv_content = response.text
@@ -274,6 +274,53 @@ async def test_experiment_json_and_csv_export_with_errored_run(
     assert len(df) == 1
     assert pd.isna(df.iloc[0]["output"])
     assert df.iloc[0]["error"] == "Missing template variable(s): text"
+
+
+@pytest.mark.parametrize(
+    "experiment_name, encoded_name",
+    [
+        pytest.param("評価 run", "%E8%A9%95%E4%BE%A1%20run", id="non-latin-1"),
+        pytest.param('say "hi"', "say%20%22hi%22", id="double-quote"),
+        pytest.param("trial/run", "trial%2Frun", id="slash"),
+    ],
+)
+async def test_experiment_json_and_csv_export_encode_the_experiment_name(
+    httpx_client: httpx2.AsyncClient,
+    simple_dataset: Any,
+    db: DbSessionFactory,
+    experiment_name: str,
+    encoded_name: str,
+) -> None:
+    dataset_gid = GlobalID("Dataset", "0")
+    created_experiment = (
+        await httpx_client.post(
+            f"v1/datasets/{dataset_gid}/experiments",
+            json={"version_id": None, "repetitions": 1, "name": experiment_name},
+        )
+    ).json()["data"]
+    experiment_gid = created_experiment["id"]
+    experiment_rowid = from_global_id_with_expected_type(
+        GlobalID.from_id(experiment_gid), "Experiment"
+    )
+    async with db() as session:
+        session.add(
+            models.ExperimentRun(
+                experiment_id=experiment_rowid,
+                dataset_example_id=0,
+                output={"task_output": "out"},
+                repetition_number=1,
+                start_time=datetime.now(timezone.utc),
+                end_time=datetime.now(timezone.utc),
+            )
+        )
+
+    for extension in ("json", "csv"):
+        response = await httpx_client.get(f"v1/experiments/{experiment_gid}/{extension}")
+        assert response.status_code == 200
+        assert (
+            response.headers["content-disposition"]
+            == f"attachment; filename*=UTF-8''{encoded_name}.{extension}"
+        )
 
 
 @pytest.mark.parametrize(

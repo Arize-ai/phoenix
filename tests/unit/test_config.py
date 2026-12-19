@@ -25,6 +25,7 @@ from phoenix.config import (
     get_env_postgres_azure_scope,
     get_env_postgres_connection_str,
     get_env_postgres_use_azure_managed_identity,
+    get_env_reo_client_id,
     get_env_root_url,
     get_env_tls_enabled_for_grpc,
     get_env_tls_enabled_for_http,
@@ -153,6 +154,23 @@ class TestGetEnvOnlineEval:
         )
 
         assert phoenix_config.get_env_online_eval_max_evaluator_concurrency() == 50
+
+
+class TestGetEnvReoClientId:
+    def test_returns_client_id_by_default(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.delenv("PHOENIX_TELEMETRY_ENABLED", raising=False)
+        monkeypatch.delenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", raising=False)
+        assert get_env_reo_client_id() == "e465671c1b14374"
+
+    @pytest.mark.parametrize(
+        "env_name",
+        ["PHOENIX_TELEMETRY_ENABLED", "PHOENIX_ALLOW_EXTERNAL_RESOURCES"],
+    )
+    def test_returns_none_when_disabled(self, monkeypatch: MonkeyPatch, env_name: str) -> None:
+        monkeypatch.delenv("PHOENIX_TELEMETRY_ENABLED", raising=False)
+        monkeypatch.delenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", raising=False)
+        monkeypatch.setenv(env_name, "false")
+        assert get_env_reo_client_id() is None
 
 
 class TestPostgresConnectionString:
