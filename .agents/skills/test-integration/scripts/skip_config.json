@@ -74,8 +74,8 @@
       "reason": "Requires TrueFoundry dashboard configuration; no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing.mdx",
-      "reason": "The original guardrails-ai framework has been quarantined on PyPI and replaced by the guardrails-ai-sdk hosted-service client. This doc and openinference-instrumentation-guardrails target the original framework internals; rewrite the doc and add a matching instrumentor before enabling end-to-end checks."
+      "doc": "docs/phoenix/integrations/agent-frameworks/guardrails-ai.mdx",
+      "reason": "The example needs a Guardrails Hub validator, installed with `guardrails hub install`, a step the harness does not run."
     },
     {
       "doc": "docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx",
@@ -136,7 +136,7 @@
       "reason": "Requires a locally hosted PrismML server and model; validate the documented example without provisioning the model."
     },
     {
-      "doc": "docs/phoenix/integrations/python/pipecat/pipecat-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/pipecat.mdx",
       "reason": "The example defines a voice pipeline but requires a connected transport and client audio session; CI validates the code without starting an interactive session."
     },
     {

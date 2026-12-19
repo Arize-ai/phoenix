@@ -1,0 +1,150 @@
+---
+title: "Pipecat"
+description: "Trace Pipecat voice agents: one span per conversation turn, with the speech-to-text, LLM, tool and text-to-speech stages under it, grouped into a session by conversation ID."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Turn spans, with STT, LLM, tool and TTS spans for each pipeline stage | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pipecat) |
+
+[Pipecat](https://www.pipecat.ai) is an open-source Python framework for real-time voice and multimodal conversational agents. It runs the audio transport, speech-to-text, LLM and text-to-speech stages of a conversation as one streaming pipeline. The instrumentor records each user-to-assistant turn as a parent span, with a child span for every pipeline stage that ran during the turn.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Match the instrumentor to your Pipecat version. Pipecat 1.3 replaced `PipelineTask` with `PipelineWorker`, and only instrumentor 2.0 and later wraps `PipelineWorker`.
+
+        | `openinference-instrumentation-pipecat` | `pipecat-ai` | Python |
+        | :--- | :--- | :--- |
+        | `>=2.0` | `>=1.3` | `>=3.11` |
+        | `>=1.0, <2.0` | `>=1.0, <1.3` | `>=3.11` |
+        | `<=0.1.4` | `<1.0` | `>=3.10` |
+
+        The example uses the OpenAI speech-to-text, LLM and text-to-speech services, and Pipecat's development runner with its WebRTC transport, so it installs the `openai`, `runner` and `webrtc` extras.
+
+        {/* install: examples/docs/pipecat/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-pipecat 'pipecat-ai[openai,runner,webrtc]'
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your API keys as environment variables:
+
+        ```bash
+        export OPENAI_API_KEY=[your_key_here]
+        export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        export PHOENIX_API_KEY=[your_phoenix_api_key]
+        export PHOENIX_PROJECT_NAME=[your_phoenix_project_name]
+        ```
+
+        Register Phoenix before you build the pipeline. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`, with `PHOENIX_API_KEY` if your Phoenix has authentication on. The Pipecat instrumentor is discovered through the `openinference_instrumentor` entry point, so `auto_instrument=True` turns it on.
+
+        {/* snippet: examples/docs/pipecat/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "pipecat-voice-agent"),
+            auto_instrument=True,
+        )
+        ```
+
+        <Info>
+          To turn on the instrumentor by hand, for example with your own `TracerProvider`, use `PipecatInstrumentor().instrument(tracer_provider=tracer_provider)` from `openinference.instrumentation.pipecat`.
+        </Info>
+      </Step>
+      <Step title="Run your app">
+        Build the pipeline as usual. Add a `conversation_id` to the `PipelineWorker`, so every turn of the conversation goes into the same Phoenix [session](/docs/phoenix/tracing/llm-traces/sessions). The development runner calls `bot()` when a client connects.
+
+        {/* snippet: examples/docs/pipecat/python/app.py#run */}
+        ```python app.py
+        from datetime import datetime
+
+        from pipecat.frames.frames import LLMRunFrame
+        from pipecat.pipeline.pipeline import Pipeline
+        from pipecat.pipeline.runner import PipelineRunner
+        from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+        from pipecat.processors.aggregators.llm_context import LLMContext
+        from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+        from pipecat.runner.types import RunnerArguments
+        from pipecat.runner.utils import create_transport
+        from pipecat.services.openai.llm import OpenAILLMService
+        from pipecat.services.openai.stt import OpenAISTTService
+        from pipecat.services.openai.tts import OpenAITTSService
+        from pipecat.transports.base_transport import BaseTransport
+
+        conversation_id = f"demo_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+
+
+        async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> None:
+            stt = OpenAISTTService(api_key=os.getenv("OPENAI_API_KEY"), model="gpt-4o-transcribe")
+            llm = OpenAILLMService(api_key=os.getenv("OPENAI_API_KEY"))
+            tts = OpenAITTSService(api_key=os.getenv("OPENAI_API_KEY"), voice="ballad")
+
+            context = LLMContext(
+                [{"role": "system", "content": "You are a helpful voice assistant. Keep answers short."}]
+            )
+            user_aggregator, assistant_aggregator = LLMContextAggregatorPair(context)
+
+            pipeline = Pipeline(
+                [
+                    transport.input(),
+                    stt,
+                    user_aggregator,
+                    llm,
+                    tts,
+                    transport.output(),
+                    assistant_aggregator,
+                ]
+            )
+
+            worker = PipelineWorker(
+                pipeline,
+                params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+                conversation_id=conversation_id,  # groups this conversation's turns into one Phoenix session
+            )
+
+            @transport.event_handler("on_client_connected")
+            async def on_client_connected(transport, client):
+                await worker.queue_frames([LLMRunFrame()])
+
+            runner = PipelineRunner(handle_sigint=runner_args.handle_sigint)
+            await runner.run(worker)
+            tracer_provider.force_flush()
+
+
+        async def bot(runner_args: RunnerArguments) -> None:
+            transport = await create_transport(runner_args)
+            await run_bot(transport, runner_args)
+
+
+        if __name__ == "__main__":
+            from pipecat.runner.run import main
+
+            main()
+        ```
+
+        Run `python app.py`, open the URL that the runner prints, and talk to the bot. For a complete bot with tool calling, see the [instrumentor's example](https://github.com/Arize-ai/openinference/blob/main/python/instrumentation/openinference-instrumentation-pipecat/examples/trace/001-trace.py). For Pipecat's own tracing settings, see the [Pipecat OpenTelemetry docs](https://docs.pipecat.ai/server/utilities/opentelemetry).
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each turn is one trace, and the turns that share a `conversation_id` are together in the **Sessions** tab.
+
+        - **Turns**: each user-to-assistant exchange is a parent span, with the full audio-in to audio-out latency.
+        - **LLM spans**: prompts, responses, token counts and model metadata from your LLM service.
+        - **Speech-to-text and text-to-speech spans**: the transcription of the input audio and the synthesis of the output audio, with the latency of each.
+        - **Tool spans**: when the LLM service calls tools, their inputs, outputs and duration.
+        - **Errors**: a failure in a pipeline stage shows as a span error.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/livekit.avif" href="/docs/phoenix/integrations/python/livekit-agents" title="LiveKit Agents"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

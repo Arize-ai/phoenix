@@ -1,0 +1,13 @@
+[project]
+name = "docs-example-pipecat"
+version = "0.0.0"
+description = "Runnable code behind the Pipecat integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-pipecat>=2.0",
+  "pipecat-ai[openai,runner,webrtc]>=1.3",
+]
+
+[tool.uv]
+package = false

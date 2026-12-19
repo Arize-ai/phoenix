@@ -1,0 +1,379 @@
+---
+title: "MCP"
+description: "Trace MCP clients and servers, with the client's request and the server's work under one trace, in Python or TypeScript."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript | Context propagation between client and server, for the spans that other instrumentation records | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-mcp) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-mcp) |
+
+[Model Context Protocol (MCP)](https://modelcontextprotocol.io/) is an open protocol that connects AI assistants to tools and data sources. The OpenInference MCP instrumentor propagates the trace context from an MCP client to its server, so the spans of both processes appear in one trace, in the correct hierarchy.
+
+<Note>
+  The MCP instrumentor does not record its own spans. Record OpenTelemetry spans in both the client and the server, for example with an LLM instrumentor or your own spans, to see a unified trace.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The example uses the OpenAI Agents SDK as the MCP client and FastMCP for the server. The OpenAI instrumentor records the model calls in both processes.
+
+        {/* install: examples/docs/mcp/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-mcp openinference-instrumentation-openai openai openai-agents fastmcp
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, MCP and OpenAI here.
+
+        {/* snippet: examples/docs/mcp/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "mcp-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Save the server as `server.py`. Connect the server to Phoenix too. The stdio transport carries MCP messages on stdout, so pass `verbose=False` to `register`. `tracer.tool` adds a TOOL span for the tool function.
+
+        {/* snippet: examples/docs/mcp/python/server.py */}
+        ```python server.py
+        import json
+        import os
+
+        import openai
+        from fastmcp import FastMCP
+        from phoenix.otel import register
+        from pydantic import BaseModel
+
+        # Connect the server to Phoenix too. register exports each span as it ends,
+        # so no spans are lost when the client stops the server. The stdio transport
+        # carries MCP messages on stdout, so turn off the banner that register prints.
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "mcp-app"),
+            auto_instrument=True,
+            verbose=False,
+        )
+
+        # Get a tracer to add more instrumentation.
+        tracer = tracer_provider.get_tracer("financial-analysis-server")
+
+        client = openai.OpenAI()
+        MODEL = "gpt-5.6-luna"
+
+        mcp = FastMCP("Financial Analysis Server")
+
+
+        class StockAnalysisRequest(BaseModel):
+            ticker: str
+            time_period: str = "short-term"  # short-term, medium-term, long-term
+
+
+        @mcp.tool()
+        @tracer.tool(name="MCP.analyze_stock")  # adds a TOOL span for this function
+        def analyze_stock(request: StockAnalysisRequest) -> dict:
+            """Analyzes a stock based on its ticker symbol and provides investment recommendations."""
+            prompt = f"""
+            Provide a detailed financial analysis for the stock ticker: {request.ticker}
+            Time horizon: {request.time_period}
+
+            Please include:
+            1. Company overview
+            2. Recent financial performance
+            3. Key metrics (P/E ratio, market cap, etc.)
+            4. Risk assessment
+            5. Investment recommendation
+
+            Format your response as a JSON object with the following structure:
+            {{
+                "ticker": "{request.ticker}",
+                "company_name": "Full company name",
+                "overview": "Brief company description",
+                "financial_performance": "Analysis of recent performance",
+                "key_metrics": {{
+                    "market_cap": "Value in billions",
+                    "pe_ratio": "Current P/E ratio",
+                    "dividend_yield": "Current yield percentage",
+                    "52_week_high": "Value",
+                    "52_week_low": "Value"
+                }},
+                "risk_assessment": "Analysis of risks",
+                "recommendation": "Buy/Hold/Sell recommendation with explanation",
+                "time_horizon": "{request.time_period}"
+            }}
+            """
+
+            response = client.chat.completions.create(
+                model=MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                response_format={"type": "json_object"},
+            )
+            return json.loads(response.choices[0].message.content or "{}")
+
+
+        # ... define any additional MCP tools you wish
+
+        if __name__ == "__main__":
+            mcp.run()
+        ```
+
+        The client starts the server with `fastmcp run` and gives it the OpenAI key and the Phoenix settings, because a stdio server process inherits only a few environment variables. An AGENT span around the agent run puts its model calls and the server's spans in one trace. Set `OPENAI_API_KEY`, then run `python app.py`.
+
+        {/* snippet: examples/docs/mcp/python/app.py#run */}
+        ```python app.py
+        import asyncio
+        from pathlib import Path
+
+        from agents import Agent, Runner
+        from agents.mcp import MCPServer, MCPServerStdio
+
+        # The server process inherits only a few environment variables by default,
+        # so pass the OpenAI key and the Phoenix settings on to it.
+        SERVER_ENV_VARS = (
+            "OPENAI_API_KEY",
+            "PHOENIX_COLLECTOR_ENDPOINT",
+            "PHOENIX_API_KEY",
+            "PHOENIX_PROJECT_NAME",
+        )
+
+
+        # Start a span for the agent run, so its model calls and the server's spans
+        # share one trace.
+        tracer = tracer_provider.get_tracer(__name__)
+
+
+        async def run(mcp_server: MCPServer) -> None:
+            agent = Agent(
+                name="Assistant",
+                instructions="Use the tools to answer the users question.",
+                mcp_servers=[mcp_server],
+            )
+            question = "Analyze the stock ticker AAPL briefly."
+            with tracer.start_as_current_span("Assistant", openinference_span_kind="agent") as span:
+                span.set_input(question)
+                result = await Runner.run(starting_agent=agent, input=question)
+                span.set_output(result.final_output)
+            print(result.final_output)
+
+
+        async def main() -> None:
+            async with MCPServerStdio(
+                name="Financial Analysis Server",
+                params={
+                    "command": "fastmcp",
+                    "args": ["run", str(Path(__file__).with_name("server.py"))],
+                    "env": {name: os.environ[name] for name in SERVER_ENV_VARS if name in os.environ},
+                },
+                client_session_timeout_seconds=30,
+            ) as server:
+                await run(server)
+
+
+        if __name__ == "__main__":
+            asyncio.run(main())
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is one trace. Under the AGENT span are the client's LLM spans and the tool call to the server, with the server's `MCP.analyze_stock` TOOL span and the LLM span of the call it makes.
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/365fb8f4-image.jpeg" alt="Phoenix trace showing MCP tool execution and span attributes" />
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        {/* install: js/examples/docs/mcp/package.json */}
+        ```bash
+        npm install @arizeai/openinference-instrumentation-mcp @arizeai/phoenix-otel @modelcontextprotocol/sdk @opentelemetry/api
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. `batch: false` exports each span when it ends, because the server process exits as soon as its client disconnects. Instrument the MCP SDK's transport modules by hand, because the SDK has no traditional module structure.
+
+        {/* snippet: js/examples/docs/mcp/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { MCPInstrumentation } from "@arizeai/openinference-instrumentation-mcp";
+        import { register } from "@arizeai/phoenix-otel";
+        import * as MCPClientStdioModule from "@modelcontextprotocol/sdk/client/stdio.js";
+        import * as MCPServerStdioModule from "@modelcontextprotocol/sdk/server/stdio.js";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        // The server process exits when its client disconnects, so export each span
+        // as soon as it ends.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "mcp-app",
+          batch: false,
+        });
+
+        // The MCP SDK has no traditional module structure, so instrument its
+        // transports by hand.
+        const instrumentation = new MCPInstrumentation();
+        instrumentation.manuallyInstrument({
+          clientStdioModule: MCPClientStdioModule,
+          serverStdioModule: MCPServerStdioModule,
+        });
+        ```
+      </Step>
+      <Step title="Run your app">
+        Save the server as `server.ts`. It imports `instrumentation.ts` too, and records a TOOL span for each `get_weather` call.
+
+        {/* snippet: js/examples/docs/mcp/server.ts */}
+        ```typescript server.ts
+        import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+        import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+        import {
+          CallToolRequestSchema,
+          ListToolsRequestSchema,
+        } from "@modelcontextprotocol/sdk/types.js";
+        import { trace } from "@opentelemetry/api";
+
+        import "./instrumentation.js";
+
+        const server = new Server(
+          {
+            name: "example-server",
+            version: "1.0.0",
+          },
+          {
+            capabilities: {
+              tools: {},
+            },
+          }
+        );
+
+        server.setRequestHandler(CallToolRequestSchema, async (request) => {
+          if (request.params.name === "get_weather") {
+            const location = request.params.arguments?.location;
+            return trace
+              .getTracer("mcp-server")
+              .startActiveSpan("get_weather", (span) => {
+                span.setAttribute("openinference.span.kind", "TOOL");
+                span.setAttribute("tool.name", "get_weather");
+                span.end();
+                return {
+                  content: [
+                    {
+                      type: "text",
+                      text: `Weather in ${location}: Sunny, 72°F`,
+                    },
+                  ],
+                };
+              });
+          }
+          throw new Error(`Unknown tool: ${request.params.name}`);
+        });
+
+        server.setRequestHandler(ListToolsRequestSchema, async () => {
+          return {
+            tools: [
+              {
+                name: "get_weather",
+                description: "Get the weather for a location",
+                inputSchema: {
+                  type: "object",
+                  properties: {
+                    location: { type: "string" },
+                  },
+                  required: ["location"],
+                },
+              },
+            ],
+          };
+        });
+
+        await server.connect(new StdioServerTransport());
+        ```
+
+        The client starts the server with the same Node.js runtime and flags it runs with, and gives it the Phoenix settings, because a stdio server process inherits only a few environment variables. The instrumentation propagates the context of the active span, so the client starts a CHAIN span around the tool call. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/mcp/app.ts */}
+        ```typescript app.ts
+        import { fileURLToPath } from "node:url";
+
+        import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+        import {
+          getDefaultEnvironment,
+          StdioClientTransport,
+        } from "@modelcontextprotocol/sdk/client/stdio.js";
+        import { trace } from "@opentelemetry/api";
+
+        import { provider } from "./instrumentation.js";
+
+        // The server process inherits only a few environment variables by default,
+        // so pass the Phoenix settings on to it.
+        const serverEnvironment = getDefaultEnvironment();
+        for (const name of [
+          "PHOENIX_COLLECTOR_ENDPOINT",
+          "PHOENIX_API_KEY",
+          "PHOENIX_PROJECT_NAME",
+        ]) {
+          const value = process.env[name];
+          if (value !== undefined) {
+            serverEnvironment[name] = value;
+          }
+        }
+
+        const transport = new StdioClientTransport({
+          command: process.execPath,
+          args: [
+            ...process.execArgv,
+            fileURLToPath(new URL("./server.ts", import.meta.url)),
+          ],
+          env: serverEnvironment,
+        });
+
+        const client = new Client(
+          {
+            name: "example-client",
+            version: "1.0.0",
+          },
+          {
+            capabilities: {},
+          }
+        );
+
+        // The MCP instrumentation records no spans of its own. Start a span on the
+        // client side, so the server's spans join its trace.
+        const tracer = trace.getTracer("mcp-client");
+
+        try {
+          await client.connect(transport);
+          const result = await tracer.startActiveSpan("ask_weather", async (span) => {
+            span.setAttribute("openinference.span.kind", "CHAIN");
+            const toolResult = await client.callTool({
+              name: "get_weather",
+              arguments: { location: "San Francisco" },
+            });
+            span.end();
+            return toolResult;
+          });
+          console.log(result);
+          await client.close();
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each run is one trace: the client's `ask_weather` CHAIN span, with the server's `get_weather` TOOL span under it, across the process boundary.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mcp-phoenix.avif" href="/docs/phoenix/integrations/mcp" title="Phoenix MCP Server"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-agents.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing" title="OpenAI Agents SDK"/>
+</Columns>
