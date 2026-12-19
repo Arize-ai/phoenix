@@ -12,19 +12,19 @@ tracer_provider = register(
     project_name=os.environ.get("PHOENIX_PROJECT_NAME", "ag2-app"),
 )
 
+# docs:start redact
+telemetry = TelemetryMiddleware(
+    tracer_provider=tracer_provider,
+    agent_name="assistant",
+    capture_content=False,
+)
+# docs:end redact
+
 agent = Agent(
     "assistant",
     prompt="You are a helpful assistant.",
     config=OpenAIConfig(model="gpt-4o-mini"),
-    middleware=[
-        # docs:start redact
-        TelemetryMiddleware(
-            tracer_provider=tracer_provider,
-            agent_name="assistant",
-            capture_content=False,
-        ),
-        # docs:end redact
-    ],
+    middleware=[telemetry],
 )
 
 
