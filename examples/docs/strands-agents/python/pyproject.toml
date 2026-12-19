@@ -1,0 +1,14 @@
+[project]
+name = "docs-example-strands-agents"
+version = "0.0.0"
+description = "Runnable code behind the Strands Agents integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-strands-agents",
+  "strands-agents",
+  "openai",
+]
+
+[tool.uv]
+package = false

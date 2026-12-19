@@ -90,7 +90,7 @@
       "reason": "AX-aligned policy: keep OpenLIT out of automated integration runs pending a separate compatibility review."
     },
     {
-      "doc": "docs/phoenix/integrations/python/temporal/temporal-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/temporal.mdx",
       "reason": "Requires a running Temporal server and worker that CI does not provision."
     }
   ],
@@ -100,7 +100,7 @@
       "reason": "AWS credentials are short-lived in CI, and CI cannot provision a Bedrock Agent for each run; validate the examples without making a Bedrock request."
     },
     {
-      "doc": "docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/strands-agents.mdx",
       "reason": "Routes through Bedrock and inherits its short-lived CI credential constraint."
     },
     {

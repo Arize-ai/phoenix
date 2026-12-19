@@ -1,0 +1,393 @@
+---
+title: "Pydantic AI"
+description: "Trace the agent runs, model calls and tool calls of your Pydantic AI agents, then score your traces with Pydantic Evals."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, LLM and tool spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pydantic-ai) |
+
+[Pydantic AI](https://ai.pydantic.dev/) is a Python agent framework from the team behind Pydantic. Its agents return type-safe, structured outputs. Pydantic AI records its own OpenTelemetry spans, and the OpenInference span processor turns them into OpenInference spans for Phoenix.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The examples use the `capabilities` argument of `Agent`, which Pydantic AI 2.0 added.
+
+        {/* install: examples/docs/pydantic/python/pyproject.toml */}
+        ```bash
+        pip install openinference-instrumentation-pydantic-ai pydantic-ai opentelemetry-sdk opentelemetry-exporter-otlp opentelemetry-api
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.py`. It sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `OpenInferenceSpanProcessor` rewrites Pydantic AI's spans into OpenInference spans, so add it before the processor that exports them.
+
+        {/* snippet: examples/docs/pydantic/python/instrumentation.py */}
+        ```python instrumentation.py
+        import os
+
+        from openinference.instrumentation.pydantic_ai import OpenInferenceSpanProcessor
+        from opentelemetry import trace
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+
+        # Set up the tracer provider
+        tracer_provider = TracerProvider(
+            resource=Resource.create(
+                {"openinference.project.name": os.getenv("PHOENIX_PROJECT_NAME", "pydantic-ai-app")}
+            )
+        )
+        trace.set_tracer_provider(tracer_provider)
+
+        # Add the OpenInference span processor
+        collector_endpoint = os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006")
+        endpoint = f"{collector_endpoint}/v1/traces"
+
+        # A local Phoenix without authentication needs no API key.
+        api_key = os.getenv("PHOENIX_API_KEY")
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        exporter = OTLPSpanExporter(endpoint=endpoint, headers=headers)
+
+        tracer_provider.add_span_processor(OpenInferenceSpanProcessor())
+        tracer_provider.add_span_processor(SimpleSpanProcessor(exporter))
+        ```
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.py` first. Then give each agent that you want to trace the `Instrumentation` capability. The `openai:` model reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/pydantic/python/app.py */}
+        ```python app.py
+        from instrumentation import tracer_provider
+        from pydantic import BaseModel
+        from pydantic_ai import Agent
+        from pydantic_ai.capabilities import Instrumentation
+        from pydantic_ai.models.instrumented import InstrumentationSettings
+
+
+        # Define your Pydantic model
+        class LocationModel(BaseModel):
+            city: str
+            country: str
+
+
+        # Create and configure the agent
+        agent = Agent(
+            "openai:gpt-4o",
+            output_type=LocationModel,
+            capabilities=[Instrumentation(InstrumentationSettings(version=2))],
+        )
+
+        # Run the agent
+        result = agent.run_sync("The windy city in the US of A.")
+        print(result)
+
+        tracer_provider.force_flush()
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace: an agent span, with an LLM span for each model request. The LLM spans hold the messages, the structured output, the model and the token counts. Tool calls are tool spans, and failed validations and API errors show on the span that raised them. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pydantic-ai/examples).
+      </Step>
+    </Steps>
+
+    ### Trace an agent with instructions and tools
+
+    An agent with instructions and tools is traced the same way: import `instrumentation.py` first, then give the agent the `Instrumentation` capability. Each tool call is a tool span under the agent span, with the tool's arguments and result.
+
+    {/* snippet: examples/docs/pydantic/python/tools.py#tools */}
+    ```python tools.py
+    from pydantic import BaseModel, Field
+    from pydantic_ai import Agent, RunContext
+    from pydantic_ai.capabilities import Instrumentation
+    from pydantic_ai.models.instrumented import InstrumentationSettings
+
+
+    class WeatherInfo(BaseModel):
+        location: str
+        temperature: float = Field(description="Temperature in Celsius")
+        condition: str
+        humidity: int = Field(description="Humidity percentage")
+
+
+    # Create an agent with instructions and a tool
+    weather_agent = Agent(
+        "openai:gpt-4o",
+        output_type=WeatherInfo,
+        instructions="You are a helpful weather assistant. Always provide accurate weather information.",
+        capabilities=[Instrumentation(InstrumentationSettings(version=2))],
+    )
+
+
+    @weather_agent.tool
+    async def get_weather_data(ctx: RunContext[object], location: str) -> str:
+        """Get current weather data for a location."""
+        # Mock weather data - replace with a call to a real weather service
+        mock_data = {"temperature": 22.5, "condition": "partly cloudy", "humidity": 65}
+        return f"Weather in {location}: {mock_data}"
+
+
+    # Run the agent with tool usage
+    result = weather_agent.run_sync("What's the weather like in Paris?")
+    print(result)
+    ```
+
+    ### Evaluate your traces with Pydantic Evals
+
+    [Pydantic Evals](https://ai.pydantic.dev/evals/) runs evaluators over a dataset of cases that you define with Pydantic models. It has direct evaluators and LLM judges. Run it on the outputs that Phoenix recorded, then log the results to Phoenix as span annotations.
+
+    <Steps>
+      <Step title="Install Pydantic Evals">
+        {/* install: examples/docs/pydantic/python/pyproject.toml#evals */}
+        ```bash
+        pip install pydantic-evals arize-phoenix-otel arize-phoenix-client openai openinference-instrumentation-openai pandas
+        ```
+      </Step>
+      <Step title="Generate traces to evaluate">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`. `auto_instrument=True` turns on the OpenInference OpenAI instrumentor. The OpenAI client reads `OPENAI_API_KEY`.
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#setup */}
+        ```python evals.py
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=project_name,
+            auto_instrument=True,  # Automatically instrument OpenAI calls
+        )
+        ```
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#traces */}
+        ```python evals.py
+        from openai import OpenAI
+
+        client = OpenAI()
+
+        inputs = [
+            "What is the capital of France?",
+            "Who wrote Romeo and Juliet?",
+            "What is the largest planet in our solar system?",
+        ]
+
+
+        def generate_trace(question: str) -> None:
+            client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a helpful assistant. Only respond with the answer to the question as a single word or proper noun.",
+                    },
+                    {"role": "user", "content": question},
+                ],
+            )
+
+
+        for question in inputs:
+            generate_trace(question)
+        ```
+      </Step>
+      <Step title="Export the traces from Phoenix">
+        Query the LLM spans of the project into a dataframe. `Client` reads `PHOENIX_COLLECTOR_ENDPOINT` and `PHOENIX_API_KEY`. Phoenix writes spans in the background, so the example queries again until the new spans are there.
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#export */}
+        ```python evals.py
+        from phoenix.client import Client
+        from phoenix.client.types.spans import SpanQuery
+
+        query = SpanQuery().select(
+            "llm.input_messages",
+            "llm.output_messages",
+        )
+
+        # Query spans from Phoenix
+        phoenix_client = Client()
+        spans = phoenix_client.spans.get_spans_dataframe(query=query, project_identifier=project_name)
+        ```
+
+        Keep the user message as `input` and the model's reply as `output`:
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#rename */}
+        ```python evals.py
+        spans = spans.rename(columns={"llm.input_messages": "input", "llm.output_messages": "output"})
+        spans["input"] = spans["input"].apply(lambda x: x[1].get("message").get("content"))
+        spans["output"] = spans["output"].apply(lambda x: x[0].get("message").get("content"))
+        ```
+      </Step>
+      <Step title="Define the cases">
+        {/* snippet: examples/docs/pydantic/python/evals.py#cases */}
+        ```python evals.py
+        from pydantic_evals import Case, Dataset
+
+        cases = [
+            Case(
+                name="capital of France",
+                inputs="What is the capital of France?",
+                expected_output="Paris",
+            ),
+            Case(
+                name="author of Romeo and Juliet",
+                inputs="Who wrote Romeo and Juliet?",
+                expected_output="William Shakespeare",
+            ),
+            Case(
+                name="largest planet",
+                inputs="What is the largest planet in our solar system?",
+                expected_output="Jupiter",
+            ),
+        ]
+        ```
+      </Step>
+      <Step title="Create evaluators">
+        {/* snippet: examples/docs/pydantic/python/evals.py#evaluators */}
+        ```python evals.py
+        from difflib import SequenceMatcher
+
+        from pydantic_evals.evaluators import Evaluator, EvaluatorContext
+
+
+        class MatchesExpectedOutput(Evaluator[str, str]):
+            def evaluate(self, ctx: EvaluatorContext[str, str]) -> bool:
+                is_correct = ctx.expected_output == ctx.output
+                return is_correct
+
+
+        class FuzzyMatchesOutput(Evaluator[str, str]):
+            def evaluate(self, ctx: EvaluatorContext[str, str]) -> bool:
+                def similarity_ratio(a: str, b: str) -> float:
+                    return SequenceMatcher(None, a, b).ratio()
+
+                # Consider it correct if similarity is above 0.8 (80%)
+                is_correct = similarity_ratio(ctx.expected_output or "", ctx.output) > 0.8
+                return is_correct
+        ```
+      </Step>
+      <Step title="Set up the task and the dataset">
+        The task looks up the recorded output for each input, so the evaluation calls no model.
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#task */}
+        ```python evals.py
+        async def task(question: str) -> str:
+            output = spans.loc[spans["input"] == question, "output"].iloc[0]
+            return output
+
+
+        # Create dataset with evaluators
+        dataset = Dataset(
+            name="pydantic-evals-tutorial",
+            cases=cases,
+            evaluators=[MatchesExpectedOutput(), FuzzyMatchesOutput()],
+        )
+        ```
+      </Step>
+      <Step title="Add an LLM judge">
+        `LLMJudge` compares the output with the expected output against a rubric.
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#judge */}
+        ```python evals.py
+        from pydantic_evals.evaluators import LLMJudge
+
+        dataset.add_evaluator(
+            LLMJudge(
+                rubric="Output and Expected Output should represent the same answer, even if the text doesn't match exactly",
+                include_input=True,
+                include_expected_output=True,
+                model="openai:gpt-4o-mini",
+            ),
+        )
+        ```
+      </Step>
+      <Step title="Run the evaluation">
+        If you run the code in a notebook, call `nest_asyncio.apply()` first, or use `await dataset.evaluate(task)`. A notebook already runs an event loop, and `evaluate_sync` starts its own.
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#evaluate */}
+        ```python evals.py
+        report = dataset.evaluate_sync(task)
+        print(report)
+        ```
+      </Step>
+      <Step title="Log the results to Phoenix">
+        Log one annotation per evaluator on each span, with the result as the label and a score of 1 or 0.
+
+        {/* snippet: examples/docs/pydantic/python/evals.py#upload */}
+        ```python evals.py
+        # Create dataframes for each evaluator
+        meo_spans = spans.copy()
+        fuzzy_label_spans = spans.copy()
+        llm_label_spans = spans.copy()
+
+        for case in report.cases:
+            # Extract evaluation results
+            meo_label = case.assertions["MatchesExpectedOutput"].value
+            fuzzy_label = case.assertions["FuzzyMatchesOutput"].value
+            llm_label = case.assertions["LLMJudge"].value
+
+            # Update labels in dataframes
+            meo_spans.loc[meo_spans["input"] == case.inputs, "label"] = str(meo_label)
+            fuzzy_label_spans.loc[fuzzy_label_spans["input"] == case.inputs, "label"] = str(fuzzy_label)
+            llm_label_spans.loc[llm_label_spans["input"] == case.inputs, "label"] = str(llm_label)
+
+        # Add scores for Phoenix metrics
+        meo_spans["score"] = meo_spans["label"].apply(lambda x: 1 if x == "True" else 0)
+        fuzzy_label_spans["score"] = fuzzy_label_spans["label"].apply(lambda x: 1 if x == "True" else 0)
+        llm_label_spans["score"] = llm_label_spans["label"].apply(lambda x: 1 if x == "True" else 0)
+
+        # Upload to Phoenix
+        phoenix_client.spans.log_span_annotations_dataframe(
+            dataframe=meo_spans, annotation_name="Direct Match Eval", annotator_kind="CODE"
+        )
+        phoenix_client.spans.log_span_annotations_dataframe(
+            dataframe=fuzzy_label_spans, annotation_name="Fuzzy Match Eval", annotator_kind="CODE"
+        )
+        phoenix_client.spans.log_span_annotations_dataframe(
+            dataframe=llm_label_spans, annotation_name="LLM Match Eval", annotator_kind="LLM"
+        )
+        ```
+
+        In Phoenix, each LLM span now has the annotations `Direct Match Eval`, `Fuzzy Match Eval` and `LLM Match Eval`. Use them to compare the evaluators, find the cases that failed, and follow the scores as you change your app. For more on evaluations in Phoenix, see [Evaluation](/docs/phoenix/evaluation/evals).
+      </Step>
+    </Steps>
+
+    #### Return several scores from one evaluator
+
+    An evaluator can return a dictionary, with one result for each key. This evaluator combines an exact match, a length ratio and a text similarity into one overall score:
+
+    {/* snippet: examples/docs/pydantic/python/comprehensive.py#comprehensive */}
+    ```python
+    from difflib import SequenceMatcher
+    from typing import Any, Dict
+
+    from pydantic_evals.evaluators import Evaluator, EvaluatorContext
+
+
+    class ComprehensiveEvaluator(Evaluator[str, str]):
+        def evaluate(self, ctx: EvaluatorContext[str, str]) -> Dict[str, Any]:
+            expected_output = ctx.expected_output or ""
+
+            # Multiple evaluation criteria
+            exact_match = expected_output == ctx.output
+
+            # Length similarity
+            length_ratio = min(len(ctx.output), len(expected_output)) / max(
+                len(ctx.output), len(expected_output), 1
+            )
+
+            # Semantic similarity (simplified)
+            semantic_score = SequenceMatcher(None, expected_output.lower(), ctx.output.lower()).ratio()
+
+            return {
+                "exact_match": exact_match,
+                "length_similarity": length_ratio,
+                "semantic_similarity": semantic_score,
+                "overall_score": (exact_match * 0.5) + (semantic_score * 0.3) + (length_ratio * 0.2),
+            }
+    ```
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/temporal.avif" href="/docs/phoenix/integrations/agent-frameworks/temporal" title="Temporal"/>
+</Columns>
