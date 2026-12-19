@@ -22,7 +22,7 @@ description: "Trace calls to Grok models through the OpenAI-compatible xAI API, 
         `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
 
         {/* snippet: examples/docs/xai/python/app.py#connect */}
-        ```python
+        ```python app.py
         import os
 
         from phoenix.otel import register
@@ -40,10 +40,10 @@ description: "Trace calls to Grok models through the OpenAI-compatible xAI API, 
         export XAI_API_KEY="<your-xai-api-key>"
         ```
 
-        Set the OpenAI client's `base_url` to `https://api.x.ai/v1`. If the model is not found, replace `grok-4.6` with a Grok model in your xAI account. The [xAI quickstart](https://docs.x.ai/developers/quickstart) lists the models.
+        Set the OpenAI client's `base_url` to `https://api.x.ai/v1`. If the model is not found, replace `grok-4.6` with a Grok model in your xAI account. To get started with the xAI API, see the [xAI quickstart](https://docs.x.ai/developers/quickstart).
 
         {/* snippet: examples/docs/xai/python/app.py#run */}
-        ```python
+        ```python app.py
         from openai import OpenAI
 
         client = OpenAI(
@@ -66,6 +66,8 @@ description: "Trace calls to Grok models through the OpenAI-compatible xAI API, 
       </Step>
       <Step title="See the trace">
         Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+
+        If no spans appear, make sure that `openinference-instrumentation-openai` is installed in the same environment as your app.
       </Step>
     </Steps>
   </Tab>

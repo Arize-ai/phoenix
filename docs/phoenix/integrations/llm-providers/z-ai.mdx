@@ -22,7 +22,7 @@ description: "Trace calls to GLM models through the OpenAI-compatible Z.ai API, 
         `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
 
         {/* snippet: examples/docs/z-ai/python/app.py#connect */}
-        ```python
+        ```python app.py
         import os
 
         from phoenix.otel import register
@@ -43,7 +43,7 @@ description: "Trace calls to GLM models through the OpenAI-compatible Z.ai API, 
         Some Z.ai plans use a different OpenAI-compatible base URL. Find the endpoint in your Z.ai console. If it is not `https://api.z.ai/api/paas/v4/`, set `ZAI_BASE_URL` to it. If the model is not found, replace `glm-5.3` with a model in your Z.ai account.
 
         {/* snippet: examples/docs/z-ai/python/app.py#run */}
-        ```python
+        ```python app.py
         from openai import OpenAI
 
         client = OpenAI(
@@ -66,6 +66,8 @@ description: "Trace calls to GLM models through the OpenAI-compatible Z.ai API, 
       </Step>
       <Step title="See the trace">
         Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+
+        If no spans appear, make sure that `openinference-instrumentation-openai` is installed in the same environment as your app.
       </Step>
     </Steps>
   </Tab>
