@@ -1,0 +1,60 @@
+---
+title: "NVIDIA"
+description: "Trace the workflows you run with the NVIDIA NeMo Agent Toolkit, a library that connects enterprise agents to data sources and tools across frameworks."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Workflow spans | Built into the [NeMo Agent Toolkit](https://docs.nvidia.com/nemo/agent-toolkit/latest/workflows/observe/observe-workflow-with-phoenix.html) |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        From the root directory of the [NeMo Agent Toolkit](https://docs.nvidia.com/nemo/agent-toolkit/latest/index.html) repository, install the toolkit with its Phoenix subpackage:
+
+        ```bash
+        uv pip install -e '.[phoenix]'
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Add the telemetry settings to your workflow configuration file:
+
+        ```yaml
+        general:
+          telemetry:
+            tracing:
+              phoenix:
+                _type: phoenix
+                endpoint: http://localhost:6006/v1/traces
+                project: my_workflow_project
+        ```
+
+        The toolkit sends traces to `endpoint`, the full OTLP traces URL of your Phoenix. Phoenix groups them in the project that `project` names.
+      </Step>
+      <Step title="Run your app">
+        From the root directory of the toolkit repository, install the example workflow and its plugins. Then run it with the Phoenix telemetry settings:
+
+        ```bash
+        # Install the workflow and plugins
+        uv pip install -e examples/observability/simple_calculator_observability/
+
+        # Run the workflow with Phoenix telemetry settings
+        nat run --config_file examples/observability/simple_calculator_observability/configs/config-phoenix.yml --input "What is 1*2?"
+        ```
+
+        Trace data appears in Phoenix while the workflow runs.
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each workflow run is a trace. Inspect its execution details, such as latency and token counts, and run evaluations on the traces.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/agent-frameworks/langchain" title="LangChain"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/crewai.avif" href="/docs/phoenix/integrations/python/crewai" title="CrewAI"/>
+</Columns>

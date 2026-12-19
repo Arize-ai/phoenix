@@ -58,7 +58,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Pydantic Ai Python | `docs/phoenix/integrations/python/pydantic/pydantic-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Portkey Python | `docs/phoenix/integrations/python/portkey/portkey-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Beeai Typescript | `docs/phoenix/integrations/typescript/beeai/beeai-tracing-js.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Mastra Typescript | `docs/phoenix/integrations/typescript/mastra/mastra-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Mastra Typescript | `docs/phoenix/integrations/agent-frameworks/mastra.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Vercel Ai Sdk Typescript | `docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ag2 Python | `docs/phoenix/integrations/python/ag2/ag2-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Openai Agents Python | `docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing.mdx` | Checks documented output and Phoenix spans. |
@@ -96,17 +96,16 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Dify | `docs/phoenix/integrations/platforms/dify/dify-tracing.mdx` | UI configuration; no self-contained runnable example. |
 | Always skip | Langflow | `docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx` | UI configuration; no self-contained runnable example. |
 | Always skip | Prompt Flow | `docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx` | Configuration guide; no self-contained runnable example. |
-| Always skip | NVIDIA NeMo Agent Toolkit | `docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx` | External workflow/configuration setup; no self-contained runnable example. |
+| Always skip | NVIDIA NeMo Agent Toolkit | `docs/phoenix/integrations/agent-frameworks/nvidia.mdx` | External workflow/configuration setup; no self-contained runnable example. |
 | Always skip | TrueFoundry platform | `docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing.mdx` | Dashboard configuration; no self-contained runnable example. |
 | Always skip | n8n | `docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx` | Requires a configured server and workflow. |
 | Always skip | Open WebUI | `docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx` | Requires a deployed app and collector. |
 | Always skip | LiveKit Agents | `docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx` | Requires live session and media traffic. |
 
 | Enabled | Google GenAI Python | `docs/phoenix/integrations/llm-providers/google-gen-ai.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
-| Enabled | Google ADK Python | `docs/phoenix/integrations/python/google-adk/google-adk-tracing.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
-| Enabled | Google ADK Provider Python | `docs/phoenix/integrations/llm-providers/google-adk/google-adk-tracing.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
+| Enabled | Google ADK Python | `docs/phoenix/integrations/agent-frameworks/google-adk.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and a Phoenix LLM span. |
 | Enabled | Gemini Go SDK | `docs/phoenix/integrations/llm-providers/google-gen-ai.mdx` | Uses `DOCS_GEMINI_API_KEY`; checks response output and the emitted GenAI model attribute. |
-| Enabled | Google ADK Java | `docs/phoenix/integrations/java/google-adk/google-adk-tracing.mdx` | Uses `DOCS_GEMINI_API_KEY`; runs ADK with the published OpenInference Java agent and verifies an LLM span. |
+| Enabled | Google ADK Java | `docs/phoenix/integrations/agent-frameworks/google-adk.mdx` | Uses `DOCS_GEMINI_API_KEY`; runs ADK with the published OpenInference Java agent and verifies an LLM span. |
 Add integrations after the runner supports their language and example shape,
 credentials are declared, and the verifier checks the behavior the page promises.
 Keep this inventory aligned with the harness configuration.

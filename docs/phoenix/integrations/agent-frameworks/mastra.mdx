@@ -1,0 +1,148 @@
+---
+title: "Mastra"
+description: "Trace the agent runs, tool calls and model calls of an app built with Mastra, the TypeScript framework for agents, workflows and memory."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| TypeScript | Agent, LLM and tool spans | [`@mastra/arize`](https://mastra.ai/docs/observability/tracing/exporters/arize) exporter |
+
+<Tabs>
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        {/* install: js/examples/docs/mastra/package.json */}
+        ```bash
+        npm install @ai-sdk/openai @mastra/arize @mastra/core @mastra/observability zod
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `observability.ts`. `ArizeExporter` sends Mastra's spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. `PHOENIX_PROJECT_NAME` sets the project (default `mastra-service`).
+
+        <Warning>
+        The `/v1/traces` path matters. `ArizeExporter`, unlike Phoenix's own SDKs, does not add the OTLP path itself. If you give it a bare server URL such as `http://localhost:6006`, every span goes to the wrong path. Mastra's batching exporter then hides the delivery error, and no traces appear. The code below adds `/v1/traces` when the variable does not end with it.
+
+        If you set `PHOENIX_COLLECTOR_ENDPOINT` to the full URL and a Python service reads the same variable, pass `protocol="http/protobuf"` to `register()` in `arize-phoenix-otel`. See [Protocol selection](/docs/phoenix/sdk-api-reference/python/arize-phoenix-otel#protocol-selection).
+        </Warning>
+
+        {/* snippet: js/examples/docs/mastra/observability.ts */}
+        ```typescript observability.ts
+        import { ArizeExporter } from "@mastra/arize";
+        import { Observability } from "@mastra/observability";
+
+        const collectorEndpoint = (
+          process.env.PHOENIX_COLLECTOR_ENDPOINT ?? "http://localhost:6006"
+        ).replace(/\/+$/, "");
+        // ArizeExporter posts to the URL as given and does not add the OTLP path.
+        const tracesUrl = collectorEndpoint.endsWith("/v1/traces")
+          ? collectorEndpoint
+          : `${collectorEndpoint}/v1/traces`;
+        const projectName = process.env.PHOENIX_PROJECT_NAME ?? "mastra-service";
+
+        export const observability = new Observability({
+          configs: {
+            default: {
+              serviceName: projectName,
+              exporters: [
+                new ArizeExporter({
+                  endpoint: tracesUrl,
+                  apiKey: process.env.PHOENIX_API_KEY,
+                  projectName,
+                }),
+              ],
+            },
+          },
+        });
+        ```
+      </Step>
+      <Step title="Run your app">
+        Pass the observability config to your `Mastra` instance, then use Mastra as usual. This agent calls a tool to answer the question. `@ai-sdk/openai` reads `OPENAI_API_KEY` from the environment. Shut down Mastra before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/mastra/app.ts */}
+        ```typescript app.ts
+        import { openai } from "@ai-sdk/openai";
+        import { Mastra } from "@mastra/core";
+        import { Agent } from "@mastra/core/agent";
+        import { createTool } from "@mastra/core/tools";
+        import { z } from "zod";
+
+        import { observability } from "./observability.js";
+
+        const weatherTool = createTool({
+          id: "weatherTool",
+          description: "Get current weather for a location",
+          inputSchema: z.object({
+            location: z.string().describe("The city and country"),
+          }),
+          execute: async ({ location }) => {
+            // Simulate weather API call
+            return {
+              location,
+              temperature: "22°C",
+              condition: "Sunny",
+              humidity: "60%",
+            };
+          },
+        });
+
+        const weatherAgent = new Agent({
+          id: "weather-agent",
+          name: "Weather Assistant",
+          instructions:
+            "You help users get weather information. Use the weather tool to get current conditions.",
+          model: openai("gpt-4o-mini"),
+          tools: { weatherTool },
+        });
+
+        const mastra = new Mastra({
+          agents: { weatherAgent },
+          observability,
+        });
+
+        try {
+          const agent = mastra.getAgentById("weather-agent");
+          const result = await agent.generate("What is the weather in Paris?");
+          console.log(result.text);
+        } finally {
+          await mastra.shutdown();
+        }
+        ```
+
+        To run your agents in the Mastra dev server instead, put the environment variables in a `.env` file in your Mastra project:
+
+        ```bash
+        PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        PHOENIX_API_KEY=your-api-key # Optional, only if auth is enabled
+        PHOENIX_PROJECT_NAME=mastra-service # Optional
+        ```
+
+        Then start the server:
+
+        ```bash
+        # Start the Mastra dev server
+        mastra dev
+
+        # or, build and run the production server with instrumentation enabled
+        # npm run build
+        # node --import=./.mastra/output/instrumentation.mjs .mastra/output/index.mjs
+        ```
+
+        The dev server starts the Mastra playground at `http://localhost:4111`, and sends traces to Phoenix. Chat with your agents in the playground at `http://localhost:4111/playground`, or call the API endpoints that Mastra generates. For the Mastra CLI, see the [Mastra installation guide](https://mastra.ai/docs/getting-started/installation).
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace, with spans for the agent, its model calls and its tool calls.
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/mastra-traces.png" alt="Mastra traces in Phoenix" />
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vercel.avif" href="/docs/phoenix/integrations/typescript/vercel" title="Vercel AI SDK"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

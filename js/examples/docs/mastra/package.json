@@ -1,0 +1,22 @@
+{
+  "name": "docs-example-mastra",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Mastra integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^3.0.141",
+    "@mastra/arize": "^1.3.29",
+    "@mastra/core": "^1.82.0",
+    "@mastra/observability": "^1.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}
