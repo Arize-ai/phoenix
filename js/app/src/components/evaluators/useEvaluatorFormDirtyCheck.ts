@@ -16,7 +16,8 @@ export function useEvaluatorFormDirtyCheck({
   localState,
 }: {
   registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
-  scope: unknown;
+  /** A project evaluator's scope fields. */
+  scope?: unknown;
   /** Pass when the form edits a prompt template (LLM evaluators). */
   playgroundStore?: PlaygroundStore;
   /** Additional form state held outside the evaluator and playground stores. */
@@ -44,6 +45,7 @@ export function useEvaluatorFormDirtyCheck({
     registerDirtyCheck(() =>
       baselineRef.current == null ? true : getSnapshot() !== baselineRef.current
     );
+    return () => registerDirtyCheck(() => false);
     // Mount-only: every input feeding the registered closure is read through a
     // ref or stable store handle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
