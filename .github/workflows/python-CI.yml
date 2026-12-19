@@ -90,6 +90,9 @@ jobs:
               - "js/examples/docs/**"
               - "scripts/sync_docs_snippets.py"
               - "scripts/test_sync_docs_snippets.py"
+              - "scripts/sync_integration_tiles.py"
+              - "scripts/test_sync_integration_tiles.py"
+              - "docs.json"
             filter_dsl:
               - "js/app/src/pages/project/traceFilterDSL.ts"
               - "js/app/src/pages/project/sessionFilterDSL.ts"
@@ -446,6 +449,9 @@ jobs:
             scripts/uv.sh
             scripts/sync_docs_snippets.py
             scripts/test_sync_docs_snippets.py
+            scripts/sync_integration_tiles.py
+            scripts/test_sync_integration_tiles.py
+            docs.json
             docs/
             examples/docs/
             js/examples/docs/

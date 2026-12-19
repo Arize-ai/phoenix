@@ -8,11 +8,10 @@
   no seam. The copy is hidden from assistive technology and the tab order.
 
   <PartsMarquee set="integrations" /> and <PartsMarquee set="deployments" />
-  show the lists that the home and integrations pages share. To show another
-  list, pass rows={[{ label, reverse, parts }]}, where each part is
-  { name, href, logo } and logo is a card in cards.toml. Mintlify does not
-  resolve one snippet export from inside another, so the lists live in the
-  component.
+  show the shared lists. To show another list, pass
+  rows={[{ label, reverse, parts }]}, where each part is { name, href, logo }
+  and logo is a card in cards.toml. Mintlify does not resolve one snippet
+  export from inside another, so the lists live in the component.
 */
 
 export const PartsMarquee = ({ set, rows }) => {

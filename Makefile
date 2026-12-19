@@ -502,15 +502,18 @@ check-skill-px-commands: ## Ensure px commands in public skills match the CLI's 
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
 # The docs examples live in examples/docs (Python, Go) and js/examples/docs (TypeScript).
-sync-docs-snippets: ## Copy the docs examples' code and install commands into the docs' fenced code blocks
+sync-docs-snippets: ## Copy the docs examples' code and install commands into the docs, and write the integrations landing page's tiles
 	@echo -e "$(CYAN)Syncing docs code blocks from the docs examples...$(NC)"
 	@$(UV) run --script $(CURDIR)/scripts/sync_docs_snippets.py
+	@$(UV) run --script $(CURDIR)/scripts/sync_integration_tiles.py
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
 check-docs-snippets: ## Ensure the docs' fenced code blocks match the docs examples
 	@echo -e "$(CYAN)Checking docs code blocks against the docs examples...$(NC)"
 	@cd $(CURDIR)/scripts && $(UV) run --script test_sync_docs_snippets.py
 	@$(UV) run --script $(CURDIR)/scripts/sync_docs_snippets.py --check
+	@cd $(CURDIR)/scripts && $(UV) run --script test_sync_integration_tiles.py
+	@$(UV) run --script $(CURDIR)/scripts/sync_integration_tiles.py --check
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
 typecheck-docs-examples: ## Type check the docs examples (pyright, tsc, go vet) against the Phoenix packages (needs pnpm install in js/)
