@@ -5,11 +5,11 @@ description: "Trace staged Qdrant hybrid search with Phoenix to isolate retrieva
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-[**Qdrant**](https://qdrant.tech/) is an open-source vector search engine. When you instrument a staged Qdrant hybrid search with Phoenix and OpenTelemetry, you can see which stage of the search to fix when results look wrong.
-
 | Languages | Traces | Instrumentation |
 | --- | --- | --- |
 | Python | CHAIN and RETRIEVER spans | [Manual](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument), with [OpenInference](https://github.com/Arize-ai/openinference) attributes |
+
+[**Qdrant**](https://qdrant.tech/) is an open-source vector search engine. When you instrument a staged Qdrant hybrid search with Phoenix and OpenTelemetry, you can see which stage of the search to fix when results look wrong.
 
 You index 200 [AG News](https://huggingface.co/datasets/fancyzhx/ag_news) documents in [Qdrant Cloud](https://qdrant.tech/cloud/) with dense and sparse vectors via [Qdrant Cloud Inference](https://qdrant.tech/documentation/cloud/inference/). Then you run hybrid retrieval and send a trace tree to Phoenix. The tree shows what Qdrant returned and what your code kept.
 
@@ -303,7 +303,7 @@ Qdrant's Query API returns only the final fused results, not the raw dense and s
         - **`candidate_limit` vs. `result_limit`:** `candidate_limit` controls how many fused candidates Qdrant returns. `result_limit` controls how many documents remain after selection.
         - **Span attributes:** `retrieval.document_ids` and `selection.document_ids` let you compare the two stages in Phoenix. `INPUT_VALUE` and `OUTPUT_VALUE` follow OpenInference conventions and populate the Phoenix detail panes.
 
-        **Index and search.** Index the documents, then run a `sports` query with `candidate_limit=12` and `result_limit=6`. Call `tracer_provider.force_flush()` before the script exits, so the last spans reach Phoenix.
+        **Index and search.** Index the documents, then run a `sports` query with `candidate_limit=12` and `result_limit=6`. `tracer_provider.force_flush()` sends the last spans to Phoenix before the script exits.
 
         {/* snippet: examples/docs/qdrant/python/app.py#run */}
         ```python app.py
@@ -318,6 +318,8 @@ Qdrant's Query API returns only the final fused results, not the raw dense and s
             result_limit=6,
         )
         print(json.dumps(response, indent=2))
+
+        tracer_provider.force_flush()
         ```
 
         Put the blocks in one file, in order, and run it with the Qdrant environment variables set:
@@ -347,7 +349,7 @@ Qdrant's Query API returns only the final fused results, not the raw dense and s
 
 ## Observe
 
-Open `http://localhost:6006`. Every span from the script is in the `qdrant-staged-retrieval` project.
+Open Phoenix. A local instance serves its UI at `http://localhost:6006`. Every span from the script is in the `qdrant-staged-retrieval` project, or in the project that `PHOENIX_PROJECT_NAME` names.
 
 ### Locate a Trace
 

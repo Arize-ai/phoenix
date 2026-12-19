@@ -226,6 +226,6 @@ response = search(
     result_limit=6,
 )
 print(json.dumps(response, indent=2))
-# docs:end run
 
 tracer_provider.force_flush()
+# docs:end run
