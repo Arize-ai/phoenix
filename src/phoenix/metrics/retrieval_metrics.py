@@ -72,15 +72,18 @@ class RetrievalMetrics:
         """
         Precision at `k`, defined as the fraction of truthy scores among first
         `k` positions (1-based index). If `k` is None, then it's set to the
-        length of the scores. If `k` < 1, return 0.0.
+        length of the scores. If `k` < 1, return 0.0. Return `NaN` if a score
+        among the first `k` is non-finite (e.g. `NaN`); scores past `k` don't
+        affect the result.
         """
-        if self.has_nan:
-            return np.nan
         if k is None:
             k = self.length
         if k < 1:
             return 0.0
-        return self.eval_scores[:k].astype(bool).sum() / k
+        top_k = self.eval_scores[:k]
+        if not np.all(np.isfinite(top_k)):
+            return np.nan
+        return top_k.astype(bool).sum() / k
 
     def reciprocal_rank(self) -> float:
         """

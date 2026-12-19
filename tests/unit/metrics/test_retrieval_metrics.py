@@ -54,11 +54,30 @@ def test_ranking_metrics_ndcg_rejects_negative_scores(
 @pytest.mark.parametrize("scores", [[], [0], [1], [0, 0, 1], [np.nan, 1], [np.nan], [0, 2, np.nan]])
 def test_ranking_metrics_precision(k: Optional[int], scores: list[float]) -> None:
     actual = RetrievalMetrics(scores).precision(k)
-    if not np.all(np.isfinite(np.array(scores))):
+    k = len(scores) if k is None else k
+    desired: float
+    if k < 1:
+        desired = 0.0
+    elif not np.all(np.isfinite(np.array(scores[:k]))):
         desired = np.nan
     else:
-        k = len(scores) if k is None else k
-        desired = 0 if k < 1 else sum(map(bool, scores[:k])) / k
+        desired = sum(map(bool, scores[:k])) / k
+    assert np.isclose(actual, desired, equal_nan=True)
+
+
+@pytest.mark.parametrize(
+    "scores,k,desired",
+    [
+        ([1, 0, 1, np.nan, np.nan], 3, 2 / 3),
+        ([0, 2, np.nan], 1, 0.0),
+        ([1, 0, 1, np.nan, np.nan], 4, np.nan),
+        ([1, np.nan, 1], 2, np.nan),
+    ],
+)
+def test_ranking_metrics_precision_ignores_scores_past_k(
+    scores: list[float], k: int, desired: float
+) -> None:
+    actual = RetrievalMetrics(scores).precision(k)
     assert np.isclose(actual, desired, equal_nan=True)
 
 
