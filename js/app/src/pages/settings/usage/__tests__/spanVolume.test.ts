@@ -21,6 +21,24 @@ describe("summarizeSpanVolume", () => {
       numSpansBefore: 10,
     });
   });
+
+  it("keeps the first day in the current period across a daylight saving change", () => {
+    // Local midnight on March 3 is 05:00 UTC before the change, while the
+    // daily bins use the offset after it and start at 04:00 UTC.
+    const summary = summarizeSpanVolume({
+      currentStart: new Date("2026-03-03T05:00:00Z"),
+      data: [
+        { timestamp: "2026-03-02T04:00:00+00:00", totalCount: 10 },
+        { timestamp: "2026-03-03T04:00:00+00:00", totalCount: 20 },
+        { timestamp: "2026-03-04T04:00:00+00:00", totalCount: 30 },
+      ],
+    });
+
+    expect(summary.dailySpans.map(({ numSpans }) => numSpans)).toEqual([
+      20, 30,
+    ]);
+    expect(summary.numSpansBefore).toBe(10);
+  });
 });
 
 describe("getSpanVolumeChangeText", () => {

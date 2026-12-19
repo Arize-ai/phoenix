@@ -7,7 +7,7 @@ export const USAGE_TIME_RANGE_KEYS = ["7d", "30d", "90d"] as const;
 
 export type UsageTimeRangeKey = (typeof USAGE_TIME_RANGE_KEYS)[number];
 
-export const DEFAULT_USAGE_TIME_RANGE_KEY: UsageTimeRangeKey = "30d";
+const DEFAULT_USAGE_TIME_RANGE_KEY: UsageTimeRangeKey = "30d";
 
 export const USAGE_TIME_RANGE_SEARCH_PARAM = "range";
 
