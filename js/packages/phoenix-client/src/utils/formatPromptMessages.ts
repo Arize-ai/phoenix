@@ -103,9 +103,54 @@ function renderMustache({
       `Missing template variable(s): ${[...new Set(missingVariableNames)].join(", ")}`
     );
   }
-  return Mustache.render(template, variables, renderEmptyPartial, {
-    escape: insertValueUnescaped,
-  });
+  return Mustache.render(
+    template,
+    toMustacheData(variables),
+    renderEmptyPartial,
+    { escape: insertValueUnescaped }
+  );
+}
+
+/**
+ * Copy a variable as plain data, replacing any other object with its string
+ *
+ * mustache.js runs getters and calls functions that a dotted name reaches.
+ * Other users can edit prompt templates on the server, so a template must not
+ * reach the caller's objects.
+ */
+function toMustacheData(value: unknown): unknown {
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(toMustacheData);
+  }
+  if (isPlainObject(value)) {
+    const data: Record<string, unknown> = Object.create(null);
+    for (const [key, descriptor] of Object.entries(
+      Object.getOwnPropertyDescriptors(value)
+    )) {
+      if (descriptor.enumerable && "value" in descriptor) {
+        data[key] = toMustacheData(descriptor.value);
+      }
+    }
+    return data;
+  }
+  return String(value);
+}
+
+function isPlainObject(value: unknown): value is object {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 /**

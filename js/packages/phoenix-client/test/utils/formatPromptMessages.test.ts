@@ -406,6 +406,59 @@ describe("formatPromptMessages", () => {
   });
 });
 
+describe("formatPromptMessages Mustache data access", () => {
+  const renderMustacheText = ({
+    template,
+    variables,
+  }: {
+    template: string;
+    variables: Record<string, unknown>;
+  }) =>
+    formatPromptMessages(
+      "MUSTACHE",
+      [{ role: "user", content: template }],
+      variables
+    )[0]?.content;
+
+  it("does not run getters or call methods on objects in variables", () => {
+    const calls: string[] = [];
+    const record = {
+      name: "plain",
+      get secret() {
+        calls.push("secret");
+        return "leaked";
+      },
+      wipe() {
+        calls.push("wipe");
+        return "wiped";
+      },
+    };
+    const rendered = renderMustacheText({
+      template:
+        "[{{ record.name }}][{{ record.secret }}][{{#record.wipe}}x{{/record.wipe}}]",
+      variables: { record },
+    });
+    expect(calls).toEqual([]);
+    expect(rendered).not.toContain("leaked");
+    expect(rendered).not.toContain("wiped");
+  });
+
+  it("renders a class instance as its string instead of reading its fields", () => {
+    class Repository {
+      token = "hidden";
+      toString() {
+        return "repository";
+      }
+    }
+    expect(
+      renderMustacheText({
+        template: "[{{ repo }}][{{ repo.token }}]",
+        variables: { repo: new Repository() },
+      })
+    ).toBe("[repository][]");
+  });
+});
+
 describe("formatPromptMessages shared Mustache cases", () => {
   const casesToRun = sharedMustacheCases.filter(
     (sharedCase) => !sharedCase.skip?.ts_client
