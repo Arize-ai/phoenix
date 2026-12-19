@@ -4,18 +4,19 @@
   "integrations": [
     {
       "id": "openai-python",
-      "document": "docs/phoenix/integrations/llm-providers/openai/openai-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/openai.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "run_section": "Run OpenAI",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
       "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName",
         "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
@@ -34,11 +35,12 @@
     },
     {
       "id": "openai-javascript",
-      "document": "docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/openai.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run OpenAI",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
@@ -62,11 +64,12 @@
     },
     {
       "id": "openai-go",
-      "document": "docs/phoenix/integrations/llm-providers/openai/openai-go-sdk.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/openai.mdx",
+      "tab": "Go",
       "language": "go",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run OpenAI",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
@@ -90,18 +93,19 @@
     },
     {
       "id": "anthropic-python",
-      "document": "docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/anthropic.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "run_section": "Run Anthropic",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "ANTHROPIC_API_KEY"
       ],
       "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName",
         "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
@@ -120,11 +124,12 @@
     },
     {
       "id": "anthropic-javascript",
-      "document": "docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/anthropic.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Anthropic",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "ANTHROPIC_API_KEY"
       ],
@@ -148,11 +153,12 @@
     },
     {
       "id": "anthropic-go",
-      "document": "docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/anthropic.mdx",
+      "tab": "Go",
       "language": "go",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Anthropic",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "ANTHROPIC_API_KEY"
       ],
@@ -414,18 +420,19 @@
     },
     {
       "id": "langchain-python",
-      "document": "docs/phoenix/integrations/python/langchain/langchain-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/langchain.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "run_section": "Run LangChain",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
       "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName",
         "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
@@ -1162,11 +1169,12 @@
     },
     {
       "id": "langchain-typescript",
-      "document": "docs/phoenix/integrations/typescript/langchain/langchain-js.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/langchain.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run LangChain.js",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "ANTHROPIC_API_KEY"
       ],

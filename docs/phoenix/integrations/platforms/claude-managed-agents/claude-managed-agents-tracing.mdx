@@ -112,7 +112,7 @@ application {
 [Install or upgrade the Claude SDK](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk#install-the-sdk) to a version that emits spans. The SDK emits a span for each request and sends the trace context that joins the API's spans to yours. With an older SDK, the API's spans still reach Phoenix from the Console destination, in traces of their own.
 
 <Warning>
-Don't also run the [OpenInference Anthropic instrumentor](/docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing) on the same client. Both would trace each request, and every request would appear twice.
+Don't also run the [OpenInference Anthropic instrumentor](/docs/phoenix/integrations/llm-providers/anthropic) on the same client. Both would trace each request, and every request would appear twice.
 </Warning>
 
 ## Configure credentials

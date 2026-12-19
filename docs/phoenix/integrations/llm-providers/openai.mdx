@@ -1,34 +1,577 @@
 ---
 title: "OpenAI"
-sidebarTitle: "Overview"
-description: OpenAI provides state-of-the-art LLMs for natural language understanding and generation.
+description: "Trace every call your app makes through the OpenAI SDK, including the Decisions API, then use OpenAI models as the judge model for your evaluators."
 ---
 
-![OpenAI](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-openai.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript · Go | LLM spans, DECISION spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai), [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai) and [Go](https://github.com/Arize-ai/openinference/tree/main/go/openinference-instrumentation-openai-go) |
 
+The Python instrumentation also traces Azure OpenAI.
 
-<Card title="OpenAI" href="https://openai.com/" icon="globe" horizontal>
-  [](https://openai.com/)
-</Card>
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/openai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here.
+
+        {/* snippet: examples/docs/openai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "openai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Call OpenAI as usual. The client reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/openai/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI()
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[{"role": "user", "content": "Write a haiku."}],
+        )
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Chat completions, completions, the Responses API, embeddings and images are LLM spans. Decisions are DECISION spans. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai/examples).
+      </Step>
+    </Steps>
+
+    ### Decisions API
+
+    The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) (`client.decisions.create`) asks a decision model a fixed set of typed questions about text or images. It returns one typed, probabilistic answer per question instead of generated text, which makes it a good fit for routing, classification, and scoring inside your application.
+
+    Requires `openai >= 3.26.0` and `openinference-instrumentation-openai >= 0.1.64`. Calls are traced with the setup above, with no extra configuration:
+
+    {/* snippet: examples/docs/openai/python/decisions.py#decisions */}
+    ```python expandable
+    import openai
+
+    client = openai.OpenAI()
+    decision = client.decisions.create(
+        model="gpt-6-luna",
+        input="I was charged twice for my order.",
+        questions=[
+            {
+                "type": "predicate",
+                "name": "is_refund",
+                "instructions": "Is this a refund request?",
+            },
+            {
+                "type": "choice",
+                "name": "department",
+                "instructions": "Which department should handle this complaint?",
+                "choices": [
+                    {"value": "billing", "description": "Payments, invoices, and refunds."},
+                    {"value": "technical", "description": "Problems using the product."},
+                    {"value": "shipping", "description": "Delivery and tracking."},
+                ],
+            },
+            {
+                "type": "score",
+                "name": "urgency",
+                "instructions": "How urgent is this message?",
+                "levels": [
+                    {"label": "low", "description": "Can wait a week."},
+                    {"label": "medium"},
+                    {"label": "high", "description": "Needs a reply today."},
+                ],
+            },
+        ],
+    )
+    for answer in decision.answers:
+        print(answer.model_dump_json())
+    ```
+
+    Each call shows up in Phoenix as a **[DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision)** rather than an LLM span, containing:
+
+    - `input.value`: the request body (`model`, `input`, `questions`) as JSON
+    - `output.value`: the response body (`answers`, `model`, `usage`) as JSON
+    - `decision.system`: `openai`
+    - `decision.provider`: inferred from the client's host, so `openai`, or `azure` for Azure OpenAI
+    - `decision.request.model_name`, `decision.response.model_name`, and `decision.model_name`
+    - `decision.token_count.input` and `decision.token_count.output`, from the response's `usage`
+
+    The questions and answers live only in `input.value` and `output.value`, so `TraceConfig(hide_inputs=True)` and `hide_outputs=True` redact them completely. `hide_input_images` applies to inline images in the input.
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        {/* install: js/examples/docs/openai/package.json */}
+        ```bash
+        npm install @arizeai/openinference-instrumentation-openai @arizeai/phoenix-otel openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. The OpenAI SDK is instrumented by hand.
+
+        {/* snippet: js/examples/docs/openai/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { OpenAIInstrumentation } from "@arizeai/openinference-instrumentation-openai";
+        import { register, registerInstrumentations } from "@arizeai/phoenix-otel";
+        import OpenAI from "openai";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "openai-app",
+        });
+
+        const instrumentation = new OpenAIInstrumentation();
+        instrumentation.manuallyInstrument(OpenAI);
+        registerInstrumentations({ instrumentations: [instrumentation] });
+        ```
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.ts` first, then use OpenAI as usual. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/openai/app.ts */}
+        ```typescript app.ts
+        import OpenAI from "openai";
+
+        import { provider } from "./instrumentation.js";
+
+        // The client reads OPENAI_API_KEY from the environment.
+        const openai = new OpenAI();
+
+        try {
+          const response = await openai.chat.completions.create({
+            model: "gpt-4o",
+            messages: [{ role: "user", content: "Write a haiku." }],
+          });
+          console.log(response.choices[0].message.content);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Chat completions, completions, the Responses API and embeddings are LLM spans, such as `OpenAI Chat Completions`. Decisions are DECISION spans.
+      </Step>
+    </Steps>
+
+    ### Decisions API
+
+    The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) (`openai.decisions.create`) asks a decision model a fixed set of typed questions about text or images. It returns one typed, probabilistic answer per question instead of generated text.
+
+    Requires `openai >= 7.30.0` and `@arizeai/openinference-instrumentation-openai >= 4.4.0`. Calls are traced with the setup above, with no extra configuration:
+
+    {/* snippet: js/examples/docs/openai/decisions.ts */}
+    ```typescript decisions.ts expandable
+    import OpenAI from "openai";
+
+    import { provider } from "./instrumentation.js";
+
+    const openai = new OpenAI();
+
+    try {
+      const decision = await openai.decisions.create({
+        model: "gpt-6-luna",
+        input: "I was charged twice for my order.",
+        questions: [
+          {
+            type: "choice",
+            name: "department",
+            instructions: "Which department should handle this complaint?",
+            choices: [
+              { value: "billing", description: "Payments, invoices, and refunds." },
+              { value: "technical", description: "Problems using the product." },
+              { value: "shipping", description: "Delivery and tracking." },
+            ],
+          },
+        ],
+      });
+      console.log(decision.answers);
+    } finally {
+      await provider.shutdown();
+    }
+    ```
+
+    Each call shows up in Phoenix as a **[DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision)** named `OpenAI Decisions`, rather than an LLM span, containing:
+
+    - `input.value`: the request body (`model`, `input`, `questions`) as JSON
+    - `output.value`: the response body (`answers`, `model`, `usage`) as JSON
+    - `decision.system` and `decision.provider`: both `openai`
+    - `decision.request.model_name`, `decision.response.model_name`, and `decision.model_name`
+    - `decision.token_count.input` and `decision.token_count.output`, from the response's `usage`
+
+    The questions and answers live only in `input.value` and `output.value`, so the `hideInputs` and `hideOutputs` trace config options redact them completely.
+
+    ### Use your own tracer provider
+
+    Pass the tracer provider to the instrumentation, or to `registerInstrumentations`:
+
+    {/* snippet: js/examples/docs/openai/tracer-provider.ts#tracer-provider */}
+    ```typescript
+    const tracerProvider = register({
+      projectName: process.env.PHOENIX_PROJECT_NAME ?? "openai-app",
+    });
+
+    const instrumentation = new OpenAIInstrumentation({ tracerProvider });
+    instrumentation.manuallyInstrument(OpenAI);
+    registerInstrumentations({ instrumentations: [instrumentation], tracerProvider });
+    ```
+
+    To set it later, call `instrumentation.setTracerProvider(tracerProvider)` before `manuallyInstrument`.
+  </Tab>
+
+  <Tab title="Go" icon="golang">
+    <Steps>
+      <Step title="Install">
+        Requires Go 1.25 or newer.
+
+        {/* install: examples/docs/openai/go/go.mod */}
+        ```bash
+        go get github.com/Arize-ai/openinference/go/openinference-instrumentation
+        go get github.com/Arize-ai/openinference/go/openinference-instrumentation-openai-go
+        go get github.com/openai/openai-go/v3
+        go get go.opentelemetry.io/otel
+        go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+        go get go.opentelemetry.io/otel/sdk
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `tracing.go`. It sends spans over OTLP/HTTP to `PHOENIX_COLLECTOR_ENDPOINT` (default `localhost:6006`), with `PHOENIX_API_KEY` as a bearer token.
+
+        {/* snippet: examples/docs/openai/go/tracing.go */}
+        ```go tracing.go
+        package main
+
+        import (
+        	"context"
+        	"os"
+        	"strings"
+
+        	"go.opentelemetry.io/otel"
+        	"go.opentelemetry.io/otel/attribute"
+        	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+        	"go.opentelemetry.io/otel/sdk/resource"
+        	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+        	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+        )
+
+        func phoenixTraceEndpoint(endpoint string) string {
+        	endpoint = strings.TrimRight(endpoint, "/")
+        	if strings.HasSuffix(endpoint, "/v1/traces") {
+        		return endpoint
+        	}
+        	return endpoint + "/v1/traces"
+        }
+
+        func initTracer(ctx context.Context) (*sdktrace.TracerProvider, error) {
+        	// Default: self-hosted Phoenix on localhost.
+        	// For a remote deployment, set PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY.
+        	opts := []otlptracehttp.Option{
+        		otlptracehttp.WithEndpoint("localhost:6006"),
+        		otlptracehttp.WithURLPath("/v1/traces"),
+        		otlptracehttp.WithInsecure(),
+        	}
+        	if endpoint := os.Getenv("PHOENIX_COLLECTOR_ENDPOINT"); endpoint != "" {
+        		opts = []otlptracehttp.Option{
+        			otlptracehttp.WithEndpointURL(phoenixTraceEndpoint(endpoint)),
+        			otlptracehttp.WithHeaders(map[string]string{
+        				"Authorization": "Bearer " + os.Getenv("PHOENIX_API_KEY"),
+        			}),
+        		}
+        	}
+
+        	exporter, err := otlptracehttp.New(ctx, opts...)
+        	if err != nil {
+        		return nil, err
+        	}
+        	projectName := os.Getenv("PHOENIX_PROJECT_NAME")
+        	if projectName == "" {
+        		projectName = "openai-go-app"
+        	}
+        	res, err := resource.New(ctx, resource.WithAttributes(
+        		semconv.ServiceName(projectName),
+        		attribute.String("openinference.project.name", projectName),
+        	))
+        	if err != nil {
+        		return nil, err
+        	}
+        	tp := sdktrace.NewTracerProvider(
+        		sdktrace.WithBatcher(exporter),
+        		sdktrace.WithResource(res),
+        	)
+        	otel.SetTracerProvider(tp)
+        	return tp, nil
+        }
+        ```
+      </Step>
+      <Step title="Run your app">
+        Pass `openaiotel.Middleware` to the client with `option.WithMiddleware`. Session and user identifiers on the Go context apply to every LLM span under it. `run` returns its errors to `main`, so the deferred `Shutdown` always sends the last spans.
+
+        {/* snippet: examples/docs/openai/go/main.go#main */}
+        ```go main.go
+        package main
+
+        import (
+        	"context"
+        	"fmt"
+        	"log"
+        	"os"
+
+        	"github.com/openai/openai-go/v3"
+        	"github.com/openai/openai-go/v3/option"
+        	"go.opentelemetry.io/otel"
+
+        	"github.com/Arize-ai/openinference/go/openinference-instrumentation"
+        	openaiotel "github.com/Arize-ai/openinference/go/openinference-instrumentation-openai-go"
+        )
+
+        func main() {
+        	if err := run(context.Background()); err != nil {
+        		log.Fatal(err)
+        	}
+        }
+
+        func run(ctx context.Context) error {
+        	tp, err := initTracer(ctx)
+        	if err != nil {
+        		return fmt.Errorf("initialize tracer: %w", err)
+        	}
+        	// Shutdown flushes the spans, so it runs before main exits, error or not.
+        	defer tp.Shutdown(ctx)
+
+        	client := openai.NewClient(
+        		option.WithAPIKey(os.Getenv("OPENAI_API_KEY")),
+        		option.WithMiddleware(openaiotel.Middleware(otel.Tracer("openai-go-app"))),
+        	)
+
+        	ctx = instrumentation.WithSession(ctx, "session-abc")
+        	ctx = instrumentation.WithUser(ctx, "user-xyz")
+
+        	resp, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+        		Model: openai.ChatModelGPT4o,
+        		Messages: []openai.ChatCompletionMessageParamUnion{
+        			openai.UserMessage("Write a haiku."),
+        		},
+        	})
+        	if err != nil {
+        		return fmt.Errorf("openai completion: %w", err)
+        	}
+        	fmt.Println(resp.Choices[0].Message.Content)
+        	return nil
+        }
+        ```
+
+        To redact sensitive data, set `OPENINFERENCE_HIDE_INPUTS=true` or `OPENINFERENCE_HIDE_OUTPUTS=true`. The [package README](https://github.com/Arize-ai/openinference/tree/main/go/openinference-instrumentation-openai-go) lists every variable and the `WithTraceConfig` option.
+      </Step>
+      <Step title="See the trace">
+        Run `go run .` and open the project in Phoenix. Chat completions (`openai.chat.completions.create`) and the Responses API (`openai.responses.create`) are LLM spans, and the Decisions API (`openai.decisions.create`) is a DECISION span. Embeddings, completions and image endpoints pass through to the next middleware without a span.
+
+        Streaming responses pass through unchanged. The span ends when your code closes or fully reads the body, so its duration is the time to the last token. Streamed Responses calls also record their output and token counts; streamed chat completions do not yet.
+      </Step>
+    </Steps>
+
+    ### Decisions API
+
+    The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) (`client.Decisions.New`) asks a decision model a fixed set of typed questions about text or images. It returns one typed, probabilistic answer per question instead of generated text.
+
+    Requires `openinference-instrumentation-openai-go >= v0.1.1`. The typed Decisions client arrived in `github.com/openai/openai-go/v3` v3.73.0. This program replaces `main.go` and reuses `initTracer` from `tracing.go`:
+
+    {/* snippet: examples/docs/openai/go/decisions.go#decisions */}
+    ```go decisions.go expandable
+    package main
+
+    import (
+    	"context"
+    	"fmt"
+    	"log"
+    	"os"
+
+    	"github.com/openai/openai-go/v3"
+    	"github.com/openai/openai-go/v3/option"
+    	"go.opentelemetry.io/otel"
+
+    	openaiotel "github.com/Arize-ai/openinference/go/openinference-instrumentation-openai-go"
+    )
+
+    func main() {
+    	if err := run(context.Background()); err != nil {
+    		log.Fatal(err)
+    	}
+    }
+
+    func run(ctx context.Context) error {
+    	tp, err := initTracer(ctx)
+    	if err != nil {
+    		return fmt.Errorf("initialize tracer: %w", err)
+    	}
+    	defer tp.Shutdown(ctx)
+
+    	client := openai.NewClient(
+    		option.WithAPIKey(os.Getenv("OPENAI_API_KEY")),
+    		option.WithMiddleware(openaiotel.Middleware(otel.Tracer("openai-go-app"))),
+    	)
+
+    	decision, err := client.Decisions.New(ctx, openai.DecisionNewParams{
+    		Model: "gpt-6-luna",
+    		Input: openai.DecisionNewParamsInputUnion{
+    			OfString: openai.String("I was charged twice for my order."),
+    		},
+    		Questions: []openai.DecisionNewParamsQuestionUnion{
+    			{OfPredicate: &openai.DecisionNewParamsQuestionPredicate{
+    				Name:         openai.String("is_refund"),
+    				Instructions: openai.DecisionNewParamsQuestionPredicateInstructionsUnion{OfString: openai.String("Is this a refund request?")},
+    			}},
+    			{OfChoice: &openai.DecisionNewParamsQuestionChoice{
+    				Name:         openai.String("department"),
+    				Instructions: openai.DecisionNewParamsQuestionChoiceInstructionsUnion{OfString: openai.String("Which department should handle this complaint?")},
+    				Choices: []openai.DecisionNewParamsQuestionChoiceChoice{
+    					{
+    						Value:       openai.DecisionNewParamsQuestionChoiceChoiceValueUnion{OfString: openai.String("billing")},
+    						Description: openai.String("Payments, invoices, and refunds."),
+    					},
+    					{
+    						Value:       openai.DecisionNewParamsQuestionChoiceChoiceValueUnion{OfString: openai.String("technical")},
+    						Description: openai.String("Problems using the product."),
+    					},
+    					{
+    						Value:       openai.DecisionNewParamsQuestionChoiceChoiceValueUnion{OfString: openai.String("shipping")},
+    						Description: openai.String("Delivery and tracking."),
+    					},
+    				},
+    			}},
+    			{OfScore: &openai.DecisionNewParamsQuestionScore{
+    				Name:         openai.String("urgency"),
+    				Instructions: openai.DecisionNewParamsQuestionScoreInstructionsUnion{OfString: openai.String("How urgent is this message?")},
+    				Levels: []openai.DecisionNewParamsQuestionScoreLevel{
+    					{Label: "low", Description: openai.String("Can wait a week.")},
+    					{Label: "medium"},
+    					{Label: "high", Description: openai.String("Needs a reply today.")},
+    				},
+    			}},
+    		},
+    	})
+    	if err != nil {
+    		return fmt.Errorf("openai decision: %w", err)
+    	}
+    	for _, answer := range decision.Answers {
+    		fmt.Println(answer.RawJSON())
+    	}
+    	return nil
+    }
+    ```
+
+    Each call shows up in Phoenix as a **[DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision)** named `openai.decisions.create`, rather than an LLM span, containing:
+
+    - `input.value`: the request body (`model`, `input`, `questions`) as JSON
+    - `output.value`: the response body (`answers`, `model`, `usage`) as JSON
+    - `decision.system`: `openai`
+    - `decision.provider`: inferred from the client's host, so `openai`, or `azure` for Azure OpenAI
+    - `decision.request.model_name`, `decision.response.model_name`, and `decision.model_name`
+    - `decision.token_count.input` and `decision.token_count.output`, from the response's `usage`
+
+    A non-2xx response sets the span status to `Error` and records only the request attributes. The Decisions API has no streaming mode.
+
+    The questions and answers live only in `input.value` and `output.value`, so `OPENINFERENCE_HIDE_INPUTS=true` and `OPENINFERENCE_HIDE_OUTPUTS=true` redact them completely. `OPENINFERENCE_HIDE_INPUT_IMAGES=true` replaces the `image_url` of each inline input image with `__REDACTED__`.
+
+    #### Staying on openai-go v1
+
+    `openai-go` v1 has no Decisions client. Send the request with the generic `client.Post`, which goes through the same middleware and produces the same span:
+
+    {/* snippet: examples/docs/openai/go/decisions.go#post */}
+    ```go
+    var res struct {
+    	Answers []map[string]any `json:"answers"`
+    }
+    err := client.Post(ctx, "decisions", map[string]any{
+    	"model": "gpt-6-luna",
+    	"input": "I was charged twice for my order.",
+    	"questions": []map[string]any{
+    		{"type": "predicate", "name": "is_refund", "instructions": "Is this a refund request?"},
+    	},
+    }, &res)
+    ```
+  </Tab>
+</Tabs>
+
+Phoenix names the decision model in the span's input card. The model and its usage are recorded under `decision.*` rather than `llm.*`, so decision-model calls stay out of Phoenix's LLM span token counts. Their tokens and cost appear in cost summaries, priced against decision-model prices (see [Cost Tracking](/docs/phoenix/tracing/how-to-tracing/cost-tracking#decision-spans)).
+
+## Evaluate with OpenAI
+
+Use an OpenAI model as the judge model for Phoenix evaluators.
+
+{/* install: examples/docs/openai/python/pyproject.toml#evals */}
+```bash
+pip install arize-phoenix-evals openai
+```
+
+The `LLM` wrapper reads `OPENAI_API_KEY` from the environment. To pass the key in code, add `api_key=...`.
+
+{/* snippet: examples/docs/openai/python/evals.py#evals */}
+```python
+from phoenix.evals import LLM, evaluate_dataframe
+from phoenix.evals.metrics import FaithfulnessEvaluator
+
+llm = LLM(provider="openai", model="gpt-4o")
+evaluator = FaithfulnessEvaluator(llm=llm)
+```
+
+Score a dataframe with the evaluator:
+
+{/* snippet: examples/docs/openai/python/evals.py#evaluate */}
+```python
+results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+```
+
+Other keyword arguments set model parameters, and `sync_client_kwargs` and `async_client_kwargs` go to the OpenAI clients:
+
+{/* snippet: examples/docs/openai/python/evals.py#parameters */}
+```python
+llm = LLM(
+    provider="openai",
+    model="gpt-4o",
+    temperature=0.0,
+    sync_client_kwargs={"timeout": 60.0},
+    async_client_kwargs={"timeout": 120.0},
+)
+```
+
+### Azure OpenAI
+
+Use the `"azure"` provider for Azure OpenAI deployments. `model` is the deployment name, which the Azure OpenAI playground shows.
+
+{/* snippet: examples/docs/openai/python/azure_evals.py#azure */}
+```python
+from phoenix.evals import LLM
+
+llm = LLM(
+    provider="azure",
+    model="gpt-4o",  # the deployment name
+    api_key=os.environ["AZURE_OPENAI_API_KEY"],
+    api_version="2024-02-01",
+    base_url=os.environ["AZURE_OPENAI_ENDPOINT"],
+)
+```
+
+<Frame caption="How to find the model param in Azure">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/c01cbde1-image.jpeg" alt="Azure OpenAI deployment endpoint and API key configuration" />
+</Frame>
+
+For full details on Azure OpenAI, see the [OpenAI Python library](https://github.com/openai/openai-python#microsoft-azure-openai).
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-python.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-tracing" title="OpenAI Tracing"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing" title="OpenAI Agents SDK Tracing"/>
-</Columns>
-
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-evals.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-evals" title="OpenAI Evals"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-nodejs.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk" title="OpenAI Node.js SDK"/>
-</Columns>
-
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-go.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk" title="OpenAI Go SDK"/>
-</Columns>
-
-### Featured Tutorials
-
-<Columns cols={3}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/agent.avif" href="https://colab.research.google.com/github/Arize-ai/phoenix/blob/main/tutorials/experiments/agents-cookbook.ipynb" title="Agents Cookbook"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/eval.avif" href="https://colab.research.google.com/github/Arize-ai/phoenix/blob/main/tutorials/evals/evaluate_agent.ipynb" title="Trace and Evaluate an Agent"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="https://colab.research.google.com/github/Arize-ai/phoenix/blob/main/tutorials/tracing/langchain_agent_tracing_tutorial.ipynb" title="Tracing and Evaluating a Langchain OpenAI Agent"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing" title="OpenAI Agents SDK (Python)"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/typescript/openai-agents" title="OpenAI Agents SDK (TypeScript)"/>
 </Columns>

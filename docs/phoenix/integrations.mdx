@@ -80,7 +80,7 @@ Phoenix captures detailed traces from your AI applications, giving you visibilit
       <Card title="Guardrails AI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/guardrails.avif" href="/docs/phoenix/integrations/python/guardrails-ai" />
       <Card title="Haystack" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/haystack.avif" href="/docs/phoenix/integrations/python/haystack" />
       <Card title="Instructor" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/instructor.avif" href="/docs/phoenix/integrations/python/instructor" />
-      <Card title="LangChain" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/python/langchain" />
+      <Card title="LangChain" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/agent-frameworks/langchain" />
       <Card title="LangGraph" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langgraph.avif" href="/docs/phoenix/integrations/python/langgraph" />
     <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/livekit.avif" title="LiveKit Agents" href="/docs/phoenix/integrations/python/livekit-agents" />
       <Card title="LlamaIndex" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/llamaindex.avif" href="/docs/phoenix/integrations/python/llamaindex" />
@@ -100,7 +100,7 @@ Phoenix captures detailed traces from your AI applications, giving you visibilit
     <CardGroup cols={4}>
       <Card title="BeeAI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/beeai.avif" href="/docs/phoenix/integrations/typescript/beeai" />
       <Card title="Claude Agent SDK" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude.avif" href="/docs/phoenix/integrations/typescript/claude-agent-sdk" />
-      <Card title="LangChain.js" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/typescript/langchain" />
+      <Card title="LangChain.js" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/agent-frameworks/langchain" />
       <Card title="Mastra" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mastra.avif" href="/docs/phoenix/integrations/typescript/mastra" />
       <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mcp.avif" title="MCP" href="/docs/phoenix/integrations/typescript/mcp" description="MCP tracing integration"/>
       <Card title="OpenAI Agents SDK" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/typescript/openai-agents" />
@@ -124,9 +124,9 @@ Phoenix captures detailed traces from your AI applications, giving you visibilit
   </Tab>
   <Tab title="Go" icon="golang">
     <CardGroup cols={4}>
-      <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic.avif" title="Anthropic SDK Go" href="/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go" description="OpenInference Go for anthropic-sdk-go"/>
+      <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic.avif" title="Anthropic SDK Go" href="/docs/phoenix/integrations/llm-providers/anthropic" description="OpenInference Go for anthropic-sdk-go"/>
       <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini.avif" title="Gemini Go SDK" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk" description="OTel GenAI conventions for google.golang.org/genai"/>
-      <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" title="OpenAI Go SDK" href="/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk" description="OpenInference Go for openai/openai-go"/>
+      <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" title="OpenAI Go SDK" href="/docs/phoenix/integrations/llm-providers/openai" description="OpenInference Go for openai/openai-go"/>
     </CardGroup>
   </Tab>
 </Tabs>
@@ -220,11 +220,11 @@ Phoenix's evaluation library (`phoenix-evals`) can use any LLM provider to power
 
 <CardGroup cols={4}>
   <Card title="Amazon Bedrock" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock.avif" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-evals" />
-  <Card title="Anthropic" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic.avif" href="/docs/phoenix/integrations/llm-providers/anthropic/anthropic-evals" />
+  <Card title="Anthropic" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic.avif" href="/docs/phoenix/integrations/llm-providers/anthropic#evaluate-with-anthropic" />
   <Card title="Google Gemini" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini.avif" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-evals" />
   <Card title="LiteLLM" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm/litellm-evals" />
   <Card title="MistralAI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mistral.avif" href="/docs/phoenix/integrations/llm-providers/mistralai/mistralai-evals" />
-  <Card title="OpenAI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai/openai-evals" />
+  <Card title="OpenAI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai#evaluate-with-openai" />
   <Card title="VertexAI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vertexai.avif" href="/docs/phoenix/integrations/llm-providers/vertexai/vertexai-evals" />
 </CardGroup>
 

@@ -9,7 +9,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Microsoft Agent Framework .NET | `docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing.mdx` | OpenAI-backed C# agent; installs documented NuGet packages, checks output, and verifies an LLM span. |
 | Enabled | TypeSafe AI Python | `docs/phoenix/integrations/llm-providers/typesafe/typesafe-python.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
 | Enabled | TypeSafe AI TypeScript | `docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript.mdx` | Checks output and a DECISION span; skips when `TYPESAFE_API_KEY` is missing. |
-| Enabled | Openai Python | `docs/phoenix/integrations/llm-providers/openai/openai-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Openai Python | `docs/phoenix/integrations/llm-providers/openai.mdx` | Checks documented output and Phoenix spans. |
 | Env-gated | Baseten Python | `docs/phoenix/integrations/llm-providers/baseten/baseten-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Cerebras Python | `docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Deepseek Python | `docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
@@ -17,11 +17,11 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Env-gated | Novita Ai Python | `docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Xai Python | `docs/phoenix/integrations/llm-providers/xai/xai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Zai Python | `docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Enabled | Openai Javascript | `docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Openai Go | `docs/phoenix/integrations/llm-providers/openai/openai-go-sdk.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Anthropic Python | `docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Anthropic Javascript | `docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Anthropic Go | `docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Openai Javascript | `docs/phoenix/integrations/llm-providers/openai.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Openai Go | `docs/phoenix/integrations/llm-providers/openai.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Anthropic Python | `docs/phoenix/integrations/llm-providers/anthropic.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Anthropic Javascript | `docs/phoenix/integrations/llm-providers/anthropic.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Anthropic Go | `docs/phoenix/integrations/llm-providers/anthropic.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Groq Python | `docs/phoenix/integrations/llm-providers/groq/groq-tracing.mdx` | Uses `GROQ_API_KEY`, checks output and an LLM span. |
 | Enabled | Mistral Python | `docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing.mdx` | Uses `MISTRAL_API_KEY`, checks output and an LLM span. |
 | Enabled | Claude Agent SDK Python | `docs/phoenix/integrations/python/claude-agent-sdk.mdx` | Uses `ANTHROPIC_API_KEY`, checks agent output and an AGENT span. |
@@ -38,7 +38,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Lint-only | Openrouter Python Lint | `docs/phoenix/integrations/llm-providers/openrouter/openai-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Orcarouter Python Lint | `docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Guardrails Python | `docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing.mdx` | The documented framework and instrumentor target the quarantined original Guardrails package; the guide needs a rewrite before end-to-end checks can run. |
-| Enabled | Langchain Python | `docs/phoenix/integrations/python/langchain/langchain-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Langchain Python | `docs/phoenix/integrations/agent-frameworks/langchain.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Openai Agents Typescript | `docs/phoenix/integrations/typescript/openai-agents.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Instructor Python | `docs/phoenix/integrations/python/instructor/instructor-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Llamaindex Python | `docs/phoenix/integrations/python/llamaindex/llamaindex-tracing.mdx` | Checks documented output and Phoenix spans. |
@@ -62,7 +62,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Vercel Ai Sdk Typescript | `docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Ag2 Python | `docs/phoenix/integrations/python/ag2/ag2-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Openai Agents Python | `docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Langchain Typescript | `docs/phoenix/integrations/typescript/langchain/langchain-js.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Langchain Typescript | `docs/phoenix/integrations/agent-frameworks/langchain.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Mcp Python | `docs/phoenix/integrations/python/mcp-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Mcp Typescript | `docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript.mdx` | Checks documented output and Phoenix spans. |
 | Env-gated | Doubleword Python | `docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
