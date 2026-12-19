@@ -10,9 +10,12 @@ packages:
 catalog:
   "@anthropic-ai/sdk": ^1.16.0
   "@arizeai/openinference-instrumentation-openai": ^4.4.0
+  "@aws-sdk/client-bedrock-agent-runtime": ^3.1189.0
+  "@aws-sdk/client-bedrock-runtime": ^3.1189.0
   "@langchain/anthropic": ^1.6.0
   "@langchain/core": ^1.5.6
   "@types/node": ^26.6.6
+  "@typesafe-ai/sdk": ^0.6.0
   langchain: ^1.6.0
   openai: ^7.30.1
   tsx: ^4.23.15

@@ -1,0 +1,17 @@
+[project]
+name = "docs-example-google-gen-ai"
+version = "0.0.0"
+description = "Runnable code behind the Google integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-google-genai",
+  "google-genai",
+]
+
+[dependency-groups]
+evals = ["arize-phoenix-evals", "google-genai>=1.0.0"]
+
+[tool.uv]
+package = false
+default-groups = ["evals"]

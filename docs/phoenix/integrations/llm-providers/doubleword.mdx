@@ -1,13 +1,84 @@
 ---
 title: "Doubleword"
-sidebarTitle: "Overview"
-description: "Doubleword is a high-throughput, low-cost LLM inference platform with an OpenAI-compatible API. Use Phoenix tracing to observe every request your app sends to Doubleword."
+description: "Trace calls to Doubleword's high-throughput, low-cost inference platform through the OpenAI SDK, which works with Doubleword's OpenAI-compatible API."
 ---
 
-<Card title="Doubleword" href="https://doubleword.ai/" icon="globe" horizontal>
-  [](https://doubleword.ai/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[Doubleword](https://doubleword.ai/) serves open models such as Qwen and DeepSeek across realtime, async and batch tiers. Its endpoint, `https://api.doubleword.ai/v1`, uses OpenAI's schema, so the OpenAI client works with `base_url` set to Doubleword. The OpenAI instrumentor, which also traces OpenAI's hosted API, traces each call. The [Doubleword docs](https://docs.doubleword.ai/) describe the API.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/doubleword/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Get a Doubleword API key from the **API Keys** dashboard at [app.doubleword.ai](https://app.doubleword.ai/). Set it and your Phoenix connection details as environment variables:
+
+        ```bash
+        export DOUBLEWORD_API_KEY="<your-doubleword-api-key>"
+        export PHOENIX_COLLECTOR_ENDPOINT="<your-phoenix-collector-endpoint>"  # use http://localhost:6006 for local Phoenix
+        export PHOENIX_API_KEY="<your-phoenix-api-key>"  # required if your Phoenix has authentication on
+        ```
+
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. Call `register` before you create the OpenAI client.
+
+        {/* snippet: examples/docs/doubleword/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "doubleword-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Create the OpenAI client with Doubleword's base URL, `https://api.doubleword.ai/v1`, and your Doubleword API key. An OpenAI key gets a `401` from Doubleword.
+
+        Use a model identifier from the [Doubleword model catalog](https://docs.doubleword.ai/inference-api/models), such as `deepseek-ai/DeepSeek-V4-Flash`. Identifiers are case-sensitive and include the publisher prefix.
+
+        {/* snippet: examples/docs/doubleword/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://api.doubleword.ai/v1",
+            api_key=os.environ["DOUBLEWORD_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="deepseek-ai/DeepSeek-V4-Flash",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Why is the ocean salty? Answer in two sentences.",
+                },
+            ],
+        )
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+
+        If no traces appear, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_API_KEY`, if your Phoenix needs one) in the shell that runs your app. If the Doubleword spans are missing, call `register` before you create the client, and make sure `openinference-instrumentation-openai` is installed so that `auto_instrument=True` finds it.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="Doubleword Tracing" href="/docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/deepseek.avif" href="/docs/phoenix/integrations/llm-providers/deepseek" title="DeepSeek"/>
 </Columns>

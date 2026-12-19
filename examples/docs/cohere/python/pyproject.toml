@@ -1,0 +1,13 @@
+[project]
+name = "docs-example-cohere"
+version = "0.0.0"
+description = "Runnable code behind the Cohere integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-cohere",
+  "cohere>=5.13.0",
+]
+
+[tool.uv]
+package = false

@@ -45,6 +45,9 @@ updates:
       - dependency-name: "langchain"
       - dependency-name: "@langchain/core"
       - dependency-name: "@langchain/anthropic"
+      - dependency-name: "@aws-sdk/client-bedrock-agent-runtime"
+      - dependency-name: "@aws-sdk/client-bedrock-runtime"
+      - dependency-name: "@typesafe-ai/sdk"
     groups:
       docs-examples-typescript:
         patterns: ["*"]
