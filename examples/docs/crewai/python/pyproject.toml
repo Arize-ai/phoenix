@@ -1,0 +1,14 @@
+[project]
+name = "docs-example-crewai"
+version = "0.0.0"
+description = "Runnable code behind the CrewAI integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-crewai",
+  "openinference-instrumentation-openai",
+  "crewai>=1.10.1",
+]
+
+[tool.uv]
+package = false

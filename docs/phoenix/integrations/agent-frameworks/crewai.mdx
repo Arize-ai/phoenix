@@ -1,0 +1,116 @@
+---
+title: "CrewAI"
+description: "Trace every crew, agent, task and model call in your CrewAI app."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Crew, agent and tool spans, with LLM spans from the instrumentor of the model client | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-crewai) |
+
+[CrewAI](https://www.crewai.com/) is an open-source Python framework that puts role-playing, autonomous AI agents together into collaborative crews and flows.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The CrewAI instrumentor records the crew, its agents and their tasks. To see the model calls, also install the instrumentor of the client that CrewAI calls models through. That client depends on your CrewAI version:
+
+        - CrewAI earlier than 0.63.0 calls models through LangChain. Install `openinference-instrumentation-langchain`.
+        - CrewAI 0.63.0 and later calls models through LiteLLM. Install `openinference-instrumentation-litellm`.
+        - Current CrewAI versions call OpenAI models through the OpenAI SDK, and use LiteLLM only for providers without a native client. The example installs `openinference-instrumentation-openai`.
+
+        The current instrumentor supports CrewAI 1.10.1 and later.
+
+        {/* install: examples/docs/crewai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-crewai openinference-instrumentation-openai crewai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, CrewAI and OpenAI here.
+
+        {/* snippet: examples/docs/crewai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "crewai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run your crew as usual. The agents call `gpt-4o-mini`, and CrewAI reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/crewai/python/app.py#run */}
+        ```python app.py
+        from crewai import Agent, Crew, Process, Task
+
+        # Define your agents with roles and goals
+        researcher = Agent(
+            role="Senior Research Analyst",
+            goal="Uncover cutting-edge developments in AI and data science",
+            backstory="""You work at a leading tech think tank.
+            Your expertise lies in identifying emerging trends.
+            You have a knack for dissecting complex data and presenting actionable insights.""",
+            verbose=True,
+            allow_delegation=False,
+            llm="gpt-4o-mini",
+        )
+        writer = Agent(
+            role="Tech Content Strategist",
+            goal="Craft compelling content on tech advancements",
+            backstory="""You are a renowned Content Strategist, known for your insightful and engaging articles.
+            You transform complex concepts into compelling narratives.""",
+            verbose=True,
+            allow_delegation=True,
+            llm="gpt-4o-mini",
+        )
+
+        # Create tasks for your agents
+        task1 = Task(
+            description="""Conduct a comprehensive analysis of the latest advancements in AI in 2024.
+            Identify key trends, breakthrough technologies, and potential industry impacts.""",
+            expected_output="Full analysis report in bullet points",
+            agent=researcher,
+        )
+
+        task2 = Task(
+            description="""Using the insights provided, develop an engaging blog
+            post that highlights the most significant AI advancements.
+            Your post should be informative yet accessible, catering to a tech-savvy audience.
+            Make it sound cool, avoid complex words so it doesn't sound like AI.""",
+            expected_output="Full blog post of at least 4 paragraphs",
+            agent=writer,
+        )
+
+        # Instantiate your crew with a sequential process
+        crew = Crew(
+            agents=[researcher, writer],
+            tasks=[task1, task2],
+            verbose=True,
+            process=Process.sequential,
+        )
+
+        # Get your crew to work!
+        result = crew.kickoff()
+
+        print("######################")
+        print(result)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `kickoff` is a trace: a CHAIN span for the crew, an AGENT span for each task an agent runs, and LLM spans for the model calls. For a walkthrough that traces and evaluates a crew, watch [Tracing & Eval of CrewAI Application](https://www.youtube.com/watch?v=Yc5q3l6F7Ww).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm" title="LiteLLM"/>
+</Columns>

@@ -25,6 +25,12 @@ required-version = ">=0.13.7,<0.14"
 #   litellm sets on Python 3.15).
 # - pyagentspec[langgraph] (the Agent Spec example) caps langchain-openai below
 #   1.3, and so openai below 3.
+# - Every guardrails-ai release, and crewai from 1.10.1 (the oldest release
+#   the OpenInference CrewAI instrumentor supports), cap openai below 3, and
+#   the OpenAI example documents openai 3.26.0 or later. Resolve those
+#   examples apart from it, so each page keeps the versions it documents.
+#   crewai also caps mcp below 2, which holds the MCP example's fastmcp at
+#   3, so resolve the MCP example apart from CrewAI too.
 conflicts = [
   [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-anthropic" }],
   [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-anthropic", group = "evals" }],
@@ -42,6 +48,11 @@ conflicts = [
   [{ package = "docs-example-openlit" }, { package = "docs-example-anthropic", group = "evals" }],
   [{ package = "docs-example-openlit" }, { package = "docs-example-openai" }],
   [{ package = "docs-example-agentspec" }, { package = "docs-example-openai" }],
+  [{ package = "docs-example-guardrails-ai" }, { package = "docs-example-openai" }],
+  [{ package = "docs-example-guardrails-ai" }, { package = "docs-example-openai", group = "evals" }],
+  [{ package = "docs-example-crewai" }, { package = "docs-example-openai" }],
+  [{ package = "docs-example-crewai" }, { package = "docs-example-openai", group = "evals" }],
+  [{ package = "docs-example-crewai" }, { package = "docs-example-mcp" }],
 ]
 
 [tool.pyright]

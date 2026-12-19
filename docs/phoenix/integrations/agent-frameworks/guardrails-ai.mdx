@@ -1,0 +1,77 @@
+---
+title: "Guardrails AI"
+description: "Trace the guards that validate your LLM calls with Guardrails AI, and the model calls under them."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Guard spans, with LLM spans for the model calls | Guardrails AI's own OpenInference spans, or [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-guardrails) for `guardrails-ai` earlier than 0.5.1 |
+
+[Guardrails AI](https://www.guardrailsai.com/) is an open-source Python framework that adds programmable input and output validators to LLM applications, so that model interactions stay safe, structured and compliant.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        From `guardrails-ai` 0.5.1, Guardrails records its own guard spans, with OpenInference attributes, through the global tracer provider. `openinference-instrumentation-guardrails` supports `guardrails-ai` 0.4.5 to 0.5.0 only. If you use one of those versions, install it too, and `auto_instrument=True` turns it on. The OpenAI instrumentor records the model calls that the guard makes.
+
+        {/* install: examples/docs/guardrails-ai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai guardrails-ai openai
+        ```
+
+        Install the validator that the example uses from the Guardrails Hub:
+
+        ```bash
+        guardrails hub install hub://guardrails/two_words
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `register` also sets the global tracer provider that Guardrails sends its spans to.
+
+        {/* snippet: examples/docs/guardrails-ai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "guardrails-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run your guard as usual. Current Guardrails versions take the prompt as `messages`, not as `prompt`. The OpenAI client reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/guardrails-ai/python/app.py#run */}
+        ```python app.py
+        import openai
+        from guardrails import Guard
+        from guardrails.hub import TwoWords
+
+        guard = Guard().use(
+            TwoWords(),
+        )
+        response = guard(
+            llm_api=openai.chat.completions.create,
+            messages=[{"role": "user", "content": "What is another name for America?"}],
+            model="gpt-5.6-terra",
+        )
+
+        print(response)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each guard call is a trace. The `guard` span has the GUARDRAIL span kind, with GUARDRAIL spans for each step and each validator that runs. The OpenAI instrumentor adds LLM spans for the model calls that the guard makes: completions, chat completions and embeddings. For a walkthrough, watch [Combining Guardrails and Phoenix](https://www.youtube.com/watch?v=gXdBwgVZ_Ho).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/instructor.avif" href="/docs/phoenix/integrations/python/instructor" title="Instructor"/>
+</Columns>
