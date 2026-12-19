@@ -33,6 +33,7 @@ members = [
     "docs-example-bedrock-agentcore",
     "docs-example-cerebras",
     "docs-example-claude-agent-sdk",
+    "docs-example-claude-code",
     "docs-example-claude-managed-agents",
     "docs-example-cloudflare-ai-gateway",
     "docs-example-cohere",
@@ -1788,6 +1789,17 @@ requires-dist = [
     { name = "claude-agent-sdk" },
     { name = "openinference-instrumentation-claude-agent-sdk" },
 ]
+
+[[package]]
+name = "docs-example-claude-code"
+version = "0.0.0"
+source = { virtual = "claude-code/python" }
+dependencies = [
+    { name = "claude-agent-sdk" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "claude-agent-sdk" }]
 
 [[package]]
 name = "docs-example-claude-managed-agents"

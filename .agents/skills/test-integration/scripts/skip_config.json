@@ -58,11 +58,11 @@
       "reason": "Configuration is performed in the Langflow UI; the page has no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/n8n.mdx",
       "reason": "Requires a configured n8n server and workflow; CI cannot run the documented UI workflow deterministically."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/openwebui.mdx",
       "reason": "Requires a running Open WebUI deployment and collector; CI cannot provision the documented platform setup."
     },
     {
