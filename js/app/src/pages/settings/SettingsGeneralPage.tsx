@@ -1,24 +1,25 @@
 import { css } from "@emotion/react";
+import { Suspense } from "react";
+import type { PreloadedQuery } from "react-relay";
 import { usePreloadedQuery } from "react-relay";
 import { useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
 
-import {
-  Card,
-  CopyField,
-  CopyInput,
-  Label,
-  Text,
-  View,
-} from "@phoenix/components";
+import { Card, CopyField, CopyInput, Label, Text } from "@phoenix/components";
 import { CanManageRetentionPolicy } from "@phoenix/components/auth";
 import { PlatformVersionStatus } from "@phoenix/components/nav";
 import { BASE_URL, VERSION } from "@phoenix/config";
 import type { settingsGeneralPageLoaderQuery } from "@phoenix/pages/settings/__generated__/settingsGeneralPageLoaderQuery.graphql";
-import { DBUsagePieChart } from "@phoenix/pages/settings/DBUsagePieChart";
 import { GlobalRetentionPolicyCard } from "@phoenix/pages/settings/GlobalRetentionPolicyCard";
 import type { settingsGeneralPageLoaderType } from "@phoenix/pages/settings/settingsGeneralPageLoader";
-import { settingsGeneralPageLoaderGQL } from "@phoenix/pages/settings/settingsGeneralPageLoader";
+import {
+  GENERAL_USAGE_NUM_DAYS,
+  settingsGeneralPageLoaderGQL,
+} from "@phoenix/pages/settings/settingsGeneralPageLoader";
+import {
+  UsageSummaryCard,
+  UsageSummaryCardSkeleton,
+} from "@phoenix/pages/settings/usage/UsageSummaryCard";
 
 const gridCSS = css`
   display: grid;
@@ -43,13 +44,29 @@ const formCSS = css`
   padding: var(--global-dimension-size-200);
 `;
 
+function GeneralUsageSummary({
+  queryRef,
+  currentStart,
+}: {
+  queryRef: PreloadedQuery<settingsGeneralPageLoaderQuery>;
+  currentStart: Date;
+}) {
+  const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
+    settingsGeneralPageLoaderGQL,
+    queryRef
+  );
+  return (
+    <UsageSummaryCard
+      query={data}
+      numDays={GENERAL_USAGE_NUM_DAYS}
+      currentStart={currentStart}
+    />
+  );
+}
+
 export function SettingsGeneralPage() {
   const loaderData = useLoaderData<settingsGeneralPageLoaderType>();
   invariant(loaderData, "loaderData is required");
-  const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
-    settingsGeneralPageLoaderGQL,
-    loaderData
-  );
   return (
     <div css={gridCSS}>
       <Card title="Platform">
@@ -67,11 +84,14 @@ export function SettingsGeneralPage() {
           <PlatformVersionStatus />
         </form>
       </Card>
-      <Card title="Database Usage">
-        <View padding="size-200">
-          <DBUsagePieChart query={data} />
-        </View>
-      </Card>
+      <Suspense
+        fallback={<UsageSummaryCardSkeleton numDays={GENERAL_USAGE_NUM_DAYS} />}
+      >
+        <GeneralUsageSummary
+          queryRef={loaderData.queryRef}
+          currentStart={loaderData.timeRanges.current.start}
+        />
+      </Suspense>
       <CanManageRetentionPolicy>
         <div css={fullWidthCSS}>
           <GlobalRetentionPolicyCard />

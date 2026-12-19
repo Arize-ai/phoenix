@@ -1,7 +1,7 @@
 import { css } from "@emotion/react";
 import { Suspense } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import invariant from "tiny-invariant";
 
 import {
@@ -80,6 +80,7 @@ function RetentionPolicyDetailsFallback() {
 
 function RetentionPolicyDetailsContent({ policyId }: { policyId: string }) {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const canManageRetentionPolicy = useViewerCanManageRetentionPolicy();
   const data = useLazyLoadQuery<RetentionPolicyDetailsDrawerQuery>(
     graphql`
@@ -141,7 +142,9 @@ function RetentionPolicyDetailsContent({ policyId }: { policyId: string }) {
               policyId={policy.id}
               policyName={policy.name}
               projectNames={projects.map((project) => project.name)}
-              onPolicyDelete={() => navigate("/settings/data")}
+              onPolicyDelete={() =>
+                navigate({ pathname: "/settings/data", search })
+              }
             />
           )}
         </DialogTitleExtra>
@@ -194,6 +197,7 @@ function RetentionPolicyDetailsContent({ policyId }: { policyId: string }) {
 export function RetentionPolicyDetailsDrawer() {
   const { policyId } = useParams();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { defaultSize, onSizeChange } = useDefaultDrawerSize({
     id: "settings-retention-policy-details",
   });
@@ -202,7 +206,7 @@ export function RetentionPolicyDetailsDrawer() {
   return (
     <Drawer
       isOpen
-      onClose={() => navigate("/settings/data")}
+      onClose={() => navigate({ pathname: "/settings/data", search })}
       defaultSize={defaultSize}
       minSize={DRAWER_DEFAULT_MIN_SIZE}
       onResize={onSizeChange}
