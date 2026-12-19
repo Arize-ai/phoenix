@@ -906,8 +906,8 @@ class ProjectTraceRetentionRun(HasId):
         nullable=True,
     )
     ran_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False, index=True)
-    num_traces_deleted: Mapped[int] = mapped_column(Integer, nullable=False)
-    num_spans_deleted: Mapped[int] = mapped_column(Integer, nullable=False)
+    num_traces_deleted: Mapped[int] = mapped_column(_Integer, nullable=False)
+    num_spans_deleted: Mapped[int] = mapped_column(_Integer, nullable=False)
 
     __table_args__ = (dict(sqlite_autoincrement=True),)
 
