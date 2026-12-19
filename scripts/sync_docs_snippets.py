@@ -26,7 +26,8 @@ manifest instead::
     ```
 
 The manifest's file name picks the command: ``pyproject.toml`` renders
-``pip install`` with its ``[project] dependencies``, ``package.json`` renders
+``pip install`` with its ``[project] dependencies``, or with the dependency
+group that ``#name`` selects, ``package.json`` renders
 ``npm install`` with its ``dependencies``, and ``go.mod`` renders one
 ``go get`` per direct requirement. Phoenix packages (a ``[tool.uv.sources]``
 entry, ``workspace:`` or ``catalog:``) render as bare names, so readers get the
@@ -143,11 +144,15 @@ def format_python_requirement(requirement: str, sourced: set[str]) -> str:
     return f'"{match.group("name")}{match.group("extras") or ""}{rest}"'
 
 
-def render_pip_install(manifest: Path) -> list[str]:
-    project = tomllib.loads(manifest.read_text()).get("project", {})
-    dependencies = project.get("dependencies", [])
-    if not dependencies:
-        raise SnippetError("pyproject.toml has no [project] dependencies")
+def render_pip_install(manifest: Path, group: str | None) -> list[str]:
+    document = tomllib.loads(manifest.read_text())
+    if group is None:
+        dependencies = document.get("project", {}).get("dependencies", [])
+    else:
+        dependencies = document.get("dependency-groups", {}).get(group, [])
+    if not dependencies or not all(isinstance(item, str) for item in dependencies):
+        table = "[project] dependencies" if group is None else f"dependency group '{group}'"
+        raise SnippetError(f"pyproject.toml has no {table} to install")
     sourced = find_uv_sources(manifest)
     packages = [format_python_requirement(requirement, sourced) for requirement in dependencies]
     return ["pip install " + " ".join(packages)]
@@ -188,29 +193,27 @@ def render_go_get(manifest: Path) -> list[str]:
     return [f"go get {module}" for module in modules]
 
 
-def render_install(path: str) -> list[str]:
+def render_install(path: str, group: str | None) -> list[str]:
     manifest = REPO_ROOT / path
     if not manifest.exists():
         raise SnippetError(f"{path}: file not found")
-    renderers = {
-        "pyproject.toml": render_pip_install,
-        "package.json": render_npm_install,
-        "go.mod": render_go_get,
-    }
-    renderer = renderers.get(manifest.name)
-    if renderer is None:
+    if manifest.name not in ("pyproject.toml", "package.json", "go.mod"):
         raise SnippetError(f"{path}: install markers need a pyproject.toml, package.json or go.mod")
+    if group is not None and manifest.name != "pyproject.toml":
+        raise SnippetError(f"{path}: only a pyproject.toml install marker takes a #group")
     try:
-        return renderer(manifest)
+        if manifest.name == "pyproject.toml":
+            return render_pip_install(manifest, group)
+        if manifest.name == "package.json":
+            return render_npm_install(manifest)
+        return render_go_get(manifest)
     except (SnippetError, ValueError) as error:
         raise SnippetError(f"{path}: {error}") from error
 
 
 def render_marker(marker: re.Match[str]) -> list[str]:
     if marker.group("kind") == "install":
-        if marker.group("region"):
-            raise SnippetError(f"{marker.group('path')}: install markers take no #region")
-        return render_install(marker.group("path"))
+        return render_install(marker.group("path"), marker.group("region"))
     return load_region(marker.group("path"), marker.group("region"))
 
 
