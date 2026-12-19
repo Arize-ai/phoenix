@@ -12,7 +12,7 @@ You can use them with Phoenix in two ways:
 
 For the standard Ragas metrics, such as tool call accuracy and agent goal accuracy, see the [Ragas evaluation guide](/docs/phoenix/integrations/evaluation-integrations/ragas).
 
-Both flows share the same setup. Run the code blocks below in order in a single Python session, because each block builds on imports and variables from earlier ones.
+Both flows share the same setup. Each code block is one part of the same `app.py`. Run the blocks in order in a single Python session, because each block builds on imports and variables from earlier ones.
 
 ## Prerequisites
 
@@ -22,11 +22,13 @@ Both flows share the same setup. Run the code blocks below in order in a single 
 
 ## Install
 
+<Note>
+Ragas 0.4.3 and earlier import `ChatVertexAI` from `langchain_community.chat_models.vertexai`, which `langchain-community` 0.4 removed, so `import ragas` fails. Install Ragas 0.4.4 or later. If you must use an earlier 0.4.x release, pin `langchain-community<0.4`.
+</Note>
+
+{/* install: examples/docs/ragas-nvidia-rag-metrics/python/pyproject.toml */}
 ```bash
-# Pin langchain-community<0.4: Ragas 0.4.x still imports ChatVertexAI from
-# langchain_community.chat_models.vertexai, which langchain-community 0.4+
-# removed. The 0.3.x line keeps that import path so `import ragas` works.
-pip install ragas 'langchain-community<0.4' arize-phoenix-otel arize-phoenix-client openai openinference-instrumentation-openai pandas
+pip install ragas arize-phoenix-otel arize-phoenix-client openai openinference-instrumentation-openai pandas
 ```
 
 ## Configure credentials
@@ -43,11 +45,12 @@ export OPENAI_API_KEY="<your-openai-api-key>"
 
 The shared setup creates NVIDIA's `ResponseGroundedness` metric (from `ragas.metrics.collections`) backed by `gpt-4.1` through Ragas's `llm_factory`, the two-row dataset that both flows score, and a Phoenix client. The judge is pinned to `gpt-4.1` because Ragas doesn't remap `max_tokens` to `max_completion_tokens` for GPT-5 reasoning models with dotted version names, so they reject the request. `gpt-4.1` is non-reasoning, accepts `max_tokens`, and is deterministic at `temperature=0`.
 
-```python
-# combined.py
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#setup */}
+```python app.py
 import asyncio
 import json
 import time
+from typing import Any
 
 import pandas as pd
 from openai import AsyncOpenAI
@@ -70,13 +73,13 @@ response_groundedness = ResponseGroundedness(llm=ragas_llm)
 # row 1 is hallucinated. Both flows grade these same rows.
 ROWS = [
     {
-        "input":     "What is the capital of France?",
-        "output":    "Paris is the capital of France.",
+        "input": "What is the capital of France?",
+        "output": "Paris is the capital of France.",
         "reference": "Paris is the capital and most populous city of France.",
     },
     {
-        "input":     "What is the capital of France?",
-        "output":    "Berlin is the capital of France.",
+        "input": "What is the capital of France?",
+        "output": "Berlin is the capital of France.",
         "reference": "Paris is the capital and most populous city of France.",
     },
 ]
@@ -88,13 +91,16 @@ px_client = Client()
 
 ### Trace some LLM calls
 
-Register Phoenix tracing with OpenAI auto-instrumentation, make two calls that each echo a known answer so the trace contains predictable text, then pull the resulting spans back from Phoenix.
+Register Phoenix tracing with OpenAI auto-instrumentation, make two calls that each echo a known answer so the trace contains predictable text, then pull the resulting spans back from Phoenix. The project name is `nv-ragas-tracing-example-<timestamp>`, unless you set `PHOENIX_PROJECT_NAME`.
 
-```python
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#trace */}
+```python app.py
+import os
+
 from openai import OpenAI
 from phoenix.otel import register
 
-PROJECT_NAME = f"nv-ragas-tracing-example-{TIMESTAMP}"
+PROJECT_NAME = os.environ.get("PHOENIX_PROJECT_NAME", f"nv-ragas-tracing-example-{TIMESTAMP}")
 
 # auto_instrument=True picks up the installed OpenInference OpenAI instrumentor.
 tracer_provider = register(project_name=PROJECT_NAME, auto_instrument=True)
@@ -113,10 +119,7 @@ for row in ROWS:
             },
             {
                 "role": "user",
-                "content": (
-                    f"Question: {row['input']}\n"
-                    f"Answer (reply verbatim): {row['output']}"
-                ),
+                "content": (f"Question: {row['input']}\nAnswer (reply verbatim): {row['output']}"),
             },
         ],
     )
@@ -124,7 +127,7 @@ for row in ROWS:
 tracer_provider.force_flush()
 print(f"Project: {PROJECT_NAME}")
 
-spans_df = None
+spans_df = pd.DataFrame()
 for _ in range(12):
     time.sleep(5)
     spans_df = px_client.spans.get_spans_dataframe(project_identifier=PROJECT_NAME)
@@ -140,11 +143,12 @@ spans_df = spans_df.sort_values("start_time").reset_index(drop=True)
 
 The metric exposes `ascore(response=..., retrieved_contexts=[...])` directly. It's async, so wrap each call in `asyncio.run(...)` from synchronous code. The OpenAI instrumentor records the full response as JSON in `attributes.output.value`, so the code reads the message text out of it.
 
-```python
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#score */}
+```python app.py
 scores = []
 labels = []
-for i, row in spans_df.iterrows():
-    response = json.loads(row["attributes.output.value"])
+for i, output_value in enumerate(spans_df["attributes.output.value"]):
+    response = json.loads(output_value)
     result = asyncio.run(
         response_groundedness.ascore(
             response=response["choices"][0]["message"]["content"],
@@ -160,12 +164,13 @@ for i, row in spans_df.iterrows():
 
 `log_span_annotations_dataframe` reads a dataframe indexed by span ID with `score` and `label` columns, and attaches each row to its span as an annotation.
 
-```python
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#log */}
+```python app.py
 eval_df = pd.DataFrame(
     {
         "span_id": spans_df["context.span_id"],
-        "score":   scores,
-        "label":   labels,
+        "score": scores,
+        "label": labels,
     }
 ).set_index("span_id")
 
@@ -177,9 +182,9 @@ px_client.spans.log_span_annotations_dataframe(
 
 flow1_display = pd.DataFrame(
     {
-        "input":  [r["input"]  for r in ROWS],
+        "input": [r["input"] for r in ROWS],
         "output": [r["output"] for r in ROWS],
-        "score":  scores,
+        "score": scores,
     }
 )
 print("Flow 1 results:")
@@ -205,7 +210,8 @@ Ragas calls the judge model through the OpenAI SDK, so the auto-instrumentation 
 
 ### Create a dataset
 
-```python
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#dataset */}
+```python app.py
 DATASET_NAME = f"nv-ragas-experiment-example-ds-{TIMESTAMP}"
 dataset = px_client.datasets.create_dataset(
     name=DATASET_NAME,
@@ -221,8 +227,9 @@ print(f"Dataset: {DATASET_NAME}")
 
 The task returns the stored answer for each example so the experiment grades the same two responses as Flow 1. In a real experiment, the task would call your RAG application.
 
-```python
-def task(input, expected):
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#task */}
+```python app.py
+def task(input: dict[str, Any], expected: dict[str, Any]) -> str:
     return expected["output"]
 ```
 
@@ -230,8 +237,9 @@ def task(input, expected):
 
 Phoenix binds experiment evaluator arguments by name: `output` is the task's result and `metadata` is the example's metadata. `run_experiment` calls evaluators synchronously, so the wrapper uses `asyncio.run(...)` around the metric's `ascore`. Return a dictionary with `score` and `label`.
 
-```python
-def nv_response_groundedness_eval(output, metadata):
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#evaluator */}
+```python app.py
+def nv_response_groundedness_eval(output: Any, metadata: dict[str, Any]) -> dict[str, Any]:
     result = asyncio.run(
         response_groundedness.ascore(
             response=output if isinstance(output, str) else str(output),
@@ -247,7 +255,8 @@ def nv_response_groundedness_eval(output, metadata):
 
 ### Run the experiment
 
-```python
+{/* snippet: examples/docs/ragas-nvidia-rag-metrics/python/app.py#experiment */}
+```python app.py
 from phoenix.client.experiments import run_experiment
 
 EXPERIMENT_NAME = f"nv-ragas-experiment-example-{TIMESTAMP}"
@@ -264,10 +273,11 @@ flow2_display = pd.DataFrame(
     [
         {
             "output": outputs[ev.experiment_run_id],
-            "score":  ev.result["score"],
-            "label":  ev.result["label"],
+            "score": ev.result.get("score"),
+            "label": ev.result.get("label"),
         }
         for ev in experiment["evaluation_runs"]
+        if isinstance(ev.result, dict)
     ]
 ).sort_values("score", ascending=False, ignore_index=True)
 print("Flow 2 results:")
@@ -292,10 +302,8 @@ Open **Datasets** in Phoenix and select `nv-ragas-experiment-example-ds-<timesta
 - **Spans never appear.** Confirm `PHOENIX_COLLECTOR_ENDPOINT` points at your Phoenix instance and, if authentication is enabled, that `PHOENIX_API_KEY` is set.
 - **Using `AnswerAccuracy` or `ContextRelevance` instead.** Swap `ResponseGroundedness` for `AnswerAccuracy` (requires a reference answer) or `ContextRelevance` (requires the user input and retrieved contexts). The wiring is otherwise identical. See the [Ragas NVIDIA metrics docs](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/) for each metric's required fields.
 
-## Resources
+## Related
 
-<CardGroup>
-  <Card title="Ragas NVIDIA metrics documentation" href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/" icon="book" horizontal />
-  <Card title="Ragas on GitHub" href="https://github.com/explodinggradients/ragas" icon="github" horizontal />
-  <Card title="Ragas evaluation with Phoenix" href="/docs/phoenix/integrations/evaluation-integrations/ragas" icon="book" horizontal />
-</CardGroup>
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ragas.avif" href="/docs/phoenix/integrations/evaluation-integrations/ragas" title="Ragas"/>
+</Columns>
