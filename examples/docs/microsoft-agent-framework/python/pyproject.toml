@@ -1,0 +1,13 @@
+[project]
+name = "docs-example-microsoft-agent-framework"
+version = "0.0.0"
+description = "Runnable code behind the Microsoft Agent Framework integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-agent-framework",
+  "agent-framework-openai",
+]
+
+[tool.uv]
+package = false

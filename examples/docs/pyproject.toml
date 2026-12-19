@@ -18,10 +18,13 @@ dev = ["pyright"]
 
 [tool.uv]
 required-version = ">=0.13.7,<0.14"
-# The Semantic Kernel example needs openlit, which caps openai below 3 and
-# anthropic below 1, and semantic-kernel, which caps pydantic below 2.14 (the
-# floor litellm sets on Python 3.15). Resolve it apart from the examples that
-# need newer versions, so they keep the versions their pages document.
+# Some examples need versions that the others cannot install with. uv resolves
+# each pair below apart, so every example keeps the versions its page documents:
+# - openlit (the OpenLIT and Semantic Kernel examples) caps openai below 3 and
+#   anthropic below 1, and semantic-kernel caps pydantic below 2.14 (the floor
+#   litellm sets on Python 3.15).
+# - pyagentspec[langgraph] (the Agent Spec example) caps langchain-openai below
+#   1.3, and so openai below 3.
 conflicts = [
   [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-anthropic" }],
   [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-anthropic", group = "evals" }],
@@ -35,6 +38,10 @@ conflicts = [
   [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-mistralai", group = "evals" }],
   [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-vertexai" }],
   [{ package = "docs-example-semantic-kernel" }, { package = "docs-example-vertexai", group = "evals" }],
+  [{ package = "docs-example-openlit" }, { package = "docs-example-anthropic" }],
+  [{ package = "docs-example-openlit" }, { package = "docs-example-anthropic", group = "evals" }],
+  [{ package = "docs-example-openlit" }, { package = "docs-example-openai" }],
+  [{ package = "docs-example-agentspec" }, { package = "docs-example-openai" }],
 ]
 
 [tool.pyright]
