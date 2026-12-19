@@ -43,6 +43,8 @@ px_client = Client()
 # docs:end evaluator
 
 # docs:start trace
+from datetime import datetime, timezone
+
 from openai import OpenAI
 from phoenix.otel import register
 
@@ -52,6 +54,9 @@ PROJECT_NAME = os.environ.get(
 
 # auto_instrument=True picks up the installed OpenInference OpenAI instrumentor.
 tracer_provider = register(project_name=PROJECT_NAME, auto_instrument=True)
+
+# Fetch only the spans that this run creates, even in a project that has older spans.
+traced_after = datetime.now(timezone.utc)
 
 oai = OpenAI()
 for row in ROWS:
@@ -78,7 +83,9 @@ print(f"Project: {PROJECT_NAME}")
 spans_df = None
 for _ in range(12):
     time.sleep(5)
-    spans_df = px_client.spans.get_spans_dataframe(project_identifier=PROJECT_NAME)
+    spans_df = px_client.spans.get_spans_dataframe(
+        project_identifier=PROJECT_NAME, start_time=traced_after
+    )
     if len(spans_df) >= len(ROWS):
         break
 else:
