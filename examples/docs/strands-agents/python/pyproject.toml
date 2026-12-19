@@ -6,7 +6,7 @@ requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
   "openinference-instrumentation-strands-agents",
-  "strands-agents",
+  "strands-agents>=1.0.0",
   "openai",
 ]
 

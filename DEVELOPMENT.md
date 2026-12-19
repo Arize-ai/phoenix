@@ -73,7 +73,7 @@ Open [http://localhost:6006](http://localhost:6006). If authentication is enable
 
 `pnpm dev` also starts a `datagen` process that continuously replays recorded OpenInference traces (one project per recorded application by default), so the dev server always has live traffic. See [Synthetic Trace Traffic](#synthetic-trace-traffic) to configure or disable it.
 
-To send your own traces to your dev server, point any OpenInference/OpenTelemetry instrumented app at `http://localhost:6006` (for example, `PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006`). See the [Vercel AI SDK tracing guide](https://arize.com/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js) or the runnable [AI SDK agent example](./js/examples/apps/ai-sdk-agent) for a minimal traced agent.
+To send your own traces to your dev server, point any OpenInference/OpenTelemetry instrumented app at `http://localhost:6006` (for example, `PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006`). See the [Vercel AI SDK tracing guide](https://arize.com/docs/phoenix/integrations/agent-frameworks/vercel) or the runnable [AI SDK agent example](./js/examples/apps/ai-sdk-agent) for a minimal traced agent.
 
 If a step fails, consult the detailed setup instructions below.
 

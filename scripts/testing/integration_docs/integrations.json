@@ -312,15 +312,17 @@
     },
     {
       "id": "strands-agents-python-lint",
-      "document": "docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/strands-agents.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Strands Agents",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
-        "language": "python"
+        "language": "python",
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "verification": {
         "kind": "phoenix_spans"
@@ -531,17 +533,20 @@
     },
     {
       "id": "llamaindex-python",
-      "document": "docs/phoenix/integrations/python/llamaindex/llamaindex-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/llamaindex.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run LlamaIndex",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
         "source": "section_code",
-        "language": "python"
+        "language": "python",
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -555,23 +560,24 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "dspy-python",
-      "document": "docs/phoenix/integrations/python/dspy/dspy-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/dspy.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run DSPy",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -585,8 +591,7 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "haystack-python",
@@ -620,18 +625,20 @@
     },
     {
       "id": "langgraph-python",
-      "document": "docs/phoenix/integrations/python/langgraph/langgraph-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/langgraph.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run LangGraph",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -645,8 +652,7 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "agno-python",
@@ -709,18 +715,20 @@
     },
     {
       "id": "autogen-agentchat-python",
-      "document": "docs/phoenix/integrations/python/autogen/autogen-agentchat-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/autogen.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run AutoGen AgentChat",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -734,52 +742,24 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
-    },
-    {
-      "id": "autogen-python",
-      "document": "docs/phoenix/integrations/python/autogen/autogen-tracing.mdx",
-      "language": "python",
-      "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Autogen",
-      "required_env": [
-        "OPENAI_API_KEY"
-      ],
-      "setup": {
-        "source": "referenced_components",
-        "language": "python",
-        "project_name_prop": "projectName"
-      },
-      "output": {
-        "require_non_empty": true
-      },
-      "verification": {
-        "kind": "phoenix_spans",
-        "span_kind": "LLM",
-        "required_attributes": [
-          "llm.model_name"
-        ],
-        "non_empty_attributes": [
-          "llm.model_name"
-        ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "llamaindex-workflows-python",
-      "document": "docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/llamaindex.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run LlamaIndex Workflows",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Trace a workflow",
       "required_env": [
         "OPENAI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
         "source": "section_code",
-        "language": "python"
+        "language": "python",
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -793,8 +773,7 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "microsoft-agent-framework-python",
@@ -864,18 +843,20 @@
     },
     {
       "id": "smolagents-python",
-      "document": "docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Create & Run an Agent",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -889,8 +870,7 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "beeai-python",
@@ -985,17 +965,19 @@
     },
     {
       "id": "pydantic-ai-python",
-      "document": "docs/phoenix/integrations/python/pydantic/pydantic-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/pydantic.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Basic Usage",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
       "setup": {
         "source": "section_code",
-        "language": "python"
+        "language": "python",
+        "filename": "instrumentation.py"
       },
       "output": {
         "require_non_empty": true
@@ -1076,17 +1058,19 @@
     },
     {
       "id": "mastra-typescript",
-      "document": "docs/phoenix/integrations/typescript/mastra/mastra-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/mastra.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Create Agents and Tools",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
       "setup": {
         "source": "section_code",
-        "language": "javascript"
+        "language": "javascript",
+        "filename": "observability.js"
       },
       "output": {
         "require_non_empty": true
@@ -1104,11 +1088,12 @@
     },
     {
       "id": "vercel-ai-sdk-typescript",
-      "document": "docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/vercel.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
-      "install_section": "Installation",
-      "setup_section": "Setup",
-      "run_section": "Run Vercel AI SDK",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
@@ -1612,15 +1597,17 @@
     },
     {
       "id": "temporal-python-always-skip",
-      "document": "docs/phoenix/integrations/python/temporal/temporal-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/temporal.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Temporal",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
-        "language": "python"
+        "language": "python",
+        "filename": "instrumentation.py"
       },
       "verification": {
         "kind": "phoenix_spans"
@@ -1823,10 +1810,12 @@
     },
     {
       "id": "nemo-agent-always-skip",
-      "document": "docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/nvidia.mdx",
+      "tab": "Python",
       "language": "skip",
-      "install_section": "",
-      "run_section": "",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "skip_only",
@@ -1956,43 +1945,13 @@
       }
     },
     {
-      "id": "google-adk-provider-python",
-      "document": "docs/phoenix/integrations/llm-providers/google-adk/google-adk-tracing.mdx",
-      "language": "python",
-      "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Observe",
-      "required_env": [
-        "GOOGLE_API_KEY"
-      ],
-      "setup": {
-        "source": "referenced_components",
-        "language": "python",
-        "project_name_prop": "projectName",
-        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
-      },
-      "output": {
-        "require_non_empty": true
-      },
-      "verification": {
-        "kind": "phoenix_spans",
-        "span_kind": "LLM",
-        "required_attributes": [
-          "llm.model_name"
-        ],
-        "non_empty_attributes": [
-          "llm.model_name"
-        ]
-      },
-      "python_version": "3.11"
-    },
-    {
       "id": "google-adk-java",
-      "document": "docs/phoenix/integrations/java/google-adk/google-adk-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/google-adk.mdx",
+      "tab": "Java",
       "language": "java",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Google ADK",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "GOOGLE_API_KEY"
       ],
@@ -2005,8 +1964,8 @@
           {
             "filename": "Main.java",
             "sections": [
-              "Setup",
-              "Run Google ADK"
+              "Connect to Phoenix",
+              "Run your app"
             ],
             "compose": "main"
           }
@@ -2028,18 +1987,19 @@
     },
     {
       "id": "google-adk-python",
-      "document": "docs/phoenix/integrations/python/google-adk/google-adk-tracing.mdx",
+      "document": "docs/phoenix/integrations/agent-frameworks/google-adk.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup <a href=\"#setup\" id=\"setup\"></a>",
-      "run_section": "Observe <a href=\"#observe\" id=\"observe\"></a>",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "GOOGLE_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName",
         "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
@@ -2054,8 +2014,7 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "claude-agent-sdk-python",

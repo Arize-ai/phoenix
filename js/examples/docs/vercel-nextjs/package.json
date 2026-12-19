@@ -8,15 +8,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/otel": "^1.0.152",
+    "@ai-sdk/otel": "catalog:",
     "@arizeai/openinference-semantic-conventions": "^2.18.1",
-    "@arizeai/openinference-vercel": "^3.3.3",
+    "@arizeai/openinference-vercel": "catalog:",
     "@opentelemetry/api": "^1.9.0",
     "@vercel/otel": "^2.3.0",
-    "ai": "^7.0.152"
+    "ai": "catalog:"
   },
   "devDependencies": {
-    "@ai-sdk/openai": "^4.0.108",
+    "@ai-sdk/openai": "catalog:",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:"

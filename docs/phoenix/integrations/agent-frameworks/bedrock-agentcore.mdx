@@ -7,7 +7,7 @@ description: "Trace Strands agents that you deploy on AWS Bedrock AgentCore Runt
 | --- | --- | --- |
 | Python | Agent, chain and LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-strands-agents) |
 
-[AWS Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a managed runtime for agentic applications. Your agent code runs as a containerized service that AWS provisions and operates. AgentCore works with Strands Agents, CrewAI, LangGraph, LlamaIndex, Google ADK and the OpenAI Agents SDK. The agent exports its spans to Phoenix through the same span processor as the [Strands Agents integration](/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing).
+[AWS Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a managed runtime for agentic applications. Your agent code runs as a containerized service that AWS provisions and operates. AgentCore works with Strands Agents, CrewAI, LangGraph, LlamaIndex, Google ADK and the OpenAI Agents SDK. The agent exports its spans to Phoenix through the same span processor as the [Strands Agents integration](/docs/phoenix/integrations/agent-frameworks/strands-agents).
 
 <Note>
   This is a deployment workflow. The AgentCore starter toolkit ships your agent file to AWS: it provisions an ECR repository, builds and pushes the agent container, creates an IAM execution role, and launches the runtime. The deployed container sends spans over the network, so it needs a Phoenix instance that it can reach, such as a self-hosted Phoenix with a public endpoint. A `localhost` Phoenix works only when you run the agent locally.
@@ -176,7 +176,7 @@ description: "Trace Strands agents that you deploy on AWS Bedrock AgentCore Runt
         ```
       </Step>
       <Step title="See the trace">
-        Open the project in Phoenix. Each invocation is one trace, with the same shape as a [Strands Agents](/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing) trace: an `invoke_agent OceanAssistant` agent span around an `execute_event_loop_cycle` chain span and a `chat` LLM span for the `us.anthropic.claude-sonnet-4-6` call, with the prompt, the response and the token usage. The first invocation after `launch` can take a minute or two while the container starts.
+        Open the project in Phoenix. Each invocation is one trace, with the same shape as a [Strands Agents](/docs/phoenix/integrations/agent-frameworks/strands-agents) trace: an `invoke_agent OceanAssistant` agent span around an `execute_event_loop_cycle` chain span and a `chat` LLM span for the `us.anthropic.claude-sonnet-4-6` call, with the prompt, the response and the token usage. The first invocation after `launch` can take a minute or two while the container starts.
       </Step>
     </Steps>
 

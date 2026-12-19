@@ -5,9 +5,9 @@ description = "Runnable code behind the Bedrock AgentCore integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "bedrock-agentcore",
-  "bedrock-agentcore-starter-toolkit",
+  "bedrock-agentcore-starter-toolkit>=0.3.0",
   "openinference-instrumentation-strands-agents",
-  "strands-agents",
+  "strands-agents>=1.0.0",
   "arize-phoenix-otel",
 ]
 

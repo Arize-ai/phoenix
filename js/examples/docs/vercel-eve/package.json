@@ -8,15 +8,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@arizeai/openinference-vercel": "^3.3.3",
+    "@arizeai/openinference-vercel": "catalog:",
     "@arizeai/phoenix-otel": "workspace:*"
   },
   "devDependencies": {
-    "@ai-sdk/openai": "^4.0.108",
+    "@ai-sdk/openai": "catalog:",
     "@types/node": "catalog:",
-    "ai": "^7.0.152",
+    "ai": "catalog:",
     "eve": "^0.25.3",
     "typescript": "catalog:",
-    "zod": "^4.6.7"
+    "zod": "catalog:"
   }
 }

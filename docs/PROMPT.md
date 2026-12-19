@@ -87,24 +87,24 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 | Detection signal | Integration | Doc URL |
 |---|---|---|
 | `langchain` | LangChain | https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain |
-| `langgraph` | LangGraph | https://arize.com/docs/phoenix/integrations/python/langgraph |
-| `llama_index` | LlamaIndex | https://arize.com/docs/phoenix/integrations/python/llamaindex |
+| `langgraph` | LangGraph | https://arize.com/docs/phoenix/integrations/agent-frameworks/langgraph |
+| `llama_index` | LlamaIndex | https://arize.com/docs/phoenix/integrations/agent-frameworks/llamaindex |
 | `crewai` | CrewAI | https://arize.com/docs/phoenix/integrations/python/crewai |
-| `dspy` | DSPy | https://arize.com/docs/phoenix/integrations/python/dspy |
+| `dspy` | DSPy | https://arize.com/docs/phoenix/integrations/agent-frameworks/dspy |
 | `ag2` | AG2 | https://arize.com/docs/phoenix/integrations/python/ag2 |
-| `autogen` | AutoGen | https://arize.com/docs/phoenix/integrations/python/autogen |
-| `pydantic_ai` | Pydantic AI | https://arize.com/docs/phoenix/integrations/python/pydantic |
+| `autogen` | AutoGen | https://arize.com/docs/phoenix/integrations/agent-frameworks/autogen |
+| `pydantic_ai` | Pydantic AI | https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic |
 | `haystack` | Haystack | https://arize.com/docs/phoenix/integrations/python/haystack |
 | `guardrails` | Guardrails AI | https://arize.com/docs/phoenix/integrations/python/guardrails-ai |
-| `smolagents` | Hugging Face Smolagents | https://arize.com/docs/phoenix/integrations/python/hugging-face-smolagents |
+| `smolagents` | Hugging Face Smolagents | https://arize.com/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents |
 | `instructor` | Instructor | https://arize.com/docs/phoenix/integrations/python/instructor |
 | `agno` | Agno | https://arize.com/docs/phoenix/integrations/python/agno |
-| `google.adk` or `google_adk` | Google ADK | https://arize.com/docs/phoenix/integrations/python/google-adk |
+| `google.adk` or `google_adk` | Google ADK | https://arize.com/docs/phoenix/integrations/agent-frameworks/google-adk |
 | `mcp` or `modelcontextprotocol` | MCP | https://arize.com/docs/phoenix/integrations/python/mcp-tracing |
 | `portkey` | Portkey | https://arize.com/docs/phoenix/integrations/python/portkey |
 | `beeai` | BeeAI | https://arize.com/docs/phoenix/integrations/python/beeai |
-| `graphite` | Graphite | https://arize.com/docs/phoenix/integrations/python/graphite |
-| `nemo` or `nvidia` | NVIDIA NeMo | https://arize.com/docs/phoenix/integrations/python/nvidia |
+| `graphite` | Graphite | https://arize.com/docs/phoenix/integrations/agent-frameworks/graphite |
+| `nemo` or `nvidia` | NVIDIA NeMo | https://arize.com/docs/phoenix/integrations/agent-frameworks/nvidia |
 | `agentspec` | Agent Spec | https://arize.com/docs/phoenix/integrations/python/agentspec |
 
 ### TypeScript/JavaScript Frameworks
@@ -112,8 +112,8 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 | Detection signal | Integration | Doc URL |
 |---|---|---|
 | `langchain` or `@langchain/core` (in `package.json`) | LangChain JS | https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain |
-| `@mastra/core` (in `package.json`) | Mastra | https://arize.com/docs/phoenix/integrations/typescript/mastra |
-| `@vercel/ai` or `ai` (in `package.json` — **must** be corroborated by `@vercel/ai` in dependencies or `import { ... } from 'ai'` in source) | Vercel AI SDK | https://arize.com/docs/phoenix/integrations/typescript/vercel |
+| `@mastra/core` (in `package.json`) | Mastra | https://arize.com/docs/phoenix/integrations/agent-frameworks/mastra |
+| `@vercel/ai` or `ai` (in `package.json` — **must** be corroborated by `@vercel/ai` in dependencies or `import { ... } from 'ai'` in source) | Vercel AI SDK | https://arize.com/docs/phoenix/integrations/agent-frameworks/vercel |
 | `@i-am-bee` (in `package.json`) | BeeAI JS | https://arize.com/docs/phoenix/integrations/typescript/beeai |
 | `@modelcontextprotocol` (in `package.json`) | MCP (TS) | https://arize.com/docs/phoenix/integrations/typescript/mcp |
 
@@ -123,7 +123,7 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 |---|---|---|
 | `langchain4j` (in `pom.xml` or `build.gradle`) | LangChain4j | https://arize.com/docs/phoenix/integrations/java/langchain4j |
 | `spring-ai` (in `pom.xml` or `build.gradle`) | Spring AI | https://arize.com/docs/phoenix/integrations/java/springai |
-| `arconia` or `spring-ai` (in `pom.xml` or `build.gradle`) | Arconia for Spring AI | https://arize.com/docs/phoenix/integrations/java/arconia |
+| `arconia` or `spring-ai` (in `pom.xml` or `build.gradle`) | Arconia for Spring AI | https://arize.com/docs/phoenix/integrations/agent-frameworks/arconia |
 | `com.anthropic:anthropic-java` (in `pom.xml` or `build.gradle`) with Claude Managed Agents calls (`client.beta().agents()`, `client.beta().sessions()`) | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing |
 
 ### Go
