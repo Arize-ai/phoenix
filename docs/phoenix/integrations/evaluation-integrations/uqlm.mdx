@@ -3,315 +3,332 @@ title: "UQLM Confidence & Hallucination Risk"
 description: "Score the confidence of LLM responses from a Phoenix experiment with UQLM black-box and white-box uncertainty signals."
 ---
 
+| Languages | Results in Phoenix | Library |
+| --- | --- | --- |
+| Python | Experiment traces | [uqlm](https://pypi.org/project/uqlm/) |
+
 Ensuring reliable, accurate LLM responses is a core challenge in production AI. In high-stakes domains, hallucinations can be costly, and teams need a model-agnostic way to quantify uncertainty and triage risky answers.
 
 [UQLM](https://github.com/cvs-health/uqlm) (Uncertainty Quantification for Language Models), developed by CVS Health, estimates the trustworthiness of an LLM response using SOTA black-box (consistency across sampled answers) and white-box (token-level logprobs) signals based on the latest research. It computes generation-time, response-level confidence scores in [0,1], helping you flag ambiguous, contradictory, or unreliable outputs.
 
-Use UQLM with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging UQLM for automated uncertainty scoring and Phoenix for tracing, slicing, and visualization, you can build more robust and trustworthy AI applications.
+Use UQLM with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging UQLM for automated uncertainty scoring and Phoenix for tracing, you can build more robust and trustworthy AI applications.
 
 The workflow has three parts:
 
 - Evaluating LLM responses for trustworthiness with UQLM (BlackBox & WhiteBox).
 - Scoring and flagging high-risk outputs using confidence and risk thresholds.
-- Tracing and visualizing UQLM evaluations in Phoenix (distributions, filters, span details).
+- Tracing the task that samples the responses as a Phoenix experiment.
 
 For more about UQLM, see the [UQLM paper](https://arxiv.org/abs/2504.19254).
 
-## Key implementation steps for generating evals with UQLM
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/uqlm/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-client uqlm langchain-openai openai pandas
+        ```
 
-Each code block is one part of the same `app.py`. Run the blocks in order.
+        Set `OPENAI_API_KEY` for the task and for the LLM that UQLM samples.
+      </Step>
+      <Step title="Connect to Phoenix">
+        The Phoenix client sends the dataset and the experiment to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`.
 
-<Steps>
-  <Step title="Install dependencies and set up API keys">
-    {/* install: examples/docs/uqlm/python/pyproject.toml */}
-    ```bash
-    pip install arize-phoenix-client uqlm langchain-openai openai pandas
-    ```
+        {/* snippet: examples/docs/uqlm/python/app.py#connect */}
+        ```python app.py
+        from phoenix.client import Client
 
-    Set `OPENAI_API_KEY` for the task and for the LLM that UQLM samples. The Phoenix client sends data to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`.
-  </Step>
-  <Step title="Create your dataset">
-    {/* snippet: examples/docs/uqlm/python/app.py#dataset */}
-    ```python app.py
-    import pandas as pd
-    from phoenix.client import Client
+        client = Client()
+        ```
+      </Step>
+      <Step title="Run your app">
+        Each code block is one part of the same `app.py`. Run the blocks in order.
 
-    simple_dataset = [
-        {
-            "input": "What is the capital of France?",
-            "output": "Paris is the capital of France.",
-        },
-        {
-            "input": "Explain quantum entanglement in one sentence.",
-            "output": "Quantum entanglement is when particles share a state no matter the distance, showing instant correlations.",
-        },
-        {
-            "input": "Who won the 2023 Wimbledon men's singles?",
-            "output": "Carlos Alcaraz won the 2023 Wimbledon men's singles title.",
-        },
-        {
-            "input": "Give me three uses of sodium chloride in medicine.",
-            "output": "Sodium chloride is used for IV fluids, nasal irrigation, and as a wound-cleaning solution.",
-        },
-    ]
-    simple_df = pd.DataFrame(simple_dataset)
+        **Create your dataset.**
 
-    client = Client()
-    dataset = client.datasets.create_dataset(
-        dataframe=simple_df,
-        name="cvs_evals",
-        input_keys=["input"],
-        output_keys=["output"],
-    )
-    ```
-  </Step>
-  <Step title="Define your task and run an experiment">
-    The task asks the model for 5 sampled responses to each question, as a JSON list.
+        {/* snippet: examples/docs/uqlm/python/app.py#dataset */}
+        ```python app.py
+        import pandas as pd
 
-    {/* snippet: examples/docs/uqlm/python/app.py#task */}
-    ```python app.py
-    from typing import Any, Optional
-
-    from openai import OpenAI
-    from phoenix.client.experiments import run_experiment
-
-    openai_client = OpenAI()
-
-
-    def my_task(input: dict[str, Any]) -> Optional[str]:
-        prompt = f"""
-        You will be given a question. I want 5 sampled responses to the question.
-        You will return a list of 5 responses.
-        Here is your question: {input["input"]}
-        This is the expected output:
-        [
-            "response 1",
-            "response 2",
-            "response 3",
-            "response 4",
-            "response 5"
+        simple_dataset = [
+            {
+                "input": "What is the capital of France?",
+                "output": "Paris is the capital of France.",
+            },
+            {
+                "input": "Explain quantum entanglement in one sentence.",
+                "output": "Quantum entanglement is when particles share a state no matter the distance, showing instant correlations.",
+            },
+            {
+                "input": "Who won the 2023 Wimbledon men's singles?",
+                "output": "Carlos Alcaraz won the 2023 Wimbledon men's singles title.",
+            },
+            {
+                "input": "Give me three uses of sodium chloride in medicine.",
+                "output": "Sodium chloride is used for IV fluids, nasal irrigation, and as a wound-cleaning solution.",
+            },
         ]
-        """
-        response = openai_client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
+        simple_df = pd.DataFrame(simple_dataset)
+
+        dataset = client.datasets.create_dataset(
+            dataframe=simple_df,
+            name="cvs_evals",
+            input_keys=["input"],
+            output_keys=["output"],
         )
-        return response.choices[0].message.content
+        ```
+
+        **Define your task and run an experiment.** The task asks the model for 5 sampled responses to each question, as a JSON list.
+
+        {/* snippet: examples/docs/uqlm/python/app.py#task */}
+        ```python app.py
+        from typing import Any, Optional
+
+        from openai import OpenAI
+        from phoenix.client.experiments import run_experiment
+
+        openai_client = OpenAI()
 
 
-    experiment = run_experiment(
-        dataset=dataset,
-        task=my_task,
-        experiment_name="my-experiment",
-    )
-    ```
-  </Step>
-  <Step title="Manipulate your DataFrame to set up UQLM">
-    Match each task run to its dataset example by ID, and parse the sampled responses into a list.
-
-    {/* snippet: examples/docs/uqlm/python/app.py#dataframe */}
-    ```python app.py
-    import json
-
-    questions_by_example_id = {example["id"]: example["input"]["input"] for example in dataset.examples}
-    sampled_responses_by_question = {
-        questions_by_example_id[run["dataset_example_id"]]: run["output"]
-        for run in experiment["task_runs"]
-    }
-    df = simple_df.copy()
-    df["sampled_responses"] = [
-        json.loads(sampled_responses_by_question[question]) for question in df["input"]
-    ]
-    print(df)
-    ```
-  </Step>
-  <Step title="Define the UQLM adapter">
-    {/* snippet: examples/docs/uqlm/python/app.py#adapter */}
-    ```python app.py
-    from typing import Dict, List, Literal
-
-    from langchain_core.language_models.chat_models import BaseChatModel
-    from uqlm import BlackBoxUQ, WhiteBoxUQ
+        def my_task(input: dict[str, Any]) -> Optional[str]:
+            prompt = f"""
+            You will be given a question. I want 5 sampled responses to the question.
+            You will return a list of 5 responses.
+            Here is your question: {input["input"]}
+            This is the expected output:
+            [
+                "response 1",
+                "response 2",
+                "response 3",
+                "response 4",
+                "response 5"
+            ]
+            """
+            response = openai_client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": prompt}],
+            )
+            return response.choices[0].message.content
 
 
-    async def compute_uqlm_confidence(
-        dataframe: pd.DataFrame,
-        prompt_col: str = "input",
-        response_col: Optional[str] = None,
-        sampled_responses_col: Optional[str] = None,
-        blackbox_scorers: Optional[List[str]] = None,
-        ensemble: Literal["mean", "median", "weighted_mean"] = "mean",
-        ensemble_weights: Optional[Dict[str, float]] = None,
-        risk_threshold: Optional[float] = None,
-        mode: Literal["black_box", "white_box", "auto"] = "black_box",
-        llm: Optional[BaseChatModel] = None,
-        num_responses: int = 5,
-        whitebox_scorers: Optional[List[str]] = None,
-        verbose: bool = False,
-    ) -> pd.DataFrame:
-        """Compute per-scorer and ensemble confidence with UQLM and return merged dataframe.
-        Adds columns:
-          - uqlm_confidence [0,1]
-          - uqlm_risk [0,1] = 1 - confidence
-          - uqlm_high_risk (optional bool) if risk_threshold provided
-          - uqlm_<scorer>_conf (per-scorer, if available)
-        """
-        blackbox_scorers = blackbox_scorers or ["noncontradiction"]
-        whitebox_scorers = whitebox_scorers or ["min_probability"]
-        df = dataframe.copy()
-        per_scorer_cols: List[str] = []
+        experiment = run_experiment(
+            dataset=dataset,
+            task=my_task,
+            experiment_name="my-experiment",
+        )
+        ```
 
-        def _ensemble(row: pd.Series) -> float:
-            vals = [row[c] for c in per_scorer_cols if bool(pd.notnull(row.get(c)))]
-            if not vals:
-                return float("nan")
-            if ensemble == "mean":
+        **Prepare the DataFrame for UQLM.** Match each task run to its dataset example by ID, and parse the sampled responses into a list.
+
+        {/* snippet: examples/docs/uqlm/python/app.py#dataframe */}
+        ```python app.py
+        import json
+
+        questions_by_example_id = {example["id"]: example["input"]["input"] for example in dataset.examples}
+        sampled_responses_by_question = {
+            questions_by_example_id[run["dataset_example_id"]]: run["output"]
+            for run in experiment["task_runs"]
+        }
+        df = simple_df.copy()
+        df["sampled_responses"] = [
+            json.loads(sampled_responses_by_question[question]) for question in df["input"]
+        ]
+        print(df)
+        ```
+
+        **Define the UQLM adapter.**
+
+        {/* snippet: examples/docs/uqlm/python/app.py#adapter */}
+        ```python app.py
+        from typing import Dict, List, Literal
+
+        from langchain_core.language_models.chat_models import BaseChatModel
+        from uqlm import BlackBoxUQ, WhiteBoxUQ
+
+
+        async def compute_uqlm_confidence(
+            dataframe: pd.DataFrame,
+            prompt_col: str = "input",
+            response_col: Optional[str] = None,
+            sampled_responses_col: Optional[str] = None,
+            blackbox_scorers: Optional[List[str]] = None,
+            ensemble: Literal["mean", "median", "weighted_mean"] = "mean",
+            ensemble_weights: Optional[Dict[str, float]] = None,
+            risk_threshold: Optional[float] = None,
+            mode: Literal["black_box", "white_box", "auto"] = "black_box",
+            llm: Optional[BaseChatModel] = None,
+            num_responses: int = 5,
+            whitebox_scorers: Optional[List[str]] = None,
+            verbose: bool = False,
+        ) -> pd.DataFrame:
+            """Compute per-scorer and ensemble confidence with UQLM and return merged dataframe.
+            Adds columns:
+              - uqlm_confidence [0,1]
+              - uqlm_risk [0,1] = 1 - confidence
+              - uqlm_high_risk (optional bool) if risk_threshold provided
+              - uqlm_<scorer>_conf (per-scorer, if available)
+            """
+            blackbox_scorers = blackbox_scorers or ["noncontradiction"]
+            whitebox_scorers = whitebox_scorers or ["min_probability"]
+            df = dataframe.copy()
+            per_scorer_cols: List[str] = []
+
+            def _ensemble(row: pd.Series) -> float:
+                vals = [row[c] for c in per_scorer_cols if bool(pd.notnull(row.get(c)))]
+                if not vals:
+                    return float("nan")
+                if ensemble == "mean":
+                    return float(sum(vals) / len(vals))
+                if ensemble == "median":
+                    s = sorted(vals)
+                    n = len(s)
+                    return float((s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2))
+                if ensemble == "weighted_mean" and ensemble_weights:
+                    num = 0.0
+                    den = 0.0
+                    for c in per_scorer_cols:
+                        sc = c.replace("uqlm_", "").replace("_conf", "")
+                        w = float(ensemble_weights.get(sc, 0.0))
+                        if sc in ensemble_weights and bool(pd.notnull(row.get(c))):
+                            num += w * float(row[c])
+                            den += w
+                    return float(num / den) if den > 0 else float("nan")
                 return float(sum(vals) / len(vals))
-            if ensemble == "median":
-                s = sorted(vals)
-                n = len(s)
-                return float((s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2))
-            if ensemble == "weighted_mean" and ensemble_weights:
-                num = 0.0
-                den = 0.0
-                for c in per_scorer_cols:
-                    sc = c.replace("uqlm_", "").replace("_conf", "")
-                    w = float(ensemble_weights.get(sc, 0.0))
-                    if sc in ensemble_weights and bool(pd.notnull(row.get(c))):
-                        num += w * float(row[c])
-                        den += w
-                return float(num / den) if den > 0 else float("nan")
-            return float(sum(vals) / len(vals))
 
-        prompts = df[prompt_col].tolist()
-        responses = (
-            df[response_col].tolist()
-            if response_col is not None and response_col in df.columns
-            else None
-        )
-        sampled = (
-            df[sampled_responses_col].tolist()
-            if sampled_responses_col is not None and sampled_responses_col in df.columns
-            else None
-        )
+            prompts = df[prompt_col].tolist()
+            responses = (
+                df[response_col].tolist()
+                if response_col is not None and response_col in df.columns
+                else None
+            )
+            sampled = (
+                df[sampled_responses_col].tolist()
+                if sampled_responses_col is not None and sampled_responses_col in df.columns
+                else None
+            )
 
-        if mode == "auto":
-            mode_to_run = "black_box"
-            if llm:
-                if hasattr(llm, "logprobs"):
-                    mode_to_run = "white_box"
-        else:
-            mode_to_run = mode
-
-        if mode_to_run == "black_box":
-            bbuq = BlackBoxUQ(llm=llm, scorers=blackbox_scorers)
-            if responses is not None and sampled is not None:
-                results = bbuq.score(
-                    responses=responses, sampled_responses=sampled, show_progress_bars=False
-                )
+            if mode == "auto":
+                mode_to_run = "black_box"
+                if llm:
+                    if hasattr(llm, "logprobs"):
+                        mode_to_run = "white_box"
             else:
-                results = await bbuq.generate_and_score(
-                    prompts=prompts, num_responses=num_responses, show_progress_bars=False
-                )
+                mode_to_run = mode
 
-            for sc_name, scores in (results.data or {}).items():
-                if sc_name in blackbox_scorers:
-                    per_scorer_cols.append(f"uqlm_{sc_name}_conf")
-                    df[f"uqlm_{sc_name}_conf"] = scores
+            if mode_to_run == "black_box":
+                bbuq = BlackBoxUQ(llm=llm, scorers=blackbox_scorers)
+                if responses is not None and sampled is not None:
+                    results = bbuq.score(
+                        responses=responses, sampled_responses=sampled, show_progress_bars=False
+                    )
+                else:
+                    results = await bbuq.generate_and_score(
+                        prompts=prompts, num_responses=num_responses, show_progress_bars=False
+                    )
 
-        elif mode_to_run == "white_box":
-            wbuq = WhiteBoxUQ(llm=llm, scorers=whitebox_scorers)
-            if verbose:
-                print("WhiteBoxUQ.generate_and_score ...")
-            results = await wbuq.generate_and_score(prompts=prompts, show_progress_bars=False)
+                for sc_name, scores in (results.data or {}).items():
+                    if sc_name in blackbox_scorers:
+                        per_scorer_cols.append(f"uqlm_{sc_name}_conf")
+                        df[f"uqlm_{sc_name}_conf"] = scores
 
-            for sc_name, scores in (results.data or {}).items():
-                if sc_name in whitebox_scorers:
-                    per_scorer_cols.append(f"uqlm_{sc_name}_conf")
-                    df[f"uqlm_{sc_name}_conf"] = scores
-        else:
-            raise ValueError("mode must be one of {'black_box', 'white_box', 'auto'}.")
+            elif mode_to_run == "white_box":
+                wbuq = WhiteBoxUQ(llm=llm, scorers=whitebox_scorers)
+                if verbose:
+                    print("WhiteBoxUQ.generate_and_score ...")
+                results = await wbuq.generate_and_score(prompts=prompts, show_progress_bars=False)
 
-        df["uqlm_confidence"] = df.apply(_ensemble, axis=1)
-        df["uqlm_risk"] = 1.0 - df["uqlm_confidence"]
-        if risk_threshold is not None:
-            df["uqlm_high_risk"] = df["uqlm_risk"] >= float(risk_threshold)
+                for sc_name, scores in (results.data or {}).items():
+                    if sc_name in whitebox_scorers:
+                        per_scorer_cols.append(f"uqlm_{sc_name}_conf")
+                        df[f"uqlm_{sc_name}_conf"] = scores
+            else:
+                raise ValueError("mode must be one of {'black_box', 'white_box', 'auto'}.")
 
-        return df
-    ```
-  </Step>
-  <Step title="Run BlackBoxUQ scoring">
-    The `noncontradiction` scorer downloads an NLI model (`microsoft/deberta-large-mnli`) from Hugging Face the first time it runs.
+            df["uqlm_confidence"] = df.apply(_ensemble, axis=1)
+            df["uqlm_risk"] = 1.0 - df["uqlm_confidence"]
+            if risk_threshold is not None:
+                df["uqlm_high_risk"] = df["uqlm_risk"] >= float(risk_threshold)
 
-    {/* snippet: examples/docs/uqlm/python/app.py#blackbox */}
+            return df
+        ```
+
+        **Run BlackBoxUQ scoring.** The `noncontradiction` scorer downloads an NLI model (`microsoft/deberta-large-mnli`) from Hugging Face the first time it runs.
+
+        {/* snippet: examples/docs/uqlm/python/app.py#blackbox */}
+        ```python app.py
+        import asyncio
+
+        uqlm_df = asyncio.run(
+            compute_uqlm_confidence(
+                dataframe=df,
+                prompt_col="input",
+                response_col="output",
+                sampled_responses_col="sampled_responses",
+                blackbox_scorers=["noncontradiction", "exact_match"],
+                ensemble="mean",
+                risk_threshold=0.3,
+                mode="black_box",
+                llm=None,
+                num_responses=5,
+                verbose=True,
+            )
+        )
+        print(uqlm_df)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open **Datasets** in Phoenix and select `cvs_evals`. The experiment `my-experiment` lists one run per question. Each run has a trace of the task, with the question as input and the sampled responses as output. The UQLM scores stay in `uqlm_df`: the columns `uqlm_confidence`, `uqlm_risk`, `uqlm_high_risk` and one `uqlm_<scorer>_conf` column per scorer.
+      </Step>
+    </Steps>
+
+    You have now run the Uncertainty Quantification for Language Models eval. To go further, generate and score responses with your own LLM client.
+
+    ### Generate and score with your LLM client
+
+    {/* snippet: examples/docs/uqlm/python/app.py#generate */}
     ```python app.py
-    import asyncio
+    from langchain_openai import ChatOpenAI
 
-    uqlm_df = asyncio.run(
+    llm = ChatOpenAI(model="gpt-5.6-luna", temperature=1)
+
+    uqlm_gen_df = asyncio.run(
         compute_uqlm_confidence(
             dataframe=df,
-            prompt_col="input",
-            response_col="output",
-            sampled_responses_col="sampled_responses",
-            blackbox_scorers=["noncontradiction", "exact_match"],
-            ensemble="mean",
-            risk_threshold=0.3,
             mode="black_box",
-            llm=None,
+            llm=llm,
             num_responses=5,
+            blackbox_scorers=["noncontradiction", "cosine_sim"],
+            ensemble="mean",
+            risk_threshold=0.5,
             verbose=True,
         )
     )
-    print(uqlm_df)
+    print(uqlm_gen_df)
     ```
-  </Step>
-</Steps>
 
-You have now run the Uncertainty Quantification for Language Models eval. To go further, generate and score responses with your own LLM client.
+    ### WhiteBox scoring (token-level logprobs)
 
-## Generate and score with your LLM client
+    `WhiteBoxUQ` turns on `logprobs` for the LLM, so use a model that returns token logprobs.
 
-{/* snippet: examples/docs/uqlm/python/app.py#generate */}
-```python app.py
-from langchain_openai import ChatOpenAI
+    <Note>
+    UQLM 0.5 replaced the `normalized_probability` scorer with `sequence_probability`. `WhiteBoxUQ` raises a `ValueError` if you pass `normalized_probability`.
+    </Note>
 
-llm = ChatOpenAI(model="gpt-5.6-luna", temperature=1)
-
-uqlm_gen_df = asyncio.run(
-    compute_uqlm_confidence(
-        dataframe=df,
-        mode="black_box",
-        llm=llm,
-        num_responses=5,
-        blackbox_scorers=["noncontradiction", "cosine_sim"],
-        ensemble="mean",
-        risk_threshold=0.5,
-        verbose=True,
+    {/* snippet: examples/docs/uqlm/python/app.py#whitebox */}
+    ```python app.py
+    llm_logprobs = llm
+    uqlm_whitebox_df = asyncio.run(
+        compute_uqlm_confidence(
+            dataframe=df,
+            mode="white_box",
+            llm=llm_logprobs,
+            whitebox_scorers=["min_probability", "sequence_probability"],
+            risk_threshold=0.5,
+            verbose=True,
+        )
     )
-)
-print(uqlm_gen_df)
-```
-
-## WhiteBox scoring (token-level logprobs)
-
-`WhiteBoxUQ` turns on `logprobs` for the LLM, so use a model that returns token logprobs.
-
-<Note>
-UQLM 0.5 replaced the `normalized_probability` scorer with `sequence_probability`. `WhiteBoxUQ` raises a `ValueError` if you pass `normalized_probability`.
-</Note>
-
-{/* snippet: examples/docs/uqlm/python/app.py#whitebox */}
-```python app.py
-llm_logprobs = llm
-uqlm_whitebox_df = asyncio.run(
-    compute_uqlm_confidence(
-        dataframe=df,
-        mode="white_box",
-        llm=llm_logprobs,
-        whitebox_scorers=["min_probability", "sequence_probability"],
-        risk_threshold=0.5,
-        verbose=True,
-    )
-)
-print(uqlm_whitebox_df)
-```
+    print(uqlm_whitebox_df)
+    ```
+  </Tab>
+</Tabs>

@@ -1,9 +1,21 @@
 """Grade Phoenix traces and score a Phoenix experiment with NVIDIA's ResponseGroundedness."""
 
+# docs:start connect
+import os
+import time
+
+from phoenix.otel import register
+
+TIMESTAMP = int(time.time())
+PROJECT_NAME = os.environ.get("PHOENIX_PROJECT_NAME", f"nv-ragas-tracing-example-{TIMESTAMP}")
+
+# auto_instrument=True picks up the installed OpenInference OpenAI instrumentor.
+tracer_provider = register(project_name=PROJECT_NAME, auto_instrument=True)
+# docs:end connect
+
 # docs:start setup
 import asyncio
 import json
-import time
 from typing import Any
 
 import pandas as pd
@@ -11,8 +23,6 @@ from openai import AsyncOpenAI
 from phoenix.client import Client
 from ragas.llms import llm_factory
 from ragas.metrics.collections import ResponseGroundedness
-
-TIMESTAMP = int(time.time())
 
 # NVIDIA ResponseGroundedness scores 0.0–1.0: 1.0 means the response is
 # fully supported by the retrieved context, 0.0 means it isn't.
@@ -42,15 +52,12 @@ px_client = Client()
 # docs:end setup
 
 # docs:start trace
-import os
+from datetime import datetime, timezone
 
 from openai import OpenAI
-from phoenix.otel import register
 
-PROJECT_NAME = os.environ.get("PHOENIX_PROJECT_NAME", f"nv-ragas-tracing-example-{TIMESTAMP}")
-
-# auto_instrument=True picks up the installed OpenInference OpenAI instrumentor.
-tracer_provider = register(project_name=PROJECT_NAME, auto_instrument=True)
+# Fetch only the spans of this run, even if the project already has spans.
+started_at = datetime.now(timezone.utc)
 
 oai = OpenAI()
 for row in ROWS:
@@ -77,7 +84,9 @@ print(f"Project: {PROJECT_NAME}")
 spans_df = pd.DataFrame()
 for _ in range(12):
     time.sleep(5)
-    spans_df = px_client.spans.get_spans_dataframe(project_identifier=PROJECT_NAME)
+    spans_df = px_client.spans.get_spans_dataframe(
+        project_identifier=PROJECT_NAME, start_time=started_at
+    )
     if len(spans_df) >= len(ROWS):
         break
 else:
