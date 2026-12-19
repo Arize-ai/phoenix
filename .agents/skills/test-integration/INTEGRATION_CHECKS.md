@@ -56,7 +56,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Crewai Python | `docs/phoenix/integrations/agent-frameworks/crewai.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Litellm Python | `docs/phoenix/integrations/llm-providers/litellm.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Pydantic Ai Python | `docs/phoenix/integrations/agent-frameworks/pydantic.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Portkey Python | `docs/phoenix/integrations/python/portkey/portkey-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Portkey Python | `docs/phoenix/integrations/platforms/portkey.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Beeai Typescript | `docs/phoenix/integrations/agent-frameworks/beeai.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Mastra Typescript | `docs/phoenix/integrations/agent-frameworks/mastra.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Vercel Ai Sdk Typescript | `docs/phoenix/integrations/agent-frameworks/vercel.mdx` | Checks documented output and Phoenix spans. |
@@ -93,11 +93,11 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Kiro | `docs/phoenix/integrations/coding-agents/kiro.mdx` | Requires an interactive IDE session; no deterministic CI run. |
 | Always skip | Oh My Pi | `docs/phoenix/integrations/coding-agents/oh-my-pi.mdx` | Requires an interactive terminal session; no deterministic CI run. |
 | Always skip | OpenCode | `docs/phoenix/integrations/coding-agents/opencode.mdx` | Requires an interactive session; no deterministic CI run. |
-| Always skip | Dify | `docs/phoenix/integrations/platforms/dify/dify-tracing.mdx` | UI configuration; no self-contained runnable example. |
-| Always skip | Langflow | `docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx` | UI configuration; no self-contained runnable example. |
-| Always skip | Prompt Flow | `docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx` | Configuration guide; no self-contained runnable example. |
+| Always skip | Dify | `docs/phoenix/integrations/platforms/dify.mdx` | UI configuration; no self-contained runnable example. |
+| Always skip | Langflow | `docs/phoenix/integrations/platforms/langflow.mdx` | UI configuration; no self-contained runnable example. |
+| Always skip | Prompt Flow | `docs/phoenix/integrations/platforms/prompt-flow.mdx` | Configuration guide; no self-contained runnable example. |
 | Always skip | NVIDIA NeMo Agent Toolkit | `docs/phoenix/integrations/agent-frameworks/nvidia.mdx` | External workflow/configuration setup; no self-contained runnable example. |
-| Always skip | TrueFoundry platform | `docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing.mdx` | Dashboard configuration; no self-contained runnable example. |
+| Always skip | TrueFoundry platform | `docs/phoenix/integrations/platforms/truefoundry.mdx` | Dashboard configuration; no self-contained runnable example. |
 | Always skip | n8n | `docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx` | Requires a configured server and workflow. |
 | Always skip | Open WebUI | `docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx` | Requires a deployed app and collector. |
 | Always skip | LiveKit Agents | `docs/phoenix/integrations/agent-frameworks/livekit-agents.mdx` | Requires live session and media traffic. |
