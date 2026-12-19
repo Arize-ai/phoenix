@@ -7,12 +7,12 @@ description: "Trace agent runs, tool calls and model calls in your Atomic Agents
 | --- | --- | --- |
 | Python | Agent, tool and LLM spans | [Atomic Agents observability](https://eigenwise.github.io/atomic-agents/guides/observability.html), built into the framework |
 
-[Atomic Agents](https://github.com/eigenwise/atomic-agents) builds agents from small, single-purpose components. Each agent is a typed function: a Pydantic input schema in, a Pydantic output schema out, with the LLM call handled by [Instructor](https://python.useinstructor.com/). From version 2.15.0, the framework emits OpenTelemetry GenAI spans (`invoke_agent`, `execute_tool`, `chat`). With the `phoenix` extra, it adds the OpenInference span kinds and attributes, so you need no provider instrumentor.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [Atomic Agents](https://github.com/eigenwise/atomic-agents) builds agents from small, single-purpose components. Each agent is a typed function: a Pydantic input schema in, a Pydantic output schema out, with the LLM call handled by [Instructor](https://python.useinstructor.com/). From version 2.15.0, the framework emits OpenTelemetry GenAI spans (`invoke_agent`, `execute_tool`, `chat`). With the `phoenix` extra, it adds the OpenInference span kinds and attributes, so you need no provider instrumentor.
+
         Atomic Agents 2.15.0 and newer requires Python 3.12 or newer. The `phoenix` extra installs `openinference-instrumentation` and `openinference-semantic-conventions` next to `opentelemetry-api`. In zsh, put the requirement in quotes: `"atomic-agents[phoenix]"`.
 
         {/* install: examples/docs/atomic-agents/python/pyproject.toml */}
