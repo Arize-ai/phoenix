@@ -1,13 +1,88 @@
 ---
 title: "TrueFoundry"
-sidebarTitle: "Overview"
-description: "TrueFoundry AI Gateway is an OpenAI-compatible enterprise gateway that fronts 1000+ models across 40+ providers. Use Phoenix tracing to observe your application's gateway calls."
+description: "Trace your app's calls to the TrueFoundry AI Gateway, an OpenAI-compatible gateway in front of 1000+ models across 40+ providers, with the OpenAI Python SDK."
 ---
 
-<Card title="TrueFoundry" href="https://www.truefoundry.com/ai-gateway" icon="globe" horizontal>
-**Website**: [](https://www.truefoundry.com/ai-gateway)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+The [TrueFoundry AI Gateway](https://www.truefoundry.com/ai-gateway) puts one OpenAI-compatible endpoint in front of models from OpenAI, Anthropic, Bedrock, Vertex AI, Mistral and more, with governance, budgets and guardrails. Any OpenAI client works with `base_url` set to the gateway, so the OpenAI instrumentor traces the calls. The [gateway documentation](https://www.truefoundry.com/docs/ai-gateway/intro-to-llm-gateway) describes the gateway.
+
+<Note>
+The instrumentor traces **your app's** calls to the gateway. The spans show your prompts, responses and token counts as your code sees them.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/truefoundry/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
+
+        {/* snippet: examples/docs/truefoundry/python/app.py#connect */}
+        ```python
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "truefoundry-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set a TrueFoundry token, not your OpenAI key. Use a Personal Access Token or a Virtual Account Token from the **Access** section of TrueFoundry. The OpenAI client sends it as a `Bearer` token.
+
+        ```bash
+        export TRUEFOUNDRY_API_KEY="<your-truefoundry-token>"
+        ```
+
+        The client sends requests to `https://gateway.truefoundry.ai`. To use a different gateway URL, set `TRUEFOUNDRY_BASE_URL`.
+
+        Model names use the `provider-account/model-name` format, such as `openai/gpt-4.1-mini`. The prefix is the name of a provider account in your TrueFoundry workspace, not a fixed value. Copy the exact model ID from the **Code Snippets** tab of the Playground.
+
+        {/* snippet: examples/docs/truefoundry/python/app.py#run */}
+        ```python
+        from openai import OpenAI
+
+        # Point the OpenAI client at the TrueFoundry AI Gateway endpoint.
+        client = OpenAI(
+            base_url=os.environ.get("TRUEFOUNDRY_BASE_URL", "https://gateway.truefoundry.ai"),
+            api_key=os.environ["TRUEFOUNDRY_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            # Models use a `provider-account/model-name` format. The prefix is the
+            # provider account configured in your TrueFoundry workspace.
+            model="openai/gpt-4.1-mini",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Why is the ocean salty? Answer in two sentences.",
+                },
+            ],
+        )
+
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency. The model name on the span is the model that the gateway routed to, such as `gpt-4.1-mini-2025-04-14`, not the `openai/gpt-4.1-mini` identifier that you passed.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/truefoundry.avif" title="TrueFoundry Tracing" href="/docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/truefoundry.avif" href="/docs/phoenix/integrations/platforms/truefoundry" title="TrueFoundry AI Gateway trace export"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

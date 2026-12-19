@@ -1,13 +1,106 @@
 ---
 title: "vLLM"
-sidebarTitle: "Overview"
-description: "vLLM is a high-throughput inference and serving engine for LLMs with an OpenAI-compatible server. Use Phoenix to trace vLLM server spans and client calls."
+description: "Trace your app's calls to the OpenAI-compatible vLLM server with the OpenAI Python SDK, and export vLLM's own server spans to Phoenix."
 ---
 
-<Card title="vLLM" href="https://docs.vllm.ai/" icon="globe" horizontal>
-**Website**: [](https://docs.vllm.ai/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans, vLLM server spans | [OpenInference OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) and vLLM's [OpenTelemetry export](https://docs.vllm.ai/en/latest/examples/observability/opentelemetry/) |
+
+[vLLM](https://docs.vllm.ai/) is an inference and serving engine for large language models. Phoenix can show it in two ways:
+
+- Trace your app's calls to vLLM's [OpenAI-compatible server](https://docs.vllm.ai/en/latest/serving/online_serving/openai_compatible_server/) with the OpenAI instrumentor.
+- Export vLLM's own server spans over OTLP with `--otlp-traces-endpoint`.
+
+<Note>
+Use both when you can. The server spans show inference-server timing and request metadata. The OpenAI instrumentor records the prompt, response, token counts, model and latency of each call that your app makes.
+</Note>
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/vllm/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your OpenAI client sends requests.
+
+        {/* snippet: examples/docs/vllm/python/app.py#connect */}
+        ```python
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "vllm-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set `VLLM_MODEL` to the model that your vLLM server serves. The client sends requests to `http://localhost:8000/v1`. For a different server, set `VLLM_BASE_URL`.
+
+        vLLM's OpenAI-compatible server needs no API key unless you start it with `--api-key`. The OpenAI client still needs a value that is not empty, so the example uses `EMPTY`. If you started vLLM with `--api-key`, set `VLLM_API_KEY` to that key.
+
+        {/* snippet: examples/docs/vllm/python/app.py#run */}
+        ```python
+        from openai import OpenAI
+
+        client = OpenAI(
+            base_url=os.environ.get("VLLM_BASE_URL", "http://localhost:8000/v1"),
+            api_key=os.environ.get("VLLM_API_KEY", "EMPTY"),
+        )
+
+        response = client.chat.completions.create(
+            model=os.environ["VLLM_MODEL"],  # the model name that vLLM serves
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Name two signals that help debug inference latency.",
+                }
+            ],
+        )
+
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the `vllm-app` project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model, token counts and latency. If you also export the server spans, open the `vllm-server` project to see the inference and request-processing spans.
+      </Step>
+    </Steps>
+
+    ### Export vLLM server spans
+
+    vLLM uses OTLP/gRPC by default. Phoenix receives OTLP/HTTP at `<PHOENIX_COLLECTOR_ENDPOINT>/v1/traces`, so set the exporter protocol before you start vLLM. `openinference.project.name` sets the Phoenix project of the server spans. Without it, they go to the default project. This example sends spans to a local Phoenix at `http://localhost:6006`:
+
+    ```bash
+    export OTEL_SERVICE_NAME="vllm-server"
+    export OTEL_RESOURCE_ATTRIBUTES="openinference.project.name=vllm-server"
+    export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
+
+    vllm serve <model-name-or-path> \
+      --otlp-traces-endpoint "http://localhost:6006/v1/traces"
+    ```
+
+    If your Phoenix has authentication on, set `--otlp-traces-endpoint` to the `/v1/traces` URL of your Phoenix. Send your API key as a header:
+
+    ```bash
+    export OTEL_EXPORTER_OTLP_TRACES_HEADERS="authorization=Bearer <your-phoenix-api-key>"
+    ```
+
+    <Warning>
+    Current vLLM releases include the core OpenTelemetry packages for server-side tracing. If you use an older or custom vLLM image and it fails on startup after you add `--otlp-traces-endpoint`, install the matching OpenTelemetry exporter packages in the same environment or container image.
+    </Warning>
+
+    If no server spans appear, check that `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf` is set and that `--otlp-traces-endpoint` ends in `/v1/traces`. The server spans do not include the prompt and response text. To see them, trace your app's calls as in the steps above.
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vllm.avif" title="vLLM Tracing" href="/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

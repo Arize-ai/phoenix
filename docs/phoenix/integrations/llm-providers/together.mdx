@@ -1,15 +1,114 @@
 ---
 title: "Together AI"
-sidebarTitle: "Overview"
-description: Together AI provides fast, cost-effective inference for a wide range of open-source models through a unified API.
+description: "Trace chat completions through the Together AI SDK, which gives fast inference for many open-source models."
 ---
 
-![Together AI](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-together.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-together) |
 
-<Card title="Website" href="https://www.together.ai/" icon="globe" horizontal>
-  [](https://www.together.ai/)
-</Card>
+The instrumentor traces chat completions from the `Together` and `AsyncTogether` clients of the [Together AI SDK](https://www.together.ai/), sync and async, streamed and not streamed.
 
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/together.avif" title="Together AI Tracing" href="/docs/phoenix/integrations/llm-providers/together/together-tracing"/>
-</Columns>
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The instrumentor requires `together >= 2.0.0`.
+
+        {/* install: examples/docs/together/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-together together
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Together AI here. To instrument explicitly instead, call `TogetherInstrumentor().instrument(tracer_provider=tracer_provider)`.
+
+        {/* snippet: examples/docs/together/python/app.py#connect */}
+        ```python
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "together-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Call Together AI as usual. The client reads `TOGETHER_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/together/python/app.py#run */}
+        ```python
+        from together import Together
+
+        client = Together()
+        response = client.chat.completions.create(
+            model="meta-llama/Llama-3.3-70B-Instruct-Turbo",
+            messages=[{"role": "user", "content": "Why is the sky blue?"}],
+        )
+        message = response.choices[0].message
+        if message is not None:
+            print(message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each chat completion is an LLM span with its messages, model and token counts. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-together/examples).
+      </Step>
+    </Steps>
+
+    ### Streaming
+
+    When `stream=True`, the span stays open until your code reads the full stream. Then it records the output, tool calls and token counts from the chunks.
+
+    {/* snippet: examples/docs/together/python/stream.py#stream */}
+    ```python
+    stream = client.chat.completions.create(
+        model="meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        messages=[{"role": "user", "content": "Write a haiku about observability."}],
+        stream=True,
+    )
+    for chunk in stream:
+        if chunk.choices and chunk.choices[0].delta.content:
+            print(chunk.choices[0].delta.content, end="", flush=True)
+    ```
+
+    ### Tool calls
+
+    The span records the tools on the request (`llm.tools.*`) and the tool calls on the response (`message.tool_calls.*`).
+
+    {/* snippet: examples/docs/together/python/tools.py#tools */}
+    ```python
+    from together.types import ToolsParam
+
+    tools: list[ToolsParam] = [
+        {
+            "type": "function",
+            "function": {
+                "name": "get_current_weather",
+                "description": "Get the current weather in a given city",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "city": {"type": "string", "description": "The city, e.g. Paris"},
+                    },
+                    "required": ["city"],
+                },
+            },
+        }
+    ]
+
+    response = client.chat.completions.create(
+        model="meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        messages=[{"role": "user", "content": "What is the weather in Paris right now?"}],
+        tools=tools,
+    )
+    message = response.choices[0].message
+    if message is not None and message.tool_calls:
+        for tool_call in message.tool_calls:
+            print(f"tool call: {tool_call.function.name}({tool_call.function.arguments})")
+    elif message is not None:
+        print(message.content)
+    ```
+  </Tab>
+</Tabs>

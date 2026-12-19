@@ -1,13 +1,78 @@
 ---
 title: "xAI Grok"
-sidebarTitle: "Overview"
-description: "xAI provides Grok models through an OpenAI-compatible API. Use Phoenix tracing to observe your Grok calls through the OpenAI Python SDK."
+description: "Trace calls to Grok models through the OpenAI-compatible xAI API, with the OpenAI Python SDK."
 ---
 
-<Card title="xAI Grok" href="https://docs.x.ai/overview" icon="globe" horizontal>
-**Website**: [](https://docs.x.ai/overview)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[xAI](https://x.ai/api) gives Grok models through an API that is compatible with the OpenAI SDK. The OpenAI instrumentor traces your OpenAI SDK calls to it. There is no separate xAI instrumentor.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/xai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
+
+        {/* snippet: examples/docs/xai/python/app.py#connect */}
+        ```python
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "xai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your xAI API key, not an OpenAI key:
+
+        ```bash
+        export XAI_API_KEY="<your-xai-api-key>"
+        ```
+
+        Set the OpenAI client's `base_url` to `https://api.x.ai/v1`. If the model is not found, replace `grok-4.6` with a Grok model in your xAI account. The [xAI quickstart](https://docs.x.ai/developers/quickstart) lists the models.
+
+        {/* snippet: examples/docs/xai/python/app.py#run */}
+        ```python
+        from openai import OpenAI
+
+        client = OpenAI(
+            base_url="https://api.x.ai/v1",
+            api_key=os.environ["XAI_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="grok-4.6",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "What can traces reveal about a failed AI agent run?",
+                },
+            ],
+        )
+
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/xai.avif" title="xAI Grok Tracing" href="/docs/phoenix/integrations/llm-providers/xai/xai-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>
