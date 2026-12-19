@@ -664,6 +664,18 @@ class Project(TypedDict):
     description: NotRequired[str]
 
 
+class ProjectCostBreakdown(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
+
+
+class ProjectCostDetail(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
+    token_type: str
+    is_prompt: bool
+
+
 class ProjectEvaluator(TypedDict):
     id: str
     project_id: str
@@ -2354,6 +2366,13 @@ class PlaygroundUIContext(TypedDict):
     evaluators: NotRequired[Sequence[PlaygroundEvaluatorUIContext]]
 
 
+class ProjectCost(TypedDict):
+    prompt: ProjectCostBreakdown
+    completion: ProjectCostBreakdown
+    total: ProjectCostBreakdown
+    details: Sequence[ProjectCostDetail]
+
+
 class ProjectEvaluatorEvent(TypedDict):
     id: str
     type: Literal[
@@ -3006,6 +3025,10 @@ class GetIncompleteEvaluationsResponseBody(TypedDict):
 class GetIncompleteExperimentRunsResponseBody(TypedDict):
     data: Sequence[IncompleteExperimentRun]
     next_cursor: Optional[str]
+
+
+class GetProjectCostResponseBody(TypedDict):
+    data: ProjectCost
 
 
 class GetSessionResponseBody(TypedDict):
