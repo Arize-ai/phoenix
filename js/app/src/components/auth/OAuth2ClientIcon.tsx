@@ -34,12 +34,6 @@ export interface OAuth2ClientIconProps {
    */
   clientName: string;
   /**
-   * Whether the client is a first-party (Phoenix-verified) application.
-   * First-party clients are command-line tools and render a terminal glyph;
-   * third-party clients render the first letter of their name.
-   */
-  isFirstParty?: boolean;
-  /**
    * M for inline/list usage, L for hero placements like the consent card
    * @default "M"
    */
@@ -58,12 +52,11 @@ function getClientInitial(clientName: string) {
  */
 export function OAuth2ClientIcon({
   clientName,
-  isFirstParty = false,
   size = "M",
 }: OAuth2ClientIconProps) {
   return (
     <div css={clientIconCSS} data-size={size} aria-hidden="true">
-      <span>{isFirstParty ? "❯_" : getClientInitial(clientName)}</span>
+      <span>{getClientInitial(clientName)}</span>
     </div>
   );
 }

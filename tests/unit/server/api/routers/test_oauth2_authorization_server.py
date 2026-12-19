@@ -3,12 +3,14 @@ from secrets import token_hex
 from typing import Optional
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 from starlette.types import ASGIApp
 
 from phoenix.db import models
 from phoenix.server.api.routers import oauth2_authorization_server as auth_server
 from phoenix.server.api.routers.oauth2_authorization_server import (
+    DynamicClientRegistrationRequest,
     _cleanup_abandoned_dcr_clients,
 )
 from phoenix.server.types import DbSessionFactory
@@ -206,3 +208,37 @@ class TestCleanupAbandonedDcrClients:
         assert grant_tokens[1] not in access_token_ids
         assert session_tokens[0] in refresh_token_ids
         assert session_tokens[1] in access_token_ids
+
+
+class TestReservedClientName:
+    """Dynamically registered clients cannot take the seeded Phoenix CLI client's name."""
+
+    @pytest.mark.parametrize(
+        "client_name",
+        [
+            "Phoenix CLI",
+            "phoenix cli",
+            "PHOENIX CLI",
+            "  Phoenix CLI  ",
+            "Phoenix    CLI",
+            "\uff30\uff48\uff4f\uff45\uff4e\uff49\uff58 \uff23\uff2c\uff29",
+        ],
+    )
+    def test_rejects_variants_of_the_reserved_name(self, client_name: str) -> None:
+        with pytest.raises(ValidationError):
+            DynamicClientRegistrationRequest(
+                client_name=client_name,
+                redirect_uris=["http://127.0.0.1/callback"],
+            )
+
+    @pytest.mark.parametrize(
+        "client_name",
+        ["Phoenix CLI Companion", "PhoenixCLI", "Phoenix", None],
+    )
+    def test_accepts_other_names(self, client_name: Optional[str]) -> None:
+        registration = DynamicClientRegistrationRequest(
+            client_name=client_name,
+            redirect_uris=["http://127.0.0.1/callback"],
+        )
+
+        assert registration.client_name == client_name

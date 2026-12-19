@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d6fe40032cff07222de650c4e42c3786>>
+ * @generated SignedSource<<183267b66f80695afbd60347317f1b0d>>
  * @lightSyntaxTransform
  */
 
@@ -17,7 +17,6 @@ export type AuthorizedApplicationsCardFragment$data = {
     readonly createdAt: string;
     readonly expiresAt: string | null;
     readonly id: string;
-    readonly isFirstParty: boolean;
     readonly lastUsedAt: string | null;
     readonly scopes: ReadonlyArray<string>;
   }>;
@@ -84,13 +83,6 @@ return {
           "alias": null,
           "args": null,
           "kind": "ScalarField",
-          "name": "isFirstParty",
-          "storageKey": null
-        },
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
           "name": "scopes",
           "storageKey": null
         },
@@ -124,6 +116,6 @@ return {
 };
 })();
 
-(node as any).hash = "38f9e9e768ac7af283995fb1258ad34c";
+(node as any).hash = "03ca6762e1d50753ec8023f9c5f7006a";
 
 export default node;

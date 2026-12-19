@@ -70,11 +70,6 @@ class OAuth2Grant(Node):
         return grant.client.name
 
     @strawberry.field
-    async def is_first_party(self, info: Info[Context, None]) -> bool:
-        grant = await self._record(info)
-        return grant.client.is_first_party
-
-    @strawberry.field
     async def client_id(self, info: Info[Context, None]) -> str:
         grant = await self._record(info)
         return grant.client.client_id

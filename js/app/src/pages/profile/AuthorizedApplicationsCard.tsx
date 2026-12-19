@@ -82,10 +82,6 @@ const grantScopesListCSS = css`
   padding: 0;
 `;
 
-function getClientIdSuffix(clientId: string) {
-  return clientId.length > 8 ? clientId.slice(-8) : clientId;
-}
-
 function GrantScopesHelp({ scopes }: { scopes: readonly string[] }) {
   return (
     <ContextualHelp variant="info">
@@ -248,7 +244,6 @@ export function AuthorizedApplicationsCard({
           id
           clientName
           clientId
-          isFirstParty
           scopes
           createdAt
           expiresAt
@@ -320,10 +315,7 @@ export function AuthorizedApplicationsCard({
               grant.expiresAt != null && new Date(grant.expiresAt) < now;
             return (
               <li key={grant.id} css={authorizedApplicationCSS}>
-                <OAuth2ClientIcon
-                  clientName={grant.clientName}
-                  isFirstParty={grant.isFirstParty}
-                />
+                <OAuth2ClientIcon clientName={grant.clientName} />
                 <div>
                   <Flex direction="row" gap="size-100" alignItems="center" wrap>
                     <Text weight="heavy">{grant.clientName}</Text>
@@ -331,11 +323,9 @@ export function AuthorizedApplicationsCard({
                     {isExpired ? (
                       <Badge variant="warning">Expired</Badge>
                     ) : null}
-                    {!grant.isFirstParty ? (
-                      <Badge variant="default" overflowMode="truncate">
-                        client ...{getClientIdSuffix(grant.clientId)}
-                      </Badge>
-                    ) : null}
+                    <Badge variant="default" overflowMode="truncate">
+                      client {grant.clientId}
+                    </Badge>
                   </Flex>
                   <ul css={authorizedApplicationMetadataCSS}>
                     <li>

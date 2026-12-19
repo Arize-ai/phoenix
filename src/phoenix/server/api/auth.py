@@ -43,6 +43,15 @@ class IsAgentAssistantEnabled(BasePermission):
         return bool(info.context.settings.agent_assistant_enabled.enabled)
 
 
+class IsAuthenticated(Authorization):
+    message = "Authentication is required to perform this action"
+
+    def has_permission(self, source: Any, info: Info, **kwargs: Any) -> bool:
+        if not info.context.auth_enabled:
+            return False
+        return isinstance(info.context.user, PhoenixUser)
+
+
 class IsNotViewer(Authorization):
     message = "Viewers cannot perform this action"
 
