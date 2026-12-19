@@ -7,7 +7,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from phoenix.otel import PROJECT_NAME, HTTPSpanExporter, SimpleSpanProcessor
 from traceloop.sdk import Traceloop
 
-project_name = os.environ["PHOENIX_PROJECT_NAME"]
+project_name = os.environ.get("PHOENIX_PROJECT_NAME", "openllmetry")
 
 # HTTPSpanExporter reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY.
 Traceloop.init(
