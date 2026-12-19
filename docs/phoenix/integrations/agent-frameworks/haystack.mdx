@@ -1,0 +1,89 @@
+---
+title: "Haystack"
+description: "Trace every run of your Haystack pipelines, with a span for each component and the model calls inside them."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Chain and LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-haystack) |
+
+[Haystack](https://haystack.deepset.ai/) is an open-source framework for building search, question answering and agent pipelines from components.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/haystack/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-haystack openinference-instrumentation-openai haystack-ai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Haystack and OpenAI here.
+
+        {/* snippet: examples/docs/haystack/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "haystack-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        <Info>
+          The Haystack instrumentor traces **Haystack pipelines** only. If you use Haystack components without a pipeline, no Haystack spans appear in Phoenix. To trace those model calls, use the instrumentor of your model provider, such as [OpenAI](/docs/phoenix/integrations/llm-providers/openai).
+        </Info>
+
+        Build and run your pipeline as usual. `OpenAIChatGenerator` reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/haystack/python/app.py#run */}
+        ```python app.py expandable
+        from haystack import Pipeline
+        from haystack.components.builders.prompt_builder import PromptBuilder
+        from haystack.components.generators.chat import OpenAIChatGenerator
+
+        prompt_template = """
+        Answer the following question.
+        Question: {{question}}
+        Answer:
+        """
+
+        # Initialize the pipeline
+        pipeline = Pipeline()
+
+        # Initialize the OpenAI generator component
+        llm = OpenAIChatGenerator(model="gpt-5.6-terra")
+        prompt_builder = PromptBuilder(template=prompt_template)
+
+        # Add the generator component to the pipeline
+        pipeline.add_component("prompt_builder", prompt_builder)
+        pipeline.add_component("llm", llm)
+        pipeline.connect("prompt_builder", "llm")
+
+        # Define the question
+        question = "What is the location of the Hanging Gardens of Babylon?"
+        result = pipeline.run({"prompt_builder": {"question": question}})
+        print(result["llm"]["replies"][0].text)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each pipeline run is a trace, with a span for each component and LLM spans for the model calls. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-haystack/examples).
+
+        <Frame>
+          <iframe src="https://cdn.iframe.ly/RoYojEs" className="w-full h-full aspect-video" title="Haystack pipeline traces in Phoenix"></iframe>
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/llamaindex.avif" href="/docs/phoenix/integrations/python/llamaindex" title="LlamaIndex"/>
+</Columns>
