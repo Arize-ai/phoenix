@@ -1,10 +1,15 @@
 import { css } from "@emotion/react";
 import { Meter } from "react-aria-components";
 
+/**
+ * The height of the meter's track.
+ */
+export const USAGE_METER_HEIGHT = "var(--global-dimension-size-75)";
+
 const usageMeterCSS = css`
   width: 100%;
   .usage-meter__track {
-    height: var(--global-dimension-size-75);
+    height: ${USAGE_METER_HEIGHT};
     border-radius: var(--global-rounding-small);
     background-color: var(--global-color-gray-200);
     overflow: hidden;

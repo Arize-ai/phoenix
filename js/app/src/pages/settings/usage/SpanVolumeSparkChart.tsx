@@ -8,8 +8,13 @@ import {
 
 import type { SpanVolumeDatum } from "./spanVolume";
 
+/**
+ * The height of the chart, in pixels.
+ */
+export const SPAN_VOLUME_SPARK_CHART_HEIGHT = 32;
+
 const sparkChartCSS = css`
-  height: 32px;
+  height: ${SPAN_VOLUME_SPARK_CHART_HEIGHT}px;
 `;
 
 /**
