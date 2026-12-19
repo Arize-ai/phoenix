@@ -1200,6 +1200,13 @@ def create_evaluator(
             for key, value in result.items():
                 if key in ["score", "label", "explanation", "metadata"]:
                     dict_score_data[key] = value
+            # A bool score is recorded as a bare bool return is: 1.0 or 0.0, labeled
+            # "True" or "False" unless the dict gives its own label.
+            if isinstance(dict_score_data.get("score"), bool):
+                bool_score = dict_score_data["score"]
+                dict_score_data["score"] = float(bool_score)
+                if dict_score_data.get("label") is None:
+                    dict_score_data["label"] = str(bool_score)
             return Score(name=name, kind=kind, direction=direction, **dict_score_data)
 
         # Handle numbers and booleans
