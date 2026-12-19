@@ -277,41 +277,33 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [OpenAI](https://arize.com/docs/phoenix/integrations/llm-providers/openai): Trace the OpenAI SDK, including the Decisions API, in Python, TypeScript and Go, and use OpenAI models as judge models
 - [OpenAI Agents SDK Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing): Trace OpenAI Agents SDK workflows including tool calls and handoffs
 - [Anthropic](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic): Trace the Anthropic SDK in Python, TypeScript and Go, and use Claude as a judge model
-- [Amazon Bedrock Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing): Auto-instrument Bedrock SDK with openinference-instrumentation-bedrock
-- [Amazon Bedrock Agents Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing): Trace Bedrock agent orchestration workflows
-- [Amazon Bedrock Agent Runtime JS](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js): Instrument Bedrock Agent Runtime in TypeScript
-- [Amazon Bedrock SDK JS](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js): Instrument Bedrock SDK in TypeScript
-- [Google GenAI Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing): Auto-instrument Google GenAI SDK
-- [Gemini Go SDK](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk): Instrument google.golang.org/genai using OTel GenAI semantic conventions (Phoenix ingests gen_ai.* attributes)
-- [Cohere Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/cohere/cohere-tracing): Auto-instrument Cohere v2 Python client (chat and chat_stream) with openinference-instrumentation-cohere
-- [Groq Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/groq/groq-tracing): Auto-instrument Groq SDK
-- [LiteLLM Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing): Auto-instrument LiteLLM unified API calls
-- [MistralAI Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing): Auto-instrument MistralAI SDK
-- [Ollama Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/ollama/ollama-tracing): Instrument the Ollama Python client with openinference-instrumentation-ollama
-- [Ollama with the OpenAI Node.js SDK](https://arize.com/docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk): Trace Node.js OpenAI SDK calls to local Ollama models with @arizeai/openinference-instrumentation-openai
-- [Ollama with the OpenAI Go SDK](https://arize.com/docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk): Trace Go OpenAI SDK calls to local Ollama models with openinference-instrumentation-openai-go
-- [OpenRouter Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing): Trace OpenRouter API calls
-- [OrcaRouter Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing): Auto-instrument OrcaRouter via its OpenAI-compatible endpoint with openinference-instrumentation-openai
-- [Cloudflare AI Gateway Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing): Configure Cloudflare AI Gateway to export OpenTelemetry gen_ai spans to Phoenix over OTLP
-- [Together AI Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/together/together-tracing): Auto-instrument the Together AI Python SDK with openinference-instrumentation-together
-- [TypeSafe AI Tracing (Python)](https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python): Trace TypeSafe AI SDK system_one calls as DECISION spans in Python with openinference-instrumentation-typesafe
-- [TypeSafe AI Tracing (TypeScript)](https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript): Trace TypeSafe AI SDK systemOne calls as DECISION spans in TypeScript with @arizeai/openinference-instrumentation-typesafe
-- [VertexAI Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing): Auto-instrument VertexAI SDK
-- [OpenRouter Broadcast](https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast): Export a trace for every OpenRouter request to Phoenix via an OTel Collector, no code changes
-- [Baseten Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/baseten/baseten-tracing): Trace Baseten's OpenAI-compatible endpoint with openinference-instrumentation-openai
-- [Cerebras Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing): Trace Cerebras Inference's OpenAI-compatible endpoint with openinference-instrumentation-openai
-- [DeepSeek Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing): Trace DeepSeek reasoning and chat models with openinference-instrumentation-openai
-- [Doubleword Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing): Trace Doubleword's OpenAI-compatible inference API with openinference-instrumentation-openai
-- [Fireworks AI Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing): Trace Fireworks AI's OpenAI-compatible endpoint with openinference-instrumentation-openai
-- [Gravitee Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing): Trace requests through the Gravitee AI Gateway LLM Proxy with openinference-instrumentation-openai
-- [Hugging Face Inference Providers Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing): Trace calls through the Hugging Face router with openinference-instrumentation-openai
-- [Novita AI Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing): Trace Novita AI chat completions with openinference-instrumentation-openai
-- [PrismML Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/prismml/prismml-tracing): Trace local PrismML Bonsai model calls with openinference-instrumentation-openai
-- [Qwen Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/qwen/qwen-tracing): Trace Qwen calls via Alibaba Cloud Model Studio with openinference-instrumentation-openai
-- [TrueFoundry Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing): Trace app-side TrueFoundry AI Gateway calls with openinference-instrumentation-openai
-- [vLLM Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing): Combine vLLM's built-in OpenTelemetry export with OpenAI SDK client instrumentation
-- [xAI Grok Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/xai/xai-tracing): Trace xAI Grok calls with openinference-instrumentation-openai
-- [Z.ai Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing): Trace Z.ai GLM model calls with openinference-instrumentation-openai
+- [Amazon Bedrock](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock): Trace Bedrock model calls and Bedrock Agents through boto3 or the AWS SDK for JavaScript, and use a Bedrock model as a judge model
+- [Google](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai): Trace Gemini calls through the Google Gen AI SDK in Python (OpenInference) or Go (manual spans with OpenTelemetry GenAI attributes), and use Gemini as the judge model for evaluators (provider="google", Developer API or Vertex AI)
+- [Cohere](https://arize.com/docs/phoenix/integrations/llm-providers/cohere): Trace chat and chat_stream calls of the Cohere v2 Python client with OpenInference; v1 client and embed/rerank/classify are not traced
+- [Groq](https://arize.com/docs/phoenix/integrations/llm-providers/groq): Trace Groq SDK chat completions, including tool use, in Python with openinference-instrumentation-groq
+- [LiteLLM](https://arize.com/docs/phoenix/integrations/llm-providers/litellm): Trace LiteLLM and LiteLLM Proxy calls with openinference-instrumentation-litellm, and use any LiteLLM model as an evaluator judge
+- [MistralAI](https://arize.com/docs/phoenix/integrations/llm-providers/mistralai): Trace Mistral AI SDK calls in Python with openinference-instrumentation-mistralai, and use Mistral models as judge models through LiteLLM
+- [Ollama](https://arize.com/docs/phoenix/integrations/llm-providers/ollama): Trace local Ollama models through the Ollama Python client (openinference-instrumentation-ollama) or the OpenAI SDK for Node.js and Go
+- [OpenRouter](https://arize.com/docs/phoenix/integrations/llm-providers/openrouter): Trace OpenRouter calls through the OpenAI SDK, or export every OpenRouter request to Phoenix with OpenRouter Broadcast and an OTel Collector
+- [OrcaRouter](https://arize.com/docs/phoenix/integrations/llm-providers/orcarouter): Trace OrcaRouter calls through its OpenAI-compatible endpoint with openinference-instrumentation-openai, including the resolved upstream model
+- [Cloudflare AI Gateway](https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway): Trace OpenAI SDK calls routed through Cloudflare AI Gateway in Python, or export the gateway's OpenTelemetry spans to Phoenix
+- [Together AI](https://arize.com/docs/phoenix/integrations/llm-providers/together): Trace Together AI SDK chat completions, including streaming and tool calls, with openinference-instrumentation-together
+- [TypeSafe AI](https://arize.com/docs/phoenix/integrations/llm-providers/typesafe): Trace TypeSafe AI System One calls as DECISION spans in Python (openinference-instrumentation-typesafe) and TypeScript (@arizeai/openinference-instrumentation-typesafe)
+- [VertexAI](https://arize.com/docs/phoenix/integrations/llm-providers/vertexai): Trace Gemini calls through the Vertex AI SDK for Python with OpenInference, and use Gemini on Vertex AI as the judge model for evaluators (provider="vertex" through LiteLLM)
+- [Baseten](https://arize.com/docs/phoenix/integrations/llm-providers/baseten): Trace Baseten's OpenAI-compatible Model APIs in Python with the OpenAI instrumentor
+- [Cerebras](https://arize.com/docs/phoenix/integrations/llm-providers/cerebras): Trace Cerebras Inference's OpenAI-compatible API in Python with the OpenAI instrumentor
+- [DeepSeek](https://arize.com/docs/phoenix/integrations/llm-providers/deepseek): Trace DeepSeek reasoning and chat models through the OpenAI SDK with openinference-instrumentation-openai
+- [Doubleword](https://arize.com/docs/phoenix/integrations/llm-providers/doubleword): Trace Doubleword's OpenAI-compatible, high-throughput inference API through the OpenAI SDK with openinference-instrumentation-openai
+- [Fireworks AI](https://arize.com/docs/phoenix/integrations/llm-providers/fireworks-ai): Trace Fireworks AI's OpenAI-compatible endpoint through the OpenAI SDK with openinference-instrumentation-openai
+- [Gravitee](https://arize.com/docs/phoenix/integrations/llm-providers/gravitee): Trace requests sent through the Gravitee AI Gateway LLM Proxy with the OpenAI SDK and openinference-instrumentation-openai
+- [Hugging Face Inference Providers](https://arize.com/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers): Trace calls through the OpenAI-compatible Hugging Face router in Python with openinference-instrumentation-openai
+- [Novita AI](https://arize.com/docs/phoenix/integrations/llm-providers/novita-ai): Trace Novita AI chat completions with openinference-instrumentation-openai
+- [PrismML](https://arize.com/docs/phoenix/integrations/llm-providers/prismml): Trace local PrismML Bonsai model calls with openinference-instrumentation-openai
+- [Qwen](https://arize.com/docs/phoenix/integrations/llm-providers/qwen): Trace Qwen calls through the OpenAI-compatible API of Alibaba Cloud Model Studio with openinference-instrumentation-openai
+- [TrueFoundry](https://arize.com/docs/phoenix/integrations/llm-providers/truefoundry): Trace your app's calls to the OpenAI-compatible TrueFoundry AI Gateway with openinference-instrumentation-openai
+- [vLLM](https://arize.com/docs/phoenix/integrations/llm-providers/vllm): Trace app calls to vLLM's OpenAI-compatible server with openinference-instrumentation-openai, and export vLLM server spans over OTLP
+- [xAI Grok](https://arize.com/docs/phoenix/integrations/llm-providers/xai): Trace xAI Grok calls through the OpenAI-compatible xAI API with openinference-instrumentation-openai
+- [Z.ai](https://arize.com/docs/phoenix/integrations/llm-providers/z-ai): Trace Z.ai GLM calls through the OpenAI-compatible Z.ai API with openinference-instrumentation-openai
 
 ### Python Frameworks
 
@@ -469,33 +461,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### LLM Providers — Additional
 
-- [Amazon Bedrock Integration](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock): Pick a Bedrock tracing or evals path across Python, TypeScript, and Agents
-- [Cohere Integration](https://arize.com/docs/phoenix/integrations/llm-providers/cohere): Trace Cohere chat, search, and RAG model calls in Phoenix
-- [Google GenAI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai): Pick a Google GenAI and Gemini tracing or evals path
-- [Groq Integration](https://arize.com/docs/phoenix/integrations/llm-providers/groq): Trace Groq's low-latency LPU inference calls in Phoenix
-- [LiteLLM Integration](https://arize.com/docs/phoenix/integrations/llm-providers/litellm): Trace and evaluate calls routed through LiteLLM's unified 100+ model interface
-- [MistralAI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/mistralai): Trace and evaluate Mistral open-weight model calls in Phoenix
-- [Ollama Integration](https://arize.com/docs/phoenix/integrations/llm-providers/ollama): Trace chat calls made with the local Ollama Python client in Phoenix
-- [OpenRouter Integration](https://arize.com/docs/phoenix/integrations/llm-providers/openrouter): Trace calls routed through OpenRouter's unified multi-model API
-- [OrcaRouter Integration](https://arize.com/docs/phoenix/integrations/llm-providers/orcarouter): Trace calls through OrcaRouter's OpenAI-compatible gateway to 200+ models
-- [Cloudflare AI Gateway Integration](https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway): Send Cloudflare AI Gateway traces to Phoenix
-- [Together AI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/together): Trace Together AI's fast open-source model inference calls in Phoenix
-- [TypeSafe AI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/typesafe): Pick a TypeSafe AI tracing path for Python or TypeScript
-- [VertexAI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/vertexai): Trace and evaluate Google Cloud Vertex AI model calls in Phoenix
-- [Baseten Integration](https://arize.com/docs/phoenix/integrations/llm-providers/baseten): Trace Baseten foundation and custom model deployments in Phoenix
-- [Cerebras Integration](https://arize.com/docs/phoenix/integrations/llm-providers/cerebras): Trace Cerebras high-speed inference calls in Phoenix
-- [DeepSeek Integration](https://arize.com/docs/phoenix/integrations/llm-providers/deepseek): Trace DeepSeek reasoning and chat model calls in Phoenix
-- [Doubleword Integration](https://arize.com/docs/phoenix/integrations/llm-providers/doubleword): Trace Doubleword high-throughput, low-cost inference calls in Phoenix
-- [Fireworks AI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/fireworks-ai): Trace Fireworks AI fast inference calls in Phoenix
-- [Gravitee Integration](https://arize.com/docs/phoenix/integrations/llm-providers/gravitee): Trace requests sent through the governed Gravitee AI Gateway in Phoenix
-- [Hugging Face Inference Providers Integration](https://arize.com/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers): Trace model calls routed across Hugging Face hosted providers in Phoenix
-- [Novita AI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/novita-ai): Trace Novita AI model API calls in Phoenix
-- [PrismML Integration](https://arize.com/docs/phoenix/integrations/llm-providers/prismml): Trace locally served PrismML Bonsai open-weight models in Phoenix
-- [Qwen Integration](https://arize.com/docs/phoenix/integrations/llm-providers/qwen): Trace Qwen model calls from Alibaba Cloud Model Studio in Phoenix
-- [TrueFoundry Integration](https://arize.com/docs/phoenix/integrations/llm-providers/truefoundry): Trace calls through TrueFoundry's multi-provider AI Gateway in Phoenix
-- [vLLM Integration](https://arize.com/docs/phoenix/integrations/llm-providers/vllm): Trace vLLM server spans and client calls in Phoenix
-- [xAI Grok Integration](https://arize.com/docs/phoenix/integrations/llm-providers/xai): Trace xAI Grok model calls in Phoenix
-- [Z.ai Integration](https://arize.com/docs/phoenix/integrations/llm-providers/z-ai): Trace Z.ai GLM model calls in Phoenix
 
 ## Settings
 

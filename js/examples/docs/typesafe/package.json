@@ -10,7 +10,7 @@
   "dependencies": {
     "@arizeai/openinference-instrumentation-typesafe": "^0.4.1",
     "@arizeai/phoenix-otel": "workspace:*",
-    "@typesafe-ai/sdk": "^0.6.0"
+    "@typesafe-ai/sdk": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

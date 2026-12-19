@@ -46,7 +46,7 @@
       "reason": "Requires a Cloudflare AI Gateway account and configured gateway endpoint that CI cannot provision."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/vllm/vllm-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/vllm.mdx",
       "reason": "Requires a locally hosted vLLM server and model runtime that CI cannot provision reliably."
     },
     {
@@ -104,11 +104,11 @@
       "reason": "Routes through Bedrock and inherits its short-lived CI credential constraint."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/cohere/cohere-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/cohere.mdx",
       "reason": "No Cohere API key is provisioned for docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/together/together-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/together.mdx",
       "reason": "Provider credits are unavailable for stable end-to-end CI runs."
     },
     {
@@ -193,28 +193,28 @@
       "reason": "Novita credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/xai/xai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/xai.mdx",
       "env_vars": [
         "XAI_API_KEY"
       ],
       "reason": "An xAI API key is not provisioned in docs CI. The live example runs when the key is configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/z-ai.mdx",
       "env_vars": [
         "ZAI_API_KEY"
       ],
       "reason": "A Z.ai API key is not provisioned in docs CI. The live example runs when the key is configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/vertexai.mdx",
       "env_vars": [
         "GOOGLE_CLOUD_PROJECT"
       ],
       "reason": "Vertex AI tracing needs a configured Google Cloud project and Application Default Credentials."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/vertexai/vertexai-evals.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/vertexai.mdx",
       "env_vars": [
         "GOOGLE_CLOUD_PROJECT"
       ],
@@ -244,7 +244,7 @@
       "reason": "A deployed Gravitee LLM Proxy, subscription key and model ID are not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/qwen/qwen-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/qwen.mdx",
       "env_vars": [
         "DASHSCOPE_API_KEY",
         "QWEN_BASE_URL"
@@ -252,7 +252,7 @@
       "reason": "A Model Studio API key and endpoint are not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/truefoundry.mdx",
       "env_vars": [
         "TRUEFOUNDRY_API_KEY"
       ],

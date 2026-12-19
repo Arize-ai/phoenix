@@ -55,8 +55,8 @@ export const PartsMarquee = ({ set, rows }) => {
             { name: "xAI", href: "/docs/phoenix/integrations/llm-providers/xai", logo: "xai" },
             { name: "Ollama", href: "/docs/phoenix/integrations/llm-providers/ollama", logo: "ollama" },
             { name: "vLLM", href: "/docs/phoenix/integrations/llm-providers/vllm", logo: "vllm" },
-            { name: "LiteLLM", href: "/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing", logo: "litellm" },
-            { name: "OpenRouter", href: "/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast", logo: "openrouter" },
+            { name: "LiteLLM", href: "/docs/phoenix/integrations/llm-providers/litellm", logo: "litellm" },
+            { name: "OpenRouter", href: "/docs/phoenix/integrations/llm-providers/openrouter", logo: "openrouter" },
           ],
         },
         {
