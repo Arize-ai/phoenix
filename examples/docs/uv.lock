@@ -2234,11 +2234,11 @@ wheels = [
 
 [[package]]
 name = "hyperframe"
-version = "6.2.0"
+version = "6.1.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/90/be/9d9fb776e6789acec43efbc0b22b311fc5390397712d1c55ed4036dbd4b2/hyperframe-6.2.0.tar.gz", hash = "sha256:80a5e52b7efc9c70297820a50cf413effc0c64be2a3c8debbb8a9d9a7c24e84f", size = 34490, upload-time = "2026-12-20T15:47:00.558Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/02/e7/94f8232d4a74cc99514c13a9f995811485a6903d48e5d952771ef6322e30/hyperframe-6.1.0.tar.gz", hash = "sha256:f630908a00854a7adeabd6382b43923a4c4cd4b821fcb527e6ab9e15382a3b08", size = 26566, upload-time = "2025-01-22T21:41:49.302Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3c/9b/fdd8ecd75ecb096ca69ee56962c0cf6a91cf4e6f20a1c3a9c6e524bc54b0/hyperframe-6.2.0-py3-none-any.whl", hash = "sha256:85989d88c5a03aefbd2188baabf662dd7940f8039d4d8196ebd69b36958f9046", size = 15029, upload-time = "2026-12-20T15:46:59.244Z" },
+    { url = "https://files.pythonhosted.org/packages/48/30/47d0bf6072f7252e6521f3447ccfa40b421b6824517f82854703d0f5a98b/hyperframe-6.1.0-py3-none-any.whl", hash = "sha256:b03380493a519fce58ea5af42e4a42317bf9bd425596f7a0835ffce80f1a42e5", size = 13007, upload-time = "2025-01-22T21:41:47.295Z" },
 ]
 
 [[package]]
@@ -2789,7 +2789,7 @@ wheels = [
 
 [[package]]
 name = "mistralai"
-version = "3.13.0"
+version = "3.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "eval-type-backport" },
@@ -2801,9 +2801,9 @@ dependencies = [
     { name = "python-dateutil" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c9/59/c420bb05cdc7cee04d681c211af5a68917b748f328e38ac5ceebb5cc0277/mistralai-3.13.0.tar.gz", hash = "sha256:ba242229ce5386d082f9bd852e79faa396bbeede41237e375eda8dce3684c6c3", size = 831374, upload-time = "2026-12-21T18:20:08.816Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/71/bf/f2e83c62da0c71a07529ce39bed1f504d4762aa83de988433b14b363d641/mistralai-3.12.0.tar.gz", hash = "sha256:4f636557729ce8479863f50d2ae8cd49b7452107d728af2d89d5b6e5105fbd44", size = 817091, upload-time = "2026-12-14T15:10:42.91Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/10/54/2e7c1efc002ef81fdcf70e0df28c9617de69cc27b9188f560f3063503aad/mistralai-3.13.0-py3-none-any.whl", hash = "sha256:8e77edaf7bbee27ca2c2185d30221fb4b84c009976149e1739bc490f47502c0e", size = 2014011, upload-time = "2026-12-21T18:20:07.026Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/af/7394217203bf72457410b5287e0d4e606b6ed6df2dc9d8c28a67a596432e/mistralai-3.12.0-py3-none-any.whl", hash = "sha256:c3769f2ce8174b4933c843865de24bf4df5a2ee1bbb0d9dc65955c24fe6a20f1", size = 1985943, upload-time = "2026-12-14T15:10:41.042Z" },
 ]
 
 [[package]]
@@ -4729,11 +4729,11 @@ wheels = [
 
 [[package]]
 name = "types-pyyaml"
-version = "6.0.12.20261220"
+version = "6.0.12.20261217"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a8/15/2448ba21f33c8a1b1eef7fdc2626dee3064bf46c0d285def28b110db4b8e/types_pyyaml-6.0.12.20261220.tar.gz", hash = "sha256:3b04312cb013424b07765f8ab386cd26b5e2b7f22026afe2ea74e3992726067e", size = 19436, upload-time = "2026-12-20T07:17:30.204Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9a/37/1e224390143c8abdfba444586e5f393b237aea10ae2811316d02ee108b7d/types_pyyaml-6.0.12.20261217.tar.gz", hash = "sha256:34474947c7dde601b2afef65857add97b9abd5a3f22b84b57202aa5449db892f", size = 19390, upload-time = "2026-12-17T07:51:55.656Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/36/78/3c3a46c49bddee9391e86f327088e5a052f188d47f92b5e1b91a7f82ab3f/types_pyyaml-6.0.12.20261220-py3-none-any.whl", hash = "sha256:d64bf06d1c034cfbf3c9abebefdb3df3432511e21703a2225322b1d7f973feee", size = 21498, upload-time = "2026-12-20T07:17:29.359Z" },
+    { url = "https://files.pythonhosted.org/packages/94/59/bbfe6fc3205ac9bdd33ccf4814ad076e756aedd603bb9bf3454db4c32cfe/types_pyyaml-6.0.12.20261217-py3-none-any.whl", hash = "sha256:046572601c2bbc19561b8dbc9f9c1fdc3e8c560230f9b36f10c1dcc00e50731d", size = 21488, upload-time = "2026-12-17T07:51:54.898Z" },
 ]
 
 [[package]]

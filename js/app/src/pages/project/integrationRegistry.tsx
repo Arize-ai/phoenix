@@ -545,13 +545,13 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     configs: {
       Python: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-bedrock",
       },
       TypeScript: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-bedrock",
       },
@@ -771,7 +771,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenRouterCodePython,
         envVars: OPENROUTER_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai",
       },
@@ -784,7 +784,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenRouterCodeTypescript,
         envVars: OPENROUTER_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai",
       },
@@ -981,7 +981,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getTypeSafeCodePython,
         envVars: TYPESAFE_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-typesafe",
       },
@@ -994,7 +994,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getTypeSafeCodeTypescript,
         envVars: TYPESAFE_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-typesafe",
       },

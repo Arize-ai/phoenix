@@ -11,8 +11,8 @@
     "@arizeai/openinference-instrumentation-bedrock": "^0.5.15",
     "@arizeai/openinference-instrumentation-bedrock-agent-runtime": "^1.2.12",
     "@arizeai/phoenix-otel": "workspace:*",
-    "@aws-sdk/client-bedrock-agent-runtime": "^3.1189.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.1189.0"
+    "@aws-sdk/client-bedrock-agent-runtime": "catalog:",
+    "@aws-sdk/client-bedrock-runtime": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

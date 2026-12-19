@@ -182,10 +182,12 @@
     },
     {
       "id": "ollama-python",
-      "document": "docs/phoenix/integrations/llm-providers/ollama/ollama-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/ollama.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "run_section": "Run Ollama",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "python_version": "3.11",
       "setup": {
@@ -219,11 +221,12 @@
     },
     {
       "id": "ollama-javascript",
-      "document": "docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/ollama.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Ollama",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
@@ -255,11 +258,12 @@
     },
     {
       "id": "ollama-go",
-      "document": "docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/ollama.mdx",
+      "tab": "Go",
       "language": "go",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Ollama",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
@@ -291,11 +295,12 @@
     },
     {
       "id": "amazon-bedrock-python-lint",
-      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Bedrock",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
@@ -323,11 +328,12 @@
     },
     {
       "id": "cohere-python-lint",
-      "document": "docs/phoenix/integrations/llm-providers/cohere/cohere-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/cohere.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Cohere",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
@@ -339,33 +345,48 @@
     },
     {
       "id": "together-python-lint",
-      "document": "docs/phoenix/integrations/llm-providers/together/together-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/together.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Together AI",
-      "required_env": [],
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
+      "required_env": [
+        "TOGETHER_API_KEY"
+      ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
+      },
+      "output": {
+        "require_non_empty": true
       },
       "verification": {
-        "kind": "phoenix_spans"
+        "kind": "phoenix_spans",
+        "span_kind": "LLM",
+        "required_attributes": [
+          "llm.model_name"
+        ],
+        "non_empty_attributes": [
+          "llm.model_name"
+        ]
       }
     },
     {
       "id": "openrouter-python-lint",
-      "document": "docs/phoenix/integrations/llm-providers/openrouter/openai-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/openrouter.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run OpenRouter",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "verification": {
         "kind": "phoenix_spans"
@@ -373,16 +394,17 @@
     },
     {
       "id": "orcarouter-python-lint",
-      "document": "docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/orcarouter.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run OrcaRouter",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "verification": {
         "kind": "phoenix_spans"
@@ -932,18 +954,20 @@
     },
     {
       "id": "litellm-python",
-      "document": "docs/phoenix/integrations/llm-providers/litellm/litellm-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/litellm.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run LiteLLM",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "OPENAI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName"
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
         "require_non_empty": true
@@ -957,8 +981,7 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "pydantic-ai-python",
@@ -1260,11 +1283,30 @@
     },
     {
       "id": "amazon-bedrock-evals-python-lint",
-      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-evals.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx",
       "language": "python",
-      "install_section": "Using Amazon Bedrock with Phoenix Evals",
-      "setup_section": "Using Amazon Bedrock with Phoenix Evals",
-      "run_section": "Using Amazon Bedrock with Phoenix Evals",
+      "install_section": "Evaluate with Amazon Bedrock",
+      "setup_section": "Evaluate with Amazon Bedrock",
+      "run_section": "Evaluate with Amazon Bedrock",
+      "required_env": [],
+      "setup": {
+        "source": "section_code",
+        "language": "python",
+        "code_block_index": "0",
+        "run_code_block_index": "1"
+      },
+      "verification": {
+        "kind": "phoenix_spans"
+      }
+    },
+    {
+      "id": "amazon-bedrock-agents-python-lint",
+      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx",
+      "tab": "Python",
+      "language": "python",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Trace Bedrock Agents",
       "required_env": [],
       "setup": {
         "source": "section_code",
@@ -1275,33 +1317,20 @@
       }
     },
     {
-      "id": "amazon-bedrock-agents-python-lint",
-      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing.mdx",
-      "language": "python",
-      "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Bedrock Agents",
-      "required_env": [],
-      "setup": {
-        "source": "referenced_components",
-        "language": "python",
-        "project_name_prop": "projectName"
-      },
-      "verification": {
-        "kind": "phoenix_spans"
-      }
-    },
-    {
       "id": "amazon-bedrock-agent-runtime-javascript-lint",
-      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Bedrock Agents",
+      "setup_section": "Trace Bedrock Agents",
+      "run_section": "Trace Bedrock Agents",
       "required_env": [],
       "setup": {
         "source": "section_code",
-        "language": "javascript"
+        "language": "javascript",
+        "filename": "agent-instrumentation.js",
+        "code_block_index": "0",
+        "run_code_block_index": "1"
       },
       "verification": {
         "kind": "phoenix_spans"
@@ -1353,11 +1382,12 @@
     },
     {
       "id": "typesafe-python",
-      "document": "docs/phoenix/integrations/llm-providers/typesafe/typesafe-python.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/typesafe.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run TypeSafe AI",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "TYPESAFE_API_KEY"
       ],
@@ -1385,11 +1415,12 @@
     },
     {
       "id": "typesafe-typescript",
-      "document": "docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/typesafe.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Usage",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "TYPESAFE_API_KEY"
       ],
@@ -1542,11 +1573,12 @@
     },
     {
       "id": "cloudflare-ai-gateway-python-always-skip",
-      "document": "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway.mdx",
+      "tab": "Python",
       "language": "python",
-      "install_section": "Prerequisites",
-      "setup_section": "Set up tracing",
-      "run_section": "Link gateway spans to your app's traces",
+      "install_section": "Install",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [],
       "setup": {
         "source": "section_code",
@@ -1558,15 +1590,20 @@
     },
     {
       "id": "vllm-python-always-skip",
-      "document": "docs/phoenix/integrations/llm-providers/vllm/vllm-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/vllm.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run vLLM",
-      "required_env": [],
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
+      "required_env": [
+        "VLLM_MODEL"
+      ],
+      "python_version": "3.11",
       "setup": {
         "source": "section_code",
-        "language": "python"
+        "language": "python",
+        "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "verification": {
         "kind": "phoenix_spans"
@@ -1815,7 +1852,7 @@
     },
     {
       "id": "openrouter-broadcast-always-skip",
-      "document": "docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/openrouter.mdx",
       "language": "skip",
       "install_section": "",
       "run_section": "",
@@ -1875,11 +1912,12 @@
     },
     {
       "id": "gemini-go",
-      "document": "docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/google-gen-ai.mdx",
+      "tab": "Go",
       "language": "go",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Gemini",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "GEMINI_API_KEY"
       ],
@@ -1902,18 +1940,19 @@
     },
     {
       "id": "google-genai-python",
-      "document": "docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/google-gen-ai.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Observe",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "GEMINI_API_KEY"
       ],
+      "python_version": "3.11",
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName",
         "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
@@ -1928,8 +1967,7 @@
         "non_empty_attributes": [
           "llm.model_name"
         ]
-      },
-      "python_version": "3.11"
+      }
     },
     {
       "id": "google-adk-provider-python",
@@ -2093,11 +2131,12 @@
     },
     {
       "id": "amazon-bedrock-javascript-lint",
-      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx",
+      "tab": "TypeScript",
       "language": "javascript",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Bedrock",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "setup": {
         "source": "section_code",
         "language": "javascript"
@@ -2130,18 +2169,18 @@
     },
     {
       "id": "groq-python",
-      "document": "docs/phoenix/integrations/llm-providers/groq/groq-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/groq.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Groq",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "GROQ_API_KEY"
       ],
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName",
         "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {
@@ -2161,18 +2200,18 @@
     },
     {
       "id": "mistral-python",
-      "document": "docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing.mdx",
+      "document": "docs/phoenix/integrations/llm-providers/mistralai.mdx",
+      "tab": "Python",
       "language": "python",
       "install_section": "Install",
-      "setup_section": "Setup",
-      "run_section": "Run Mistral",
+      "setup_section": "Connect to Phoenix",
+      "run_section": "Run your app",
       "required_env": [
         "MISTRAL_API_KEY"
       ],
       "setup": {
-        "source": "referenced_components",
+        "source": "section_code",
         "language": "python",
-        "project_name_prop": "projectName",
         "flush_code": "tracer_provider.force_flush(timeout_millis=10000)"
       },
       "output": {

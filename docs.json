@@ -418,206 +418,36 @@
           {
             "group": "LLM Providers",
             "pages": [
-              {
-                "group": "Amazon Bedrock",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js"
-                ]
-              },
+              "docs/phoenix/integrations/llm-providers/amazon-bedrock",
               "docs/phoenix/integrations/llm-providers/anthropic",
-              {
-                "group": "Baseten",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/baseten",
-                  "docs/phoenix/integrations/llm-providers/baseten/baseten-tracing"
-                ]
-              },
-              {
-                "group": "Cerebras",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/cerebras",
-                  "docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing"
-                ]
-              },
-              {
-                "group": "Cohere",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/cohere",
-                  "docs/phoenix/integrations/llm-providers/cohere/cohere-tracing"
-                ]
-              },
-              {
-                "group": "DeepSeek",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/deepseek",
-                  "docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing"
-                ]
-              },
-              {
-                "group": "Doubleword",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/doubleword",
-                  "docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing"
-                ]
-              },
-              {
-                "group": "Fireworks AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/fireworks-ai",
-                  "docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing"
-                ]
-              },
-              {
-                "group": "Google",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/google-gen-ai",
-                  "docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing",
-                  "docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk"
-                ]
-              },
-              {
-                "group": "Gravitee",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/gravitee",
-                  "docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing"
-                ]
-              },
-              {
-                "group": "Groq",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/groq",
-                  "docs/phoenix/integrations/llm-providers/groq/groq-tracing"
-                ]
-              },
-              {
-                "group": "Hugging Face Inference Providers",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers",
-                  "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing"
-                ]
-              },
-              {
-                "group": "LiteLLM",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/litellm",
-                  "docs/phoenix/integrations/llm-providers/litellm/litellm-tracing"
-                ]
-              },
-              {
-                "group": "MistralAI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/mistralai",
-                  "docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing"
-                ]
-              },
-              {
-                "group": "Novita AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/novita-ai",
-                  "docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing"
-                ]
-              },
-              {
-                "group": "Ollama",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/ollama",
-                  "docs/phoenix/integrations/llm-providers/ollama/ollama-tracing",
-                  "docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk",
-                  "docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk"
-                ]
-              },
+              "docs/phoenix/integrations/llm-providers/baseten",
+              "docs/phoenix/integrations/llm-providers/cerebras",
+              "docs/phoenix/integrations/llm-providers/cohere",
+              "docs/phoenix/integrations/llm-providers/deepseek",
+              "docs/phoenix/integrations/llm-providers/doubleword",
+              "docs/phoenix/integrations/llm-providers/fireworks-ai",
+              "docs/phoenix/integrations/llm-providers/google-gen-ai",
+              "docs/phoenix/integrations/llm-providers/gravitee",
+              "docs/phoenix/integrations/llm-providers/groq",
+              "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers",
+              "docs/phoenix/integrations/llm-providers/litellm",
+              "docs/phoenix/integrations/llm-providers/mistralai",
+              "docs/phoenix/integrations/llm-providers/novita-ai",
+              "docs/phoenix/integrations/llm-providers/ollama",
               "docs/phoenix/integrations/llm-providers/openai",
               "docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing",
-              {
-                "group": "OpenRouter",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/openrouter",
-                  "docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
-                  "docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast"
-                ]
-              },
-              {
-                "group": "OrcaRouter",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/orcarouter",
-                  "docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing"
-                ]
-              },
-              {
-                "group": "Cloudflare AI Gateway",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway",
-                  "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing"
-                ]
-              },
-              {
-                "group": "PrismML",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/prismml",
-                  "docs/phoenix/integrations/llm-providers/prismml/prismml-tracing"
-                ]
-              },
-              {
-                "group": "Qwen",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/qwen",
-                  "docs/phoenix/integrations/llm-providers/qwen/qwen-tracing"
-                ]
-              },
-              {
-                "group": "Together AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/together",
-                  "docs/phoenix/integrations/llm-providers/together/together-tracing"
-                ]
-              },
-              {
-                "group": "TrueFoundry",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/truefoundry",
-                  "docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing"
-                ]
-              },
-              {
-                "group": "TypeSafe AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/typesafe",
-                  "docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
-                  "docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript"
-                ]
-              },
-              {
-                "group": "VertexAI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/vertexai",
-                  "docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing"
-                ]
-              },
-              {
-                "group": "vLLM",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/vllm",
-                  "docs/phoenix/integrations/llm-providers/vllm/vllm-tracing"
-                ]
-              },
-              {
-                "group": "xAI Grok",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/xai",
-                  "docs/phoenix/integrations/llm-providers/xai/xai-tracing"
-                ]
-              },
-              {
-                "group": "Z.ai",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/z-ai",
-                  "docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing"
-                ]
-              }
+              "docs/phoenix/integrations/llm-providers/openrouter",
+              "docs/phoenix/integrations/llm-providers/orcarouter",
+              "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway",
+              "docs/phoenix/integrations/llm-providers/prismml",
+              "docs/phoenix/integrations/llm-providers/qwen",
+              "docs/phoenix/integrations/llm-providers/together",
+              "docs/phoenix/integrations/llm-providers/truefoundry",
+              "docs/phoenix/integrations/llm-providers/typesafe",
+              "docs/phoenix/integrations/llm-providers/vertexai",
+              "docs/phoenix/integrations/llm-providers/vllm",
+              "docs/phoenix/integrations/llm-providers/xai",
+              "docs/phoenix/integrations/llm-providers/z-ai"
             ]
           },
           {
@@ -2082,15 +1912,15 @@
     },
     {
       "source": "/docs/phoenix/integrations/platforms/cloudflare-ai-gateway",
-      "destination": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway"
     },
     {
       "source": "/docs/phoenix/integrations/typescript/typesafe",
-      "destination": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript"
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
     },
     {
       "source": "/docs/phoenix/integrations/python/typesafe",
-      "destination": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python"
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
     },
     {
       "source": "/docs/phoenix/agent-assisted-setup",
@@ -2458,7 +2288,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/google-genai",
-      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/bedrock-1",
@@ -2838,7 +2668,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/google-gen-ai",
-      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
     },
     {
       "source": "/docs/phoenix/integrations/llm-providers/openai/openai-node.js-sdk",
@@ -2862,7 +2692,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/python/openrouter",
-      "destination": "/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/openrouter"
     },
     {
       "source": "/docs/phoenix/quickstart/llm-traces",
@@ -3034,7 +2864,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/vertexai",
-      "destination": "/docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/vertexai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/openai",
@@ -3042,7 +2872,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/mistralai",
-      "destination": "/docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/mistralai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/llamaindex",
@@ -3050,7 +2880,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/litellm",
-      "destination": "/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/litellm"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/haystack",
@@ -3058,7 +2888,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/bedrock",
-      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/langchain",
@@ -3287,6 +3117,174 @@
     {
       "source": "/docs/phoenix/integrations/typescript/langchain/langchain-js",
       "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/baseten/baseten-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/baseten"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/cerebras"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/cohere/cohere-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/cohere"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/deepseek"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/doubleword"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/fireworks-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-gen-ai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-gen-ai-evals-1",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/gravitee"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/groq/groq-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/groq"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/litellm/litellm-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/litellm"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/litellm"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/mistralai/mistralai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/mistralai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/mistralai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/novita-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/ollama"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/ollama"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/ollama/ollama-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/ollama"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/openrouter"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast",
+      "destination": "/docs/phoenix/integrations/llm-providers/openrouter"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/orcarouter"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/prismml/prismml-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/prismml"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/qwen/qwen-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/qwen"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/together/together-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/together"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/truefoundry"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript",
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/vertexai/vertexai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/vertexai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/vertexai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/vllm"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/xai/xai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/xai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/z-ai"
     }
   ]
 }
