@@ -65,6 +65,7 @@ members = [
     "docs-example-openrouter",
     "docs-example-orcarouter",
     "docs-example-pipecat",
+    "docs-example-portkey",
     "docs-example-prismml",
     "docs-example-pydantic",
     "docs-example-quickstarts",
@@ -963,6 +964,15 @@ wheels = [
 [package.optional-dependencies]
 crt = [
     { name = "awscrt" },
+]
+
+[[package]]
+name = "cached-property"
+version = "2.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/4b/3d870836119dbe9a5e3c9a61af8cc1a8b69d75aea564572e385882d5aefb/cached_property-2.0.1.tar.gz", hash = "sha256:484d617105e3ee0e4f1f58725e72a8ef9e93deee462222dbd51cd91230897641", size = 10574, upload-time = "2024-10-25T15:43:55.667Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/11/0e/7d8225aab3bc1a0f5811f8e1b557aa034ac04bdf641925b30d3caf586b28/cached_property-2.0.1-py3-none-any.whl", hash = "sha256:f617d70ab1100b7bcf6e42228f9ddcb78c676ffa167278d9f730d1c2fba69ccb", size = 7428, upload-time = "2024-10-25T15:43:54.711Z" },
 ]
 
 [[package]]
@@ -2412,6 +2422,27 @@ requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
     { name = "openinference-instrumentation-pipecat", specifier = ">=2.0" },
     { name = "pipecat-ai", extras = ["openai", "runner", "webrtc"], specifier = ">=1.3" },
+]
+
+[[package]]
+name = "docs-example-portkey"
+version = "0.0.0"
+source = { virtual = "portkey/python" }
+dependencies = [
+    { name = "arize-phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+    { name = "openinference-instrumentation-portkey" },
+    { name = "portkey-ai" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
+    { name = "openai" },
+    { name = "openinference-instrumentation-openai" },
+    { name = "openinference-instrumentation-portkey" },
+    { name = "portkey-ai" },
 ]
 
 [[package]]
@@ -7099,6 +7130,27 @@ wheels = [
 ]
 
 [[package]]
+name = "openinference-instrumentation-portkey"
+version = "0.1.38"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "openinference-instrumentation" },
+    { name = "openinference-semantic-conventions" },
+    { name = "opentelemetry-api", version = "1.45.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "opentelemetry-api", version = "1.45.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
+    { name = "opentelemetry-instrumentation", version = "0.66b2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "opentelemetry-instrumentation", version = "0.66b3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
+    { name = "opentelemetry-semantic-conventions", version = "0.66b2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "opentelemetry-semantic-conventions", version = "0.66b3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
+    { name = "typing-extensions" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/99/78/f9cae0e2eb476551d3a5d32348d90c17c89995143063deaa0b993df61dbb/openinference_instrumentation_portkey-0.1.38.tar.gz", hash = "sha256:967d19ee63588da5f4b92450007f0ad24d60b58f298f96e290f7f8b1161ffa04", size = 10718, upload-time = "2026-12-17T04:46:16.391Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e8/bf/d8fe2b02fa15f56ea29ea7273ffdd7fd2389743de86a1b5c18b32d1915cf/openinference_instrumentation_portkey-0.1.38-py3-none-any.whl", hash = "sha256:66c3ad9bec7503bf03342e18d13892d34b92724b45fa77d5d247bbd2c0949496", size = 15177, upload-time = "2026-12-17T04:46:15.216Z" },
+]
+
+[[package]]
 name = "openinference-instrumentation-pydantic-ai"
 version = "0.1.44"
 source = { registry = "https://pypi.org/simple" }
@@ -9140,6 +9192,27 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/b8/8d/c3b0840a40572d99481fdec63432d5c628be59b9757f1c94252c6196a8b6/platformdirs-4.16.0.tar.gz", hash = "sha256:95b650a05a7ff99a7b1dc618e19ae3fd4711431d0bd42fef3ece7d4014b6a2ef", size = 90767, upload-time = "2026-12-18T00:04:30.806Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f3/6a/0fa5bfa0587d7d9285b6d07bfbd1b27bd73cfd934119bd58998e77550c4d/platformdirs-4.16.0-py3-none-any.whl", hash = "sha256:b1e850499b77dd0c1d949a34c72f54efa964c59e66eb94bcc9ea05ceeb33dc18", size = 95660, upload-time = "2026-12-18T00:04:29.487Z" },
+]
+
+[[package]]
+name = "portkey-ai"
+version = "2.3.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "cached-property" },
+    { name = "distro" },
+    { name = "httpx" },
+    { name = "jiter" },
+    { name = "pydantic" },
+    { name = "sniffio" },
+    { name = "tqdm" },
+    { name = "types-requests" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cf/cf/058cce65cc54a347a897a888c75b4c7c52f44a3e04899f58d61b1c03fc90/portkey_ai-2.3.4.tar.gz", hash = "sha256:c74b7e1798044a43dec064ed830ca9a3e57eb5114e0c78efff95e0b5937becd1", size = 650776, upload-time = "2026-07-23T09:13:45.62Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ae/45/b9a3586ad9506476342f177082c727d1573baf39c9b1aee6befbaba4cdef/portkey_ai-2.3.4-py3-none-any.whl", hash = "sha256:143262721fbf63dd03262286ad707a1644aca9bc3474b2a8d8247be8d507a703", size = 1346290, upload-time = "2026-07-23T09:13:43.851Z" },
 ]
 
 [[package]]

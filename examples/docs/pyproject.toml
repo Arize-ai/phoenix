@@ -18,6 +18,7 @@ exclude = [
   "crewai/python",
   "guardrails-ai/python",
   "openlit/python",
+  "prompt-flow/python",
   "semantic-kernel/python",
 ]
 
