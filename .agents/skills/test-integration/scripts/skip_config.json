@@ -50,11 +50,11 @@
       "reason": "Requires a locally hosted vLLM server and model runtime that CI cannot provision reliably."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/dify/dify-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/dify.mdx",
       "reason": "Configuration is performed in the Dify UI; the page has no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/langflow.mdx",
       "reason": "Configuration is performed in the Langflow UI; the page has no self-contained CI runnable example."
     },
     {
@@ -66,11 +66,11 @@
       "reason": "Requires a running Open WebUI deployment and collector; CI cannot provision the documented platform setup."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/prompt-flow.mdx",
       "reason": "The page documents Prompt Flow configuration rather than a self-contained runnable CI example."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/truefoundry.mdx",
       "reason": "Requires TrueFoundry dashboard configuration; no self-contained CI runnable example."
     },
     {
@@ -124,7 +124,7 @@
       "reason": "Requires an Anthropic-managed OTEL destination that CI cannot provision."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/scalekit/scalekit-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/scalekit.mdx",
       "reason": "Live execution requires a Scalekit development environment; validate the documented code without calling the service."
     },
     {
