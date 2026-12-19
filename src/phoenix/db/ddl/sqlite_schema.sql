@@ -146,6 +146,24 @@ CREATE TABLE project_trace_retention_policies (
 );
 
 
+-- Table: project_trace_retention_runs
+-- -----------------------------------
+CREATE TABLE project_trace_retention_runs (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    policy_id INTEGER,
+    ran_at TIMESTAMP NOT NULL,
+    num_traces_deleted INTEGER NOT NULL,
+    num_spans_deleted INTEGER NOT NULL,
+    CONSTRAINT fk_project_trace_retention_runs_policy_id_project_trace_retention_policies
+        FOREIGN KEY (policy_id)
+        REFERENCES project_trace_retention_policies (id)
+        ON DELETE SET NULL
+);
+
+CREATE INDEX ix_project_trace_retention_runs_ran_at ON project_trace_retention_runs
+    (ran_at);
+
+
 -- Table: projects
 -- ---------------
 CREATE TABLE projects (

@@ -145,7 +145,12 @@ from phoenix.server.api.types.pagination import (
     connection_from_list,
 )
 from phoenix.server.api.types.PlaygroundModel import PlaygroundModel
-from phoenix.server.api.types.Project import Project, project_evaluator_connection
+from phoenix.server.api.types.Project import (
+    Project,
+    SpanCountTimeSeries,
+    get_span_count_time_series,
+    project_evaluator_connection,
+)
 from phoenix.server.api.types.ProjectEvaluatorEvaluation import (
     ProjectEvaluatorEvaluation,
     load_project_evaluator_evaluation,
@@ -1843,6 +1848,51 @@ class Query:
                 async for db_policy in result
             ]
         return connection_from_list(data=data, args=args)
+
+    @strawberry.field(
+        description="Span counts by status in each time bin, across every project that is "
+        "not deleted. Empty bins have a zero count.",
+    )  # type: ignore
+    async def span_count_time_series(
+        self,
+        info: Info[Context, None],
+        time_range: TimeRange,
+        time_bin_config: Optional[TimeBinConfig] = UNSET,
+    ) -> SpanCountTimeSeries:
+        return await get_span_count_time_series(
+            db=info.context.db,
+            time_range=time_range,
+            time_bin_config=time_bin_config or None,
+            project_rowid=None,
+        )
+
+    @strawberry.field(
+        description="The number of spans that trace retention policies deleted in runs that "
+        "started in the time range.",
+    )  # type: ignore
+    async def num_spans_removed_by_retention(
+        self,
+        info: Info[Context, None],
+        time_range: TimeRange,
+    ) -> int:
+        stmt = select(func.coalesce(func.sum(models.ProjectTraceRetentionRun.num_spans_deleted), 0))
+        if time_range.start:
+            stmt = stmt.where(time_range.start <= models.ProjectTraceRetentionRun.ran_at)
+        if time_range.end:
+            stmt = stmt.where(models.ProjectTraceRetentionRun.ran_at < time_range.end)
+        async with info.context.db.read() as session:
+            return int(await session.scalar(stmt) or 0)
+
+    @strawberry.field(
+        description="The number of projects of every kind that are not deleted.",
+    )  # type: ignore
+    async def num_projects(
+        self,
+        info: Info[Context, None],
+    ) -> int:
+        stmt = select(func.count(models.Project.id)).where(models.Project.deleted_at.is_(None))
+        async with info.context.db.read() as session:
+            return int(await session.scalar(stmt) or 0)
 
     @strawberry.field(
         description="The allocated storage capacity of the database in bytes. "

@@ -1529,7 +1529,7 @@ export const appRouteObjects = createRoutesFromElements(
               agentRoute: {
                 label: "General Settings",
                 description:
-                  "Configure general Phoenix instance settings including hostname, platform version, database usage, and the default project retention policy.",
+                  "Configure general Phoenix instance settings including hostname, platform version, a summary of database size and span volume, and the default project retention policy.",
               },
               navigation: {
                 section: "Pages",
@@ -1681,11 +1681,11 @@ export const appRouteObjects = createRoutesFromElements(
             path="data"
             element={<SettingsDataPage />}
             handle={{
-              crumb: () => "Data Retention",
+              crumb: () => "Usage & Retention",
               agentRoute: {
-                label: "Data Retention",
+                label: "Usage & Retention",
                 description:
-                  "Manage trace retention policies, including policy names, schedules, maximum days, maximum trace counts, and assigned projects.",
+                  "See span volume over time, database size, spans per project, and spans removed by retention, and manage trace retention policies, including policy names, schedules, maximum days, maximum trace counts, and assigned projects.",
               },
             }}
             loader={settingsDataPageLoader}

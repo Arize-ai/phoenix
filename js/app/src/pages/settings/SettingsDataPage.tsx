@@ -1,16 +1,11 @@
+import { css } from "@emotion/react";
 import { usePreloadedQuery } from "react-relay";
-import { Outlet, useLoaderData } from "react-router";
+import { Outlet, useLoaderData, useSearchParams } from "react-router";
 import invariant from "tiny-invariant";
 
 import {
   Button,
   Card,
-  Dialog,
-  DialogCloseButton,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTitleExtra,
   DialogTrigger,
   DocumentationHelp,
   Icon,
@@ -21,20 +16,67 @@ import {
 import { CanManageRetentionPolicy } from "@phoenix/components/auth";
 
 import type { settingsDataPageLoaderQuery } from "./__generated__/settingsDataPageLoaderQuery.graphql";
-import { CreateRetentionPolicy } from "./CreateRetentionPolicy";
+import { NewRetentionPolicyDialog } from "./NewRetentionPolicyDialog";
 import { RetentionPoliciesTable } from "./RetentionPoliciesTable";
 import type { SettingsDataLoaderType } from "./settingsDataPageLoader";
 import { settingsDataPageLoaderGql } from "./settingsDataPageLoader";
+import { DatabaseStatCard } from "./usage/DatabaseStatCard";
+import { ProjectsStatCard } from "./usage/ProjectsStatCard";
+import { RemovedByRetentionStatCard } from "./usage/RemovedByRetentionStatCard";
+import { SpanVolumeCard } from "./usage/SpanVolumeCard";
+import { UsageByProjectCard } from "./usage/UsageByProjectCard";
+import {
+  getUsageTimeRangeNumDays,
+  USAGE_TIME_RANGE_SEARCH_PARAM,
+} from "./usage/usageTimeRange";
+
+const pageCSS = css`
+  display: flex;
+  flex-direction: column;
+  gap: var(--global-dimension-size-200);
+`;
+
+const statCardsCSS = css`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--global-dimension-size-200);
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
 
 export function SettingsDataPage() {
   const loaderData = useLoaderData<SettingsDataLoaderType>();
   invariant(loaderData, "loaderData is required");
+  const { queryRef, timeRangeKey, timeRanges, activeSince } = loaderData;
+  const [, setSearchParams] = useSearchParams();
   const data = usePreloadedQuery<settingsDataPageLoaderQuery>(
     settingsDataPageLoaderGql,
-    loaderData
+    queryRef
   );
+  const numDays = getUsageTimeRangeNumDays(timeRangeKey);
   return (
-    <>
+    <div css={pageCSS}>
+      <SpanVolumeCard
+        query={data}
+        timeRangeKey={timeRangeKey}
+        currentStart={timeRanges.current.start}
+        onTimeRangeKeyChange={(key) => {
+          setSearchParams(
+            (searchParams) => {
+              searchParams.set(USAGE_TIME_RANGE_SEARCH_PARAM, key);
+              return searchParams;
+            },
+            { replace: true }
+          );
+        }}
+      />
+      <div css={statCardsCSS}>
+        <ProjectsStatCard query={data} activeSince={activeSince} />
+        <DatabaseStatCard query={data} />
+        <RemovedByRetentionStatCard query={data} numDays={numDays} />
+      </div>
+      <UsageByProjectCard query={data} numDays={numDays} />
       <Card
         title="Retention Policies"
         titleExtra={
@@ -55,23 +97,7 @@ export function SettingsDataPage() {
               </Button>
               <ViewportModalOverlay>
                 <ViewportModal>
-                  <Dialog>
-                    {({ close }) => (
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>New Retention Policy</DialogTitle>
-                          <DialogTitleExtra>
-                            <DialogCloseButton slot="close" />
-                          </DialogTitleExtra>
-                        </DialogHeader>
-                        <CreateRetentionPolicy
-                          onCreate={() => {
-                            close();
-                          }}
-                        />
-                      </DialogContent>
-                    )}
-                  </Dialog>
+                  <NewRetentionPolicyDialog />
                 </ViewportModal>
               </ViewportModalOverlay>
             </DialogTrigger>
@@ -81,6 +107,6 @@ export function SettingsDataPage() {
         <RetentionPoliciesTable query={data} />
       </Card>
       <Outlet />
-    </>
+    </div>
   );
 }

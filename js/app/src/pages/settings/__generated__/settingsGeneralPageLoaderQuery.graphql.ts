@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<234882205891ee376734834e902265cd>>
+ * @generated SignedSource<<c3fac83a8b13e459bc5625c3c5271e5b>>
  * @lightSyntaxTransform
  */
 
@@ -9,26 +9,64 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type settingsGeneralPageLoaderQuery$variables = Record<PropertyKey, never>;
+export type TimeBinScale = "DAY" | "HOUR" | "MINUTE" | "MONTH" | "WEEK" | "YEAR";
+export type TimeRange = {
+  end?: string | null;
+  start?: string | null;
+};
+export type TimeBinConfig = {
+  scale?: TimeBinScale;
+  unitsPerBin?: number;
+  utcOffsetMinutes?: number;
+};
+export type settingsGeneralPageLoaderQuery$variables = {
+  spanCountTimeRange: TimeRange;
+  timeBinConfig: TimeBinConfig;
+};
 export type settingsGeneralPageLoaderQuery$data = {
-  readonly " $fragmentSpreads": FragmentRefs<"DBUsagePieChart_data">;
+  readonly " $fragmentSpreads": FragmentRefs<"UsageSummaryCard_query">;
 };
 export type settingsGeneralPageLoaderQuery = {
   response: settingsGeneralPageLoaderQuery$data;
   variables: settingsGeneralPageLoaderQuery$variables;
 };
 
-const node: ConcreteRequest = {
+const node: ConcreteRequest = (function(){
+var v0 = [
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "spanCountTimeRange"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "timeBinConfig"
+  }
+],
+v1 = [
+  {
+    "kind": "Variable",
+    "name": "timeBinConfig",
+    "variableName": "timeBinConfig"
+  },
+  {
+    "kind": "Variable",
+    "name": "timeRange",
+    "variableName": "spanCountTimeRange"
+  }
+];
+return {
   "fragment": {
-    "argumentDefinitions": [],
+    "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
     "name": "settingsGeneralPageLoaderQuery",
     "selections": [
       {
-        "args": null,
+        "args": (v1/*:: as any*/),
         "kind": "FragmentSpread",
-        "name": "DBUsagePieChart_data"
+        "name": "UsageSummaryCard_query"
       }
     ],
     "type": "Query",
@@ -36,7 +74,7 @@ const node: ConcreteRequest = {
   },
   "kind": "Request",
   "operation": {
-    "argumentDefinitions": [],
+    "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
     "name": "settingsGeneralPageLoaderQuery",
     "selections": [
@@ -48,13 +86,6 @@ const node: ConcreteRequest = {
         "name": "dbTableStats",
         "plural": true,
         "selections": [
-          {
-            "alias": null,
-            "args": null,
-            "kind": "ScalarField",
-            "name": "tableName",
-            "storageKey": null
-          },
           {
             "alias": null,
             "args": null,
@@ -71,19 +102,56 @@ const node: ConcreteRequest = {
         "kind": "ScalarField",
         "name": "dbStorageCapacityBytes",
         "storageKey": null
+      },
+      {
+        "alias": null,
+        "args": (v1/*:: as any*/),
+        "concreteType": "SpanCountTimeSeries",
+        "kind": "LinkedField",
+        "name": "spanCountTimeSeries",
+        "plural": false,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "SpanCountTimeSeriesDataPoint",
+            "kind": "LinkedField",
+            "name": "data",
+            "plural": true,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "timestamp",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "totalCount",
+                "storageKey": null
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "b23054c72be2f3ddc335774d54407667",
+    "cacheID": "4ab14ebbec61e5ddb6e59dbd4a8e12e4",
     "id": null,
     "metadata": {},
     "name": "settingsGeneralPageLoaderQuery",
     "operationKind": "query",
-    "text": "query settingsGeneralPageLoaderQuery {\n  ...DBUsagePieChart_data\n}\n\nfragment DBUsagePieChart_data on Query {\n  dbTableStats {\n    tableName\n    numBytes\n  }\n  dbStorageCapacityBytes\n}\n"
+    "text": "query settingsGeneralPageLoaderQuery(\n  $spanCountTimeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  ...UsageSummaryCard_query_4vfmkN\n}\n\nfragment UsageSummaryCard_query_4vfmkN on Query {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n}\n"
   }
 };
+})();
 
-(node as any).hash = "567b82d32463e4ba410f49c53bc9dcf2";
+(node as any).hash = "d104d795de970d3a1a85278a149474f8";
 
 export default node;
