@@ -1,5 +1,7 @@
 import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
 
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
+
 export type SpanCountDatum = {
   readonly timestamp: string;
   readonly totalCount: number | null;
@@ -38,12 +40,15 @@ export function summarizeSpanVolume({
       numSpans: datum.totalCount ?? 0,
     }))
     .sort((left, right) => left.timestamp - right.timestamp);
-  const dailySpans = points.filter(
-    (point) => point.timestamp >= currentStartTime
-  );
+  // The bins share one UTC offset, but local midnight at `currentStart` can be
+  // an hour off from it across a daylight saving change, so a bin belongs to
+  // the period that holds its midpoint.
+  const isInCurrentPeriod = (point: SpanVolumeDatum) =>
+    point.timestamp + HALF_DAY_MS >= currentStartTime;
+  const dailySpans = points.filter(isInCurrentPeriod);
   const numSpans = sumSpans(dailySpans);
   const numSpansBefore = sumSpans(
-    points.filter((point) => point.timestamp < currentStartTime)
+    points.filter((point) => !isInCurrentPeriod(point))
   );
   return { dailySpans, numSpans, numSpansBefore };
 }
