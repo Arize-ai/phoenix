@@ -55,9 +55,6 @@ examples/agent_framework_comparison/utils/saved_traces/*.parquet
 .conda
 .venv
 
-# Deno Notebook Environment
-js/examples/notebooks/**/deno.lock
-
 # Vignettes are exploratory/demo code, not part of the SBOM
 internal_docs/vignettes/**/pnpm-lock.yaml
 
