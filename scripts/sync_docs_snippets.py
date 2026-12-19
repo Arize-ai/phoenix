@@ -135,12 +135,10 @@ def format_python_requirement(requirement: str, sourced: set[str]) -> str:
         raise SnippetError(f"cannot parse requirement {requirement!r}")
     name = match.group("name") + (match.group("extras") or "")
     rest = match.group("rest").strip()
-    if normalize_python_name(match.group("name")) in sourced or not rest:
-        return name
     is_lower_bound = ";" not in rest and all(
         clause.strip().startswith(">=") for clause in rest.split(",")
     )
-    if is_lower_bound:
+    if normalize_python_name(match.group("name")) in sourced or not rest or is_lower_bound:
         return name
     return f"{name}{rest}"
 

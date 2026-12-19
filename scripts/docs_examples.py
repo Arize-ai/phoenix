@@ -10,7 +10,8 @@ The examples live in three places, one per toolchain:
   code of a page's Evaluate section in ``js/examples/docs/<page>/evals/``.
 - ``examples/docs/<page>/go/``: plain Go modules.
 
-``typecheck`` runs pyright in the examples' uv environment, ``tsc --noEmit``
+``typecheck`` runs pyright over the uv workspace's members, in as few
+environments as its declared conflicts allow, ``tsc --noEmit``
 in each TypeScript example after building the Phoenix packages they use, and
 ``go vet`` in each Go module, once per build tag that its files declare.
 
@@ -29,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Literal
 
@@ -76,8 +78,49 @@ def list_go_build_tags(module: Path) -> list[str]:
     return list(dict.fromkeys(tags))
 
 
+def list_python_members() -> dict[str, Path]:
+    """Return each uv workspace member's project name and directory."""
+    members: dict[str, Path] = {}
+    for manifest in sorted(PYTHON_ROOT.glob("*/python/pyproject.toml")):
+        members[tomllib.loads(manifest.read_text())["project"]["name"]] = manifest.parent
+    return members
+
+
+def list_python_conflicts() -> list[set[str]]:
+    """Return the sets of members that the workspace declares as conflicting."""
+    workspace = tomllib.loads((PYTHON_ROOT / "pyproject.toml").read_text())
+    conflicts = workspace.get("tool", {}).get("uv", {}).get("conflicts", [])
+    return [{item["package"] for item in conflict if "package" in item} for conflict in conflicts]
+
+
+def partition_python_members(members: list[str], conflicts: list[set[str]]) -> list[list[str]]:
+    """Split the members into as few environments as uv can install without a conflict."""
+    environments: list[list[str]] = []
+    for member in members:
+        for environment in environments:
+            candidate = {*environment, member}
+            if not any(conflict <= candidate for conflict in conflicts if member in conflict):
+                environment.append(member)
+                break
+        else:
+            environments.append([member])
+    return environments
+
+
 def typecheck_python() -> bool:
-    return run_command([UV, "run", "--locked", "pyright"], cwd=PYTHON_ROOT)
+    members = list_python_members()
+    is_clean = True
+    for environment in partition_python_members(list(members), list_python_conflicts()):
+        packages = [option for name in environment for option in ("--package", name)]
+        directories = [str(members[name].relative_to(PYTHON_ROOT)) for name in environment]
+        is_clean = (
+            run_command(
+                [UV, "sync", "--locked", "--exact", "--all-groups", *packages], cwd=PYTHON_ROOT
+            )
+            and run_command([UV, "run", "--no-sync", "pyright", *directories], cwd=PYTHON_ROOT)
+            and is_clean
+        )
+    return is_clean
 
 
 def typecheck_typescript() -> bool:
@@ -133,7 +176,18 @@ def build_run_command(path: Path) -> tuple[list[str], Path]:
     script = path / "app.py" if path.is_dir() else path
     if script.suffix != ".py" or not script.exists():
         raise ExampleError(f"{path} has no app.py; pass the file to run")
-    return [UV, "run", "--locked", "python", str(script.relative_to(PYTHON_ROOT))], PYTHON_ROOT
+    member = next(
+        (
+            name
+            for name, directory in list_python_members().items()
+            if script.is_relative_to(directory)
+        ),
+        None,
+    )
+    if member is None:
+        raise ExampleError(f"{path} is not inside a Python example")
+    command = [UV, "run", "--locked", "--exact", "--all-groups", "--package", member, "python"]
+    return [*command, str(script.relative_to(PYTHON_ROOT))], PYTHON_ROOT
 
 
 def run_example(path: Path) -> int:
