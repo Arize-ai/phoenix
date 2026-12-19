@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import docs_examples
-from docs_examples import build_run_command, partition_python_members
+from docs_examples import build_run_command, list_python_members, list_standalone_python_projects
 
 
 class GoBuildTagsTestCase(unittest.TestCase):
@@ -42,33 +42,42 @@ class GoBuildTagsTestCase(unittest.TestCase):
         self.assertEqual((command, cwd), (["go", "run", "-tags=stream", "."], self.module))
 
 
-class PartitionPythonMembersTestCase(unittest.TestCase):
-    def test_members_without_conflicts_share_one_environment(self) -> None:
+class PythonProjectsTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        patcher = mock.patch.object(docs_examples, "PYTHON_ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        (self.root / "pyproject.toml").write_text(
+            textwrap.dedent(
+                """
+                [tool.uv.workspace]
+                members = ["*/python"]
+                exclude = ["crewai/python"]
+                """
+            )
+        )
+        for page in ("anthropic", "crewai", "openai"):
+            project = self.root / page / "python"
+            project.mkdir(parents=True)
+            (project / "pyproject.toml").write_text(f'[project]\nname = "docs-example-{page}"\n')
+            (project / "app.py").write_text("")
+
+    def test_excluded_examples_are_standalone_projects(self) -> None:
+        self.assertEqual(list_standalone_python_projects(), [self.root / "crewai" / "python"])
+
+    def test_members_leave_out_the_standalone_projects(self) -> None:
         self.assertEqual(
-            partition_python_members(["anthropic", "openai", "groq"], []),
-            [["anthropic", "openai", "groq"]],
+            list_python_members(),
+            [self.root / "anthropic" / "python", self.root / "openai" / "python"],
         )
 
-    def test_conflicting_members_get_separate_environments(self) -> None:
-        conflicts = [{"semantic-kernel", "anthropic"}, {"semantic-kernel", "openai"}]
-        self.assertEqual(
-            partition_python_members(["anthropic", "groq", "openai", "semantic-kernel"], conflicts),
-            [["anthropic", "groq", "openai"], ["semantic-kernel"]],
-        )
-
-    def test_a_member_joins_the_first_environment_it_fits(self) -> None:
-        conflicts = [{"a", "b"}, {"a", "c"}, {"b", "d"}]
-        self.assertEqual(
-            partition_python_members(["a", "b", "c", "d"], conflicts),
-            [["a", "d"], ["b", "c"]],
-        )
-
-    def test_a_conflict_of_three_needs_all_three(self) -> None:
-        conflicts = [{"a", "b", "c"}]
-        self.assertEqual(
-            partition_python_members(["a", "b", "c"], conflicts),
-            [["a", "b"], ["c"]],
-        )
+    def test_runs_an_example_in_its_own_project(self) -> None:
+        command, cwd = build_run_command(self.root / "crewai" / "python")
+        self.assertEqual(cwd, self.root / "crewai" / "python")
+        self.assertEqual(command[-2:], ["python", "app.py"])
 
 
 if __name__ == "__main__":
