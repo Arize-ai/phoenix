@@ -43,6 +43,12 @@ const useTraceAnnotationSummaryGroup = (
           decision {
             ...decisionAnnotation_decision @relay(mask: false)
           }
+          evaluatorTrace {
+            traceId
+            project {
+              id
+            }
+          }
         }
         summaryTraceAnnotationSummaries: traceAnnotationSummaries(
           filter: { exclude: { names: ["note"] } }

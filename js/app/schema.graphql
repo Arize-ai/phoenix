@@ -5446,6 +5446,11 @@ type ProjectSessionAnnotation implements Node & Annotation & AnnotationMetadataM
 
   """The project session associated with the annotation."""
   projectSession: ProjectSession!
+
+  """
+  The trace of the evaluator run that produced the annotation, when an evaluator recorded one and it still exists; null otherwise.
+  """
+  evaluatorTrace: Trace
 }
 
 type ProjectSessionAnnotationMutationPayload {
@@ -6845,6 +6850,11 @@ type SpanAnnotation implements Node & Annotation & AnnotationMetadataMixin {
 
   """The span associated with the annotation."""
   span: Span!
+
+  """
+  The trace of the evaluator run that produced the annotation, when an evaluator recorded one and it still exists; null otherwise.
+  """
+  evaluatorTrace: Trace
 }
 
 enum SpanAnnotationColumn {
@@ -7306,6 +7316,11 @@ type TraceAnnotation implements Node & AnnotationMetadataMixin {
 
   """The trace associated with the annotation."""
   trace: Trace!
+
+  """
+  The trace of the evaluator run that produced the annotation, when an evaluator recorded one and it still exists; null otherwise.
+  """
+  evaluatorTrace: Trace
 
   """The user that produced the annotation."""
   user: User

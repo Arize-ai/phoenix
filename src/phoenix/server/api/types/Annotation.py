@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any, Optional
 
@@ -6,13 +7,47 @@ from strawberry.scalars import JSON
 from strawberry.types import Info
 
 from phoenix.server.api.context import Context
+from phoenix.server.online_eval.tracing import EVALUATOR_TRACE_ID_METADATA_KEY
 
 from .AnnotationSource import AnnotationSource
 from .AnnotatorKind import AnnotatorKind
 
 if TYPE_CHECKING:
     from .DecisionAnnotation import DecisionAnnotation
+    from .Trace import Trace
     from .User import User
+
+EVALUATOR_TRACE_FIELD_DESCRIPTION = (
+    "The trace of the evaluator run that produced the annotation, when an evaluator "
+    "recorded one and it still exists; null otherwise."
+)
+
+
+async def load_evaluator_trace(
+    *,
+    metadata: Any,
+    info: Info[Context, None],
+) -> Optional["Trace"]:
+    """Load the evaluator trace named in an annotation's metadata.
+
+    Args:
+        metadata: The annotation's metadata.
+        info: The GraphQL resolver info, for its trace data loader.
+
+    Returns:
+        The trace, or None when the metadata names no trace or the trace no longer exists.
+    """
+    if not isinstance(metadata, Mapping):
+        return None
+    trace_id = metadata.get(EVALUATOR_TRACE_ID_METADATA_KEY)
+    if not isinstance(trace_id, str) or not trace_id:
+        return None
+    trace = await info.context.data_loaders.trace_by_trace_ids.load(trace_id)
+    if trace is None:
+        return None
+    from .Trace import Trace
+
+    return Trace(id=trace.id, db_record=trace)
 
 
 @strawberry.interface
