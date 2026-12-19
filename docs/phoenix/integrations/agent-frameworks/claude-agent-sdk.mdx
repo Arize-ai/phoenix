@@ -7,12 +7,12 @@ description: "Trace the agent runs and tool calls of an app built with Anthropic
 | --- | --- | --- |
 | Python · TypeScript | Agent and tool spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-claude-agent-sdk) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-claude-agent-sdk) |
 
-The [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) runs Claude as an agent that can use tools such as Bash and file search. The OpenInference instrumentation records an AGENT span for each `query()` call and a TOOL span for each tool call.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        The [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) runs Claude as an agent that can use tools such as Bash and file search.
+
         {/* install: examples/docs/claude-agent-sdk/python/pyproject.toml */}
         ```bash
         pip install arize-phoenix-otel openinference-instrumentation-claude-agent-sdk claude-agent-sdk
@@ -88,6 +88,8 @@ The [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) r
   <Tab title="TypeScript" icon="js">
     <Steps>
       <Step title="Install">
+        The [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) runs Claude as an agent that can use tools such as Bash and file search.
+
         {/* install: js/examples/docs/claude-agent-sdk/package.json */}
         ```bash
         npm install @anthropic-ai/claude-agent-sdk @arizeai/openinference-instrumentation-claude-agent-sdk @arizeai/phoenix-otel

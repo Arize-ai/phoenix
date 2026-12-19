@@ -7,12 +7,12 @@ description: "Trace the agent runs, model calls and tool calls of an app built w
 | --- | --- | --- |
 | Python · TypeScript | Agent, LLM and tool spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-beeai) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-beeai) |
 
-[BeeAI](https://github.com/i-am-bee/beeai-framework) is an open-source framework for building AI agents and multi-agent systems.
-
 <Tabs>
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
+        [BeeAI](https://github.com/i-am-bee/beeai-framework) is an open-source framework for building AI agents and multi-agent systems. In zsh, put the requirement in quotes: `"beeai-framework[duckduckgo,wikipedia]"`.
+
         {/* install: examples/docs/beeai/python/pyproject.toml */}
         ```bash
         pip install arize-phoenix-otel openinference-instrumentation-beeai 'beeai-framework[duckduckgo,wikipedia]'
@@ -92,6 +92,8 @@ description: "Trace the agent runs, model calls and tool calls of an app built w
   <Tab title="TypeScript" icon="js">
     <Steps>
       <Step title="Install">
+        [BeeAI](https://github.com/i-am-bee/beeai-framework) is an open-source framework for building AI agents and multi-agent systems.
+
         <Note>
         The BeeAI instrumentor patches `beeai-framework` versions `>=0.1.9` and `<0.1.14`. Newer versions install but are not instrumented, so this example uses the latest compatible release, `0.1.13`. Remove the framework version constraint when the instrumentor supports newer BeeAI releases. This BeeAI version uses AI SDK 4, so keep the OpenAI provider on its compatible v1 major.
         </Note>
