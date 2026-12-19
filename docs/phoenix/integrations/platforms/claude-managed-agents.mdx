@@ -19,7 +19,7 @@ Claude Managed Agents is Anthropic's hosted agent product. For the Claude Agent 
 There are two complementary ways to send spans to Phoenix, and most applications use both:
 
 - **From the Claude Console.** The Claude API exports the spans it creates on Anthropic's servers: the Sessions API requests, agent turns, model requests and tool uses inside the sandbox. You configure this once for your organization, with no code changes. See [Export spans from the Claude Console](#export-spans-from-the-claude-console).
-- **From your application.** The Claude SDK emits a span for each request it sends, and links it to the API's spans with W3C trace context. A session then appears inside your application's own trace. The tabs below show how.
+- **From your application.** The Claude SDK emits a span for each request it sends, and links it to the API's spans with W3C trace context. A session then appears inside your application's own trace.
 
 To trace a session from your application, register an OpenTelemetry tracer provider that exports to Phoenix, then run the session inside one of your own spans. The Claude SDK sends the trace context of that span with each request. The API's spans then nest under it, and the whole session appears as one trace.
 
