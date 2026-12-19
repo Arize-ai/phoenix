@@ -413,13 +413,7 @@ pip install /path/to/wheel.whl
 
 (You should only install one of the source distribution or the `wheel` at a time.)
 
-To make sure everything works, install `jupyter` with
-
-```bash
-pip install jupyter
-```
-
-and run the notebooks in the `tutorials` directory.
+To make sure everything works, run `phoenix serve` and open `http://localhost:6006`.
 
 ## Installing a `git` Branch on Colab
 

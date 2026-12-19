@@ -67,6 +67,6 @@ only in the PR description is dropped on squash and release-please never sees it
 ## Bumping `arize-phoenix` (root)
 
 The root package's entry in `release-please-config.json` lists many `exclude-paths`
-(`.github`, `docs`, `js`, `packages`, `tests`, `tutorials`, …). A change inside any of those
+(`.github`, `docs`, `js`, `packages`, `tests`, …). A change inside any of those
 paths is **not** counted as a server change. Pick a file under `src/phoenix/` (or another
 non-excluded path) for the path-touching edit.

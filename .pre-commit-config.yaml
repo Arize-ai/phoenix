@@ -22,7 +22,6 @@ repos:
           --inplace
         language: system
         files: \.ipynb$
-        exclude: ^tutorials/evals/
         stages: [pre-commit]
       - id: oxfmt-app
         name: oxfmt (app)
