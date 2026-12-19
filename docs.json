@@ -428,15 +428,7 @@
                   "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js"
                 ]
               },
-              {
-                "group": "Anthropic",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/anthropic",
-                  "docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing",
-                  "docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript",
-                  "docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go"
-                ]
-              },
+              "docs/phoenix/integrations/llm-providers/anthropic",
               {
                 "group": "Baseten",
                 "pages": [
@@ -538,16 +530,8 @@
                   "docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk"
                 ]
               },
-              {
-                "group": "OpenAI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/openai",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-tracing",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-go-sdk"
-                ]
-              },
+              "docs/phoenix/integrations/llm-providers/openai",
+              "docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing",
               {
                 "group": "OpenRouter",
                 "pages": [
@@ -647,13 +631,7 @@
                 ]
               },
               "docs/phoenix/integrations/typescript/claude-agent-sdk",
-              {
-                "group": "LangChain",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/langchain",
-                  "docs/phoenix/integrations/typescript/langchain/langchain-js"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/langchain",
               {
                 "group": "Mastra",
                 "pages": [
@@ -811,13 +789,7 @@
                   "docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing"
                 ]
               },
-              {
-                "group": "LangChain",
-                "pages": [
-                  "docs/phoenix/integrations/python/langchain",
-                  "docs/phoenix/integrations/python/langchain/langchain-tracing"
-                ]
-              },
+              "docs/phoenix/integrations/agent-frameworks/langchain",
               {
                 "group": "LangGraph",
                 "pages": [
@@ -2450,7 +2422,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/langchain",
-      "destination": "/docs/phoenix/integrations/python/langchain"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/langgraph",
@@ -2494,7 +2466,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/openai-node-sdk",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk"
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/flowise",
@@ -2870,7 +2842,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/llm-providers/openai/openai-node.js-sdk",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk"
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/guardrails",
@@ -3066,7 +3038,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/openai",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/mistralai",
@@ -3090,7 +3062,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/langchain",
-      "destination": "/docs/phoenix/integrations/python/langchain/langchain-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
     },
     {
       "source": "/docs/phoenix/deploying-phoenix",
@@ -3102,7 +3074,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/frameworks/langchain",
-      "destination": "/docs/phoenix/integrations/python/langchain/langchain-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
     },
     {
       "source": "/docs/phoenix/integrations/llamaindex",
@@ -3267,6 +3239,54 @@
     {
       "source": "/docs/phoenix/cookbook/:slug*",
       "destination": "/docs/phoenix"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/langchain",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/langchain/langchain-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/langchain",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/langchain/langchain-js",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
     }
   ]
 }

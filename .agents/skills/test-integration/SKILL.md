@@ -24,7 +24,7 @@ make test-integration-docs
 Run a single configured document with:
 
 ```bash
-make test-integration-docs INTEGRATION_DOCS_ARGS="--doc docs/phoenix/integrations/llm-providers/openai/openai-tracing.mdx"
+make test-integration-docs INTEGRATION_DOCS_ARGS="--doc docs/phoenix/integrations/llm-providers/openai.mdx"
 ```
 
 The runner parses the selected page before checking credentials, installs its
@@ -64,7 +64,9 @@ declared model. Ollama checks do not require a provider API key.
 ## Add an integration
 
 1. Confirm the page has clearly delimited install, setup, and run sections that
-   the runner can extract. Add an adapter only when the existing extractors do
+   the runner can extract. A section is a Markdown heading or a
+   `<Step title="...">`. On a page with one `<Tab>` per language, set the
+   entry's `tab` to the tab's title; the sections are then looked up inside it. Add an adapter only when the existing extractors do
    not support the example structure.
 2. Add an entry to `integrations.json` with a stable id, document path,
    language, required environment variables, setup rules, output expectations,

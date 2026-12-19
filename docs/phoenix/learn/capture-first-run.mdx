@@ -19,7 +19,7 @@ For the Wonder Toys walkthrough, you'll need:
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) to run Phoenix and the Python backend.
 - An [Anthropic API key](https://console.anthropic.com/) for the default model. An OpenAI alternative is shown in Step 2.
 
-We'll use the [LangChain Python version of Wonder Toys](/docs/phoenix/integrations/python/langchain/langchain-tracing), though Phoenix also supports [other frameworks](/docs/phoenix/integrations). Keep 2 terminals open: one for Phoenix and one for the app.
+We'll use the [LangChain Python version of Wonder Toys](/docs/phoenix/integrations/agent-frameworks/langchain), though Phoenix also supports [other frameworks](/docs/phoenix/integrations). Keep 2 terminals open: one for Phoenix and one for the app.
 
 ## Step 1: Start Phoenix
 
@@ -90,7 +90,7 @@ Keep working in `no-observability/langchain-py`; the file paths below start from
 
 ## Step 3: Record the model and tool calls
 
-With the app configured, let's enable [**auto instrumentation**](/docs/phoenix/integrations/python/langchain/langchain-tracing) to record its model and tool calls. You can add the setup code yourself or have your coding agent do it.
+With the app configured, let's enable [**auto instrumentation**](/docs/phoenix/integrations/agent-frameworks/langchain) to record its model and tool calls. You can add the setup code yourself or have your coding agent do it.
 
 <Tabs>
   <Tab title="Manual" icon="code">

@@ -1,37 +1,325 @@
 ---
 title: "Anthropic"
-sidebarTitle: "Overview"
-description: Anthropic is an AI research company that develops LLMs, including Claude, with a focus on alignment and reliable behavior.
+description: "Trace every call your app makes to Claude through the Anthropic SDK, then use Claude as the judge model for your evaluators."
 ---
 
-![Anthropic](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-anthropic.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript · Go | LLM spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-anthropic), [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-anthropic) and [Go](https://github.com/Arize-ai/openinference/tree/main/go/openinference-instrumentation-anthropic-sdk-go) |
 
-<Card title="Anthropic" href="https://www.anthropic.com/" icon="globe" horizontal>
-  [](https://www.anthropic.com/)
-</Card>
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/anthropic/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-anthropic anthropic
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Anthropic here.
+
+        {/* snippet: examples/docs/anthropic/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "anthropic-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        <Warning>
+        From `anthropic` 1.14.0, the Anthropic SDK also records its own traces. With the instrumentor on, every call would appear twice in Phoenix, with tokens and cost counted twice. Pass `open_telemetry=False` when you create the client, as in the example below, or set `ANTHROPIC_OPEN_TELEMETRY=false` in your environment.
+        </Warning>
+
+        Call Claude as usual. The client reads `ANTHROPIC_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/anthropic/python/app.py#run */}
+        ```python app.py
+        import anthropic
+
+        client = anthropic.Anthropic(open_telemetry=False)
+
+        message = client.messages.create(
+            model="claude-sonnet-4-6",
+            max_tokens=1000,
+            messages=[{"role": "user", "content": "Why is the ocean salty?"}],
+        )
+        print(message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `messages.create` call is an LLM span with its messages, model and token counts. For more examples, such as tool calling, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-anthropic/examples).
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        {/* install: js/examples/docs/anthropic/package.json */}
+        ```bash
+        npm install @anthropic-ai/sdk @arizeai/openinference-instrumentation-anthropic @arizeai/phoenix-otel
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. The Anthropic SDK is instrumented by hand.
+
+        {/* snippet: js/examples/docs/anthropic/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import Anthropic from "@anthropic-ai/sdk";
+        import { AnthropicInstrumentation } from "@arizeai/openinference-instrumentation-anthropic";
+        import { register } from "@arizeai/phoenix-otel";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "anthropic-app",
+        });
+
+        const instrumentation = new AnthropicInstrumentation();
+        instrumentation.manuallyInstrument(Anthropic);
+        ```
+      </Step>
+      <Step title="Run your app">
+        <Warning>
+        From `@anthropic-ai/sdk` 0.134.0, the Anthropic SDK also records its own traces. With the instrumentation on, every call would appear twice in Phoenix, with tokens and cost counted twice. Pass `openTelemetry: false` when you create the client, as in the example below, or set `ANTHROPIC_OPEN_TELEMETRY=false` in your environment.
+        </Warning>
+
+        Import `instrumentation.ts` first, then use Anthropic as usual. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/anthropic/app.ts */}
+        ```typescript app.ts
+        import Anthropic from "@anthropic-ai/sdk";
+
+        import { provider } from "./instrumentation.js";
+
+        const anthropic = new Anthropic({
+          apiKey: process.env.ANTHROPIC_API_KEY,
+          openTelemetry: false,
+        });
+
+        try {
+          const message = await anthropic.messages.create({
+            model: "claude-sonnet-4-6",
+            max_tokens: 1024,
+            messages: [{ role: "user", content: "Write a haiku about recursion." }],
+          });
+          console.log(message.content);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `messages.create` call is an LLM span named `Anthropic Messages`, with its messages, model and token counts.
+      </Step>
+    </Steps>
+
+    ### Use your own tracer provider
+
+    Pass the tracer provider to the instrumentation when you create it:
+
+    {/* snippet: js/examples/docs/anthropic/tracer-provider.ts#tracer-provider */}
+    ```typescript
+    const tracerProvider = register({
+      projectName: process.env.PHOENIX_PROJECT_NAME ?? "anthropic-app",
+    });
+
+    const instrumentation = new AnthropicInstrumentation({ tracerProvider });
+    instrumentation.manuallyInstrument(Anthropic);
+    ```
+
+    To set it later, call `instrumentation.setTracerProvider(tracerProvider)` before `manuallyInstrument`.
+  </Tab>
+
+  <Tab title="Go" icon="golang">
+    <Steps>
+      <Step title="Install">
+        Requires `anthropic-sdk-go` v1.43 or later, which added `option.Middleware`.
+
+        {/* install: examples/docs/anthropic/go/go.mod */}
+        ```bash
+        go get github.com/Arize-ai/openinference/go/openinference-instrumentation
+        go get github.com/Arize-ai/openinference/go/openinference-instrumentation-anthropic-sdk-go
+        go get github.com/anthropics/anthropic-sdk-go
+        go get go.opentelemetry.io/otel
+        go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+        go get go.opentelemetry.io/otel/sdk
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `tracing.go`. It sends spans over OTLP/HTTP to `PHOENIX_COLLECTOR_ENDPOINT` (default `localhost:6006`), with `PHOENIX_API_KEY` as a bearer token.
+
+        {/* snippet: examples/docs/anthropic/go/tracing.go */}
+        ```go tracing.go
+        package main
+
+        import (
+        	"context"
+        	"os"
+        	"strings"
+
+        	"go.opentelemetry.io/otel"
+        	"go.opentelemetry.io/otel/attribute"
+        	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+        	"go.opentelemetry.io/otel/sdk/resource"
+        	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+        	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+        )
+
+        func phoenixTraceEndpoint(endpoint string) string {
+        	endpoint = strings.TrimRight(endpoint, "/")
+        	if strings.HasSuffix(endpoint, "/v1/traces") {
+        		return endpoint
+        	}
+        	return endpoint + "/v1/traces"
+        }
+
+        func initTracer(ctx context.Context) (*sdktrace.TracerProvider, error) {
+        	// Default: self-hosted Phoenix on localhost.
+        	// For a remote deployment, set PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY.
+        	opts := []otlptracehttp.Option{
+        		otlptracehttp.WithEndpoint("localhost:6006"),
+        		otlptracehttp.WithURLPath("/v1/traces"),
+        		otlptracehttp.WithInsecure(),
+        	}
+        	if endpoint := os.Getenv("PHOENIX_COLLECTOR_ENDPOINT"); endpoint != "" {
+        		opts = []otlptracehttp.Option{
+        			otlptracehttp.WithEndpointURL(phoenixTraceEndpoint(endpoint)),
+        			otlptracehttp.WithHeaders(map[string]string{
+        				"Authorization": "Bearer " + os.Getenv("PHOENIX_API_KEY"),
+        			}),
+        		}
+        	}
+
+        	exporter, err := otlptracehttp.New(ctx, opts...)
+        	if err != nil {
+        		return nil, err
+        	}
+        	projectName := os.Getenv("PHOENIX_PROJECT_NAME")
+        	if projectName == "" {
+        		projectName = "anthropic-go-app"
+        	}
+        	res, err := resource.New(ctx, resource.WithAttributes(
+        		semconv.ServiceName(projectName),
+        		attribute.String("openinference.project.name", projectName),
+        	))
+        	if err != nil {
+        		return nil, err
+        	}
+        	tp := sdktrace.NewTracerProvider(
+        		sdktrace.WithBatcher(exporter),
+        		sdktrace.WithResource(res),
+        	)
+        	otel.SetTracerProvider(tp)
+        	return tp, nil
+        }
+        ```
+      </Step>
+      <Step title="Run your app">
+        Pass `anthropicotel.Middleware` to the client with `option.WithMiddleware`. Session and user identifiers on the Go context apply to every LLM span under it. `run` returns its errors to `main`, so the deferred `Shutdown` always sends the last spans.
+
+        {/* snippet: examples/docs/anthropic/go/main.go */}
+        ```go main.go
+        package main
+
+        import (
+        	"context"
+        	"fmt"
+        	"log"
+
+        	"github.com/anthropics/anthropic-sdk-go"
+        	"github.com/anthropics/anthropic-sdk-go/option"
+        	"go.opentelemetry.io/otel"
+
+        	"github.com/Arize-ai/openinference/go/openinference-instrumentation"
+        	anthropicotel "github.com/Arize-ai/openinference/go/openinference-instrumentation-anthropic-sdk-go"
+        )
+
+        func main() {
+        	if err := run(context.Background()); err != nil {
+        		log.Fatal(err)
+        	}
+        }
+
+        func run(ctx context.Context) error {
+        	tp, err := initTracer(ctx)
+        	if err != nil {
+        		return fmt.Errorf("initialize tracer: %w", err)
+        	}
+        	// Shutdown flushes the spans, so it runs before main exits, error or not.
+        	defer tp.Shutdown(ctx)
+
+        	// The client reads ANTHROPIC_API_KEY from the environment.
+        	client := anthropic.NewClient(
+        		option.WithMiddleware(anthropicotel.Middleware(otel.Tracer("anthropic-go-app"))),
+        	)
+
+        	ctx = instrumentation.WithSession(ctx, "session-abc")
+        	ctx = instrumentation.WithUser(ctx, "user-xyz")
+
+        	resp, err := client.Messages.New(ctx, anthropic.MessageNewParams{
+        		Model:     anthropic.ModelClaudeHaiku4_5,
+        		MaxTokens: 1024,
+        		Messages: []anthropic.MessageParam{
+        			anthropic.NewUserMessage(anthropic.NewTextBlock("Write a haiku about recursion.")),
+        		},
+        	})
+        	if err != nil {
+        		return fmt.Errorf("anthropic message: %w", err)
+        	}
+        	for _, block := range resp.Content {
+        		fmt.Println(block.Text)
+        	}
+        	return nil
+        }
+        ```
+
+        To redact sensitive data, set `OPENINFERENCE_HIDE_INPUTS=true` or `OPENINFERENCE_HIDE_OUTPUTS=true`. The [package README](https://github.com/Arize-ai/openinference/tree/main/go/openinference-instrumentation-anthropic-sdk-go) lists every variable and the `WithTraceConfig` option.
+      </Step>
+      <Step title="See the trace">
+        Run `go run .` and open the project in Phoenix. Each `Messages.New` call is an LLM span named `anthropic.messages.create`, with the session and user IDs from the context.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Evaluate with Anthropic
+
+Use Claude as the judge model for Phoenix evaluators.
+
+{/* install: examples/docs/anthropic/python/pyproject.toml#evals */}
+```bash
+pip install arize-phoenix-evals anthropic
+```
+
+The `LLM` wrapper reads `ANTHROPIC_API_KEY` from the environment. To pass the key in code, add `api_key=...`.
+
+{/* snippet: examples/docs/anthropic/python/evals.py#evals */}
+```python
+from phoenix.evals import LLM, evaluate_dataframe
+from phoenix.evals.metrics import FaithfulnessEvaluator
+
+llm = LLM(provider="anthropic", model="claude-sonnet-4-6")
+evaluator = FaithfulnessEvaluator(llm=llm)
+```
+
+Score a dataframe with the evaluator:
+
+{/* snippet: examples/docs/anthropic/python/evals.py#evaluate */}
+```python
+results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+```
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic-python.avif" href="/docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing" title="Anthropic Tracing (Python)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic-typescript.avif" href="/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript" title="Anthropic Tracing (TypeScript)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic-go.avif" href="/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go" title="Anthropic Tracing (Go)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic-evals.avif" href="/docs/phoenix/integrations/llm-providers/anthropic/anthropic-evals" title="Anthropic Evals"/>
-</Columns>
-
-### Claude Agent SDK
-
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude-python.avif" href="/docs/phoenix/integrations/python/claude-agent-sdk" title="Claude Agent SDK Tracing (Python)"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude-typescript.avif" href="/docs/phoenix/integrations/typescript/claude-agent-sdk" title="Claude Agent SDK Tracing (TypeScript)"/>
-</Columns>
-
-### Claude agents and tools
-
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude.avif" href="/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing" title="Claude Managed Agents Tracing"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claudecode.avif" href="/docs/phoenix/integrations/coding-agents/claude-code" title="Claude Code Tracing"/>
-</Columns>
-
-### Featured Tutorials
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/eval.avif" href="https://colab.research.google.com/github/Arize-ai/phoenix/blob/3c0ab8b33fdb3d97639fb5863643c3c32fe2d3af/tutorials/tracing/anthropic_tracing_tutorial.ipynb#L22" title="Tracing and Evaluating a Structured Data Extraction Service"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude-python.avif" href="/docs/phoenix/integrations/python/claude-agent-sdk" title="Claude Agent SDK (Python)"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude-typescript.avif" href="/docs/phoenix/integrations/typescript/claude-agent-sdk" title="Claude Agent SDK (TypeScript)"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude.avif" href="/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing" title="Claude Managed Agents"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claudecode.avif" href="/docs/phoenix/integrations/coding-agents/claude-code" title="Claude Code"/>
 </Columns>

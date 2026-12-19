@@ -18,6 +18,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import urllib.error
 import urllib.parse
@@ -56,6 +57,8 @@ GRADLE_DEPENDENCY = re.compile(
 DOTNET_ADD_PACKAGE = re.compile(r"(?:^|\s)dotnet\s+add\s+package\s+(?P<args>.*)$")
 GO_IMPORT_BLOCK = re.compile(r"(?m)^import\s*\((.*?)^\)", re.DOTALL)
 GO_IMPORT_PATH = re.compile(r'^(?:[A-Za-z_]\w*\s+)?"(?P<path>[^"]+)"$')
+JSX_TAB = re.compile(r'<Tab\s+title="(?P<title>[^"]+)"[^>]*>(?P<body>.*?)</Tab>', re.DOTALL)
+JSX_STEP = re.compile(r'<Step\s+title="(?P<title>[^"]+)"[^>]*>(?P<body>.*?)</Step>', re.DOTALL)
 
 
 class HarnessError(RuntimeError):
@@ -77,6 +80,7 @@ class IntegrationSpec:
     output: dict[str, Any]
     verification: dict[str, Any]
     additional_sections: tuple[dict[str, str], ...]
+    tab: str | None = None
 
 
 def load_specs(config_path: Path = CONFIG_PATH) -> list[IntegrationSpec]:
@@ -157,6 +161,7 @@ def load_specs(config_path: Path = CONFIG_PATH) -> list[IntegrationSpec]:
                         {str(key): str(value) for key, value in section.items()}
                         for section in raw.get("additional_sections", [])
                     ),
+                    tab=str(raw["tab"]) if "tab" in raw else None,
                 )
             )
             seen_ids.add(integration_id)
@@ -179,8 +184,19 @@ def skip_route(spec: IntegrationSpec) -> tuple[str, dict[str, Any]] | None:
     return None
 
 
+def tab_body(document_text: str, title: str) -> str:
+    """Return the body of the page's ``<Tab title="...">``."""
+    for tab in JSX_TAB.finditer(document_text):
+        if tab.group("title") == title:
+            return textwrap.dedent(tab.group("body"))
+    raise HarnessError(f"Missing <Tab title={title!r}>")
+
+
 def section_body(document_text: str, heading: str) -> str:
-    """Return the body under a Markdown heading, at any heading level."""
+    """Return the body of a ``<Step title="...">``, or else under a Markdown heading."""
+    for step in JSX_STEP.finditer(document_text):
+        if step.group("title") == heading:
+            return textwrap.dedent(step.group("body"))
     heading_pattern = re.compile(r"^(?P<level>#{1,6})\s+(?P<title>.+?)\s*#*\s*$")
     offsets: list[tuple[int, re.Match[str]]] = []
     in_fence = False
@@ -351,6 +367,8 @@ def combine_go_files(setup: str, run: str) -> str:
 
 def extract_example(spec: IntegrationSpec, project: str) -> tuple[list[str], dict[str, str]]:
     text = spec.document.read_text()
+    if spec.tab is not None:
+        text = tab_body(text, spec.tab)
     packages = package_names(section_body(text, spec.install_section), spec.language)
     if spec.language == "python":
         packages = list(dict.fromkeys((*PYTHON_BASE_PACKAGES, *packages)))
