@@ -289,7 +289,8 @@ html.dark :focus-visible {
    of 64 + 48). Mintlify sizes the sticky sidebar from
    `--mintlify-slot-header-height`, so setting it keeps the sidebar flush; the
    table of contents hard-codes 9.5rem (header + 2.5rem), so it is reset from
-   the same variable. Controls in the logo row shrink to match. */
+   the same variable. The search entry shrinks to match; the product selector
+   keeps its 1.75rem height at every width (see its own rule). */
 @media (min-width: 1024px) {
   :root {
     --px-header-row: 3.25rem;
@@ -316,11 +317,6 @@ html.dark :focus-visible {
 
   #search-bar-entry {
     height: 2rem;
-  }
-
-  #navbar .product-selector--desktop,
-  #navbar .product-selector--desktop button {
-    height: 1.75rem;
   }
 
   #content-side-layout.sticky {
@@ -445,7 +441,10 @@ li[role='tab']:focus-visible {
   flex: 0 0 auto;
 }
 
-.product-selector--desktop {
+/* The header copy keeps the compact 1.75rem height at every width it shows
+   at, so the tablet header (768-1023px) matches the desktop one. */
+#navbar .product-selector--desktop {
+  height: 1.75rem;
   margin-left: 0.5rem;
   align-self: center;
 }
@@ -564,19 +563,25 @@ li[role='tab']:focus-visible {
   #navbar .product-selector--desktop {
     display: none;
   }
+}
 
-  #mobile-nav-content .product-selector--mobile {
-    margin: 0.5rem 0 1rem;
-  }
+/* The drawer exists only below 1024px, so these rules need no media query.
+   With one, the drawer copy went unstyled from 768 to 1023px. The menu opens
+   in the flow, so the scrolling drawer cannot clip it. */
+#mobile-nav-content .product-selector--mobile {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0.5rem 0 1rem;
+}
 
-  #mobile-nav-content .page-context-dropdown__label {
-    flex: 1 1 auto;
-  }
+#mobile-nav-content .page-context-dropdown__label {
+  flex: 1 1 auto;
+}
 
-  #mobile-nav-content .page-context-dropdown__menu {
-    position: static;
-    margin-top: 0.4rem;
-  }
+#mobile-nav-content .page-context-dropdown__menu {
+  position: static;
+  flex: 1 0 100%;
+  margin-top: 0.4rem;
 }
 
 /* --- Sidebar ------------------------------------------------------------- */
