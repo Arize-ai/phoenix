@@ -14,7 +14,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Env-gated | Cerebras Python | `docs/phoenix/integrations/llm-providers/cerebras.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Deepseek Python | `docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Fireworks Ai Python | `docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Env-gated | Novita Ai Python | `docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
+| Env-gated | Novita Ai Python | `docs/phoenix/integrations/llm-providers/novita-ai.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Xai Python | `docs/phoenix/integrations/llm-providers/xai/xai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Env-gated | Zai Python | `docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Enabled | Openai Javascript | `docs/phoenix/integrations/llm-providers/openai.mdx` | Checks documented output and Phoenix spans. |
@@ -35,8 +35,8 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Lint-only | Strands Agents Python Lint | `docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Cohere Python Lint | `docs/phoenix/integrations/llm-providers/cohere/cohere-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Together Python Lint | `docs/phoenix/integrations/llm-providers/together/together-tracing.mdx` | Installs dependencies and syntax-checks the example. |
-| Lint-only | Openrouter Python Lint | `docs/phoenix/integrations/llm-providers/openrouter/openai-tracing.mdx` | Installs dependencies and syntax-checks the example. |
-| Lint-only | Orcarouter Python Lint | `docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing.mdx` | Installs dependencies and syntax-checks the example. |
+| Lint-only | Openrouter Python Lint | `docs/phoenix/integrations/llm-providers/openrouter.mdx` | Installs dependencies and syntax-checks the example. |
+| Lint-only | Orcarouter Python Lint | `docs/phoenix/integrations/llm-providers/orcarouter.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Guardrails Python | `docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing.mdx` | The documented framework and instrumentor target the quarantined original Guardrails package; the guide needs a rewrite before end-to-end checks can run. |
 | Enabled | Langchain Python | `docs/phoenix/integrations/agent-frameworks/langchain.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Openai Agents Typescript | `docs/phoenix/integrations/typescript/openai-agents.mdx` | Checks documented output and Phoenix spans. |
@@ -54,7 +54,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Enabled | Smolagents Python | `docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Beeai Python | `docs/phoenix/integrations/python/beeai/beeai-tracing-python.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Crewai Python | `docs/phoenix/integrations/python/crewai/crewai-tracing.mdx` | Checks documented output and Phoenix spans. |
-| Enabled | Litellm Python | `docs/phoenix/integrations/llm-providers/litellm/litellm-tracing.mdx` | Checks documented output and Phoenix spans. |
+| Enabled | Litellm Python | `docs/phoenix/integrations/llm-providers/litellm.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Pydantic Ai Python | `docs/phoenix/integrations/python/pydantic/pydantic-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Portkey Python | `docs/phoenix/integrations/python/portkey/portkey-tracing.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Beeai Typescript | `docs/phoenix/integrations/typescript/beeai/beeai-tracing-js.mdx` | Checks documented output and Phoenix spans. |
@@ -77,7 +77,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Env-gated | Semantic Kernel Python | `docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
 | Lint-only | Restate Python | `docs/phoenix/integrations/python/restate/restate-tracing.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Temporal Python | `docs/phoenix/integrations/python/temporal/temporal-tracing.mdx` | Requires a Temporal server and worker that CI does not provision. |
-| Lint-only | Prismml Python | `docs/phoenix/integrations/llm-providers/prismml/prismml-tracing.mdx` | Installs dependencies and syntax-checks the example. |
+| Lint-only | Prismml Python | `docs/phoenix/integrations/llm-providers/prismml.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Vllm Python | `docs/phoenix/integrations/llm-providers/vllm/vllm-tracing.mdx` | Requires a locally hosted vLLM server and model runtime. |
 | Always skip | Cloudflare Ai Gateway Python | `docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway.mdx` | Requires a Cloudflare AI Gateway account and configured endpoint. |
 | Lint-only | Bedrock Agentcore Python | `docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing.mdx` | Installs dependencies and syntax-checks the example. |
@@ -98,7 +98,6 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Prompt Flow | `docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx` | Configuration guide; no self-contained runnable example. |
 | Always skip | NVIDIA NeMo Agent Toolkit | `docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx` | External workflow/configuration setup; no self-contained runnable example. |
 | Always skip | TrueFoundry platform | `docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing.mdx` | Dashboard configuration; no self-contained runnable example. |
-| Always skip | OpenRouter broadcast | `docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast.mdx` | Dashboard-side broadcast configuration; no runnable app example. |
 | Always skip | n8n | `docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx` | Requires a configured server and workflow. |
 | Always skip | Open WebUI | `docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx` | Requires a deployed app and collector. |
 | Always skip | LiveKit Agents | `docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx` | Requires live session and media traffic. |

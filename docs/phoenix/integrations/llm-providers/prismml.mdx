@@ -64,7 +64,7 @@ description: "Trace every call your app makes to a PrismML Bonsai model on Prism
         print(response.choices[0].message.content)
         ```
 
-        If you get `Connection refused` or `ConnectError`, the PrismML server is not running or listens on a different port. If the model is not found, use the model name that `GET http://localhost:8080/v1/models` returns, or `bonsai`.
+        If you get `Connection refused` or `ConnectError`, the PrismML server is not running or listens on a different port. Start the server, or set `PRISMML_BASE_URL` to the URL it listens on. If the model is not found, use the model name that `GET <base URL>/models` returns, or `bonsai`.
 
         <Note>
         Bonsai models think before they answer. If the answer is empty or cut off, thinking used all of `max_tokens` before the model finished. PrismML recommends a `max_tokens` of 8,192 or more with thinking on.
