@@ -1,16 +1,95 @@
 ---
 title: "VertexAI"
-sidebarTitle: "Overview"
-description: Vertex AI is a fully managed platform by Google Cloud for building, deploying, and scaling machine learning models.
+description: "Trace every call your app makes to Gemini through the Vertex AI SDK for Python, then use Gemini on Vertex AI as the judge model for your evaluators."
 ---
 
-![Vertex AI](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-vertexai.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-vertexai) |
 
-<Card title="VertexAI" href="https://cloud.google.com/vertex-ai" icon="globe" horizontal>
-  [](https://cloud.google.com/vertex-ai?hl=en)
-</Card>
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The Vertex AI SDK is the `vertexai` module of `google-cloud-aiplatform`.
+
+        {/* install: examples/docs/vertexai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-vertexai google-cloud-aiplatform
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Vertex AI here.
+
+        {/* snippet: examples/docs/vertexai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "vertexai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        <Warning>
+        Google deprecated the generative AI modules of the Vertex AI SDK, `vertexai.generative_models` included, and plans to remove them. The SDK shows a warning when you use them. For new code, use the [Google Gen AI SDK](/docs/phoenix/integrations/llm-providers/google-gen-ai) with Vertex AI. Google's [deprecation notice](https://cloud.google.com/vertex-ai/generative-ai/docs/deprecations/genai-vertexai-sdk) gives the dates and the migration steps.
+        </Warning>
+
+        Set up your Google Cloud environment as Google's [Vertex AI quickstart](https://cloud.google.com/vertex-ai/generative-ai/docs/start/quickstarts/quickstart-multimodal#expandable-1) shows. To set the project without code, put its ID in `CLOUD_ML_PROJECT_ID`. Then call Gemini as usual:
+
+        {/* snippet: examples/docs/vertexai/python/app.py#run */}
+        ```python app.py
+        import vertexai
+        from vertexai.generative_models import GenerativeModel
+
+        vertexai.init(location="us-central1")
+        model = GenerativeModel("gemini-3.6-flash")
+
+        print(model.generate_content("Why is sky blue?").text)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `generate_content` call is an LLM span with its messages, model and token counts. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-vertexai/examples).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Evaluate with Vertex AI
+
+Use Gemini on Vertex AI as the judge model for Phoenix evaluators. The `"vertex"` provider calls Vertex AI through LiteLLM.
+
+{/* install: examples/docs/vertexai/python/pyproject.toml#evals */}
+```bash
+pip install arize-phoenix-evals litellm google-cloud-aiplatform
+```
+
+The provider authenticates with your Application Default Credentials. LiteLLM reads the project from `VERTEXAI_PROJECT` and the region from `VERTEXAI_LOCATION`. Without them, it uses the project of your credentials and `us-central1`.
+
+{/* snippet: examples/docs/vertexai/python/evals.py#evals */}
+```python
+from phoenix.evals import LLM, evaluate_dataframe
+from phoenix.evals.metrics import FaithfulnessEvaluator
+
+llm = LLM(provider="vertex", model="gemini-2.5-flash")
+evaluator = FaithfulnessEvaluator(llm=llm)
+```
+
+Score a dataframe with the evaluator:
+
+{/* snippet: examples/docs/vertexai/python/evals.py#evaluate */}
+```python
+results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+```
+
+To call Vertex AI through the Google Gen AI SDK instead, use the `"google"` provider with `vertexai=True`, as [Evaluate with Google](/docs/phoenix/integrations/llm-providers/google-gen-ai#evaluate-with-google) shows.
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vertexai.avif" href="/docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing" title="VertexAI Tracing"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vertexai-evals.avif" href="/docs/phoenix/integrations/llm-providers/vertexai/vertexai-evals" title="VertexAI Evals"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/google.avif" href="/docs/phoenix/integrations/llm-providers/google-gen-ai" title="Google"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/adk.avif" href="/docs/phoenix/integrations/python/google-adk" title="Google ADK"/>
 </Columns>

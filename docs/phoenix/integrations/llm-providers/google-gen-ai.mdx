@@ -1,29 +1,307 @@
 ---
 title: "Google"
-sidebarTitle: "Overview"
-description: Google GenAI is a suite of AI tools and models from Google Cloud, designed to help businesses build, deploy, and scale AI applications.
+description: "Trace every call your app makes to Gemini through the Google Gen AI SDK, in Python or Go, then use Gemini as the judge model for your evaluators."
 ---
 
-<Card title="Google Gen AI" href="https://cloud.google.com/ai/generative-ai" icon="globe" horizontal>
-  [](https://cloud.google.com/ai/generative-ai)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · Go | LLM spans (Python), spans with OpenTelemetry GenAI attributes (Go) | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-google-genai) for Python; manual spans with the [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) for Go |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/google-gen-ai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-google-genai google-genai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Google Gen AI here.
+
+        {/* snippet: examples/docs/google-gen-ai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "google-genai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set `GEMINI_API_KEY`. To use the Gen AI SDK with Vertex AI instead of the Gemini Developer API, set the environment variables in Google's [Gen AI SDK guide](https://cloud.google.com/vertex-ai/generative-ai/docs/sdks/overview).
+
+        ```bash
+        export GEMINI_API_KEY=[your_key_here]
+        ```
+
+        Call Gemini as usual:
+
+        {/* snippet: examples/docs/google-gen-ai/python/app.py#run */}
+        ```python app.py
+        from google import genai
+
+
+        def send_message_multi_turn() -> tuple[str, str]:
+            client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+            chat = client.chats.create(model="gemini-3.6-flash")
+            response1 = chat.send_message("What is the capital of France?")
+            response2 = chat.send_message("Why is the sky blue?")
+
+            return response1.text or "", response2.text or ""
+
+
+        print(*send_message_multi_turn(), sep="\n")
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each message in the chat is an LLM span with its messages, model and token counts.
+
+        <Info>
+        Tool calling support in this instrumentation is in progress. For the status, see the [`openinference-instrumentation-google-genai` package description](https://pypi.org/project/openinference-instrumentation-google-genai/#description).
+        </Info>
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Go" icon="golang">
+    <Steps>
+      <Step title="Install">
+        The [Google Gen AI Go SDK](https://github.com/googleapis/go-genai) (`google.golang.org/genai`) does not emit OpenTelemetry spans, and no OpenInference Go instrumentor exists for it. The code below wraps each Gemini call in a span by hand, with [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) attributes. Phoenix ingests these spans directly.
+
+        {/* install: examples/docs/google-gen-ai/go/go.mod */}
+        ```bash
+        go get go.opentelemetry.io/otel
+        go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+        go get go.opentelemetry.io/otel/sdk
+        go get go.opentelemetry.io/otel/trace
+        go get google.golang.org/genai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `tracing.go`. It sends spans over OTLP/HTTP to `PHOENIX_COLLECTOR_ENDPOINT` (default `localhost:6006`), with `PHOENIX_API_KEY` as a bearer token.
+
+        {/* snippet: examples/docs/google-gen-ai/go/tracing.go */}
+        ```go tracing.go
+        package main
+
+        import (
+        	"context"
+        	"os"
+        	"strings"
+
+        	"go.opentelemetry.io/otel"
+        	"go.opentelemetry.io/otel/attribute"
+        	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+        	"go.opentelemetry.io/otel/sdk/resource"
+        	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+        	semconv "go.opentelemetry.io/otel/semconv/v1.32.0"
+        )
+
+        func phoenixTraceEndpoint(endpoint string) string {
+        	endpoint = strings.TrimRight(endpoint, "/")
+        	if strings.HasSuffix(endpoint, "/v1/traces") {
+        		return endpoint
+        	}
+        	return endpoint + "/v1/traces"
+        }
+
+        func initTracer(ctx context.Context) (*sdktrace.TracerProvider, error) {
+        	// Default: self-hosted Phoenix on localhost.
+        	// For a remote deployment, set PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY.
+        	opts := []otlptracehttp.Option{
+        		otlptracehttp.WithEndpoint("localhost:6006"),
+        		otlptracehttp.WithURLPath("/v1/traces"),
+        		otlptracehttp.WithInsecure(),
+        	}
+        	if endpoint := os.Getenv("PHOENIX_COLLECTOR_ENDPOINT"); endpoint != "" {
+        		opts = []otlptracehttp.Option{
+        			otlptracehttp.WithEndpointURL(phoenixTraceEndpoint(endpoint)),
+        			otlptracehttp.WithHeaders(map[string]string{
+        				"Authorization": "Bearer " + os.Getenv("PHOENIX_API_KEY"),
+        			}),
+        		}
+        	}
+
+        	exporter, err := otlptracehttp.New(ctx, opts...)
+        	if err != nil {
+        		return nil, err
+        	}
+        	projectName := os.Getenv("PHOENIX_PROJECT_NAME")
+        	if projectName == "" {
+        		projectName = "gemini-go-app"
+        	}
+        	res, err := resource.New(ctx, resource.WithAttributes(
+        		semconv.ServiceName(projectName),
+        		attribute.String("openinference.project.name", projectName),
+        	))
+        	if err != nil {
+        		return nil, err
+        	}
+        	tp := sdktrace.NewTracerProvider(
+        		sdktrace.WithBatcher(exporter),
+        		sdktrace.WithResource(res),
+        	)
+        	otel.SetTracerProvider(tp)
+        	return tp, nil
+        }
+        ```
+      </Step>
+      <Step title="Run your app">
+        Wrap each Gemini call in a span, and set the `gen_ai.*` attributes with the OpenTelemetry semantic convention helpers where they exist. The client reads the key from `GEMINI_API_KEY`. `run` returns its errors to `main`, so the deferred `Shutdown` always sends the last spans.
+
+        {/* snippet: examples/docs/google-gen-ai/go/main.go */}
+        ```go main.go
+        package main
+
+        import (
+        	"context"
+        	"fmt"
+        	"log"
+        	"os"
+
+        	"go.opentelemetry.io/otel"
+        	"go.opentelemetry.io/otel/attribute"
+        	"go.opentelemetry.io/otel/codes"
+        	semconv "go.opentelemetry.io/otel/semconv/v1.32.0"
+        	"go.opentelemetry.io/otel/trace"
+
+        	"google.golang.org/genai"
+        )
+
+        const modelName = "gemini-3.6-flash"
+
+        func main() {
+        	if err := run(context.Background()); err != nil {
+        		log.Fatal(err)
+        	}
+        }
+
+        func run(ctx context.Context) error {
+        	tp, err := initTracer(ctx)
+        	if err != nil {
+        		return fmt.Errorf("initialize tracer: %w", err)
+        	}
+        	// Shutdown flushes the spans, so it runs before main exits, error or not.
+        	defer tp.Shutdown(ctx)
+
+        	client, err := genai.NewClient(ctx, &genai.ClientConfig{
+        		APIKey:  os.Getenv("GEMINI_API_KEY"),
+        		Backend: genai.BackendGeminiAPI,
+        	})
+        	if err != nil {
+        		return fmt.Errorf("create Gemini client: %w", err)
+        	}
+        	tracer := otel.Tracer("gemini-go-app")
+
+        	prompt := "Write a haiku about recursion."
+
+        	ctx, span := tracer.Start(ctx, "gemini.generate_content",
+        		trace.WithAttributes(
+        			attribute.String("gen_ai.system", "gemini"),
+        			attribute.String("gen_ai.operation.name", "chat"),
+        			semconv.GenAIRequestModel(modelName),
+        		),
+        	)
+        	defer span.End()
+
+        	resp, err := client.Models.GenerateContent(ctx, modelName, genai.Text(prompt), nil)
+        	if err != nil {
+        		span.RecordError(err)
+        		span.SetStatus(codes.Error, err.Error())
+        		return fmt.Errorf("generate content: %w", err)
+        	}
+
+        	span.SetAttributes(semconv.GenAIResponseModel(modelName))
+        	if usage := resp.UsageMetadata; usage != nil {
+        		span.SetAttributes(
+        			semconv.GenAIUsageInputTokens(int(usage.PromptTokenCount)),
+        			semconv.GenAIUsageOutputTokens(int(usage.CandidatesTokenCount)),
+        		)
+        	}
+        	fmt.Println(resp.Text())
+        	return nil
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Run `go run .` and open the project in Phoenix. Each call is a span named `gemini.generate_content`, which you can query by its `gen_ai.*` attributes. This flow emits GenAI conventions, not OpenInference, so the Phoenix features that read OpenInference attributes show less. For Go SDKs with OpenInference instrumentation, see [OpenAI](/docs/phoenix/integrations/llm-providers/openai) and [Anthropic](/docs/phoenix/integrations/llm-providers/anthropic).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Evaluate with Google
+
+Use Gemini as the judge model for Phoenix evaluators. The `"google"` provider calls Gemini through the Google Gen AI SDK, and needs `google-genai` 1.0.0 or later.
+
+{/* install: examples/docs/google-gen-ai/python/pyproject.toml#evals */}
+```bash
+pip install arize-phoenix-evals google-genai
+```
+
+To use the Gemini Developer API, set `GOOGLE_API_KEY` or `GEMINI_API_KEY`:
+
+```bash
+export GOOGLE_API_KEY=your_api_key_here
+```
+
+Create the `LLM` and score an example with an evaluator:
+
+{/* snippet: examples/docs/google-gen-ai/python/evals.py#evals */}
+```python
+from phoenix.evals import LLM
+from phoenix.evals.metrics import FaithfulnessEvaluator
+
+llm = LLM(provider="google", model="gemini-2.5-flash")
+
+evaluator = FaithfulnessEvaluator(llm=llm)
+result = evaluator.evaluate(
+    eval_input={
+        "input": "What is the capital of France?",
+        "output": "Paris is the capital of France.",
+        "context": "Paris is the capital and largest city of France.",
+    }
+)
+result[0].pretty_print()
+```
+
+To use Vertex AI, pass `vertexai=True` with your Google Cloud project and location. The example reads the project from `GOOGLE_CLOUD_PROJECT`:
+
+{/* snippet: examples/docs/google-gen-ai/python/vertexai_evals.py#vertexai */}
+```python
+from phoenix.evals import LLM
+
+llm = LLM(
+    provider="google",
+    model="gemini-2.5-flash",
+    vertexai=True,
+    project=os.environ["GOOGLE_CLOUD_PROJECT"],
+    location="us-central1",
+)
+```
+
+The `"vertex"` provider calls Vertex AI through LiteLLM instead. [VertexAI](/docs/phoenix/integrations/llm-providers/vertexai#evaluate-with-vertex-ai) shows it.
+
+The `"google"` provider supports every Gemini model in the Google Gen AI SDK, including:
+
+* `gemini-2.5-flash` (default)
+* `gemini-2.5-flash-001`
+* `gemini-3.6-flash`
+* `gemini-3.1-pro-preview`
+
+<Note>
+We acknowledge [Siddharth Sahu](https://github.com/sahusiddharth) for this valuable contribution and support.
+</Note>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/google.avif" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing" title="Google Gen AI Tracing"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/adk.avif" href="/docs/phoenix/integrations/python/google-adk" title="Google ADK Tracing"/>
-</Columns>
-
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini-evals.avif" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-evals" title="Gemini Evals"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/google-evals.avif" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/google-gen-ai-evals" title="Google Gen AI Evals"/>
-</Columns>
-
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini-go.avif" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk" title="Gemini Go SDK"/>
-</Columns>
-
-### Featured Tutorials
-
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/eval.avif" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/google-gen-ai-evals-1" title="Evaluate CrewAI Agents with Google Gen AI Evals"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/adk.avif" href="/docs/phoenix/integrations/python/google-adk" title="Google ADK (Python)"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/google-java.avif" href="/docs/phoenix/integrations/java/google-adk" title="Google ADK (Java)"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vertexai.avif" href="/docs/phoenix/integrations/llm-providers/vertexai" title="VertexAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/geminicli.avif" href="/docs/phoenix/integrations/coding-agents/gemini" title="Gemini CLI"/>
 </Columns>
