@@ -1,13 +1,56 @@
 ---
 title: "TrueFoundry AI Gateway"
-sidebarTitle: "Overview"
-description: TrueFoundry AI Gateway is an enterprise AI gateway that fronts models from many providers behind a single OpenAI-compatible endpoint
+description: "Configure the TrueFoundry AI Gateway to export a trace for every gateway request to Phoenix over OTLP, with no changes to your app code."
+keywords: ["truefoundry", "ai gateway", "llm gateway", "opentelemetry", "otlp", "phoenix"]
 ---
 
-<Card title="TrueFoundry" href="https://www.truefoundry.com/ai-gateway" icon="globe" horizontal>
-  [](https://www.truefoundry.com/ai-gateway)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| No code | A trace for each gateway request, with model, prompt, response, token usage and latency | The gateway's [OpenTelemetry trace export](https://www.truefoundry.com/docs/ai-gateway/intro-to-llm-gateway) |
+
+<Tabs>
+  <Tab title="TrueFoundry dashboard" icon="browser">
+    <Steps>
+      <Step title="Install">
+        [TrueFoundry](https://www.truefoundry.com/ai-gateway) is an enterprise AI gateway. It puts more than 1000 models across more than 40 providers behind one OpenAI-compatible endpoint. The gateway is OpenTelemetry-native: after a one-time configuration in the TrueFoundry dashboard, it exports **every** request that goes through it to Phoenix as a trace. You add no app code and no instrumentation.
+
+        <Note>
+        The gateway can export traces for all of its traffic. To instrument the calls that **your own app** makes to the gateway from Python, see the [TrueFoundry LLM provider integration](/docs/phoenix/integrations/llm-providers/truefoundry).
+        </Note>
+
+        The gateway exports traces from TrueFoundry's infrastructure, so it needs a Phoenix that it can reach over the internet. Use a [self-hosted Phoenix](/docs/phoenix/self-hosting) with a public HTTPS endpoint. The gateway cannot reach a Phoenix that runs on `localhost`.
+
+        From the **Settings** page of your Phoenix, copy:
+
+        - **Endpoint**: the base URL of your Phoenix, such as `https://phoenix.example.com`
+        - **API key**: required when authentication is on
+      </Step>
+      <Step title="Connect to Phoenix">
+        In the TrueFoundry dashboard, go to **AI Gateway → Controls → Settings**. Scroll to **OTEL Config** and click the edit button. Enable **OTEL Traces Exporter Configuration**, then point it at Phoenix:
+
+        1. Set **Config Type** to **HTTP Configuration**.
+        2. Set **Traces Endpoint** to your Phoenix endpoint followed by `/v1/traces`, such as `https://phoenix.example.com/v1/traces`.
+        3. Set **Encoding** to **Proto**. Phoenix accepts OTLP over HTTP with protobuf encoding only.
+        4. Click **+ Add Headers** and add an `Authorization` header with the value `Bearer <your-phoenix-api-key>`. If your Phoenix does not have authentication on, skip this step.
+        5. Under **Additional Resource Attributes**, add `openinference.project.name` with the name of the Phoenix project that you want, such as `truefoundry-gateway`. Without it, gateway traces go to the `default` project.
+        6. Optional: to keep prompt content out of Phoenix, enable **Exclude Request Data**. The gateway then omits the LLM and MCP request and response bodies.
+        7. Click **Save** to start the trace export.
+      </Step>
+      <Step title="Run your app">
+        Send requests through the gateway as usual. The gateway exports a trace for each request.
+      </Step>
+      <Step title="See the trace">
+        Open the project that you set in `openinference.project.name`. Traces appear shortly after gateway activity. Each trace has the model, prompt, response, token usage and latency of the gateway request, with the service name `tfy-llm-gateway`.
+
+        If no traces appear in Phoenix, make sure that the endpoint ends in `/v1/traces`, that the encoding is **Proto** and not **Json**, and that the `Authorization` header value starts with `Bearer `. If traces go to the `default` project, make sure that the OTEL config sets the `openinference.project.name` resource attribute.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="TrueFoundry AI Gateway Tracing" href="/docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing" />
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/truefoundry.avif" href="/docs/phoenix/integrations/llm-providers/truefoundry" title="TrueFoundry (Python)"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/portkey.avif" href="/docs/phoenix/integrations/platforms/portkey" title="Portkey"/>
 </Columns>

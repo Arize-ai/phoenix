@@ -1,14 +1,118 @@
 ---
 title: "Scalekit"
-sidebarTitle: "Overview"
-description: Scalekit is an authentication and authorization platform for AI agents, handling delegated OAuth, token refresh, and scoped tool execution across its AgentKit connectors
+description: "Trace the tool calls that Scalekit AgentKit runs for your agent, with the tracing helpers of @arizeai/phoenix-otel."
 ---
 
-<Card title="Scalekit" href="https://www.scalekit.com/" icon="globe" horizontal>
-  [](https://www.scalekit.com/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| TypeScript | Tool spans | `traceTool` from [`@arizeai/phoenix-otel`](https://github.com/Arize-ai/phoenix/tree/main/js/packages/phoenix-otel) around the [Scalekit Node SDK](https://github.com/scalekit-inc/scalekit-sdk-node) |
 
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/scalekit.avif" horizontal title="Scalekit Tracing" href="/docs/phoenix/integrations/platforms/scalekit/scalekit-tracing" />
-</Columns>
+<Tabs>
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        [Scalekit](https://www.scalekit.com/) is an authentication and authorization platform for AI agents. It handles delegated OAuth, token refresh and scoped tool execution across its [AgentKit connectors](https://docs.scalekit.com/agentkit/connectors/). Add the setup below to an existing app to send its tool calls to Phoenix.
 
+        {/* install: js/examples/docs/scalekit/package.json */}
+        ```bash
+        npm install @arizeai/phoenix-otel @scalekit-sdk/node
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Create a `.env` file that points your app at Phoenix. `PHOENIX_COLLECTOR_ENDPOINT` is the Phoenix server URL. `register()` adds `/v1/traces` when that path is missing.
+
+        ```bash .env
+        PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        PHOENIX_API_KEY=your-api-key # Optional, only if auth is enabled
+        PHOENIX_PROJECT_NAME=scalekit-agentkit
+        ```
+
+        Add the Scalekit credentials from **Dashboard → Developers → API credentials** to the same `.env` file:
+
+        ```bash .env
+        SCALEKIT_ENVIRONMENT_URL=https://your-env.scalekit.com
+        SCALEKIT_CLIENT_ID=your-client-id
+        SCALEKIT_CLIENT_SECRET=your-client-secret
+        ```
+
+        Save this as `instrumentation.ts`. `register()` reads `PHOENIX_COLLECTOR_ENDPOINT` and `PHOENIX_API_KEY`, and must run before the tool runs. The project name is `PHOENIX_PROJECT_NAME`, or `scalekit-agentkit` when that variable is not set.
+
+        {/* snippet: js/examples/docs/scalekit/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { register } from "@arizeai/phoenix-otel";
+        import { ScalekitClient } from "@scalekit-sdk/node";
+
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "scalekit-agentkit",
+        });
+
+        export const scalekit = new ScalekitClient(
+          process.env.SCALEKIT_ENVIRONMENT_URL!,
+          process.env.SCALEKIT_CLIENT_ID!,
+          process.env.SCALEKIT_CLIENT_SECRET!,
+        );
+        ```
+      </Step>
+      <Step title="Run your app">
+        Save this as `traced-tools.ts`. It wraps `client.actions.executeTool` with `traceTool` from `@arizeai/phoenix-otel`. The span name is the tool name. The span records the call arguments and the result.
+
+        {/* snippet: js/examples/docs/scalekit/traced-tools.ts */}
+        ```typescript traced-tools.ts
+        import { traceTool } from "@arizeai/phoenix-otel";
+        import type { ScalekitClient } from "@scalekit-sdk/node";
+
+        type ExecuteToolParams = Parameters<
+          ScalekitClient["actions"]["executeTool"]
+        >[0];
+
+        export function createTracedToolExecutor(
+          actions: Pick<ScalekitClient["actions"], "executeTool">,
+        ) {
+          return (params: ExecuteToolParams) =>
+            traceTool(
+              (toolParams: ExecuteToolParams) => actions.executeTool(toolParams),
+              { name: params.toolName },
+            )(params);
+        }
+        ```
+
+        <Note>
+        A thrown error is recorded as status ERROR. A call that returns normally is status OK, also when the failure is inside `result.data`. `traceTool` ends the span before the next line runs, so a later `setStatus` does not change it. The [demo](https://github.com/scalekit-developers/arize-agentkit-tracing-demo/blob/main/lib/traced-tools.ts) marks those resolved failures ERROR on a span that it owns.
+        </Note>
+
+        Then call a tool through it. `identifier` is the connected account that the tool runs as. Shut down the provider before the process exits, so the last spans are sent.
+
+        {/* snippet: js/examples/docs/scalekit/app.ts */}
+        ```typescript app.ts
+        import { provider, scalekit } from "./instrumentation.js";
+        import { createTracedToolExecutor } from "./traced-tools.js";
+
+        const executeTool = createTracedToolExecutor(scalekit.actions);
+
+        try {
+          const result = await executeTool({
+            toolName: "github_issue_get",
+            connector: "github-connect",
+            identifier: "test-user",
+            toolInput: { owner: "octocat", repo: "Hello-World", issue_number: 1 },
+          });
+          console.log(result.data);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+
+        Run it from the directory that contains the three files. `--env-file` loads `.env` before the script starts.
+
+        ```bash
+        npx tsx --env-file=.env app.ts
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the `PHOENIX_PROJECT_NAME` project in Phoenix. In this example, the tool span is the root span. A thrown error shows status ERROR.
+
+        The [Scalekit tracing demo](https://github.com/scalekit-developers/arize-agentkit-tracing-demo) is a separate Next.js app with its own Scalekit tracer. In the demo, the tool span and the model span are siblings under the agent span `run_agent`. Run it with `npm run dev`. Its tracer is in [`lib/arize.ts`](https://github.com/scalekit-developers/arize-agentkit-tracing-demo/blob/main/lib/arize.ts), and it calls `client.tools.executeTool`. It marks resolved error payloads ERROR in [`lib/traced-tools.ts`](https://github.com/scalekit-developers/arize-agentkit-tracing-demo/blob/main/lib/traced-tools.ts).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>

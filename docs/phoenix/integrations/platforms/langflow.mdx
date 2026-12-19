@@ -1,15 +1,61 @@
 ---
-title: "LangFlow"
-sidebarTitle: "Overview"
-description: Langflow is an open-source visual framework that enables developers to rapidly design, prototype, and deploy custom applications powered by large language models (LLMs)
+title: "Langflow"
+description: "Send the built-in Phoenix traces of your Langflow flows to Phoenix, with no code in your flows."
 ---
 
-<Card title="Langflow" href="https://www.langflow.org/" icon="globe" horizontal>
-  [](https://www.langflow.org/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| No code | Flow and component spans, with LangChain spans for the components that run LangChain | Langflow's [built-in Phoenix tracer](https://github.com/langflow-ai/langflow/blob/main/src/backend/base/langflow/services/tracing/arize_phoenix.py), with [OpenInference for LangChain](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-langchain) |
+
+<Tabs>
+  <Tab title="Docker" icon="docker">
+    <Steps>
+      <Step title="Install">
+        [Langflow](https://www.langflow.org/) is an open-source visual framework to design, prototype and deploy applications powered by LLMs. It has a Phoenix tracer built in, which you turn on with environment variables.
+
+        Clone the [Langflow repository](https://github.com/langflow-ai/langflow):
+
+        ```bash
+        git clone https://github.com/langflow-ai/langflow.git
+        cd langflow
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Create a `.env` file in the repository. You can use `.env.example` as a template. Add the Phoenix environment variables:
+
+        ```bash .env
+        # Arize Phoenix Env Variables
+        PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+        PHOENIX_API_KEY="YOUR_PHOENIX_KEY_HERE"
+        ```
+
+        `PHOENIX_COLLECTOR_ENDPOINT` is the base URL of your Phoenix. Langflow adds `/v1/traces`. Langflow turns on Phoenix tracing only when `PHOENIX_API_KEY` is set, or when the endpoint contains `localhost` or `127.0.0.1`. If your Phoenix has no authentication and Langflow reaches it at another host name, set `PHOENIX_API_KEY` to any value.
+
+        <Note>
+        In a container, `localhost` is the container itself. If Phoenix runs on your machine, use an address that the container can reach, such as `http://host.docker.internal:6006`.
+        </Note>
+      </Step>
+      <Step title="Run your app">
+        Start Docker Desktop. In the Langflow directory, build the images and run the container. The first build takes approximately 10 minutes.
+
+        ```bash highlight={1}
+        docker compose -f docker/dev.docker-compose.yml down || true
+        docker compose -f docker/dev.docker-compose.yml up --remove-orphans
+        ```
+
+        Open the Langflow UI at [http://localhost:3000](http://localhost:3000). Create a flow with the **Simple Agent** template, and add your OpenAI key to the **Agent** component. Run the agent in the **Playground**.
+      </Step>
+      <Step title="See the trace">
+        Open Phoenix and go to the project named after your Langflow flow, with hyphens for its spaces. Each run of the flow is a trace with a root span named `Langflow` and a span for each component. Components that run LangChain, such as the agent, also have LangChain spans from OpenInference, with the LLM and tool calls.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langflow.avif" horizontal title="LangFlow Tracing" href="/docs/phoenix/integrations/platforms/langflow/langflow-tracing" />
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/agent-frameworks/langchain" title="LangChain"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/dify.avif" href="/docs/phoenix/integrations/platforms/dify" title="Dify"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/n8n.avif" href="/docs/phoenix/integrations/platforms/n8n" title="n8n"/>
 </Columns>
-
-
