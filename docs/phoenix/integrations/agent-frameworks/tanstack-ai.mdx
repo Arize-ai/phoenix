@@ -1,0 +1,145 @@
+---
+title: "TanStack AI"
+description: "Trace chat, tool-calling and agent-loop runs in your TanStack AI app with the OpenInference middleware."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| TypeScript | Agent, LLM and tool spans | [OpenInference for TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-tanstack-ai) |
+
+[TanStack AI](https://tanstack.com/ai/latest/docs/getting-started/overview) is a TypeScript framework for chat, tool-calling and agent loops across model providers, with one streaming API. `@arizeai/openinference-tanstack-ai` exports `openInferenceMiddleware`, which plugs into the `middleware` option of TanStack AI. It traces streaming and non-streaming calls.
+
+<Note>
+This integration is new. If you find a problem or have an idea for an improvement, open an issue or a discussion in the [OpenInference repo](https://github.com/Arize-ai/openinference).
+</Note>
+
+<Tabs>
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        The package is ESM-only, because TanStack AI is ESM-only. Also install the provider adapter that you use with TanStack AI. The example uses `@tanstack/ai-openai`.
+
+        {/* install: js/examples/docs/tanstack-ai/package.json */}
+        ```bash
+        npm install @arizeai/openinference-tanstack-ai @arizeai/phoenix-otel @tanstack/ai @tanstack/ai-openai zod
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. It also registers the tracer provider globally, which the middleware uses. If you set up OpenTelemetry yourself, register your tracer provider before the middleware runs.
+
+        {/* snippet: js/examples/docs/tanstack-ai/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { register } from "@arizeai/phoenix-otel";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "tanstack-ai-app",
+        });
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your OpenAI API key for the adapter:
+
+        ```bash
+        export OPENAI_API_KEY="<your-openai-api-key>"
+        ```
+
+        Import `instrumentation.ts` at the top of your entry point, so that tracing is set up before the middleware runs. Add `openInferenceMiddleware()` to the `middleware` option of each `chat()` call. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/tanstack-ai/app.ts */}
+        ```typescript app.ts
+        import { openInferenceMiddleware } from "@arizeai/openinference-tanstack-ai";
+        import { chat, maxIterations, streamToText, toolDefinition } from "@tanstack/ai";
+        import { openaiText } from "@tanstack/ai-openai";
+        import { z } from "zod";
+
+        import { provider } from "./instrumentation.js";
+
+        const weatherTool = toolDefinition({
+          name: "getWeather",
+          description: "Get the weather for a city",
+          inputSchema: z.object({ city: z.string() }),
+          outputSchema: z.object({
+            forecast: z.string(),
+            temperatureF: z.number(),
+          }),
+        }).server(async ({ city }) => {
+          return {
+            forecast: city === "Boston" ? "sunny" : "cloudy",
+            temperatureF: city === "Boston" ? 70 : 65,
+          };
+        });
+
+        try {
+          // openaiText reads OPENAI_API_KEY from the environment.
+          const stream = chat({
+            threadId: "phoenix-docs-example",
+            adapter: openaiText("gpt-4o-mini"),
+            messages: [{ role: "user", content: "What is the weather in Boston? Use the tool." }],
+            tools: [weatherTool],
+            agentLoopStrategy: maxIterations(3),
+            middleware: [openInferenceMiddleware()],
+          });
+          console.log(await streamToText(stream));
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `chat()` run is a trace:
+
+        - One AGENT span for the `chat()` call, with the request and the final response.
+        - One LLM span for each model turn, with the provider, the model, the input and output messages, the tool definitions and the token counts.
+        - One TOOL span for each tool call, with the tool name, the arguments, the output and any error.
+
+        In a tool loop, the LLM and TOOL spans are children of the AGENT span: the first LLM turn, the TOOL call, then the second LLM turn. For more examples, see the [package's examples](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-tanstack-ai/examples).
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/tanstack-ai.png" alt="TanStack AI traces in Phoenix" />
+        </Frame>
+      </Step>
+    </Steps>
+
+    ### Non-streaming calls
+
+    The middleware traces a call with `stream: false` in the same way:
+
+    {/* snippet: js/examples/docs/tanstack-ai/non-streaming.ts#non-streaming */}
+    ```typescript
+    const text = await chat({
+      threadId: "phoenix-docs-example",
+      adapter: openaiText("gpt-4o-mini"),
+      stream: false,
+      systemPrompts: ["You are a concise technical explainer."],
+      messages: [{ role: "user", content: "Explain OpenInference in one sentence." }],
+      middleware: [openInferenceMiddleware()],
+    });
+    ```
+
+    ### Use your own tracer
+
+    By default, the middleware uses the global tracer for the package. If your app already has a request-scoped or custom tracer, pass it to the middleware:
+
+    {/* snippet: js/examples/docs/tanstack-ai/custom-tracer.ts#custom-tracer */}
+    ```typescript
+    import { openInferenceMiddleware } from "@arizeai/openinference-tanstack-ai";
+    import { trace } from "@arizeai/phoenix-otel";
+
+    const tracer = trace.getTracer("tanstack-ai-request");
+
+    const middleware = openInferenceMiddleware({ tracer });
+    ```
+
+    ### Client and server traces
+
+    The middleware works in server and client environments. To join the client and server spans of one run into one trace, your app must propagate the trace context between them.
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vercel.avif" href="/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js" title="Vercel AI SDK"/>
+</Columns>

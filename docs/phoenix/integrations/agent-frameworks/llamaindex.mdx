@@ -1,0 +1,106 @@
+---
+title: "LlamaIndex"
+description: "Trace every query, retrieval, model call and workflow step in your LlamaIndex app."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Chain, retriever, embedding and LLM spans | [OpenInference for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-llama-index) |
+
+[LlamaIndex](https://github.com/run-llama/llama_index) is a data framework for LLM apps. It connects, ingests, indexes and retrieves your data, so that a model can answer with it (retrieval-augmented generation). The `LlamaIndexInstrumentor` makes the spans and sends them to Phoenix. It also traces [LlamaIndex Workflows](https://www.llamaindex.ai/blog/introducing-workflows-beta-a-new-way-to-create-complex-ai-applications-with-llamaindex).
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Use `llama-index` 0.11.0 or later. For `llama-index` earlier than 0.10.43, see [Legacy versions](#legacy-versions).
+
+        {/* install: examples/docs/llamaindex/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-llama_index llama-index llama-index-llms-openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. Instrument LlamaIndex before your application code runs.
+
+        {/* snippet: examples/docs/llamaindex/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from openinference.instrumentation.llama_index import LlamaIndexInstrumentor
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "llamaindex-app"),
+        )
+        LlamaIndexInstrumentor().instrument(tracer_provider=tracer_provider)
+        ```
+      </Step>
+      <Step title="Run your app">
+        Use LlamaIndex as usual. `OpenAI` reads `OPENAI_API_KEY` from the environment. `VectorStoreIndex` embeds the documents with OpenAI embeddings, which use the same key.
+
+        {/* snippet: examples/docs/llamaindex/python/app.py#run */}
+        ```python app.py
+        from llama_index.core import Document, Settings, VectorStoreIndex
+        from llama_index.llms.openai import OpenAI
+
+        Settings.llm = OpenAI(model="gpt-5.6-terra")
+
+        documents = [Document(text="Phoenix provides observability for LLM applications.")]
+        index = VectorStoreIndex.from_documents(documents)
+        query_engine = index.as_query_engine()
+        response = query_engine.query("What does Phoenix provide?")
+        print(response)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each query is a trace, with a CHAIN span for the query engine, RETRIEVER and EMBEDDING spans for the retrieval, and an LLM span for the model call.
+      </Step>
+    </Steps>
+
+    ### Trace a workflow
+
+    [LlamaIndex Workflows](https://www.llamaindex.ai/blog/introducing-workflows-beta-a-new-way-to-create-complex-ai-applications-with-llamaindex) are the part of LlamaIndex for agent development. The setup above traces them too, with no extra configuration. Use `llama-index` 0.11.0 or later.
+
+    {/* snippet: examples/docs/llamaindex/python/workflow.py#workflow */}
+    ```python expandable
+    import asyncio
+
+    from llama_index.core.workflow import StartEvent, StopEvent, Workflow, step
+    from llama_index.llms.openai import OpenAI
+
+
+    class JokeWorkflow(Workflow):
+        @step
+        async def write_joke(self, event: StartEvent) -> StopEvent:
+            joke = OpenAI(model="gpt-4o-mini").complete(
+                f"Write a one-sentence joke about {event.topic}."
+            )
+            return StopEvent(result=joke.text)
+
+
+    async def main() -> None:
+        result = await JokeWorkflow().run(topic="observability")
+        print(result)
+
+
+    asyncio.run(main())
+    ```
+
+    Each workflow run is a trace, with spans for the workflow steps and an LLM span for each model call. For a larger agent, see the [research agent example](https://github.com/Arize-ai/phoenix/tree/main/examples/llamaindex-workflows-research-agent), or watch the [LlamaIndex Workflows video](https://www.youtube.com/watch?v=XOV4RHMqZR4).
+
+    ### Legacy versions
+
+    <Accordion title="llama-index earlier than 0.10.43">
+    - **Earlier than 0.10.43**: install `'llama-index-callbacks-arize-phoenix>0.1.3'`, then call `set_global_handler("arize_phoenix")` from `llama_index.core` before you run LlamaIndex.
+    - **Earlier than 0.10.0**: use `arize-phoenix>3.0.0` and `openinference-instrumentation-llama-index<1.0.0`, then call `llama_index.set_global_handler("arize_phoenix")`.
+    </Accordion>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/agent-frameworks/langchain" title="LangChain"/>
+</Columns>

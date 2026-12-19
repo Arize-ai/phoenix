@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-semantic-kernel"
+version = "0.0.0"
+description = "Runnable code behind the Semantic Kernel integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-openlit",
+  "openlit",
+  "semantic-kernel",
+  "openai",
+]
+
+[tool.uv]
+package = false
