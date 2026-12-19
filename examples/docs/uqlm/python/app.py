@@ -1,8 +1,13 @@
 """Score the confidence of LLM responses from a Phoenix experiment with UQLM."""
 
+# docs:start connect
+from phoenix.client import Client
+
+client = Client()
+# docs:end connect
+
 # docs:start dataset
 import pandas as pd
-from phoenix.client import Client
 
 simple_dataset = [
     {
@@ -24,7 +29,6 @@ simple_dataset = [
 ]
 simple_df = pd.DataFrame(simple_dataset)
 
-client = Client()
 dataset = client.datasets.create_dataset(
     dataframe=simple_df,
     name="cvs_evals",

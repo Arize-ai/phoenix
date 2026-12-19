@@ -1,7 +1,11 @@
 ---
 title: "Ragas"
-description: "Create an agent and evaluate it with Ragas and Arize Phoenix."
+description: "Score an OpenAI Agents SDK agent with the Ragas tool call accuracy and agent goal accuracy metrics in a Phoenix experiment."
 ---
+
+| Languages | Results in Phoenix | Library |
+| --- | --- | --- |
+| Python | Agent traces · Experiment evaluations | [ragas](https://pypi.org/project/ragas/) |
 
 [Ragas](https://docs.ragas.io/en/stable/) is a library that provides robust evaluation metrics for LLM applications, making it easy to assess quality. When integrated with Phoenix, it enriches your experiments with metrics like goal accuracy and tool call accuracy—helping you evaluate performance more effectively and track improvements over time.
 
@@ -15,201 +19,206 @@ The workflow has these steps:
 
 - Evaluate agent performance using Ragas
 
-The key steps follow. Each code block is one part of the same `app.py`. Run the blocks in order.
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        <Note>
+        Ragas 0.4.3 and earlier import `ChatVertexAI` from `langchain_community.chat_models.vertexai`, which `langchain-community` 0.4 removed, so `import ragas` fails. Install Ragas 0.4.4 or later. If you must use an earlier 0.4.x release, pin `langchain-community<0.4`.
+        </Note>
 
-## Install
+        {/* install: examples/docs/ragas/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-client arize-phoenix-otel openinference-instrumentation-openai-agents openai-agents openai ragas pandas
+        ```
 
-<Note>
-Ragas 0.4.3 and earlier import `ChatVertexAI` from `langchain_community.chat_models.vertexai`, which `langchain-community` 0.4 removed, so `import ragas` fails. Install Ragas 0.4.4 or later. If you must use an earlier 0.4.x release, pin `langchain-community<0.4`.
-</Note>
+        The agent and the goal accuracy judge call OpenAI, so set `OPENAI_API_KEY`.
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), and the Phoenix client sends the dataset and the experiment to the same URL. If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on the OpenAI Agents SDK instrumentor, so each agent run is traced.
 
-{/* install: examples/docs/ragas/python/pyproject.toml */}
-```bash
-pip install arize-phoenix-client arize-phoenix-otel openinference-instrumentation-openai-agents openai-agents openai ragas pandas
-```
+        {/* snippet: examples/docs/ragas/python/app.py#connect */}
+        ```python app.py
+        import os
 
-The agent and the goal accuracy judge call OpenAI, so set `OPENAI_API_KEY`. The Phoenix client and `register` send data to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`.
+        from phoenix.otel import register
 
-## Creating the Agent
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "ragas-agent"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Each code block is one part of the same `app.py`. Run the blocks in order.
 
-Register Phoenix tracing first. `auto_instrument=True` turns on the OpenAI Agents SDK instrumentor, so each agent run is traced.
+        **Create the agent.** The agent solves math problems. It has a function tool that evaluates a math equation, and the `Runner` class runs the agent and returns its final output.
 
-{/* snippet: examples/docs/ragas/python/app.py#trace */}
-```python app.py
-import os
-
-from phoenix.otel import register
-
-tracer_provider = register(
-    project_name=os.environ.get("PHOENIX_PROJECT_NAME", "ragas-agent"),
-    auto_instrument=True,
-)
-```
-
-Here we've setup a basic agent that can solve math problems. We have a function tool that can solve math equations, and an agent that can use this tool. We'll use the `Runner` class to run the agent and get the final output.
-
-{/* snippet: examples/docs/ragas/python/app.py#tool */}
-```python app.py
-from agents import function_tool
-
-
-@function_tool
-def solve_equation(equation: str) -> str:
-    """Use python to evaluate the math equation, instead of thinking about it yourself.
-
-    Args:
-       equation: string to pass into eval() in python
-    """
-    return str(eval(equation))
-```
-
-{/* snippet: examples/docs/ragas/python/app.py#agent */}
-```python app.py
-from agents import Agent
-
-agent = Agent(
-    name="Math Solver",
-    instructions="You solve math problems by evaluating them with python and returning the result",
-    tools=[solve_equation],
-)
-```
-
-## Evaluating the Agent
-
-Agents can go awry for a variety of reasons. We can use Ragas to evaluate whether the agent responded correctly. Two Ragas measurements help with this:
-
-1. **Tool Call Accuracy** - Did our agent choose the right tool with the right arguments?
-
-2. **Agent Goal Accuracy** - Did our agent accomplish the stated goal and get to the right outcome?
-
-We'll import both metrics from `ragas.metrics.collections` and use their `ascore` method to get the results. The `AgentGoalAccuracyWithReference` metric compares the final output to the reference to see if the goal was accomplished. The `ToolCallAccuracy` metric compares the tool call to the reference tool call to see if the tool call was made correctly.
-
-The evaluators use a helper, `conversation_to_ragas_messages`, that converts the agent messages into the messages that Ragas scores. This one reads the items that `result.to_input_list()` returns. Change it for your agent's message format.
-
-{/* snippet: examples/docs/ragas/python/app.py#convert */}
-```python app.py
-import json
-from typing import Any, Union
-
-from ragas.messages import AIMessage, HumanMessage, ToolCall, ToolMessage
+        {/* snippet: examples/docs/ragas/python/app.py#tool */}
+        ```python app.py
+        from agents import function_tool
 
 
-def conversation_to_ragas_messages(
-    messages: list[dict[str, Any]],
-) -> list[Union[HumanMessage, AIMessage, ToolMessage]]:
-    ragas_messages: list[Union[HumanMessage, AIMessage, ToolMessage]] = []
-    for message in messages:
-        item_type = message.get("type", "message")
-        if item_type == "function_call":
-            tool_call = ToolCall(name=message["name"], args=json.loads(message["arguments"]))
-            ragas_messages.append(AIMessage(content="", tool_calls=[tool_call]))
-        elif item_type == "function_call_output":
-            ragas_messages.append(ToolMessage(content=str(message["output"])))
-        elif message.get("role") == "user":
-            ragas_messages.append(HumanMessage(content=str(message["content"])))
-        elif message.get("role") == "assistant":
-            text = "".join(part.get("text", "") for part in message["content"])
-            ragas_messages.append(AIMessage(content=text))
-    return ragas_messages
-```
+        @function_tool
+        def solve_equation(equation: str) -> str:
+            """Use python to evaluate the math equation, instead of thinking about it yourself.
 
-The following code snippets define our task function and evaluators. Each question in the dataset is the equation itself, so the reference tool call passes the question to `solve_equation`.
+            Args:
+               equation: string to pass into eval() in python
+            """
+            return str(eval(equation))
+        ```
 
-{/* snippet: examples/docs/ragas/python/app.py#task */}
-```python app.py
-import asyncio
+        {/* snippet: examples/docs/ragas/python/app.py#agent */}
+        ```python app.py
+        from agents import Agent
 
-from agents import Runner
+        agent = Agent(
+            name="Math Solver",
+            instructions="You solve math problems by evaluating them with python and returning the result",
+            tools=[solve_equation],
+        )
+        ```
 
+        **Define the evaluators.** Agents can go wrong for many reasons. Two Ragas metrics show whether the agent responded correctly:
 
-async def solve_math_problem(input: Any) -> dict[str, Any]:
-    if isinstance(input, dict):
-        input = next(iter(input.values()))
-    result = await Runner.run(agent, input)
-    return {"final_output": result.final_output, "messages": result.to_input_list()}
-```
+        1. **Tool Call Accuracy**: did the agent choose the right tool with the right arguments?
 
-{/* snippet: examples/docs/ragas/python/app.py#evaluators */}
-```python app.py
-from openai import AsyncOpenAI
-from ragas.llms import llm_factory
-from ragas.metrics.collections import AgentGoalAccuracyWithReference, ToolCallAccuracy
+        2. **Agent Goal Accuracy**: did the agent accomplish the stated goal and get to the right outcome?
 
-tool_call_accuracy = ToolCallAccuracy()
-goal_accuracy = AgentGoalAccuracyWithReference(llm=llm_factory("gpt-4o", client=AsyncOpenAI()))
+        Import both metrics from `ragas.metrics.collections`, and use their `ascore` method to get the results. `AgentGoalAccuracyWithReference` compares the final output to the reference to see if the agent accomplished the goal. `ToolCallAccuracy` compares the tool calls to the reference tool calls.
+
+        The evaluators use a helper, `conversation_to_ragas_messages`, that converts the agent messages into the messages that Ragas scores. This one reads the items that `result.to_input_list()` returns. Change it for your agent's message format.
+
+        {/* snippet: examples/docs/ragas/python/app.py#convert */}
+        ```python app.py
+        import json
+        from typing import Any, Union
+
+        from ragas.messages import AIMessage, HumanMessage, ToolCall, ToolMessage
 
 
-async def tool_call_evaluator(input: dict[str, Any], output: dict[str, Any]) -> float:
-    result = await tool_call_accuracy.ascore(
-        user_input=conversation_to_ragas_messages(output["messages"]),
-        reference_tool_calls=[
-            ToolCall(name="solve_equation", args={"equation": input["question"]})
-        ],
-    )
-    return float(result.value)
+        def conversation_to_ragas_messages(
+            messages: list[dict[str, Any]],
+        ) -> list[Union[HumanMessage, AIMessage, ToolMessage]]:
+            ragas_messages: list[Union[HumanMessage, AIMessage, ToolMessage]] = []
+            for message in messages:
+                item_type = message.get("type", "message")
+                if item_type == "function_call":
+                    tool_call = ToolCall(name=message["name"], args=json.loads(message["arguments"]))
+                    ragas_messages.append(AIMessage(content="", tool_calls=[tool_call]))
+                elif item_type == "function_call_output":
+                    ragas_messages.append(ToolMessage(content=str(message["output"])))
+                elif message.get("role") == "user":
+                    ragas_messages.append(HumanMessage(content=str(message["content"])))
+                elif message.get("role") == "assistant":
+                    text = "".join(part.get("text", "") for part in message["content"])
+                    ragas_messages.append(AIMessage(content=text))
+            return ragas_messages
+        ```
+
+        The task function runs the agent. Each question in the dataset is the equation itself, so the reference tool call passes the question to `solve_equation`.
+
+        {/* snippet: examples/docs/ragas/python/app.py#task */}
+        ```python app.py
+        import asyncio
+
+        from agents import Runner
 
 
-async def goal_evaluator(output: dict[str, Any], expected: dict[str, Any]) -> float:
-    result = await goal_accuracy.ascore(
-        user_input=conversation_to_ragas_messages(output["messages"]),
-        reference=expected["final_output"],
-    )
-    return float(result.value)
-```
+        async def solve_math_problem(input: Any) -> dict[str, Any]:
+            if isinstance(input, dict):
+                input = next(iter(input.values()))
+            result = await Runner.run(agent, input)
+            return {"final_output": result.final_output, "messages": result.to_input_list()}
+        ```
 
-## Run the Experiment
+        {/* snippet: examples/docs/ragas/python/app.py#evaluators */}
+        ```python app.py
+        from openai import AsyncOpenAI
+        from ragas.llms import llm_factory
+        from ragas.metrics.collections import AgentGoalAccuracyWithReference, ToolCallAccuracy
 
-Once we've generated a dataset of questions, we can use our experiments feature to track changes across models, prompts, parameters for the agent.
+        tool_call_accuracy = ToolCallAccuracy()
+        goal_accuracy = AgentGoalAccuracyWithReference(llm=llm_factory("gpt-4o", client=AsyncOpenAI()))
 
-{/* snippet: examples/docs/ragas/python/app.py#dataset */}
-```python app.py
-import pandas as pd
-from phoenix.client import Client
 
-conversations = [
-    {"question": "(12 + 8) * 3", "final_output": "60"},
-    {"question": "2 ** 10 - 24", "final_output": "1000"},
-    {"question": "144 / (6 * 4)", "final_output": "6.0"},
-]
+        async def tool_call_evaluator(input: dict[str, Any], output: dict[str, Any]) -> float:
+            result = await tool_call_accuracy.ascore(
+                user_input=conversation_to_ragas_messages(output["messages"]),
+                reference_tool_calls=[
+                    ToolCall(name="solve_equation", args={"equation": input["question"]})
+                ],
+            )
+            return float(result.value)
 
-dataset_df = pd.DataFrame(
-    {
-        "question": [conv["question"] for conv in conversations],
-        "final_output": [conv["final_output"] for conv in conversations],
-    }
-)
 
-dataset = Client().datasets.create_dataset(
-    name="math-questions",
-    dataframe=dataset_df,
-    input_keys=["question"],
-    output_keys=["final_output"],
-)
-```
+        async def goal_evaluator(output: dict[str, Any], expected: dict[str, Any]) -> float:
+            result = await goal_accuracy.ascore(
+                user_input=conversation_to_ragas_messages(output["messages"]),
+                reference=expected["final_output"],
+            )
+            return float(result.value)
+        ```
 
-Finally, we run our experiment and view the results in Phoenix. The task and the evaluators are async, so run the experiment with `async_run_experiment`. `run_experiment` accepts only synchronous tasks and evaluators.
+        **Run the experiment.** Upload a dataset of questions. Experiments then track changes to the agent's models, prompts and parameters.
 
-{/* snippet: examples/docs/ragas/python/app.py#experiment */}
-```python app.py
-from phoenix.client.experiments import async_run_experiment
+        {/* snippet: examples/docs/ragas/python/app.py#dataset */}
+        ```python app.py
+        import pandas as pd
+        from phoenix.client import Client
 
-experiment = asyncio.run(
-    async_run_experiment(
-        dataset=dataset,
-        task=solve_math_problem,
-        evaluators=[goal_evaluator, tool_call_evaluator],
-    )
-)
-```
+        conversations = [
+            {"question": "(12 + 8) * 3", "final_output": "60"},
+            {"question": "2 ** 10 - 24", "final_output": "1000"},
+            {"question": "144 / (6 * 4)", "final_output": "6.0"},
+        ]
 
-<Frame>
-  <iframe
-    src="https://cdn.iframe.ly/pfbHJUh"
-    width={1000}
-    height={400}
-    allowFullScreen
-  ></iframe>
-</Frame>
+        dataset_df = pd.DataFrame(
+            {
+                "question": [conv["question"] for conv in conversations],
+                "final_output": [conv["final_output"] for conv in conversations],
+            }
+        )
+
+        dataset = Client().datasets.create_dataset(
+            name="math-questions",
+            dataframe=dataset_df,
+            input_keys=["question"],
+            output_keys=["final_output"],
+        )
+        ```
+
+        The task and the evaluators are async, so run the experiment with `async_run_experiment`. `run_experiment` accepts only synchronous tasks and evaluators.
+
+        {/* snippet: examples/docs/ragas/python/app.py#experiment */}
+        ```python app.py
+        from phoenix.client.experiments import async_run_experiment
+
+        experiment = asyncio.run(
+            async_run_experiment(
+                dataset=dataset,
+                task=solve_math_problem,
+                evaluators=[goal_evaluator, tool_call_evaluator],
+            )
+        )
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open **Datasets** in Phoenix and select `math-questions`. The experiment lists one run per question, each with a `goal_evaluator` and a `tool_call_evaluator` score. The agent, LLM and tool spans of each run go to the project that `register` sets.
+
+        <Frame>
+          <iframe
+            src="https://cdn.iframe.ly/pfbHJUh"
+            width={1000}
+            height={400}
+            allowFullScreen
+          ></iframe>
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
 
 ## Related
 

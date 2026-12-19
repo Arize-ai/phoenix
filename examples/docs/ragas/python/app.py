@@ -1,6 +1,6 @@
 """Evaluate an OpenAI Agents SDK agent with Ragas metrics in a Phoenix experiment."""
 
-# docs:start trace
+# docs:start connect
 import os
 
 from phoenix.otel import register
@@ -9,7 +9,7 @@ tracer_provider = register(
     project_name=os.environ.get("PHOENIX_PROJECT_NAME", "ragas-agent"),
     auto_instrument=True,
 )
-# docs:end trace
+# docs:end connect
 
 # docs:start tool
 from agents import function_tool
