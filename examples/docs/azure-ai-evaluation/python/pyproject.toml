@@ -1,0 +1,21 @@
+[project]
+name = "docs-example-azure-ai-evaluation"
+version = "0.0.0"
+description = "Runnable code behind the Microsoft Azure AI Evaluation integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "azure-ai-evaluation",
+  "arize-phoenix-otel",
+  "arize-phoenix-client",
+  "openai",
+  "openinference-instrumentation-openai",
+  "pandas",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+arize-phoenix-client = { path = "../../../../packages/phoenix-client", editable = true }
+arize-phoenix-evals = { path = "../../../../packages/phoenix-evals", editable = true }
+arize-phoenix-otel = { path = "../../../../packages/phoenix-otel", editable = true }
