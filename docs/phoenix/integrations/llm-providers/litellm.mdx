@@ -1,16 +1,117 @@
 ---
 title: "LiteLLM"
-sidebarTitle: "Overview"
-description: LiteLLM is an open-source platform that provides a unified interface to manage and access over 100 LLMs from various providers.
+description: "Trace every call your app makes through LiteLLM or LiteLLM Proxy, then use any model that LiteLLM supports as the judge model for your evaluators."
 ---
 
-![LiteLLM](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-litellm.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-litellm) |
 
-<Card title="LiteLLM" href="https://www.litellm.ai/" icon="globe" horizontal>
-  [](https://www.litellm.ai/)
-</Card>
+[LiteLLM](https://github.com/BerriAI/litellm) calls more than 100 LLM APIs in the OpenAI format. [LiteLLM Proxy](https://docs.litellm.ai/docs/simple_proxy) is a proxy server that does the same. The instrumentation traces both. It captures calls to these functions:
+
+- `completion()` and `acompletion()`
+- `completion_with_retries()`
+- `embedding()` and `aembedding()`
+- `image_generation()` and `aimage_generation()`
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/litellm/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-litellm litellm
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, LiteLLM here.
+
+        {/* snippet: examples/docs/litellm/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "litellm-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set the API keys for the providers of the models you call. The example calls an OpenAI model, so it needs `OPENAI_API_KEY`:
+
+        ```bash
+        export OPENAI_API_KEY="<your-openai-api-key>"
+        ```
+
+        Use LiteLLM as usual:
+
+        {/* snippet: examples/docs/litellm/python/app.py#run */}
+        ```python app.py
+        import litellm
+
+        completion_response = litellm.completion(
+            model="openai/gpt-5.6-terra",
+            messages=[{"content": "What's the capital of China?", "role": "user"}],
+        )
+        print(completion_response)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each LiteLLM call is an LLM span with its messages, model and token counts.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Evaluate with LiteLLM
+
+Use any model that LiteLLM supports as the judge model for Phoenix evaluators. Requires `litellm>=1.0.3`.
+
+{/* install: examples/docs/litellm/python/pyproject.toml#evals */}
+```bash
+pip install arize-phoenix-evals litellm
+```
+
+LiteLLM supports [more than 100 providers](https://docs.litellm.ai/docs/providers). Set the environment variables for your provider before you create the `LLM`. For provider-specific configuration, see [LiteLLM provider params](https://docs.litellm.ai/docs/completion/input#provider-specific-params).
+
+{/* snippet: examples/docs/litellm/python/evals.py#evals */}
+```python
+from phoenix.evals import LLM, evaluate_dataframe
+from phoenix.evals.metrics import FaithfulnessEvaluator
+
+llm = LLM(provider="litellm", model="gpt-4o")
+evaluator = FaithfulnessEvaluator(llm=llm)
+```
+
+Score a dataframe with the evaluator:
+
+{/* snippet: examples/docs/litellm/python/evals.py#evaluate */}
+```python
+results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+```
+
+### Ollama
+
+To use a local Ollama model, set the URL of your Ollama server:
+
+```bash
+export OLLAMA_API_BASE="http://localhost:11434"
+```
+
+Then give the model with the `ollama/` prefix:
+
+{/* snippet: examples/docs/litellm/python/ollama_evals.py#ollama */}
+```python
+from phoenix.evals import LLM
+
+llm = LLM(provider="litellm", model="ollama/llama3")
+```
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing" title="LiteLLM Tracing"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm-evals.avif" href="/docs/phoenix/integrations/llm-providers/litellm/litellm-evals" title="LiteLLM Evals"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama.avif" href="/docs/phoenix/integrations/llm-providers/ollama" title="Ollama"/>
 </Columns>

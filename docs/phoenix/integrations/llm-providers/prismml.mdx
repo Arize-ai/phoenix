@@ -1,13 +1,85 @@
 ---
 title: "PrismML"
-sidebarTitle: "Overview"
-description: "PrismML provides the open-weight Bonsai model family, which runs locally behind an OpenAI-compatible server. Use Phoenix tracing to observe your Bonsai model calls."
+description: "Trace every call your app makes to a PrismML Bonsai model on PrismML's local OpenAI-compatible server, through the OpenAI Python SDK."
 ---
 
-<Card title="PrismML" href="https://prismml.com/" icon="globe" horizontal>
-**Website**: [](https://prismml.com/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[PrismML](https://prismml.com/) provides the open-weight [Bonsai](https://docs.prismml.com/) model family, which runs locally behind an OpenAI-compatible server. The OpenAI instrumentation, which also covers OpenAI's hosted API, traces calls to that server.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Start PrismML's OpenAI-compatible server at `http://localhost:8080`. Follow PrismML's [Run the Server](https://docs.prismml.com/run/server) guide. The server loads the model that its configuration selects, and does not need authentication.
+
+        {/* install: examples/docs/prismml/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. It must run before your app sends requests.
+
+        {/* snippet: examples/docs/prismml/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "prismml-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        The example sends requests to `PRISMML_BASE_URL` (default `http://localhost:8080/v1`). The local server does not need an API key, but the OpenAI client needs a value that is not empty, so the example uses `not-needed`.
+
+        {/* snippet: examples/docs/prismml/python/app.py#run */}
+        ```python app.py
+        from openai import OpenAI
+
+        # Point the OpenAI client at PrismML's local OpenAI-compatible endpoint.
+        client = OpenAI(
+            base_url=os.environ.get("PRISMML_BASE_URL", "http://localhost:8080/v1"),
+            api_key="not-needed",
+        )
+
+        response = client.chat.completions.create(
+            # The server accepts any model ID and serves the model it loaded.
+            model="bonsai",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Why is the ocean salty? Answer in two sentences.",
+                },
+            ],
+            # Bonsai models think before answering, which can use thousands of tokens.
+            max_tokens=8192,
+        )
+
+        print(response.choices[0].message.content)
+        ```
+
+        If you get `Connection refused` or `ConnectError`, the PrismML server is not running or listens on a different port. If the model is not found, use the model name that `GET http://localhost:8080/v1/models` returns, or `bonsai`.
+
+        <Note>
+        Bonsai models think before they answer. If the answer is empty or cut off, thinking used all of `max_tokens` before the model finished. PrismML recommends a `max_tokens` of 8,192 or more with thinking on.
+        </Note>
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is a `ChatCompletion` LLM span with the prompt, response, model name, token usage and latency.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/prismml.avif" title="PrismML Tracing" href="/docs/phoenix/integrations/llm-providers/prismml/prismml-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama.avif" href="/docs/phoenix/integrations/llm-providers/ollama" title="Ollama"/>
 </Columns>

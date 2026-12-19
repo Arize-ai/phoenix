@@ -46,10 +46,6 @@
       "reason": "Requires a Cloudflare AI Gateway account and configured gateway endpoint that CI cannot provision."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast.mdx",
-      "reason": "Documents dashboard-side OpenRouter broadcast configuration without a runnable app example."
-    },
-    {
       "doc": "docs/phoenix/integrations/llm-providers/vllm/vllm-tracing.mdx",
       "reason": "Requires a locally hosted vLLM server and model runtime that CI cannot provision reliably."
     },
@@ -116,11 +112,11 @@
       "reason": "Provider credits are unavailable for stable end-to-end CI runs."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/openrouter/openai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/openrouter.mdx",
       "reason": "Provider credits are unavailable for stable end-to-end CI runs."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/orcarouter.mdx",
       "reason": "No OrcaRouter API key is provisioned for docs CI."
     },
     {
@@ -136,7 +132,7 @@
       "reason": "Requires a running Restate service; validate the documented example without making a service request."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/prismml/prismml-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/prismml.mdx",
       "reason": "Requires a locally hosted PrismML server and model; validate the documented example without provisioning the model."
     },
     {
@@ -189,7 +185,7 @@
       "reason": "Fireworks credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/novita-ai.mdx",
       "env_vars": [
         "NOVITA_API_KEY",
         "NOVITA_MODEL"
