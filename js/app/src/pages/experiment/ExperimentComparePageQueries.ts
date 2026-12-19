@@ -39,6 +39,8 @@ export const ExperimentComparePageQueriesCompareGridQuery = graphql`
         baseExperimentId: $baseExperimentId
         compareExperimentIds: $compareExperimentIds
       )
+    ...ExperimentCompareTable_annotationScoreRanges
+      @arguments(datasetId: $datasetId)
   }
 `;
 
