@@ -15,6 +15,7 @@ try {
     agentAliasId: process.env.BEDROCK_AGENT_ALIAS_ID,
     sessionId: `session-${Date.now()}`,
     inputText: "What's the weather like today?",
+    enableTrace: true,
   });
 
   const response = await client.send(command);
