@@ -244,11 +244,14 @@ async def _record_retention_run(
     ran_at: datetime,
     num_traces_deleted: int,
     num_spans_deleted: int,
-) -> int:
-    """Add a batch's deletions to its run's record, creating the record on the first batch.
+) -> Optional[int]:
+    """Add a batch's deletions to its run's record, creating the record on the first batch
+    that deletes something. A run that deletes nothing leaves no record.
 
-    Returns the id of the run's record.
+    Returns the id of the run's record, or None while it has none.
     """
+    if not (num_traces_deleted or num_spans_deleted):
+        return run_id
     if run_id is None:
         run = ProjectTraceRetentionRun(
             policy_id=policy_id,
@@ -259,13 +262,12 @@ async def _record_retention_run(
         session.add(run)
         await session.flush()
         return run.id
-    if num_traces_deleted or num_spans_deleted:
-        await session.execute(
-            sa.update(ProjectTraceRetentionRun)
-            .where(ProjectTraceRetentionRun.id == run_id)
-            .values(
-                num_traces_deleted=ProjectTraceRetentionRun.num_traces_deleted + num_traces_deleted,
-                num_spans_deleted=ProjectTraceRetentionRun.num_spans_deleted + num_spans_deleted,
-            )
+    await session.execute(
+        sa.update(ProjectTraceRetentionRun)
+        .where(ProjectTraceRetentionRun.id == run_id)
+        .values(
+            num_traces_deleted=ProjectTraceRetentionRun.num_traces_deleted + num_traces_deleted,
+            num_spans_deleted=ProjectTraceRetentionRun.num_spans_deleted + num_spans_deleted,
         )
+    )
     return run_id

@@ -126,7 +126,7 @@ The **Settings → Usage & Retention** tab shows how much data Phoenix receives 
 * **Span volume** - the spans that all projects received each day in the last 7, 30 or 90 days, compared with the period before. Deleted projects are not counted.
 * **Projects** - the number of projects, and how many of them received traces in the last hour.
 * **Database** - the approximate space that the database uses. If an allocated capacity is set with `PHOENIX_DATABASE_ALLOCATED_STORAGE_CAPACITY_GIBIBYTES`, it also shows the percentage used.
-* **Removed by retention** - the spans that retention policies deleted in the selected period. Phoenix records each policy run from this release on.
+* **Removed by retention** - the spans that retention policies deleted in the selected period. Phoenix records each policy run that deletes traces from this release on.
 * **By project** - the spans of each project in the selected period, its share of all spans, its retention policy and its oldest trace. If a project is on the `Default` policy and keeps traces forever, select **Add policy** to create a policy for it.
 * **Database by table** - the space that each table uses, including its indexes, and its share of the space used. The largest tables are listed by name, and the others are summed in one row. This card shows only on PostgreSQL. SQLite reports only the total size.
 
