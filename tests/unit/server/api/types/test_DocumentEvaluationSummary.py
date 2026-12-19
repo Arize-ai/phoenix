@@ -59,3 +59,34 @@ def test_retrieval_summary_numeric_fields_serialize(
                 "precisionAtOne": expected_count,
             }
         }
+
+
+def test_average_precision_at_k_ignores_unevaluated_documents_past_k() -> None:
+    @strawberry.type
+    class Query:
+        summary: DocumentEvaluationSummary
+
+    schema = strawberry.Schema(query=Query)
+    root = Query(
+        summary=DocumentEvaluationSummary(
+            evaluation_name="relevance",
+            metrics_collection=[
+                # the fourth document has no evaluation, but k=3 doesn't reach it
+                RetrievalMetrics([1.0, 0.0, 1.0, math.nan]),
+                RetrievalMetrics([1.0, 1.0, 1.0]),
+            ],
+        )
+    )
+    query = """
+      {
+        summary {
+          averagePrecision(k: 3)
+          countPrecision(k: 3)
+        }
+      }
+    """
+    result = schema.execute_sync(query, root_value=root)
+    assert not result.errors
+    assert result.data is not None
+    assert result.data["summary"]["countPrecision"] == 2
+    assert result.data["summary"]["averagePrecision"] == pytest.approx((2 / 3 + 1) / 2)
