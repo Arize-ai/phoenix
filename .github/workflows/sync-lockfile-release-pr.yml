@@ -35,24 +35,24 @@ jobs:
           resolution-strategy: "lowest"
           enable-cache: false
 
-      # The docs examples' workspace records the Phoenix packages' versions too,
-      # so a version bump leaves its lock stale and fails `uv run --locked`.
+      # The docs examples' locks record the Phoenix packages' versions too, so a
+      # version bump leaves them stale and fails `uv run --locked`.
       - name: Update lockfiles
         run: |
           uv lock
-          uv lock --directory examples/docs
+          uv run --script scripts/docs_examples.py lock
 
       - name: Commit and push if changed
         env:
           GH_TOKEN: ${{ steps.factory-token.outputs.token }}
         run: |
-          if git diff --quiet uv.lock examples/docs/uv.lock; then
-            echo "uv.lock and examples/docs/uv.lock are already up to date"
+          if git diff --quiet -- uv.lock examples/docs; then
+            echo "uv.lock and the docs examples' locks are already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add uv.lock examples/docs/uv.lock
+          git add uv.lock examples/docs
           git commit -m "chore: sync uv.lock"
           gh auth setup-git
           git push

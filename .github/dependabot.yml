@@ -5,7 +5,17 @@
 version: 2
 updates:
   - package-ecosystem: "uv"
-    directory: "/examples/docs"
+    # The workspace, then each example that it excludes (see
+    # examples/docs/pyproject.toml).
+    directories:
+      - "/examples/docs"
+      - "/examples/docs/agentspec/python"
+      - "/examples/docs/atomic-agents/python"
+      - "/examples/docs/beeai/python"
+      - "/examples/docs/crewai/python"
+      - "/examples/docs/guardrails-ai/python"
+      - "/examples/docs/openlit/python"
+      - "/examples/docs/semantic-kernel/python"
     schedule:
       interval: "weekly"
     cooldown:

@@ -5,14 +5,18 @@
 
 The examples live in three places, one per toolchain:
 
-- ``examples/docs/<page>/python/``: members of the uv workspace in ``examples/docs``.
+- ``examples/docs/<page>/python/``: members of the uv workspace in ``examples/docs``,
+  or uv projects of their own when the workspace excludes them.
 - ``js/examples/docs/<page>/``: members of the pnpm workspace in ``js``.
 - ``examples/docs/<page>/go/``: plain Go modules.
 
-``typecheck`` runs pyright over the uv workspace's members, in as few
-environments as its declared conflicts allow, ``tsc --noEmit``
-in each TypeScript example after building the Phoenix packages they use, and
-``go vet`` in each Go module, once per build tag that its files declare.
+``typecheck`` runs pyright over the uv workspace's members, and over each
+example that the workspace excludes in that example's own environment;
+``tsc --noEmit`` in each TypeScript example after building the Phoenix packages
+they use; and ``go vet`` in each Go module, once per build tag that its files
+declare.
+
+``lock`` locks the uv workspace and each example that it excludes.
 
 ``run PATH`` runs one example. PATH is an example directory or one of its
 files: a Python file, ``app.py`` for a Python directory, a TypeScript file or
@@ -71,49 +75,54 @@ def list_go_build_tags(module: Path) -> list[str]:
     return list(dict.fromkeys(tags))
 
 
-def list_python_members() -> dict[str, Path]:
-    """Return each uv workspace member's project name and directory."""
-    members: dict[str, Path] = {}
-    for manifest in sorted(PYTHON_ROOT.glob("*/python/pyproject.toml")):
-        members[tomllib.loads(manifest.read_text())["project"]["name"]] = manifest.parent
-    return members
-
-
-def list_python_conflicts() -> list[set[str]]:
-    """Return the sets of members that the workspace declares as conflicting."""
+def list_standalone_python_projects() -> list[Path]:
+    """Return the examples that the uv workspace excludes, each a uv project of its own."""
     workspace = tomllib.loads((PYTHON_ROOT / "pyproject.toml").read_text())
-    conflicts = workspace.get("tool", {}).get("uv", {}).get("conflicts", [])
-    return [{item["package"] for item in conflict if "package" in item} for conflict in conflicts]
+    excluded = workspace["tool"]["uv"]["workspace"].get("exclude", [])
+    return sorted(PYTHON_ROOT / pattern for pattern in excluded)
 
 
-def partition_python_members(members: list[str], conflicts: list[set[str]]) -> list[list[str]]:
-    """Split the members into as few environments as uv can install without a conflict."""
-    environments: list[list[str]] = []
-    for member in members:
-        for environment in environments:
-            candidate = {*environment, member}
-            if not any(conflict <= candidate for conflict in conflicts if member in conflict):
-                environment.append(member)
-                break
-        else:
-            environments.append([member])
-    return environments
+def list_python_members() -> list[Path]:
+    """Return the examples that are members of the uv workspace."""
+    standalone = set(list_standalone_python_projects())
+    return [
+        manifest.parent
+        for manifest in sorted(PYTHON_ROOT.glob("*/python/pyproject.toml"))
+        if manifest.parent not in standalone
+    ]
 
 
 def typecheck_python() -> bool:
-    members = list_python_members()
-    is_clean = True
-    for environment in partition_python_members(list(members), list_python_conflicts()):
-        packages = [option for name in environment for option in ("--package", name)]
-        directories = [str(members[name].relative_to(PYTHON_ROOT)) for name in environment]
+    members = [str(member.relative_to(PYTHON_ROOT)) for member in list_python_members()]
+    is_clean = run_command(
+        [UV, "sync", "--locked", "--all-packages", "--all-groups"], cwd=PYTHON_ROOT
+    ) and run_command([UV, "run", "--no-sync", "pyright", *members], cwd=PYTHON_ROOT)
+    for project in list_standalone_python_projects():
+        interpreter = project / ".venv" / "bin" / "python"
         is_clean = (
-            run_command(
-                [UV, "sync", "--locked", "--exact", "--all-groups", *packages], cwd=PYTHON_ROOT
+            run_command([UV, "sync", "--locked", "--all-groups"], cwd=project)
+            and run_command(
+                [
+                    UV,
+                    "run",
+                    "--no-sync",
+                    "pyright",
+                    "--pythonpath",
+                    str(interpreter),
+                    str(project.relative_to(PYTHON_ROOT)),
+                ],
+                cwd=PYTHON_ROOT,
             )
-            and run_command([UV, "run", "--no-sync", "pyright", *directories], cwd=PYTHON_ROOT)
             and is_clean
         )
     return is_clean
+
+
+def lock_python() -> int:
+    """Lock the uv workspace and each standalone example."""
+    projects = [PYTHON_ROOT, *list_standalone_python_projects()]
+    is_locked = all([run_command([UV, "lock"], cwd=project) for project in projects])
+    return 0 if is_locked else 1
 
 
 def typecheck_typescript() -> bool:
@@ -167,18 +176,18 @@ def build_run_command(path: Path) -> tuple[list[str], Path]:
     script = path / "app.py" if path.is_dir() else path
     if script.suffix != ".py" or not script.exists():
         raise ExampleError(f"{path} has no app.py; pass the file to run")
-    member = next(
+    project = next(
         (
-            name
-            for name, directory in list_python_members().items()
-            if script.is_relative_to(directory)
+            directory
+            for directory in (script.parent, *script.parents)
+            if (directory / "pyproject.toml").exists()
         ),
         None,
     )
-    if member is None:
+    if project is None or project == PYTHON_ROOT:
         raise ExampleError(f"{path} is not inside a Python example")
-    command = [UV, "run", "--locked", "--exact", "--all-groups", "--package", member, "python"]
-    return [*command, str(script.relative_to(PYTHON_ROOT))], PYTHON_ROOT
+    command = [UV, "run", "--locked", "--all-groups", "python"]
+    return [*command, str(script.relative_to(project))], project
 
 
 def run_example(path: Path) -> int:
@@ -204,6 +213,7 @@ def main() -> int:
         choices=LANGUAGES,
         help="check only this language (repeatable); default: all",
     )
+    commands.add_parser("lock", help="lock the Python examples' dependencies")
     run_parser = commands.add_parser("run", help="run one example")
     run_parser.add_argument("path", type=Path, help="an example directory or file")
     args = parser.parse_args()
@@ -213,6 +223,8 @@ def main() -> int:
             print("error: go is not installed", file=sys.stderr)
             return 1
         return typecheck(args.language or list(LANGUAGES))
+    if args.command == "lock":
+        return lock_python()
     try:
         return run_example(args.path)
     except ExampleError as error:

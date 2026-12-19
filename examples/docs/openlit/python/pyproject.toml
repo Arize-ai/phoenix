@@ -14,3 +14,8 @@ dependencies = [
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+arize-phoenix-client = { path = "../../../../packages/phoenix-client", editable = true }
+arize-phoenix-evals = { path = "../../../../packages/phoenix-evals", editable = true }
+arize-phoenix-otel = { path = "../../../../packages/phoenix-otel", editable = true }
