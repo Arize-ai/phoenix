@@ -1,0 +1,192 @@
+---
+title: "BeeAI"
+description: "Trace the agent runs, model calls and tool calls of an app built with the BeeAI Framework, in Python or TypeScript."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript | Agent, LLM and tool spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-beeai) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-beeai) |
+
+[BeeAI](https://github.com/i-am-bee/beeai-framework) is an open-source framework for building AI agents and multi-agent systems.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/beeai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-beeai 'beeai-framework[duckduckgo,wikipedia]'
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, BeeAI here.
+
+        {/* snippet: examples/docs/beeai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "beeai-agent"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Build and run your agent as usual. This ReAct agent uses Wikipedia, weather and DuckDuckGo search tools to answer the question. The OpenAI backend reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/beeai/python/app.py#run */}
+        ```python app.py
+        import asyncio
+
+        from beeai_framework.agents.react import ReActAgent
+        from beeai_framework.backend.chat import ChatModel
+        from beeai_framework.backend.types import ChatModelParameters
+        from beeai_framework.memory import TokenMemory
+        from beeai_framework.tools.search.duckduckgo import DuckDuckGoSearchTool
+        from beeai_framework.tools.search.wikipedia import WikipediaTool
+        from beeai_framework.tools.tool import AnyTool
+        from beeai_framework.tools.weather.openmeteo import OpenMeteoTool
+
+        llm = ChatModel.from_name(
+            "openai:gpt-4o-mini",
+            ChatModelParameters(temperature=0),
+        )
+
+        tools: list[AnyTool] = [
+            WikipediaTool(),
+            OpenMeteoTool(),
+            DuckDuckGoSearchTool(),
+        ]
+
+        agent = ReActAgent(llm=llm, tools=tools, memory=TokenMemory(llm))
+
+        prompt = "What's the current weather in Las Vegas?"
+
+
+        async def main() -> None:
+            response = await agent.run(
+                prompt,
+                max_retries_per_step=3,
+                total_max_retries=10,
+                max_iterations=20,
+            )
+
+            print("Agent: ", response.last_message.text)
+
+
+        asyncio.run(main())
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace: an AGENT span for the run, with LLM spans for the model calls and a TOOL span for each tool call.
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/beeai-phoenix-python.png" alt="BeeAI Python agent spans in the Phoenix trace view" />
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        <Note>
+        The BeeAI instrumentor patches `beeai-framework` versions `>=0.1.9` and `<0.1.14`. Newer versions install but are not instrumented, so this example uses the latest compatible release, `0.1.13`. Remove the framework version constraint when the instrumentor supports newer BeeAI releases. This BeeAI version uses AI SDK 4, so keep the OpenAI provider on its compatible v1 major.
+        </Note>
+
+        {/* install: js/examples/docs/beeai/package.json */}
+        ```bash
+        npm install @ai-sdk/openai@1.x @arizeai/openinference-instrumentation-beeai @arizeai/phoenix-otel beeai-framework@0.1.13
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. Pass the `beeai-framework` module to `manuallyInstrument`, because an ES module import does not go through the hook that patches modules automatically.
+
+        {/* snippet: js/examples/docs/beeai/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { BeeAIInstrumentation } from "@arizeai/openinference-instrumentation-beeai";
+        import { register } from "@arizeai/phoenix-otel";
+        import * as beeaiFramework from "beeai-framework";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "beeai-project",
+        });
+
+        // ES module imports bypass the require hook, so instrument the module by hand.
+        const beeAIInstrumentation = new BeeAIInstrumentation();
+        beeAIInstrumentation.manuallyInstrument(beeaiFramework);
+        ```
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.ts` first, then build your agent as usual. `OpenAIChatModel` reads `OPENAI_API_KEY` from the environment. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/beeai/app.ts */}
+        ```typescript app.ts
+        import { OpenAIChatModel } from "beeai-framework/adapters/openai/backend/chat";
+        import { ToolCallingAgent } from "beeai-framework/agents/toolCalling/agent";
+        import { TokenMemory } from "beeai-framework/memory/tokenMemory";
+
+        import { provider } from "./instrumentation.js";
+
+        const llm = new OpenAIChatModel("gpt-5.5");
+
+        const agent = new ToolCallingAgent({
+          llm,
+          memory: new TokenMemory(),
+          tools: [],
+        });
+
+        try {
+          const response = await agent.run({
+            prompt: "Why is the ocean salty? Answer in two sentences.",
+          });
+          console.log(response.result.text);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace: an AGENT span for the run, with LLM spans for the model calls and a TOOL span for each tool call.
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/beeai-js-phoenix.png" alt="BeeAI JavaScript spans and model output in Phoenix" />
+        </Frame>
+      </Step>
+    </Steps>
+
+    ### Use a custom tracer provider
+
+    By default, the instrumentation uses the global tracer provider. To send BeeAI spans through another provider, pass it to the `BeeAIInstrumentation` constructor:
+
+    {/* snippet: js/examples/docs/beeai/tracer-provider.ts#tracer-provider */}
+    ```typescript
+    const customTracerProvider = register({
+      projectName: process.env.PHOENIX_PROJECT_NAME ?? "beeai-project",
+      global: false,
+    });
+
+    const beeAIInstrumentation = new BeeAIInstrumentation({
+      tracerProvider: customTracerProvider,
+    });
+    beeAIInstrumentation.manuallyInstrument(beeaiFramework);
+    ```
+
+    You can also call `beeAIInstrumentation.setTracerProvider(customTracerProvider)` after you create the instrumentation, or pass `tracerProvider` to `registerInstrumentations` together with the instrumentation.
+
+    ### Troubleshooting
+
+    To see OpenTelemetry diagnostic logs in your console, pass `diagLogLevel: DiagLogLevel.INFO` to `register`. Import `DiagLogLevel` from `@arizeai/phoenix-otel`.
+
+    If traces do not appear, a common cause is a `beeai-framework` version that the instrumentor does not patch. Look in the diagnostic logs for a `DependencyConflict` warning or other initialization errors, and change the package version as necessary.
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

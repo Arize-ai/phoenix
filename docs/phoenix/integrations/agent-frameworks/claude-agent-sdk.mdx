@@ -1,0 +1,174 @@
+---
+title: "Claude Agent SDK"
+description: "Trace the agent runs and tool calls of an app built with Anthropic's Claude Agent SDK, in Python or TypeScript."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript | Agent and tool spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-claude-agent-sdk) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-claude-agent-sdk) |
+
+The [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) runs Claude as an agent that can use tools such as Bash and file search. The OpenInference instrumentation records an AGENT span for each `query()` call and a TOOL span for each tool call.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/claude-agent-sdk/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-claude-agent-sdk claude-agent-sdk
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, the Claude Agent SDK here.
+
+        {/* snippet: examples/docs/claude-agent-sdk/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "claude-agent-sdk"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run a query as usual. The SDK reads `ANTHROPIC_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/claude-agent-sdk/python/app.py#run */}
+        ```python app.py
+        import asyncio
+
+        from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, TextBlock, query
+
+
+        async def main() -> None:
+            async for message in query(
+                prompt="What files are in the current directory?",
+                options=ClaudeAgentOptions(allowed_tools=["Bash", "Glob"]),
+            ):
+                if isinstance(message, AssistantMessage):
+                    for block in message.content:
+                        if isinstance(block, TextBlock):
+                            print(block.text)
+
+
+        asyncio.run(main())
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `query()` call is a trace: an AGENT span with the prompt and the final response, and a TOOL span for each tool call that the agent makes, such as a Bash command or a file read.
+      </Step>
+    </Steps>
+
+    ### Hide inputs and outputs
+
+    To keep sensitive data out of your spans, turn on the instrumentor yourself instead of with `auto_instrument`, and give it a `TraceConfig`:
+
+    {/* snippet: examples/docs/claude-agent-sdk/python/privacy.py#privacy */}
+    ```python
+    import os
+
+    from openinference.instrumentation import TraceConfig
+    from openinference.instrumentation.claude_agent_sdk import ClaudeAgentSDKInstrumentor
+    from phoenix.otel import register
+
+    tracer_provider = register(
+        project_name=os.environ.get("PHOENIX_PROJECT_NAME", "claude-agent-sdk"),
+    )
+
+    ClaudeAgentSDKInstrumentor().instrument(
+        tracer_provider=tracer_provider,
+        config=TraceConfig(hide_inputs=True, hide_outputs=True),
+    )
+    ```
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        {/* install: js/examples/docs/claude-agent-sdk/package.json */}
+        ```bash
+        npm install @anthropic-ai/claude-agent-sdk @arizeai/openinference-instrumentation-claude-agent-sdk @arizeai/phoenix-otel
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on.
+
+        <Note>
+        The Claude Agent SDK is ESM-only, so use `manuallyInstrument()` instead of `enable()`. ES module exports are read-only, so the instrumentation cannot patch the SDK in place. `manuallyInstrument()` returns an instrumented copy of the module instead. Call `query()` on that copy. If you import `query` directly from `@anthropic-ai/claude-agent-sdk`, no spans are created.
+        </Note>
+
+        {/* snippet: js/examples/docs/claude-agent-sdk/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import * as ClaudeAgentSDKModule from "@anthropic-ai/claude-agent-sdk";
+        import { ClaudeAgentSDKInstrumentation } from "@arizeai/openinference-instrumentation-claude-agent-sdk";
+        import { register } from "@arizeai/phoenix-otel";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const tracerProvider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "claude-agent-sdk-app",
+        });
+
+        const instrumentation = new ClaudeAgentSDKInstrumentation();
+
+        // manuallyInstrument() returns an instrumented copy of the SDK module.
+        // Export it and use it in your application instead of importing the SDK directly.
+        export const ClaudeAgentSDK =
+          instrumentation.manuallyInstrument(ClaudeAgentSDKModule);
+        ```
+      </Step>
+      <Step title="Run your app">
+        Call `query()` on the instrumented copy of the SDK. The SDK reads `ANTHROPIC_API_KEY` from the environment. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/claude-agent-sdk/app.ts */}
+        ```typescript app.ts
+        import { ClaudeAgentSDK, tracerProvider } from "./instrumentation.js";
+
+        try {
+          for await (const message of ClaudeAgentSDK.query({
+            prompt: "What files are in this directory?",
+            options: {
+              allowedTools: ["Glob"],
+            },
+          })) {
+            if (message.type === "result" && message.subtype === "success") {
+              console.log(message.result);
+            }
+          }
+        } finally {
+          // Export buffered spans before the process exits
+          await tracerProvider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `query()` call is a trace: an AGENT span with the prompt and the final response, and a TOOL span for each tool call that the agent makes.
+      </Step>
+    </Steps>
+
+    ### Hide inputs and outputs
+
+    To keep sensitive data out of your spans, give the instrumentation a `traceConfig`:
+
+    {/* snippet: js/examples/docs/claude-agent-sdk/privacy.ts#privacy */}
+    ```typescript
+    const instrumentation = new ClaudeAgentSDKInstrumentation({
+      traceConfig: {
+        hideInputs: true, // Omit input content from spans
+        hideOutputs: true, // Omit output content from spans
+      },
+    });
+    export const ClaudeAgentSDK =
+      instrumentation.manuallyInstrument(ClaudeAgentSDKModule);
+    ```
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic.avif" href="/docs/phoenix/integrations/llm-providers/anthropic" title="Anthropic"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claudecode.avif" href="/docs/phoenix/integrations/coding-agents/claude-code" title="Claude Code"/>
+</Columns>
