@@ -47,6 +47,7 @@ def make_run(**overrides: Any) -> dict[str, Any]:
         make_run(event="workflow_dispatch"),
         make_run(name="Python CI", event="push"),
         make_run(name="Playwright Tests"),
+        make_run(name="Publish nightly Docker image", event="push"),
     ],
 )
 def test_find_run_problem_accepts_runs_that_test_main(run: dict[str, Any]) -> None:
@@ -60,6 +61,12 @@ def test_find_run_problem_accepts_runs_that_test_main(run: dict[str, Any]) -> No
         (make_run(name="Playwright Tests", event="push"), "push"),
         (make_run(name="Python CI", event="pull_request"), "pull_request"),
         (make_run(name="Python CI", event="schedule"), "schedule"),
+        (make_run(name="Publish nightly Docker image", event="schedule"), "schedule"),
+        (
+            make_run(name="Publish nightly Docker image", event="push", head_branch="version-21"),
+            "version-21",
+        ),
+        (make_run(name="Publish Docker images", event="push"), "Publish Docker images"),
         (make_run(head_branch="version-21"), "version-21"),
         (make_run(head_repository={"full_name": "someone/phoenix"}), "fork"),
         (make_run(conclusion="success"), "success"),
@@ -105,6 +112,11 @@ def test_the_workflow_job_admits_exactly_each_suites_events() -> None:
         ("Playwright Tests", "e2e-test (3.15, oss-4-core-runner)", True),
         ("Playwright Tests", "Slack Notification", False),
         ("Playwright Tests", "Playwright CI Required", False),
+        ("Publish nightly Docker image", "Build linux/amd64", True),
+        ("Publish nightly Docker image", "Publish nonroot to Docker Hub", True),
+        ("Publish nightly Docker image", "Publish debug to GHCR", True),
+        ("Publish nightly Docker image", "Prepare image tags", False),
+        ("Publish nightly Docker image", "Slack notification", False),
     ],
 )
 def test_select_failed_jobs_reads_the_suites_job_pattern(
@@ -636,6 +648,11 @@ def test_rerun_once_reruns_a_nightly_on_its_first_attempt(rerun: Mock, workflow_
         ({"run_attempt": 2}, True, "this was attempt 2"),
         ({"run_attempt": 3}, True, "this was attempt 3"),
         ({"name": "Python CI", "event": "push"}, True, "Python CI runs are not rerun"),
+        (
+            {"name": "Publish nightly Docker image", "event": "push"},
+            True,
+            "Publish nightly Docker image runs are not rerun",
+        ),
         ({}, False, "rerun the failed jobs to clear it"),
     ],
 )
@@ -662,12 +679,22 @@ def test_rerun_once_never_reruns_a_later_attempt_a_push_run_or_when_disabled(
             False,
             id="playwright",
         ),
+        pytest.param(
+            "Publish nightly Docker image",
+            FailedJob(
+                job_id=11,
+                name="Build linux/amd64",
+                key="Publish nightly Docker image / Build linux/amd64",
+            ),
+            False,
+            id="docker",
+        ),
     ],
 )
 def test_main_labels_new_issues_factory_only_for_a_suite_that_dispatches(
     monkeypatch: pytest.MonkeyPatch, workflow_name: str, job: FailedJob, labeled: bool
 ) -> None:
-    """The Playwright nightly's issues must not reach a lane, since none can run Playwright."""
+    """Playwright and Docker publish issues must not reach a lane, since none can run them."""
     run = make_run(name=workflow_name, id=7, html_url="https://example.test/7", head_sha="abc")
     # Filed during the session, which starts at the real time.
     new_issue = {

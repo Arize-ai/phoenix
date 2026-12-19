@@ -164,8 +164,8 @@ will be enabled in the Phoenix web interface.
 """
 ENV_PHOENIX_TELEMETRY_ENABLED = "PHOENIX_TELEMETRY_ENABLED"
 """
-Master toggle for telemetry pixels (FullStory and Scarf.sh).
-When set to False, disables both FullStory and Scarf.sh tracking regardless of their
+Master toggle for telemetry (FullStory, Scarf.sh, and Reo.dev).
+When set to False, disables FullStory, Scarf.sh, and Reo.dev tracking regardless of their
 individual environment variable settings. Defaults to True.
 """
 ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES = "PHOENIX_ALLOW_EXTERNAL_RESOURCES"
@@ -3875,7 +3875,7 @@ def get_env_telemetry_enabled() -> bool:
     """
     Gets whether telemetry is enabled from the PHOENIX_TELEMETRY_ENABLED environment variable.
 
-    When set to False, disables both FullStory and Scarf.sh tracking regardless of their
+    When set to False, disables FullStory, Scarf.sh, and Reo.dev tracking regardless of their
     individual environment variable settings.
 
     Returns False if external resources are disallowed.
@@ -3912,6 +3912,18 @@ def get_env_scarf_sh_pixel_id() -> Optional[str]:
         return None
     # Return the phoenix-app-v12 pixel
     return getenv(ENV_PHOENIX_SCARF_SH_PIXEL_ID) or "98877b05-7d80-493e-ab95-97c104785d1e"
+
+
+def get_env_reo_client_id() -> Optional[str]:
+    """
+    Get the Reo.dev client ID for the Phoenix web interface.
+
+    Returns:
+        Optional[str]: The Reo.dev client ID if telemetry is enabled, None otherwise.
+    """
+    if not get_env_telemetry_enabled():
+        return None
+    return "e465671c1b14374"
 
 
 def get_env_management_url() -> Optional[str]:

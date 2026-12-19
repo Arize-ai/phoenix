@@ -86,7 +86,7 @@ PUBLIC_MODULE_PATHS = _list_public_module_paths()
 
 
 def _declares_dunder_all(source_path: Path) -> bool:
-    tree = ast.parse(source_path.read_text())
+    tree = ast.parse(source_path.read_bytes())
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets
