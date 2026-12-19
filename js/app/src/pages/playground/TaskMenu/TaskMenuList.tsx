@@ -51,7 +51,6 @@ export function TaskMenuList({
   tabs,
   selectedTaskType,
   onSelectedTaskTypeChange,
-  leadingSections = [],
   search,
   onSearchChange,
   isLoading,
@@ -61,8 +60,6 @@ export function TaskMenuList({
   /** The tab shown; falls back to the first when it is not among `tabs`. */
   selectedTaskType: PlaygroundTaskType;
   onSelectedTaskTypeChange?: (type: PlaygroundTaskType) => void;
-  /** Sections ahead of every tab's list, e.g. the Compare menu's duplicate. */
-  leadingSections?: TaskMenuSection[];
   search: string;
   onSearchChange: (search: string) => void;
   isLoading: boolean;
@@ -73,7 +70,7 @@ export function TaskMenuList({
 
   const body = (
     <TaskMenuListBody
-      sections={[...leadingSections, ...(selected?.sections ?? [])]}
+      sections={selected?.sections ?? []}
       placeholder={`Search ${selected?.title.toLowerCase() ?? "tasks"}`}
       search={search}
       onSearchChange={onSearchChange}
