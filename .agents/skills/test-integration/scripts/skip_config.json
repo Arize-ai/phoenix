@@ -42,7 +42,7 @@
       "reason": "Requires an interactive OpenCode session; no deterministic, self-contained run for CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway.mdx",
       "reason": "Requires a Cloudflare AI Gateway account and configured gateway endpoint that CI cannot provision."
     },
     {
@@ -100,20 +100,8 @@
   ],
   "lint_only": [
     {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing.mdx",
-      "reason": "AWS credentials are short-lived in CI; validate the example without making a Bedrock request."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-evals.mdx",
-      "reason": "AWS credentials are short-lived in CI; validate the example without making a Bedrock request."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing.mdx",
-      "reason": "Requires a provisioned Bedrock Agent that CI cannot create for each run."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js.mdx",
-      "reason": "Requires a deployed Bedrock Agent Runtime that CI cannot create for each run."
+      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx",
+      "reason": "AWS credentials are short-lived in CI, and CI cannot provision a Bedrock Agent for each run; validate the examples without making a Bedrock request."
     },
     {
       "doc": "docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx",
@@ -164,17 +152,13 @@
       "reason": "Eve requires a Vercel runtime and provider gateway credentials; CI validates the tracing setup syntax without deploying it."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js.mdx",
-      "reason": "AWS credentials are short-lived in CI; validate the example without making a Bedrock request."
-    },
-    {
       "doc": "docs/phoenix/integrations/vector-databases/qdrant.mdx",
       "reason": "Requires a provisioned Qdrant Cloud cluster with Cloud Inference and credentials; CI validates the documented script without creating cloud resources."
     }
   ],
   "skip_if_missing_env": [
     {
-      "doc": "docs/phoenix/integrations/llm-providers/baseten/baseten-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/baseten.mdx",
       "env_vars": [
         "BASETEN_API_KEY",
         "BASETEN_MODEL"
@@ -182,7 +166,7 @@
       "reason": "Baseten credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/cerebras.mdx",
       "env_vars": [
         "CEREBRAS_API_KEY",
         "CEREBRAS_MODEL"
