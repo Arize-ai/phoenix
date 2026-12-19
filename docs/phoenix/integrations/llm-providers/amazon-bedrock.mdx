@@ -36,7 +36,7 @@ description: "Trace the model calls and agent invocations your app sends to Amaz
         Use `converse` instead of `invoke_model` for Meta models, such as Llama 3. The instrumentor does not trace the outputs of Meta models that you call with `invoke_model`. A fix is in progress.
         </Warning>
 
-        Create the `bedrock-runtime` client after `register`, so that the instrumentor patches it. boto3 reads your AWS credentials and region (`AWS_REGION`) from the environment.
+        Create the `bedrock-runtime` client after `register`, so that the instrumentor patches it. boto3 reads your AWS credentials and region (`AWS_DEFAULT_REGION`) from the environment or your AWS config.
 
         {/* snippet: examples/docs/amazon-bedrock/python/app.py#run */}
         ```python app.py
@@ -60,7 +60,7 @@ description: "Trace the model calls and agent invocations your app sends to Amaz
         ```
       </Step>
       <Step title="See the trace">
-        Open the project in Phoenix. Each `invoke_model` and `converse` call is an LLM span with its messages, model and token counts. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-bedrock/examples).
+        Open the project in Phoenix. Each `invoke_model` and `converse` call, and each of their streaming variants, is an LLM span with its messages, model and token counts. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-bedrock/examples).
 
         <Frame>
           <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/gifs/bedrock_tracing_eval_medium.gif" alt="Bedrock LLM spans in Phoenix, then evaluated" />
@@ -74,6 +74,15 @@ description: "Trace the model calls and agent invocations your app sends to Amaz
 
     {/* snippet: examples/docs/amazon-bedrock/python/agents.py#agent */}
     ```python agents.py
+    import os
+
+    from phoenix.otel import register
+
+    tracer_provider = register(
+        project_name=os.environ.get("PHOENIX_PROJECT_NAME", "bedrock-agent-app"),
+        auto_instrument=True,
+    )
+
     import time
 
     import boto3
@@ -103,7 +112,7 @@ description: "Trace the model calls and agent invocations your app sends to Amaz
   <Tab title="TypeScript" icon="js">
     <Steps>
       <Step title="Install">
-        `@arizeai/openinference-instrumentation-bedrock` traces the Bedrock Runtime client. `@arizeai/openinference-instrumentation-bedrock-agent-runtime` traces the Bedrock Agent Runtime client. Install the pair for the client that your app uses.
+        `@arizeai/openinference-instrumentation-bedrock` traces the Bedrock Runtime client. `@arizeai/openinference-instrumentation-bedrock-agent-runtime` traces the Bedrock Agent Runtime client. Install the instrumentation and the client for each API that your app uses. This command installs both.
 
         {/* install: js/examples/docs/amazon-bedrock/package.json */}
         ```bash
@@ -189,7 +198,7 @@ description: "Trace the model calls and agent invocations your app sends to Amaz
     instrumentation.manuallyInstrument(BedrockAgentRuntime);
     ```
 
-    Import it first, then invoke your agent. The example reads the agent's IDs from `BEDROCK_AGENT_ID` and `BEDROCK_AGENT_ALIAS_ID`. Read the whole `completion` stream, so that the trace holds every step of the agent. Run it with `npx tsx agent.ts`.
+    Import it first, then invoke your agent. The example reads the agent's IDs from `BEDROCK_AGENT_ID` and `BEDROCK_AGENT_ALIAS_ID`. Set `enableTrace: true`, and read the whole `completion` stream, so that the trace holds every step of the agent. Run it with `npx tsx agent.ts`.
 
     {/* snippet: js/examples/docs/amazon-bedrock/agent.ts */}
     ```typescript agent.ts
@@ -210,6 +219,7 @@ description: "Trace the model calls and agent invocations your app sends to Amaz
         agentAliasId: process.env.BEDROCK_AGENT_ALIAS_ID,
         sessionId: `session-${Date.now()}`,
         inputText: "What's the weather like today?",
+        enableTrace: true,
       });
 
       const response = await client.send(command);

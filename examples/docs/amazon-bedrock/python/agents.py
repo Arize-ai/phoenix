@@ -1,5 +1,6 @@
 """Trace an invocation of an Amazon Bedrock Agent through the boto3 client."""
 
+# docs:start agent
 import os
 
 from phoenix.otel import register
@@ -9,7 +10,6 @@ tracer_provider = register(
     auto_instrument=True,
 )
 
-# docs:start agent
 import time
 
 import boto3
