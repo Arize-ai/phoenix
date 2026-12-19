@@ -1,0 +1,105 @@
+---
+title: "DSPy"
+description: "Trace each call to your DSPy modules and predictors, and the model calls they make through LiteLLM."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Chain and LLM spans | OpenInference for [DSPy](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-dspy) and [LiteLLM](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-litellm) |
+
+[DSPy](https://dspy.ai/) is an open-source framework for programming modular LLM pipelines and optimizing their prompts and model weights. You describe your app as modules, in the style of PyTorch's `nn.Module`, and DSPy compiles them with optimizers that select few-shot examples, generate prompts or fine-tune models. Phoenix shows the structure of each call to your compiled module.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        <Info>
+        DSPy uses LiteLLM to make some model calls. The OpenInference instrumentor for LiteLLM adds details such as token counts to your traces.
+        </Info>
+
+        {/* install: examples/docs/dspy/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-dspy openinference-instrumentation-litellm dspy litellm
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, DSPy and LiteLLM here.
+
+        {/* snippet: examples/docs/dspy/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "dspy-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Call your DSPy module as usual. `dspy.LM("openai/...")` calls OpenAI through LiteLLM, which reads `OPENAI_API_KEY` from the environment. `using_attributes` adds a session ID, a user ID, metadata, tags and prompt template details to every span in its block.
+
+        {/* snippet: examples/docs/dspy/python/app.py#run */}
+        ```python app.py
+        import dspy
+        from phoenix.otel import using_attributes
+
+
+        class BasicQA(dspy.Signature):
+            """Answer questions with short factoid answers."""
+
+            question = dspy.InputField()
+            answer = dspy.OutputField(desc="often between 1 and 5 words")
+
+
+        lm = dspy.LM("openai/gpt-5.6-terra")
+        dspy.configure(lm=lm)
+
+        with using_attributes(
+            session_id="my-test-session",
+            user_id="my-test-user",
+            metadata={
+                "test-int": 1,
+                "test-str": "string",
+                "test-list": [1, 2, 3],
+                "test-dict": {
+                    "key-1": "val-1",
+                    "key-2": "val-2",
+                },
+            },
+            tags=["tag-1", "tag-2"],
+            prompt_template_version="v1.0",
+            prompt_template_variables={
+                "city": "Johannesburg",
+                "date": "July 11th",
+            },
+        ):
+            # Define the predictor.
+            generate_answer = dspy.Predict(BasicQA)
+
+            # Call the predictor on a particular input.
+            pred = generate_answer(question="What is the capital of the united states?")
+            print(f"Predicted Answer: {pred.answer}")
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call to the predictor is a trace, with CHAIN spans for the predictor and its steps and LLM spans for the model calls. For a FastAPI RAG app, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/examples/dspy-rag-fastapi).
+
+        <Frame>
+          <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Traces and spans from an instrumented DSPy custom module." width="100%">
+            <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/dspy_spans_and_traces.mp4" type="video/mp4" />
+            Traces and spans from an instrumented DSPy custom module.
+          </video>
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm" title="LiteLLM"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>
