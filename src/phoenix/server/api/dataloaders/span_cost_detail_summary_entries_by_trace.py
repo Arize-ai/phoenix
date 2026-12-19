@@ -6,6 +6,7 @@ from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import is_wrapping_llm_span
 from phoenix.server.api.dataloaders.types import (
     CostBreakdown,
     SpanCostDetailSummaryEntry,
@@ -34,6 +35,9 @@ class SpanCostDetailSummaryEntriesByTraceDataLoader(DataLoader[Key, Result]):
             )
             .select_from(models.SpanCostDetail)
             .join(models.SpanCost, models.SpanCostDetail.span_cost_id == models.SpanCost.id)
+            .join(models.Span, models.Span.id == models.SpanCost.span_rowid)
+            # A wrapping LLM span repeats its LLM child's cost (#17856).
+            .where(~is_wrapping_llm_span())
             .where(pk.in_(keys))
             .group_by(pk, models.SpanCostDetail.token_type, models.SpanCostDetail.is_prompt)
         )

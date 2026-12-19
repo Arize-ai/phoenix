@@ -325,16 +325,16 @@ TRACE_FILTER_DESCRIPTIONS: typing.Mapping[str, str] = MappingProxyType(
             "absent, never null."
         ),
         "prompt_cost": (
-            "Prompt cost summed across all span cost rows in the trace; 0 when no cost is "
-            "configured, never null."
+            "Prompt cost summed across the trace's span cost rows, the same sum as the "
+            "trace's costSummary; 0 when no cost is configured, never null."
         ),
         "completion_cost": (
-            "Completion cost summed across all span cost rows in the trace; 0 when no cost is "
-            "configured, never null."
+            "Completion cost summed across the trace's span cost rows, the same sum as the "
+            "trace's costSummary; 0 when no cost is configured, never null."
         ),
         "total_cost": (
-            "Total cost summed across all span cost rows in the trace; 0 when no cost is "
-            "configured, never null."
+            "Total cost summed across the trace's span cost rows, the same sum as the "
+            "trace's costSummary; 0 when no cost is configured, never null."
         ),
         "tool_span_count": "Number of TOOL spans in the trace; 0 when absent, never null.",
         "llm_span_count": "Number of LLM spans in the trace; 0 when absent, never null.",
