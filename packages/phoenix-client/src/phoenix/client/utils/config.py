@@ -390,7 +390,7 @@ def _reject_invalid_env_value(env_key: str, value: str, message: str) -> None:
 def _coerce_port(port: Optional[str]) -> int:
     if not port:
         return PORT
-    if port.isnumeric():
+    if port.isascii() and port.isdigit():
         return int(port)
     _reject_invalid_env_value(ENV_PHOENIX_PORT, port, "Value must be an integer.")
     return PORT

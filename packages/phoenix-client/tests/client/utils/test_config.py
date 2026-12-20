@@ -241,9 +241,10 @@ class TestEnvFileDiscovery:
         with patch.dict(os.environ, {}, clear=True):
             assert get_env_phoenix_api_key() is None
 
-    def test_invalid_process_port_still_raises(self) -> None:
-        with patch.dict(os.environ, {"PHOENIX_PORT": "not-a-port"}, clear=True):
-            with pytest.raises(ValueError):
+    @pytest.mark.parametrize("port", ["not-a-port", "²", "١٢٣"])
+    def test_invalid_process_port_still_raises(self, port: str) -> None:
+        with patch.dict(os.environ, {"PHOENIX_PORT": port}, clear=True):
+            with pytest.raises(ValueError, match="Invalid value for environment variable PHOENIX_PORT"):
                 config_module.get_env_port()
 
     def test_clear_env_file_cache_picks_up_new_file(self, tmp_path: Path) -> None:
