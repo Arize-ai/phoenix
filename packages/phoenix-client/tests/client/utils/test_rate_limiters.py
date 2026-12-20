@@ -8,6 +8,8 @@ import pytest
 
 from phoenix.client.utils._rate_limiters import (
     AdaptiveTokenBucket,
+    RateLimiter,
+    RateLimitError,
     UnavailableTokensError,
 )
 
@@ -365,3 +367,50 @@ def test_available_requests_reads_time_once() -> None:
         assert isclose(bucket.available_requests(), 5.0)
         assert bucket.last_checked == 105.0
         assert mock_time.call_count == 2
+
+
+def test_limit_retry_refreshes_request_start_time_after_wait() -> None:
+    class _FakeRateLimitError(Exception):
+        pass
+
+    now = 100.0
+    injected_concurrent_error = False
+
+    def fake_time() -> float:
+        return now
+
+    with mock.patch("time.time", side_effect=fake_time):
+        limiter = RateLimiter(
+            rate_limit_error=_FakeRateLimitError,
+            max_rate_limit_retries=1,
+            initial_per_second_request_rate=1.0,
+            maximum_per_second_request_rate=1.0,
+            enforcement_window_minutes=1,
+            rate_reduction_factor=0.5,
+            rate_increase_factor=0.0,
+            cooldown_seconds=1.0,
+        )
+        limiter._throttler.tokens = 1.1  # pyright: ignore[reportPrivateUsage]
+        calls = 0
+
+        def fake_sleep(seconds: float) -> None:
+            nonlocal now, injected_concurrent_error
+            now += seconds
+            if calls == 1 and not injected_concurrent_error and seconds < 1.0:
+                injected_concurrent_error = True
+                limiter._throttler.on_rate_limit_error(  # pyright: ignore[reportPrivateUsage]
+                    request_start_time=now
+                )
+
+        @limiter.limit
+        def always_limited() -> None:
+            nonlocal calls
+            calls += 1
+            raise _FakeRateLimitError()
+
+        with mock.patch("time.sleep", side_effect=fake_sleep):
+            with pytest.raises(RateLimitError):
+                always_limited()
+
+    assert injected_concurrent_error
+    assert isclose(limiter._throttler.rate, 0.125)  # pyright: ignore[reportPrivateUsage]
