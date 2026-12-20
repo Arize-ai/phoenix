@@ -210,8 +210,9 @@ class TestEnvFileDiscovery:
         ]
         assert "secret-process-key" not in warnings[0]
 
-    def test_invalid_file_port_falls_back_to_default(self, tmp_path: Path) -> None:
-        (tmp_path / ".env.phoenix").write_text("PHOENIX_PORT=not-a-port\n")
+    @pytest.mark.parametrize("port", ["not-a-port", "²", "١٢٣"])
+    def test_invalid_file_port_falls_back_to_default(self, tmp_path: Path, port: str) -> None:
+        (tmp_path / ".env.phoenix").write_text(f"PHOENIX_PORT={port}\n", encoding="utf-8")
         with patch.dict(os.environ, {}, clear=True):
             assert config_module.get_env_port() == 6006
             assert get_base_url() == "http://127.0.0.1:6006"
@@ -244,7 +245,9 @@ class TestEnvFileDiscovery:
     @pytest.mark.parametrize("port", ["not-a-port", "²", "١٢٣"])
     def test_invalid_process_port_still_raises(self, port: str) -> None:
         with patch.dict(os.environ, {"PHOENIX_PORT": port}, clear=True):
-            with pytest.raises(ValueError, match="Invalid value for environment variable PHOENIX_PORT"):
+            with pytest.raises(
+                ValueError, match="Invalid value for environment variable PHOENIX_PORT"
+            ):
                 config_module.get_env_port()
 
     def test_clear_env_file_cache_picks_up_new_file(self, tmp_path: Path) -> None:
