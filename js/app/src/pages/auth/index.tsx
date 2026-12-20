@@ -5,3 +5,4 @@ export * from "./ResetPasswordWithTokenPage";
 export * from "./resetPasswordLoader";
 export * from "./ForgotPasswordPage";
 export * from "./LoggedOutPage";
+export * from "./QrSignInPage";

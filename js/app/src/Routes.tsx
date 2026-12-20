@@ -137,6 +137,7 @@ import {
   NewLlmFromTemplateProjectEvaluatorPage,
   NewLlmProjectEvaluatorPage,
   OAuth2ConsentPage,
+  QrSignInPage,
   PlaygroundPage,
   playgroundPageLoader,
   ProfileAccountPage,
@@ -410,6 +411,7 @@ export const appRouteObjects = createRoutesFromElements(
       */}
     <Route path="/oauth2/authorize" element={<OAuth2ConsentPage />} />
     <Route path="/logout" element={<LoggedOutPage />} />
+    <Route path="/qr-sign-in" element={<QrSignInPage />} />
     <Route
       path="/reset-password"
       element={<ResetPasswordPage />}
@@ -450,7 +452,7 @@ export const appRouteObjects = createRoutesFromElements(
               agentRoute: {
                 label: "Profile Account",
                 description:
-                  "View your email and role, update your username, and reset your local password.",
+                  "View your email and role, update your username, reset your local password, and show a QR code to sign in on another device such as a phone.",
               },
               navigation: {
                 section: "Profile",

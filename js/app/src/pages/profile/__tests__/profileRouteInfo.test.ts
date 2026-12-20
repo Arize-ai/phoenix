@@ -25,7 +25,7 @@ describe("profile route information", () => {
         path: "/profile/account",
         label: "Profile Account",
         description:
-          "View your email and role, update your username, and reset your local password.",
+          "View your email and role, update your username, reset your local password, and show a QR code to sign in on another device such as a phone.",
       },
       {
         path: "/profile/api-keys",

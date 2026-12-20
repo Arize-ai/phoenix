@@ -160,6 +160,15 @@ def validate_state(state: str | None) -> str:
     return state
 
 
+DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
+"""The grant type an application uses to redeem a QR code sign-in at the token endpoint.
+
+The token request and its errors follow RFC 8628 section 3.4 and 3.5. The device code does
+not come from a device authorization endpoint: the application receives it when it claims
+the sign-in request that a signed-in user shows as a QR code.
+"""
+
+
 def granted_scopes_from_request(scope: str | None) -> tuple[str, ...]:
     """Return the scopes Phoenix grants for an OAuth2 request.
 
