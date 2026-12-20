@@ -350,3 +350,18 @@ def test_token_bucket_decreases_rate_once_per_cooldown_period() -> None:
     with warp_time(start + 6):
         bucket.on_rate_limit_error(request_start_time=time.time())
         assert isclose(bucket.rate, 6.25)
+
+
+def test_available_requests_reads_time_once() -> None:
+    with mock.patch("time.time", side_effect=[100.0, 105.0, 999.0]) as mock_time:
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=1,
+            maximum_per_second_request_rate=1,
+            enforcement_window_minutes=1,
+            rate_reduction_factor=1,
+            rate_increase_factor=0,
+            cooldown_seconds=5,
+        )
+        assert isclose(bucket.available_requests(), 5.0)
+        assert bucket.last_checked == 105.0
+        assert mock_time.call_count == 2
