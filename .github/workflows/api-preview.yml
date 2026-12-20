@@ -17,6 +17,20 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - uses: githubnext/projections@b826870ee5f6543bb0ba02a5178a302c4e9cffb5 # v0.9.0
+      # The MCP extractor starts the checked-out server. Keep this job read-only and secret-free.
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
-          version: v0.9.0
+          enable-cache: false
+      - run: uv sync --frozen --no-dev
+      - uses: githubnext/projections@6d47e79d7447e52bbd3e225f22b40502ce67c8f5 # v0.10.0
+        id: projections
+        with:
+          version: v0.10.0
+          trust: true
+      - name: Check the Phoenix MCP catalog
+        env:
+          ARTIFACT_DIR: ${{ steps.projections.outputs.directory }}
+        run: |
+          jq -e '.extraction.entities |
+            any(.id == "tool:execute") and any(.id | startswith("resource:skill://"))' \
+            "$ARTIFACT_DIR/projections/phoenix-mcp.json"
