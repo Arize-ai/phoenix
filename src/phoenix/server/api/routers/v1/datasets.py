@@ -2163,7 +2163,7 @@ async def get_dataset_csv(
     except ValueError as e:
         raise HTTPException(detail=str(e), status_code=422)
     content = await run_in_threadpool(_get_content_csv, revisions, split_names_by_example_id)
-    encoded_dataset_name = urllib.parse.quote(dataset_name)
+    encoded_dataset_name = urllib.parse.quote(dataset_name, safe="")
     return Response(
         content=content,
         headers={
@@ -2223,7 +2223,7 @@ async def get_dataset_jsonl(
     except ValueError as e:
         raise HTTPException(detail=str(e), status_code=422)
     content = await run_in_threadpool(_get_content_jsonl, revisions, split_names_by_example_id)
-    encoded_dataset_name = urllib.parse.quote(dataset_name)
+    encoded_dataset_name = urllib.parse.quote(dataset_name, safe="")
     response.headers["content-disposition"] = (
         f"attachment; filename*=UTF-8''{encoded_dataset_name}.jsonl"
     )
@@ -2278,7 +2278,7 @@ async def get_dataset_jsonl_openai_ft(
     except ValueError as e:
         raise HTTPException(detail=str(e), status_code=422)
     content = await run_in_threadpool(_get_content_jsonl_openai_ft, revisions)
-    encoded_dataset_name = urllib.parse.quote(dataset_name)
+    encoded_dataset_name = urllib.parse.quote(dataset_name, safe="")
     response.headers["content-disposition"] = (
         f"attachment; filename*=UTF-8''{encoded_dataset_name}.jsonl"
     )
@@ -2333,7 +2333,7 @@ async def get_dataset_jsonl_openai_evals(
     except ValueError as e:
         raise HTTPException(detail=str(e), status_code=422)
     content = await run_in_threadpool(_get_content_jsonl_openai_evals, revisions)
-    encoded_dataset_name = urllib.parse.quote(dataset_name)
+    encoded_dataset_name = urllib.parse.quote(dataset_name, safe="")
     response.headers["content-disposition"] = (
         f"attachment; filename*=UTF-8''{encoded_dataset_name}.jsonl"
     )
