@@ -1,7 +1,6 @@
 import * as fs from "fs";
 import {
   type componentsV1,
-  formatApiError,
   HttpError,
   type PhoenixClient,
 } from "@arizeai/phoenix-client";
@@ -20,6 +19,7 @@ import {
   getExitCodeForError,
   InvalidArgumentError,
 } from "../exitCodes";
+import { formatApiError } from "../formatApiError";
 import { writeError, writeOutput, writeProgress } from "../io";
 import { collectString } from "../optionParsers";
 import { writeStructuredError } from "../structuredError";

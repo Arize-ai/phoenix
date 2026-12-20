@@ -1,8 +1,4 @@
-import {
-  formatApiError,
-  HttpError,
-  type ProblemDetail,
-} from "@arizeai/phoenix-client";
+import { HttpError, type ProblemDetail } from "@arizeai/phoenix-client";
 
 import {
   ExitCode,
@@ -10,6 +6,7 @@ import {
   getExitCodeForError,
   InvalidArgumentError,
 } from "../exitCodes";
+import { formatApiError } from "../formatApiError";
 import { writeStructuredError } from "../structuredError";
 import type { OutputFormat } from "./formatEvaluator";
 

@@ -1,4 +1,4 @@
-import { formatApiError, HttpError } from "@arizeai/phoenix-client";
+import { HttpError } from "@arizeai/phoenix-client";
 import {
   addLabelToDataset,
   listLabelsForDataset,
@@ -18,6 +18,7 @@ import {
   getExitCodeForError,
   InvalidArgumentError,
 } from "../exitCodes";
+import { formatApiError } from "../formatApiError";
 import { writeOutput, writeProgress } from "../io";
 import { collectString } from "../optionParsers";
 import { writeStructuredError } from "../structuredError";

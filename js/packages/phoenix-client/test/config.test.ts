@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getMergedOptions } from "../src";
+import { getMergedOptions } from "../src/client";
 import { defaultGetEnvironmentOptions } from "../src/config";
 
 describe("Phoenix client configuration", () => {

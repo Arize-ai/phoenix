@@ -1,9 +1,9 @@
 import type { paths } from "../__generated__/api/v1";
 import { createClient } from "../client";
 import { HttpError } from "../errors";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { ClientFn } from "../types/core";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 import { formatApiError } from "../utils/apiErrorUtils";
 import { isObject } from "../utils/isObject";
 import { safelyParseJSON } from "../utils/safelyParseJSON";

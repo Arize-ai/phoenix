@@ -126,19 +126,6 @@ export type DatasetIdentifier =
   | { dataset: string }
   | { datasetId: string }
   | { datasetName: string };
-
-/**
- * Resolves a {@link DatasetIdentifier} to the string the REST
- * `dataset_identifier` path parameter expects.
- */
-export function resolveDatasetIdentifier(
-  identifier: DatasetIdentifier
-): string {
-  if ("dataset" in identifier) return identifier.dataset;
-  if ("datasetId" in identifier) return identifier.datasetId;
-  return identifier.datasetName;
-}
-
 /**
  * A binding that runs an evaluator on a project's incoming traces, as
  * returned by the Phoenix REST API.

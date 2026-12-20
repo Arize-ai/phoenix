@@ -1,10 +1,10 @@
 import { createClient } from "../client";
 import { UNASSIGN_PROJECT_ANNOTATION_CONFIG } from "../constants/serverRequirements";
+import { resolveAnnotationConfigIdentifier } from "../projects/resolveAnnotationConfigIdentifier";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { AnnotationConfigIdentifier } from "../types/annotationConfigs";
-import { resolveAnnotationConfigIdentifier } from "../types/annotationConfigs";
 import type { ClientFn } from "../types/core";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
 
 /**

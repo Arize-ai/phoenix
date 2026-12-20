@@ -6,9 +6,9 @@ import {
   GET_SPANS_SPAN_IDS,
   GET_SPANS_TRACE_IDS,
 } from "../constants/serverRequirements";
+import { resolveProjectIdentifier } from "../projects/resolveProjectIdentifier";
 import type { ClientFn } from "../types/core";
 import type { ProjectIdentifier } from "../types/projects";
-import { resolveProjectIdentifier } from "../types/projects";
 import type { SpanKindFilter, SpanStatusCode } from "../types/spans";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
 

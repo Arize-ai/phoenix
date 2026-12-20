@@ -5,8 +5,8 @@ import { createClient } from "../client";
 import { LIST_DATASET_EVALUATORS } from "../constants/serverRequirements";
 import type { ClientFn } from "../types/core";
 import type { DatasetEvaluator, DatasetIdentifier } from "../types/evaluators";
-import { resolveDatasetIdentifier } from "../types/evaluators";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
+import { resolveDatasetIdentifier } from "./resolveDatasetIdentifier";
 
 /**
  * Parameters for listing the evaluators bound to a dataset.

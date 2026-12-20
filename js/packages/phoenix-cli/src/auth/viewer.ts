@@ -1,6 +1,6 @@
 import { type componentsV1, HttpError } from "@arizeai/phoenix-client";
-import { assertUnreachable } from "@arizeai/phoenix-client/utils/assertUnreachable";
 
+import { assertUnreachable } from "../assertUnreachable";
 import { createPhoenixClient } from "../client";
 import type { PhoenixConfig } from "../config";
 import { AuthRequiredError, ExitCode } from "../exitCodes";

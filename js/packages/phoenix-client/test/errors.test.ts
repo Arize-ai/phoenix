@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HttpError, readProblemDetail } from "../src";
+import { HttpError, readProblemDetail } from "../src/errors";
 
 function response(
   body: string,

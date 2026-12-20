@@ -9,8 +9,8 @@ import type {
   EvaluatorInputMapping,
   EvaluatorOutputConfig,
 } from "../types/evaluators";
-import { resolveDatasetIdentifier } from "../types/evaluators";
 import { ensureServerCapability } from "../utils/serverVersionUtils";
+import { resolveDatasetIdentifier } from "./resolveDatasetIdentifier";
 
 /**
  * Parameters for binding an evaluator to a dataset.

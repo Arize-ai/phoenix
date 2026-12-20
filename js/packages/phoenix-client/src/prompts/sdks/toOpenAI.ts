@@ -12,8 +12,8 @@ import {
 } from "../../schemas/llm/converters";
 import type { OpenaiToolChoice } from "../../schemas/llm/openai/toolChoiceSchemas";
 import { phoenixResponseFormatToOpenAI } from "../../schemas/llm/phoenixPrompt/converters";
-import { isPromptToolRaw } from "../../types/prompts";
 import { formatPromptMessages } from "../../utils/formatPromptMessages";
+import { isPromptToolRaw } from "./isPromptToolRaw";
 import type { toSDKParamsBase, Variables } from "./types";
 
 // We must re-export these types so that they are included in the phoenix-client distribution
