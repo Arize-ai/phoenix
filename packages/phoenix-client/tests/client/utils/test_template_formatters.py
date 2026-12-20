@@ -374,3 +374,7 @@ class TestFStringFieldAccess:
     def test_missing_format_spec_variable_is_reported(self) -> None:
         with pytest.raises(TemplateFormatterError, match="Missing template variable"):
             _format_f_string("{label:>{width}}", {"label": "ok"})
+
+    def test_non_ascii_decimal_key_not_treated_as_int_index(self) -> None:
+        assert _format_f_string("{data[٢]}", {"data": {"٢": "ok"}}) == "ok"
+        assert FStringBaseTemplateFormatter().parse("{٢}") == {"٢"}

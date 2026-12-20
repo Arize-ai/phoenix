@@ -149,7 +149,7 @@ def _list_field_roots(template: str) -> Iterator[str]:
         if field_name is None:
             continue
         root_name = _get_field_root(field_name)
-        if root_name and not root_name.isdecimal():
+        if root_name and not (root_name.isascii() and root_name.isdecimal()):
             yield root_name
         if format_spec:
             yield from _list_field_roots(format_spec)
@@ -177,7 +177,10 @@ def _list_field_steps(*, field_name: str, root_name: str) -> list[_FieldStep]:
             steps.append(_FieldStep(is_attribute=True, key=attribute))
         else:
             steps.append(
-                _FieldStep(is_attribute=False, key=int(index) if index.isdecimal() else index)
+                _FieldStep(
+                    is_attribute=False,
+                    key=int(index) if (index.isascii() and index.isdecimal()) else index,
+                )
             )
         position = match.end()
     return steps
@@ -199,7 +202,7 @@ def _resolve_f_string_field(*, field_name: str, variables: Mapping[str, Any]) ->
     """
     root_name = _get_field_root(field_name)
     if root_name not in variables:
-        if not root_name or root_name.isdecimal():
+        if not root_name or (root_name.isascii() and root_name.isdecimal()):
             raise TemplateRenderError(
                 f"Positional field '{{{field_name}}}' isn't supported in templates. "
                 "Use a variable name instead."
