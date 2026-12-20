@@ -32,7 +32,7 @@ Set up Daytona in this project. Before writing any Daytona code, verify the setu
     TypeScript: `npm install @daytona/sdk@2`
     Go: `go get go.daytona.com/sdk/v2@latest`
 
-3. Check DAYTONA_API_KEY in the shell environment or in environment files. If not set, tell the user they need an API key and point them to https://app.daytona.com/dashboard/keys to create one.
+3. Check that DAYTONA_API_KEY is set in the shell environment. Do not open environment files. If not set, tell the user they need an API key and point them to https://app.daytona.com/dashboard/keys to create one.
 
 4. Write a script that initializes the Daytona client, creates a sandbox with the v2 API (`daytona.v2.create()` in Python and TypeScript, `client.Create(ctx, "", nil)` in Go), runs a "Hello World" program inside it, captures the output, and deletes the sandbox. Follow the skill and https://www.daytona.com/docs/quickstart.md.
 

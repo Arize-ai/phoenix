@@ -30,7 +30,7 @@ The CLI output includes the terminal URL:
 ```text
 Sandbox '<sandboxId>' created successfully
 Connect via SSH:         daytona-v0 ssh <sandboxId>
-Open the Web Terminal:   https://22222-<sandboxId>.proxy.daytona.work
+Open the Web Terminal:   https://22222-<sandboxId>.{previewDomain}
 ```
 
 ## Access via URL
