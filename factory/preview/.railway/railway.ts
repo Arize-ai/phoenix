@@ -141,6 +141,21 @@ export default defineRailway(({ projectName }) => {
       "Link the preview Railway project before applying the configuration"
     );
   }
+  if (process.env.PREVIEW_FORK === "true") {
+    const imageRef = process.env.PREVIEW_HEAD_IMAGE;
+    if (!imageRef) {
+      throw new Error("Missing fork preview image");
+    }
+    return project(projectName, {
+      resources: [
+        service("phoenix-head-sqlite", {
+          source: image(imageRef),
+          healthcheck: "/healthz",
+          env: { PORT: "6006", PHOENIX_PORT: "6006" },
+        }),
+      ],
+    });
+  }
   const phoenixResources = instances.flatMap(
     ({ name, engine, imageRef, receiverPort }) => {
       if (!imageRef) {

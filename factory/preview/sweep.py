@@ -11,11 +11,12 @@ import urllib.error
 
 from preview_project import (
     RailwayError,
+    delete_owned_project,
     find_owned_project,
     list_workspace_projects,
     owned_pr_number,
     preview_wanted,
-    railway,
+    project_fork_head,
     replace_latest_comment,
 )
 
@@ -23,15 +24,15 @@ SWEEP_BATCH_SIZE = 256
 
 
 def run_discover_cleanup(_args: argparse.Namespace) -> int:
-    pr_numbers = {
-        pr_number
+    project_heads = {
+        pr_number: project_fork_head(project)
         for project in list_workspace_projects()
         if (pr_number := owned_pr_number(project)) is not None
     }
     candidates = []
-    for pr_number in sorted(pr_numbers):
+    for pr_number, head_sha in sorted(project_heads.items()):
         try:
-            if not preview_wanted(pr_number):
+            if not preview_wanted(pr_number, head_sha=head_sha):
                 candidates.append(pr_number)
         except subprocess.CalledProcessError:
             print(f"::warning::Could not verify PR #{pr_number} for cleanup", file=sys.stderr)
@@ -42,14 +43,10 @@ def run_discover_cleanup(_args: argparse.Namespace) -> int:
 
 
 def run_cleanup(args: argparse.Namespace) -> int:
-    if preview_wanted(args.pr):
-        return 0
     if project := find_owned_project(args.pr):
-        if preview_wanted(args.pr):
+        if preview_wanted(args.pr, head_sha=project_fork_head(project)):
             return 0
-        deleted = railway("mutation($id: String!) { projectDelete(id: $id) }", id=project["id"])
-        if not deleted.get("projectDelete"):
-            raise RailwayError(f"Railway did not delete the preview project for PR #{args.pr}")
+        delete_owned_project(project)
         replace_latest_comment(
             pr_number=args.pr, body="The Factory Preview Railway project was removed."
         )
