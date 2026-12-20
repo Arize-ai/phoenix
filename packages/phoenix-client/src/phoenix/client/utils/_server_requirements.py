@@ -105,10 +105,8 @@ class AsyncServerVersionGuard:
 def _parse_version(response: httpx.Response) -> Version:
     if response.is_success:
         parts = response.text.strip().split(".")
-        try:
+        if len(parts) >= 3 and all(p.isascii() and p.isdigit() for p in parts[:3]):
             return Version(int(parts[0]), int(parts[1]), int(parts[2]))
-        except (ValueError, IndexError):
-            pass
     raise PhoenixException(
         "Phoenix server version could not be determined. "
         "Please ensure you are connecting to a supported Phoenix server."
