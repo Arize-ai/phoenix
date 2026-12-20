@@ -2,9 +2,10 @@ name: API preview
 
 on:
   # zizmor: ignore[dangerous-triggers] Fork PRs need a base-repo token to publish.
-  # Both jobs check out only the trusted default branch. The render job reads the inputs the
-  # default branch's projections name from the PR as data, and only parsers that never run them
-  # read those inputs. The publisher uploads the rendered files without executing them.
+  # Both jobs check out only the trusted default branch. The render job installs and builds the
+  # default branch's own toolchain, without lifecycle scripts, then reads the inputs the default
+  # branch's projections name from the PR as data, and only parsers that never run them read those
+  # inputs. The publisher uploads the rendered files without executing them.
   pull_request_target:
     types: [opened, reopened, synchronize, edited, closed]
 
@@ -21,7 +22,7 @@ jobs:
       github.event.action != 'closed' &&
       (github.event.action != 'edited' || github.event.changes.base != null)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
@@ -34,6 +35,20 @@ jobs:
           sparse-checkout: |
             .github/projections
             .github/api-preview
+            js
+            schemas
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          package_json_file: js/package.json
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: .nvmrc
+      # The TypeScript client's declarations resolve against its workspace dependencies' builds.
+      - name: Build the TypeScript client's dependencies
+        working-directory: ./js
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --filter "@arizeai/phoenix-client^..." run build
       - name: Find the merge base
         id: merge-base
         env:
@@ -55,13 +70,13 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          PROJECTIONS="$RUNNER_TEMP/projections" DEFINITIONS="$PWD/.github/projections" OUTPUT="$PWD/report" \
+          PROJECTIONS="$RUNNER_TEMP/projections" CHECKOUT="$PWD" OUTPUT="$RUNNER_TEMP/report" \
             .github/api-preview/render.sh
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         if: steps.render.outputs.changed == 'true'
         with:
           name: api-preview
-          path: report/
+          path: ${{ runner.temp }}/report/
           if-no-files-found: error
           retention-days: 1
 

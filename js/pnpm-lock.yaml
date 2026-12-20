@@ -126,6 +126,9 @@ importers:
       '@changesets/cli':
         specifier: ^3.0.3
         version: 3.0.3
+      '@typescript/typescript6':
+        specifier: ^6.0.2
+        version: 6.0.2
       oxfmt:
         specifier: ^0.58.0
         version: 0.58.0
