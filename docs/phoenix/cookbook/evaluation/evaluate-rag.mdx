@@ -599,16 +599,23 @@ evals_df = await async_evaluate_dataframe(
 )
 ```
 
-`evals_df` has the columns `correctness_score` and `faithfulness_score`. Each value is a dict with a `score` key. Extract the scores. [Faithfulness](/docs/phoenix/evaluation/pre-built-metrics/faithfulness) measures whether the answer is grounded in the retrieved context. Compute the hallucination score as `1 - faithfulness`.
+`evals_df` has the columns `correctness_score` and `faithfulness_score`. Each value is a dict holding the judge's `score`, `label` and `explanation`. Expand each column into its own dataframe so the label and explanation reach Phoenix alongside the score. [Faithfulness](/docs/phoenix/evaluation/pre-built-metrics/faithfulness) measures whether the answer is grounded in the retrieved context, so compute the hallucination score as `1 - faithfulness` and keep the faithfulness explanation. Drop the faithfulness label, which names the faithfulness result rather than the hallucination.
 
 ```python
-def extract_score(value):
-    return value.get("score") if isinstance(value, dict) else value
+def expand_scores(score_series):
+    return pd.DataFrame(score_series.tolist(), index=score_series.index)
 
 
-qa_correctness_eval_df = pd.DataFrame({"score": evals_df["correctness_score"].apply(extract_score)})
+qa_correctness_eval_df = expand_scores(evals_df["correctness_score"])[
+    ["score", "label", "explanation"]
+]
+
+faithfulness_df = expand_scores(evals_df["faithfulness_score"])
 hallucination_eval_df = pd.DataFrame(
-    {"score": 1 - evals_df["faithfulness_score"].apply(extract_score)}
+    {
+        "score": 1 - faithfulness_df["score"],
+        "explanation": faithfulness_df["explanation"],
+    }
 )
 ```
 
