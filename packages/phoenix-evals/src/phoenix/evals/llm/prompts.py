@@ -335,6 +335,32 @@ def _list_parse_tree_nodes(parsed: Any) -> List[Any]:
     return list(getattr(parsed, "_parse_tree", []))
 
 
+def _to_mustache_data(value: Any) -> Any:
+    """Copies a variable as plain data, replacing any other object with its `str()`.
+
+    pystache reads attributes with `getattr`, calls what it finds, and renders a
+    callable's result as a template. Prompt templates can come from a shared
+    Phoenix server, so a template must not reach the caller's objects. This
+    mirrors `_to_mustache_data` in the phoenix-client template formatters.
+    """
+    if isinstance(value, Mapping):
+        mapping: Mapping[Any, Any] = value
+        return {key: _to_mustache_data(item) for key, item in mapping.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_mustache_data(item) for item in value]
+    if value is None or type(value) in (str, int, float, bool):
+        return value
+    # Subclasses such as `StrEnum` and `numpy.float64` would still expose their
+    # attributes and methods, so they become their base type.
+    if isinstance(value, str):
+        return str.__str__(value)
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        return float(value)
+    return str(value)
+
+
 class MustacheFormatter(TemplateFormatter):
     """Formatter for mustache-style templates using pystache.
 
@@ -361,7 +387,11 @@ class MustacheFormatter(TemplateFormatter):
         """
         variable_types = self.extract_variables_with_types(template)
         serialized_variables = {
-            name: serialize_variable_value(value) if variable_types.get(name) == "string" else value
+            name: (
+                serialize_variable_value(value)
+                if variable_types.get(name) == "string"
+                else _to_mustache_data(value)
+            )
             for name, value in variables.items()
         }
         return self._renderer.render(template, serialized_variables)  # type: ignore

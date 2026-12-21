@@ -446,6 +446,20 @@ class TestNonStringValuesRenderAsJson:
         rendered = MustacheFormatter().render("{{user.name}}", {"user": {"name": "Ada"}})
         assert rendered == "Ada"
 
+    def test_mustache_template_cannot_reach_caller_objects(self) -> None:
+        class User:
+            def __init__(self) -> None:
+                self.name = "alice"
+                self._secret = "canary"
+
+            def greet(self) -> str:
+                return "called"
+
+        formatter = MustacheFormatter()
+        assert formatter.render("{{user._secret}}", {"user": User()}) == ""
+        assert formatter.render("{{user.greet}}", {"user": User()}) == ""
+        assert formatter.render("{{#user}}[{{_secret}}]{{/user}}", {"user": User()}) == "[]"
+
     def test_f_string_format_spec_formats_original_value(self) -> None:
         rendered = FStringFormatter().render(
             "{score:.2f} ({score}), turn {turn:03d}", {"score": 0.87654, "turn": 7}
