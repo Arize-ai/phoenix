@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<14e4e2527c7947bef7e91b191114be0e>>
+ * @generated SignedSource<<c329710d371fb84a3f461ab59881d2f7>>
  * @lightSyntaxTransform
  */
 
@@ -9,19 +9,17 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type DatasetHistoryTableVersionsQuery$variables = {
-  after?: string | null;
-  first?: number | null;
-  id: string;
+export type DatasetVersionsAsideQuery$variables = {
+  datasetId: string;
 };
-export type DatasetHistoryTableVersionsQuery$data = {
-  readonly node: {
-    readonly " $fragmentSpreads": FragmentRefs<"DatasetHistoryTable_versions">;
+export type DatasetVersionsAsideQuery$data = {
+  readonly dataset: {
+    readonly " $fragmentSpreads": FragmentRefs<"DatasetVersionsTimeline_versions">;
   };
 };
-export type DatasetHistoryTableVersionsQuery = {
-  response: DatasetHistoryTableVersionsQuery$data;
-  variables: DatasetHistoryTableVersionsQuery$variables;
+export type DatasetVersionsAsideQuery = {
+  response: DatasetVersionsAsideQuery$data;
+  variables: DatasetVersionsAsideQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -29,61 +27,54 @@ var v0 = [
   {
     "defaultValue": null,
     "kind": "LocalArgument",
-    "name": "after"
-  },
-  {
-    "defaultValue": 100,
-    "kind": "LocalArgument",
-    "name": "first"
-  },
-  {
-    "defaultValue": null,
-    "kind": "LocalArgument",
-    "name": "id"
+    "name": "datasetId"
   }
 ],
 v1 = [
   {
     "kind": "Variable",
     "name": "id",
-    "variableName": "id"
+    "variableName": "datasetId"
   }
 ],
-v2 = [
-  {
-    "kind": "Variable",
-    "name": "after",
-    "variableName": "after"
-  },
-  {
-    "kind": "Variable",
-    "name": "first",
-    "variableName": "first"
-  }
-],
-v3 = {
+v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v4 = {
+v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
-};
+},
+v4 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 50
+  },
+  {
+    "kind": "Literal",
+    "name": "sort",
+    "value": {
+      "col": "createdAt",
+      "dir": "desc"
+    }
+  }
+];
 return {
   "fragment": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
-    "name": "DatasetHistoryTableVersionsQuery",
+    "name": "DatasetVersionsAsideQuery",
     "selections": [
       {
-        "alias": null,
+        "alias": "dataset",
         "args": (v1/*:: as any*/),
         "concreteType": null,
         "kind": "LinkedField",
@@ -91,9 +82,16 @@ return {
         "plural": false,
         "selections": [
           {
-            "args": (v2/*:: as any*/),
-            "kind": "FragmentSpread",
-            "name": "DatasetHistoryTable_versions"
+            "kind": "InlineFragment",
+            "selections": [
+              {
+                "args": null,
+                "kind": "FragmentSpread",
+                "name": "DatasetVersionsTimeline_versions"
+              }
+            ],
+            "type": "Dataset",
+            "abstractKey": null
           }
         ],
         "storageKey": null
@@ -106,24 +104,24 @@ return {
   "operation": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
-    "name": "DatasetHistoryTableVersionsQuery",
+    "name": "DatasetVersionsAsideQuery",
     "selections": [
       {
-        "alias": null,
+        "alias": "dataset",
         "args": (v1/*:: as any*/),
         "concreteType": null,
         "kind": "LinkedField",
         "name": "node",
         "plural": false,
         "selections": [
+          (v2/*:: as any*/),
           (v3/*:: as any*/),
-          (v4/*:: as any*/),
           {
             "kind": "InlineFragment",
             "selections": [
               {
                 "alias": null,
-                "args": (v2/*:: as any*/),
+                "args": (v4/*:: as any*/),
                 "concreteType": "DatasetVersionConnection",
                 "kind": "LinkedField",
                 "name": "versions",
@@ -138,14 +136,14 @@ return {
                     "plural": true,
                     "selections": [
                       {
-                        "alias": null,
+                        "alias": "version",
                         "args": null,
                         "concreteType": "DatasetVersion",
                         "kind": "LinkedField",
                         "name": "node",
                         "plural": false,
                         "selections": [
-                          (v4/*:: as any*/),
+                          (v3/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -159,8 +157,7 @@ return {
                             "kind": "ScalarField",
                             "name": "createdAt",
                             "storageKey": null
-                          },
-                          (v3/*:: as any*/)
+                          }
                         ],
                         "storageKey": null
                       },
@@ -169,6 +166,19 @@ return {
                         "args": null,
                         "kind": "ScalarField",
                         "name": "cursor",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "DatasetVersion",
+                        "kind": "LinkedField",
+                        "name": "node",
+                        "plural": false,
+                        "selections": [
+                          (v2/*:: as any*/),
+                          (v3/*:: as any*/)
+                        ],
                         "storageKey": null
                       }
                     ],
@@ -200,14 +210,14 @@ return {
                     "storageKey": null
                   }
                 ],
-                "storageKey": null
+                "storageKey": "versions(first:50,sort:{\"col\":\"createdAt\",\"dir\":\"desc\"})"
               },
               {
                 "alias": null,
-                "args": (v2/*:: as any*/),
-                "filters": null,
+                "args": (v4/*:: as any*/),
+                "filters": [],
                 "handle": "connection",
-                "key": "DatasetHistoryTable_versions",
+                "key": "DatasetVersionsTimeline_versions",
                 "kind": "LinkedHandle",
                 "name": "versions"
               }
@@ -221,16 +231,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "adbbc367bb0082b7de0428488e0b2173",
+    "cacheID": "32f1a7272d6729dc21ef5599bffc3393",
     "id": null,
     "metadata": {},
-    "name": "DatasetHistoryTableVersionsQuery",
+    "name": "DatasetVersionsAsideQuery",
     "operationKind": "query",
-    "text": "query DatasetHistoryTableVersionsQuery(\n  $after: String = null\n  $first: Int = 100\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ...DatasetHistoryTable_versions_2HEEH6\n    id\n  }\n}\n\nfragment DatasetHistoryTable_versions_2HEEH6 on Dataset {\n  versions(first: $first, after: $after) {\n    edges {\n      node {\n        id\n        description\n        createdAt\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
+    "text": "query DatasetVersionsAsideQuery(\n  $datasetId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      ...DatasetVersionsTimeline_versions\n    }\n    id\n  }\n}\n\nfragment DatasetVersionsTimeline_versions on Dataset {\n  versions(first: 50, sort: {col: createdAt, dir: desc}) {\n    edges {\n      version: node {\n        id\n        description\n        createdAt\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
   }
 };
 })();
 
-(node as any).hash = "37e453bc58759a1e89bc5862c460de6b";
+(node as any).hash = "ade5123e39b52475e760ff6818438077";
 
 export default node;
