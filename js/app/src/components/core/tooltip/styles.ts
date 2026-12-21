@@ -17,6 +17,9 @@ export const tooltipCSS = css`
   max-width: 200px;
   overflow-wrap: break-word;
   font-size: var(--global-font-size-s);
+  /* Wrap long strings including paths and JSON */
+  overflow-wrap: break-word;
+  word-break: break-word;
   /* fixes FF gap */
   transform: translate3d(0, 0, 0);
   transition:
@@ -83,6 +86,9 @@ export const richTooltipCSS = css`
   padding: var(--global-dimension-size-200) var(--rich-tooltip-padding-x);
   min-width: 200px;
   font-size: var(--global-font-size-s);
+  /* Wrap long strings including paths and JSON */
+  overflow-wrap: break-word;
+  word-break: break-word;
   /* fixes FF gap */
   transform: translate3d(0, 0, 0);
   transition:
@@ -133,4 +139,9 @@ export const richTooltipCSS = css`
     stroke: var(--global-tooltip-border-color);
     stroke-width: 1px;
   }
+`;
+
+export const richTooltipContentCSS = css`
+  max-height: 400px;
+  overflow-y: auto;
 `;

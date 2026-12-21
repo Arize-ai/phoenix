@@ -4,7 +4,7 @@ import { Tooltip as AriaTooltip } from "react-aria-components";
 
 import { Heading, Text } from "../content";
 import { View } from "../view";
-import { richTooltipCSS } from "./styles";
+import { richTooltipContentCSS, richTooltipCSS } from "./styles";
 import type { TooltipProps } from "./types";
 export interface RichTooltipProps extends TooltipProps {
   /**
@@ -32,7 +32,7 @@ function RichTooltip({
       css={css(richTooltipCSS, propCSS)}
       style={width ? { width } : { maxWidth: "300px" }}
     >
-      {children}
+      <div css={richTooltipContentCSS}>{children}</div>
     </AriaTooltip>
   );
 }
