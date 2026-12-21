@@ -2590,6 +2590,7 @@ async def _relay_mcp_app_request(mcp_app_server: McpAppServer) -> AsyncIterator[
     except MCPError as error:
         if error.code == INVALID_PARAMS:
             raise HTTPException(status_code=422, detail=error.message) from None
+        logger.warning("MCP App request was refused by the MCP server: %s", error.message)
         raise HTTPException(
             status_code=502, detail=f"The MCP server returned an error: {error.message}"
         ) from None
@@ -2597,7 +2598,9 @@ async def _relay_mcp_app_request(mcp_app_server: McpAppServer) -> AsyncIterator[
         raise
     except Exception as error:
         # Anything else is a failure to reach or talk to the server, such as a
-        # timeout or a transport error from listing its tools.
+        # timeout or a transport error. The log names only the failure class,
+        # for the same reason the response does.
+        logger.warning("MCP App request to the MCP server failed (%s)", type(error).__name__)
         raise HTTPException(
             status_code=502, detail=f"The MCP server request failed: {type(error).__name__}"
         ) from None
@@ -3371,6 +3374,8 @@ def create_agents_router(authentication_enabled: bool) -> APIRouter:
         mcp_app_server = await _resolve_mcp_app_server(
             request, session_id=session_id, request_body=request_body
         )
+        if not mcp_app_server.can_app_call_tool(request_body.name):
+            raise HTTPException(status_code=403, detail="Tool is not available to apps")
         is_awaiting_approval = (
             request_body.name in mcp_app_server.approval_required_tool_names
             and not request_body.is_approved
@@ -3378,8 +3383,6 @@ def create_agents_router(authentication_enabled: bool) -> APIRouter:
         if is_awaiting_approval:
             return McpAppCallToolResponseBody(data=McpAppToolCallApprovalRequired())
         async with _relay_mcp_app_request(mcp_app_server):
-            if not await mcp_app_server.can_app_call_tool(request_body.name):
-                raise HTTPException(status_code=403, detail="Tool is not available to apps")
             result = await mcp_app_server.toolset.call_tool_for_app(
                 request_body.name, request_body.arguments
             )

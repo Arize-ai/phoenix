@@ -10,9 +10,7 @@ request reaches and which of its tools a page may call.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
-
-import mcp_types
+from typing import Any
 
 from phoenix.server.agents.capabilities.github_mcp import (
     GITHUB_MCP_TOOLSET_ID,
@@ -30,20 +28,6 @@ client's default limit of 1 MiB: GitHub's issue form is about 1.2 MiB.
 """
 
 
-def _is_visible_to(tool: mcp_types.Tool, audience: Literal["model", "app"]) -> bool:
-    """Whether ``audience`` can see ``tool``, per MCP Apps (SEP-1865).
-
-    A server lists who can see a tool in ``_meta.ui.visibility``, such as
-    ``["app"]`` for a tool only its page calls. A tool without that list is
-    visible to both the model and the app.
-    """
-    match tool.meta:
-        case {"ui": {"visibility": visibility}} if isinstance(visibility, list):
-            return audience in visibility
-        case _:
-            return True
-
-
 @dataclass(frozen=True)
 class McpAppServer:
     """An MCP server an app's requests are relayed to, scoped to one request."""
@@ -51,27 +35,24 @@ class McpAppServer:
     toolset: GitHubMCPToolset[Any]
     agent_tool_names: frozenset[str]
     """Tools the agent may call on this server."""
+    app_tool_names: frozenset[str]
+    """Tools only an app may call on this server: ones the server offers to
+    its pages and hides from the model."""
     approval_required_tool_names: frozenset[str]
     """Tools that run only once the user approves the call."""
 
-    async def can_app_call_tool(self, tool_name: str) -> bool:
+    def can_app_call_tool(self, tool_name: str) -> bool:
         """Whether a page may call ``tool_name``.
 
-        A page may call the tools the agent may call, and the tools the server
-        offers only to apps (``_meta.ui.visibility`` is ``["app"]``), which the
-        model never sees. Tools in ``approval_required_tool_names`` still need
-        the user's approval, and the server's own visibility rules still apply
-        when the call is made.
+        A page may call the tools the agent may call and the tools named in
+        ``app_tool_names``, and nothing else. A server marks a tool as only for
+        apps itself (``_meta.ui.visibility`` is ``["app"]``), but a page is
+        untrusted and such a tool can write, so Phoenix goes by its own list
+        and not by the server's marking. Tools in
+        ``approval_required_tool_names`` still need the user's approval, and
+        the server's own visibility rules still apply when the call is made.
         """
-        if tool_name in self.agent_tool_names:
-            return True
-        tool = next(
-            (tool for tool in await self.toolset.list_tools() if tool.name == tool_name),
-            None,
-        )
-        return (
-            tool is not None and _is_visible_to(tool, "app") and not _is_visible_to(tool, "model")
-        )
+        return tool_name in self.agent_tool_names or tool_name in self.app_tool_names
 
 
 def build_mcp_app_server(
@@ -93,6 +74,8 @@ def build_mcp_app_server(
                 github_mcp_config, max_sse_event_size=MAX_MCP_APP_RESPONSE_BYTES
             ),
             agent_tool_names=GITHUB_TOOL_ALLOWLIST,
+            # GitHub's `issues` toolset has no tool that is only for apps.
+            app_tool_names=frozenset(),
             approval_required_tool_names=GITHUB_WRITE_TOOLS,
         )
     return None
