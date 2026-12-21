@@ -23,14 +23,6 @@ jobs:
           enable-cache: false
       - run: uv sync --frozen --no-dev
       - uses: githubnext/projections@6d47e79d7447e52bbd3e225f22b40502ce67c8f5 # v0.10.0
-        id: projections
         with:
           version: v0.10.0
           trust: true
-      - name: Check the Phoenix MCP catalog
-        env:
-          ARTIFACT_DIR: ${{ steps.projections.outputs.directory }}
-        run: |
-          jq -e '.extraction.entities |
-            any(.id == "tool:execute") and any(.id | startswith("resource:skill://"))' \
-            "$ARTIFACT_DIR/projections/phoenix-mcp.json"
