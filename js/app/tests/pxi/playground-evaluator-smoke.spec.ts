@@ -184,11 +184,11 @@ test.describe("PXI playground evaluator task smoke", () => {
     const outcome = await evaluatePxiOutcome({
       assertions: async () => {
         await pxi.expectNoAgentError();
-        // The page's first task is now an evaluator: its panel is titled
-        // "Evaluators" and the evaluator column header shows the task's
-        // expected-output count.
+        // The page's first task is now an evaluator: its workspace tab is
+        // labeled with the evaluator name and the evaluator column header shows
+        // the task's expected-output count.
         await expect(
-          page.getByRole("heading", { name: "Evaluators" })
+          page.getByRole("tab", { name: /non_empty_output/ })
         ).toBeVisible();
         await expect(page.getByText(/with expected/).first()).toBeVisible();
         // Every example was judged.
