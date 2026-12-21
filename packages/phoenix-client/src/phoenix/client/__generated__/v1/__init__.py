@@ -557,11 +557,6 @@ class LocalUserData(TypedDict):
     password: NotRequired[str]
 
 
-class NamedParentReference(TypedDict):
-    id: str
-    name: str
-
-
 class McpAppCallToolRequestBody(TypedDict):
     serverId: str
     name: str
@@ -587,6 +582,11 @@ class McpAppToolCallApprovalRequired(TypedDict):
 class McpAppToolCallCompleted(TypedDict):
     result: Mapping[str, Any]
     status: NotRequired[Literal["completed"]]
+
+
+class NamedParentReference(TypedDict):
+    id: str
+    name: str
 
 
 class OAuth2UserData(TypedDict):
