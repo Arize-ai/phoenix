@@ -348,6 +348,16 @@ def _format_score_data(
     # Create copy with all span_id columns + score column
     eval_df = dataframe[span_id_cols + [score_column]].copy()
 
+    if eval_df.empty:
+        empty_df = pd.DataFrame(columns=span_id_cols)
+        extra_cols = [
+            "score", "label", "explanation",
+            "metadata", "annotation_name", "annotator_kind",
+        ]
+        for col in extra_cols:
+            empty_df[col] = pd.Series(dtype=object)
+        return empty_df
+
     # Parse JSON score data
     cols = ["score", "label", "explanation", "kind"]
 
