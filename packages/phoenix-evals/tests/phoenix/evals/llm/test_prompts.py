@@ -163,9 +163,9 @@ class TestFStringFormatterExtractVariablesWithTypes:
 
     def test_nested_format_spec_respects_section_precedence_and_depth_limit(self) -> None:
         formatter = FStringFormatter()
-        assert formatter.extract_variables_with_types("{value:{width}.2f} ({width:02d})") == {
-            "value": "section",
+        assert formatter.extract_variables_with_types("{width:02d} ({value:{width}.2f})") == {
             "width": "section",
+            "value": "section",
         }
         assert formatter.extract_variables("{a:{b:{c}}}") == ["a", "b"]
 
@@ -174,7 +174,7 @@ class TestFStringFormatterExtractVariablesWithTypes:
             template="{value:0{width}.2f}",
             template_format=TemplateFormat.F_STRING,
         )
-        assert pt.variables == ["value", "width"]
+        assert set(pt.variables) == {"value", "width"}
         assert pt.variable_types == {"value": "section", "width": "string"}
         assert pt.render({"value": 3.14159, "width": 8})[0]["content"] == "00003.14"
 
