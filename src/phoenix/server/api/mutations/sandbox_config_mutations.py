@@ -251,8 +251,10 @@ class SandboxConfigVariantInput:
 def _reject_embedded_credentials(address: Optional[str]) -> None:
     """Refuse a URL or bare domain that carries a username or password.
 
-    Every signed-in user can read a provider's deployment. The check covers new
-    values only, so a provider saved before it existed keeps working.
+    This is defensive: E2B and Daytona authenticate with API keys, so a real
+    address is not expected to carry credentials. Every signed-in user can read
+    a provider's deployment, so one that did would expose them. The check covers
+    new values only, so a provider saved before it existed keeps working.
     """
     if not address:
         return
