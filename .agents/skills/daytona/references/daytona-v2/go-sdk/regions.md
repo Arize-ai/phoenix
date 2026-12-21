@@ -8,18 +8,21 @@ Daytona runs every sandbox in a **region**. Regions nest, so a broad region cove
 
 Use a region to place sandboxes close to their users and data, or to keep data in one jurisdiction. To run sandboxes on your own hosts, use a [bring-your-own-compute](./bring-your-own-compute.md) region instead.
 
-| **Region** | **ID** | **Multiplier** |
-| --- | --- | --- |
-| **Earth** | `earth` | 1.0× |
-| `├─` **United States** | `us` | 1.15× |
-| `│  └─` **US East** | `us-east` | 1.75× |
-| `│     ├─` **Ashburn** | `us-east-ash-1` | 2.0× |
-| `│     ├─` **Boston** | `us-east-bos-1` | 2.0× |
-| `│     ├─` **N. Virginia** | `us-east-iad-1` | 2.0× |
-| `│     └─` **N. Virginia 2** | `us-east-iad-2` | 2.0× |
-| `└─` **Europe** | `eu` | 1.15× |
-| `   └─` **EU Central** | `eu-central` | 1.75× |
-| `      └─` **Frankfurt** | `eu-central-fra-1` | 2.0× |
+| **Region**                                                                   | **ID**             | **Multiplier** |
+| ---------------------------------------------------------------------------- | ------------------ | -------------- |
+| **Earth**                                                                    | `earth`            | 1.0×           |
+| `├─` **United States**       | `us`               | 1.15×          |
+| `│  ├─` **US East**          | `us-east`          | 1.75×          |
+| `│  │  ├─` **Ashburn**       | `us-east-ash-1`    | 2.0×           |
+| `│  │  ├─` **Boston**        | `us-east-bos-1`    | 2.0×           |
+| `│  │  ├─` **N. Virginia**   | `us-east-iad-1`    | 2.0×           |
+| `│  │  ├─` **N. Virginia 2** | `us-east-iad-2`    | 2.0×           |
+| `│  │  └─` **Wharton**       | `us-east-wha-1`    | 2.0×           |
+| `│  └─` **US West**          | `us-west`          |                |
+| `│     └─` **Fremont 2**     | `us-west-fre-2`    | 2.0×           |
+| `└─` **Europe**              | `eu`               | 1.15×          |
+| `   └─` **EU Central**       | `eu-central`       | 1.75×          |
+| `      └─` **Frankfurt**     | `eu-central-fra-1` | 2.0×           |
 
 ## Contents
 
@@ -84,7 +87,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -125,7 +128,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -166,7 +169,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -207,7 +210,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### Boston
 
@@ -244,7 +247,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### N. Virginia
 
@@ -281,7 +284,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### N. Virginia 2
 
@@ -318,7 +321,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### Europe
 
@@ -355,7 +358,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -396,7 +399,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -437,7 +440,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ## Operations
 

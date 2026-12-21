@@ -15,6 +15,7 @@ import { DecisionProjectEvaluatorDetails } from "@phoenix/pages/project/evaluato
 import { LLMProjectEvaluatorDetails } from "@phoenix/pages/project/evaluators/LLMProjectEvaluatorDetails";
 import { ProjectEvaluatorAdvancedDetails } from "@phoenix/pages/project/evaluators/ProjectEvaluatorAdvancedDetails";
 import { useProjectEvaluatorDetailsOutletContext } from "@phoenix/pages/project/evaluators/projectEvaluatorDetailsOutletContext";
+import { ProjectEvaluatorEvaluations } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEvaluations";
 import { ProjectEvaluatorMetrics } from "@phoenix/pages/project/evaluators/ProjectEvaluatorMetrics";
 import { useProjectEvaluatorPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorScopeDetails } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopeDetails";
@@ -126,6 +127,21 @@ export function ProjectEvaluatorVersionsTab() {
   return (
     <>
       <CodeEvaluatorVersions codeEvaluatorId={evaluator.id} />
+      <TabOverlayOutlet />
+    </>
+  );
+}
+
+/** The evaluations tab: each target the evaluator judged and its results. */
+export function ProjectEvaluatorEvaluationsTab() {
+  const { projectEvaluator, timeRange } =
+    useProjectEvaluatorDetailsOutletContext();
+  return (
+    <>
+      <ProjectEvaluatorEvaluations
+        projectEvaluatorId={projectEvaluator.id}
+        timeRange={timeRange}
+      />
       <TabOverlayOutlet />
     </>
   );

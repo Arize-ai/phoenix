@@ -129,8 +129,8 @@ GPU models are the types of GPU, defined by their chip and memory. A model decid
 
 | **Vendor** | **GPU models**                                                                   |
 | ---------- | -------------------------------------------------------------------------------- |
-| **NVIDIA** | H100, H200, B200, B300, RTX Pro 6000, RTX 4090, RTX 5090, L40S, GB10 (DGX Spark) |
-| **AMD**    | Instinct MI355X                                                                  |
+| **NVIDIA** | GB10 (DGX Spark), RTX 4090, RTX 5090, L40S, RTX PRO 6000, H100, H200, B200, B300 |
+| **AMD**    | MI355X                                                                           |
 
 ### Mac models
 
@@ -139,6 +139,7 @@ GPU models are the types of GPU, defined by their chip and memory. A model decid
 | **Model**        | **CPU cores** | **Memory** | **Disk**   |
 | ---------------- | --------- | ---------- | ---------- |
 | **Apple M4**     | 10        | 16 GiB     | 80 GiB     |
+| **Apple M4**     | 10        | 24 GiB     | 335 GiB    |
 | **Apple M4 Pro** | 12        | 24 GiB     | 276 GiB    |
 | **Apple M4 Pro** | 12        | 48 GiB     | 236 GiB    |
 | **Apple M5 Pro** | 15        | 24 GiB     | 287 GiB    |
@@ -235,18 +236,21 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 
 [Regions](../python-sdk/regions.md) are geographic or logical areas in which sandboxes run. The region of a sandbox sets the physical distance between the sandbox and its users and data, and with it the latency between them. The region also sets where data is stored and processed.
 
-| **Region** | **Multiplier** |
-| --- | --- |
-| **Earth** | 1.0× |
-| `├─` **United States** | 1.15× |
-| `│  └─` **US East** | 1.75× |
-| `│     ├─` **Ashburn** | 2.0× |
-| `│     ├─` **Boston** | 2.0× |
-| `│     ├─` **N. Virginia** | 2.0× |
-| `│     └─` **N. Virginia 2** | 2.0× |
-| `└─` **Europe** | 1.15× |
-| `   └─` **EU Central** | 1.75× |
-| `      └─` **Frankfurt** | 2.0× |
+| **Region**                                                                   | **Multiplier** |
+| ---------------------------------------------------------------------------- | -------------- |
+| **Earth**                                                                    | 1.0×           |
+| `├─` **United States**       | 1.15×          |
+| `│  ├─` **US East**          | 1.75×          |
+| `│  │  ├─` **Ashburn**       | 2.0×           |
+| `│  │  ├─` **Boston**        | 2.0×           |
+| `│  │  ├─` **N. Virginia**   | 2.0×           |
+| `│  │  ├─` **N. Virginia 2** | 2.0×           |
+| `│  │  └─` **Wharton**       | 2.0×           |
+| `│  └─` **US West**          |                |
+| `│     └─` **Fremont 2**     | 2.0×           |
+| `└─` **Europe**              | 1.15×          |
+| `   └─` **EU Central**       | 1.75×          |
+| `      └─` **Frankfurt**     | 2.0×           |
 
 ## Network
 

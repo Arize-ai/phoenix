@@ -20,6 +20,8 @@ Create, inspect, and manage sandboxes.
 - [Get sandbox console logs](#get-sandbox-console-logs)
 - [Sign a sandbox file URL](#sign-a-sandbox-file-url)
 - [Fork a sandbox](#fork-a-sandbox)
+- [Get the sandbox identity tokens](#get-the-sandbox-identity-tokens)
+- [Set the sandbox identity tokens](#set-the-sandbox-identity-tokens)
 - [Set sandbox labels](#set-sandbox-labels)
 - [Update a sandbox lifecycle policy](#update-a-sandbox-lifecycle-policy)
 - [Get sandbox logs](#get-sandbox-logs)
@@ -141,6 +143,8 @@ Creates a Linux sandbox when Linux sandboxes are available to the organization.
 | `disk_mib` | integer (int32) \| null | No | Writable disk size in MiB. |
 | `env` | map of string | No | Sandbox-specific environment variables (real values, verbatim). Names must be POSIX-ish identifiers (`[A-Za-z_][A-Za-z0-9_]*`). Names the platform reserves for its own use, including every `DAYTONA_*` name other than `DAYTONA_API_URL`, `DAYTONA_OTEL_ENDPOINT` and `DAYTONA_DOCKER_START` (so `DAYTONA_SANDBOX_TOKEN` too), fail the create with 400 naming the key. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
+| `identity` | null \| [SandboxIdentitySettings](./schemas.md#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`). Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | No | Identity token bindings: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. |
 | `image` | string \| null | No | Image name or `img_…` id. Omit to boot the platform default image. |
 | `kvm` | boolean | No | Whether the sandbox gets nested virtualization: it boots with `/dev/kvm`, so it can run virtual machines of its own. Requires kvm sandboxes to be enabled for the organization. A kvm sandbox cannot be persistent and cannot have volumes, project secrets, a desktop or a network policy. Defaults to `false`. |
 | `labels` | map of string | No | User-defined labels. |
@@ -268,6 +272,8 @@ Creates a GPU sandbox when GPU sandboxes are available to the organization.
 | `gpu` | integer (int32) | Yes | Number of GPUs passed through to the sandbox's virtual machine. Each one is a whole card that no other sandbox uses. Must be 1 with `gpu_type` `gb10`, which takes a whole DGX Spark. |
 | `gpu_type` | null \| [GpuTypeSelector](./schemas.md#gputypeselector) | No | The GPU type to run on, or several in order of preference. Absent means any type the platform offers by default. An unknown type is a 400 that lists the valid ones. `gb10` takes a whole DGX Spark (one container with its one GPU) and cannot be listed with other types. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
+| `identity` | null \| [SandboxIdentitySettings](./schemas.md#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`). Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | No | Identity token bindings: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. Not supported with `gpu_type` `gb10`. |
 | `image` | string | Yes | Image ID or name. |
 | `labels` | map of string | No | User-defined labels. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](./schemas.md#updatesandboxlifecyclepolicyrequest) | No | Automatic timeout and idle-expiry behavior. |
@@ -320,6 +326,8 @@ Creates a macOS sandbox on a Mac reservation of the organization. The sizes of t
 | `disk_mib` | integer (int32) \| null | No | Disk for this sandbox in MiB, macOS included, at least 81920. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). For a create from a captured image, omitted or null uses the image's `disk_mib`, and a smaller value returns 400. The disk and the disk volumes must fit the disk space of the sandbox's Mac (`sandbox_disk_mib` in `GET /mac-models`). |
 | `env` | map of string | No | Sandbox-specific environment variables. Names must be valid environment variable names. |
 | `idempotency_key` | string \| null | No | Idempotency key; the `Idempotency-Key` header wins if both are set. It also covers a reservation the create buys: a retry never buys two. |
+| `identity` | null \| [SandboxIdentitySettings](./schemas.md#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`), as on the Linux create. Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | No | Identity token bindings, as on the Linux create: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. |
 | `image` | string | Yes | The macOS image, by name or `img_…` id: a platform macOS image, typically `base-macos`, or a macOS image of this project in the request's region, such as an image captured from a macOS sandbox. |
 | `labels` | map of string | No | User-defined labels. Not visible inside the sandbox. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](./schemas.md#updatesandboxlifecyclepolicyrequest) | No | Sandbox lifecycle policy: idle stop and delete timeouts and a wall-clock deadline. Use `POST /sandboxes/{id}/pause` to pause a macOS sandbox. Project lifecycle defaults do not apply to macOS: omitted fields use platform defaults. |
@@ -621,9 +629,79 @@ Omit the body to use the default name and the memory setting for the source's cl
 
 ---
 
+## Get the sandbox identity tokens
+
+`GET /sandboxes/{sandbox_id}/identity`
+
+**Auth:** `api_key` (`read:sandboxes`, `read:secrets`), `platform_token` (`read:sandboxes`, `read:secrets`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `sandbox_id` | path | string | Yes | The sandbox ID |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The sandbox identity tokens | [SandboxIdentity](./schemas.md#sandboxidentity) (`application/json`) |
+| 400 | The sandbox does not support identity tokens (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Set the sandbox identity tokens
+
+`PUT /sandboxes/{sandbox_id}/identity`
+
+Replaces the sandbox's identity token bindings and fetch endpoint, which share their revision and `ETag` with the sandbox secrets. Each binding puts a placeholder in an environment variable of the sandbox; a request the sandbox sends over verified TLS to one of the binding's `allowed_domains` carries a short-lived identity token in place of the placeholder. With `fetch`, the sandbox fetches identity tokens for the listed audiences from `http://169.254.255.1:15082`.
+
+**Auth:** `api_key` (`write:sandboxes`, `read:secrets`), `platform_token` (`write:sandboxes`, `read:secrets`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `sandbox_id` | path | string | Yes | The sandbox ID |
+| `If-Match` | header | string | Yes | The `ETag` from the last read or update of these identity tokens or of the sandbox secrets |
+
+### Request Body
+
+Full replacement of the sandbox's identity token bindings and fetch endpoint.
+
+`application/json`: [SetSandboxIdentityRequest](./schemas.md#setsandboxidentityrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `fetch` | null \| [SandboxIdentityFetch](./schemas.md#sandboxidentityfetch) | No | The identity token fetch endpoint. Omit it, or send null, to remove it. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | Yes | The complete desired set of identity token bindings. A binding that keeps its name keeps its placeholder. Required; send `[]` to remove every binding. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 202 | Accepted: the sandbox identity tokens update | [SandboxIdentity](./schemas.md#sandboxidentity) (`application/json`) |
+| 400 | The request is invalid, or the sandbox does not support identity tokens (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | A sandbox transition, memory snapshot or fork is in progress (`SECRETS_TRANSITION_IN_PROGRESS`). The sandbox has failed, was deleted or is lost (`CONFLICT`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 412 | The desired revision is stale (`STALE_SECRETS_REVISION`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 428 | The If-Match header is missing (`IF_MATCH_REQUIRED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | Identity tokens are not available for this sandbox right now (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
 ## Set sandbox labels
 
 `PUT /sandboxes/{sandbox_id}/labels`
+
+Replaces the sandbox labels. Adding, removing or changing a label that one of the sandbox's identity tokens carries as a claim also requires permission to read the project's secrets.
 
 **Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
 
@@ -760,7 +838,7 @@ Updates the supplied lifecycle settings. Omitted settings remain unchanged.
 
 ### Request Body
 
-Full replacement. Send a JSON object to set the policy, or `null` to reset the sandbox to open network access. An empty body is rejected. With a non-null `allow_domains`, `block_all` defaults to `true` and setting it to `false` is rejected (`NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`). A non-empty `allow_cidrs` without default deny or a domain gate has no effect and is rejected (`400 BAD_REQUEST`). CIDRs with host bits set are rejected with the canonical network in the message. An `outbound_proxy` is rejected while the feature is not enabled (`503 SERVICE_UNAVAILABLE`). Adding a proxy on macOS also requires macOS proxy support to be enabled (`400 BAD_REQUEST`). On macOS, intercepted web traffic goes through the proxy even when the destination is in `allow_cidrs`. Removing the proxy from a running or paused macOS sandbox can be refused (`409 MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`); stop the sandbox first.
+Full replacement. Send a JSON object to set the policy, or `null` to reset the sandbox to open network access. An empty body is rejected. With a non-null `allow_domains`, `block_all` defaults to `true` and setting it to `false` is rejected (`NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`). A non-empty `allow_cidrs` without default deny or a domain gate has no effect and is rejected (`400 BAD_REQUEST`). CIDRs with host bits set are rejected with the canonical network in the message. An `outbound_proxy` is rejected while the feature is not enabled (`503 SERVICE_UNAVAILABLE`), and so is `outbound_proxy.identity` while sandbox identity is not enabled. Setting `outbound_proxy.identity` requires permission to read the project's secrets, unless the current policy already sends the identity token to the same proxy `url`. Adding a proxy on macOS also requires macOS proxy support to be enabled (`400 BAD_REQUEST`). On macOS, intercepted web traffic goes through the proxy even when the destination is in `allow_cidrs`. Removing the proxy from a running or paused macOS sandbox can be refused (`409 MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`); stop the sandbox first.
 
 `application/json`: null \| [SetSandboxNetworkPolicyRequest](./schemas.md#setsandboxnetworkpolicyrequest)
 
@@ -1045,7 +1123,7 @@ Full replacement of the secrets attached to the sandbox, by project secret name 
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox secrets update | [SandboxSecrets](./schemas.md#sandboxsecrets) (`application/json`) |
-| 400 | The request is invalid, names an unknown secret, moves an attached secret to another variable, or the sandbox class is unsupported (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The request is invalid, names an unknown secret, moves an attached secret to another variable, attaches a secret under the variable of an identity token binding, or the sandbox class is unsupported (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |

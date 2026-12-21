@@ -174,6 +174,7 @@ connection.close()
 
 > **Notes:**
 >
+> - **Compatibility:** In a browser, attach() works only with a client that holds an API key or a JWT, or with a [sandbox access token](./operations.md#create-an-access-token) for the toolbox:exec operation that lives at most 300 seconds.
 > - **Effects:** The connection carries only output written after it opens, so read earlier output from the [session log](./log-streaming.md#retrieve-all-existing-logs).
 
 ## List PTY sessions

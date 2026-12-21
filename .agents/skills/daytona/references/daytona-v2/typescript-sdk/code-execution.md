@@ -220,6 +220,7 @@ const restored = sandbox.interpreter.connectContext(saved) // [!code highlight] 
 > **Notes:**
 >
 > - **Effects:** The call sends no request, so it does not check that the context still exists.
+> - **Recovery:** When the kernel of the context exits, every later run in the context fails, so delete the context and create it again.
 
 ### Delete a context
 

@@ -8,18 +8,21 @@ Daytona runs every sandbox in a **region**. Regions nest, so a broad region cove
 
 Use a region to place sandboxes close to their users and data, or to keep data in one jurisdiction. To run sandboxes on your own hosts, use a [bring-your-own-compute](./bring-your-own-compute.md) region instead.
 
-| **Region** | **ID** | **Multiplier** |
-| --- | --- | --- |
-| **Earth** | `earth` | 1.0× |
-| `├─` **United States** | `us` | 1.15× |
-| `│  └─` **US East** | `us-east` | 1.75× |
-| `│     ├─` **Ashburn** | `us-east-ash-1` | 2.0× |
-| `│     ├─` **Boston** | `us-east-bos-1` | 2.0× |
-| `│     ├─` **N. Virginia** | `us-east-iad-1` | 2.0× |
-| `│     └─` **N. Virginia 2** | `us-east-iad-2` | 2.0× |
-| `└─` **Europe** | `eu` | 1.15× |
-| `   └─` **EU Central** | `eu-central` | 1.75× |
-| `      └─` **Frankfurt** | `eu-central-fra-1` | 2.0× |
+| **Region**                                                                   | **ID**             | **Multiplier** |
+| ---------------------------------------------------------------------------- | ------------------ | -------------- |
+| **Earth**                                                                    | `earth`            | 1.0×           |
+| `├─` **United States**       | `us`               | 1.15×          |
+| `│  ├─` **US East**          | `us-east`          | 1.75×          |
+| `│  │  ├─` **Ashburn**       | `us-east-ash-1`    | 2.0×           |
+| `│  │  ├─` **Boston**        | `us-east-bos-1`    | 2.0×           |
+| `│  │  ├─` **N. Virginia**   | `us-east-iad-1`    | 2.0×           |
+| `│  │  ├─` **N. Virginia 2** | `us-east-iad-2`    | 2.0×           |
+| `│  │  └─` **Wharton**       | `us-east-wha-1`    | 2.0×           |
+| `│  └─` **US West**          | `us-west`          |                |
+| `│     └─` **Fremont 2**     | `us-west-fre-2`    | 2.0×           |
+| `└─` **Europe**              | `eu`               | 1.15×          |
+| `   └─` **EU Central**       | `eu-central`       | 1.75×          |
+| `      └─` **Frankfurt**     | `eu-central-fra-1` | 2.0×           |
 
 ## Contents
 
@@ -65,7 +68,7 @@ sandbox = daytona.v2.create(region="earth")  # [!code highlight] [!code word:reg
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -87,7 +90,7 @@ sandbox = daytona.v2.create(region="us")  # [!code highlight] [!code word:region
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -109,7 +112,7 @@ sandbox = daytona.v2.create(region="us-east")  # [!code highlight] [!code word:r
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -131,7 +134,7 @@ sandbox = daytona.v2.create(region="us-east-ash-1")  # [!code highlight] [!code 
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### Boston
 
@@ -149,7 +152,7 @@ sandbox = daytona.v2.create(region="us-east-bos-1")  # [!code highlight] [!code 
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### N. Virginia
 
@@ -167,7 +170,7 @@ sandbox = daytona.v2.create(region="us-east-iad-1")  # [!code highlight] [!code 
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### N. Virginia 2
 
@@ -185,7 +188,7 @@ sandbox = daytona.v2.create(region="us-east-iad-2")  # [!code highlight] [!code 
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### Europe
 
@@ -203,7 +206,7 @@ sandbox = daytona.v2.create(region="eu")  # [!code highlight] [!code word:region
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -225,7 +228,7 @@ sandbox = daytona.v2.create(region="eu-central")  # [!code highlight] [!code wor
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -247,7 +250,7 @@ sandbox = daytona.v2.create(region="eu-central-fra-1")  # [!code highlight] [!co
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ## Operations
 

@@ -31,6 +31,8 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/sandboxes/{sandbox_id}/console-logs` | [Get sandbox console logs](./sandboxes.md#get-sandbox-console-logs) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/files/sign` | [Sign a sandbox file URL](./sandboxes.md#sign-a-sandbox-file-url) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/fork` | [Fork a sandbox](./sandboxes.md#fork-a-sandbox) | [sandboxes](./sandboxes.md) |
+| `GET` | `/sandboxes/{sandbox_id}/identity` | [Get the sandbox identity tokens](./sandboxes.md#get-the-sandbox-identity-tokens) | [sandboxes](./sandboxes.md) |
+| `PUT` | `/sandboxes/{sandbox_id}/identity` | [Set the sandbox identity tokens](./sandboxes.md#set-the-sandbox-identity-tokens) | [sandboxes](./sandboxes.md) |
 | `PUT` | `/sandboxes/{sandbox_id}/labels` | [Set sandbox labels](./sandboxes.md#set-sandbox-labels) | [sandboxes](./sandboxes.md) |
 | `PATCH` | `/sandboxes/{sandbox_id}/lifecycle-policy` | [Update a sandbox lifecycle policy](./sandboxes.md#update-a-sandbox-lifecycle-policy) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}/logs` | [Get sandbox logs](./sandboxes.md#get-sandbox-logs) | [sandboxes](./sandboxes.md) |
@@ -59,6 +61,8 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/images/{id}/build-logs-url` | [Get an image's build logs URL](./images.md#get-an-images-build-logs-url) | [images](./images.md) |
 | `GET` | `/images/{id}/builds` | [List an image's builds](./images.md#list-an-images-builds) | [images](./images.md) |
 | `POST` | `/images/{id}/convert` | [Change an image format](./images.md#change-an-image-format) | [images](./images.md) |
+| `POST` | `/orgs/{org_id}/image-copies` | [Create a one-time image copy in another project](./images.md#create-a-one-time-image-copy-in-another-project) | [images](./images.md) |
+| `GET` | `/orgs/{org_id}/image-copies/{image_id}` | [Get an image copy](./images.md#get-an-image-copy) | [images](./images.md) |
 | `POST` | `/sandboxes/{sandbox_id}/images` | [Create an image from a sandbox](./images.md#create-an-image-from-a-sandbox) | [images](./images.md) |
 | `GET` | `/migration/v0/sandboxes` | [List Daytona v0 sandboxes](./migration.md#list-daytona-v0-sandboxes) | [migration](./migration.md) |
 | `POST` | `/migration/v0/sandboxes/{v0_id}/import` | [Create a Daytona v0 sandbox import](./migration.md#create-a-daytona-v0-sandbox-import) | [migration](./migration.md) |
@@ -160,6 +164,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `POST` | `/orgs/{org_id}/webhooks/refresh-endpoints` | [Look up whether the organization has webhook endpoints](./organizations.md#look-up-whether-the-organization-has-webhook-endpoints) | [organizations](./organizations.md) |
 | `GET` | `/orgs/{org_id}/projects` | [List organization projects](./projects.md#list-organization-projects) | [projects](./projects.md) |
 | `POST` | `/orgs/{org_id}/projects` | [Create a project](./projects.md#create-a-project) | [projects](./projects.md) |
+| `GET` | `/orgs/{org_id}/projects/search` | [Search organization projects](./projects.md#search-organization-projects) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}` | [Get a project](./projects.md#get-a-project) | [projects](./projects.md) |
 | `PATCH` | `/projects/{project_id}` | [Update a project](./projects.md#update-a-project) | [projects](./projects.md) |
 | `DELETE` | `/projects/{project_id}` | [Delete a project](./projects.md#delete-a-project) | [projects](./projects.md) |

@@ -4,6 +4,7 @@
 
 - [Sandbox](#sandbox)
 - [CreateAccessTokenOptions](#createaccesstokenoptions)
+- [CreateProcessExitActionOptions](#createprocessexitactionoptions)
 - [FindByNameOptions](#findbynameoptions)
 - [ForkOptions](#forkoptions)
 - [GetSandboxOptions](#getsandboxoptions)
@@ -13,6 +14,9 @@
 - [MCPEndpointOptions](#mcpendpointoptions)
 - [MacBootMode](#macbootmode)
 - [PortAssignment](#portassignment)
+- [ProcessExitAction](#processexitaction)
+- [ProcessExitActionKind](#processexitactionkind)
+- [ProcessExitActionStatus](#processexitactionstatus)
 - [SandboxAccessToken](#sandboxaccesstoken)
 - [SandboxArtifactJSON](#sandboxartifactjson)
 - [SandboxClass](#sandboxclass)
@@ -29,6 +33,7 @@
 - [SystemMetrics](#systemmetrics)
 - [UpdateEnvOptions](#updateenvoptions)
 - [WaitOptions](#waitoptions)
+- [MaxProcessExitActionDelay](#maxprocessexitactiondelay)
 
 ## Sandbox
 
@@ -89,6 +94,28 @@ if err != nil {
 }
 fmt.Print(snapshot.Text)
 ```
+
+#### Sandbox.CancelProcessExitAction
+
+```go
+func (s *Sandbox) CancelProcessExitAction(ctx context.Context, opts *IfMatchOptions) error
+```
+
+CancelProcessExitAction cancels the sandbox's process exit action before it
+fires.
+
+With nil options or an empty IfMatch, the armed action is read first and
+cancelled; none armed returns ErrNotFound. The read needs read:sandboxes too. With IfMatch set to the action's
+ID, only that action is cancelled: another one armed since returns
+ErrStaleProcessExitAction and stays armed, which can also happen without
+IfMatch when another action is armed between the read and the cancel. An
+IfMatch that is not printable ASCII, or has leading or trailing spaces,
+returns ErrBadRequest before any request; the API answers any other value
+that is not an action ID with ErrBadRequest.
+
+None armed returns ErrNotFound; one that has already fired returns
+ErrConflict. Cancelling a delete action, or one with a zero CreatedAt, also
+needs the permission to delete the sandbox.
 
 #### Sandbox.CaptureImage
 
@@ -157,6 +184,31 @@ func (s *Sandbox) CreateAccessToken(ctx context.Context, opts *CreateAccessToken
 CreateAccessToken mints a delegated credential without changing this handle's
 own authentication. Nil options use server defaults. Invalid port numbers or
 a fractional or negative TTL return ErrBadRequest before I/O.
+
+#### Sandbox.CreateProcessExitAction
+
+```go
+func (s *Sandbox) CreateProcessExitAction(
+	ctx context.Context, opts *CreateProcessExitActionOptions,
+) (*ProcessExitAction, error)
+```
+
+CreateProcessExitAction deletes, stops or pauses the sandbox when one of its
+processes exits. The action is armed with the client's credential, from
+outside the sandbox: nothing is placed inside it. A delete action also needs
+the permission to delete the sandbox. Stop and pause need a persistent sandbox
+(pause: Linux, without volumes); on a sandbox with zero data retention they
+return ErrFeatureNotEnabled.
+
+A sandbox holds one process exit action at a time: arming another returns
+ErrConflict (cancel the current one first). The sandbox must be running; one
+that is not, or that does not support process exit actions yet, returns
+ErrConflict too. A sandbox class without them (macOS), or pause outside
+Linux, returns ErrNotSupportedForClass, and a PID that is not a running
+process returns ErrBadRequest. The process is tracked by its identity, not its number: a
+later process that reuses the PID does not keep the action from firing.
+After ErrServiceUnavailable the action may have been armed anyway: read it
+with GetProcessExitAction before arming again.
 
 #### Sandbox.CreateSnapshot
 
@@ -408,6 +460,15 @@ func (s *Sandbox) GetNetworkPolicy(ctx context.Context) (*NetworkPolicyInfo, err
 ```
 
 GetNetworkPolicy reads desired and applied policy state, including its ETag.
+
+#### Sandbox.GetProcessExitAction
+
+```go
+func (s *Sandbox) GetProcessExitAction(ctx context.Context) (*ProcessExitAction, error)
+```
+
+GetProcessExitAction reads the sandbox's process exit action; its Status is
+ProcessExitActionStatusUnset when none is armed.
 
 #### Sandbox.GetSecrets
 
@@ -887,6 +948,9 @@ UpdateEnv updates the extra environment inherited by subsequently started
 processes, PTYs and sessions. Nil env sets nothing; nil options unsets nothing.
 Empty names, names containing '=', NUL, CR or LF, and values containing NUL
 return ErrBadRequest before I/O. Platform-reserved names are checked server-side.
+The processes, PTYs and sessions started afterwards can read these variables:
+pass credentials for HTTPS APIs as project secrets attached to the sandbox
+instead.
 
 #### Sandbox.UpdateLifecyclePolicy
 
@@ -1078,6 +1142,25 @@ type CreateAccessTokenOptions struct {
 
 CreateAccessTokenOptions selects the scope and lifetime of a delegated token.
 
+## CreateProcessExitActionOptions
+
+```go
+type CreateProcessExitActionOptions struct {
+	// PID is the id of a process running in the sandbox (ProcessInfo.PID of a
+	// started process), from 1 to 2147483647.
+	PID int
+	// Action is ProcessExitActionDelete, ProcessExitActionStop or
+	// ProcessExitActionPause.
+	Action ProcessExitActionKind
+	// Delay waits this long after the process exits before the action runs: a
+	// whole number of seconds from 0 to MaxProcessExitActionDelay.
+	Delay time.Duration
+}
+```
+
+CreateProcessExitActionOptions names a process running in the sandbox and
+what to do with the sandbox when it exits.
+
 ## FindByNameOptions
 
 ```go
@@ -1264,6 +1347,74 @@ type PortAssignment struct {
 ```
 
 PortAssignment is an observed sandbox port assignment.
+
+## ProcessExitAction
+
+```go
+type ProcessExitAction struct {
+	Status    ProcessExitActionStatus
+	RawStatus string
+	// ID is the value CancelProcessExitAction takes as IfMatch.
+	ID        string
+	PID       int
+	Action    ProcessExitActionKind
+	RawAction string
+	Delay     time.Duration
+	// CreatedAt is zero for an action armed in another sandbox whose memory
+	// this one was restored from.
+	CreatedAt time.Time
+}
+```
+
+ProcessExitAction is a sandbox's process exit action. Every field but Status
+and RawStatus is zero when Status is ProcessExitActionStatusUnset.
+
+## ProcessExitActionKind
+
+```go
+type ProcessExitActionKind string
+```
+
+ProcessExitActionKind is what a process exit action does to the sandbox once
+the process exits.
+
+```go
+const (
+	// ProcessExitActionDelete deletes the sandbox.
+	ProcessExitActionDelete ProcessExitActionKind = "delete"
+	// ProcessExitActionStop stops the sandbox.
+	ProcessExitActionStop ProcessExitActionKind = "stop"
+	// ProcessExitActionPause pauses the sandbox.
+	ProcessExitActionPause ProcessExitActionKind = "pause"
+	// ProcessExitActionKindUnknown is an action this release does not know;
+	// ProcessExitAction.RawAction holds the wire value.
+	ProcessExitActionKindUnknown ProcessExitActionKind = "unknown"
+)
+```
+
+## ProcessExitActionStatus
+
+```go
+type ProcessExitActionStatus string
+```
+
+ProcessExitActionStatus is how far a process exit action has come.
+
+```go
+const (
+	// ProcessExitActionStatusUnset means no process exit action is armed.
+	ProcessExitActionStatusUnset ProcessExitActionStatus = "unset"
+	// ProcessExitActionStatusArmed means the process runs, or it has exited and
+	// the delay has not elapsed yet.
+	ProcessExitActionStatusArmed ProcessExitActionStatus = "armed"
+	// ProcessExitActionStatusFired means the process exited and the delay
+	// elapsed; the action is being run.
+	ProcessExitActionStatusFired ProcessExitActionStatus = "fired"
+	// ProcessExitActionStatusUnknown is a status this release does not know;
+	// ProcessExitAction.RawStatus holds the wire value.
+	ProcessExitActionStatusUnknown ProcessExitActionStatus = "unknown"
+)
+```
 
 ## SandboxAccessToken
 
@@ -1809,3 +1960,11 @@ type WaitOptions struct {
 ```
 
 WaitOptions selects the state and budget for Sandbox.Wait.
+
+## MaxProcessExitActionDelay
+
+```go
+const MaxProcessExitActionDelay = 24 * time.Hour
+```
+
+MaxProcessExitActionDelay is the longest Delay a process exit action takes.

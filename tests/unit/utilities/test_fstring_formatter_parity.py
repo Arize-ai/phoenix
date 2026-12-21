@@ -125,12 +125,6 @@ def test_formatters_reject_the_same_fields(
             "{items[0].name}", {"items": [{"name": "first"}]}, "first", id="list-of-dicts"
         ),
         pytest.param("{pair[1]}", {"pair": ("a", "b")}, "b", id="tuple-index"),
-        pytest.param(
-            "{flag} {count} {empty}",
-            {"flag": True, "count": 3, "empty": None},
-            "True 3 None",
-            id="scalars",
-        ),
         pytest.param('{{"debug": true}} {env}', {"env": "prod"}, '{"debug": true} prod', id="json"),
     ],
 )
@@ -142,3 +136,17 @@ def test_formatters_render_data_fields_the_same(
     expected: str,
 ) -> None:
     assert render(template, variables) == expected
+
+
+@pytest.mark.parametrize(
+    "render, expected",
+    [
+        pytest.param(_render_with_server, "True 3 None", id="server"),
+        pytest.param(_render_with_client, "True 3 None", id="client"),
+        # Evaluators read non-string values as JSON, so evals renders them as JSON.
+        pytest.param(_render_with_evals, "true 3 null", id="evals"),
+    ],
+)
+def test_formatters_render_scalars(render: _RENDER, expected: str) -> None:
+    variables = {"flag": True, "count": 3, "empty": None}
+    assert render("{flag} {count} {empty}", variables) == expected

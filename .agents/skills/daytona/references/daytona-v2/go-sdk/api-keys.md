@@ -50,7 +50,7 @@ daytona key mint --project PROJECT_ID \
 
 > **Notes:**
 >
-> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 > - **Limits:** The permissions of the key cannot change after it is created. The key stops working when it expires, or when the member who created it leaves the organization or loses a permission that the key holds.
 > - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
@@ -108,7 +108,7 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 
 > **Notes:**
 >
-> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 > - **Limits:** The permissions of the key cannot change after it is created. The key stops working when it expires, or when the member who created it leaves the organization or loses a permission that the key holds.
 > - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
@@ -171,7 +171,7 @@ daytona key list --project PROJECT_ID
 
 > **Notes:**
 >
-> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 > - **Effects:** The list holds only the keys that are not revoked, newest first.
 
 **API:**
@@ -228,7 +228,7 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 
 > **Notes:**
 >
-> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 > - **Effects:** The list holds only the keys that are not revoked, newest first.
 
 ### Get API key
@@ -244,7 +244,7 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys/KEY_ID' \
 
 > **Notes:**
 >
-> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 
 ### Get current API key
 
@@ -378,7 +378,7 @@ daytona key revoke KEY_ID
 
 > **Notes:**
 >
-> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 
 **API:**
 
@@ -390,7 +390,7 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys/KEY_ID' \
 
 > **Notes:**
 >
-> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 
 ## Service accounts
 
@@ -679,6 +679,8 @@ Organization API keys are API keys that authenticate operations at the level of 
 | Billing             | **`read:billing`**, **`write:billing`**                       | List [region price multipliers](./regions.md#list-region-price-multipliers). Other [billing](../platform/billing.md#permissions) requests require a signed-in user. |
 | Spending            | **`read:spending`**                                           | View organization spending                  |
 | Telemetry           | **`read:telemetry`**                                          | Read sandbox logs, traces, and metrics      |
+| Projects | **`read:projects`**, **`write:projects`** | List, get, create, and rename [projects](./projects.md), with a key that a service account owns |
+| Project API keys | **`read:project_api_keys`**, **`write:project_api_keys`**, **`delete:project_api_keys`** | List, get, create, and revoke project API keys, with a key that a service account owns |
 
 1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
 2. Open the **Organization API keys** tab
@@ -696,23 +698,39 @@ Organization API keys are API keys that authenticate operations at the level of 
 # Create
 daytona org-key mint --org ORG_ID --name my-org-key --permission read:audit
 
+# Create a key that a service account owns
+daytona org-key mint --org ORG_ID --name my-provisioner-key --permission write:projects,write:project_api_keys \
+  --service-account my-service-account \
+  --assignable-project-permissions read:sandboxes,write:sandboxes \
+  --expires 720h
+
 # List
 daytona org-key list --org ORG_ID
 
+# Get
+daytona org-key get KEY_ID
+
 # Revoke
 daytona org-key revoke KEY_ID
+
+# Revoke, with the project API keys that the key created
+daytona org-key revoke KEY_ID --revoke-minted-keys
 ```
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<id>` | Sets the organization API key to revoke.<br />**Required**<br />**Format:** an organization API key ID |
+| `<id>` | Sets the organization API key to get or revoke.<br />**Required**<br />**Format:** an organization API key ID |
 | `--name` | Sets the key name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 128 characters |
-| `--permission` | Sets the organization permissions that the key holds.<br />**Required**<br />**Format:** a comma-separated list of organization API key scopes, repeatable<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, or `delete:runners` |
-| `--expires` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp, or a whole-second Go duration counted from now |
+| `--permission` | Sets the organization permissions that the key holds.<br />**Required**<br />**Format:** a comma-separated list of organization API key scopes, repeatable<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, `delete:runners`, `read:projects`, `write:projects`, `read:project_api_keys`, `write:project_api_keys`, or `delete:project_api_keys` |
+| `--expires` | Sets when the key expires.<br />**Required** with --service-account<br />**Default:** no expiry<br />**Maximum:** 365 days from now with --service-account<br />**Format:** an RFC 3339 timestamp, or a whole-second Go duration counted from now |
+| `--service-account` | Sets the service account that owns the key.<br />**Default:** the signed-in user<br />**Format:** a service account ID or name<br />**Only with:** --assignable-project-permissions and --expires |
+| `--assignable-project-permissions` | Sets the project permissions that the key can grant to the project API keys it creates.<br />**Required** with --service-account<br />**Minimum:** 1 permission<br />**Format:** a comma-separated list of [permission](#scopes) names, repeatable<br />**Only with:** --service-account |
+| `--revoke-minted-keys` | Also revokes every active project API key that the key created.<br />**Only with:** a key that a service account owns |
 
 > **Notes:**
 >
 > - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Limits:** A project API key created with a key that a service account owns belongs to that service account, and it holds at most the assignable project permissions.
 > - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 **API:**
@@ -728,6 +746,19 @@ curl 'https://api.daytona.com/orgs/ORG_ID/api-keys' \
   "org_permissions": ["read:audit"]
 }'
 
+# Create a key that a service account owns
+curl 'https://api.daytona.com/orgs/ORG_ID/api-keys' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "name": "my-provisioner-key",
+  "org_permissions": ["write:projects", "write:project_api_keys"],
+  "service_account_id": "SERVICE_ACCOUNT_ID",
+  "assignable_project_permissions": ["read:sandboxes", "write:sandboxes"],
+  "expires_at": "2027-06-30T00:00:00Z"
+}'
+
 # List
 curl 'https://api.daytona.com/orgs/ORG_ID/api-keys' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
@@ -740,17 +771,25 @@ curl 'https://api.daytona.com/orgs/ORG_ID/api-keys/KEY_ID' \
 curl 'https://api.daytona.com/orgs/ORG_ID/api-keys/KEY_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+# Revoke, with the project API keys that the key created
+curl 'https://api.daytona.com/orgs/ORG_ID/api-keys/KEY_ID?revoke_minted_keys=true' \
+  --request DELETE \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
 | `name` | Sets the key name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 128 characters |
-| `org_permissions` | Sets the organization permissions that the key holds.<br />**Required**<br />**Minimum:** 1 permission<br />**Maximum:** the permissions that the caller holds<br />**Format:** a list of organization API key scopes<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, or `delete:runners` |
-| `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp |
+| `org_permissions` | Sets the organization permissions that the key holds.<br />**Required**<br />**Minimum:** 1 permission<br />**Maximum:** the permissions that the caller holds<br />**Format:** a list of organization API key scopes<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, `delete:runners`, `read:projects`, `write:projects`, `read:project_api_keys`, `write:project_api_keys`, or `delete:project_api_keys` |
+| `expires_at` | Sets when the key expires.<br />**Required** with service_account_id<br />**Default:** no expiry<br />**Maximum:** 365 days from now with service_account_id<br />**Format:** an RFC 3339 timestamp |
+| `service_account_id` | Sets the service account that owns the key.<br />**Default:** the signed-in user<br />**Format:** a service account ID<br />**Only with:** assignable_project_permissions and expires_at |
+| `assignable_project_permissions` | Sets the project permissions that the key can grant to the project API keys it creates.<br />**Required** with service_account_id<br />**Minimum:** 1 permission<br />**Format:** a list of [permission](#scopes) names<br />**Only with:** service_account_id |
+| `revoke_minted_keys` | Also revokes every active project API key that the key created, as a query parameter of the revoke.<br />**Value:** `true`<br />**Only with:** a key that a service account owns |
 
 > **Notes:**
 >
 > - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Limits:** A project API key created with a key that a service account owns belongs to that service account, and it holds at most the assignable project permissions.
 > - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 ## Permissions

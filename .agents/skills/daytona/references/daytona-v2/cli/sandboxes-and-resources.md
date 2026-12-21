@@ -588,6 +588,7 @@ __Commands__
 | [`daytona sandbox delete`](#daytona-sandbox-delete) | Delete a sandbox |
 | [`daytona sandbox docker`](#daytona-sandbox-docker) | Inspect Docker Engine inside a sandbox |
 | [`daytona sandbox exec`](#daytona-sandbox-exec) | Run a command inside a sandbox |
+| [`daytona sandbox exit-action`](#daytona-sandbox-exit-action) | Delete, stop or pause a sandbox when one of its processes exits |
 | [`daytona sandbox fork`](#daytona-sandbox-fork) | Fork a sandbox |
 | [`daytona sandbox get`](#daytona-sandbox-get) | Get one sandbox |
 | [`daytona sandbox list`](#daytona-sandbox-list) | List sandboxes |
@@ -703,7 +704,7 @@ __Flags__
 | `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
 | `--disk` |  | `int32` |  | scratch disk in MiB |
 | `--disk-max` |  | `int32` |  | scratch disk limit in MiB; equal to --disk for a fixed shape |
-| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable) |
+| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
@@ -801,7 +802,7 @@ __Flags__
 | `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
 | `--disk` |  | `int32` |  | scratch disk in MiB |
 | `--disk-max` |  | `int32` |  | scratch disk limit in MiB; equal to --disk for a fixed shape |
-| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable) |
+| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret (--gpu-type gb10 takes neither yet) |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--gpu-count` |  | `N` | `1` | number of GPUs, each a whole card no other sandbox uses (gb10 takes 1) |
 | `--gpu-type` |  | `TYPE` |  | GPU type, or several in order of preference (repeatable or comma-separated): gb10 (a whole NVIDIA DGX Spark), h100, or any other type name (default: the platform's default type) |
@@ -856,7 +857,7 @@ __Flags__
 | `--cores` |  | `N` |  | CPU cores, minimum 4; a Mac core is one CPU of the Mac (default: the Mac model's default size) |
 | `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
 | `--disk` |  | `MIB` |  | whole sandbox disk in MiB, macOS included, minimum 81920 (default: the Mac model's default size, or the image's disk size for a captured image) |
-| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable) |
+| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
@@ -968,7 +969,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--cwd` |  | `string` |  | working directory inside the sandbox |
-| `--env` |  | `stringArray` |  | environment variable to set (KEY=VALUE, repeatable) |
+| `--env` |  | `stringArray` |  | environment variable to set (KEY=VALUE, repeatable); the command and everything it starts can read it, so attach HTTPS API credentials to the sandbox as project secrets |
 | `--execution-timeout` |  | `duration` |  | server-side execution deadline (positive Go duration, rounded up to milliseconds) |
 | `--login` |  | `bool` |  | with --shell: run the command line in a login shell |
 | `--name` |  | `string` |  | live name of the process while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); other process commands accept it in place of the id |
@@ -977,6 +978,83 @@ __Flags__
 | `--timeout` |  | `DURATION` | `10m` | how long the command may run before the CLI stops waiting (Go duration; exit 8) |
 | `--tty` |  | `bool` |  | run the command in a PTY sized to this terminal and attach interactively (1-65535 columns and rows; a Windows sandbox refuses more than 32767) |
 | `--user` |  | `string` |  | sandbox OS user to run the command as |
+
+### daytona sandbox exit-action
+
+Delete, stop or pause a sandbox when one of its processes exits
+
+Arm, read and cancel a sandbox's process exit action: when the named process exits, optionally after a
+delay, the platform deletes, stops or pauses the sandbox. It is armed with your credential, from outside the
+sandbox, so no credential is placed inside it. A sandbox holds one process exit action at a time.
+
+```shell
+daytona sandbox exit-action
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona sandbox exit-action cancel`](#daytona-sandbox-exit-action-cancel) | Cancel a sandbox's process exit action before it fires |
+| [`daytona sandbox exit-action create`](#daytona-sandbox-exit-action-create) | Delete, stop or pause a sandbox when a process in it exits |
+| [`daytona sandbox exit-action get`](#daytona-sandbox-exit-action-get) | Show a sandbox's process exit action |
+
+### daytona sandbox exit-action cancel
+
+Cancel a sandbox's process exit action before it fires
+
+With --if-match, only the action with that id is
+cancelled: another one armed since is refused (412) and stays armed. Without it, the current action is read
+and cancelled. Requires write:sandboxes, and delete:sandboxes to cancel a delete action or one with no
+created_at (armed in a sandbox whose memory this one was restored from).
+
+```shell
+daytona sandbox exit-action cancel <sandbox> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--if-match` |  | `string` |  | the id of the action to cancel (from `get` or `create`); omitted, the current action is read and cancelled |
+
+### daytona sandbox exit-action create
+
+Delete, stop or pause a sandbox when a process in it exits
+
+Arm a process exit action on a running sandbox: once the process --pid exits and --delay has passed, the
+platform runs --action on the sandbox. The process is tracked by its identity, so a later process that reuses
+the PID does not keep the action from firing. A sandbox holds one action at a time: cancel the current one
+first. --action stop and pause need a persistent sandbox (pause: Linux, without volumes). Requires
+write:sandboxes, and delete:sandboxes for --action delete.
+Example (delete the sandbox once a job's process ends):
+
+```shell
+daytona sandbox exit-action create <sandbox> --pid 4242 --action delete --delay 30s
+```
+
+```shell
+daytona sandbox exit-action create <sandbox> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--action` |  | `string` |  | what to do once the process exits: delete, stop or pause (required) |
+| `--delay` |  | `DURATION` |  | how long to wait after the process exits before the action runs, at most 24h |
+| `--pid` |  | `int` |  | the ID of the process to watch, running in the sandbox (required) |
+
+### daytona sandbox exit-action get
+
+Show a sandbox's process exit action
+
+Show a sandbox's process exit action: status unset (none armed), armed (the process runs, or its delay has
+not passed) or fired, and the id `cancel --if-match` takes. Requires read:sandboxes.
+
+```shell
+daytona sandbox exit-action get <sandbox>
+```
 
 ### daytona sandbox fork
 
@@ -1721,7 +1799,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--cwd` |  | `string` |  | working directory of the shell, for every command in the session |
-| `--env` |  | `stringArray` |  | environment variable for every command in the session (KEY=VALUE, repeatable) |
+| `--env` |  | `stringArray` |  | environment variable for every command in the session (KEY=VALUE, repeatable); those commands and everything they start can read it, so attach HTTPS API credentials to the sandbox as project secrets |
 | `--login` |  | `bool` |  | start a login shell |
 | `--name` |  | `string` |  | live name of the session while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); usable in place of its id |
 | `--shell` |  | `string` |  | shell to run, a path or a name (a POSIX shell on Linux and macOS; default: the sandbox's) |

@@ -1,14 +1,12 @@
-import { Suspense, useMemo } from "react";
+import { useMemo } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import invariant from "tiny-invariant";
 
-import { Dialog } from "@phoenix/components/core/dialog";
-import { Loading } from "@phoenix/components/core/loading";
 import type { ViewportModalOverlayProps } from "@phoenix/components/core/overlay";
 import {
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components/core/overlay";
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import {
   DEFAULT_DECISION_EVALUATOR_STORE_VALUES,
@@ -33,25 +31,20 @@ export const EditDecisionDatasetEvaluatorSlideover = ({
   ...props
 }: EditDecisionDatasetEvaluatorSlideoverProps) => {
   return (
-    <ViewportModalOverlay {...props}>
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label="Edit decision evaluator">
-          {({ close }) => (
-            <Suspense fallback={<Loading />}>
-              {!!datasetEvaluatorId && (
-                <EditDecisionEvaluatorDialog
-                  datasetEvaluatorId={datasetEvaluatorId}
-                  datasetId={datasetId}
-                  updateConnectionIds={updateConnectionIds}
-                  onClose={close}
-                  onUpdate={onUpdate}
-                />
-              )}
-            </Suspense>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title="Edit decision evaluator" {...props}>
+      {(close, registerDirtyCheck) =>
+        !!datasetEvaluatorId && (
+          <EditDecisionEvaluatorDialog
+            datasetEvaluatorId={datasetEvaluatorId}
+            datasetId={datasetId}
+            updateConnectionIds={updateConnectionIds}
+            onClose={close}
+            registerDirtyCheck={registerDirtyCheck}
+            onUpdate={onUpdate}
+          />
+        )
+      }
+    </EvaluatorSlideover>
   );
 };
 
@@ -60,6 +53,7 @@ type EditDecisionEvaluatorDialogProps = {
   datasetId: string;
   updateConnectionIds?: string[];
   onClose: () => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   onUpdate?: () => void;
 };
 

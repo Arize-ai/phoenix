@@ -438,6 +438,12 @@ forward proxy where outbound proxy support is enabled.
 `secrets` accepts project secret names or `SandboxSecretAttachment`
 objects with `name` and an optional `env` alias.
 
+Any code in the sandbox can read the values passed in `env`. Pass
+credentials for HTTPS APIs in `secrets` instead: the sandbox sees only
+a placeholder under each attachment's environment variable, and the
+value reaches only HTTPS requests to the secret's allowed domains.
+Attaching secrets needs the `read:secrets` permission.
+
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
 `403` `FEATURE_NOT_ENABLED` (raised as
@@ -530,7 +536,9 @@ after 300 idle seconds.
 (see `images.build`). `region` and `cpu_arch` apply to both the
 build and the create: a Dockerfile-built image boots only in its own
 region, so it is built where the sandbox will run. `desktop` and
-`kvm` behave as on `create`.
+`kvm` behave as on `create`. Any code in the sandbox can read
+the values passed in `env`, so pass credentials for HTTPS APIs in
+`secrets` instead, as on `create`.
 
 #### DaytonaV2Client.create\_from\_snapshot
 
@@ -617,7 +625,9 @@ method has no `persistent`, `spot`, `cpu_arch` or `cpu_type`;
 `stop()`, `start()` and `pause()` do not apply to the sandbox,
 and a lifecycle policy with `on_timeout="stop"` or `"pause"` is
 refused. Every other option, the wait, and the returned handle behave
-as on `create`.
+as on `create`. Any code in the sandbox can read the values
+passed in `env`, so pass credentials for HTTPS APIs in `secrets`
+instead (a GB10 create takes neither yet).
 HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
 `wait_seconds` with the same key and body, as on `create`.
 
@@ -694,6 +704,8 @@ otherwise the API answers `403`
 `secrets` attaches project secrets by name or alias, as on `create`.
 Their values are available to HTTPS requests to the secret's allowed
 domains without entering the sandbox. Attaching needs `read:secrets`.
+Any code in the sandbox can read the values passed in `env`, so pass
+credentials for HTTPS APIs in `secrets` instead.
 
 `network_policy` sets the sandbox's egress policy, as on
 `create`: it applies from the sandbox's first boot. If the policy
@@ -1204,6 +1216,12 @@ forward proxy where outbound proxy support is enabled.
 `secrets` accepts project secret names or `SandboxSecretAttachment`
 objects with `name` and an optional `env` alias.
 
+Any code in the sandbox can read the values passed in `env`. Pass
+credentials for HTTPS APIs in `secrets` instead: the sandbox sees only
+a placeholder under each attachment's environment variable, and the
+value reaches only HTTPS requests to the secret's allowed domains.
+Attaching secrets needs the `read:secrets` permission.
+
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
 `403` `FEATURE_NOT_ENABLED` (raised as
@@ -1305,6 +1323,8 @@ otherwise the API answers `403`
 `secrets` attaches project secrets by name or alias, as on `create`.
 Their values are available to HTTPS requests to the secret's allowed
 domains without entering the sandbox. Attaching needs `read:secrets`.
+Any code in the sandbox can read the values passed in `env`, so pass
+credentials for HTTPS APIs in `secrets` instead.
 
 `network_policy` sets the sandbox's egress policy, as on
 `create`: it applies from the sandbox's first boot. If the policy
@@ -1371,7 +1391,9 @@ method has no `persistent`, `spot`, `cpu_arch` or `cpu_type`;
 `stop()`, `start()` and `pause()` do not apply to the sandbox,
 and a lifecycle policy with `on_timeout="stop"` or `"pause"` is
 refused. Every other option, the wait, and the returned handle behave
-as on `create`.
+as on `create`. Any code in the sandbox can read the values
+passed in `env`, so pass credentials for HTTPS APIs in `secrets`
+instead (a GB10 create takes neither yet).
 HTTP 503 and 429 other than `LIMIT_EXCEEDED` retry within
 `wait_seconds` with the same key and body, as on `create`.
 
@@ -1470,7 +1492,9 @@ after 300 idle seconds.
 (see `images.build`). `region` and `cpu_arch` apply to both the
 build and the create: a Dockerfile-built image boots only in its own
 region, so it is built where the sandbox will run. `desktop` and
-`kvm` behave as on `create`.
+`kvm` behave as on `create`. Any code in the sandbox can read
+the values passed in `env`, so pass credentials for HTTPS APIs in
+`secrets` instead, as on `create`.
 
 #### AsyncDaytonaV2Client.get
 
