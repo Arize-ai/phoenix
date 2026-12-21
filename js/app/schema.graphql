@@ -1075,6 +1075,11 @@ input CreateDatasetCodeEvaluatorInput {
   inputMapping: EvaluatorInputMappingInput = null
   outputConfigs: [AnnotationConfigInput!] = null
   description: String = null
+
+  """
+  Describes the evaluator's inputs, in the shape inputSchema returns. Only each property's description is stored; the inputs themselves come from the prompt's variables or the code's parameters, and describing one they do not declare is rejected. Only accepted with a new definition, not an existing evaluator.
+  """
+  inputSchema: JSON = null
 }
 
 input CreateDatasetDecisionEvaluatorInput {

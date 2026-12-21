@@ -1,13 +1,11 @@
-import { Suspense, useMemo } from "react";
+import { useMemo } from "react";
 
-import { Dialog } from "@phoenix/components/core/dialog";
-import { Loading } from "@phoenix/components/core/loading";
 import type { ViewportModalOverlayProps } from "@phoenix/components/core/overlay";
-import {
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components/core/overlay";
 import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
+import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import {
   DEFAULT_DECISION_EVALUATOR_STORE_VALUES,
@@ -27,29 +25,25 @@ export const CreateDecisionDatasetEvaluatorSlideover = ({
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
 } & Omit<ViewportModalOverlayProps, "children">) => {
   return (
-    <ViewportModalOverlay {...props}>
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label={getCreateEvaluatorTitle("decision")}>
-          {({ close }) => (
-            <Suspense fallback={<Loading />}>
-              {datasetId && (
-                <CreateDecisionEvaluatorDialog
-                  onClose={close}
-                  datasetId={datasetId}
-                  updateConnectionIds={updateConnectionIds}
-                  onEvaluatorCreated={onEvaluatorCreated}
-                />
-              )}
-            </Suspense>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title={getCreateEvaluatorTitle("decision")} {...props}>
+      {(close, registerDirtyCheck) =>
+        datasetId && (
+          <CreateDecisionEvaluatorDialog
+            onClose={close}
+            registerDirtyCheck={registerDirtyCheck}
+            datasetId={datasetId}
+            updateConnectionIds={updateConnectionIds}
+            onEvaluatorCreated={onEvaluatorCreated}
+          />
+        )
+      }
+    </EvaluatorSlideover>
   );
 };
 
 type CreateDecisionEvaluatorDialogProps = {
   onClose: () => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   datasetId: string;
   updateConnectionIds?: string[];
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;

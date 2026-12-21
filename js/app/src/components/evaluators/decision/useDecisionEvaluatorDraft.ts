@@ -248,3 +248,12 @@ export function useDecisionEvaluatorDraft({
 export type DecisionEvaluatorDraft = ReturnType<
   typeof useDecisionEvaluatorDraft
 >;
+
+/** Why a form whose Decision version is still loading cannot save yet. */
+export function getDecisionPendingReason(
+  draft: DecisionEvaluatorDraft
+): string | null {
+  return draft.isLoading || !draft.isVersionReady
+    ? "the form is still loading its Decision version; try again in a moment."
+    : null;
+}
