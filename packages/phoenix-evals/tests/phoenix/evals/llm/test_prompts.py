@@ -454,6 +454,21 @@ class TestNonStringValuesRenderAsJson:
         rendered = MustacheFormatter().render("Value: {{value}}", {"value": np.array([1, 2, 3])})
         assert rendered == "Value: [1, 2, 3]"
 
+    def test_single_element_array_keeps_its_list_shape(self) -> None:
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": np.array([5])})
+        assert rendered == "Value: [5]"
+
+    def test_unexpected_error_from_item_falls_back_to_str(self) -> None:
+        class RaisesOnItem:
+            def item(self) -> Any:
+                raise RuntimeError("no scalar here")
+
+            def __str__(self) -> str:
+                return "opaque value"
+
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": RaisesOnItem()})
+        assert rendered == "Value: opaque value"
+
     def test_mustache_section_values_keep_their_structure(self) -> None:
         rendered = MustacheFormatter().render(
             "{{#docs}}- {{text}}\n{{/docs}}{{^docs}}none{{/docs}}",
