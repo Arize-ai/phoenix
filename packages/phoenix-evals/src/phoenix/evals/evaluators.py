@@ -603,6 +603,10 @@ class Evaluator(ABC):
         classification evaluators have criteria; the default is empty."""
         return []
 
+    def _score_names(self) -> List[str]:
+        """The score names this evaluator may write to dataframe columns."""
+        return [self.name, *(c["name"] for c in self._describe_criteria())]
+
     def describe(self) -> "EvaluatorDescription":
         """
         Return a JSON-serializable description of the evaluator: its name, kind, direction,
@@ -1557,9 +1561,7 @@ def _prepare_dataframe_evaluation(
         result_df[execution_details_col] = [None] * len(dataframe)
         # Re-running an evaluator replaces its previous scores; if every row fails, no new
         # score is written, so an old column would otherwise survive next to FAILED details.
-        # A multi-criteria evaluator writes one score column per criterion name.
-        score_names = [evaluator_name, *(c["name"] for c in evaluator._describe_criteria())]
-        for score_name in dict.fromkeys(score_names):
+        for score_name in dict.fromkeys(evaluator._score_names()):
             score_col = f"{score_name}_score"
             if score_col in result_df.columns:
                 result_df[score_col] = [None] * len(dataframe)

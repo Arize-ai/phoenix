@@ -151,6 +151,15 @@ class PrecisionRecallFScore(Evaluator):
         self.zero_division = float(zero_division)
         self.positive_label = positive_label
 
+    def _score_names(self) -> List[str]:
+        suffix = (
+            ""
+            if (self.positive_label is not None or self.average == "macro")
+            else f"_{self.average}"
+        )
+        beta_name = _format_beta_for_name(self.beta)
+        return [self.name, f"precision{suffix}", f"recall{suffix}", f"{beta_name}{suffix}"]
+
     def _evaluate(self, eval_input: Mapping[str, Any]) -> List[Score]:
         expected_raw = eval_input["expected"]
         output_raw = eval_input["output"]

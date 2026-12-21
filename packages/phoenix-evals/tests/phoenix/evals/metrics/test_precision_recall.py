@@ -232,3 +232,70 @@ def test_precision_recall_fscore_errors(
 def test_precision_recall_fscore_rejects_non_finite_beta(beta: float) -> None:
     with pytest.raises(ValueError, match="beta must be finite and > 0"):
         PrecisionRecallFScore(beta=beta)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize(
+    "kwargs, expected_cols",
+    [
+        pytest.param(
+            {},
+            ["precision_score", "recall_score", "f1_score"],
+            id="macro-default",
+        ),
+        pytest.param(
+            {"beta": 0.5, "average": "micro"},
+            ["precision_micro_score", "recall_micro_score", "f0_5_micro_score"],
+            id="micro-f0_5",
+        ),
+        pytest.param(
+            {"average": "weighted", "positive_label": "a"},
+            ["precision_score", "recall_score", "f1_score"],
+            id="positive-label-overrides-suffix",
+        ),
+    ],
+)
+async def test_rerun_clears_precision_recall_scores_when_every_row_fails(
+    run_async: bool,
+    kwargs: Dict[str, Any],
+    expected_cols: List[str],
+) -> None:
+    import pandas as pd
+    from phoenix.evals import async_evaluate_dataframe, evaluate_dataframe
+
+    evaluator = PrecisionRecallFScore(**kwargs)
+
+    async def run(df: pd.DataFrame) -> pd.DataFrame:
+        options: Dict[str, Any] = dict(
+            dataframe=df,
+            evaluators=[evaluator],
+            exit_on_error=False,
+            max_retries=0,
+            hide_tqdm_bar=True,
+        )
+        if run_async:
+            return await async_evaluate_dataframe(**options)
+        return evaluate_dataframe(**options)
+
+    first = await run(
+        pd.DataFrame(
+            {
+                "expected": [["a", "b"], ["a", "a"]],
+                "output": [["a", "a"], ["a", "b"]],
+            }
+        )
+    )
+    for col in expected_cols:
+        assert all(score is not None for score in first[col])
+
+    # Mutate inputs so every row fails validation on re-evaluation.
+    failing = first.copy()
+    failing["expected"] = [[], []]
+    failing["output"] = [[], []]
+    result = await run(failing)
+
+    statuses = [d["status"] for d in result["precision_recall_fscore_execution_details"]]
+    assert statuses == ["FAILED", "FAILED"]
+    for col in expected_cols:
+        assert result[col].tolist() == [None, None]
