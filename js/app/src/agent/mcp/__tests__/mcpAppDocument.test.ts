@@ -40,7 +40,6 @@ describe("getMcpAppDocument", () => {
       csp: {
         connectDomains: [],
         resourceDomains: ["https://avatars.example.com"],
-        frameDomains: [],
         baseUriDomains: [],
       },
     });
@@ -91,7 +90,7 @@ describe("getMcpAppDocument", () => {
           _meta: {
             ui: {
               csp: {
-                frameDomains: ["'self'", "https://frames.example.com", 7],
+                connectDomains: ["'self'", "https://api.example.com", 7],
               },
             },
           },
@@ -99,7 +98,7 @@ describe("getMcpAppDocument", () => {
       ],
     });
 
-    expect(document?.csp.frameDomains).toEqual(["https://frames.example.com"]);
+    expect(document?.csp.connectDomains).toEqual(["https://api.example.com"]);
   });
 
   it("returns null when the result holds no HTML", () => {
@@ -163,6 +162,36 @@ describe("buildMcpAppContentSecurityPolicy", () => {
   });
 });
 
+describe("the frame origins an app declares", () => {
+  const frameDomains = ["https://frames.example.com"];
+
+  it("are left out of the CSP Phoenix reports to the app", () => {
+    const document = getMcpAppDocument({
+      contents: [
+        {
+          uri: "ui://x",
+          mimeType: "text/html;profile=mcp-app",
+          text: "<p>app</p>",
+          _meta: { ui: { csp: { frameDomains } } },
+        },
+      ],
+    });
+
+    expect(document?.csp).not.toHaveProperty("frameDomains");
+  });
+
+  it("don't let the app page embed or become a page from them", () => {
+    const policy = buildMcpAppContentSecurityPolicy({ frameDomains });
+
+    expect(getDirective({ policy, name: "frame-src" })).toBe(
+      "frame-src 'none'"
+    );
+    expect(
+      getProxyPolicy(buildMcpAppSandboxProxySrcDoc({ colorScheme: "dark" }))
+    ).toBe("frame-src 'none'");
+  });
+});
+
 describe("buildMcpAppSrcDoc", () => {
   it("puts the CSP before any of the page's markup", () => {
     const srcDoc = buildMcpAppSrcDoc({
@@ -187,38 +216,8 @@ function getProxyPolicy(proxySrcDoc: string): string | undefined {
 }
 
 describe("buildMcpAppSandboxProxySrcDoc", () => {
-  it("lets the app's frame load nothing but the app page by default", () => {
-    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
-      frameDomains: [],
-      colorScheme: "dark",
-    });
-
-    expect(getProxyPolicy(proxySrcDoc)).toBe("frame-src &#39;none&#39;");
-  });
-
-  it("restricts only frames, so the app's own policy is not narrowed", () => {
-    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
-      frameDomains: ["https://frames.example.com"],
-      colorScheme: "dark",
-    });
-
-    expect(getProxyPolicy(proxySrcDoc)).toBe(
-      "frame-src https://frames.example.com"
-    );
-  });
-
-  it("drops declared frame values that are not origins", () => {
-    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
-      frameDomains: ["*", "https://ok.example.com; script-src *", "data:"],
-      colorScheme: "dark",
-    });
-
-    expect(getProxyPolicy(proxySrcDoc)).toBe("frame-src &#39;none&#39;");
-  });
-
   it("gives the app's frame a sandbox without allow-same-origin", () => {
     const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
-      frameDomains: [],
       colorScheme: "dark",
     });
 
@@ -244,7 +243,6 @@ describe("the color scheme of an app's frames", () => {
 
   it("gives the proxy and the app's frame the same color scheme", () => {
     const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
-      frameDomains: [],
       colorScheme: "light",
     });
 

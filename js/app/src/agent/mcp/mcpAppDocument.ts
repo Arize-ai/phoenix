@@ -94,7 +94,6 @@ export function getMcpAppDocument(
       csp: {
         connectDomains: getCspSources(csp.connectDomains),
         resourceDomains: getCspSources(csp.resourceDomains),
-        frameDomains: getCspSources(csp.frameDomains),
         baseUriDomains: getCspSources(csp.baseUriDomains),
       },
     };
@@ -122,7 +121,8 @@ function buildDirective({
  * Build the Content-Security-Policy an app page runs under. By default the
  * page may run its own inline scripts and styles and load nothing from the
  * network; the origins it declares in `_meta.ui.csp` open only the matching
- * directives.
+ * directives. The frame origins it declares (`frameDomains`) are not
+ * honored: see `buildMcpAppSandboxProxySrcDoc`.
  * @param csp - the CSP the resource declared
  */
 export function buildMcpAppContentSecurityPolicy(
@@ -137,7 +137,7 @@ export function buildMcpAppContentSecurityPolicy(
     ["font-src", ["data:", ...resourceSources]],
     ["media-src", ["data:", "blob:", ...resourceSources]],
     ["connect-src", getCspSources(csp.connectDomains)],
-    ["frame-src", getCspSources(csp.frameDomains)],
+    ["frame-src", []],
     ["base-uri", getCspSources(csp.baseUriDomains)],
     ["form-action", []],
     ["object-src", []],
@@ -221,27 +221,27 @@ const buildSandboxProxyScript = (colorScheme: McpAppColorScheme) => `(() => {
  * always navigate its own frame, and no CSP of its own stops that, so a
  * single frame lets an app send what it read to any URL and hands the bridge
  * to whatever page loads there. A frame's navigations are checked against
- * its parent's `frame-src`, so the proxy's policy keeps the app's frame on
- * the app page, or on the origins the app declared in `frameDomains`.
+ * its parent's `frame-src`, so the proxy's `frame-src 'none'` keeps the app's
+ * frame on the app page.
+ *
+ * The frame origins an app declares (`frameDomains`) are not honored. A page
+ * on such an origin would run without the app's policy and still hold the
+ * bridge, and the declaration comes from the untrusted resource. The app's
+ * frame inherits this policy, so the app can't embed other pages either.
  *
  * The proxy's policy has only `frame-src`: a `srcdoc` child inherits its
  * parent's policy, so anything more would also restrict the app. The proxy
  * relays messages between Phoenix and the app's frame, and takes the app
  * page only from Phoenix.
- * @param params.frameDomains - the frame origins the app declared
  * @param params.colorScheme - the chat's color scheme when the app loads,
  *   which the proxy and the app's frame both use
  */
 export function buildMcpAppSandboxProxySrcDoc({
-  frameDomains,
   colorScheme,
 }: {
-  frameDomains: string[] | undefined;
   colorScheme: McpAppColorScheme;
 }): string {
-  const policy = escape(
-    buildDirective({ name: "frame-src", sources: getCspSources(frameDomains) })
-  );
+  const policy = "frame-src 'none'";
   return [
     "<!DOCTYPE html>",
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
