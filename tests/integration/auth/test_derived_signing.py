@@ -28,9 +28,9 @@ def test_issued_token_verifies_with_the_expected_key(
     _assert_issued_token_verifies_with_secret_configuration(_app, _secret_configuration)
 
 
-# Each LDAP app is a test argument, not a parametrized request.getfixturevalue() lookup,
-# so that a rerun after a failed server start starts a new server: pytest-rerunfailures
-# clears a cached fixture error only for the fixtures in a test's static closure.
+# Each test takes its LDAP app as an argument so that a rerun after a failed server
+# start starts a new server: pytest-rerunfailures clears a cached fixture error only
+# for fixtures in a test's static closure, which excludes request.getfixturevalue().
 def test_ldap_no_sign_up_app_verifies_with_the_expected_key(
     _app_ldap_no_sign_up: _AppInfo, _secret_configuration: str
 ) -> None:
