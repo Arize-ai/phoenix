@@ -139,7 +139,10 @@ export function describeOpenedGalleryForm(item: GalleryItemToOpen): string {
       `${item.template.name} template. Read it with evaluators.llm.read and ` +
       "evaluators.project.scope.read, change it with evaluators.llm.edit and " +
       "evaluators.project.scope.edit, test it with " +
-      "evaluators.project.bench.run, and save it with evaluators.llm.submit."
+      "evaluators.project.bench.run, and save it with evaluators.llm.submit. " +
+      "To run it on a decision model instead, the user picks one on the " +
+      "Decision tab of the form's model menu, which turns the form into a " +
+      "decision evaluator form."
     );
   }
   if (item.evaluator.opensAs === "copy") {

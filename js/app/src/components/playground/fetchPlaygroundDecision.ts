@@ -1,4 +1,4 @@
-import { fetchQuery, graphql } from "react-relay";
+import { fetchQuery, graphql, readInlineData } from "react-relay";
 
 import { TemplateFormats } from "@phoenix/components/templateEditor/constants";
 import {
@@ -15,14 +15,68 @@ import { createDecisionTaskInstance } from "@phoenix/store/playground";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
 import type {
-  fetchPlaygroundDecisionQuery,
-  fetchPlaygroundDecisionQuery$data,
-} from "./__generated__/fetchPlaygroundDecisionQuery.graphql";
+  fetchPlaygroundDecision_decisionVersion$data,
+  fetchPlaygroundDecision_decisionVersion$key,
+} from "./__generated__/fetchPlaygroundDecision_decisionVersion.graphql";
+import type { fetchPlaygroundDecisionQuery } from "./__generated__/fetchPlaygroundDecisionQuery.graphql";
 import {
   type SavedDecisionVersion,
   savedDecisionVersionToDraft,
   toSavedDecisionQuestions,
 } from "./savedDecisionUtils";
+
+const decisionVersionFragment = graphql`
+  fragment fetchPlaygroundDecision_decisionVersion on DecisionVersion @inline {
+    id
+    modelProvider
+    modelName
+    customProvider {
+      id
+      name
+    }
+    templateFormat
+    state {
+      __typename
+      ... on DecisionTextState {
+        text
+      }
+      ... on DecisionJsonState {
+        json
+      }
+    }
+    questions {
+      __typename
+      ... on DecisionPredicateQuestion {
+        name
+        instructions
+        criteria {
+          true
+          false
+        }
+      }
+      ... on DecisionChoiceQuestion {
+        name
+        instructions
+        choices {
+          value
+          description
+        }
+      }
+      ... on DecisionScaleQuestion {
+        name
+        instructions
+        levels {
+          label
+          description
+        }
+      }
+    }
+    decision {
+      id
+      name
+    }
+  }
+`;
 
 const decisionVersionQuery = graphql`
   query fetchPlaygroundDecisionQuery(
@@ -32,62 +86,15 @@ const decisionVersionQuery = graphql`
   ) {
     decision: node(id: $decisionId) {
       ... on Decision {
-        id
-        name
         version(versionId: $versionId, tagName: $tagName) {
-          id
-          modelProvider
-          modelName
-          customProvider {
-            id
-            name
-          }
-          templateFormat
-          state {
-            __typename
-            ... on DecisionTextState {
-              text
-            }
-            ... on DecisionJsonState {
-              json
-            }
-          }
-          questions {
-            __typename
-            ... on DecisionPredicateQuestion {
-              name
-              instructions
-              criteria {
-                true
-                false
-              }
-            }
-            ... on DecisionChoiceQuestion {
-              name
-              instructions
-              choices {
-                value
-                description
-              }
-            }
-            ... on DecisionScaleQuestion {
-              name
-              instructions
-              levels {
-                label
-                description
-              }
-            }
-          }
+          ...fetchPlaygroundDecision_decisionVersion
         }
       }
     }
   }
 `;
 
-type FetchedVersion = NonNullable<
-  NonNullable<fetchPlaygroundDecisionQuery$data["decision"]>["version"]
->;
+type FetchedVersion = fetchPlaygroundDecision_decisionVersion$data;
 
 /** A fetched version or frozen experiment task in the shape the draft conversion reads. */
 export function toSavedDecisionVersion(
@@ -138,17 +145,19 @@ export async function fetchDecisionVersion({
     { decisionId, versionId: decisionVersionId, tagName },
     { fetchPolicy: "network-only" }
   ).toPromise();
-  const decision = data?.decision;
-  const version = decision?.version;
+  const versionRef = data?.decision?.version;
+  return versionRef ? readFetchedDecisionVersion(versionRef) : null;
+}
 
-  if (!decision?.id || !decision.name || !version) {
-    return null;
-  }
-
+/** A saved decision version, read from a spread of its fragment. */
+export function readFetchedDecisionVersion(
+  versionRef: fetchPlaygroundDecision_decisionVersion$key
+): FetchedDecisionVersion {
+  const version = readInlineData(decisionVersionFragment, versionRef);
   return {
     decision: {
-      id: decision.id,
-      name: decision.name,
+      id: version.decision.id,
+      name: version.decision.name,
       versionId: version.id,
     },
     version: toSavedDecisionVersion(version),

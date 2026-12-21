@@ -110,6 +110,7 @@ import {
   authenticatedRootLoader,
   CopyCodeProjectEvaluatorPage,
   CopyDecisionProjectEvaluatorPage,
+  DuplicateProjectEvaluatorPage,
   CopyLlmProjectEvaluatorPage,
   dashboardsLoader,
   DashboardsEmptyPage,
@@ -374,6 +375,17 @@ const projectEvaluatorCreationRoutes = (
           label: "Copy Decision Evaluator Into Project",
           description:
             "Create a new, independent project decision evaluator seeded from a copy of an existing decision evaluator's decision version and scoring. The evaluatorId route param uses the GraphQL Evaluator.id Relay node ID of the evaluator being copied.",
+        },
+      }}
+    />
+    <Route
+      path="new/duplicate/:projectEvaluatorId/:duplicateKind"
+      element={<DuplicateProjectEvaluatorPage />}
+      handle={{
+        agentRoute: {
+          label: "Duplicate Project Evaluator",
+          description:
+            "Create a new project evaluator from a copy of an existing LLM or decision project evaluator: its definition, input mapping and scope. The duplicateKind segment (llm or decision) names the kind the copy is created as; a copy of the other kind is converted from the source. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
         },
       }}
     />
