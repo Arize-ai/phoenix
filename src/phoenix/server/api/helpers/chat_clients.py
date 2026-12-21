@@ -1382,13 +1382,9 @@ class PerplexityClient(OpenAICompatibleClient):
         "stepfun-ai/Step-5",
         "moonshotai/Kimi-K3.1-Pro",
         "moonshotai/Kimi-K3",
-        "moonshotai/Kimi-K2.5",
         "deepseek-ai/DeepSeek-V4.1-Flash",
         "zai-org/GLM-5.3",
         "zai-org/GLM-5.3-Flash",
-        "Qwen/Qwen4-Max",
-        "Qwen/Qwen3-235B-A22B-Thinking-2507",
-        "deepseek-ai/DeepSeek-R1",
     ],
 )
 class TogetherClient(OpenAICompatibleClient):
