@@ -3,12 +3,14 @@ import { GenerativeProviderIcon } from "@phoenix/components/generative/Generativ
 import {
   AgnoSVG,
   AnthropicSVG,
+  AntigravitySVG,
   AutogenSVG,
   BasetenSVG,
   BedrockSVG,
   BeeAISVG,
   ClaudeSVG,
   CloudflareSVG,
+  CursorSVG,
   CrewAISVG,
   DifySVG,
   DSPYSVG,
@@ -24,6 +26,12 @@ import {
   MastraSVG,
   MistralAISVG,
   OpenAISVG,
+  OpenCodeSVG,
+  GitHubCopilotSVG,
+  KiroSVG,
+  DevinSVG,
+  OhMyPiSVG,
+  TypeSafeSVG,
   OpenRouterSVG,
   PortkeySVG,
   PydanticAISVG,
@@ -67,6 +75,8 @@ import {
   getTogetherCodePython,
   getTogetherCodeTypescript,
   getVercelAiSdkCodeTypescript,
+  getTypeSafeCodePython,
+  getTypeSafeCodeTypescript,
   getXaiCodePython,
   getXaiCodeTypescript,
 } from "@phoenix/components/project/integrationSnippets";
@@ -97,6 +107,9 @@ const TOGETHER_ENV: readonly EnvVar[] = [
 const XAI_ENV: readonly EnvVar[] = [
   { name: "XAI_API_KEY", value: "<your-xai-api-key>" },
 ];
+const TYPESAFE_ENV: readonly EnvVar[] = [
+  { name: "TYPESAFE_API_KEY", value: "<your-typesafe-api-key>" },
+];
 const BASETEN_ENV: readonly EnvVar[] = [
   { name: "BASETEN_API_KEY", value: "<your-baseten-api-key>" },
 ];
@@ -109,6 +122,7 @@ export const DEFAULT_INTEGRATION_ID = "phoenix-otel";
 
 export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
   {
+    kind: "app",
     id: "phoenix-otel",
     name: "Trace your app",
     icon: <Icon svg={<Icons.Trace />} />,
@@ -132,7 +146,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "langgraph",
+    category: "agent-frameworks",
     name: "LangGraph",
     icon: <LangGraphSVG />,
     configs: {
@@ -168,7 +184,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "langchain",
+    category: "agent-frameworks",
     name: "LangChain",
     icon: <LangChainSVG />,
     configs: {
@@ -202,7 +220,22 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "coding-agent",
+    id: "claude-code",
+    name: "Claude Code",
+    icon: <ClaudeSVG />,
+    installerName: "claude",
+    projectName: "claude-code",
+    docsDirectory: "claude_code",
+    finishStep: {
+      description: "Start a session.",
+      command: 'claude -p "hello"',
+    },
+  },
+  {
+    kind: "app",
     id: "openai",
+    category: "model-providers",
     name: "OpenAI",
     icon: <OpenAISVG />,
     configs: {
@@ -235,7 +268,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "llama-index",
+    category: "agent-frameworks",
     name: "LlamaIndex",
     icon: <LlamaIndexSVG />,
     configs: {
@@ -256,7 +291,28 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "coding-agent",
+    id: "codex",
+    name: "Codex",
+    icon: <OpenAISVG />,
+    installerName: "codex",
+    projectName: "codex",
+    docsDirectory: "codex",
+    finishStep: {
+      description: (
+        <>
+          Codex runs new hooks only after you approve them. Start{" "}
+          <code>codex</code>, run <code>/hooks</code>, and approve the{" "}
+          <code>arize-harness hook codex</code> entries. Then run a task.
+        </>
+      ),
+      command: 'codex exec "Say hello"',
+    },
+  },
+  {
+    kind: "app",
     id: "agno",
+    category: "agent-frameworks",
     name: "Agno",
     icon: <AgnoSVG />,
     configs: {
@@ -277,7 +333,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "openai-agents",
+    category: "agent-frameworks",
     name: "OpenAI Agents",
     icon: <OpenAISVG />,
     configs: {
@@ -310,7 +368,21 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "coding-agent",
+    id: "cursor",
+    name: "Grok Build",
+    icon: <CursorSVG />,
+    installerName: "cursor",
+    projectName: "cursor",
+    docsDirectory: "cursor",
+    finishStep: {
+      description: "Use Grok Build as usual.",
+    },
+  },
+  {
+    kind: "app",
     id: "strands-agents",
+    category: "agent-frameworks",
     name: "Strands Agents",
     icon: <StrandsAgentsSVG />,
     configs: {
@@ -330,7 +402,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "haystack",
+    category: "agent-frameworks",
     name: "Haystack",
     icon: <HaystackSVG />,
     configs: {
@@ -343,7 +417,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "google-adk",
+    category: "agent-frameworks",
     name: "Google ADK",
     icon: <GoogleADKSVG />,
     configs: {
@@ -356,7 +432,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "gemini",
+    category: "model-providers",
     name: "Gemini",
     icon: <GeminiSVG />,
     configs: {
@@ -369,7 +447,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "litellm",
+    category: "gateways",
     name: "LiteLLM",
     icon: <LiteLLMSVG />,
     configs: {
@@ -382,7 +462,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "vercel-ai-sdk",
+    category: "agent-frameworks",
     name: "AI SDK",
     icon: <VercelSVG />,
     configs: {
@@ -403,7 +485,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "anthropic",
+    category: "model-providers",
     name: "Anthropic",
     icon: <AnthropicSVG />,
     configs: {
@@ -436,7 +520,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "claude-agent-sdk",
+    category: "agent-frameworks",
     name: "Claude Agent SDK",
     icon: <ClaudeSVG />,
     configs: {
@@ -451,7 +537,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "bedrock",
+    category: "model-providers",
     name: "Bedrock",
     icon: <BedrockSVG />,
     configs: {
@@ -470,7 +558,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "dspy",
+    category: "agent-frameworks",
     name: "DSPy",
     icon: <DSPYSVG />,
     configs: {
@@ -483,7 +573,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "crewai",
+    category: "agent-frameworks",
     name: "CrewAI",
     icon: <CrewAISVG />,
     configs: {
@@ -496,7 +588,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "vertex-ai",
+    category: "model-providers",
     name: "VertexAI",
     icon: <VertexAISVG />,
     configs: {
@@ -509,7 +603,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "portkey",
+    category: "gateways",
     name: "Portkey",
     icon: <PortkeySVG />,
     configs: {
@@ -521,7 +617,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "smolagents",
+    category: "agent-frameworks",
     name: "Smolagents",
     icon: <HuggingFaceSVG />,
     configs: {
@@ -534,7 +632,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "pydantic-ai",
+    category: "agent-frameworks",
     name: "PydanticAI",
     icon: <PydanticAISVG />,
     configs: {
@@ -546,7 +646,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "beeai",
+    category: "agent-frameworks",
     name: "BeeAI",
     icon: <BeeAISVG />,
     configs: {
@@ -564,7 +666,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "mastra",
+    category: "agent-frameworks",
     name: "Mastra",
     icon: <MastraSVG />,
     configs: {
@@ -585,7 +689,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "tanstack-ai",
+    category: "agent-frameworks",
     name: "TanStack AI",
     icon: <TanStackAISVG />,
     configs: {
@@ -606,7 +712,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "mistral-ai",
+    category: "model-providers",
     name: "MistralAI",
     icon: <MistralAISVG />,
     configs: {
@@ -619,7 +727,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "groq",
+    category: "model-providers",
     name: "Groq",
     icon: <GroqSVG />,
     configs: {
@@ -632,7 +742,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "autogen",
+    category: "agent-frameworks",
     name: "AutoGen",
     icon: <AutogenSVG />,
     configs: {
@@ -644,7 +756,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "openrouter",
+    category: "gateways",
     name: "OpenRouter",
     icon: <OpenRouterSVG />,
     configs: {
@@ -677,7 +791,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "cerebras",
+    category: "model-providers",
     name: "Cerebras",
     icon: <GenerativeProviderIcon provider="CEREBRAS" height={32} />,
     configs: {
@@ -710,7 +826,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "fireworks",
+    category: "model-providers",
     name: "Fireworks",
     icon: <GenerativeProviderIcon provider="FIREWORKS" height={32} />,
     configs: {
@@ -743,7 +861,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "perplexity",
+    category: "model-providers",
     name: "Perplexity",
     icon: <GenerativeProviderIcon provider="PERPLEXITY" height={32} />,
     configs: {
@@ -776,7 +896,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "together",
+    category: "model-providers",
     name: "Together",
     icon: <GenerativeProviderIcon provider="TOGETHER" height={32} />,
     configs: {
@@ -809,7 +931,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "xai",
+    category: "model-providers",
     name: "xAI",
     icon: <GenerativeProviderIcon provider="XAI" height={32} />,
     configs: {
@@ -842,7 +966,44 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
+    id: "typesafe",
+    category: "model-providers",
+    name: "TypeSafe AI",
+    icon: <TypeSafeSVG />,
+    configs: {
+      Python: {
+        packages: [
+          "arize-phoenix-otel",
+          "openinference-instrumentation-typesafe",
+          "typesafe-sdk",
+        ],
+        getImplementationCode: getTypeSafeCodePython,
+        envVars: TYPESAFE_ENV,
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
+        githubHref:
+          "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-typesafe",
+      },
+      TypeScript: {
+        packages: [
+          "@arizeai/phoenix-otel",
+          "@arizeai/openinference-instrumentation-typesafe",
+          "@typesafe-ai/sdk",
+        ],
+        getImplementationCode: getTypeSafeCodeTypescript,
+        envVars: TYPESAFE_ENV,
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript",
+        githubHref:
+          "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-typesafe",
+      },
+    },
+  },
+  {
+    kind: "app",
     id: "baseten",
+    category: "model-providers",
     name: "Baseten",
     icon: <BasetenSVG />,
     configs: {
@@ -875,7 +1036,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "cloudflare",
+    category: "model-providers",
     name: "Cloudflare Workers AI",
     icon: <CloudflareSVG />,
     configs: {
@@ -908,7 +1071,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "cloudflare-ai-gateway",
+    category: "gateways",
     name: "Cloudflare AI Gateway",
     icon: <CloudflareSVG />,
     configs: {
@@ -919,7 +1084,9 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "dify",
+    category: "agent-frameworks",
     name: "Dify",
     icon: <DifySVG />,
     configs: {
@@ -930,6 +1097,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     },
   },
   {
+    kind: "app",
     id: "openllmetry",
     name: "OpenLLMetry",
     icon: <TraceLoopSVG />,
@@ -944,10 +1112,103 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenLLMetryCodePython,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/tracing/concepts-tracing/translating-conventions",
+          "https://arize.com/docs/phoenix/integrations/python/openllmetry/openllmetry-tracing",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openllmetry",
       },
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "github-copilot",
+    name: "GitHub Copilot",
+    icon: <GitHubCopilotSVG />,
+    installerName: "copilot",
+    projectName: "copilot",
+    docsDirectory: "copilot",
+    finishStep: {
+      description:
+        "Hooks are per repository. Run the install from the repo root, and again in each repo you want traced.",
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "gemini-cli",
+    name: "Gemini CLI",
+    icon: <GeminiSVG />,
+    installerName: "gemini",
+    projectName: "gemini",
+    docsDirectory: "gemini",
+    finishStep: {
+      description: "Start a session.",
+      command: 'gemini -p "hello"',
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "antigravity",
+    name: "Antigravity",
+    icon: <AntigravitySVG />,
+    installerName: "antigravity",
+    projectName: "antigravity",
+    docsDirectory: "antigravity",
+    finishStep: {
+      description: "Use the Antigravity CLI or IDE as usual.",
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "kiro-cli",
+    name: "Kiro CLI",
+    icon: <KiroSVG />,
+    installerName: "kiro",
+    projectName: "kiro",
+    docsDirectory: "kiro",
+    finishStep: {
+      description: (
+        <>
+          Only the <code>arize-traced</code> agent is traced.
+        </>
+      ),
+      command: "kiro-cli chat --agent arize-traced",
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "opencode",
+    name: "opencode",
+    icon: <OpenCodeSVG />,
+    installerName: "opencode",
+    projectName: "opencode",
+    docsDirectory: "opencode",
+    finishStep: {
+      description: "Start a session. It loads the plugin when it starts.",
+      command: "opencode",
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "devin",
+    name: "Devin",
+    icon: <DevinSVG />,
+    installerName: "devin",
+    projectName: "devin",
+    docsDirectory: "devin",
+    finishStep: {
+      description: "Start a Devin session as usual.",
+    },
+  },
+  {
+    kind: "coding-agent",
+    id: "oh-my-pi",
+    name: "Oh My Pi",
+    icon: <OhMyPiSVG />,
+    installerName: "omp",
+    projectName: "omp",
+    docsDirectory: "omp",
+    finishStep: {
+      description: "Start a session. It loads the extension when it starts.",
+      command: "omp",
     },
   },
 ];

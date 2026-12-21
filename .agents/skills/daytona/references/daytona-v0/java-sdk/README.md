@@ -82,7 +82,7 @@ DaytonaConfig config = new DaytonaConfig.Builder()
 Daytona daytona = new Daytona(config);
 ```
 
-For more information on configuring the Daytona SDK, see [API keys](../platform/api-keys.md#authentication).
+For more information on configuring the Daytona SDK, see [authentication](./authentication.md#authenticate-the-sdk).
 
 ## Real-time state updates
 
@@ -134,10 +134,14 @@ The Java SDK reference documents the following modules:
 - [Git](./git.md)
 - [Image](./image.md)
 - [LspServer](./lsp-server.md)
+- [NodeExecuteOptions](./node-execute-options.md)
+- [NodeResources](./node-resources.md)
 - [Process](./process.md)
 - [Pty](./pty.md)
 - [PtyHandle](./pty-handle.md)
 - [Sandbox](./sandbox.md)
+- [SandboxNode](./sandbox-node.md)
+- [SandboxNodes](./sandbox-nodes.md)
 - [SecretService](./secret-service.md)
 - [SnapshotService](./snapshot.md)
 - [VolumeService](./volume-service.md)

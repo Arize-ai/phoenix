@@ -1,7 +1,13 @@
 ## Contents
 
 - AsyncSandbox
+- AsyncSandboxNode
+- AsyncSandboxNodeProcess
+- AsyncSandboxNodeFileSystem
+- AsyncSandboxNodeCollection
 - Resources
+- CreateSandboxResources
+- NodeResources
 - ListSandboxesQuery
 - SandboxMetrics
 
@@ -12,7 +18,6 @@
 ## AsyncSandbox
 
 ```python
-@with_events
 class AsyncSandbox(SandboxDto)
 ```
 
@@ -116,6 +121,23 @@ kvm = None
 
 pyright: ignore[reportRedeclaration]
 
+##### nodes: `AsyncSandboxNodeCollection`
+
+```python
+nodes = None
+```
+
+pyright: ignore[reportGeneralTypeIssues, reportIncompatibleVariableOverride]
+
+#### AsyncSandbox.to\_dict
+
+```python
+@override
+def to_dict() -> dict[str, Any]
+```
+
+Return the API representation, omitting node membership synthesized by the SDK.
+
 #### AsyncSandbox.\_\_init\_\_
 
 ```python
@@ -137,7 +159,8 @@ Initialize a new Sandbox instance.
 - `toolbox_api` _ApiClient_ - API client for toolbox operations.
 - `sandbox_api` _SandboxApi_ - API client for Sandbox operations.
 - `language` _str_ - Language code for the Sandbox code_run.
-- `subscription_manager` - AsyncEventSubscriptionManager for real-time updates.
+- `subscription_manager` - AsyncEventSubscriptionManager used for state events while waiting
+  for a state change.
 - `pool_tracker` _AsyncPoolSaturationTracker | None_ - Tracker for connection pool saturation.
 
 #### AsyncSandbox.refresh\_data
@@ -223,7 +246,8 @@ async def get_metrics_latest() -> SandboxMetrics
 Gets the most recent resource usage sample directly from the Sandbox daemon.
 
 Unlike :meth:`get_metrics`, which returns aggregated historical samples, this returns
-the single current reading without going through the telemetry backend.
+the single current reading without going through the telemetry backend, so it is the
+reliable call for the current CPU, memory and disk usage of a running Sandbox.
 
 **Returns**:
 
@@ -242,6 +266,8 @@ Gets historical time-series resource usage metrics for the Sandbox.
 
 When the deployment runs a dedicated Analytics API, metrics are fetched from it
 directly; otherwise they are fetched through the control-plane telemetry proxy.
+For the current usage of a running Sandbox, use :meth:`get_metrics_latest`, which
+reads the live sample from the Sandbox daemon and does not go through the Analytics API.
 
 **Arguments**:
 
@@ -253,6 +279,16 @@ directly; otherwise they are fetched through the control-plane telemetry proxy.
 **Returns**:
 
 - `list[SandboxMetrics]` - Time-ordered usage samples over the requested range.
+
+
+**Raises**:
+
+- `DaytonaNotFoundError` - The Sandbox was not found, for example because it has been
+  deleted. Retrying does not help.
+- `DaytonaRateLimitError` - The request was rate limited, for example its access check
+  on a burst of first calls across many Sandboxes. Retry after the delay in the
+  ``Retry-After`` response header (``error.headers``).
+- `DaytonaAuthenticationError` - The API key or token was not accepted.
 
 #### AsyncSandbox.create\_lsp\_server
 
@@ -480,6 +516,9 @@ async def stop(timeout: float | None = 60, force: bool = False)
 
 Stops the Sandbox and waits for it to be fully stopped.
 
+For a multi-node GPU Sandbox this irreversibly destroys the complete
+gang and all ephemeral local data; it cannot be started again.
+
 **Arguments**:
 
 - `timeout` _float | None_ - Maximum time to wait in seconds. 0 means no timeout. Default is 60 seconds.
@@ -508,16 +547,29 @@ print("Sandbox stopped successfully")
 async def delete(timeout: float | None = 60, wait: bool = False) -> None
 ```
 
-Deletes the Sandbox.
+Requests deletion of the Sandbox and returns without waiting for it to be destroyed, unless ``wait`` is True.
 
-By default returns as soon as the deletion request is accepted (fire-and-forget).
-Pass ``wait=True`` to block until the Sandbox reaches the 'destroyed' state.
+By default returns as soon as the deletion request is accepted, so the Sandbox can still be
+returned by ``get()`` and ``list()`` for a short time. Pass ``wait=True`` to block until the
+Sandbox reaches the 'destroyed' state.
 
 **Arguments**:
 
 - `timeout` _float | None_ - Timeout (in seconds) for the request and, when ``wait``
   is True, for reaching 'destroyed'. 0 means no timeout. Default is 60 seconds.
 - `wait` _bool_ - If True, wait until the Sandbox is destroyed. Defaults to False.
+
+
+**Example**:
+
+```python
+async with AsyncDaytona() as daytona:
+    sandbox = await daytona.create()
+    # ... use sandbox ...
+    await sandbox.delete()  # Returns once the deletion request is accepted
+    # Or, to return once the Sandbox is destroyed:
+    # await sandbox.delete(wait=True)
+```
 
 #### AsyncSandbox.wait\_for\_sandbox\_start
 
@@ -678,7 +730,8 @@ Sets the TTL (time to live) for the Sandbox.
 
 The Sandbox will be destroyed after the specified number of minutes, counted as
 wall-clock time from the current moment, regardless of its state (started, stopped,
-paused, or archived). Setting to 0 disables the TTL.
+paused, or archived). Setting to 0 disables the TTL. For a multi-node
+head, expiry destroys every member and all ephemeral local data.
 
 **Arguments**:
 
@@ -788,10 +841,12 @@ async def update_network_settings(
         network_block_all: bool | None = None,
         network_allow_list: str | None = None,
         domain_allow_list: str | None = None,
+        outbound_proxy_url: str | None = None,
         request_timeout: float | None = None) -> None
 ```
 
-Updates outbound network policy on the runner (block all, restore access, or CIDR allow list).
+Updates outbound network policy on the runner (block all, restore access, or CIDR allow list),
+and/or replaces or removes the Sandbox's outbound proxy URL.
 
 **Arguments**:
 
@@ -799,6 +854,15 @@ Updates outbound network policy on the runner (block all, restore access, or CID
   outbound access (and clears a stored allow list).
 - `network_allow_list` - Comma-separated IPv4 CIDRs to allow; implies not blocking all.
 - `domain_allow_list` - Comma-separated domains to allow; implies not blocking all.
+- `outbound_proxy_url` - New outbound proxy URL for a Sandbox created with one, for example to rotate
+  its credentials. An empty string removes the proxy, and the Sandbox then egresses directly;
+  removal is permanent for the Sandbox, so to switch proxies pass the new URL instead. A proxy
+  cannot be added to a Sandbox created without one. On supported runners a running Sandbox
+  switches without a restart; otherwise, and for a stopped or archived Sandbox, the new URL is
+  used from the next start. Can be combined with the other settings; such a call is not atomic:
+  if it fails, the other settings may or may not have been applied. Retrying the same call is safe.
+  A blank (whitespace-only) value is refused. While the runner applies the new URL, other
+  changes to the Sandbox may be refused with a conflict; retry them.
 - `request_timeout` _float | None_ - Optional client-side request timeout in seconds. Client-side
   only. It bounds how long the SDK waits for the HTTP response and does not cancel
   the operation on the server. Positive values under 1 second are rounded up to 1
@@ -807,7 +871,7 @@ Updates outbound network policy on the runner (block all, restore access, or CID
 
 **Raises**:
 
-- `DaytonaValidationError` - If neither argument is set.
+- `DaytonaValidationError` - If none of the settings is set.
 
 
 **Example**:
@@ -815,6 +879,8 @@ Updates outbound network policy on the runner (block all, restore access, or CID
 ```python
 await sandbox.update_network_settings(network_block_all=True)
 await sandbox.update_network_settings(network_block_all=False)
+# Rotate the proxy credentials
+await sandbox.update_network_settings(outbound_proxy_url="http://user:new-pass@proxy.example.com:3128")
 ```
 
 #### AsyncSandbox.update\_secrets
@@ -1249,6 +1315,160 @@ not consume CPU cycles.
 
 - `DaytonaError` - If timeout is negative or the operation fails/times out.
 
+## AsyncSandboxNode
+
+```python
+class AsyncSandboxNode()
+```
+
+Lightweight async data-plane handle for one node in a multi-node Sandbox.
+
+#### AsyncSandboxNode.update
+
+```python
+def update(node: SandboxNodeDto) -> None
+```
+
+Refresh resources, state, incarnation, failure details and fabric metadata.
+
+**Raises**:
+
+- `DaytonaError` - If the node rank or ID differs from this handle.
+
+#### AsyncSandboxNode.to\_dict
+
+```python
+def to_dict() -> dict[str, Any]
+```
+
+Return this live handle in the generated node DTO wire shape.
+
+#### AsyncSandboxNode.get\_preview\_link
+
+```python
+@intercept_errors(message_prefix="Failed to get node preview link: ")
+@with_instrumentation()
+async def get_preview_link(port: int,
+                           request_timeout: float | None = None
+                           ) -> PortPreviewUrl
+```
+
+Get a preview URL for a port on this node.
+
+#### AsyncSandboxNode.create\_ssh\_access
+
+```python
+@intercept_errors(message_prefix="Failed to create node SSH access: ")
+@with_instrumentation()
+async def create_ssh_access(
+        expires_in_minutes: int | None = None,
+        request_timeout: float | None = None) -> SshAccessDto
+```
+
+Create an SSH access token for this node.
+
+#### AsyncSandboxNode.revoke\_ssh\_access
+
+```python
+@intercept_errors(message_prefix="Failed to revoke node SSH access: ")
+@with_instrumentation()
+async def revoke_ssh_access(token: str,
+                            request_timeout: float | None = None) -> None
+```
+
+Revoke an SSH access token for this node.
+
+## AsyncSandboxNodeProcess
+
+```python
+class AsyncSandboxNodeProcess()
+```
+
+Async process operations applied to every node in a Sandbox.
+
+#### AsyncSandboxNodeProcess.exec
+
+```python
+@with_instrumentation()
+async def exec(command: str,
+               *,
+               timeout: int | None = None) -> dict[int, ExecuteResponse]
+```
+
+Execute a command on every node, keyed by rank.
+
+``timeout`` limits execution on each rank in seconds; None or 0 disables
+the limit. Results contain buffered command output. For live output, use a
+session on the individual node's process handle. On a partial failure, the
+error exposes node_failures and node_results keyed by rank. RDMA diagnostics
+are recorded in each node's warnings.
+
+## AsyncSandboxNodeFileSystem
+
+```python
+class AsyncSandboxNodeFileSystem()
+```
+
+Async file-system operations applied to every node in a Sandbox.
+
+#### AsyncSandboxNodeFileSystem.upload\_file
+
+```python
+@with_instrumentation()
+async def upload_file(src: str | bytes,
+                      dst: str,
+                      timeout: int = 30 * 60) -> None
+```
+
+Upload the same file to every node in parallel without rollback.
+
+## AsyncSandboxNodeCollection
+
+```python
+class AsyncSandboxNodeCollection(list[AsyncSandboxNode])
+```
+
+Live, rank-ordered async node collection with aggregate and topology operations.
+
+#### AsyncSandboxNodeCollection.add
+
+```python
+@with_instrumentation()
+async def add(nodes: list[NodeResources],
+              timeout: float | None = 600) -> GangMembershipOperation
+```
+
+Append rank-ordered nodes and wait for completion.
+
+A wait error after acceptance carries the operation_id. If the final refresh fails,
+the completed operation is returned; refresh the sandbox to update cached handles.
+
+#### AsyncSandboxNodeCollection.release
+
+```python
+@with_instrumentation()
+async def release(count: int = 1,
+                  timeout: float | None = 600) -> GangMembershipOperation
+```
+
+Release the highest ranks and wait for completion.
+
+A wait error after acceptance carries the operation_id. If the final refresh fails,
+the completed operation is returned; refresh the sandbox to update cached handles.
+
+#### AsyncSandboxNodeCollection.replace
+
+```python
+@with_instrumentation()
+async def replace(rank: int,
+                  timeout: float | None = 600) -> GangMembershipOperation
+```
+
+Replace a degraded rank and wait for completion.
+
+A wait error after acceptance carries the operation_id. If the final refresh fails,
+the completed operation is returned; refresh the sandbox to update cached handles.
+
 ## Resources
 
 ```python
@@ -1283,6 +1503,41 @@ params = CreateSandboxFromImageParams(
     resources=resources
 )
 ```
+
+## CreateSandboxResources
+
+```python
+@dataclass
+class CreateSandboxResources(Resources)
+```
+
+Resources used when creating a Sandbox from an image.
+
+Scalar resources apply to every node. Per-node lists follow node rank and
+must match the node count. Specify one form for each resource.
+
+**Attributes**:
+
+- `cpu_per_node` _list[int] | None_ - CPU cores for each node in rank order.
+- `memory_per_node` _list[int] | None_ - Memory in GiB for each node in rank order.
+- `disk_per_node` _list[int] | None_ - Disk space in GiB for each node in rank order.
+
+
+**Example**:
+
+```python
+# Two 8-GPU nodes with 2 and 4 CPU cores, each with 64 GiB of memory.
+resources = CreateSandboxResources(gpu=16, cpu_per_node=[2, 4], memory=64)
+```
+
+## NodeResources
+
+```python
+@dataclass(frozen=True)
+class NodeResources()
+```
+
+CPU, memory, and disk allocated to one appended Sandbox node.
 
 ## ListSandboxesQuery
 

@@ -21,6 +21,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `POST` | `/sandboxes` | [Create a sandbox](./sandboxes.md#create-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/batch-wait` | [Wait for sandboxes](./sandboxes.md#wait-for-sandboxes) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/from-snapshot` | [Create a sandbox from a snapshot](./sandboxes.md#create-a-sandbox-from-a-snapshot) | [sandboxes](./sandboxes.md) |
+| `POST` | `/sandboxes/gpu` | [Create a GPU sandbox](./sandboxes.md#create-a-gpu-sandbox) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/macos` | [Create a macOS sandbox](./sandboxes.md#create-a-macos-sandbox) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/search` | [Search sandboxes](./sandboxes.md#search-sandboxes) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}` | [Get a sandbox](./sandboxes.md#get-a-sandbox) | [sandboxes](./sandboxes.md) |
@@ -30,12 +31,17 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/sandboxes/{sandbox_id}/console-logs` | [Get sandbox console logs](./sandboxes.md#get-sandbox-console-logs) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/files/sign` | [Sign a sandbox file URL](./sandboxes.md#sign-a-sandbox-file-url) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/fork` | [Fork a sandbox](./sandboxes.md#fork-a-sandbox) | [sandboxes](./sandboxes.md) |
+| `GET` | `/sandboxes/{sandbox_id}/identity` | [Get the sandbox identity tokens](./sandboxes.md#get-the-sandbox-identity-tokens) | [sandboxes](./sandboxes.md) |
+| `PUT` | `/sandboxes/{sandbox_id}/identity` | [Set the sandbox identity tokens](./sandboxes.md#set-the-sandbox-identity-tokens) | [sandboxes](./sandboxes.md) |
 | `PUT` | `/sandboxes/{sandbox_id}/labels` | [Set sandbox labels](./sandboxes.md#set-sandbox-labels) | [sandboxes](./sandboxes.md) |
 | `PATCH` | `/sandboxes/{sandbox_id}/lifecycle-policy` | [Update a sandbox lifecycle policy](./sandboxes.md#update-a-sandbox-lifecycle-policy) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}/logs` | [Get sandbox logs](./sandboxes.md#get-sandbox-logs) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}/network-policy` | [Get the sandbox network policy](./sandboxes.md#get-the-sandbox-network-policy) | [sandboxes](./sandboxes.md) |
 | `PUT` | `/sandboxes/{sandbox_id}/network-policy` | [Set a sandbox network policy](./sandboxes.md#set-a-sandbox-network-policy) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/pause` | [Pause a sandbox](./sandboxes.md#pause-a-sandbox) | [sandboxes](./sandboxes.md) |
+| `GET` | `/sandboxes/{sandbox_id}/process-exit-action` | [Get the sandbox process exit action](./sandboxes.md#get-the-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
+| `POST` | `/sandboxes/{sandbox_id}/process-exit-action` | [Create a sandbox process exit action](./sandboxes.md#create-a-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
+| `DELETE` | `/sandboxes/{sandbox_id}/process-exit-action` | [Delete the sandbox process exit action](./sandboxes.md#delete-the-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/reset-idle-timer` | [Reset a sandbox idle timer](./sandboxes.md#reset-a-sandbox-idle-timer) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/restart` | [Restart a sandbox](./sandboxes.md#restart-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/resume` | [Resume a sandbox](./sandboxes.md#resume-a-sandbox) | [sandboxes](./sandboxes.md) |
@@ -53,7 +59,10 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `PATCH` | `/images/{id}` | [Update an image](./images.md#update-an-image) | [images](./images.md) |
 | `DELETE` | `/images/{id}` | [Delete an image](./images.md#delete-an-image) | [images](./images.md) |
 | `GET` | `/images/{id}/build-logs-url` | [Get an image's build logs URL](./images.md#get-an-images-build-logs-url) | [images](./images.md) |
+| `GET` | `/images/{id}/builds` | [List an image's builds](./images.md#list-an-images-builds) | [images](./images.md) |
 | `POST` | `/images/{id}/convert` | [Change an image format](./images.md#change-an-image-format) | [images](./images.md) |
+| `POST` | `/orgs/{org_id}/image-copies` | [Create a one-time image copy in another project](./images.md#create-a-one-time-image-copy-in-another-project) | [images](./images.md) |
+| `GET` | `/orgs/{org_id}/image-copies/{image_id}` | [Get an image copy](./images.md#get-an-image-copy) | [images](./images.md) |
 | `POST` | `/sandboxes/{sandbox_id}/images` | [Create an image from a sandbox](./images.md#create-an-image-from-a-sandbox) | [images](./images.md) |
 | `GET` | `/migration/v0/sandboxes` | [List Daytona v0 sandboxes](./migration.md#list-daytona-v0-sandboxes) | [migration](./migration.md) |
 | `POST` | `/migration/v0/sandboxes/{v0_id}/import` | [Create a Daytona v0 sandbox import](./migration.md#create-a-daytona-v0-sandbox-import) | [migration](./migration.md) |
@@ -65,11 +74,14 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `DELETE` | `/snapshots/{id}` | [Delete a snapshot](./snapshots.md#delete-a-snapshot) | [snapshots](./snapshots.md) |
 | `GET` | `/volumes` | [List volumes](./volumes.md#list-volumes) | [volumes](./volumes.md) |
 | `POST` | `/volumes` | [Create a volume](./volumes.md#create-a-volume) | [volumes](./volumes.md) |
+| `GET` | `/volumes/search` | [Search volumes](./volumes.md#search-volumes) | [volumes](./volumes.md) |
 | `GET` | `/volumes/{id}` | [Get a volume](./volumes.md#get-a-volume) | [volumes](./volumes.md) |
 | `DELETE` | `/volumes/{id}` | [Delete a volume](./volumes.md#delete-a-volume) | [volumes](./volumes.md) |
 | `GET` | `/secrets` | [List project secrets](./secrets.md#list-project-secrets) | [secrets](./secrets.md) |
+| `GET` | `/secrets/search` | [Search secrets](./secrets.md#search-secrets) | [secrets](./secrets.md) |
 | `GET` | `/secrets/{name}` | [Get a secret's metadata](./secrets.md#get-a-secrets-metadata) | [secrets](./secrets.md) |
 | `PUT` | `/secrets/{name}` | [Create or update a secret](./secrets.md#create-or-update-a-secret) | [secrets](./secrets.md) |
+| `PATCH` | `/secrets/{name}` | [Update a secret](./secrets.md#update-a-secret) | [secrets](./secrets.md) |
 | `DELETE` | `/secrets/{name}` | [Delete a secret](./secrets.md#delete-a-secret) | [secrets](./secrets.md) |
 | `GET` | `/registries` | [List project registry credentials](./registries.md#list-project-registry-credentials) | [registries](./registries.md) |
 | `GET` | `/registries/{host}` | [Get registry credential metadata](./registries.md#get-registry-credential-metadata) | [registries](./registries.md) |
@@ -112,9 +124,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/mac-catalog` | [Get the Mac catalog](./catalog.md#get-the-mac-catalog) | [catalog](./catalog.md) |
 | `GET` | `/mac-models` | [List Mac models](./catalog.md#list-mac-models) | [catalog](./catalog.md) |
 | `GET` | `/sandboxes/{sandbox_id}/usage` | [Get current sandbox usage](./usage.md#get-current-sandbox-usage) | [usage](./usage.md) |
-| `GET` | `/sandboxes/{sandbox_id}/usage/history` | [Get sandbox usage history](./usage.md#get-sandbox-usage-history) | [usage](./usage.md) |
 | `GET` | `/usage/budget` | [Get the project's spend budget](./usage.md#get-the-projects-spend-budget) | [usage](./usage.md) |
-| `GET` | `/usage/report` | [Get a project usage report](./usage.md#get-a-project-usage-report) | [usage](./usage.md) |
 | `GET` | `/me` | [Get the current user](./users.md#get-the-current-user) | [users](./users.md) |
 | `GET` | `/me/privacy-policy` | [Get the privacy policy status](./users.md#get-the-privacy-policy-status) | [users](./users.md) |
 | `POST` | `/me/privacy-policy/accept` | [Accept the privacy policy](./users.md#accept-the-privacy-policy) | [users](./users.md) |
@@ -148,14 +158,21 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `PATCH` | `/orgs/{org_id}/preview-warning` | [Update the preview warning setting](./organizations.md#update-the-preview-warning-setting) | [organizations](./organizations.md) |
 | `GET` | `/orgs/{org_id}/sso/connections` | [List single sign-on connections](./organizations.md#list-single-sign-on-connections) | [organizations](./organizations.md) |
 | `POST` | `/orgs/{org_id}/sso/setup-links` | [Create a single sign-on setup link](./organizations.md#create-a-single-sign-on-setup-link) | [organizations](./organizations.md) |
+| `GET` | `/orgs/{org_id}/webhooks` | [Get the organization's webhook status](./organizations.md#get-the-organizations-webhook-status) | [organizations](./organizations.md) |
+| `POST` | `/orgs/{org_id}/webhooks/initialize` | [Create the organization's webhook application](./organizations.md#create-the-organizations-webhook-application) | [organizations](./organizations.md) |
+| `POST` | `/orgs/{org_id}/webhooks/portal-access` | [Create a webhook portal session](./organizations.md#create-a-webhook-portal-session) | [organizations](./organizations.md) |
+| `POST` | `/orgs/{org_id}/webhooks/refresh-endpoints` | [Look up whether the organization has webhook endpoints](./organizations.md#look-up-whether-the-organization-has-webhook-endpoints) | [organizations](./organizations.md) |
 | `GET` | `/orgs/{org_id}/projects` | [List organization projects](./projects.md#list-organization-projects) | [projects](./projects.md) |
 | `POST` | `/orgs/{org_id}/projects` | [Create a project](./projects.md#create-a-project) | [projects](./projects.md) |
+| `GET` | `/orgs/{org_id}/projects/search` | [Search organization projects](./projects.md#search-organization-projects) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}` | [Get a project](./projects.md#get-a-project) | [projects](./projects.md) |
 | `PATCH` | `/projects/{project_id}` | [Update a project](./projects.md#update-a-project) | [projects](./projects.md) |
 | `DELETE` | `/projects/{project_id}` | [Delete a project](./projects.md#delete-a-project) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}/budget` | [Get the project budget](./projects.md#get-the-project-budget) | [projects](./projects.md) |
 | `PUT` | `/projects/{project_id}/budget` | [Set a project budget](./projects.md#set-a-project-budget) | [projects](./projects.md) |
 | `DELETE` | `/projects/{project_id}/budget` | [Reset a project budget](./projects.md#reset-a-project-budget) | [projects](./projects.md) |
+| `GET` | `/projects/{project_id}/data-policy` | [Get the project data policy](./projects.md#get-the-project-data-policy) | [projects](./projects.md) |
+| `PUT` | `/projects/{project_id}/data-policy` | [Set the project data policy](./projects.md#set-the-project-data-policy) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}/lifecycle-policy` | [Get the project lifecycle policy](./projects.md#get-the-project-lifecycle-policy) | [projects](./projects.md) |
 | `PATCH` | `/projects/{project_id}/lifecycle-policy` | [Update a project lifecycle policy](./projects.md#update-a-project-lifecycle-policy) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}/limits` | [Get the project limits](./projects.md#get-the-project-limits) | [projects](./projects.md) |
@@ -225,7 +242,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 
 ## Toolbox API
 
-The Toolbox API runs inside each sandbox and serves process, file system, git, LSP, and computer use operations. Requests go through the toolbox proxy: prefix each path with the `toolbox_proxy_url` field of the sandbox and the sandbox ID.
+The Toolbox API runs inside each sandbox and serves process, file system, git, and computer use operations. Requests go through the toolbox proxy: prefix each path with the `toolbox_proxy_url` field of the sandbox and the sandbox ID.
 
 ```bash
 curl '{toolboxProxyUrl}/{sandboxId}/system/metrics' \
@@ -284,13 +301,6 @@ curl '{toolboxProxyUrl}/{sandboxId}/system/metrics' \
 | `POST` | `/git/reset` | [Reset repository state](./toolbox-git.md#reset-repository-state) | [git](./toolbox-git.md) |
 | `POST` | `/git/restore` | [Restore files](./toolbox-git.md#restore-files) | [git](./toolbox-git.md) |
 | `GET` | `/git/status` | [Read repository status](./toolbox-git.md#read-repository-status) | [git](./toolbox-git.md) |
-| `POST` | `/lsp/completions` | [Request completions](./toolbox-lsp.md#request-completions) | [lsp](./toolbox-lsp.md) |
-| `POST` | `/lsp/did-close` | [Notify LSP did-close](./toolbox-lsp.md#notify-lsp-did-close) | [lsp](./toolbox-lsp.md) |
-| `POST` | `/lsp/did-open` | [Notify LSP did-open](./toolbox-lsp.md#notify-lsp-did-open) | [lsp](./toolbox-lsp.md) |
-| `GET` | `/lsp/document-symbols` | [List document symbols](./toolbox-lsp.md#list-document-symbols) | [lsp](./toolbox-lsp.md) |
-| `POST` | `/lsp/start` | [Start an LSP server](./toolbox-lsp.md#start-an-lsp-server) | [lsp](./toolbox-lsp.md) |
-| `POST` | `/lsp/stop` | [Stop an LSP server](./toolbox-lsp.md#stop-an-lsp-server) | [lsp](./toolbox-lsp.md) |
-| `GET` | `/lsp/workspacesymbols` | [List workspace symbols](./toolbox-lsp.md#list-workspace-symbols) | [lsp](./toolbox-lsp.md) |
 | `GET` | `/port` | [List listening ports](./toolbox-ports.md#list-listening-ports) | [ports](./toolbox-ports.md) |
 | `GET` | `/port/{port}/in-use` | [Check whether a port is in use](./toolbox-ports.md#check-whether-a-port-is-in-use) | [ports](./toolbox-ports.md) |
 | `GET` | `/system/metrics` | [Sample sandbox resource metrics](./toolbox-system.md#sample-sandbox-resource-metrics) | [system](./toolbox-system.md) |

@@ -3,7 +3,7 @@ title: "OpenLLMetry Tracing"
 description: "Trace LLM apps instrumented with Traceloop's OpenLLMetry SDK in Phoenix by converting their OpenTelemetry spans to OpenInference with a span processor."
 ---
 
-[OpenLLMetry](https://github.com/traceloop/openllmetry) is Traceloop's open-source set of OpenTelemetry instrumentations for 20+ LLM providers and frameworks. The [Traceloop SDK](https://www.traceloop.com/docs/openllmetry/introduction) (`traceloop-sdk`) is the `Traceloop.init()` wrapper that activates those instrumentations, so this page covers both. The [`openinference-instrumentation-openllmetry`](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openllmetry) span processor converts OpenLLMetry's spans to OpenInference semantic conventions before they're exported to Phoenix.
+[OpenLLMetry](https://github.com/traceloop/openllmetry) is Traceloop's open-source set of OpenTelemetry instrumentations for 20+ LLM providers and frameworks. The [Traceloop SDK](https://www.traceloop.com/docs/openllmetry/introduction) (`traceloop-sdk`) is the `Traceloop.init()` wrapper that activates those instrumentations. The same setup works for both. The [`openinference-instrumentation-openllmetry`](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openllmetry) span processor converts OpenLLMetry's spans to OpenInference semantic conventions before they're exported to Phoenix.
 
 ## Install
 

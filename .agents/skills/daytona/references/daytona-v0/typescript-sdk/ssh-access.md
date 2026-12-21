@@ -28,7 +28,7 @@ When you create a sandbox, Daytona displays the SSH command automatically in the
 ```text
 Sandbox '<sandboxId>' created successfully
 Connect via SSH:         daytona-v0 ssh <sandboxId>
-Open the Web Terminal:   https://22222-<sandboxId>.proxy.daytona.work
+Open the Web Terminal:   https://22222-<sandboxId>.{previewDomain}
 ```
 
 To SSH into an existing sandbox, use the following command:
@@ -45,7 +45,7 @@ You can create SSH access tokens programmatically. The token can then be used to
 import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
-const sandbox = await daytona.get('sandbox-abc123')
+const sandbox = await daytona.v0.get('sandbox-abc123')
 
 // Create SSH access token
 const sshAccess = await sandbox.createSshAccess(60)

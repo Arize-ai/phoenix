@@ -46,7 +46,7 @@
     },
     {
       "id": 3,
-      "prompt": "we need a quick looping video for docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/retrieve-traces-via-cli.mdx showing someone pulling recent traces with the px CLI in a terminal. keep it under 30 seconds",
+      "prompt": "we need a quick looping video for docs/phoenix/integrations/developer-tools/cli.mdx showing someone pulling recent traces with the px CLI in a terminal. keep it under 30 seconds",
       "expected_output": "Silent, type-led MP4s under 30s in dark and light looks showing real px commands and output, with a docs embed that switches on theme.",
       "files": [],
       "assertions": [

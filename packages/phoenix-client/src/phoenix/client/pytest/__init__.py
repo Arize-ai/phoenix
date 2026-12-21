@@ -18,6 +18,6 @@ installed.
 
 from __future__ import annotations
 
-from .context import evaluate, log_evaluation, log_output
+from ._context import PhoenixContextError, evaluate, log_evaluation, log_output
 
-__all__ = ["log_output", "log_evaluation", "evaluate"]
+__all__ = ["log_output", "log_evaluation", "evaluate", "PhoenixContextError"]

@@ -4,9 +4,9 @@ Interact with your sandboxes using a browser-based web terminal.
 
 A web terminal is a terminal emulator that runs in a browser and connects to a shell inside a sandbox. It makes the sandbox usable from any browser, without a local terminal or SSH client.
 
-Daytona provides a web terminal on the sandbox details page of the dashboard. Each tab of the web terminal is an interactive shell running as a [PTY process](./pty.md) inside the sandbox, and its sessions run until their shell exits, the tab is closed, or the sandbox stops.
+Daytona runs each tab of the web terminal as an interactive shell in a [PTY process](./pty.md) inside the sandbox. Each session belongs to that sandbox, and the commands it runs see the files and programs of the sandbox, not those of the computer that runs the browser.
 
-Use the web terminal to run commands, manage files, run full-screen programs such as `top` and `vim`, and debug a running sandbox from your browser, without installing local tools. For a shell in a local terminal or an IDE, use [SSH access](./ssh-access.md) instead.
+Use the web terminal to run commands and debug a running sandbox from your browser, without installing local tools. For a shell in a local terminal or an IDE, use [SSH access](./ssh-access.md) instead.
 
 ## Contents
 
@@ -21,71 +21,59 @@ Use the web terminal to run commands, manage files, run full-screen programs suc
 
 The web terminal gives a person a sandbox shell in the browser, with no local tools.
 
-- **Command execution.** A person runs shell commands in the sandbox from the sandbox details page. On a Linux sandbox whose desktop is neither starting nor ready, the **Terminal** tab opens by default, so opening the sandbox lands in a shell. On Linux and macOS, the shell is the login shell of the sandbox user, or the first of bash, zsh, and sh found on the PATH. On Windows, it is PowerShell.
+- **Command execution.** A person runs shell commands in the sandbox from the sandbox details page. Each command runs inside the sandbox, not on the computer of that person.
 
-- **File management.** A person moves through the file system and views and edits files. **Open terminal here** in the **Files** tab starts a shell in the selected folder. Members without the sandbox write permission do not see the **Files** tab.
+- **File management.** A person moves through the file system and views and edits files. **Open terminal here** in the **Files** tab starts a shell in the selected folder.
 
-- **Full-screen programs.** Programs such as `top`, `vim`, and `htop` work as in a local terminal once the image provides them. Resizing the browser window resizes the terminal in the sandbox. Each session starts at 80x24 and is resized to fit the browser viewport right away.
+- **Full-screen programs.** Programs such as `top`, `vim`, and `htop` work as in a local terminal once the image provides them. Resizing the browser window resizes the terminal in the sandbox.
 
-- **Debugging.** A person reads logs, checks processes, and finds the cause of a problem in a running sandbox. The terminal works only while the sandbox is running, so a stopped sandbox must be started first. Stopping or restarting the sandbox ends every shell, and the **Terminal** tab starts a fresh session once the sandbox runs again. An ephemeral sandbox cannot be stopped, and neither can a GPU sandbox: they run until they are deleted.
+- **Debugging.** A person reads logs, checks processes, and finds the cause of a problem in a running sandbox.
 
-- **Shells shared with code.** Each session is a PTY process, so the SDK, the CLI, or the API can attach to the same shell. The browser and the attached client share keystrokes and output. A client finds a session by its name, `web-term-` followed by a number.
+- **Shells shared with code.** Each session is a PTY process, so the SDK, the CLI, or the API can attach to the same shell. The browser and the attached client share keystrokes and output.
 
 ## Open the web terminal
 
 Open the web terminal to get a shell in a running sandbox from the browser. A terminal emulator in a web page connects to the remote shell and renders its output as a local terminal does.
 
-The web terminal of a sandbox works only while the sandbox is running. Stopping or restarting the sandbox ends every shell of the web terminal.
-
-Use the web terminal to run commands in a sandbox without local tools. A stopped sandbox must be started first, and the **Terminal** tab starts a fresh session once the sandbox runs again. The sandbox details page opens on the **Terminal** tab for a Linux sandbox whose desktop is neither starting nor ready. Linux sandboxes with a starting or ready desktop, and macOS and Windows sandboxes, open on the **Desktop** tab instead.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Locate the running sandbox you want to access
-3. Click **Open terminal** in the sandbox row, or select the sandbox's **Terminal** tab
+2. Click the sandbox
+3. Open the **Terminal** tab
 
 ### Open a terminal in a directory
 
 Open a terminal in a directory to start a shell with that directory as its working directory. Every process has a working directory, and a shell resolves relative paths from it.
 
-A terminal opened from a folder of a sandbox is a new session, in a new tab of the **Terminal** tab, with the folder as its working directory from the start.
-
-Open a terminal from the **Files** tab when the work concerns one folder. Members without the sandbox write permission do not see the **Files** tab.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Open the sandbox and select its **Files** tab
-3. Open the actions menu (**⋯**) of a folder
-4. Click **Open terminal here**
+2. Click the sandbox
+3. Open the **Files** tab
+4. Click **⋯** next to the folder
+5. Click **Open terminal here**
 
 ## Manage sessions
 
 Manage sessions to keep several shells of one sandbox open side by side. A terminal session is one shell with its own input and output, and a terminal application shows each one in a tab.
 
-Web terminal sessions of a sandbox run until their shell exits, the tab is closed, or the sandbox stops, so a page reload reconnects to the existing shells. A shell that exits on its own, such as after a person types the exit command, closes its tab within a few seconds.
-
-Open a session for each task that needs its own shell, and close a session to stop its shell process. Opening the **Terminal** tab on a sandbox with no sessions creates the first session. Pinned tabs stay fixed on the left of the tab strip, cannot be dragged, and are skipped by **Close others**. Tab order, pinned tabs, and the active tab are remembered in your browser per sandbox, so reopening the sandbox restores the same layout.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Open the sandbox and select its **Terminal** tab
-3. Click **+** to open another session
-4. Click a tab to switch to it
-5. Drag a tab to reorder it
-6. Right-click a tab to close it, close the others, or pin it
+2. Click the sandbox
+3. Open the **Terminal** tab
+4. Click **+**
 
 ## Shell
 
-A shell is the program that reads commands, runs them, and prints their output. A login shell is the shell that an operating system assigns to a user account.
+A shell is the program that reads commands, runs them, and prints their output. A login shell is the shell that an operating system assigns to a user account. An interactive shell reads its commands from a terminal, and full-screen programs that it starts draw on the same terminal screen.
 
-The shell of a web terminal session is the login shell of the sandbox user on Linux and macOS, and PowerShell on Windows. It runs in a PTY whose size follows the browser viewport.
+The shell of a web terminal session is a shell of the sandbox user, picked for the operating system of the sandbox when the session starts. Every tab starts a shell of its own, so a command in one tab does not change the state of another.
 
-Run full-screen programs such as top, vim, or htop as in a local terminal. Each session starts an interactive shell at 80x24, fits it to the viewport, and resizes it with the browser window or side panel. On Linux and macOS, the shell falls back to the first of bash, zsh, and sh on the PATH of the sandbox. On Windows, the session runs pwsh.exe, or powershell.exe without PowerShell 7.
+Run full-screen programs such as top or vim in the shell as in a local terminal. To work in the same shell from code, [attach to its session](#attach-to-a-session). Programs in the shell then draw and respond as they would in a terminal on your own computer.
+
+| **Operating system** | **Shell**                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| **Linux and macOS**  | The login shell of the sandbox user, otherwise the first of bash, zsh, and sh on the PATH     |
+| **Windows**          | PowerShell 7 when the sandbox has it, otherwise Windows PowerShell                            |
 
 ## Attach to a session
 
 Attach to a session to share a web terminal shell with a program. Several clients attached to one terminal see the same output, and the keystrokes of each client reach the same shell.
-
-Web terminal sessions are PTY processes, named with a web-term prefix and a number that sets the tab title. Clients attached to one session share its shell, keystrokes, and output.
-
-Attach from code to send input to a shell that a person opened in the browser, and to read its output. The web terminal shows only its own sessions as tabs and does not touch PTY sessions started through the SDK or the API. A live session can also be fetched by its name.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -99,22 +87,22 @@ if (!session) throw new Error('no web terminal session')
 console.log(`${session.name}: ${session.id} (cwd ${session.cwd})`)
 
 // Attach to the web terminal session by its process id
-const handle = sandbox.pty.connect(session.id)
-const connection = await handle.attach()
+const handle = sandbox.pty.connect(session.id) // [!code highlight] [!code word:pty.connect:1]
+const connection = await handle.attach() // [!code highlight] [!code word:attach:1]
 connection.write('echo "Hello from the SDK"\n')
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `kind` | Filters by process kind.<br />**Value:** `exec`, `pty`, `code`, or `session`<br />**Example:** `'pty'` |
-| `state` | Filters by process state.<br />**Default:** `all`<br />**Value:** `running`, `terminal`, or `all`<br />**Example:** `'running'` |
-| `process` | Sets the PTY process to connect to.<br />**Required**<br />**Format:** a process ID or a serialized process handle |
-| `data` | Sets the input to write to the terminal.<br />**Required**<br />**Example:** `'echo "Hello from the SDK"\n'` |
+| `process` | Sets the PTY process to connect to.<br />**Required**<br />**Format:** the object from toJSON(), a process ID, or the name of a running process |
+| `data` | Sets the input to write to the terminal.<br />**Required** |
+| `kind` | Filters by process kind.<br />**Value:** `exec`, `pty`, `code`, or `session` |
+| `state` | Filters by process state.<br />**Default:** `'all'`<br />**Value:** `running`, `terminal`, or `all` |
 
 > **Notes:**
 >
-> - `{sandboxId}` is the ID of the sandbox whose web terminal is open in the dashboard.
-> - `attach()` opens a WebSocket and needs a global `WebSocket` in the runtime.
+> - **Prerequisites:** The sandbox must be running. A session must be open in the **Terminal** tab of the dashboard.
+> - **Effects:** Closing the session's tab in the dashboard or stopping the sandbox ends the shell for every attached client.
 
 ## Permissions
 

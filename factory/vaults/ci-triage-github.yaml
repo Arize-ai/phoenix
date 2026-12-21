@@ -1,0 +1,6 @@
+# The vault container only, for the ci-triage session. Its credentials, an installation token
+# that reads Actions, contents and pull requests and writes issues, for the same two MCP
+# servers as ci-github.yaml and as GH_TOKEN, are written by ci_scan.py on each session - see
+# CI scan in factory/README.md.
+type: vault
+display_name: factory-ci-triage-github

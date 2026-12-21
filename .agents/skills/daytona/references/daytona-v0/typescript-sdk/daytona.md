@@ -8,6 +8,7 @@
 - DaytonaConfig
 - Resources
 - VolumeMount
+- CreateSandboxResources
 - ForkSandboxParams
 - CODE\_TOOLBOX\_LANGUAGE\_LABEL
 - See Also
@@ -237,7 +238,10 @@ delete(
 ): Promise<void>;
 ```
 
-Deletes a Sandbox.
+Requests deletion of a Sandbox and returns without waiting for it to be destroyed, unless `wait` is true.
+
+With the default `wait = false`, the Sandbox can still be returned by `get()` and `list()` for a short
+time after this resolves. Pass `wait = true` to resolve only once it reaches the 'destroyed' state.
 
 **Parameters**:
 
@@ -254,7 +258,9 @@ Deletes a Sandbox.
 
 ```ts
 const sandbox = await daytona.get('my-sandbox-id');
-await daytona.delete(sandbox);
+await daytona.delete(sandbox); // Returns once the deletion request is accepted
+// Or, to return once the Sandbox is destroyed:
+// await daytona.delete(sandbox, 60, true);
 ```
 
 #### fork()
@@ -318,7 +324,15 @@ console.log(`Sandbox state: ${sandbox.state}`);
 list(query?: ListSandboxesQuery): AsyncIterableIterator<Sandbox>;
 ```
 
-Iterates over Sandboxes matching the given query.
+Returns an async iterator over the Sandboxes matching the given query, fetching pages as it goes.
+The result is not an array or a Promise: consume it with `for await`, or collect it into an array
+with `Array.fromAsync` (Node.js 22+) or a `for await` loop.
+
+Before 0.180.0 this method returned `Promise<PaginatedSandboxes>` and took `(labels, page, limit)`;
+code that awaits it and reads `.items` must iterate instead.
+
+The iterator makes one additional request for each sandbox with more than 8 GPUs to fetch its nodes. A gang deleted
+between listing and fetching its node details is skipped.
 
 **Parameters**:
 
@@ -329,12 +343,21 @@ Iterates over Sandboxes matching the given query.
 
 `AsyncIterableIterator`\<`Sandbox`\>
 
-**Example:**
+**Examples:**
 
 ```ts
 for await (const sandbox of daytona.list({ labels: { env: 'dev' } })) {
   console.log(sandbox.id)
 }
+```
+
+```ts
+// Collect every matching Sandbox into an array
+const sandboxes = await Array.fromAsync(daytona.list({ labels: { env: 'dev' } })) // Node.js 22+
+
+// Without Array.fromAsync
+const all: Sandbox[] = []
+for await (const sandbox of daytona.list()) all.push(sandbox)
 ```
 
 #### start()
@@ -454,8 +477,7 @@ Parameters for creating a new Sandbox.
 - `outboundProxyUrl?` _string_
 - `public?` _boolean_
 - `queueTimeout?` _number_
-- `resources?` _Resources_ - Resource allocation for the Sandbox. If not provided, sandbox will
-    have default resources.
+- `resources?` _CreateSandboxResources_ - Scalar allocations apply to every node. Use per-node arrays for rank-specific values.
 - `secrets?` _Record\<string, string\>_
 - `spot?` _boolean_
 - `target?` _string_
@@ -581,6 +603,47 @@ Represents a volume mount for a Sandbox.
 **Extends:**
 
 - `SandboxVolume`
+## CreateSandboxResources
+
+```ts
+type CreateSandboxResources = Resources & {
+  cpuPerNode?: number[];
+  diskPerNode?: number[];
+  memoryPerNode?: number[];
+};
+```
+
+Resource allocation used when creating a Sandbox from an image.
+
+### Type Declaration
+
+#### cpuPerNode?
+
+```ts
+cpuPerNode?: number[];
+```
+
+CPU cores for each node, ordered by rank.
+
+#### diskPerNode?
+
+```ts
+diskPerNode?: number[];
+```
+
+Disk in GiB for each node, ordered by rank.
+
+#### memoryPerNode?
+
+```ts
+memoryPerNode?: number[];
+```
+
+Memory in GiB for each node, ordered by rank.
+
+***
+
+
 ## ForkSandboxParams
 
 ```ts

@@ -10,9 +10,11 @@
 - [MouseService](#mouseservice)
 - [RecordingService](#recordingservice)
 - [ScreenService](#screenservice)
-- [ComputerUseTransport](#computerusetransport)
+- [parseComputerUseStatus](#parsecomputerusestatus)
+- [RecordingDownloadOptions](#recordingdownloadoptions)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseDesktopState](#computerusedesktopstate)
+- [ComputerUseDesktopEnvironment](#computerusedesktopenvironment)
 - [ComputerUseDesktopFailureCode](#computerusedesktopfailurecode)
 - [ComputerUseDesktopFailure](#computerusedesktopfailure)
 - [ComputerUseFailedStatus](#computerusefailedstatus)
@@ -56,6 +58,8 @@
 - [ComputerUseRecordingStartRequest](#computeruserecordingstartrequest)
 - [ComputerUseRecordingStopRequest](#computeruserecordingstoprequest)
 - [ComputerUseRegion](#computeruseregion)
+- [ComputerUseResolution](#computeruseresolution)
+- [ComputerUseStartOptions](#computerusestartoptions)
 - [ComputerUseScreenshotFormat](#computerusescreenshotformat)
 - [ComputerUseScreenshotOptions](#computerusescreenshotoptions)
 - [ComputerUseScreenshotResponse](#computerusescreenshotresponse)
@@ -65,6 +69,8 @@
 - [ComputerUseWindow](#computerusewindow)
 
 ## ComputerUseService
+
+Sandbox computer-use namespace (`sandbox.computerUse`): the desktop and its input devices.
 
 **Properties**:
 
@@ -81,12 +87,15 @@
 #### Constructor
 
 ```ts
-new ComputerUseService(transport: ComputerUseTransport): ComputerUseService;
+new ComputerUseService(token: Internal, ...init: never[]): ComputerUseService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -97,8 +106,19 @@ new ComputerUseService(transport: ComputerUseTransport): ComputerUseService;
 #### restart()
 
 ```ts
-restart(): Promise<ComputerUseRestartResponse>;
+restart(options: ComputerUseStartOptions = {}): Promise<ComputerUseRestartResponse>;
 ```
+
+Restart the desktop and resolve once it is ready. `resolution` and
+`environment` work as in `start()` and are kept for later starts; an
+omitted setting keeps the current selection. Use this to change a running
+desktop's settings. A concurrent restart with different settings throws
+`ConflictError`. With either setting, the SDK confirms it with one status
+read, as `start()` does.
+
+**Parameters**:
+
+- `options` _ComputerUseStartOptions = \{\}_
 
 **Returns**:
 
@@ -107,8 +127,35 @@ restart(): Promise<ComputerUseRestartResponse>;
 #### start()
 
 ```ts
-start(): Promise<ComputerUseLifecycleResponse>;
+start(options: ComputerUseStartOptions = {}): Promise<ComputerUseLifecycleResponse>;
 ```
+
+Start the desktop. `resolution` selects its size (1024x768, 1280x720 or
+1920x1080) and `environment` its Linux desktop environment (`xfce` or
+`gnome`); both are kept for later starts and restarts. An omitted setting
+reuses the last selection, or 1280x720 (1024x768 on Windows) and xfce if
+none was made. GNOME needs a system layer with GNOME (otherwise
+`UnsupportedOperationError`), at least 4 vCPUs and 8192 MiB (otherwise
+`BadRequestError`) and a successful preflight. Starting a running desktop
+with different settings throws `ConflictError`; call `restart()` instead.
+macOS refuses both settings and Windows refuses `environment`, with
+`UnsupportedOperationError`, as does a Windows console that cannot change
+its resolution.
+
+With either setting, the SDK then reads the status once and throws
+`UnsupportedOperationError` when the desktop does not run the requested
+settings, since a guest that predates resolution selection accepts the
+request and ignores it. A status without a resolution is checked against
+the first display, and one without an environment means xfce, the only
+environment of guests that predate the selection. A guest with resolution
+selection but not environment selection refuses `environment` with
+`UnprocessableEntityError`. If the read fails, its error is thrown
+although the start took effect; starting again with the same settings
+changes nothing.
+
+**Parameters**:
+
+- `options` _ComputerUseStartOptions = \{\}_
 
 **Returns**:
 
@@ -119,6 +166,14 @@ start(): Promise<ComputerUseLifecycleResponse>;
 ```ts
 status(): Promise<ComputerUseStatusResponse>;
 ```
+
+Read the desktop state and its settings. `resolution` and, on Linux,
+`environment` are the running desktop's settings, otherwise the ones the
+next start uses. `resolution` is absent on macOS, and on Windows until the
+console is known to support resolution changes; `environment` on Windows
+and macOS; and both from guests that predate them. An environment this SDK
+does not know reads as `'unknown'`, with the reported value in
+`rawEnvironment`.
 
 **Returns**:
 
@@ -143,12 +198,15 @@ stop(): Promise<ComputerUseLifecycleResponse>;
 #### Constructor
 
 ```ts
-new AddonProcessesService(transport: ComputerUseTransport): AddonProcessesService;
+new AddonProcessesService(token: Internal, ...init: never[]): AddonProcessesService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -201,12 +259,12 @@ restart(name: string): Promise<ComputerUseProcessRestartResponse>;
 #### status()
 
 ```ts
-status(): Promise<Record<string, ComputerUseProcessStatus>>;
+status(): Promise<Readonly<Record<string, ComputerUseProcessStatus>>>;
 ```
 
 **Returns**:
 
-- `Promise<Record<string, ComputerUseProcessStatus>>`
+- `Promise<Readonly<Record<string, ComputerUseProcessStatus>>>`
 
 #### status()
 
@@ -231,12 +289,15 @@ status(name: string): Promise<ComputerUseProcessRunningStatus>;
 #### Constructor
 
 ```ts
-new A11yService(transport: ComputerUseTransport): A11yService;
+new A11yService(token: Internal, ...init: never[]): A11yService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -323,12 +384,15 @@ tree(options: ComputerUseA11yTreeOptions): Promise<ComputerUseA11yTreeResponse>;
 #### Constructor
 
 ```ts
-new DisplayService(transport: ComputerUseTransport): DisplayService;
+new DisplayService(token: Internal, ...init: never[]): DisplayService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -365,12 +429,15 @@ windows(): Promise<ComputerUseDisplayWindowsResponse>;
 #### Constructor
 
 ```ts
-new KeyboardService(transport: ComputerUseTransport): KeyboardService;
+new KeyboardService(token: Internal, ...init: never[]): KeyboardService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -429,12 +496,15 @@ type(request: ComputerUseKeyboardTypeRequest): Promise<void>;
 #### Constructor
 
 ```ts
-new MouseService(transport: ComputerUseTransport): MouseService;
+new MouseService(token: Internal, ...init: never[]): MouseService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -517,12 +587,15 @@ scroll(request: ComputerUseMouseScrollRequest): Promise<ComputerUseScrollRespons
 #### Constructor
 
 ```ts
-new RecordingService(transport: ComputerUseTransport): RecordingService;
+new RecordingService(token: Internal, ...init: never[]): RecordingService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -547,12 +620,25 @@ delete(id: string): Promise<void>;
 #### download()
 
 ```ts
-download(id: string): Promise<Uint8Array>;
+download(id: string, options?: RecordingDownloadOptions): Promise<Uint8Array>;
 ```
+
+Download a recording, holding the whole file in memory. A file transfer:
+no total deadline, but it fails with `ClientTimeoutError` once no bytes
+move for the request timeout (a request timeout of `0` leaves it
+unbounded). `maxResponseBytes` replaces the client's cap on the body for
+this call (`undefined` or `null` keep the client's cap, `0` means no
+limit, and any other value (negative, fractional, boolean, string, above
+`Number.MAX_SAFE_INTEGER`) is a `BadRequestError`); a larger recording is
+refused with `PayloadTooLargeError`. For a large recording, or one from a
+sandbox you do not trust, download its `filePath` with
+`sandbox.fs.downloadFile()` (Node.js-only), which streams to disk with
+progress and cancellation.
 
 **Parameters**:
 
 - `id` _string_
+- `options?` _RecordingDownloadOptions_
 
 **Returns**:
 
@@ -563,6 +649,13 @@ download(id: string): Promise<Uint8Array>;
 ```ts
 get(id: string): Promise<ComputerUseRecording>;
 ```
+
+Read one recording, a live one included. While `endTime` is unset the
+recording is live, and its `status` is `recording`, `stopping`,
+`duration_limit_reached` or `size_limit_reached` (a limit was hit and the
+file is still being finalized), so do not use its file yet. A recording
+whose capture failed is still returned, with `status` `failed`; check a
+final recording's `status` as described on `stop()` before using its file.
 
 **Parameters**:
 
@@ -578,6 +671,13 @@ get(id: string): Promise<ComputerUseRecording>;
 list(): Promise<ComputerUseRecordingsResponse>;
 ```
 
+List the live and retained recordings (one response, not paginated).
+Failed recordings stay in the list with `status` `failed`. A recording
+without `endTime` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also reported while
+a limit-ended recording is being finalized); check a final recording's
+`status` as described on `stop()`.
+
 **Returns**:
 
 - `Promise<ComputerUseRecordingsResponse>`
@@ -587,6 +687,14 @@ list(): Promise<ComputerUseRecordingsResponse>;
 ```ts
 start(request: ComputerUseRecordingStartRequest = {}): Promise<ComputerUseRecording>;
 ```
+
+Start recording the desktop and return the new recording (`status`
+`recording`). Throws `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`)
+while the desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording whose
+capture fails after it started is reported with `status` `failed` by
+`stop()`, `get()` and `list()`.
 
 **Parameters**:
 
@@ -602,6 +710,15 @@ start(request: ComputerUseRecordingStartRequest = {}): Promise<ComputerUseRecord
 stop(request: ComputerUseRecordingStopRequest): Promise<ComputerUseRecording>;
 ```
 
+Stop a recording and return its final metadata (`endTime` set). A
+successful return does not mean the file is usable: check `status`
+first. A recording is final once `endTime` is set, and only a final
+`completed`, `duration_limit_reached` or `size_limit_reached` recording
+has a usable file at `filePath`. `failed` (the capture ended on its own or
+produced no usable output) has none, and `interrupted` (the encoder had to
+be killed) may leave a partial or unplayable file. The vocabulary is open:
+treat any other value as not usable.
+
 **Parameters**:
 
 - `request` _ComputerUseRecordingStopRequest_
@@ -609,6 +726,19 @@ stop(request: ComputerUseRecordingStopRequest): Promise<ComputerUseRecording>;
 **Returns**:
 
 - `Promise<ComputerUseRecording>`
+
+**Example:**
+
+```ts
+const rec = await sandbox.computerUse.recording.start({ label: 'demo' })
+// ... drive the desktop ...
+const done = await sandbox.computerUse.recording.stop({ id: rec.id })
+if (['completed', 'duration_limit_reached', 'size_limit_reached'].includes(done.status)) {
+  const data = await sandbox.computerUse.recording.download(done.id)
+} else {
+  console.warn(`recording ${done.id} ended ${done.status}`)
+}
+```
 
 ***
 
@@ -619,12 +749,15 @@ stop(request: ComputerUseRecordingStopRequest): Promise<ComputerUseRecording>;
 #### Constructor
 
 ```ts
-new ScreenService(transport: ComputerUseTransport): ScreenService;
+new ScreenService(token: Internal, ...init: never[]): ScreenService;
 ```
+
+Built by the SDK: get it from `sandbox.computerUse`.
 
 **Parameters**:
 
-- `transport` _ComputerUseTransport_
+- `token` _Internal_
+- `...init: never[]`
 
 **Returns**:
 
@@ -652,67 +785,30 @@ Capture the screen, or `options.region` of it. Setting any of `format`,
 
 ***
 
-## ComputerUseTransport
-
-### Methods
-
-#### delete()
+## parseComputerUseStatus
 
 ```ts
-delete<T>(path: string): Promise<T>;
+function parseComputerUseStatus(body: unknown): ComputerUseStatusResponse;
 ```
 
-**Parameters**:
+Decodes a computer-use status response body exactly as
+`sandbox.computerUse.status()` does, for apps that reach the toolbox through
+their own transport. `body` is the decoded JSON value of the toolbox's
+`GET /computeruse/status` response (`await response.json()`), not the
+response text, which is refused as not an object. An unrecognized status/desktop pair comes back as
+`{ status: 'unknown', desktop: 'unknown' }` with the raw values; a body that
+breaks the contract throws `BadRequestError` (400, `BAD_REQUEST`, source
+`SDK`) naming the field. The result is frozen.
 
-- `path` _string_
+***
 
-**Returns**:
+## RecordingDownloadOptions
 
-- `Promise<T>`
+Options of `recording.download()`; see its documentation.
 
-#### get()
+**Properties**:
 
-```ts
-get<T>(path: string, config?: { params?: Record<string, unknown> }): Promise<T>;
-```
-
-**Parameters**:
-
-- `path` _string_
-- `config?` _\{ params?: Record\<string, unknown\> \}_
-
-**Returns**:
-
-- `Promise<T>`
-
-#### getBytes()
-
-```ts
-getBytes(path: string): Promise<ArrayBuffer>;
-```
-
-**Parameters**:
-
-- `path` _string_
-
-**Returns**:
-
-- `Promise<ArrayBuffer>`
-
-#### post()
-
-```ts
-post<T>(path: string, body?: unknown): Promise<T>;
-```
-
-**Parameters**:
-
-- `path` _string_
-- `body?` _unknown_
-
-**Returns**:
-
-- `Promise<T>`
+- `maxResponseBytes?` _number \| null_
 
 ***
 
@@ -728,6 +824,14 @@ type ComputerUseActivityStatus = 'active' | 'inactive' | 'unknown'
 
 ```ts
 type ComputerUseDesktopState = 'not_started' | 'starting' | 'ready' | 'failed' | 'unknown'
+```
+
+***
+
+## ComputerUseDesktopEnvironment
+
+```ts
+type ComputerUseDesktopEnvironment = 'xfce' | 'gnome' | 'unknown'
 ```
 
 ***
@@ -756,7 +860,7 @@ type ComputerUseDesktopFailureCode =
 - `code` _ComputerUseDesktopFailureCode_
 - `rawCode` _string_
 - `message` _string_
-- `extraFields?` _Record\<string, unknown\>_
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -767,7 +871,16 @@ type ComputerUseDesktopFailureCode =
 - `status` _'inactive'_
 - `desktop` _'failed'_
 - `cause` _ComputerUseDesktopFailure_
-- `extraFields?` _Record\<string, unknown\>_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -778,7 +891,16 @@ type ComputerUseDesktopFailureCode =
 - `status` _'inactive'_
 - `desktop` _'not_started'_
 - `cause?` _never_
-- `extraFields?` _Record\<string, unknown\>_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -789,7 +911,16 @@ type ComputerUseDesktopFailureCode =
 - `status` _'active'_
 - `desktop` _'ready'_
 - `cause?` _never_
-- `extraFields?` _Record\<string, unknown\>_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -800,7 +931,7 @@ type ComputerUseDesktopFailureCode =
 - `message` _string_
 - `status` _'active'_
 - `desktop` _'ready'_
-- `extraFields?` _Record\<string, unknown\>_
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -811,7 +942,16 @@ type ComputerUseDesktopFailureCode =
 - `status` _'inactive'_
 - `desktop` _'starting'_
 - `cause?` _never_
-- `extraFields?` _Record\<string, unknown\>_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -828,7 +968,16 @@ their typed values are the wire values.
 - `rawStatus` _string_
 - `rawDesktop` _string_
 - `cause?` _ComputerUseDesktopFailure_ - The failure attached to the unrecognized state, when present.
-- `extraFields?` _Record\<string, unknown\>_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -850,7 +999,7 @@ their typed values are the wire values.
 
 **Properties**:
 
-- `matches` _ComputerUseAccessibilityNode\[\]_
+- `matches` _readonly ComputerUseAccessibilityNode\[\]_
 - `truncated` _boolean_
 
 ***
@@ -903,7 +1052,9 @@ type ComputerUseA11yScope = 'focused' | 'pid' | 'all'
 
 - `scope` _ComputerUseA11yScope_
 - `pid?` _number_
-- `maxDepth?` _number_
+- `maxDepth?` _number_ - How many levels below the root to return: an integer from 0 to 256 (the
+  SDK's cap), default 256. A deeper UI comes back cut at that depth with
+  `truncated` set; `-1` (unbounded) is refused.
 
 ***
 
@@ -938,9 +1089,9 @@ type ComputerUseA11yScope = 'focused' | 'pid' | 'all'
 - `value?` _string_ - A control's current value (macOS). Never set for password fields.
 - `valueTruncated` _boolean_ - `value` was cut at the platform's cap. `false` when uncut or not reported; the SDK always fills it.
 - `bounds` _ComputerUseAccessibilityBounds_
-- `states` _string\[\]_
-- `actions?` _string\[\]_
-- `children?` _ComputerUseAccessibilityNode\[\]_
+- `states` _readonly string\[\]_
+- `actions?` _readonly string\[\]_
+- `children?` _readonly ComputerUseAccessibilityNode\[\]_
 
 ***
 
@@ -961,7 +1112,7 @@ type ComputerUseA11yScope = 'focused' | 'pid' | 'all'
 
 **Properties**:
 
-- `displays` _ComputerUseDisplay\[\]_
+- `displays` _readonly ComputerUseDisplay\[\]_
 
 ***
 
@@ -969,7 +1120,7 @@ type ComputerUseA11yScope = 'focused' | 'pid' | 'all'
 
 **Properties**:
 
-- `windows` _ComputerUseWindow\[\]_
+- `windows` _readonly ComputerUseWindow\[\]_
 
 ***
 
@@ -1003,7 +1154,7 @@ type ComputerUseKeyboardModifier = 'ctrl' | 'alt' | 'shift' | 'cmd'
 **Properties**:
 
 - `text` _string_
-- `delay?` _number_
+- `delaySeconds?` _number_ - Pause between key presses, in seconds.
 
 ***
 
@@ -1012,7 +1163,7 @@ type ComputerUseKeyboardModifier = 'ctrl' | 'alt' | 'shift' | 'cmd'
 **Properties**:
 
 - `message` _string_
-- `status` _Record\<string, ComputerUseProcessStatus\>_
+- `status` _Readonly\<Record\<string, ComputerUseProcessStatus\>\>_
 
 ***
 
@@ -1043,7 +1194,7 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 - `startY` _number_
 - `endX` _number_
 - `endY` _number_
-- `button` _ComputerUseMouseButton_
+- `button?` _ComputerUseMouseButton_ - Default `'left'`.
 
 ***
 
@@ -1116,15 +1267,15 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 
 **Properties**:
 
-- `running?` _boolean_
-- `priority?` _number_
-- `autoRestart?` _boolean_
+- `running` _boolean_
+- `priority` _number_
+- `autoRestart` _boolean_
 - `pid?` _number_
-- `failed?` _boolean_
-- `restartAttempts?` _number_
-- `restartBackoffMs?` _number_
-- `status?` _string_
-- `extraFields?` _Record\<string, unknown\>_
+- `failed` _boolean_
+- `restartAttempts` _number_
+- `restartBackoffSeconds` _number_ - The current restart backoff, in seconds.
+- `status` _string_
+- `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
 
@@ -1147,7 +1298,7 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 
 **Properties**:
 
-- `recordings` _ComputerUseRecording\[\]_
+- `recordings` _readonly ComputerUseRecording\[\]_
 
 ***
 
@@ -1178,6 +1329,39 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 
 ***
 
+## ComputerUseResolution
+
+A desktop resolution in pixels: 1024x768, 1280x720 or 1920x1080. The
+running desktop's size, which `computerUse.start()` / `restart()` take; the
+settings a sandbox is created with are `DesktopConfig` / `DesktopResolution`.
+
+**Properties**:
+
+- `width` _number_
+- `height` _number_
+
+***
+
+## ComputerUseStartOptions
+
+Options for `computerUse.start()` and `computerUse.restart()`.
+
+**Properties**:
+
+- `environment?` _Exclude\<ComputerUseDesktopEnvironment, 'unknown'\>_ - The Linux desktop environment, kept for later starts and restarts.
+  Omitted: the last selected, or xfce. GNOME needs a system layer with
+  GNOME, a successful preflight, at least 4 vCPUs and 8192 MiB. Windows and
+  macOS refuse it. The SDK reads back the environment the desktop runs and
+  throws `UnsupportedOperationError` when it differs.
+- `resolution?` _ComputerUseResolution_ - The desktop size (1024x768, 1280x720 or 1920x1080), kept for later starts
+  and restarts. Omitted: the resolution the desktop last started at, or
+  1280x720 (1024x768 on Windows). macOS refuses it, as does a Windows console
+  that cannot change it. The SDK reads back the size the desktop runs at and
+  throws `UnsupportedOperationError` when it differs: a guest that predates
+  resolution selection ignores it.
+
+***
+
 ## ComputerUseScreenshotFormat
 
 ```ts
@@ -1205,9 +1389,9 @@ any of `format` / `quality` / `scale` returns a compressed image.
 
 **Properties**:
 
-- `screenshot` _string_
+- `screenshot` _string_ - The image, base64-encoded.
+- `sizeBytes` _number_
 - `cursorPosition?` _ComputerUsePoint_
-- `sizeBytes?` _number_
 
 ***
 

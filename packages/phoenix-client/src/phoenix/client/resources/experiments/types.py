@@ -13,6 +13,43 @@ from typing_extensions import Protocol, TypedDict, TypeGuard, runtime_checkable
 
 from phoenix.client.__generated__ import v1
 
+__all__ = [
+    "JSONSerializable",
+    "ExperimentId",
+    "DatasetId",
+    "DatasetVersionId",
+    "RepetitionNumber",
+    "ExperimentRunId",
+    "TraceId",
+    "TaskOutput",
+    "ExampleOutput",
+    "ExampleMetadata",
+    "ExampleInput",
+    "Score",
+    "Label",
+    "Explanation",
+    "EvaluatorName",
+    "EvaluatorKind",
+    "Experiment",
+    "ExperimentRun",
+    "ExperimentEvaluation",
+    "EvaluationResult",
+    "AnnotatorKind",
+    "EvaluationScore",
+    "ScoreResult",
+    "EvalsEvaluator",
+    "ExperimentEvaluationRun",
+    "ExperimentTask",
+    "EvaluatorOutput",
+    "Evaluator",
+    "BaseEvaluator",
+    "RanExperiment",
+    "ExampleProxy",
+    "ExperimentEvaluator",
+    "ExperimentEvaluators",
+    "RateLimitErrors",
+]
+
 # Type aliases
 JSONSerializable = Optional[Union[dict[str, Any], list[Any], str, int, float, bool]]
 ExperimentId = str
@@ -47,10 +84,15 @@ class ExperimentEvaluation(v1.ExperimentEvaluationResult, total=False):
 EvaluationResult = Union[ExperimentEvaluation, Sequence[ExperimentEvaluation]]
 
 
+# Built-in text, binary, and integer sequences are `Sequence` subclasses whose empty
+# instances would otherwise vacuously match element-wise result checks.
+_NON_RESULT_SEQUENCE_TYPES = (str, bytes, bytearray, memoryview, range)
+
+
 def is_evaluation_result(obj: Any) -> TypeGuard[EvaluationResult]:
     if is_experiment_evaluation(obj):
         return True
-    if isinstance(obj, Sequence):
+    if isinstance(obj, Sequence) and not isinstance(obj, _NON_RESULT_SEQUENCE_TYPES):
         for item in obj:  # pyright: ignore[reportUnknownVariableType]
             if not is_experiment_evaluation(item):
                 return False
@@ -105,6 +147,7 @@ def is_score_result(obj: Any) -> TypeGuard[ScoreResult]:
     return (
         isinstance(obj, EvaluationScore)
         or isinstance(obj, Sequence)
+        and not isinstance(obj, _NON_RESULT_SEQUENCE_TYPES)
         and all(isinstance(item, EvaluationScore) for item in obj)  # pyright: ignore[reportUnknownVariableType]
     )
 

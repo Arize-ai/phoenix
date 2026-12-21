@@ -12,6 +12,10 @@ The **Settings → Sandboxes** page is where administrators pick which sandbox p
 - **Sandbox Providers** — one row per provider. Each row lets you set the provider's credentials, enable or disable it for your deployment, and see whether it's currently ready to run code.
 - **Sandbox Configurations** — named runtime profiles you create once and re-use. Each one bundles a provider with a timeout and, for hosted providers, environment variables, optional internet access, and any dependencies that should be pre-installed.
 
+<Frame caption="The Sandbox Providers card shows the status of each provider. The Sandbox Configurations card lists the saved configurations">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-sandboxes-2026-12.webp" alt="Sandboxes settings page. Monty and WebAssembly are enabled, Deno is unavailable, and the hosted providers Daytona, Docker Sandboxes, E2B, Modal and Vercel need credentials. Below are the configurations default-deno-typescript and default-monty-python" />
+</Frame>
+
 <Note>
 When authentication is enabled, users with the **Member** role can view this page, but only **Admins** can manage providers, credentials, and configurations. Users with the **Viewer** role cannot access this page.
 
@@ -158,10 +162,4 @@ The dialog exposes the following fields. The last three are **hosted-sandbox-onl
 
 ## Next steps
 
-Once a configuration is in place, point an evaluator at it.
-
-<CardGroup cols={1}>
-  <Card title="Code Evaluators" icon="code" href="/docs/phoenix/evaluation/server-evals/code-evaluators">
-    Configure a server-side code evaluator that runs against a sandbox configuration.
-  </Card>
-</CardGroup>
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator that runs in a sandbox configuration.

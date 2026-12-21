@@ -124,7 +124,7 @@ const SplitApplyMenu = ({
   const data = useLazyLoadQuery<AssignExamplesToSplitMenuQuery>(
     graphql`
       query AssignExamplesToSplitMenuQuery {
-        datasetSplits {
+        datasetSplits(first: 50) {
           edges {
             split: node {
               id

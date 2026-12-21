@@ -58,10 +58,6 @@
       "reason": "Configuration is performed in the Dify UI; the page has no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/flowise/flowise-tracing.mdx",
-      "reason": "Configuration is performed in the Flowise UI; the page has no self-contained CI runnable example."
-    },
-    {
       "doc": "docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx",
       "reason": "Configuration is performed in the Langflow UI; the page has no self-contained CI runnable example."
     },

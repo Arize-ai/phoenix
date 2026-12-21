@@ -29,6 +29,8 @@
 - type MouseDragOption
 - type MouseScrollOption
 - type MouseService
+- type NodeErrors
+- type NodeResources
 - type OutputChannels
 - type ProcessService
 - type PtyHandle
@@ -39,6 +41,8 @@
 - type SandboxListSortDirection
 - type SandboxListSortField
 - type SandboxMetrics
+- type SandboxNode
+- type SandboxNodes
 - type SandboxState
 - type ScreenshotService
 - type SecretService
@@ -163,6 +167,7 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
   - [func Base\(baseImage string\) \*DockerImage](https://www.daytona.io/docs/en<#Base>)
   - [func DebianSlim\(pythonVersion \*string\) \*DockerImage](https://www.daytona.io/docs/en<#DebianSlim>)
   - [func FromDockerfile\(dockerfile string\) \*DockerImage](https://www.daytona.io/docs/en<#FromDockerfile>)
+  - [func FromDockerfilePath\(path string, opts ...func\(\*options.FromDockerfilePath\)\) \(\*DockerImage, error\)](https://www.daytona.io/docs/en<#FromDockerfilePath>)
   - [func \(img \*DockerImage\) Add\(source, destination string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Add>)
   - [func \(img \*DockerImage\) AddLocalDir\(localPath, remotePath string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.AddLocalDir>)
   - [func \(img \*DockerImage\) AddLocalFile\(localPath, remotePath string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.AddLocalFile>)
@@ -255,6 +260,10 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
   - [func \(m \*MouseService\) Move\(ctx context.Context, x, y int\) \(map\[string\]any, error\)](<#MouseService.Move>)
   - [func \(m \*MouseService\) Scroll\(ctx context.Context, x, y int, direction string, amount \*int, opts ...MouseScrollOption\) \(bool, error\)](https://www.daytona.io/docs/en<#MouseService.Scroll>)
   - [func \(m \*MouseService\) Up\(ctx context.Context, button \*string, x, y \*int\) \(map\[string\]any, error\)](<#MouseService.Up>)
+- [type NodeErrors](https://www.daytona.io/docs/en<#NodeErrors>)
+  - [func \(e \*NodeErrors\) Error\(\) string](https://www.daytona.io/docs/en<#NodeErrors.Error>)
+  - [func \(e \*NodeErrors\) Unwrap\(\) \[\]error](<#NodeErrors.Unwrap>)
+- [type NodeResources](https://www.daytona.io/docs/en<#NodeResources>)
 - [type OutputChannels](https://www.daytona.io/docs/en<#OutputChannels>)
 - [type ProcessService](https://www.daytona.io/docs/en<#ProcessService>)
   - [func NewProcessService\(toolboxClient \*toolbox.APIClient, otel \*otelState, language types.CodeLanguage\) \*ProcessService](https://www.daytona.io/docs/en<#NewProcessService>)
@@ -324,6 +333,7 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
   - [func \(s \*Sandbox\) GetSignedPreviewLink\(ctx context.Context, port int, expiresInSeconds int\) \(\*types.SignedPreviewLink, error\)](https://www.daytona.io/docs/en<#Sandbox.GetSignedPreviewLink>)
   - [func \(s \*Sandbox\) GetUserHomeDir\(ctx context.Context\) \(string, error\)](https://www.daytona.io/docs/en<#Sandbox.GetUserHomeDir>)
   - [func \(s \*Sandbox\) GetWorkingDir\(ctx context.Context\) \(string, error\)](https://www.daytona.io/docs/en<#Sandbox.GetWorkingDir>)
+  - [func \(s \*Sandbox\) Nodes\(ctx context.Context\) \(\*SandboxNodes, error\)](https://www.daytona.io/docs/en<#Sandbox.Nodes>)
   - [func \(s \*Sandbox\) Pause\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Pause>)
   - [func \(s \*Sandbox\) PauseWithTimeout\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.PauseWithTimeout>)
   - [func \(s \*Sandbox\) RefreshData\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.RefreshData>)
@@ -352,6 +362,21 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
 - [type SandboxListSortDirection](https://www.daytona.io/docs/en<#SandboxListSortDirection>)
 - [type SandboxListSortField](https://www.daytona.io/docs/en<#SandboxListSortField>)
 - [type SandboxMetrics](https://www.daytona.io/docs/en<#SandboxMetrics>)
+- [type SandboxNode](https://www.daytona.io/docs/en<#SandboxNode>)
+  - [func \(n \*SandboxNode\) CreateSSHAccess\(ctx context.Context, expiresInMinutes \*int32\) \(\*apiclient.SshAccessDto, error\)](https://www.daytona.io/docs/en<#SandboxNode.CreateSSHAccess>)
+  - [func \(n \*SandboxNode\) GetPreviewLink\(ctx context.Context, port int\) \(\*types.PreviewLink, error\)](https://www.daytona.io/docs/en<#SandboxNode.GetPreviewLink>)
+  - [func \(n \*SandboxNode\) RevokeSSHAccess\(ctx context.Context, token string\) error](https://www.daytona.io/docs/en<#SandboxNode.RevokeSSHAccess>)
+  - [func \(n \*SandboxNode\) Warnings\(\) \[\]string](<#SandboxNode.Warnings>)
+- [type SandboxNodes](https://www.daytona.io/docs/en<#SandboxNodes>)
+  - [func \(c \*SandboxNodes\) Add\(ctx context.Context, nodes \[\]NodeResources, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](<#SandboxNodes.Add>)
+  - [func \(c \*SandboxNodes\) All\(\) \[\]\*SandboxNode](<#SandboxNodes.All>)
+  - [func \(c \*SandboxNodes\) ExecuteCommand\(ctx context.Context, command string, timeout ...time.Duration\) \(map\[int32\]\*types.ExecuteResponse, error\)](<#SandboxNodes.ExecuteCommand>)
+  - [func \(c \*SandboxNodes\) Get\(rank int\) \(\*SandboxNode, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Get>)
+  - [func \(c \*SandboxNodes\) Operation\(ctx context.Context, id string\) \(\*apiclient.GangMembershipOperation, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Operation>)
+  - [func \(c \*SandboxNodes\) Release\(ctx context.Context, count int, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Release>)
+  - [func \(c \*SandboxNodes\) Replace\(ctx context.Context, rank int, timeout ...time.Duration\) \(\*apiclient.GangMembershipOperation, error\)](https://www.daytona.io/docs/en<#SandboxNodes.Replace>)
+  - [func \(c \*SandboxNodes\) TopologyGeneration\(\) int32](https://www.daytona.io/docs/en<#SandboxNodes.TopologyGeneration>)
+  - [func \(c \*SandboxNodes\) UploadFile\(ctx context.Context, source any, destination string\) error](https://www.daytona.io/docs/en<#SandboxNodes.UploadFile>)
 - [type SandboxState](https://www.daytona.io/docs/en<#SandboxState>)
 - [type ScreenshotService](https://www.daytona.io/docs/en<#ScreenshotService>)
   - [func NewScreenshotService\(toolboxClient \*toolbox.APIClient, otel \*otelState\) \*ScreenshotService](https://www.daytona.io/docs/en<#NewScreenshotService>)
@@ -658,7 +683,7 @@ func (c *Client) Create(ctx context.Context, params any, opts ...func(*options.C
 
 Create creates a new sandbox with the specified parameters.
 
-The params argument accepts either \[types.SnapshotParams\] to create from a snapshot, or \[types.ImageParams\] to create from a Docker image \(a pointer to either is also accepted\):
+The params argument accepts \[types.SnapshotParams\], \[types.ImageParams\], and \[types.MultiNodeImageParams\] as values or pointers. To create a multi\-node GPU sandbox, set GPU on ImageParams.Resources to request at least two whole 8\-GPU nodes and specify at least one GpuType.
 
 ```
 // Create from a snapshot
@@ -1263,6 +1288,30 @@ WORKDIR /app`
 image := daytona.FromDockerfile(dockerfile)
 ```
 
+<a name="FromDockerfilePath"></a>
+### func FromDockerfilePath
+
+```go
+func FromDockerfilePath(path string, opts ...func(*options.FromDockerfilePath)) (*DockerImage, error)
+```
+
+FromDockerfilePath creates an Image from the Dockerfile at path.
+
+Unlike [FromDockerfile](https://www.daytona.io/docs/en<#FromDockerfile>), which takes Dockerfile text, this reads the file and uploads the sources of its COPY instructions as the build context. The Dockerfile's directory is the build context. Like Docker, files excluded by "\<Dockerfile name\>.dockerignore" next to the Dockerfile, or else by ".dockerignore" in the context, are not uploaded.
+
+Optional parameters can be configured using functional options:
+
+- \[options.WithStrictContext\]: Reject COPY sources that resolve outside the build context
+
+Example:
+
+```
+image, err := daytona.FromDockerfilePath("./Dockerfile")
+if err != nil {
+    return err
+}
+```
+
 <a name="DockerImage.Add"></a>
 ### func \(\*DockerImage\) Add
 
@@ -1583,6 +1632,10 @@ When using [DockerImage.AddLocalFile](https://www.daytona.io/docs/en<#DockerImag
 type DockerImageContext struct {
     SourcePath  string // Local path to the file or directory
     ArchivePath string // Path within the build context archive
+    // DockerignorePath is the .dockerignore of the build context the source belongs to. Entries
+    // it excludes are not uploaded. It is empty for [DockerImage.AddLocalFile] and
+    // [DockerImage.AddLocalDir], which upload everything.
+    DockerignorePath string
 }
 ```
 
@@ -3363,6 +3416,40 @@ pos, err := mouse.Up(ctx, nil, nil, nil)
 
 Returns a map with the resulting "x" and "y" cursor coordinates.
 
+<a name="NodeErrors"></a>
+## type NodeErrors
+
+NodeErrors contains the errors from individual ranks. Other ranks can succeed.
+
+```go
+type NodeErrors struct{ Failures map[int32]error }
+```
+
+<a name="NodeErrors.Error"></a>
+### func \(\*NodeErrors\) Error
+
+```go
+func (e *NodeErrors) Error() string
+```
+
+
+<a name="NodeErrors.Unwrap"></a>
+### func \(\*NodeErrors\) Unwrap
+
+```go
+func (e *NodeErrors) Unwrap() []error
+```
+
+
+<a name="NodeResources"></a>
+## type NodeResources
+
+NodeResources is the allocation for one appended rank.
+
+```go
+type NodeResources struct{ CPU, Memory, Disk int32 }
+```
+
 <a name="OutputChannels"></a>
 ## type OutputChannels
 
@@ -4452,6 +4539,8 @@ func (r *RecordingService) Get(ctx context.Context, id string) (*toolbox.Recordi
 
 Get gets details of a specific recording by ID.
 
+While the status is "recording" the recording is live, so do not use its file yet. A recording whose capture failed is still returned, with status "failed". Check a recording's status as described on [RecordingService.Stop](https://www.daytona.io/docs/en<#RecordingService.Stop>) before using its file.
+
 Parameters:
 
 - id: The ID of the recording to retrieve
@@ -4479,6 +4568,8 @@ func (r *RecordingService) List(ctx context.Context) (*toolbox.ListRecordingsRes
 
 List lists all recordings \(active and completed\).
 
+A recording that did not complete cleanly stays in the list with status "failed". A recording with status "recording" is still live. Check a recording's status as described on [RecordingService.Stop](https://www.daytona.io/docs/en<#RecordingService.Stop>) before using its file.
+
 Example:
 
 ```
@@ -4502,6 +4593,16 @@ func (r *RecordingService) Start(ctx context.Context, label *string) (*toolbox.R
 ```
 
 Start starts a new screen recording session.
+
+Start returns once the screen is being captured. When the screen cannot be captured, for example with no X display or no active Windows console session, it returns an error that matches ErrConflict \(HTTP 409\) of the SDK's errors package, github.com/daytona/clients/sdk\-go/pkg/errors, with Code "RECORDING\_CAPTURE\_FAILED"; the message carries the underlying error. A recording whose capture fails after it started is reported with status "failed" by Stop, Get and List.
+
+```
+// sdkerrors "github.com/daytona/clients/sdk-go/pkg/errors"
+var de *sdkerrors.DaytonaError
+if errors.As(err, &de) && de.Code == "RECORDING_CAPTURE_FAILED" {
+    // the screen cannot be captured in this sandbox
+}
+```
 
 Parameters:
 
@@ -4530,6 +4631,8 @@ func (r *RecordingService) Stop(ctx context.Context, id string) (*toolbox.Record
 
 Stop stops an active screen recording session.
 
+A successful return does not mean the file is usable: check the status first. Only a "completed" recording has a usable file at its file path. "failed" means the recording did not complete cleanly \(ffmpeg ended on its own, exited with an error or had to be killed\), and its file may be partial or unplayable. Treat any other value as not usable. Older sandbox daemons return a not\-found error instead when the recording's capture had already ended on its own.
+
 Parameters:
 
 - id: The ID of the recording to stop
@@ -4540,6 +4643,9 @@ Example:
 result, err := cu.Recording().Stop(ctx, recordingID)
 if err != nil {
     return err
+}
+if result.GetStatus() != "completed" {
+    return fmt.Errorf("recording %s ended with status %s", result.GetId(), result.GetStatus())
 }
 fmt.Printf("Recording stopped: %v seconds\n", result.GetDurationSeconds())
 fmt.Printf("Saved to: %s\n", result.GetFilePath())
@@ -4783,9 +4889,9 @@ err := sandbox.CreateSnapshotWithTimeout(ctx, "my-snapshot", 2*time.Minute)
 func (s *Sandbox) Delete(ctx context.Context) error
 ```
 
-Delete deletes the sandbox with a default timeout of 60 seconds.
+Delete requests deletion of the sandbox and returns without waiting for it to be destroyed. The API call has a default timeout of 60 seconds.
 
-The method issues the delete API call and returns immediately without waiting for the sandbox to reach the "destroyed" state. This matches the historical behavior. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until destruction.
+The method returns as soon as the deletion request is accepted, so the sandbox can still be returned by [Client.Get](https://www.daytona.io/docs/en<#Client.Get>) and [Client.List](https://www.daytona.io/docs/en<#Client.List>) for a short time. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until the sandbox reaches the "destroyed" state.
 
 Example:
 
@@ -4815,7 +4921,7 @@ err := sandbox.DeleteAndWait(ctx, 60*time.Second)
 func (s *Sandbox) DeleteWithTimeout(ctx context.Context, timeout time.Duration) error
 ```
 
-DeleteWithTimeout deletes the sandbox with a custom timeout for the API call. 0 means no timeout.
+DeleteWithTimeout requests deletion of the sandbox, with a custom timeout for the API call, and returns without waiting for it to be destroyed. 0 means no timeout.
 
 Like [Sandbox.Delete](https://www.daytona.io/docs/en<#Sandbox.Delete>), this returns as soon as the API call completes without waiting for the "destroyed" state. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until destruction.
 
@@ -4956,6 +5062,10 @@ GetMetrics returns historical time\-series resource usage metrics for the sandbo
 
 A nil start defaults to the sandbox creation time; a nil end defaults to the current time. Samples are returned ordered ascending by timestamp.
 
+When the deployment runs a dedicated Analytics API, metrics are fetched from it directly; otherwise they are fetched through the control\-plane telemetry proxy. For the current usage of a running sandbox, use GetMetricsLatest, which reads the live sample from the sandbox daemon and does not go through the Analytics API.
+
+An error matching errors.ErrNotFound means the sandbox was not found, for example because it has been deleted; retrying does not help. An error matching errors.ErrRateLimit means the request was rate limited, for example its access check on a burst of first calls across many sandboxes; retry after the delay in the error's Retry\-After header. An error matching errors.ErrAuthentication means the API key or token was not accepted.
+
 Example:
 
 ```
@@ -4977,7 +5087,7 @@ func (s *Sandbox) GetMetricsLatest(ctx context.Context) (SandboxMetrics, error)
 
 GetMetricsLatest returns the most recent resource usage sample directly from the sandbox daemon.
 
-Unlike GetMetrics, which returns aggregated historical samples, this returns the single current reading without going through the telemetry backend.
+Unlike GetMetrics, which returns aggregated historical samples, this returns the single current reading without going through the telemetry backend, so it is the reliable call for the current CPU, memory and disk usage of a running sandbox.
 
 Example:
 
@@ -5080,6 +5190,15 @@ if err != nil {
 }
 fmt.Printf("Working directory: %s\n", workDir)
 ```
+
+<a name="Sandbox.Nodes"></a>
+### func \(\*Sandbox\) Nodes
+
+```go
+func (s *Sandbox) Nodes(ctx context.Context) (*SandboxNodes, error)
+```
+
+Nodes fetches the current membership. An ordinary sandbox has one node at rank zero. A direct worker lookup exposes only the addressed rank.
 
 <a name="Sandbox.Pause"></a>
 ### func \(\*Sandbox\) Pause
@@ -5377,6 +5496,17 @@ func (s *Sandbox) UpdateNetworkSettings(ctx context.Context, settings apiclient.
 
 UpdateNetworkSettings updates outbound network policy for this sandbox on the runner \(for example block all traffic, restore general internet access, or apply a CIDR allow list\) without stopping the sandbox.
 
+Set OutboundProxyUrl to replace the outbound proxy of a sandbox created with one, for example to rotate its credentials, or to an empty string to remove it \(the sandbox then egresses directly\). Removal is permanent for the sandbox, so to switch proxies send the new URL instead. A proxy cannot be added to a sandbox created without one. On supported runners a running sandbox switches without a restart; otherwise, and for a stopped or archived sandbox, the new URL is used from the next start. It can be combined with the other fields; such a call is not atomic: if it fails, the other fields may or may not have been applied. Retrying the same call is safe. A blank \(whitespace\-only\) value is refused. While the runner applies the new URL, other changes to the sandbox may be refused with a conflict; retry them.
+
+Example:
+
+```
+// Rotate the proxy credentials
+err := sandbox.UpdateNetworkSettings(ctx, apiclient.UpdateSandboxNetworkSettings{
+	OutboundProxyUrl: apiclient.PtrString("http://user:new-pass@proxy.example.com:3128"),
+})
+```
+
 <a name="Sandbox.UpdateSecrets"></a>
 ### func \(\*Sandbox\) UpdateSecrets
 
@@ -5534,6 +5664,149 @@ type SandboxMetrics struct {
     Timestamp  time.Time
 }
 ```
+
+<a name="SandboxNode"></a>
+## type SandboxNode
+
+SandboxNode describes a physical rank and its data\-plane services.
+
+```go
+type SandboxNode struct {
+    apiclient.SandboxNode
+    Process    *ProcessService
+    FileSystem *FileSystemService
+    // contains filtered or unexported fields
+}
+```
+
+<a name="SandboxNode.CreateSSHAccess"></a>
+### func \(\*SandboxNode\) CreateSSHAccess
+
+```go
+func (n *SandboxNode) CreateSSHAccess(ctx context.Context, expiresInMinutes *int32) (*apiclient.SshAccessDto, error)
+```
+
+CreateSSHAccess creates SSH access for this member. A nil expiry uses the server default.
+
+<a name="SandboxNode.GetPreviewLink"></a>
+### func \(\*SandboxNode\) GetPreviewLink
+
+```go
+func (n *SandboxNode) GetPreviewLink(ctx context.Context, port int) (*types.PreviewLink, error)
+```
+
+GetPreviewLink obtains a preview for this member.
+
+<a name="SandboxNode.RevokeSSHAccess"></a>
+### func \(\*SandboxNode\) RevokeSSHAccess
+
+```go
+func (n *SandboxNode) RevokeSSHAccess(ctx context.Context, token string) error
+```
+
+RevokeSSHAccess revokes a token for this member.
+
+<a name="SandboxNode.Warnings"></a>
+### func \(\*SandboxNode\) Warnings
+
+```go
+func (n *SandboxNode) Warnings() []string
+```
+
+Warnings returns advisory messages from all\-node execution.
+
+<a name="SandboxNodes"></a>
+## type SandboxNodes
+
+SandboxNodes is a point\-in\-time membership view. Fetch it again with [Sandbox.Nodes](https://www.daytona.io/docs/en<#Sandbox.Nodes>) after a topology change. Mutations use the generation read with the view so they cannot act on a different topology.
+
+```go
+type SandboxNodes struct {
+    Degraded bool
+    // contains filtered or unexported fields
+}
+```
+
+<a name="SandboxNodes.Add"></a>
+### func \(\*SandboxNodes\) Add
+
+```go
+func (c *SandboxNodes) Add(ctx context.Context, nodes []NodeResources, timeout ...time.Duration) (*apiclient.GangMembershipOperation, error)
+```
+
+Add appends one node per allocation and waits for the operation.
+
+<a name="SandboxNodes.All"></a>
+### func \(\*SandboxNodes\) All
+
+```go
+func (c *SandboxNodes) All() []*SandboxNode
+```
+
+All returns the members in rank order.
+
+<a name="SandboxNodes.ExecuteCommand"></a>
+### func \(\*SandboxNodes\) ExecuteCommand
+
+```go
+func (c *SandboxNodes) ExecuteCommand(ctx context.Context, command string, timeout ...time.Duration) (map[int32]*types.ExecuteResponse, error)
+```
+
+ExecuteCommand runs a buffered command concurrently on each member. Results are keyed by rank, including successful ranks when another rank fails. For live output, use a session on the individual node's Process service.
+
+<a name="SandboxNodes.Get"></a>
+### func \(\*SandboxNodes\) Get
+
+```go
+func (c *SandboxNodes) Get(rank int) (*SandboxNode, error)
+```
+
+Get returns the member with the requested rank, including for a direct worker lookup.
+
+<a name="SandboxNodes.Operation"></a>
+### func \(\*SandboxNodes\) Operation
+
+```go
+func (c *SandboxNodes) Operation(ctx context.Context, id string) (*apiclient.GangMembershipOperation, error)
+```
+
+Operation retrieves the current status of a previously accepted membership change.
+
+<a name="SandboxNodes.Release"></a>
+### func \(\*SandboxNodes\) Release
+
+```go
+func (c *SandboxNodes) Release(ctx context.Context, count int, timeout ...time.Duration) (*apiclient.GangMembershipOperation, error)
+```
+
+Release removes count highest ranks and waits for the operation.
+
+<a name="SandboxNodes.Replace"></a>
+### func \(\*SandboxNodes\) Replace
+
+```go
+func (c *SandboxNodes) Replace(ctx context.Context, rank int, timeout ...time.Duration) (*apiclient.GangMembershipOperation, error)
+```
+
+Replace requests replacement of a degraded rank and waits for the operation.
+
+<a name="SandboxNodes.TopologyGeneration"></a>
+### func \(\*SandboxNodes\) TopologyGeneration
+
+```go
+func (c *SandboxNodes) TopologyGeneration() int32
+```
+
+TopologyGeneration returns the committed generation, or zero when membership mutations are unavailable.
+
+<a name="SandboxNodes.UploadFile"></a>
+### func \(\*SandboxNodes\) UploadFile
+
+```go
+func (c *SandboxNodes) UploadFile(ctx context.Context, source any, destination string) error
+```
+
+UploadFile streams a local file or byte slice to every member. Invalid sources return a single error. A [NodeErrors](https://www.daytona.io/docs/en<#NodeErrors>) result identifies failed uploads by rank.
 
 <a name="SandboxState"></a>
 ## type SandboxState

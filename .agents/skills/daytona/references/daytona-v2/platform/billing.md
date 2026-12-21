@@ -2,7 +2,11 @@
 
 Overview of your organization's billing, wallet, and usage details.
 
-Billing covers your [wallet](#wallet) and [spending](#spending). It is pay-as-you-go: you are charged for the resources your sandboxes use, with the guaranteed resources you reserve as a floor. For information on sandbox resource limits and rate limits, see [limits](../python-sdk/limits.md). Billing is scoped to the organization.
+Billing is the charging of an organization for the resources that its sandboxes use. Pay-as-you-go billing charges for measured usage instead of a fixed fee, so cost follows the work that the sandboxes do.
+
+Daytona bills each organization for the usage that its sandboxes and stored resources accrue. Its wallet holds the credits that usage draws on, and billing belongs to the organization as a whole rather than to one of its projects.
+
+Use billing to fund the wallet of an organization and to track what each project spends. For the size and rate limits of sandboxes, see [limits](../python-sdk/limits.md). Costs then stay tied to the projects and the work that caused them.
 
 ## Contents
 
@@ -15,33 +19,41 @@ Billing covers your [wallet](#wallet) and [spending](#spending). It is pay-as-yo
 
 ## Sandbox billing
 
-Daytona meters each sandbox per second for three resources, from the moment the sandbox starts until it is stopped, paused, or deleted. An ephemeral Linux sandbox cannot be stopped or paused, so it is metered until it is deleted. Each resource is priced per hour. macOS sandboxes are not metered; their [Mac reservation](../python-sdk/macos-sandboxes.md#mac-reservations) is charged instead.
+| **Rate** | **Unit** | **Billed for** |
+| --- | --- | --- |
+| **Compute** | Core per hour | The CPU guarantee or the CPU the sandbox uses, whichever is higher, at the price of its CPU type and at a higher price on Windows |
+| **Memory** | GiB per hour | The memory guarantee, or the memory the sandbox uses when it uses more |
+| **Ephemeral disk** | GiB per hour | Nothing, since the local NVMe SSD disk of an ephemeral sandbox is free |
+| [**Persistent disk**](../python-sdk/persistence.md#filesystem-persistence) | GiB per hour | The data on the disk of a persistent sandbox beyond its image while it runs, stops, or pauses, and the saved memory of a paused one |
+| [**Snapshots**](../python-sdk/snapshots.md) | GiB per hour | The memory and disk of each full snapshot, and nothing for checkpoints |
+| [**Images**](../python-sdk/images.md) | GiB per hour | The size of each image in the project, including the captured disk of an image captured from a sandbox, and nothing for platform images |
+| [**Image builds**](../python-sdk/images.md#build-images) | Core per hour and GiB per hour | The CPU and memory of the builder, at the compute and memory prices of a sandbox |
+| [**Volumes**](../python-sdk/volumes.md) | GiB per hour, GiB, and 1,000 requests | The data stored in a volume, the data uploaded to and downloaded from a bucket volume, and the requests to it, and nothing for a bucket you bring |
+| [**GPU**](../python-sdk/gpu-sandboxes.md) | GPU per hour | Each GPU attached to the sandbox, on top of its compute and memory, or the whole host for a DGX Spark, with its compute and memory included |
+| [**Mac reservation**](../python-sdk/macos-sandboxes/reservations.md#reserve-a-mac) | Mac per hour | Each reserved Mac at the price of its model, paid in advance for every 24-hour period that a purchase or renewal buys, with no further charge for the macOS sandboxes on it |
+| [**BYOC runner**](../python-sdk/bring-your-own-compute.md) | Core per hour | Each core of a runner in a BYOC region while it is enrolled, with no further charge for the sandboxes on it or their storage |
 
-| **Resource** | **Unit**  | **Billed quantity**                                                                          |
-| ------------ | --------- | -------------------------------------------------------------------------------------------- |
-| **CPU**      | core-hour | The greater of measured CPU time and the guaranteed `cpu` reservation over the same window   |
-| **Memory**   | GiB-hour  | The greater of measured memory and the guaranteed `memory_mib` reservation over the same window |
-| **Disk**     | GiB-hour  | Measured disk in use                                                                         |
-
-CPU and memory usage within the guarantee is billed at the guarantee; usage above it, up to the sandbox's [resource limits](../python-sdk/limits.md#sandbox-limits), is billed as measured. A sandbox with a fixed shape, where every limit equals its request, is billed for its full CPU and memory reservation, since usage never exceeds it. Disk, unlike CPU and memory, is always billed as measured. Stopped, paused, and deleted sandboxes are not metered for CPU, memory, or disk. [Bucket volume](../python-sdk/volumes.md) traffic is billed per uploaded GiB, downloaded GiB, and 1,000 requests, independent of sandbox class.
-
-### Pricing dimensions
-
-Each resource's price depends on what you requested at creation. Each dimension multiplies the base price; the multipliers compound. The CPU type multiplier applies to CPU usage only.
-
-| **Dimension**     | **Parameter**   | **Values**                                                                                                                                                 |
-| ----------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Region            | `region`        | Each region's own multiplier; `earth` (`1.0`) is the base price. See [region price multipliers](../python-sdk/regions.md#list-region-price-multipliers)          |
-| Spot              | `spot`          | `false` (`1.0`), `true` (`0.7`)                                                                                                                            |
-| CPU type          | `cpu_type`      | Not requested, `zen3`, `arrowlake1`, `graviton`, `graviton3`, `graviton4` (`1.0`); `zen4`, `arrowlake2` (`1.6667`); `zen5`, `zen5c` (`2.3313`) |
-
-A sandbox that omits a hardware preference is billed at the baseline for that dimension, even if placement lands on premium hardware. Forked and restored sandboxes inherit the preferences of their source. See [Linux sandbox parameters](../python-sdk/linux-sandboxes.md#create-a-linux-sandbox) for how to set these values.
+| **Factor** | **Effect on the bill** |
+| --- | --- |
+| **Running** | Measured per second and priced per hour for every rate except volume transfers and requests, and Mac reservations |
+| **Stopped or paused** | Not billed for compute, memory, or GPUs, while its persistent disk and the saved memory of a paused sandbox stay billed |
+| **Deleted** | Not billed, while its snapshots and the images captured from it stay billed |
+| [**Preemptible**](../python-sdk/preemption.md#spot-sandboxes) | A lower price than on demand for compute, memory, persistent disk, and GPUs |
+| [**CPU type**](../python-sdk/linux-sandboxes/cpu-types.md) | One of three compute price tiers, set by the CPU type the create requests, and the lowest tier for a sandbox created without a CPU type |
+| [**Region**](../python-sdk/regions.md#list-region-price-multipliers) | Set by the price multiplier of the region you request, for compute, memory, persistent disk, and image builds |
+| [**CPU core**](./sandboxes.md#cpu-cores) | The unit that CPU is sized and billed in |
+| [**Free credits**](#credit-balances) | Used after the monthly Team credit and before paid credits, for every rate except GPUs |
 
 ## Plan
 
+A plan is the tier of service that an account subscribes to, which sets its limits and the features it can use.
+
 ### Get the plan
 
-Get the plan: the organization's current plan, its limits and entitlements, and any pending change. The plan catalog lists the plans an organization can choose.
+Get the plan to see which plan an organization is on and what it allows. A get reads the current state of a resource and changes nothing on the server.
+
+1. Go to [Daytona Plan & Limits ↗](https://app.daytona.com/dashboard/limits)
+2. Click **Change plan**
 
 **CLI:**
 
@@ -65,7 +77,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/plans' \
 
 ### Change the plan
 
-Change the plan. Self-serve changes switch between the Starter and Team plans; the Enterprise plan is arranged with sales. The Team plan has a monthly fee of $250, billed in advance, and includes $100 of monthly credits that expire at the end of the billing period. A change to Team applies immediately; a pre-paid organization needs a payment method on file first. A change to Starter takes effect at the end of the billing period and shows as pending until then.
+Change the plan to move an organization to a plan with other limits and fees. A plan change switches the subscription of an account from one tier of service to another.
+
+1. Go to [Daytona Plan & Limits ↗](https://app.daytona.com/dashboard/limits)
+2. Click **Change plan**
+3. Click **Upgrade to Team**
 
 **CLI:**
 
@@ -76,12 +92,13 @@ daytona billing plan set team --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<plan>` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team`<br />**Example:** `team` |
+| `<starter\|team\|enterprise>` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team` |
 
 > **Notes:**
 >
-> - A pre-paid organization must have a payment method on file to change to the Team plan.
-> - The command asks for confirmation at a terminal and requires --yes otherwise.
+> - **Prerequisites:** A pre-paid organization must have a payment method on file to move to a plan with a monthly fee.
+> - **Compatibility:** An organization on the `enterprise` plan cannot change its plan with this request.
+> - **Effects:** A move off the Team plan is scheduled for the end of the billing period, and every other move applies at once, so get the plan to see when a scheduled change takes effect.
 
 **API:**
 
@@ -95,24 +112,25 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/plan' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `plan` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team`<br />**Example:** `"team"` |
+| `plan` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team` |
 
 > **Notes:**
 >
-> - A pre-paid organization must have a payment method on file to change to the Team plan.
+> - **Prerequisites:** A pre-paid organization must have a payment method on file to move to a plan with a monthly fee.
+> - **Compatibility:** An organization on the `enterprise` plan cannot change its plan with this request.
+> - **Effects:** A move off the Team plan is scheduled for the end of the billing period, and every other move applies at once, so get the plan to see when a scheduled change takes effect.
 
 ## Wallet
 
-[Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet) is the central hub for managing your organization's wallet, including balances, credit consumption, and payment methods. New organizations are provisioned with the billing provider within a few minutes of creation; until then the wallet shows a provisioning notice.
+A wallet is the store of credit that an account draws its usage charges from, together with the payment methods that fund it.
 
 ### Redeem coupon
 
-Redeem a coupon to add free credits to your wallet. Each coupon can be redeemed once per organization. Coupon credits may carry an expiration date, shown in [credit balances](#credit-balances).
+Redeem a coupon to add free credits to the wallet of an organization. A coupon is a code that grants credit once, and the credit it grants can expire.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Redeem coupon** section
-3. Enter the coupon code
-4. Click **Redeem**
+2. Enter the coupon code
+3. Click **Redeem**
 
 **CLI:**
 
@@ -123,6 +141,11 @@ daytona billing coupon redeem COUPON_CODE --org ORGANIZATION_ID
 | **Flag** | **Description** |
 | --- | --- |
 | `<code>` | Sets the coupon code.<br />**Required**<br />**Format:** 1 to 64 letters, digits, underscores, and hyphens |
+
+> **Notes:**
+>
+> - **Limits:** An organization can redeem each coupon once.
+> - **Effects:** The response holds the granted credit and the date it expires, if it expires.
 
 **API:**
 
@@ -138,9 +161,14 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/coupons/redeem' \
 | --- | --- |
 | `code` | Sets the coupon code.<br />**Required**<br />**Format:** 1 to 64 letters, digits, underscores, and hyphens |
 
+> **Notes:**
+>
+> - **Limits:** An organization can redeem each coupon once.
+> - **Effects:** The response holds the granted credit and the date it expires, if it expires.
+
 ### Balance
 
-Balance displays the credit balances available to your organization.
+Balance is the amount of credit that an account holds for future charges. Usage draws it down, and top-ups and grants raise it.
 
 | **Field**                 | **Description**                                                           |
 | ------------------------- | ------------------------------------------------------------------------- |
@@ -148,12 +176,10 @@ Balance displays the credit balances available to your organization.
 | **Free credits**          | The amount of granted credits, such as coupons or card-connected credits. |
 | **Paid credits**          | The amount of purchased credits.                                          |
 | **Spent this month**      | Usage charged in the current billing period.                              |
-| **Amount due this month** | The open amount of the current invoice, shown only when non-zero.         |
-
-Daytona consumes free credits before paid credits. When both balances are exhausted, the paid balance shows the amount due as a negative number.
+| **Total amount due**      | The open amount of the current invoice, shown only when non-zero.         |
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Balance** section
+2. Open the **Overview** tab
 
 **CLI:**
 
@@ -168,35 +194,52 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/wallet' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
+**Response:**
+
 ```json
 {
   "balance_cents": 12500,
   "free_credits_balance_cents": 2500,
   "paid_credits_balance_cents": 10000,
-  "total_spent_this_month_cents": 4321,
-  "total_amount_due_this_month_cents": 0,
   "currency": "usd",
   "billing_type": "pre-paid",
+  "total_spent_this_month_cents": 4321,
+  "total_amount_due_this_month_cents": 0,
   "automatic_top_up": { "enabled": true, "threshold_cents": 2000, "target_cents": 10000, "currency": "usd" }
 }
 ```
 
+| **Response field** | **Description** |
+| --- | --- |
+| `balance_cents` | The available balance, in cents. |
+| `free_credits_balance_cents` | The balance of free credits, in cents. |
+| `paid_credits_balance_cents` | The balance of paid credits, in cents. |
+| `currency` | The currency of the amounts.<br />**Format:** a lowercase ISO 4217 code |
+| `billing_type` | The billing arrangement of the organization.<br />**Value:** `pre-paid`, `post-paid` |
+| `total_spent_this_month_cents` | The usage charged this month, in cents. |
+| `total_amount_due_this_month_cents` | The amount due this month, in cents. |
+| `automatic_top_up.enabled` | The on or off state of automatic top-up. |
+| `automatic_top_up.threshold_cents` | The balance that starts a top-up, in cents.<br />**Optional**<br />**Value:** `null` for no amount set |
+| `automatic_top_up.target_cents` | The balance that a top-up reaches, in cents.<br />**Optional**<br />**Value:** `null` for no amount set |
+| `automatic_top_up.currency` | The currency of the amounts.<br />**Format:** a lowercase ISO 4217 code |
+
 ### Credit balances
 
-Credit balances itemizes every credit grant and top-up.
+Credit balances are the separate grants and purchases of credit that together make up a balance, each with its own amount and expiry.
 
 | **Field**      | **Description**                      |
 | -------------- | ------------------------------------ |
 | **Name**       | The grant or top-up.                 |
 | **Type**       | Free or paid.                        |
 | **Remaining**  | The unspent amount.                  |
+| **Used**       | The spent amount.                    |
 | **Granted**    | The original amount.                 |
 | **Expires**    | The expiration date, if any.         |
 | **Applies to** | The products the credit can pay for. |
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Credit Balances** section
-3. Click **Show**
+2. Open the **Overview** tab
+3. Click **Breakdown and expiration**
 
 **CLI:**
 
@@ -207,9 +250,9 @@ daytona billing balances --org ORGANIZATION_ID --limit 25
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--limit` | Sets the page size.<br />**Default:** `25`<br />**Minimum:** `1`<br />**Maximum:** `100` |
-| `--cursor` | Continues from a previous page. |
 | `--all` | Reads every page. |
+| `--cursor` | Continues from a previous page.<br />**Format:** the cursor that the previous page prints |
+| `--limit` | Sets the page size.<br />**Default:** `25`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 
 **API:**
 
@@ -221,17 +264,18 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/balances?limit=25' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `100`<br />**Example:** `25` |
-| `cursor` | Continues from a previous page. |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
+| `limit` | Sets the page size.<br />**Default:** `25`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 
 ### Balance notification
 
-Balance notification emails the organization's billing contact when the balance drops below a threshold, or the creator when none is set. The threshold is from 500 to 5,000,000 cents.
+Balance notification is an email that a billing system sends when the balance of an account drops below a threshold. It warns the account before its credit runs out.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Balance notification** section
-3. Enable the notification and set the threshold
-4. Click **Save**
+2. Open the **Overview** tab
+3. Turn on **Notify when balance is low**
+4. Enter the threshold
+5. Click **Save**
 
 **CLI:**
 
@@ -254,12 +298,12 @@ daytona billing balance-notification delete --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--threshold-cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000`<br />**Example:** `1000` |
-| `--email` | Sets the billing contact email for notifications and receipts.<br />**Example:** `finance@example.com` |
+| `--threshold-cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000` |
+| `--email` | Sets the billing contact email for notifications and receipts. |
 
 > **Notes:**
 >
-> - daytona billing balance-notification delete prompts at a terminal and requires --yes elsewhere.
+> - **Effects:** An organization whose balance is already below the threshold gets the email right after the request.
 
 **API:**
 
@@ -294,16 +338,20 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/balance-notification'
 
 | **Field** | **Description** |
 | --- | --- |
-| `threshold_cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000`<br />**Example:** `1000` |
-| `email` | Sets the billing contact email for notifications and receipts.<br />**Value:** `null` for the default contact<br />**Example:** `"finance@example.com"` |
+| `threshold_cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000` |
+| `email` | Sets the billing contact email for notifications and receipts.<br />**Value:** `null` for the default contact |
+
+> **Notes:**
+>
+> - **Effects:** An organization whose balance is already below the threshold gets the email right after the request.
 
 ### Billing information
 
-Billing information displays the name, email, phone number, and address on file with the payment provider. It is read-only in the dashboard; edit it through the billing portal.
+Billing information is the name and contact details of an account that its invoices and receipts carry.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Billing info** section
-3. Click **Edit** to open the billing portal
+2. Open the **Overview** tab
+3. Click **Edit** in **Billing info**
 
 **CLI:**
 
@@ -320,24 +368,32 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/profile' \
 
 ### Payment method
 
-Payment method connects your wallet to a card, allowing you to add funds to your balance and pay invoices. Payment methods are managed through the hosted billing portal. Personal organizations receive a one-time grant of free credits when the first card is connected, and another when the creator verifies their email address.
+A payment method is a card or another means of payment on file that funds a balance and pays invoices.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Payment methods** section
-3. Click **Add payment method**, or **Edit** if a card is already on file
-4. Follow the prompts in the billing portal
+2. Open the **Overview** tab
+3. Click **Add payment method** or **Edit**
+4. Enter the card details in the billing portal
 
 **CLI:**
 
 ```bash
 daytona billing payment-methods --org ORGANIZATION_ID
 
-# Hosted checkout URL for adding a payment method
-daytona billing payment-method-session --org ORGANIZATION_ID
+# Hosted checkout URL for adding a payment method, opened in the browser
+daytona billing payment-method-session --org ORGANIZATION_ID --open
 
 # Hosted billing portal URL for managing payment methods and billing details
 daytona billing portal-session --org ORGANIZATION_ID
 ```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `--open` | Opens the returned URL in the browser.<br />**Default:** `false` |
+
+> **Notes:**
+>
+> - **Effects:** The session requests return the URL of a hosted page, and the URL can expire, so open it right after the request.
 
 **API:**
 
@@ -356,14 +412,20 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/portal-sessions' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
+> **Notes:**
+>
+> - **Effects:** The session requests return the URL of a hosted page, and the URL can expire, so open it right after the request.
+
 ### Automatic top-up
 
-Automatic top-up adds credits to your wallet when the balance drops below a threshold. Amounts are in cents: the threshold must be at least 1000 cents ($10), and the target must exceed it by at least 1000 cents. Automatic top-up is available for pre-paid organizations and is disabled after a failed payment; update the payment method and enable it again.
+Automatic top-up is a rule that buys credit whenever a balance drops below a threshold. It keeps a balance from running out between manual payments.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Automatic top-up** section
-3. Add or update the **when balance is low** and **bring balance to** values
-4. Click **Save**
+2. Open the **Overview** tab
+3. Turn on **Automatic top-up**
+4. Enter the **When balance is below** amount
+5. Enter the **Bring balance to** amount
+6. Click **Save**
 
 **CLI:**
 
@@ -380,13 +442,13 @@ daytona billing automatic-top-up delete --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--threshold-cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999`<br />**Example:** `2000` |
-| `--target-cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** the threshold plus `1000`<br />**Maximum:** `99999999`<br />**Example:** `10000` |
+| `--threshold-cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999` |
+| `--target-cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** the threshold plus `1000`<br />**Maximum:** `99999999` |
 
 > **Notes:**
 >
-> - The organization must be pre-paid.
-> - Setting and removing the setting ask for confirmation at a terminal and require --yes otherwise.
+> - **Compatibility:** Automatic top-up works only for pre-paid organizations.
+> - **Effects:** Each top-up charges the payment method on file for the amount that brings the balance to the target.
 
 **API:**
 
@@ -410,20 +472,21 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/automatic-top-up' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `threshold_cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999`<br />**Example:** `2000` |
-| `target_cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** threshold_cents plus `1000`<br />**Maximum:** `99999999`<br />**Example:** `10000` |
+| `threshold_cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999` |
+| `target_cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** threshold_cents plus `1000`<br />**Maximum:** `99999999` |
 
 > **Notes:**
 >
-> - The organization must be pre-paid.
+> - **Compatibility:** Automatic top-up works only for pre-paid organizations.
+> - **Effects:** Each top-up charges the payment method on file for the amount that brings the balance to the target.
 
 ### One time top-up
 
-One time top-up buys wallet credits by card on a hosted checkout page. The minimum is $10 (1000 cents) and the maximum $999,999.99. A payment method must be on file.
+One time top-up is a single purchase of credit, made by hand rather than by a rule.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **One-time top-up** section
-3. Select a preset amount or enter a custom amount
+2. Click **Top up**
+3. Enter the amount in **Custom**
 4. Click **Top up**
 5. Complete the payment on the checkout page
 
@@ -436,7 +499,11 @@ daytona billing top-up 5000 --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `[amount-cents]` | Sets the top-up amount in cents.<br />**Minimum:** `1000`<br />**Maximum:** `99999999`<br />**Example:** `5000` |
+| `[amount-cents]` | Sets the top-up amount in cents.<br />**Minimum:** `1000`<br />**Maximum:** `99999999` |
+
+> **Notes:**
+>
+> - **Effects:** The credit reaches the wallet only after the payment on the checkout page completes. The checkout URL can expire, so open it right after the request.
 
 **API:**
 
@@ -451,11 +518,15 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/top-up-sessions' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `amount_cents` | Sets the top-up amount in cents.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99999999`<br />**Example:** `5000` |
+| `amount_cents` | Sets the top-up amount in cents.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99999999` |
+
+> **Notes:**
+>
+> - **Effects:** The credit reaches the wallet only after the payment on the checkout page completes. The checkout URL can expire, so open it right after the request.
 
 ### Invoices
 
-Invoices are generated per billing period and for each top-up.
+Invoices are statements of the amount that an account owes for a billing period or a single purchase, each with a due date.
 
 | **Field**    | **Description**                  |
 | ------------ | -------------------------------- |
@@ -469,8 +540,8 @@ Invoices are generated per billing period and for each top-up.
 An unpaid invoice shows a warning with a **Pay** button. If a pre-paid organization leaves an invoice unpaid past the grace period, the organization is [suspended](#suspension) until it is paid. Post-paid organizations with a contract are never suspended for unpaid invoices.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Invoices** section
-3. Click **View** to open the invoice PDF, or **Pay** for an open invoice
+2. Open the **Invoices** tab
+3. Click **View** or **Pay** on the invoice
 
 **CLI:**
 
@@ -487,8 +558,14 @@ daytona billing invoice payment-session INVOICE_ID --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<id>` | Sets the invoice to download or pay.<br />**Required**<br />**Format:** an invoice ID |
+| `--out` | Writes the PDF to a file in place of standard output. |
 | `--unpaid` | Lists only unpaid invoices. |
-| `--out` | Writes the PDF to a file in place of standard output.<br />**Example:** `invoice.pdf` |
+
+> **Notes:**
+>
+> - **Compatibility:** A PDF exists only for a finalized or draft invoice, and a payment URL only for an open invoice that can be paid online.
+> - **Effects:** The payment URL can expire, so open it right after the request.
 
 **API:**
 
@@ -511,12 +588,17 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/invoices/INVOICE_ID/p
 
 | **Field** | **Description** |
 | --- | --- |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
 | `unpaid` | Lists only unpaid invoices.<br />**Default:** `false` |
-| `cursor` | Continues from a previous page. |
+
+> **Notes:**
+>
+> - **Compatibility:** A PDF exists only for a finalized or draft invoice, and a payment URL only for an open invoice that can be paid online.
+> - **Effects:** The payment URL can expire, so open it right after the request.
 
 ### Charges
 
-Charges displays all payment attempts made on your organization, including attempts that failed. A receipt PDF is available for each successful charge.
+Charges are the attempts to collect a payment from a payment method, whether they succeed or fail. A successful charge has a receipt.
 
 | **Field**       | **Description**                    |
 | --------------- | ---------------------------------- |
@@ -524,6 +606,9 @@ Charges displays all payment attempts made on your organization, including attem
 | **Description** | The description of the charge.     |
 | **Amount**      | The amount of the charge.          |
 | **Status**      | The status of the charge.          |
+
+1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
+2. Open the **Charges** tab
 
 **CLI:**
 
@@ -542,92 +627,862 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/charges/CHARGE_ID/pdf
   --output receipt.pdf
 ```
 
+> **Notes:**
+>
+> - **Compatibility:** A receipt exists only for a succeeded charge.
+
 ## Spending
 
-[Daytona Spending ↗](https://app.daytona.com/dashboard/spending) provides a summary of resource usage for the selected project and the organization's billing periods. Reading usage requires the spending read [permission](../python-sdk/api-keys.md#scopes).
+Spending is the cost and usage that resources accrue over time, estimated at list price before any credit applies.
 
-### Resource usage
+### Spending summary
 
-Resource usage summarizes the selected project's measured usage over a date range.
-
-| **Metric**      | **Description**                  |
-| --------------- | -------------------------------- |
-| **CPU**         | Total CPU time, in core-seconds. |
-| **Memory**      | Total memory, in GiB-hours.      |
-| **Network**     | Total bytes sent and received.   |
-| **Disk (peak)** | The highest disk usage observed. |
+A spending summary is the total cost and usage of a project over a date range, split by resource.
 
 1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
-2. Select a project and a date range
+2. Open the **Overview** tab
 
 **API:**
 
 ```bash
-# Hourly usage for the project over the last day (default)
-curl 'https://api.daytona.com/usage/report' \
-  --header 'Authorization: Bearer YOUR_API_KEY'
-
-# Daily usage for a date range
-curl 'https://api.daytona.com/usage/report?start_at=2026-09-01T00:00:00Z&end_at=2026-09-08T00:00:00Z&resolution=day' \
+curl 'https://analytics.api.daytona.com/usage/spending/summary?from=2026-09-01T00:00:00Z&to=2026-10-01T00:00:00Z' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
-| `start_at` | Sets the inclusive start of the window.<br />**Default:** 24 hours before end_at<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `end_at` | Sets the exclusive end of the window.<br />**Default:** the current time<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-08T00:00:00Z` |
-| `resolution` | Sets the interval that usage is grouped by.<br />**Default:** `hour`<br />**Value:** `hour` or `day`<br />**Example:** `day` |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 366 days after from<br />**Format:** an RFC 3339 timestamp |
 
-### Usage timeline
+**Response:**
 
-Usage timeline charts one metric over the selected range: CPU, memory, or network.
-
-### Per-sandbox usage
-
-Per-sandbox usage displays the same measurements broken down by sandbox: **Sandbox**, **CPU core-s**, **Memory GiB-h**, **Network**, and **Disk (peak)**.
-
-**CLI:**
-
-```bash
-# Live usage for one sandbox
-daytona sandbox usage SANDBOX_ID
-
-# Usage history for one sandbox, per minute; the CLI has no hourly resolution
-daytona sandbox usage SANDBOX_ID --history
+```json
+{
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-10-01T00:00:00Z",
+  "sandboxes": 2252,
+  "windows": 3034,
+  "unpriced_windows": 0,
+  "usage": {
+    "duration_seconds": 220760.027,
+    "cpu_core_seconds": 2444.3145,
+    "mem_gib_seconds": 70249.6148,
+    "disk_gib_seconds": 8681.3404,
+    "billable_cpu_core_seconds": 115474.6457,
+    "billable_mem_gib_seconds": 244032.014,
+    "bucket_rx_bytes": 1052071,
+    "bucket_tx_bytes": 36481,
+    "bucket_requests": 197,
+    "gpu_seconds": 0,
+    "storage_gib_seconds": 600117058.1618,
+    "storage_sandbox_gib_seconds": 536728660.8515,
+    "storage_image_gib_seconds": 63361646.8344,
+    "storage_snapshot_gib_seconds": 26750.4759,
+    "byoc_runner_core_seconds": 0,
+    "image_build_cpu_core_seconds": 0,
+    "image_build_memory_gib_seconds": 0
+  },
+  "list_cents": {
+    "cpu": 347.7219,
+    "mem": 113.2523,
+    "disk": 0.0313,
+    "bucket": 0.1076,
+    "gpu": 0,
+    "storage": 1800.3971,
+    "storage_sandbox": 1610.2319,
+    "storage_image": 190.0849,
+    "storage_snapshot": 0.0803,
+    "byoc_runners": 0,
+    "image_builds": 0,
+    "total": 2261.5103
+  },
+  "storage": [
+    {
+      "kind": "sandbox_stopped",
+      "storage_gib_seconds": 533493561.7464,
+      "list_cents": 1600.5242
+    },
+    {
+      "kind": "sandbox_paused",
+      "storage_gib_seconds": 3235099.1051,
+      "list_cents": 9.7077
+    },
+    {
+      "kind": "image",
+      "storage_gib_seconds": 63361646.8344,
+      "list_cents": 190.0849
+    },
+    {
+      "kind": "snapshot",
+      "storage_gib_seconds": 26750.4759,
+      "list_cents": 0.0803
+    }
+  ],
+  "byoc_runners": [],
+  "image_builds": []
+}
 ```
 
-| **Flag** | **Description** |
+| **Response field** | **Description** |
 | --- | --- |
-| `--history` | Reads the usage history in place of the live usage. |
+| `from` | The inclusive start of the range.<br />**Format:** an RFC 3339 timestamp |
+| `to` | The exclusive end of the range.<br />**Format:** an RFC 3339 timestamp |
+| `sandboxes` | The number of sandboxes. |
+| `windows` | The number of five-minute usage windows. |
+| `unpriced_windows` | The number of usage windows without a price. |
+| `usage.duration_seconds` | The running time, in seconds. |
+| `usage.cpu_core_seconds` | The CPU used, in core-seconds. |
+| `usage.mem_gib_seconds` | The memory used, in GiB-seconds. |
+| `usage.disk_gib_seconds` | The disk used, in GiB-seconds. |
+| `usage.billable_cpu_core_seconds` | The CPU billed, in core-seconds. |
+| `usage.billable_mem_gib_seconds` | The memory billed, in GiB-seconds. |
+| `usage.bucket_rx_bytes` | The bucket volume traffic received, in bytes. |
+| `usage.bucket_tx_bytes` | The bucket volume traffic sent, in bytes. |
+| `usage.bucket_requests` | The number of bucket volume requests. |
+| `usage.gpu_seconds` | The GPUs reserved, in GPU-seconds. |
+| `usage.storage_gib_seconds` | The storage of stopped and paused sandboxes, images, and snapshots, in GiB-seconds. |
+| `usage.storage_sandbox_gib_seconds` | The storage of stopped and paused sandboxes, in GiB-seconds. |
+| `usage.storage_image_gib_seconds` | The storage of images, in GiB-seconds. |
+| `usage.storage_snapshot_gib_seconds` | The storage of snapshots, in GiB-seconds. |
+| `usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
+| `usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
+| `usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `list_cents.cpu` | The estimated cost of CPU, in cents. |
+| `list_cents.mem` | The estimated cost of memory, in cents. |
+| `list_cents.disk` | The estimated cost of disk, in cents. |
+| `list_cents.bucket` | The estimated cost of bucket volume traffic and requests, in cents. |
+| `list_cents.gpu` | The estimated cost of GPUs, in cents. |
+| `list_cents.storage` | The estimated cost of storage, in cents. |
+| `list_cents.storage_sandbox` | The estimated cost of the storage of stopped and paused sandboxes, in cents. |
+| `list_cents.storage_image` | The estimated cost of the storage of images, in cents. |
+| `list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
+| `list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
+| `list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `list_cents.total` | The estimated total cost, in cents. |
+| `storage[].kind` | The storage kind.<br />**Value:** `sandbox_stopped`, `sandbox_paused`, `image`, `snapshot` |
+| `storage[].storage_gib_seconds` | The storage of the kind, in GiB-seconds. |
+| `storage[].list_cents` | The estimated cost of the storage of the kind, in cents. |
+| `byoc_runners` | The estimated cost and usage of each BYOC runner. |
+| `image_builds` | The estimated cost and usage of each image build. |
 
 > **Notes:**
 >
-> - Usage history requires a Linux sandbox.
+> - **Prerequisites:** The credential must be a project API key.
+> - **Effects:** The figures trail usage by about seven minutes, so the newest interval is partial.
+
+### Spending over time
+
+Spending over time is the cost or usage of a project in a series of equal intervals. It shows when spend rises or falls.
+
+1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
+2. Open the **Overview** tab
+3. Click **Cost**
 
 **API:**
 
 ```bash
-# Live usage for one sandbox
-curl 'https://api.daytona.com/sandboxes/SANDBOX_ID/usage' \
-  --header 'Authorization: Bearer YOUR_API_KEY'
-
-# Usage history for one sandbox, per minute or per hour
-curl 'https://api.daytona.com/sandboxes/SANDBOX_ID/usage/history?resolution=hour' \
+curl 'https://analytics.api.daytona.com/usage/spending/series?from=2026-09-01T00:00:00Z&to=2026-09-08T00:00:00Z&resolution=d' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
-| `resolution` | Sets the interval that usage history is grouped by.<br />**Default:** `minute`<br />**Value:** `minute` or `hour`<br />**Example:** `hour` |
-| `start_at` | Sets the inclusive start of the window.<br />**Default:** 24 hours before end_at<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `end_at` | Sets the exclusive end of the window.<br />**Default:** the current time<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 3 days after from for `5m`, 92 days for `h`, and 366 days for `d`<br />**Format:** an RFC 3339 timestamp |
+| `resolution` | Sets the interval that each point covers.<br />**Default:** `h`<br />**Value:** `5m`, `h`, or `d` |
+
+**Response:**
+
+```json
+{
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-09-08T00:00:00Z",
+  "resolution": "d",
+  "points": [
+    {
+      "start": "2026-09-01T00:00:00Z",
+      "sandboxes": 7,
+      "windows": 0,
+      "unpriced_windows": 0,
+      "usage": {
+        "duration_seconds": 0,
+        "cpu_core_seconds": 0,
+        "mem_gib_seconds": 0,
+        "disk_gib_seconds": 0,
+        "billable_cpu_core_seconds": 0,
+        "billable_mem_gib_seconds": 0,
+        "bucket_rx_bytes": 0,
+        "bucket_tx_bytes": 0,
+        "bucket_requests": 0,
+        "gpu_seconds": 0,
+        "storage_gib_seconds": 49717860.6445,
+        "storage_sandbox_gib_seconds": 44821350,
+        "storage_image_gib_seconds": 4896510.6445,
+        "storage_snapshot_gib_seconds": 0,
+        "byoc_runner_core_seconds": 0,
+        "image_build_cpu_core_seconds": 0,
+        "image_build_memory_gib_seconds": 0
+      },
+      "list_cents": {
+        "cpu": 0,
+        "mem": 0,
+        "disk": 0,
+        "bucket": 0,
+        "gpu": 0,
+        "storage": 149.1536,
+        "storage_sandbox": 134.464,
+        "storage_image": 14.6895,
+        "storage_snapshot": 0,
+        "byoc_runners": 0,
+        "image_builds": 0,
+        "total": 149.1536
+      }
+    }
+  ]
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `from` | The inclusive start of the range.<br />**Format:** an RFC 3339 timestamp |
+| `to` | The exclusive end of the range.<br />**Format:** an RFC 3339 timestamp |
+| `resolution` | The interval that each point covers.<br />**Value:** `5m`, `h`, `d` |
+| `points[].start` | The start of the interval.<br />**Format:** an RFC 3339 timestamp |
+| `points[].sandboxes` | The number of sandboxes. |
+| `points[].windows` | The number of five-minute usage windows. |
+| `points[].unpriced_windows` | The number of usage windows without a price. |
+| `points[].usage.duration_seconds` | The running time, in seconds. |
+| `points[].usage.cpu_core_seconds` | The CPU used, in core-seconds. |
+| `points[].usage.mem_gib_seconds` | The memory used, in GiB-seconds. |
+| `points[].usage.disk_gib_seconds` | The disk used, in GiB-seconds. |
+| `points[].usage.billable_cpu_core_seconds` | The CPU billed, in core-seconds. |
+| `points[].usage.billable_mem_gib_seconds` | The memory billed, in GiB-seconds. |
+| `points[].usage.bucket_rx_bytes` | The bucket volume traffic received, in bytes. |
+| `points[].usage.bucket_tx_bytes` | The bucket volume traffic sent, in bytes. |
+| `points[].usage.bucket_requests` | The number of bucket volume requests. |
+| `points[].usage.gpu_seconds` | The GPUs reserved, in GPU-seconds. |
+| `points[].usage.storage_gib_seconds` | The storage of stopped and paused sandboxes, images, and snapshots, in GiB-seconds. |
+| `points[].usage.storage_sandbox_gib_seconds` | The storage of stopped and paused sandboxes, in GiB-seconds. |
+| `points[].usage.storage_image_gib_seconds` | The storage of images, in GiB-seconds. |
+| `points[].usage.storage_snapshot_gib_seconds` | The storage of snapshots, in GiB-seconds. |
+| `points[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
+| `points[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
+| `points[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `points[].list_cents.cpu` | The estimated cost of CPU, in cents. |
+| `points[].list_cents.mem` | The estimated cost of memory, in cents. |
+| `points[].list_cents.disk` | The estimated cost of disk, in cents. |
+| `points[].list_cents.bucket` | The estimated cost of bucket volume traffic and requests, in cents. |
+| `points[].list_cents.gpu` | The estimated cost of GPUs, in cents. |
+| `points[].list_cents.storage` | The estimated cost of storage, in cents. |
+| `points[].list_cents.storage_sandbox` | The estimated cost of the storage of stopped and paused sandboxes, in cents. |
+| `points[].list_cents.storage_image` | The estimated cost of the storage of images, in cents. |
+| `points[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
+| `points[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
+| `points[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `points[].list_cents.total` | The estimated total cost, in cents. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The credential must be a project API key.
+> - **Effects:** The figures trail usage by about seven minutes, so the newest interval is partial.
+
+### Spending breakdown
+
+A spending breakdown is the cost and usage of a set of resources over a period, split into groups that share one attribute, such as their location or a tag. It shows which groups account for the most cost, so spending can be traced to the team or location behind it.
+
+1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
+2. Open the **Overview** tab
+3. Click **Label**
+4. Enter the label key
+5. Click **Apply**
+
+**API:**
+
+```bash
+# Estimated cost and usage per region
+curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=region&from=2026-09-01T00:00:00Z&to=2026-10-01T00:00:00Z' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+
+# Estimated cost and usage per value of the team label
+curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&from=2026-09-01T00:00:00Z&to=2026-10-01T00:00:00Z' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `by` | Sets the dimension that groups the cost and usage.<br />**Required**<br />**Minimum:** 1 byte for a label key<br />**Maximum:** 512 bytes for a label key<br />**Format:** a dimension name, or label: followed by a label key<br />**Value:** `region`, `sandbox_class`, `storage_kind`, or `label:` and a key |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 366 days after from<br />**Format:** an RFC 3339 timestamp |
+
+**Response:**
+
+```json
+{
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-10-01T00:00:00Z",
+  "by": "region",
+  "groups": [
+    {
+      "key": "us-east-ash-1",
+      "sandboxes": 2131,
+      "windows": 2873,
+      "unpriced_windows": 0,
+      "usage": {
+        "duration_seconds": 213345.026,
+        "cpu_core_seconds": 2374.882,
+        "mem_gib_seconds": 69557.8465,
+        "disk_gib_seconds": 8501.4584,
+        "billable_cpu_core_seconds": 111436.6452,
+        "billable_mem_gib_seconds": 236288.3859,
+        "bucket_rx_bytes": 1052071,
+        "bucket_tx_bytes": 36481,
+        "bucket_requests": 197,
+        "gpu_seconds": 0,
+        "storage_gib_seconds": 600034537.555,
+        "storage_sandbox_gib_seconds": 536728649.2585,
+        "storage_image_gib_seconds": 63279137.8206,
+        "storage_snapshot_gib_seconds": 26750.4759,
+        "byoc_runner_core_seconds": 0,
+        "image_build_cpu_core_seconds": 0,
+        "image_build_memory_gib_seconds": 0
+      },
+      "list_cents": {
+        "cpu": 328.6919,
+        "mem": 107.3475,
+        "disk": 0.0306,
+        "bucket": 0.1076,
+        "gpu": 0,
+        "storage": 1800.1495,
+        "storage_sandbox": 1610.2319,
+        "storage_image": 189.8374,
+        "storage_snapshot": 0.0803,
+        "byoc_runners": 0,
+        "image_builds": 0,
+        "total": 2236.3272
+      }
+    }
+  ]
+}
+```
+
+**Response:**
+
+```json
+{
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-10-01T00:00:00Z",
+  "by": "label:team",
+  "groups": [
+    {
+      "key": "research",
+      "sandboxes": 34,
+      "windows": 44,
+      "unpriced_windows": 0,
+      "usage": {
+        "duration_seconds": 2786.002,
+        "cpu_core_seconds": 5.857,
+        "mem_gib_seconds": 267.5343,
+        "disk_gib_seconds": 0,
+        "billable_cpu_core_seconds": 1274.1542,
+        "billable_mem_gib_seconds": 2555.2334,
+        "bucket_rx_bytes": 0,
+        "bucket_tx_bytes": 0,
+        "bucket_requests": 0,
+        "gpu_seconds": 0,
+        "storage_gib_seconds": 0,
+        "storage_sandbox_gib_seconds": 0,
+        "storage_image_gib_seconds": 0,
+        "storage_snapshot_gib_seconds": 0,
+        "byoc_runner_core_seconds": 0,
+        "image_build_cpu_core_seconds": 0,
+        "image_build_memory_gib_seconds": 0
+      },
+      "list_cents": {
+        "cpu": 3.5707,
+        "mem": 1.1538,
+        "disk": 0,
+        "bucket": 0,
+        "gpu": 0,
+        "storage": 0,
+        "storage_sandbox": 0,
+        "storage_image": 0,
+        "storage_snapshot": 0,
+        "byoc_runners": 0,
+        "image_builds": 0,
+        "total": 4.7244
+      }
+    }
+  ]
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `from` | The inclusive start of the range.<br />**Format:** an RFC 3339 timestamp |
+| `to` | The exclusive end of the range.<br />**Format:** an RFC 3339 timestamp |
+| `by` | The dimension that groups the cost and usage.<br />**Value:** `region`, `sandbox_class`, `storage_kind`, or `label:` and a key |
+| `groups[].key` | The value of the dimension that the group shares.<br />**Optional**<br />**Value:** `null` for the usage without the label, `""` for the usage with an empty label value |
+| `groups[].sandboxes` | The number of sandboxes. |
+| `groups[].windows` | The number of five-minute usage windows. |
+| `groups[].unpriced_windows` | The number of usage windows without a price. |
+| `groups[].usage.duration_seconds` | The running time, in seconds. |
+| `groups[].usage.cpu_core_seconds` | The CPU used, in core-seconds. |
+| `groups[].usage.mem_gib_seconds` | The memory used, in GiB-seconds. |
+| `groups[].usage.disk_gib_seconds` | The disk used, in GiB-seconds. |
+| `groups[].usage.billable_cpu_core_seconds` | The CPU billed, in core-seconds. |
+| `groups[].usage.billable_mem_gib_seconds` | The memory billed, in GiB-seconds. |
+| `groups[].usage.bucket_rx_bytes` | The bucket volume traffic received, in bytes. |
+| `groups[].usage.bucket_tx_bytes` | The bucket volume traffic sent, in bytes. |
+| `groups[].usage.bucket_requests` | The number of bucket volume requests. |
+| `groups[].usage.gpu_seconds` | The GPUs reserved, in GPU-seconds. |
+| `groups[].usage.storage_gib_seconds` | The storage of stopped and paused sandboxes, images, and snapshots, in GiB-seconds. |
+| `groups[].usage.storage_sandbox_gib_seconds` | The storage of stopped and paused sandboxes, in GiB-seconds. |
+| `groups[].usage.storage_image_gib_seconds` | The storage of images, in GiB-seconds. |
+| `groups[].usage.storage_snapshot_gib_seconds` | The storage of snapshots, in GiB-seconds. |
+| `groups[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
+| `groups[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
+| `groups[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `groups[].list_cents.cpu` | The estimated cost of CPU, in cents. |
+| `groups[].list_cents.mem` | The estimated cost of memory, in cents. |
+| `groups[].list_cents.disk` | The estimated cost of disk, in cents. |
+| `groups[].list_cents.bucket` | The estimated cost of bucket volume traffic and requests, in cents. |
+| `groups[].list_cents.gpu` | The estimated cost of GPUs, in cents. |
+| `groups[].list_cents.storage` | The estimated cost of storage, in cents. |
+| `groups[].list_cents.storage_sandbox` | The estimated cost of the storage of stopped and paused sandboxes, in cents. |
+| `groups[].list_cents.storage_image` | The estimated cost of the storage of images, in cents. |
+| `groups[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
+| `groups[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
+| `groups[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `groups[].list_cents.total` | The estimated total cost, in cents. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The credential must be a project API key.
+> - **Limits:** The response holds at most 1,000 groups, the ones with the highest estimated cost.
+> - **Effects:** The storage of a stopped or paused sandbox counts under the latest label value of the sandbox.
+
+### Per-sandbox usage
+
+Per-sandbox usage is the usage and estimated cost of one sandbox, measured window by window over its life. To read the CPU, memory, and disk of a sandbox over time, see [metrics over time](../python-sdk/operations.md#metrics-over-time).
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Usage** tab
+4. Click the range menu
+5. Select **Last 7 days**
+
+**API:**
+
+```bash
+# Estimated cost and usage per five-minute window
+curl 'https://analytics.api.daytona.com/usage/spending/sandboxes/SANDBOX_ID?from=2026-09-01T00:00:00Z&to=2026-09-08T00:00:00Z' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+
+# Estimated cost and usage over the life of the sandbox
+curl 'https://analytics.api.daytona.com/usage/spending/sandboxes/SANDBOX_ID/lifetime' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+
+# Sandboxes ranked by estimated cost, highest first
+curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01T00:00:00Z&to=2026-10-01T00:00:00Z&limit=50' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp<br />**Only with:** the window request or the ranking request |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 31 days after from for the window request, and 366 days for the ranking<br />**Format:** an RFC 3339 timestamp<br />**Only with:** the window request or the ranking request |
+| `cursor` | Sets the page of the ranking to read.<br />**Format:** an opaque string<br />**Only with:** the ranking request, with the same range as the previous page |
+| `limit` | Sets the page size of the ranking.<br />**Default:** `50`<br />**Minimum:** `1`<br />**Maximum:** `250` |
+
+**Response:**
+
+```json
+{
+  "sandbox_id": "SANDBOX_ID",
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-09-08T00:00:00Z",
+  "labels": {},
+  "windows": [
+    {
+      "window_start": "2026-09-01T23:05:00Z",
+      "window_end": "2026-09-01T23:10:00Z",
+      "corrections": 0,
+      "priced": true,
+      "rate_fingerprints": [
+        "RATE_CARD_ID"
+      ],
+      "runner_id": "RUNNER_ID",
+      "region": "us-east-ash-1",
+      "usage": {
+        "duration_seconds": 163.001,
+        "cpu_core_seconds": 0.3861,
+        "mem_gib_seconds": 31.831,
+        "disk_gib_seconds": 95.9889,
+        "billable_cpu_core_seconds": 81.5005,
+        "billable_mem_gib_seconds": 163.001,
+        "bucket_rx_bytes": 0,
+        "bucket_tx_bytes": 0,
+        "bucket_requests": 0,
+        "gpu_seconds": 0,
+        "storage_gib_seconds": 0,
+        "storage_sandbox_gib_seconds": 0,
+        "storage_image_gib_seconds": 0,
+        "storage_snapshot_gib_seconds": 0,
+        "byoc_runner_core_seconds": 0,
+        "image_build_cpu_core_seconds": 0,
+        "image_build_memory_gib_seconds": 0
+      },
+      "list_cents": {
+        "cpu": 0.2282,
+        "mem": 0.0734,
+        "disk": 0.0003,
+        "bucket": 0,
+        "gpu": 0,
+        "storage": 0,
+        "storage_sandbox": 0,
+        "storage_image": 0,
+        "storage_snapshot": 0,
+        "byoc_runners": 0,
+        "image_builds": 0,
+        "total": 0.3018
+      }
+    }
+  ],
+  "storage_periods": [
+    {
+      "period_start": "2026-09-01T23:00:00Z",
+      "kind": "sandbox_paused",
+      "storage_gib_seconds": 121.0775,
+      "list_cents": 0.0004
+    }
+  ]
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `sandbox_id` | The ID of the sandbox. |
+| `from` | The inclusive start of the range.<br />**Format:** an RFC 3339 timestamp |
+| `to` | The exclusive end of the range.<br />**Format:** an RFC 3339 timestamp |
+| `labels` | The latest labels of the sandbox. |
+| `windows[].window_start` | The start of the window.<br />**Format:** an RFC 3339 timestamp |
+| `windows[].window_end` | The end of the window.<br />**Format:** an RFC 3339 timestamp |
+| `windows[].corrections` | The number of corrections to the window. |
+| `windows[].priced` | The priced state of the window.<br />**Value:** `false` for a window without a price |
+| `windows[].rate_fingerprints` | The fingerprints of the rate cards that priced the window. |
+| `windows[].runner_id` | The ID of the runner that ran the sandbox. |
+| `windows[].region` | The region of the sandbox. |
+| `windows[].usage.duration_seconds` | The running time, in seconds. |
+| `windows[].usage.cpu_core_seconds` | The CPU used, in core-seconds. |
+| `windows[].usage.mem_gib_seconds` | The memory used, in GiB-seconds. |
+| `windows[].usage.disk_gib_seconds` | The disk used, in GiB-seconds. |
+| `windows[].usage.billable_cpu_core_seconds` | The CPU billed, in core-seconds. |
+| `windows[].usage.billable_mem_gib_seconds` | The memory billed, in GiB-seconds. |
+| `windows[].usage.bucket_rx_bytes` | The bucket volume traffic received, in bytes. |
+| `windows[].usage.bucket_tx_bytes` | The bucket volume traffic sent, in bytes. |
+| `windows[].usage.bucket_requests` | The number of bucket volume requests. |
+| `windows[].usage.gpu_seconds` | The GPUs reserved, in GPU-seconds. |
+| `windows[].usage.storage_gib_seconds` | The storage of stopped and paused sandboxes, images, and snapshots, in GiB-seconds. |
+| `windows[].usage.storage_sandbox_gib_seconds` | The storage of stopped and paused sandboxes, in GiB-seconds. |
+| `windows[].usage.storage_image_gib_seconds` | The storage of images, in GiB-seconds. |
+| `windows[].usage.storage_snapshot_gib_seconds` | The storage of snapshots, in GiB-seconds. |
+| `windows[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
+| `windows[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
+| `windows[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `windows[].list_cents.cpu` | The estimated cost of CPU, in cents. |
+| `windows[].list_cents.mem` | The estimated cost of memory, in cents. |
+| `windows[].list_cents.disk` | The estimated cost of disk, in cents. |
+| `windows[].list_cents.bucket` | The estimated cost of bucket volume traffic and requests, in cents. |
+| `windows[].list_cents.gpu` | The estimated cost of GPUs, in cents. |
+| `windows[].list_cents.storage` | The estimated cost of storage, in cents. |
+| `windows[].list_cents.storage_sandbox` | The estimated cost of the storage of stopped and paused sandboxes, in cents. |
+| `windows[].list_cents.storage_image` | The estimated cost of the storage of images, in cents. |
+| `windows[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
+| `windows[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
+| `windows[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `windows[].list_cents.total` | The estimated total cost, in cents. |
+| `storage_periods[].period_start` | The start of the storage period.<br />**Format:** an RFC 3339 timestamp |
+| `storage_periods[].kind` | The storage kind.<br />**Value:** `sandbox_stopped`, `sandbox_paused` |
+| `storage_periods[].storage_gib_seconds` | The storage of the period, in GiB-seconds. |
+| `storage_periods[].list_cents` | The estimated cost of the storage of the period, in cents. |
+
+**Response:**
+
+```json
+{
+  "sandbox_id": "SANDBOX_ID",
+  "first_event_at": "2026-09-01T23:00:00Z",
+  "last_event_at": "2026-09-14T12:00:00Z",
+  "last_exported_at": "2026-09-14T13:10:54.181Z",
+  "windows": 2,
+  "unpriced_windows": 0,
+  "storage_periods": 303,
+  "usage": {
+    "duration_seconds": 361.001,
+    "cpu_core_seconds": 0.9555,
+    "mem_gib_seconds": 71.5613,
+    "disk_gib_seconds": 213.7506,
+    "billable_cpu_core_seconds": 177,
+    "billable_mem_gib_seconds": 354,
+    "bucket_rx_bytes": 0,
+    "bucket_tx_bytes": 0,
+    "bucket_requests": 0,
+    "gpu_seconds": 0,
+    "storage_gib_seconds": 278080188.7119,
+    "storage_sandbox_gib_seconds": 278080188.7119,
+    "storage_image_gib_seconds": 0,
+    "storage_snapshot_gib_seconds": 0,
+    "byoc_runner_core_seconds": 0,
+    "image_build_cpu_core_seconds": 0,
+    "image_build_memory_gib_seconds": 0
+  },
+  "list_cents": {
+    "cpu": 0.4956,
+    "mem": 0.1593,
+    "disk": 0.0006,
+    "bucket": 0,
+    "gpu": 0,
+    "storage": 834.2406,
+    "storage_sandbox": 834.2406,
+    "storage_image": 0,
+    "storage_snapshot": 0,
+    "byoc_runners": 0,
+    "image_builds": 0,
+    "total": 834.8961
+  }
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `sandbox_id` | The ID of the sandbox. |
+| `first_event_at` | The time of the first exported usage.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+| `last_event_at` | The time of the last exported usage.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+| `last_exported_at` | The time of the latest export.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+| `windows` | The number of five-minute usage windows. |
+| `unpriced_windows` | The number of usage windows without a price. |
+| `storage_periods` | The number of storage periods. |
+| `usage.duration_seconds` | The running time, in seconds. |
+| `usage.cpu_core_seconds` | The CPU used, in core-seconds. |
+| `usage.mem_gib_seconds` | The memory used, in GiB-seconds. |
+| `usage.disk_gib_seconds` | The disk used, in GiB-seconds. |
+| `usage.billable_cpu_core_seconds` | The CPU billed, in core-seconds. |
+| `usage.billable_mem_gib_seconds` | The memory billed, in GiB-seconds. |
+| `usage.bucket_rx_bytes` | The bucket volume traffic received, in bytes. |
+| `usage.bucket_tx_bytes` | The bucket volume traffic sent, in bytes. |
+| `usage.bucket_requests` | The number of bucket volume requests. |
+| `usage.gpu_seconds` | The GPUs reserved, in GPU-seconds. |
+| `usage.storage_gib_seconds` | The storage of stopped and paused sandboxes, images, and snapshots, in GiB-seconds. |
+| `usage.storage_sandbox_gib_seconds` | The storage of stopped and paused sandboxes, in GiB-seconds. |
+| `usage.storage_image_gib_seconds` | The storage of images, in GiB-seconds. |
+| `usage.storage_snapshot_gib_seconds` | The storage of snapshots, in GiB-seconds. |
+| `usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
+| `usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
+| `usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `list_cents.cpu` | The estimated cost of CPU, in cents. |
+| `list_cents.mem` | The estimated cost of memory, in cents. |
+| `list_cents.disk` | The estimated cost of disk, in cents. |
+| `list_cents.bucket` | The estimated cost of bucket volume traffic and requests, in cents. |
+| `list_cents.gpu` | The estimated cost of GPUs, in cents. |
+| `list_cents.storage` | The estimated cost of storage, in cents. |
+| `list_cents.storage_sandbox` | The estimated cost of the storage of stopped and paused sandboxes, in cents. |
+| `list_cents.storage_image` | The estimated cost of the storage of images, in cents. |
+| `list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
+| `list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
+| `list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `list_cents.total` | The estimated total cost, in cents. |
+
+**Response:**
+
+```json
+{
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-10-01T00:00:00Z",
+  "total": 2252,
+  "limit": 50,
+  "offset": 0,
+  "next_cursor": "NEXT_CURSOR",
+  "items": [
+    {
+      "sandbox_id": "SANDBOX_ID",
+      "project_id": "PROJECT_ID",
+      "sandbox_class": "linux-vm",
+      "region": "us-east-ash-1",
+      "labels": {},
+      "first_window": "2026-09-01T23:05:00Z",
+      "last_window": "2026-09-01T23:10:00Z",
+      "windows": 2,
+      "unpriced_windows": 0,
+      "usage": {
+        "duration_seconds": 361.001,
+        "cpu_core_seconds": 0.9555,
+        "mem_gib_seconds": 71.5613,
+        "disk_gib_seconds": 213.7506,
+        "billable_cpu_core_seconds": 177,
+        "billable_mem_gib_seconds": 354,
+        "bucket_rx_bytes": 0,
+        "bucket_tx_bytes": 0,
+        "bucket_requests": 0,
+        "gpu_seconds": 0,
+        "storage_gib_seconds": 278080188.7119,
+        "storage_sandbox_gib_seconds": 278080188.7119,
+        "storage_image_gib_seconds": 0,
+        "storage_snapshot_gib_seconds": 0,
+        "byoc_runner_core_seconds": 0,
+        "image_build_cpu_core_seconds": 0,
+        "image_build_memory_gib_seconds": 0
+      },
+      "list_cents": {
+        "cpu": 0.4956,
+        "mem": 0.1593,
+        "disk": 0.0006,
+        "bucket": 0,
+        "gpu": 0,
+        "storage": 834.2406,
+        "storage_sandbox": 834.2406,
+        "storage_image": 0,
+        "storage_snapshot": 0,
+        "byoc_runners": 0,
+        "image_builds": 0,
+        "total": 834.8961
+      }
+    }
+  ]
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `from` | The inclusive start of the range.<br />**Format:** an RFC 3339 timestamp |
+| `to` | The exclusive end of the range.<br />**Format:** an RFC 3339 timestamp |
+| `total` | The number of sandboxes across all pages. |
+| `limit` | The page size. |
+| `offset` | The position of the page.<br />**Value:** `0` for a page read through a cursor |
+| `next_cursor` | The cursor of the next page.<br />**Optional**<br />**Format:** an opaque string |
+| `items[].sandbox_id` | The ID of the sandbox.<br />**Format:** a UUID |
+| `items[].project_id` | The ID of the project. |
+| `items[].sandbox_class` | The class of the sandbox. |
+| `items[].region` | The region of the sandbox. |
+| `items[].labels` | The latest labels of the sandbox. |
+| `items[].first_window` | The start of the first window.<br />**Format:** an RFC 3339 timestamp |
+| `items[].last_window` | The start of the last window.<br />**Format:** an RFC 3339 timestamp |
+| `items[].windows` | The number of five-minute usage windows. |
+| `items[].unpriced_windows` | The number of usage windows without a price. |
+| `items[].usage.duration_seconds` | The running time, in seconds. |
+| `items[].usage.cpu_core_seconds` | The CPU used, in core-seconds. |
+| `items[].usage.mem_gib_seconds` | The memory used, in GiB-seconds. |
+| `items[].usage.disk_gib_seconds` | The disk used, in GiB-seconds. |
+| `items[].usage.billable_cpu_core_seconds` | The CPU billed, in core-seconds. |
+| `items[].usage.billable_mem_gib_seconds` | The memory billed, in GiB-seconds. |
+| `items[].usage.bucket_rx_bytes` | The bucket volume traffic received, in bytes. |
+| `items[].usage.bucket_tx_bytes` | The bucket volume traffic sent, in bytes. |
+| `items[].usage.bucket_requests` | The number of bucket volume requests. |
+| `items[].usage.gpu_seconds` | The GPUs reserved, in GPU-seconds. |
+| `items[].usage.storage_gib_seconds` | The storage of stopped and paused sandboxes, images, and snapshots, in GiB-seconds. |
+| `items[].usage.storage_sandbox_gib_seconds` | The storage of stopped and paused sandboxes, in GiB-seconds. |
+| `items[].usage.storage_image_gib_seconds` | The storage of images, in GiB-seconds. |
+| `items[].usage.storage_snapshot_gib_seconds` | The storage of snapshots, in GiB-seconds. |
+| `items[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
+| `items[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
+| `items[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `items[].list_cents.cpu` | The estimated cost of CPU, in cents. |
+| `items[].list_cents.mem` | The estimated cost of memory, in cents. |
+| `items[].list_cents.disk` | The estimated cost of disk, in cents. |
+| `items[].list_cents.bucket` | The estimated cost of bucket volume traffic and requests, in cents. |
+| `items[].list_cents.gpu` | The estimated cost of GPUs, in cents. |
+| `items[].list_cents.storage` | The estimated cost of storage, in cents. |
+| `items[].list_cents.storage_sandbox` | The estimated cost of the storage of stopped and paused sandboxes, in cents. |
+| `items[].list_cents.storage_image` | The estimated cost of the storage of images, in cents. |
+| `items[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
+| `items[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
+| `items[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `items[].list_cents.total` | The estimated total cost, in cents. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The credential must be a project API key.
+> - **Effects:** The figures trail usage by about seven minutes, so the newest interval is partial.
+
+### Per-object storage
+
+Per-object storage is the storage usage and estimated cost of each stored object over a period. It shows which images, snapshots, and stopped or paused sandboxes account for the most storage cost.
+
+**API:**
+
+```bash
+# Stored objects ranked by estimated cost, highest first
+curl 'https://analytics.api.daytona.com/usage/spending/storage-objects?from=2026-09-01T00:00:00Z&to=2026-10-01T00:00:00Z&storage_kind=image&limit=50' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 366 days after from<br />**Format:** an RFC 3339 timestamp |
+| `cursor` | Sets the page to read.<br />**Format:** an opaque string<br />**Only with:** the same range as the previous page, and no offset |
+| `limit` | Sets the number of items per page.<br />**Default:** `50`<br />**Minimum:** `1`<br />**Maximum:** `250` |
+| `storage_kind` | Keeps the objects of one kind.<br />**Default:** every kind<br />**Value:** `sandbox_stopped`, `sandbox_paused`, `image`, or `snapshot` |
+
+**Response:**
+
+```json
+{
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-10-01T00:00:00Z",
+  "total": 1,
+  "limit": 50,
+  "offset": 0,
+  "next_cursor": null,
+  "items": [
+    {
+      "object_id": "IMAGE_ID",
+      "kind": "image",
+      "project_id": "PROJECT_ID",
+      "region": "us-east-ash-1",
+      "first_period": "2026-09-01T00:00:00Z",
+      "last_period": "2026-09-30T23:00:00Z",
+      "periods": 720,
+      "unpriced_periods": 0,
+      "storage_gib_seconds": 5184000,
+      "list_cents": 15.552
+    }
+  ]
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `from` | The inclusive start of the range.<br />**Format:** an RFC 3339 timestamp |
+| `to` | The exclusive end of the range.<br />**Format:** an RFC 3339 timestamp |
+| `total` | The number of objects across all pages. |
+| `limit` | The page size. |
+| `offset` | The position of the page.<br />**Value:** `0` for a page read through a cursor |
+| `next_cursor` | The cursor of the next page.<br />**Optional**<br />**Format:** an opaque string |
+| `items[].object_id` | The ID of the image, the snapshot, or the sandbox. |
+| `items[].kind` | The kind of the object.<br />**Value:** `sandbox_stopped`, `sandbox_paused`, `image`, or `snapshot` |
+| `items[].project_id` | The ID of the project. |
+| `items[].region` | The region of the object. |
+| `items[].first_period` | The start of the first storage period.<br />**Format:** an RFC 3339 timestamp |
+| `items[].last_period` | The start of the last storage period.<br />**Format:** an RFC 3339 timestamp |
+| `items[].periods` | The number of storage periods. |
+| `items[].unpriced_periods` | The number of storage periods without a price. |
+| `items[].storage_gib_seconds` | The storage of the object, in GiB-seconds. |
+| `items[].list_cents` | The estimated cost of the storage, in cents. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The credential of the analytics requests must be a project API key.
 
 ### Billing period
 
-Billing period shows the amount owed per product for the current and past periods.
+A billing period is the span of time that one invoice covers, at the end of which the amount owed is settled.
 
 - **Metric**, **Product**, **Units**, **Cost**: the current period's charges per resource and sandbox class
 - **Period**, **Issued**, **Total**: the closed past periods
+
+1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
+2. Open the **Billing periods** tab
+3. Click **Show**
 
 **CLI:**
 
@@ -651,20 +1506,34 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/usage-periods?limit=3
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
+| **Field** | **Description** |
+| --- | --- |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
+| `limit` | Sets the page size.<br />**Default:** `12`<br />**Minimum:** `1`<br />**Maximum:** `60` |
+
+**Response:**
+
 ```json
 {
   "usage_periods": [
     {
-      "status": "open",
       "start_at": "2026-09-01T00:00:00Z",
       "end_at": "2026-10-01T00:00:00Z",
       "issued_at": "2026-10-01T00:00:00Z",
-      "currency": "usd",
+      "status": "open",
       "amount_cents": 12345,
       "total_amount_cents": 12400,
       "taxes_amount_cents": 0,
+      "currency": "usd",
       "charges": [
-        { "name": "CPU · Linux VM", "quantity": 342.9, "total_cents": 12345 }
+        {
+          "name": "CPU · Linux VM",
+          "quantity": 342.9,
+          "total_cents": 12345,
+          "units": "342.90",
+          "events_count": 0,
+          "billable_metric": "cpu_usage"
+        }
       ]
     }
   ],
@@ -672,23 +1541,38 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/usage-periods?limit=3
 }
 ```
 
-| **Field** | **Description** |
+| **Response field** | **Description** |
 | --- | --- |
-| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `60`<br />**Example:** `3` |
-| `cursor` | Continues from a previous page. |
+| `usage_periods[].start_at` | The inclusive start of the billing period.<br />**Format:** an RFC 3339 timestamp |
+| `usage_periods[].end_at` | The exclusive end of the billing period.<br />**Format:** an RFC 3339 timestamp |
+| `usage_periods[].issued_at` | The issue time of the usage statement.<br />**Format:** an RFC 3339 timestamp |
+| `usage_periods[].status` | The status of the billing period.<br />**Value:** `open`, `closed` |
+| `usage_periods[].amount_cents` | The amount before tax, in cents. |
+| `usage_periods[].total_amount_cents` | The amount with tax, in cents. |
+| `usage_periods[].taxes_amount_cents` | The tax, in cents. |
+| `usage_periods[].currency` | The currency of the amounts.<br />**Format:** a lowercase ISO 4217 code |
+| `usage_periods[].charges[].name` | The name of the charge. |
+| `usage_periods[].charges[].quantity` | The billed quantity. |
+| `usage_periods[].charges[].total_cents` | The amount of the charge, in cents. |
+| `usage_periods[].charges[].units` | The billed quantity, rounded to two decimals.<br />**Format:** a decimal string |
+| `usage_periods[].charges[].events_count` | The number of usage events.<br />**Value:** `0` |
+| `usage_periods[].charges[].billable_metric` | The billing metric of the charge.<br />**Value:** `byoc_runner_usage`, `persistent_disk_usage`, `image_build_usage`, `storage_usage`, `cpu_usage`, `gpu_usage`, `ram_usage`, `disk_usage`, `unknown` |
+| `next_cursor` | The cursor of the next page.<br />**Optional**<br />**Format:** an opaque string |
 
 ## Suspension
 
-Daytona suspends a pre-paid organization when its balance is depleted or when an invoice stays unpaid past the grace period. While suspended, creating, starting, resuming, restoring, and forking sandboxes fails with HTTP 402 and an organization suspended error; already running sandboxes are not affected. The suspension lifts automatically once its cause is resolved: a top-up or coupon that restores the balance, or payment of the unpaid invoice. The dashboard shows the suspension and its reason on the wallet page.
+Suspension is a hold that a platform puts on an account that cannot pay for new usage. It stops that usage from growing while payment is missing, and lifts once the cause is fixed.
+
+The suspension of an organization is a hold on the organization as a whole, placed when its usage can no longer be paid for. While it lasts, no project of the organization can bring up a sandbox.
+
+Fund the [wallet](#wallet) or pay the open [invoice](#invoices) to lift a suspension, whichever of them caused it. The wallet page of the dashboard shows the suspension and its reason. The suspension then lifts on its own, and the organization can bring up sandboxes again.
 
 ## Permissions
 
-Billing is scoped to the organization. Access is governed by two organization permissions, which you can grant through an [organization role](../python-sdk/organizations.md#roles), and usage reports use the spending permission. Billing requests require a signed-in user token. An [organization API key](../python-sdk/api-keys.md#organization-api-keys) can hold the billing permissions, but they only authorize it to list the [region price multipliers](../python-sdk/regions.md#list-region-price-multipliers).
-
-Reading the usage of a single sandbox requires the permission to read sandboxes.
+Billing is scoped to the organization. Access is governed by two organization permissions, which you can grant through an [organization role](../python-sdk/organizations.md#roles), and spending reads use the spending permission. Billing requests require a signed-in user token. An [organization API key](../python-sdk/api-keys.md#organization-api-keys) can hold the billing permissions, but they only authorize it to list the [region price multipliers](../python-sdk/regions.md#list-region-price-multipliers).
 
 | **Permission**      | **Grants**                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------------ |
 | **`read:billing`**  | Get the plan, wallet, balances, invoices, charges, payment methods, and billing settings               |
 | **`write:billing`** | Change the plan, redeem coupons, top up, pay invoices, and change payment methods and billing settings |
-| **`read:spending`** | Read resource usage and the budget of the project                                                      |
+| **`read:spending`** | Read the estimated cost and usage of the project, and its budget                                       |

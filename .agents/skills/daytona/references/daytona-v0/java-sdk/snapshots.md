@@ -128,10 +128,11 @@ Create a snapshot.
 **Python:**
 
 ```python
-from daytona import Daytona, CreateSnapshotParams
+from daytona import Daytona
+from daytona.v0 import CreateSnapshotParams
 
 daytona = Daytona()
-snapshot = daytona.snapshot.create(
+snapshot = daytona.v0.snapshot.create(
     CreateSnapshotParams(name="my-awesome-snapshot", image="ubuntu:22.04"),
 )
 ```
@@ -142,7 +143,7 @@ snapshot = daytona.snapshot.create(
 import { Daytona } from "@daytona/sdk";
 
 const daytona = new Daytona();
-const snapshot = await daytona.snapshot.create({
+const snapshot = await daytona.v0.snapshot.create({
   name: "my-awesome-snapshot",
   image: "python:3.12",
 });
@@ -538,7 +539,7 @@ daytona.snapshot().list(2, 10);
 
 Activate an inactive snapshot.
 
-Snapshots automatically become inactive after 2 weeks of not being used.
+Daytona v0 snapshots automatically become inactive after 2 weeks of not being used. Daytona v2 has a different rule: an image with a name is kept until it is deleted, and an image without a name is deleted after at most 7 days without a new sandbox created from it. See [anonymous images](https://www.daytona.com/docs/images#anonymous-images) in the Daytona v2 documentation.
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the three dots at the end of the row for the snapshot you want to activate

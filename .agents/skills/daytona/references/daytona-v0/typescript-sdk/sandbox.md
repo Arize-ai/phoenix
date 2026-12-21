@@ -2,7 +2,12 @@
 
 - Sandbox
 - ListSandboxesQuery
+- NodeExecuteOptions
+- NodeResources
 - SandboxMetrics
+- SandboxNodeCollection
+- SandboxNodeFileSystem
+- SandboxNodeProcess
 - See Also
 
 
@@ -30,6 +35,7 @@ Represents a Daytona Sandbox.
 - `cpu` _number_ - Number of CPUs allocated to the Sandbox
 - `createdAt?` _string_ - When the Sandbox was created
 - `daemonVersion?` _string_ - The version of the daemon running in the Sandbox
+- `degraded?` _boolean_
 - `desiredState?` _SandboxDesiredState_ - The state the system is driving the Sandbox toward
 - `disk` _number_ - Amount of disk space allocated to the Sandbox in GiB
 - `domainAllowList?` _string_ - Comma-separated list of allowed domains for the Sandbox
@@ -53,6 +59,8 @@ Represents a Daytona Sandbox.
     (not returned by list results; call `refreshData()` on each item to populate)
 - `networkBlockAll?` _boolean_ - Whether to block all network access for the Sandbox
     (not returned by list results; call `refreshData()` on each item to populate)
+- `nodeCount` _number = 1_ - Derived physical node count.
+- `nodes` _SandboxNodeCollection_ - Live physical members in rank order, including the head at index 0.
 - `organizationId` _string_ - Organization ID of the Sandbox
 - `otelEndpointOverride?` _string_ - OTel collector endpoint override for the Sandbox. When set, sandbox OTel
     data is sent to this endpoint instead of the default collector and is not available in the Daytona analytics API or
@@ -72,6 +80,7 @@ Represents a Daytona Sandbox.
 - `state?` _SandboxState_ - Current state of the Sandbox (e.g., "started", "stopped")
 - `target` _string_ - Target location of the runner where the Sandbox runs
 - `toolboxProxyUrl` _string_
+- `topologyGeneration?` _number_
 - `updatedAt?` _string_ - When the Sandbox was last updated
 - `user` _string_ - OS user running in the Sandbox
 - `volumes?` _SandboxVolume\[\]_ - Volumes attached to the Sandbox (not returned by
@@ -108,7 +117,7 @@ Daytona.list rather than constructing directly.
 - `axiosInstance` _AxiosInstance_
 - `sandboxApi` _SandboxApi_ - API client for Sandbox operations
 - `getAnalyticsApiUrl` _\(\) =\> Promise\<string\>_
-- `subscriptionManager` _EventSubscriptionManager_ - Event subscription manager for real-time updates
+- `subscriptionManager` _EventSubscriptionManager_ - Event subscription manager used while waiting for state changes
 - `requestTimeoutMs?` _number_
 
 
@@ -269,11 +278,11 @@ Creates an SSH access token for the sandbox.
 delete(timeout?: number, wait?: boolean): Promise<void>;
 ```
 
-Deletes the Sandbox.
+Requests deletion of the Sandbox and returns without waiting for it to be destroyed, unless `wait` is true.
 
-By default this returns as soon as the deletion request is accepted (matching
-historical behavior). Pass `wait = true` to block until the Sandbox reaches
-the 'destroyed' state.
+By default this returns as soon as the deletion request is accepted, so the Sandbox can still be
+returned by `get()` and `list()` for a short time. Pass `wait = true` to block until the Sandbox
+reaches the 'destroyed' state.
 
 **Parameters**:
 
@@ -286,6 +295,17 @@ the 'destroyed' state.
 **Returns**:
 
 - `Promise<void>`
+
+**Example:**
+
+```ts
+const daytona = new Daytona()
+const sandbox = await daytona.create()
+// ... use sandbox ...
+await sandbox.delete() // Returns once the deletion request is accepted
+// Or, to return once the Sandbox is destroyed:
+// await sandbox.delete(60, true)
+```
 
 #### downloadUrl()
 
@@ -379,6 +399,11 @@ getMetrics(start?: Date, end?: Date): Promise<SandboxMetrics[]>;
 
 Gets historical time-series resource usage metrics for the Sandbox.
 
+When the deployment runs a dedicated Analytics API, metrics are fetched from it directly;
+otherwise they are fetched through the control-plane telemetry proxy. For the current usage of
+a running Sandbox, use getMetricsLatest, which reads the live sample from the Sandbox
+daemon and does not go through the Analytics API.
+
 **Parameters**:
 
 - `start?` _Date_ - Start of the time range. Defaults to the Sandbox creation time.
@@ -388,6 +413,14 @@ Gets historical time-series resource usage metrics for the Sandbox.
 **Returns**:
 
 - `Promise<SandboxMetrics[]>` - Time-ordered usage samples over the requested range.
+
+**Throws**:
+
+- `DaytonaNotFoundError` - If the Sandbox was not found, for example because it has been deleted. Retrying does not help.
+
+- `DaytonaRateLimitError` - If the request was rate limited, for example its access check on a burst of first calls across many Sandboxes. Retry after the delay in the `retry-after` response header (`error.headers`).
+
+- `DaytonaAuthenticationError` - If the API key or token was not accepted.
 
 **Example:**
 
@@ -407,7 +440,8 @@ getMetricsLatest(): Promise<SandboxMetrics>;
 Gets the most recent resource usage sample directly from the sandbox daemon.
 
 Unlike getMetrics, which returns aggregated historical samples, this returns the
-single current reading without going through the telemetry backend.
+single current reading without going through the telemetry backend, so it is the reliable
+call for the current CPU, memory and disk usage of a running sandbox.
 
 **Returns**:
 
@@ -926,7 +960,8 @@ Set the TTL (maximum time to live) for the Sandbox.
 
 The Sandbox will be destroyed once the TTL elapses, counted as wall-clock time regardless of the
 Sandbox state - even if it is stopped, paused, or archived. Calling this method re-anchors the
-deadline from the current time. Call `refreshData()` afterwards to read the updated `autoDestroyAt`.
+deadline from the current time. On a multi-node head, expiry destroys every member and all
+ephemeral local data. Call `refreshData()` afterwards to read the updated `autoDestroyAt`.
 
 **Parameters**:
 
@@ -992,6 +1027,8 @@ stop(timeout?: number, force?: boolean): Promise<void>;
 Stops the Sandbox.
 
 This method stops the Sandbox and waits for it to be fully stopped.
+For a multi-node GPU Sandbox, this irreversibly destroys the complete
+gang and all ephemeral local data; it cannot be started again.
 
 **Parameters**:
 
@@ -1051,16 +1088,26 @@ updateNetworkSettings(settings: UpdateSandboxNetworkSettings): Promise<void>;
 ```
 
 Updates outbound network policy for this sandbox on the runner (for example block all traffic,
-restore general internet access, or apply a CIDR allow list) without stopping the sandbox.
+restore general internet access, or apply a CIDR allow list) without stopping the sandbox, and/or replaces or
+removes its outbound proxy URL.
 
-This maps to the same mechanism as creating a sandbox with `networkBlockAll` / `networkAllowList` /
-`domainAllowList`: the runner applies iptables rules to the sandbox container.
+For `networkBlockAll` / `networkAllowList` / `domainAllowList` this maps to the same mechanism as creating a
+sandbox with them: the runner applies iptables rules to the sandbox container.
 
 **Parameters**:
 
-- `settings` _UpdateSandboxNetworkSettings_ - At least one of `networkBlockAll`, `networkAllowList` or
-    `domainAllowList` must be set.
+- `settings` _UpdateSandboxNetworkSettings_ - At least one of `networkBlockAll`, `networkAllowList`,
+    `domainAllowList` or `outboundProxyUrl` must be set.
     Set `networkBlockAll` to `false` to restore outbound access after a block (and clear a stored allow list).
+    Set `outboundProxyUrl` to a new URL to replace the proxy of a sandbox created with one, for example to rotate
+    its credentials, or to an empty string to remove it (the sandbox then egresses directly). Removal is permanent
+    for the sandbox, so to switch proxies pass the new URL instead. A proxy cannot be added to a sandbox created
+    without one. On supported runners a running sandbox switches without a restart; otherwise, and for a stopped
+    or archived sandbox, the new URL is used from the next start. It can be combined with the other settings; such
+    a call is not atomic: if it fails, the other settings may or may not have been applied. Retrying the same call
+    is safe.
+    A blank (whitespace-only) value is refused. While the runner applies the new URL, other changes to the sandbox
+    may be refused with a conflict (409); retry them.
 
 
 **Returns**:
@@ -1076,6 +1123,8 @@ await sandbox.updateNetworkSettings({ networkBlockAll: true });
 await sandbox.updateNetworkSettings({ networkBlockAll: false });
 // Allow only specific domains
 await sandbox.updateNetworkSettings({ domainAllowList: 'example.com,*.daytona.io' });
+// Rotate the proxy credentials
+await sandbox.updateNetworkSettings({ outboundProxyUrl: 'http://user:new-pass@proxy.example.com:3128' });
 ```
 
 #### updateSecrets()
@@ -1260,6 +1309,20 @@ or encounters an error.
 - `sort?` _SandboxListSortField_ - Sort by field
 - `states?` _SandboxState\[\]_ - Filter by states
 - `targets?` _string\[\]_ - Filter by targets
+## NodeExecuteOptions
+
+**Properties**:
+
+- `timeout?` _number_ - Execution limit per rank in seconds. Omitted or 0 disables it.
+## NodeResources
+
+CPU, memory, and disk allocated to one appended Sandbox node.
+
+**Properties**:
+
+- `cpu` _number_
+- `disk` _number_
+- `memory` _number_
 ## SandboxMetrics
 
 A single point-in-time sample of historical Sandbox resource usage.
@@ -1274,6 +1337,130 @@ A single point-in-time sample of historical Sandbox resource usage.
 - `memTotal` _number_ - Total memory in bytes.
 - `memUsed` _number_ - Used memory in bytes.
 - `timestamp` _Date_ - Timestamp of this sample.
+## SandboxNodeCollection
+
+**Extends:**
+
+**Properties**:
+
+- `fs` _SandboxNodeFileSystem_
+- `process` _SandboxNodeProcess_
+
+
+- `ReadonlyArray`\<`SandboxNode`\>
+
+### Indexable
+
+```ts
+[n: number]: SandboxNode
+```
+
+### Methods
+
+#### add()
+
+```ts
+add(nodes: readonly NodeResources[], timeout?: number): Promise<GangMembershipOperation>;
+```
+
+Append one rank for each resource specification and wait for completion.
+
+**Parameters**:
+
+- `nodes` _NodeResources\[\]_
+- `timeout?` _number_
+
+
+**Returns**:
+
+- `Promise<GangMembershipOperation>`
+
+#### release()
+
+```ts
+release(count?: number, timeout?: number): Promise<GangMembershipOperation>;
+```
+
+Release the highest ranks and wait for completion.
+
+**Parameters**:
+
+- `count?` _number_
+- `timeout?` _number_
+
+
+**Returns**:
+
+- `Promise<GangMembershipOperation>`
+
+#### replace()
+
+```ts
+replace(rank: number, timeout?: number): Promise<GangMembershipOperation>;
+```
+
+Replace a degraded rank and wait for completion.
+
+**Parameters**:
+
+- `rank` _number_
+- `timeout?` _number_
+
+
+**Returns**:
+
+- `Promise<GangMembershipOperation>`
+## SandboxNodeFileSystem
+
+### Methods
+
+#### uploadFile()
+
+```ts
+uploadFile(
+   src: string | Buffer<ArrayBufferLike>,
+   dst: string,
+   timeout?: number
+): Promise<void>;
+```
+
+Upload the same file to every current node in parallel. Successful uploads are not rolled back.
+
+**Parameters**:
+
+- `src` _string \| Buffer\<ArrayBufferLike\>_
+- `dst` _string_
+- `timeout?` _number_
+
+
+**Returns**:
+
+- `Promise<void>`
+
+***
+
+
+## SandboxNodeProcess
+
+### Methods
+
+#### executeCommand()
+
+```ts
+executeCommand(command: string, options?: NodeExecuteOptions): Promise<Record<number, ExecuteResponse>>;
+```
+
+Execute on every node in parallel and return buffered output by rank. Use per-node sessions for live output.
+
+**Parameters**:
+
+- `command` _string_
+- `options?` _NodeExecuteOptions_
+
+
+**Returns**:
+
+- `Promise<Record<number, ExecuteResponse>>`
 
 ## See Also
 - [Python SDK - sandbox](../python-sdk/sync/sandbox.md)

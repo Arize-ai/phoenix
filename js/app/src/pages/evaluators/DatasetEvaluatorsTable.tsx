@@ -1,6 +1,9 @@
 import { css } from "@emotion/react";
 import type {
+  ColumnOrderState,
   ColumnSizingState,
+  ColumnVisibilityState,
+  RowSelectionState,
   SortingState,
   Updater,
 } from "@tanstack/react-table";
@@ -24,11 +27,25 @@ import {
 import { PythonSVG, TypeScriptSVG } from "@phoenix/components/core/icon/Icons";
 import { LineClamp } from "@phoenix/components/core/utility/LineClamp";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
+import { DatasetLink } from "@phoenix/components/dataset/DatasetLink";
 import { EvaluatorKindToken } from "@phoenix/components/evaluators/EvaluatorKindToken";
+import { EvaluatorSelectionToolbar } from "@phoenix/components/evaluators/EvaluatorSelectionToolbar";
 import { GenerativeProviderIcon } from "@phoenix/components/generative";
 import { SandboxConfigLabel } from "@phoenix/components/sandbox/SandboxConfigLabel";
-import { TextCell } from "@phoenix/components/table";
-import { selectableTableCSS } from "@phoenix/components/table/styles";
+import {
+  ACTIONS_COLUMN_ID,
+  CHECKBOX_COLUMN_ID,
+  ColumnHeaderCell,
+  ColumnOrderingProvider,
+  createRowSelectionColumn,
+  TextCell,
+  useColumnOrder,
+  useShiftClickRowSelection,
+} from "@phoenix/components/table";
+import {
+  getCommonPinningStyles,
+  selectableTableCSS,
+} from "@phoenix/components/table/styles";
 import { TableEmptyWrap } from "@phoenix/components/table/TableEmptyWrap";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
@@ -39,13 +56,17 @@ import type {
   DatasetEvaluatorFilter,
   DatasetEvaluatorSort,
 } from "@phoenix/pages/dataset/evaluators/__generated__/DatasetEvaluatorsTableEvaluatorsQuery.graphql";
-import { DatasetEvaluatorActionMenu } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorActionMenu";
+import { DatasetEvaluatorRowActions } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorRowActions";
+import { DeleteDatasetEvaluatorDialog } from "@phoenix/pages/dataset/evaluators/DeleteDatasetEvaluatorDialog";
 import type {
   DatasetEvaluatorsTable_row$key,
   EvaluatorKind,
 } from "@phoenix/pages/evaluators/__generated__/DatasetEvaluatorsTable_row.graphql";
 import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
+import { DecisionCell } from "@phoenix/pages/evaluators/DecisionCell";
+import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 import { PromptCell } from "@phoenix/pages/evaluators/PromptCell";
+import type { TablePreferencesState } from "@phoenix/store/tablePreferencesStore";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
 export const convertEvaluatorSortToTanstackSort = (
@@ -112,27 +133,32 @@ const DatasetEvaluatorsEmpty = ({
   onSelectCodeEvaluator,
   hasActiveFilter,
 }: {
-  builtInEvaluators: DatasetEvaluatorsPage_builtInEvaluators$data;
+  builtInEvaluators?: DatasetEvaluatorsPage_builtInEvaluators$data;
   onSelectLLMEvaluatorTemplate?: (templateName: string) => void;
   onSelectCodeEvaluator?: (evaluatorId: string) => void;
   hasActiveFilter: boolean;
 }) => {
-  const codeEvaluators = builtInEvaluators.builtInEvaluators;
-  const llmEvaluatorTemplates =
-    builtInEvaluators.classificationEvaluatorConfigs;
-
-  // If there's an active filter, show a simple "no results" message
   if (hasActiveFilter) {
     return (
       <TableEmptyWrap>
         <CompactEmptyState
           icon={<Icon svg={<Icons.Scale />} />}
-          description="No evaluators"
+          description="No dataset evaluators"
           isFiltered
         />
       </TableEmptyWrap>
     );
   }
+  if (!builtInEvaluators) {
+    return (
+      <TableEmptyWrap>
+        <EvaluatorsEmpty scope="dataset" />
+      </TableEmptyWrap>
+    );
+  }
+  const codeEvaluators = builtInEvaluators.builtInEvaluators;
+  const llmEvaluatorTemplates =
+    builtInEvaluators.classificationEvaluatorConfigs;
 
   // Otherwise, show the template selection grid
   return (
@@ -210,6 +236,10 @@ const readRow = (row: DatasetEvaluatorsTable_row$key) => {
           username
           profilePictureUrl
         }
+        dataset {
+          id
+          name
+        }
         evaluator {
           id
           name
@@ -225,6 +255,20 @@ const readRow = (row: DatasetEvaluatorsTable_row$key) => {
               name
             }
             promptVersion {
+              modelName
+              modelProvider
+            }
+          }
+          ... on DecisionEvaluator {
+            decisionVersionTag {
+              name
+            }
+            decisionVersion {
+              id
+              decisionId
+              decision {
+                name
+              }
               modelName
               modelProvider
             }
@@ -248,6 +292,48 @@ const readRow = (row: DatasetEvaluatorsTable_row$key) => {
 
 export type TableRow = ReturnType<typeof readRow>;
 
+/**
+ * The selectable columns of {@link DatasetEvaluatorsTable} across datasets,
+ * in their natural order. The selection checkbox and the actions column are
+ * left out: they stay pinned to the table's edges.
+ */
+export const DATASET_EVALUATORS_COLUMNS = [
+  { id: "kind", label: "kind" },
+  { id: "name", label: "name", isVisibilityToggleDisabled: true },
+  { id: "dataset", label: "dataset" },
+  { id: "description", label: "description" },
+  { id: "language", label: "language" },
+  { id: "sandbox", label: "sandbox" },
+  { id: "prompt", label: "prompt / decision" },
+  { id: "model", label: "model" },
+  { id: "user", label: "last modified by" },
+  { id: "updatedAt", label: "last updated" },
+];
+
+// Module-level so they keep their identity across renders: tanstack's v9
+// store compares state slices by reference.
+const COLUMN_PINNING = {
+  start: [CHECKBOX_COLUMN_ID],
+  end: [ACTIONS_COLUMN_ID],
+};
+const NON_ORDERABLE_COLUMN_IDS = [CHECKBOX_COLUMN_ID, ACTIONS_COLUMN_ID];
+const DEFAULT_COLUMN_VISIBILITY: ColumnVisibilityState = {};
+const DEFAULT_COLUMN_ORDER: ColumnOrderState = [];
+
+const datasetColumn: ColumnDef<TableRow> = {
+  id: "dataset",
+  header: "dataset",
+  accessorFn: (row) => row.dataset.name,
+  size: 180,
+  enableSorting: false,
+  cell: ({ row }) => (
+    <DatasetLink
+      name={row.original.dataset.name}
+      to={`/datasets/${row.original.dataset.id}`}
+    />
+  ),
+};
+
 type DatasetEvaluatorsTableProps = {
   /**
    * Relay fragment references for the evaluator rows to display in the table.
@@ -257,9 +343,10 @@ type DatasetEvaluatorsTableProps = {
    */
   rowReferences: DatasetEvaluatorsTable_row$key[];
   /**
-   * Built-in evaluators data to display in the empty state.
+   * Built-in evaluators to offer in the empty state. Without them the empty
+   * state points to the datasets page instead.
    */
-  builtInEvaluators: DatasetEvaluatorsPage_builtInEvaluators$data;
+  builtInEvaluators?: DatasetEvaluatorsPage_builtInEvaluators$data;
   isLoadingNext: boolean;
   hasNext: boolean;
   loadNext: (variables: {
@@ -271,9 +358,13 @@ type DatasetEvaluatorsTableProps = {
     filter?: DatasetEvaluatorFilter | null;
   }) => void;
   onRowClick?: (row: TableRow) => void;
-  datasetId: string;
   /**
-   * If provided, these connections will be updated when a row is edited or deleted.
+   * The dataset every row belongs to. Without it, rows may come from any
+   * dataset and a dataset column shows each row's dataset.
+   */
+  datasetId?: string;
+  /**
+   * If provided, these connections will be updated when rows are edited or deleted.
    */
   updateConnectionIds?: string[];
   /**
@@ -284,6 +375,11 @@ type DatasetEvaluatorsTableProps = {
    * Callback for when a code evaluator is selected from the empty state.
    */
   onSelectCodeEvaluator?: (evaluatorId: string) => void;
+  /**
+   * Persisted column visibility, order and sizes. Without them columns can't
+   * be hidden or reordered, and resizing lasts until the table unmounts.
+   */
+  tablePreferences?: TablePreferencesState;
 };
 
 export const DatasetEvaluatorsTable = ({
@@ -298,6 +394,7 @@ export const DatasetEvaluatorsTable = ({
   updateConnectionIds,
   onSelectLLMEvaluatorTemplate,
   onSelectCodeEvaluator,
+  tablePreferences,
 }: DatasetEvaluatorsTableProps) => {
   const { sort, setSort, filter } = useDatasetEvaluatorsFilterContext();
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -319,33 +416,54 @@ export const DatasetEvaluatorsTable = ({
     },
     [setSort]
   );
-  const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
+  const [localColumnSizing, setLocalColumnSizing] = useState<ColumnSizingState>(
+    {}
+  );
+  const columnSizing = tablePreferences?.columnSizing ?? localColumnSizing;
+  const setColumnSizing =
+    tablePreferences?.setColumnSizing ?? setLocalColumnSizing;
+  const columnVisibility =
+    tablePreferences?.columnVisibility ?? DEFAULT_COLUMN_VISIBILITY;
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const tableData = useMemo(() => {
     return rowReferences.map(readRow);
   }, [rowReferences]);
-  const columns = useMemo(() => {
-    const cols: ColumnDef<TableRow>[] = [
+  // Only loaded rows count, so a refetch that drops a selected row also drops
+  // it from what a delete would remove.
+  const selectedEvaluators = tableData
+    .filter((row) => rowSelection[row.id])
+    .map((row) => ({ id: row.id, name: row.name, kind: row.evaluator.kind }));
+  const { selectRow } = useShiftClickRowSelection<TableRow>({
+    resetKey: tableData,
+  });
+  const columns = useMemo<ColumnDef<TableRow>[]>(
+    () => [
+      createRowSelectionColumn<TableRow>({ selectRow }),
+      {
+        header: "kind",
+        accessorKey: "kind", // special case for sorting that's handled by the backend
+        accessorFn: (row) => row.evaluator.kind,
+        size: 80,
+        cell: ({ getValue }) => (
+          <EvaluatorKindToken kind={getValue() as EvaluatorKind} />
+        ),
+      },
       {
         header: "name",
         accessorKey: "name",
         size: 200,
         cell: ({ getValue, row }) => {
           return (
-            <Link to={`/datasets/${datasetId}/evaluators/${row.original.id}`}>
+            <Link
+              to={`/datasets/${row.original.dataset.id}/evaluators/${row.original.id}`}
+            >
               <Truncate maxWidth="100%">{getValue() as string}</Truncate>
             </Link>
           );
         },
       },
-      {
-        header: "kind",
-        accessorKey: "kind", // special case for sorting that's handled by the backend
-        accessorFn: (row) => row.evaluator.kind,
-        size: 60,
-        cell: ({ getValue }) => (
-          <EvaluatorKindToken kind={getValue() as EvaluatorKind} />
-        ),
-      },
+      ...(datasetId ? [] : [datasetColumn]),
       {
         header: "description",
         accessorKey: "description",
@@ -391,16 +509,26 @@ export const DatasetEvaluatorsTable = ({
         },
       },
       {
-        header: "prompt",
+        // Holds the LLM evaluator's prompt or the decision evaluator's decision.
+        header: "prompt / decision",
         accessorKey: "prompt",
         size: 180,
         enableSorting: false,
         cell: ({ row }) => (
-          <PromptCell
-            prompt={row.original.evaluator.prompt}
-            promptVersionTag={row.original.evaluator.promptVersionTag?.name}
-            wrapWidth={200}
-          />
+          <>
+            <PromptCell
+              prompt={row.original.evaluator.prompt}
+              promptVersionTag={row.original.evaluator.promptVersionTag?.name}
+              wrapWidth={200}
+            />
+            <DecisionCell
+              decisionVersion={row.original.evaluator.decisionVersion}
+              decisionVersionTag={
+                row.original.evaluator.decisionVersionTag?.name
+              }
+              wrapWidth={200}
+            />
+          </>
         ),
       },
       {
@@ -409,7 +537,9 @@ export const DatasetEvaluatorsTable = ({
         size: 180,
         enableSorting: false,
         cell: ({ row }) => {
-          const promptVersion = row.original.evaluator.promptVersion;
+          const promptVersion =
+            row.original.evaluator.promptVersion ??
+            row.original.evaluator.decisionVersion;
           if (!promptVersion) {
             return <Text color="text-700">—</Text>;
           }
@@ -455,25 +585,39 @@ export const DatasetEvaluatorsTable = ({
         size: 160,
         cell: TimestampCell,
       },
-    ];
-    if (datasetId) {
-      cols.push({
+      // Pinned to the right edge like the prompts table's actions column.
+      {
         header: "",
-        id: "actions",
-        size: 50,
+        id: ACTIONS_COLUMN_ID,
+        size: 150,
+        enableSorting: false,
         cell: ({ row }) => (
-          <DatasetEvaluatorActionMenu
+          <DatasetEvaluatorRowActions
             datasetEvaluatorId={row.original.id}
-            datasetId={datasetId}
+            datasetId={row.original.dataset.id}
             evaluatorKind={row.original.evaluator.kind}
             evaluatorName={row.original.name}
             updateConnectionIds={updateConnectionIds}
           />
         ),
-      });
-    }
-    return cols;
-  }, [datasetId, updateConnectionIds]);
+      },
+    ],
+    [datasetId, selectRow, updateConnectionIds]
+  );
+
+  const {
+    leafColumnOrder,
+    visibleColumnOrder,
+    onVisibleColumnOrderChange,
+    getColumnOrderIndex,
+  } = useColumnOrder({
+    columns,
+    columnOrder: tablePreferences?.columnOrder ?? DEFAULT_COLUMN_ORDER,
+    onColumnOrderChange: (columnOrder) =>
+      tablePreferences?.setColumnOrder(columnOrder),
+    columnVisibility,
+    nonOrderableColumnIds: NON_ORDERABLE_COLUMN_IDS,
+  });
 
   const table = useTable({
     features: appTableFeatures,
@@ -482,10 +626,17 @@ export const DatasetEvaluatorsTable = ({
     state: {
       sorting,
       columnSizing,
+      columnVisibility,
+      columnOrder: leafColumnOrder,
+      columnPinning: COLUMN_PINNING,
+      rowSelection,
     },
     columnResizeMode: "onChange",
+    enableRowSelection: true,
     onSortingChange: setSorting,
     onColumnSizingChange: setColumnSizing,
+    onColumnVisibilityChange: tablePreferences?.setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
     getRowId: (row) => row.id,
   });
 
@@ -546,112 +697,180 @@ export const DatasetEvaluatorsTable = ({
       onScroll={(e) => fetchMoreOnBottomReached(e.target as HTMLDivElement)}
       ref={tableContainerRef}
     >
-      <table
-        css={selectableTableCSS}
-        style={{
-          ...columnSizeVars,
-          width: table.getTotalSize(),
-          minWidth: "100%",
-        }}
+      <ColumnOrderingProvider
+        columnOrder={visibleColumnOrder}
+        onColumnOrderChange={onVisibleColumnOrderChange}
       >
-        <thead>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <th
-                  colSpan={header.colSpan}
-                  key={header.id}
-                  style={{
-                    width: `calc(var(--header-${header.id}-size) * 1px)`,
-                  }}
-                >
-                  {header.isPlaceholder ? null : (
-                    <>
-                      <div
-                        {...{
-                          className: header.column.getCanSort() ? "sort" : "",
-                          onClick: header.column.getToggleSortingHandler(),
-                          style: {
-                            textAlign: header.column.columnDef.meta?.textAlign,
-                          },
-                        }}
-                      >
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                        {header.column.getIsSorted() ? (
-                          <Icon
-                            className="sort-icon"
-                            svg={
-                              header.column.getIsSorted() === "asc" ? (
-                                <Icons.CaretUpFilled />
-                              ) : (
-                                <Icons.CaretDownFilled />
-                              )
-                            }
-                          />
-                        ) : null}
-                      </div>
-                      <div
-                        {...{
-                          onMouseDown: header.getResizeHandler(),
-                          onTouchStart: header.getResizeHandler(),
-                          className: `resizer ${
-                            header.column.getIsResizing() ? "isResizing" : ""
-                          }`,
-                        }}
-                      />
-                    </>
-                  )}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        {isEmpty ? (
-          <DatasetEvaluatorsEmpty
-            builtInEvaluators={builtInEvaluators}
-            onSelectLLMEvaluatorTemplate={onSelectLLMEvaluatorTemplate}
-            onSelectCodeEvaluator={onSelectCodeEvaluator}
-            hasActiveFilter={!!filter}
+        <table
+          css={selectableTableCSS}
+          style={{
+            ...columnSizeVars,
+            width: table.getTotalSize(),
+            minWidth: "100%",
+          }}
+        >
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const sortDir = header.column.getIsSorted();
+                  const toggleSorting = header.column.getToggleSortingHandler();
+                  return (
+                    <ColumnHeaderCell
+                      key={header.id}
+                      colSpan={header.colSpan}
+                      columnId={header.column.id}
+                      index={
+                        tablePreferences
+                          ? getColumnOrderIndex(header.column.id)
+                          : -1
+                      }
+                      label={
+                        typeof header.column.columnDef.header === "string"
+                          ? header.column.columnDef.header
+                          : undefined
+                      }
+                      // `tableCSS` reads the attribute to align the sort control with it
+                      align={header.column.columnDef.meta?.textAlign}
+                      aria-sort={
+                        sortDir === "asc"
+                          ? "ascending"
+                          : sortDir === "desc"
+                            ? "descending"
+                            : header.column.getCanSort()
+                              ? "none"
+                              : undefined
+                      }
+                      style={{
+                        width: `calc(var(--header-${header.id}-size) * 1px)`,
+                        ...getCommonPinningStyles(header.column),
+                      }}
+                    >
+                      {header.isPlaceholder ? null : (
+                        <>
+                          {header.column.getCanSort() ? (
+                            <div
+                              className="sort"
+                              role="button"
+                              tabIndex={0}
+                              onClick={toggleSorting}
+                              onKeyDown={(event) => {
+                                // a div carrying a click handler is not a button; give it
+                                // the keys one would have so the table can be sorted
+                                // without a mouse
+                                if (
+                                  event.key === "Enter" ||
+                                  event.key === " "
+                                ) {
+                                  event.preventDefault();
+                                  toggleSorting?.(event);
+                                }
+                              }}
+                            >
+                              {flexRender(
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
+                              {sortDir ? (
+                                <Icon
+                                  className="sort-icon"
+                                  svg={
+                                    sortDir === "asc" ? (
+                                      <Icons.CaretUpFilled />
+                                    ) : (
+                                      <Icons.CaretDownFilled />
+                                    )
+                                  }
+                                />
+                              ) : null}
+                            </div>
+                          ) : (
+                            flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )
+                          )}
+                          {header.column.getCanResize() ? (
+                            <div
+                              onMouseDown={header.getResizeHandler()}
+                              onTouchStart={header.getResizeHandler()}
+                              className={`resizer ${
+                                header.column.getIsResizing()
+                                  ? "isResizing"
+                                  : ""
+                              }`}
+                            />
+                          ) : null}
+                        </>
+                      )}
+                    </ColumnHeaderCell>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          {isEmpty ? (
+            <DatasetEvaluatorsEmpty
+              builtInEvaluators={builtInEvaluators}
+              onSelectLLMEvaluatorTemplate={onSelectLLMEvaluatorTemplate}
+              onSelectCodeEvaluator={onSelectCodeEvaluator}
+              hasActiveFilter={!!filter}
+            />
+          ) : (
+            <tbody>
+              {rows.map((row) => {
+                return (
+                  <tr
+                    key={row.id}
+                    onClick={() => {
+                      onRowClick?.(row.original);
+                    }}
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      const colSizeVar = `--col-${cell.column.id}-size`;
+                      return (
+                        <td
+                          key={cell.id}
+                          style={{
+                            ...getCommonPinningStyles(cell.column),
+                            width: `calc(var(${colSizeVar}) * 1px)`,
+                            maxWidth: `calc(var(${colSizeVar}) * 1px)`,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          )}
+        </table>
+      </ColumnOrderingProvider>
+      {selectedEvaluators.length > 0 ? (
+        <>
+          <EvaluatorSelectionToolbar
+            selectedCount={selectedEvaluators.length}
+            onClearSelection={() => setRowSelection({})}
+            onDelete={() => setIsDeleteDialogOpen(true)}
           />
-        ) : (
-          <tbody>
-            {rows.map((row) => {
-              return (
-                <tr
-                  key={row.id}
-                  onClick={() => {
-                    onRowClick?.(row.original);
-                  }}
-                >
-                  {row.getVisibleCells().map((cell) => {
-                    const colSizeVar = `--col-${cell.column.id}-size`;
-                    return (
-                      <td
-                        key={cell.id}
-                        style={{
-                          width: `calc(var(${colSizeVar}) * 1px)`,
-                          maxWidth: `calc(var(${colSizeVar}) * 1px)`,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        )}
-      </table>
+          <DeleteDatasetEvaluatorDialog
+            datasetEvaluators={selectedEvaluators}
+            datasetId={datasetId}
+            isOpen={isDeleteDialogOpen}
+            onOpenChange={setIsDeleteDialogOpen}
+            onDeleted={() => setRowSelection({})}
+            updateConnectionIds={updateConnectionIds}
+          />
+        </>
+      ) : null}
     </div>
   );
 };

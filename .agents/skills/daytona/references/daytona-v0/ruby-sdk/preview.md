@@ -1,3 +1,13 @@
+## Contents
+
+- Authentication
+- Standard preview URL
+- Signed preview URL
+- WebSockets
+- Warning page
+- See Also
+
+
 
 
 Daytona provides preview URLs for accessing services running in your sandboxes. Any process listening for HTTP traffic on ports `1` - `65535` can be previewed through a generated URL.
@@ -17,7 +27,7 @@ If a sandbox has its `public` property set to `true`, preview links are publicly
 
 The standard preview URL includes your sandbox ID in the URL and provides a separate token for authentication.
 
-URL structure: `https://{port}-{sandboxId}.{daytonaProxyDomain}`
+URL structure: `https://{port}-{sandboxId}.{previewDomain}`
 
 Use standard preview URLs for programmatic access and API integrations where you control the HTTP headers.
 > **Caution: The standard preview token is a sandbox-wide credential**
@@ -42,7 +52,7 @@ Authenticate by sending the token in the `x-daytona-preview-token` header:
 
 ```bash
 curl -H "x-daytona-preview-token: vg5c0ylmcimr8b_v1ne0u6mdnvit6gc0" \
-  https://3000-sandbox-123456.proxy.daytona.work
+  https://3000-sandbox-123456.{previewDomain}
 ```
 
 ## Signed preview URL
@@ -56,7 +66,7 @@ The signed preview URL embeds the authentication token directly in the URL, elim
 > **Tip:**
 > Always set the `expires_in_seconds` parameter explicitly. The default of 60 seconds is short due to security considerations. Most use cases should use at least 3600 (1 hour).
 
-URL structure: `https://{port}-{token}.{daytonaProxyDomain}`
+URL structure: `https://{port}-{token}.{previewDomain}`
 
 Use signed preview URLs when sharing links with users who cannot set custom headers, embedding previews in iframes or emails, or creating time-limited shareable links.
 
@@ -73,10 +83,38 @@ puts "Token: #{signed_url.token}"
 The token is embedded in the URL itself, so no additional headers are required:
 
 ```bash
-curl https://3000-<value>.proxy.daytona.work
+curl https://3000-<value>.{previewDomain}
 ```
 > **Tip:**
 > Port `22222` is used by the [web terminal](../platform/web-terminal.md) to access the terminal using preview URLs.
+
+## WebSockets
+
+Preview URLs support WebSocket connections. Daytona detects WebSocket upgrade requests and proxies them for both standard and signed preview URLs. WebSocket connections skip the [warning page](#warning-page).
+
+| **Preview URL** | **WebSocket URL**                              | **Authentication**                         |
+| --------------- | ---------------------------------------------- | ------------------------------------------ |
+| Standard        | **`wss://{port}-{sandboxId}.{previewDomain}`** | **`x-daytona-preview-token`** header  |
+| Signed          | **`wss://{port}-{token}.{previewDomain}`**     | None. The token is embedded in the URL |
+
+```python
+import asyncio
+import websockets
+
+async def main():
+    # Standard preview URL: send the token in a header
+    async with websockets.connect(
+        "wss://3000-sandbox-123456.{previewDomain}",
+        additional_headers={"x-daytona-preview-token": "vg5c0ylmcimr8b_v1ne0u6mdnvit6gc0"},
+    ) as ws:
+        await ws.send("hello")
+
+    # Signed preview URL: no header required
+    async with websockets.connect("wss://3000-<value>.{previewDomain}") as ws:
+        await ws.send("hello")
+
+asyncio.run(main())
+```
 
 ## Warning page
 

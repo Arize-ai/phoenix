@@ -3,6 +3,7 @@ import type { LLMEvaluator } from "@arizeai/phoenix-evals";
 import type { AnnotatorKind } from "../../types/annotations";
 import type { Evaluator } from "../../types/experiments";
 import { fromPhoenixLLMEvaluator } from "./fromPhoenixLLMEvaluator";
+import { isCriteriaClassificationEvaluator } from "./isCriteriaClassificationEvaluator";
 
 const ANNOTATOR_KINDS = new Set<AnnotatorKind>(
   Object.keys({
@@ -77,6 +78,11 @@ function isExperimentEvaluator(evaluator: unknown): evaluator is Evaluator {
  */
 export function getExperimentEvaluators(evaluators: unknown[]): Evaluator[] {
   return evaluators.map((evaluator) => {
+    if (isCriteriaClassificationEvaluator(evaluator)) {
+      throw new Error(
+        `Evaluator "${evaluator.name}" produces one evaluation per criterion; pass it to runExperiment, evaluateExperiment or resumeEvaluation instead.`
+      );
+    }
     // Check phoenix evaluators first, as they are more specific
     if (isPhoenixLLMEvaluator(evaluator)) {
       return fromPhoenixLLMEvaluator(evaluator);

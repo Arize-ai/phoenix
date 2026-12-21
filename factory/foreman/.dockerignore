@@ -1,0 +1,5 @@
+*
+!package.json
+!bun.lock
+!db/migrations/
+!src/

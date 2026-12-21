@@ -230,7 +230,7 @@ Access covers reaching services inside a started sandbox and driving work throug
 
 **Symptom:** A browser or HTTP client cannot reach a service through the sandbox preview URL. The response is `401` or `403` even though the sandbox is started and the port is listening.
 
-**Cause:** Preview authentication depends on the URL type, and the two token kinds are not interchangeable. A standard preview URL expects the token in the `x-daytona-preview-token` header, and that token is reset when the sandbox restarts. A signed preview URL embeds the token in the URL itself; it cannot be sent as a header, and it stops working when it expires or when signing keys are rotated.
+**Cause:** Preview authentication depends on the URL type, and the two token kinds are not interchangeable. A standard preview URL expects the token in the `x-daytona-preview-token` header, and that token is reset when the sandbox restarts. A signed preview URL embeds the token in the URL itself; it cannot be sent as a header, and it stops working when it expires or is revoked.
 
 **Solution:** Use the matching auth method for the URL type. Refresh standard tokens after restart. Check signed URL expiry. See [preview](./preview.md).
 

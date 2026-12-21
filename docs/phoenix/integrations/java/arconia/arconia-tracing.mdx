@@ -3,9 +3,6 @@ title: "Arconia Tracing"
 description: "How to use OpenInference instrumentation for Spring AI with Arconia and export traces to Arize Phoenix."
 ---
 
-import LaunchPhoenixTerminal from "../../../../snippets/launch-phoenix-terminal.mdx";
-import LaunchPhoenixDocker from "../../../../snippets/launch-phoenix-docker.mdx";
-
 ## Prerequisites
 
 * Java 21 or higher
@@ -86,12 +83,8 @@ By default, traces are exported via OTLP using the HTTP/Protobuf format.
 For more info on using Phoenix with Arconia, see [Phoenix Dev Service](https://docs.arconia.io/arconia/latest/dev-services/phoenix/).
 </Tab>
 
-<Tab title="Docker">
-  <LaunchPhoenixDocker />
-</Tab>
-
-<Tab title="Command Line">
-  <LaunchPhoenixTerminal />
+<Tab title="Standalone Phoenix">
+  If you do not use the Phoenix Dev Service, [start Phoenix](/docs/phoenix/get-started#run-phoenix) yourself and leave it running.
 </Tab>
 </Tabs>
 

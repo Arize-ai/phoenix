@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const FAITHFULNESS_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const FAITHFULNESS_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "faithfulness",
   description: "For determining if a response is faithful to the context.",
   optimizationDirection: "MAXIMIZE",
@@ -46,4 +46,4 @@ Is the response above faithful or unfaithful based on the query and context?
   "faithful": 1,
   "unfaithful": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

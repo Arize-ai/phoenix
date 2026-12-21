@@ -1,28 +1,71 @@
-# TypeScript SDK Reference
+# TypeScript SDK
 
-Interact with Daytona Sandboxes using the TypeScript SDK
+Install, configure, and use the TypeScript SDK to manage sandboxes from TypeScript.
 
-The Daytona TypeScript SDK provides the `Daytona` root client for interacting with Daytona Sandboxes. Every operation goes through a version namespace: `daytona.v2` for the Daytona v2 API, or `daytona.v0` for the Daytona v0 API. The root client is the only way to build a namespace client. Resource types, builders, and errors for v2 are imported from `@daytona/sdk/v2`.
+The TypeScript SDK is a TypeScript and JavaScript library for managing sandboxes from code. It lets a program or agent in Node.js or a browser control the lifecycle of a sandbox without writing HTTP requests.
 
-## Installation
+Daytona provides the TypeScript SDK as one asynchronous root client. The root client reaches the platform through a version namespace, one for the v2 platform and one for the v0 platform, and builds every namespace client itself. The client holds one credential for both namespaces. It keeps its network connections open until the program closes it.
 
-Install the Daytona TypeScript SDK using npm. The SDK ships ESM and CJS builds with type declarations, and requires Node.js 22.4 or later, or a browser environment with `WebSocket`.
+Use the TypeScript SDK to run sandboxes from Node.js or a browser. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import the v2 resource types, builders, and errors from @daytona/sdk/v2.
+
+## Contents
+
+- [Install the TypeScript SDK](#install-the-typescript-sdk)
+- [Configure the client](#configure-the-client)
+- [Create a sandbox](#create-a-sandbox)
+- [Reference](#reference)
+
+## Install the TypeScript SDK
+
+Install the TypeScript SDK to call sandboxes from a Node.js or browser program. An installation downloads a package and its dependencies into a project.
+
+**CLI:**
 
 ```bash
-npm install @daytona/sdk@2.0.0-alpha.13
+# npm
+npm install @daytona/sdk@2
+
+# yarn
+yarn add @daytona/sdk@2
 ```
 
-Or using yarn:
+## Configure the client
 
-```bash
-yarn add @daytona/sdk@2.0.0-alpha.13
+Configure the client to choose its credential and how it connects to the platform. A configuration is the set of values that a program starts with instead of values written into its code.
+
+**TypeScript:**
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+// Using environment variables (DAYTONA_API_KEY)
+const daytona = new Daytona()
+
+// Using explicit configuration
+const daytonaWithConfig = new Daytona({ // [!code highlight]
+  apiKey: 'YOUR_API_KEY', // [!code highlight] [!code word:apiKey:1]
+  requestTimeoutSeconds: 30, // [!code highlight] [!code word:requestTimeoutSeconds:1]
+}) // [!code highlight]
+const sandbox = await daytonaWithConfig.v2.create({ region: 'us' })
+await daytonaWithConfig.v2.delete(sandbox)
 ```
 
-## Getting Started
+| **Parameter**           | **Description**                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `apiKey`                | Sets the project API key.<br />**Default:** the value of DAYTONA_API_KEY                                         |
+| `jwtToken`              | Sets the JWT of a signed-in user, which the client exchanges for a short-lived project token.<br />**Default:** the value of DAYTONA_JWT_TOKEN |
+| `projectId`             | Scopes the JWT to a project for daytona.v2.<br />**Default:** the value of DAYTONA_PROJECT_ID                    |
+| `organizationId`        | Scopes the JWT to an organization for daytona.v0.<br />**Default:** the value of DAYTONA_ORGANIZATION_ID          |
+| `requestTimeoutSeconds` | Sets the total time of one daytona.v2 request, in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
+| `connectionPoolMaxsize` | Sets the keep-alive socket pool size for daytona.v2 requests in Node.js.                                         |
+| `otelEnabled`           | Runs each SDK HTTP request in a client span.<br />**Default:** the value of DAYTONA_OTEL_ENABLED                  |
+| `target`                | Sets the default region of daytona.v0, and is deprecated.                                                        |
 
-### Create a Sandbox
+## Create a sandbox
 
-Create a Daytona Sandbox to run your code securely in an isolated environment. The following snippet is an example "Hello World" program that runs securely inside a Daytona Sandbox.
+Create a sandbox to run code in an isolated virtual machine. Creation provisions a resource and returns a handle to it once the resource is ready.
+
+**TypeScript:**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -32,7 +75,7 @@ async function main() {
   const daytona = new Daytona()
 
   // Create a new sandbox
-  const sandbox = await daytona.v2.create({ waitSeconds: 60 })
+  const sandbox = await daytona.v2.create({ waitSeconds: 60 }) // [!code highlight] [!code word:create:1]
 
   // Execute a command
   const result = await sandbox.exec('echo "Hello, World!"')
@@ -44,40 +87,37 @@ async function main() {
 main().catch(console.error)
 ```
 
-## Configuration
+| **Parameter** | **Description**                                                                   |
+| ------------- | --------------------------------------------------------------------------------- |
+| `waitSeconds` | Sets how long the create waits for the sandbox to start, in seconds.<br />**Default:** `60` |
 
-The Daytona SDK can be configured using environment variables or by passing a `DaytonaConfig` to the constructor. Fields left unset are read from the environment. Configure exactly one credential: `apiKey`, or `jwtToken` scoped with `projectId` for `daytona.v2` or `organizationId` for `daytona.v0`.
+## Reference
 
-- `apiKey`: a project API key; falls back to `DAYTONA_API_KEY`
-- `jwtToken`: a signed-in user's JWT, exchanged for a short-lived project-scoped token; falls back to `DAYTONA_JWT_TOKEN`
-- `projectId`: scopes `jwtToken` to a project for `daytona.v2`; falls back to `DAYTONA_PROJECT_ID`
-- `organizationId`: scopes `jwtToken` to an organization for `daytona.v0`; falls back to `DAYTONA_ORGANIZATION_ID`
-- `requestTimeout`: per-request HTTP timeout in milliseconds for `daytona.v2`
-- `connectionPoolMaxsize`: keep-alive socket pool size for `daytona.v2` requests in Node.js
-- `otelEnabled`: runs each SDK HTTP request in a client span; falls back to `DAYTONA_OTEL_ENABLED`
+A library reference is the documentation of every class, method, and type that a library exposes. It is generated from the source code of the library, so it matches the released package.
 
-`DaytonaConfig` has no API URL or region field, and the root rejects `apiUrl`. Pass `region` to each `daytona.v2` create. `DAYTONA_V2_API_URL`, else `DAYTONA_API_URL`, overrides the `daytona.v2` API endpoint; `daytona.v0` ignores both. The `target` field is deprecated and applies only to `daytona.v0`.
+The reference of the TypeScript SDK has one page for each part of the client, from the root client to its error types.
 
-```typescript
-import { Daytona } from '@daytona/sdk'
+Open a page to look up the parameters, defaults, and return values of a method.
 
-// Using environment variables (DAYTONA_API_KEY)
-const daytona = new Daytona()
-
-// Using explicit configuration
-const daytonaWithConfig = new Daytona({
-  apiKey: 'YOUR_API_KEY',
-  requestTimeout: 30_000,
-})
-const sandbox = await daytonaWithConfig.v2.create({ region: 'us' })
-```
-
-`await daytona.close()` releases the client's connections at once. Closing is optional: in Node.js an idle connection does not keep the process alive.
-
-For more information on configuring the Daytona SDK, see [authentication](./authentication.md). See the [`DaytonaConfig` reference](./reference/daytona.md#daytonaconfig) for details.
-
-## Runtime support
-
-In Node.js builds, the `daytona.v0` namespace loads on first access, and code that only uses `daytona.v2` never loads it. A browser bundle of the root client includes the v0 SDK, because the root is the only way to build a client.
-
-`uploadFile()` and `downloadFile()` stream between the local disk and the sandbox, and are available only in Node.js; in a browser they throw `NotSupportedError`. `daytona.v0` operations that use Node.js APIs, such as file transfers, need Node.js polyfills in a browser bundle, for example [`vite-plugin-node-polyfills`](https://www.npmjs.com/package/vite-plugin-node-polyfills) for `Buffer`, `process`, and `global`.
+- [Daytona](./reference/daytona.md)
+- [Sandbox](./reference/sandbox.md)
+- [FileSystem](./reference/file-system.md)
+- [Git](./reference/git.md)
+- [Process](./reference/process.md)
+- [Interpreter](./reference/interpreter.md)
+- [ComputerUse](./reference/computer-use.md)
+- [Ports](./reference/ports.md)
+- [Docker](./reference/docker.md)
+- [Image](./reference/image.md)
+- [Snapshot](./reference/snapshot.md)
+- [Volume](./reference/volume.md)
+- [Reservations](./reference/reservations.md)
+- [MacModels](./reference/mac-models.md)
+- [Secret](./reference/secret.md)
+- [Desktop](./reference/desktop.md)
+- [ProcessExitAction](./reference/process-exit-action.md)
+- [Registries](./reference/registries.md)
+- [SandboxMcp](./reference/sandbox-mcp.md)
+- [Types](./reference/types.md)
+- [Shared errors](./reference/shared-errors.md)
+- [Errors](./reference/errors.md)

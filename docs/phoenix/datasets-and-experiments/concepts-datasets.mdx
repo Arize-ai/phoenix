@@ -1,8 +1,7 @@
 ---
-title: "Concepts: Datasets"
----
+title: "Datasets"
 
-## Datasets
+---
 
 Datasets are integral to evaluation and experimentation. They are collections of examples that provide the `inputs` and, optionally, expected `reference` outputs for assessing your application. Each example within a dataset represents a single data point, consisting of an `inputs` dictionary, an optional `output` dictionary, and an optional `metadata` dictionary. The `optional` output dictionary often contains the the expected LLM application output for the given input.
 
@@ -17,7 +16,7 @@ Use datasets to:
 With Phoenix, datasets are:
 
 * **Integrated**. Datasets are integrated with the platform, so you can add production spans to datasets, use datasets to run experiments, and use metadata to track different segments and use-cases.
-* **Versioned**. Every insert, update, and delete is versioned, so you can pin experiments and evaluations to a specific version of a dataset and track changes over time.
+* **Versioned**. Every insert, update, and delete is versioned, so you can pin experiments and evaluations to a specific version of a dataset and track changes over time. A deleted example stays in earlier versions. To erase an example from every version, for example to honor a data-subject erasure request, use [permanent deletion](/docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/permanently-delete-dataset-examples). It also deletes the experiment runs and evaluations of that example, and their traces. It does not delete the span that the example came from.
 
 ## Creating Datasets
 
@@ -104,3 +103,18 @@ A dataset that contains the **inputs** and the ideal "golden" **output** is ofte
 | Paris is the capital of France          | True   |
 | Canada borders the United States        | True   |
 | The native language of Japan is English | False  |
+
+## Dataset evaluators
+
+A dataset can have evaluators attached to it. They act like a unit test suite for the dataset: each one checks task outputs against the dataset's examples. For a Q&A dataset, they might check:
+
+* Does the output match the reference output?
+* Does the output call the correct tool?
+* Does the output follow the expected format?
+
+Attached evaluators run automatically on experiments that you run from the Phoenix UI, so every iteration uses the same criteria. For experiments that you run with the SDK, pass evaluators to `run_experiment`. To attach evaluators, see [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
+
+## Next steps
+
+- [Creating datasets](/docs/phoenix/datasets-and-experiments/how-to-datasets/creating-datasets): create a dataset from a file, from code, or from spans.
+- [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): run a prompt over a dataset and compare the results.

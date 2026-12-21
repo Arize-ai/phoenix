@@ -132,6 +132,7 @@ Deterministic IDs do not make this helper's upload idempotent. Phoenix rejects a
 
 Each LLM span includes the full reconstructed conversation history in `input.value` and its known-role messages in `llm.input_messages`. For very long sessions (roughly 16+ turns with dense tool calls), this can exceed OpenTelemetry attribute size limits, causing span data to be truncated or rejected. This matches the behavior of real-time instrumentors and is a known platform-wide limitation.
 
-### API reference
+## Next steps
 
-For full parameter documentation, see the [API reference](https://arize-phoenix.readthedocs.io/projects/client/api/helpers.html#module-client.helpers.atif).
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): see the trajectories as traces.
+- [ATIF helper reference](https://arize-phoenix.readthedocs.io/projects/client/api/helpers.html#module-client.helpers.atif): all the parameters of the converter.

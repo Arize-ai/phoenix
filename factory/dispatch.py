@@ -24,9 +24,15 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
+from urllib.parse import quote
 
 import anthropic
-from github_app import GitHubAppToken
+from github_app import (
+    GITHUB_ACTIONS_MCP_SERVER_URL,
+    GITHUB_MCP_SERVER_URL,
+    TOKEN_PERMISSIONS,
+    GitHubAppToken,
+)
 from pr_input import raise_on_checkout_error
 from security_scan import canonical_json
 from security_scan import find_admission_problem as scan_admission
@@ -35,8 +41,8 @@ FACTORY_DIR = Path(__file__).resolve().parent
 LOCK_FILE_PATH = FACTORY_DIR / "claude-lock.json"
 ENVIRONMENT_LOCK_KEY = "./environments/phoenix-dev.yaml"
 VAULT_LOCK_KEY = "./vaults/github.yaml"
+CI_VAULT_LOCK_KEY = "./vaults/ci-github.yaml"
 GRAFANA_VAULT_LOCK_KEY = "./vaults/grafana.yaml"
-DATADOG_VAULT_LOCK_KEY = "./vaults/datadog.yaml"
 FACTORY_LABEL = "factory"
 PREVIEW_LABEL = "factory-preview"
 PREVIEW_LABEL_COLOR = "0E8A16"
@@ -47,6 +53,7 @@ LANE_AGENT_LOCK_KEYS = {
     "docs": "./agents/docs-writer.md",
     "bug": "./agents/bug-fixer.md",
     "feature": "./agents/feature-builder.md",
+    "ci": "./agents/ci-fixer.md",
 }
 LANE_OUTCOMES = {
     "docs": "A draft PR that makes the documentation change issue #{issue_number} asks for.",
@@ -58,6 +65,30 @@ LANE_OUTCOMES = {
         "A draft PR that implements issue #{issue_number}, or, if it needs a product "
         "decision first, a comment on the issue listing the open questions."
     ),
+    "ci": (
+        "A draft PR that fixes the CI failure in issue #{issue_number} where its cause is, and "
+        "every other test with that cause, with evidence that it failed before the fix and "
+        "passes after (repeated runs on the failing backend for an intermittent failure), or, "
+        "if there is no code change to make, a comment on the issue giving the evidence."
+    ),
+}
+# The labels Factory CI Scan's triage puts on a CI failure. Either one sends the issue to the ci
+# lane, which has no preview: a CI fix changes tests or server code that no seeded preview
+# shows. Those issues carry no `bug` label: Factory Triage investigates every new `bug`, and
+# triage has already read the logs and classified these.
+CI_DETERMINISTIC_LABEL = "ci-deterministic"
+CI_INTERMITTENT_LABEL = "ci-intermittent"
+# The CI agents read runs and job logs through the GitHub Actions MCP server, which needs
+# Actions read on the token and its own vault credential.
+CI_MCP_SERVER_URLS = (GITHUB_MCP_SERVER_URL, GITHUB_ACTIONS_MCP_SERVER_URL)
+# What a lane's sessions get in place of the GitHub vault and its token. A vault holds one
+# token, so a lane with its own permissions has its own vault; the other lanes are unchanged.
+LANE_GITHUB_ACCESS: dict[str, dict[str, Any]] = {
+    "ci": {
+        "vault_lock_key": CI_VAULT_LOCK_KEY,
+        "permissions": {**TOKEN_PERMISSIONS, "actions": "read"},
+        "mcp_server_urls": CI_MCP_SERVER_URLS,
+    },
 }
 # Repository permissions that may start the factory; GitHub reports `maintain` as `write`.
 STARTING_PERMISSIONS = {"admin", "write"}
@@ -80,6 +111,104 @@ POLL_INTERVAL_SECONDS = 60
 MAX_FAILED_JOB_LOGS = 6
 MAX_LOG_LINES_PER_JOB = 120
 JOB_LINK_PATTERN = re.compile(r"/actions/runs/(\d+)/job/\d+")
+MAX_ISSUE_ANCESTRY = 50
+
+
+def parse_target_branch(*, body: str) -> Optional[str]:
+    declarations = []
+    fence_character = ""
+    fence_length = 0
+    for line in body.splitlines():
+        if fence := re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line):
+            marker, suffix = fence.groups()
+            if not fence_character:
+                fence_character, fence_length = marker[0], len(marker)
+            elif (
+                marker[0] == fence_character and len(marker) >= fence_length and not suffix.strip()
+            ):
+                fence_character = ""
+            continue
+        if fence_character or line.startswith(("    ", "\t")):
+            continue
+        if re.match(r"^\s*Target branch\b", line, re.IGNORECASE):
+            declaration = re.fullmatch(
+                r" {0,3}Target branch: ([A-Za-z0-9][A-Za-z0-9._/-]*) *", line
+            )
+            if declaration is None:
+                raise ValueError("use one standalone line: Target branch: <branch-name>")
+            declarations.append(declaration.group(1))
+    if len(declarations) > 1:
+        raise ValueError("multiple Target branch declarations in one issue")
+    return declarations[0] if declarations else None
+
+
+def resolve_target_branch(*, repo: str, issue_number: int, body: str) -> str:
+    current_repo, current_number = repo, issue_number
+    visited: set[tuple[str, int]] = set()
+    for _ in range(MAX_ISSUE_ANCESTRY):
+        identity = (current_repo, current_number)
+        if identity in visited:
+            raise ValueError("cycle in the issue's parent relationships")
+        visited.add(identity)
+        try:
+            target_branch = parse_target_branch(body=body)
+        except ValueError as error:
+            raise ValueError(f"{current_repo}#{current_number}: {error}") from error
+        if target_branch is not None:
+            break
+        owner, name = current_repo.split("/", 1)
+        response = json.loads(
+            run_gh(
+                "api",
+                "graphql",
+                "-f",
+                "query=query($owner:String!,$name:String!,$number:Int!) { "
+                "repository(owner:$owner,name:$name) { issue(number:$number) { "
+                "parent { number body repository { nameWithOwner } } } } }",
+                "-f",
+                f"owner={owner}",
+                "-f",
+                f"name={name}",
+                "-F",
+                f"number={current_number}",
+            )
+        )
+        repository = response["data"]["repository"]
+        if repository is None or repository["issue"] is None:
+            raise ValueError(
+                f"cannot read parent relationships for {current_repo}#{current_number}"
+            )
+        parent = repository["issue"]["parent"]
+        if parent is None:
+            default_branch = json.loads(run_gh("repo", "view", repo, "--json", "defaultBranchRef"))[
+                "defaultBranchRef"
+            ]
+            if default_branch is None:
+                raise ValueError(f"{repo} has no default branch")
+            target_branch = default_branch["name"]
+            break
+        current_repo = parent["repository"]["nameWithOwner"]
+        current_number, body = parent["number"], parent["body"]
+    else:
+        raise ValueError(f"issue ancestry exceeds {MAX_ISSUE_ANCESTRY} issues")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", target_branch):
+        raise ValueError("target branch must contain only letters, numbers, '.', '_', '/', or '-'")
+    try:
+        subprocess.run(
+            ["git", "check-ref-format", f"refs/heads/{target_branch}"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"invalid target branch: {target_branch}") from error
+    try:
+        run_gh("api", f"repos/{repo}/git/ref/heads/{quote(target_branch, safe='')}")
+    except subprocess.CalledProcessError as error:
+        raise ValueError(
+            f"target branch {target_branch} does not exist in {repo} or could not be read"
+        ) from error
+    return target_branch
 
 
 def run_gh(*args: str, token: Optional[str] = None, input_text: Optional[str] = None) -> str:
@@ -190,6 +319,8 @@ def select_lane(*, label_names: list[str]) -> Optional[str]:
     """Pick the factory lane from the issue's triage labels, or None if it is untyped."""
     if "documentation" in label_names:
         return "docs"
+    if CI_INTERMITTENT_LABEL in label_names or CI_DETERMINISTIC_LABEL in label_names:
+        return "ci"
     if "bug" in label_names:
         return "bug"
     if "enhancement" in label_names:
@@ -265,7 +396,7 @@ def find_factory_pr(*, issue_number: int) -> Optional[dict[str, Any]]:
             "--state",
             "open",
             "--json",
-            "number,url,headRefOid,isDraft",
+            "number,url,headRefOid,isDraft,baseRefName",
         )
     )
     return pr_list[0] if pr_list else None
@@ -281,23 +412,43 @@ def read_lock_id(*, lock: dict[str, Any], lock_key: str) -> str:
         ) from None
 
 
-def create_app_token(*, client: anthropic.Anthropic, repo: str) -> GitHubAppToken:
-    """Return the factory app's token source, which keeps the GitHub vault's credentials current."""
-    lock = json.loads(LOCK_FILE_PATH.read_text())
+def create_app_token(
+    *,
+    client: anthropic.Anthropic,
+    repo: str,
+    vault_lock_key: Optional[str] = VAULT_LOCK_KEY,
+    permissions: Optional[dict[str, str]] = None,
+    mcp_server_urls: tuple[str, ...] = (GITHUB_MCP_SERVER_URL,),
+) -> GitHubAppToken:
+    vault_id = None
+    if vault_lock_key is not None:
+        lock = json.loads(LOCK_FILE_PATH.read_text())
+        vault_id = read_lock_id(lock=lock, lock_key=vault_lock_key)
     return GitHubAppToken(
         client=client,
         repo=repo,
-        vault_id=read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
+        vault_id=vault_id,
         app_client_id=os.environ["FACTORY_APP_CLIENT_ID"],
         app_private_key=os.environ["FACTORY_APP_PRIVATE_KEY"],
+        permissions=permissions,
+        mcp_server_urls=mcp_server_urls,
     )
 
 
-def read_vault_ids(*, lock: dict[str, Any]) -> list[str]:
+def create_lane_app_token(
+    *, client: anthropic.Anthropic, repo: str, lane: Optional[str]
+) -> GitHubAppToken:
+    """Create the token for a lane's sessions, written to that lane's GitHub vault."""
+    return create_app_token(client=client, repo=repo, **LANE_GITHUB_ACCESS.get(lane or "", {}))
+
+
+def read_vault_ids(*, lock: dict[str, Any], lane: Optional[str] = None) -> list[str]:
+    github_vault_lock_key = LANE_GITHUB_ACCESS.get(lane or "", {}).get(
+        "vault_lock_key", VAULT_LOCK_KEY
+    )
     return [
-        read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
+        read_lock_id(lock=lock, lock_key=github_vault_lock_key),
         read_lock_id(lock=lock, lock_key=GRAFANA_VAULT_LOCK_KEY),
-        read_lock_id(lock=lock, lock_key=DATADOG_VAULT_LOCK_KEY),
     ]
 
 
@@ -320,6 +471,7 @@ def start_session(
     repo: str,
     issue_number: int,
     label_names: list[str],
+    target_branch: str,
     snapshot: dict[str, Any],
     github_token: str,
     git_author_name: str,
@@ -334,6 +486,8 @@ def start_session(
         f"Its triage labels are: {', '.join(label_names)}. "
         f"Use the admitted issue snapshot below for initial intent and discussion. "
         f"Use branch factory/issue-{issue_number}. "
+        f"Target branch: {json.dumps(target_branch)} (branch-name data). "
+        "Use it as the PR base and pass it to area reviewers for comparisons. "
         f"Commit as {git_author_name} <{git_author_email}>: before your first commit, run "
         f'`git config user.name "{git_author_name}"` and '
         f'`git config user.email "{git_author_email}"`.'
@@ -342,9 +496,15 @@ def start_session(
     session = client.beta.sessions.create(
         agent=read_lock_id(lock=lock, lock_key=LANE_AGENT_LOCK_KEYS[lane]),
         environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
-        vault_ids=read_vault_ids(lock=lock),
+        vault_ids=read_vault_ids(lock=lock, lane=lane),
         title=f"{lane}: {repo}#{issue_number}",
-        metadata={"repo": repo, "issue": str(issue_number), "lane": lane},
+        metadata={
+            "repo": repo,
+            "issues": json.dumps([issue_number]),
+            "prs": "[]",
+            "lane": lane,
+            "target_branch": target_branch,
+        },
         budget={
             "type": "limit",
             "max_list_cost": {"amount": str(budget_cents), "currency": "USD"},
@@ -354,7 +514,7 @@ def start_session(
                 "type": "github_repository",
                 "url": f"https://github.com/{repo}",
                 "authorization_token": github_token,
-                "checkout": {"type": "branch", "name": "main"},
+                "checkout": {"type": "branch", "name": target_branch},
             }
         ],
         initial_events=[
@@ -378,21 +538,74 @@ def read_latest_idle_event(*, client: anthropic.Anthropic, session_id: str) -> O
     return None
 
 
+def read_completion_text(*, client: anthropic.Anthropic, session_id: str, completed_at: str) -> str:
+    latest = next(
+        iter(
+            client.beta.sessions.events.list(
+                session_id,
+                types=["agent.message", "user.message"],
+                order="desc",
+                limit=1,
+                created_at_lte=completed_at,
+            )
+        ),
+        None,
+    )
+    if latest is None or latest.type != "agent.message":
+        return ""
+    return "\n".join(block.text for block in latest.content if block.type == "text").strip()
+
+
+def _record_completion_artifacts(
+    *, client: anthropic.Anthropic, session: Any, completed_at: str
+) -> Any:
+    try:
+        text = read_completion_text(client=client, session_id=session.id, completed_at=completed_at)
+        line = text.rsplit("\n", 1)[-1]
+        if not line.startswith("FACTORY_ARTIFACTS="):
+            raise ValueError("Missing artifact report")
+        report = json.loads(line.removeprefix("FACTORY_ARTIFACTS="))
+        if not isinstance(report, dict) or set(report) != {"issues", "prs"}:
+            raise ValueError("Artifact report requires issues and prs")
+        metadata: dict[str, str] = {}
+        for field in ("issues", "prs"):
+            existing = json.loads(session.metadata.get(field, "[]"))
+            additions = report[field]
+            if not isinstance(existing, list) or not isinstance(additions, list):
+                raise ValueError("Artifact references must be arrays")
+            if any(type(number) is not int or number <= 0 for number in existing + additions):
+                raise ValueError("Artifact references must be positive integers")
+            encoded = json.dumps(sorted(set(existing + additions)), separators=(",", ":"))
+            if len(encoded) > 512:
+                raise ValueError("Artifact metadata exceeds the 512-character value limit")
+            if encoded != session.metadata.get(field):
+                metadata[field] = encoded
+        if metadata:
+            return client.beta.sessions.update(session.id, metadata=metadata)
+    except (ValueError, TypeError) as error:
+        print(f"::warning::Factory completion artifacts were not recorded: {error}")
+    except anthropic.APIError:
+        print("::warning::Factory completion artifact request failed; metadata may be unchanged")
+    return session
+
+
 def wait_for_session(
     *,
     client: anthropic.Anthropic,
-    app_token: GitHubAppToken,
+    app_token: Optional[GitHubAppToken],
     session_id: str,
     previous_idle_event_id: Optional[str],
     deadline: float,
+    record_artifacts: bool = True,
 ) -> tuple[Optional[Any], Optional[Any]]:
     """Wait until the session is idle after `previous_idle_event_id` with its outcome graded.
 
-    Keeps the session's GitHub token current while it works. Returns the session and its
+    Keeps the session's GitHub token current when supplied. Returns the session and its
     latest idle event, or (None, None) at the deadline.
     """
     while time.monotonic() < deadline:
-        app_token.refresh()
+        if app_token is not None:
+            app_token.refresh()
         session = client.beta.sessions.retrieve(session_id)
         if session.metadata.get("sha"):
             raise_on_checkout_error(client=client, session_id=session_id)
@@ -410,6 +623,10 @@ def wait_for_session(
                     and latest_outcome.result not in TERMINAL_OUTCOME_RESULTS
                 )
                 if not is_grading:
+                    if record_artifacts and idle_event.stop_reason.type == "end_turn":
+                        session = _record_completion_artifacts(
+                            client=client, session=session, completed_at=idle_event.processed_at
+                        )
                     return session, idle_event
         time.sleep(POLL_INTERVAL_SECONDS)
     return None, None
@@ -442,30 +659,47 @@ def read_failed_job_logs(*, failing_checks: list[dict[str, Any]]) -> str:
     )
     log_sections = []
     for run_id in run_ids:
-        failed_jobs = json.loads(
-            run_gh(
-                "run",
-                "view",
-                run_id,
-                "--json",
-                "jobs",
-                "-q",
-                '[.jobs[] | select(.conclusion == "failure") | {databaseId, name}]',
-            )
-        )
+        failed_jobs = [
+            run_job
+            for run_job in list_run_jobs(run_id=run_id)
+            if run_job["conclusion"] == "failure"
+        ]
         for failed_job in failed_jobs:
             if len(log_sections) == MAX_FAILED_JOB_LOGS:
                 log_sections.append("(logs of further failed jobs omitted)")
                 return "\n\n".join(log_sections)
-            try:
-                job_log = run_gh(
-                    "run", "view", "--job", str(failed_job["databaseId"]), "--log-failed"
-                )
-            except subprocess.CalledProcessError:
-                job_log = "(log unavailable)"
+            job_log = read_failed_job_log(job_id=failed_job["databaseId"]) or "(log unavailable)"
             log_tail = "\n".join(job_log.splitlines()[-MAX_LOG_LINES_PER_JOB:])
             log_sections.append(f"### {failed_job['name']}\n```\n{log_tail}\n```")
     return "\n\n".join(log_sections)
+
+
+def list_run_jobs(*, run_id: str, token: Optional[str] = None) -> list[dict[str, Any]]:
+    """Return every job of a workflow run with its databaseId, name and conclusion."""
+    run_jobs: list[dict[str, Any]] = json.loads(
+        run_gh(
+            "run",
+            "view",
+            run_id,
+            "--json",
+            "jobs",
+            "-q",
+            "[.jobs[] | {databaseId, name, conclusion}]",
+            token=token,
+        )
+    )
+    return run_jobs
+
+
+def read_failed_job_log(*, job_id: int, token: Optional[str] = None) -> Optional[str]:
+    """Return the log of one job's failed steps, or None if GitHub no longer has it.
+
+    The log is untrusted: it holds whatever the job's code and its dependencies printed.
+    """
+    try:
+        return run_gh("run", "view", "--job", str(job_id), "--log-failed", token=token)
+    except subprocess.CalledProcessError:
+        return None
 
 
 def format_cost(*, session: Any) -> str:
@@ -612,6 +846,14 @@ def watch_session(
         ready_at = datetime.min.replace(tzinfo=timezone.utc)
         preview_labeled = False
         for feedback_round in range(MAX_FEEDBACK_ROUNDS + 1):
+            target_branch = session.metadata.get("target_branch")
+            if target_branch and pr["baseRefName"] != target_branch:
+                status_line = (
+                    f"left {pr['url']}: its base is {pr['baseRefName']}, "
+                    f"but the admitted target branch is {target_branch}"
+                )
+                run_outcome = "flawed"
+                break
             failing_checks = wait_for_required_checks(pr_number=pr["number"], deadline=deadline)
             if failing_checks is None:
                 break
@@ -735,7 +977,7 @@ def run_start(*, args: argparse.Namespace) -> None:
             "view",
             str(args.issue),
             "--json",
-            "number,state,author,labels,assignees,closedByPullRequestsReferences",
+            "number,state,author,labels,assignees,closedByPullRequestsReferences,body",
         )
     )
     label_names = [label["name"] for label in issue["labels"]]
@@ -764,11 +1006,23 @@ def run_start(*, args: argparse.Namespace) -> None:
         )
     if admission_problem is None and not args.dry_run:
         admission_problem = scan_admission(number=issue["number"], kind="issue", subject=issue)
+    target_branch = None
+    if admission_problem is None:
+        try:
+            target_branch = resolve_target_branch(
+                repo=args.repo,
+                issue_number=args.issue,
+                body=issue.get("_factory_snapshot", issue)["body"],
+            )
+        except (ValueError, subprocess.CalledProcessError) as error:
+            raise SystemExit(f"Cannot resolve factory target branch: {error}") from error
     print(f"lane={lane} admission_problem={admission_problem}")
+    if target_branch is not None:
+        print(f"target_branch={target_branch}")
     if args.dry_run:
         return
     client = anthropic.Anthropic()
-    app_token = create_app_token(client=client, repo=args.repo)
+    app_token = create_lane_app_token(client=client, repo=args.repo, lane=lane)
     if admission_problem is not None:
         comment_on_issue(
             issue_number=args.issue,
@@ -784,12 +1038,14 @@ def run_start(*, args: argparse.Namespace) -> None:
             "Set the FACTORY_GITHUB_LOGIN repository variable, not a secret, to the factory "
             "app's bot login, such as arize-phoenix-factory[bot]."
         )
+    assert target_branch is not None
     session_id = start_session(
         client=client,
         lane=lane,
         repo=args.repo,
         issue_number=args.issue,
         label_names=label_names,
+        target_branch=target_branch,
         snapshot=issue["_factory_snapshot"],
         github_token=app_token.refresh(),
         git_author_name=factory_login,
@@ -823,7 +1079,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
     client = anthropic.Anthropic()
     app_token: Optional[GitHubAppToken] = None
     try:
-        app_token = create_app_token(client=client, repo=args.repo)
+        app_token = create_lane_app_token(client=client, repo=args.repo, lane=args.lane)
         app_token.follow_session(session_id=args.session_id)
         report = watch_session(
             client=client,

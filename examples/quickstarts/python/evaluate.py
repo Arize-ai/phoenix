@@ -9,26 +9,26 @@ phoenix = Client()  # reads PHOENIX_ENDPOINT, default http://localhost:6006
 openai = OpenAI()
 
 dataset = phoenix.datasets.create_dataset(
-    name="travel-support",
+    name="support-agent-policy-questions",
     examples=[
         {
-            "input": {"question": "How long do I have to cancel a Basic fare for a full refund?"},
+            "input": {"question": "How do I return a jacket that doesn't fit?"},
             "output": {
-                "expected_answer": "Basic fares can be cancelled for a full refund within 48 hours of booking."
-            },
-        },
-        {
-            "input": {"question": "Can I change the date on a Basic fare, and what does it cost?"},
-            "output": {
-                "expected_answer": "Basic fares can be changed once for a 40 dollar fee, plus any difference in price."
+                "expected_answer": "Start a return within 30 days of delivery; the jacket must be unworn with the tags attached. The return label costs $5.95, deducted from the refund."
             },
         },
         {
             "input": {
-                "question": "How many checked bags come with a Basic fare, and what does a second bag cost?"
+                "question": "I was charged twice for order #51877. Can you refund the second charge?"
             },
             "output": {
-                "expected_answer": "Basic fares include one checked bag. A second bag is 45 dollars."
+                "expected_answer": "The second charge is a temporary card authorization, not a charge. It drops off within 3 business days, so no refund is needed."
+            },
+        },
+        {
+            "input": {"question": "Do you ship to Canada, and will I pay customs fees?"},
+            "output": {
+                "expected_answer": "Yes. Shipping to Canada is a flat $12, and duties and taxes are collected at checkout, so nothing is due on delivery."
             },
         },
     ],
@@ -38,7 +38,7 @@ judge = create_classifier(
     name="correctness",
     llm=LLM(provider="openai", model="gpt-5-mini"),
     prompt_template="""Compare the provided answer to the reference answer.
-Label true if it states the same policy: same time windows, fees, and quantities, in any wording.
+Label true if it states the same policy: same time limits, fees, and conditions, in any wording.
 Label false if it contradicts the reference, hedges, or leaves out a fee, limit, or condition.
 
 Reference answer: {{reference}}
@@ -52,11 +52,14 @@ correctness = bind_evaluator(
 )
 
 
-def run(prompt, name):
+def run(system_prompt, name):
     def task(input):
         response = openai.chat.completions.create(
             model="gpt-5-mini",
-            messages=[{"role": "user", "content": prompt.format(**input)}],
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": input["question"]},
+            ],
         )
         return response.choices[0].message.content
 
@@ -65,16 +68,14 @@ def run(prompt, name):
     )
 
 
-BASELINE = "You are a travel support agent. Answer the customer's question.\n\nQuestion: {question}"
-POLICY = """You are a travel support agent. Answer the customer's question using this policy.
+BASELINE = "You are a customer support agent for an online store. Answer the customer's question."
+WITH_POLICY = f"""{BASELINE}
 
-Basic fare policy:
-- Full refund if cancelled within 48 hours of booking.
-- Can be changed once for a 40 dollar fee, plus any price difference.
-- Includes one checked bag. A second bag is 45 dollars.
-
-Question: {question}"""
+Store policy:
+- Returns: within 30 days of delivery, unworn with tags attached. The return label costs $5.95, deducted from the refund.
+- A second charge for the same order is a temporary card authorization. It drops off within 3 business days; no refund is needed.
+- Shipping to Canada: a flat $12. Duties and taxes are collected at checkout, so nothing is due on delivery."""
 
 run(BASELINE, "baseline")
-run(POLICY, "with-policy")
+run(WITH_POLICY, "with-policy")
 # docs:end main

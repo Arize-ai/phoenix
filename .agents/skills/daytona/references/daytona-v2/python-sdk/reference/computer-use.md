@@ -34,6 +34,7 @@
 - [ComputerUseAccessibilityBounds](#computeruseaccessibilitybounds)
 - [ComputerUseAccessibilityNode](#computeruseaccessibilitynode)
 - [ComputerUseRecording](#computeruserecording)
+- [ComputerUseResolution](#computeruseresolution)
 - [ComputerUseMouseButton](#computerusemousebutton)
 - [ComputerUseScrollDirection](#computerusescrolldirection)
 - [ComputerUseScreenshotFormat](#computerusescreenshotformat)
@@ -42,6 +43,7 @@
 - [ComputerUseA11yNameMatch](#computerusea11ynamematch)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseDesktopState](#computerusedesktopstate)
+- [ComputerUseDesktopEnvironment](#computerusedesktopenvironment)
 - [ComputerUseDesktopFailureCode](#computerusedesktopfailurecode)
 - [ComputerUseStatusResponse](#computerusestatusresponse)
 - [ComputerUseLifecycleResponse](#computeruselifecycleresponse)
@@ -67,7 +69,7 @@ Synchronous ComputerUseService.
 #### ComputerUseService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncComputerUseService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### ComputerUseService.service
@@ -122,14 +124,51 @@ def recording() -> RecordingService
 #### ComputerUseService.restart
 
 ```python
-def restart() -> ComputerUseRestartResponse
+def restart(*,
+            resolution: ComputerUseResolution | None = None,
+            environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseRestartResponse
 ```
+
+Restart the desktop and return once it is ready.
+
+`resolution` and `environment` work as in `start` and are kept for
+later starts; an omitted setting keeps the current selection. Use this to
+change a running desktop's settings. A concurrent restart with different
+settings raises `ConflictError`. With either setting, the SDK confirms
+it with one status read, as `start` does.
 
 #### ComputerUseService.start
 
 ```python
-def start() -> ComputerUseLifecycleResult
+def start(*,
+          resolution: ComputerUseResolution | None = None,
+          environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseLifecycleResponse
 ```
+
+Start the desktop.
+
+`resolution` selects its size (1024x768, 1280x720 or 1920x1080) and
+`environment` its Linux desktop environment (`xfce` or `gnome`);
+both are kept for later starts and restarts. An omitted setting reuses
+the last selection, or 1280x720 (1024x768 on Windows) and xfce if none
+was made. GNOME needs a system layer with GNOME (otherwise
+`UnsupportedOperationError`), at least 4 vCPUs and 8192 MiB
+(otherwise `BadRequestError`) and a successful preflight. Starting a
+running desktop with different settings raises `ConflictError`; call
+`restart` instead. macOS refuses both settings and Windows refuses
+`environment`, with `UnsupportedOperationError`, as does a Windows
+console that cannot change its resolution.
+
+With either setting, the SDK then reads the status once and raises
+`UnsupportedOperationError` when the desktop does not run the
+requested settings, since a guest that predates resolution selection
+accepts the request and ignores it. A status without a resolution is
+checked against the first display, and one without an environment
+means xfce, the only environment of guests that predate the selection.
+A guest with resolution selection but not environment selection refuses
+`environment` with `UnprocessableEntityError`. If the read fails,
+its error is raised although the start took effect; starting again with
+the same settings changes nothing.
 
 #### ComputerUseService.status
 
@@ -137,10 +176,19 @@ def start() -> ComputerUseLifecycleResult
 def status() -> ComputerUseStatusResponse
 ```
 
+Read the desktop state and its settings.
+
+`resolution` and, on Linux, `environment` are the running desktop's
+settings, otherwise the ones the next start uses. `resolution` is
+absent on macOS, and on Windows until the console is known to support
+resolution changes; `environment` on Windows and macOS; and both from
+guests that predate them. An environment this SDK does not know reads
+as `"unknown"`, with the reported value in `raw_environment`.
+
 #### ComputerUseService.stop
 
 ```python
-def stop() -> ComputerUseLifecycleResult
+def stop() -> ComputerUseLifecycleResponse
 ```
 
 ## AsyncComputerUseService
@@ -152,7 +200,7 @@ class AsyncComputerUseService()
 #### AsyncComputerUseService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncComputerUseService.status
@@ -161,23 +209,69 @@ def __init__(transport: AsyncTransport) -> None
 async def status() -> ComputerUseStatusResponse
 ```
 
+Read the desktop state and its settings.
+
+`resolution` and, on Linux, `environment` are the running desktop's
+settings, otherwise the ones the next start uses. `resolution` is
+absent on macOS, and on Windows until the console is known to support
+resolution changes; `environment` on Windows and macOS; and both from
+guests that predate them. An environment this SDK does not know reads
+as `"unknown"`, with the reported value in `raw_environment`.
+
 #### AsyncComputerUseService.start
 
 ```python
-async def start() -> ComputerUseLifecycleResult
+async def start(*,
+                resolution: ComputerUseResolution | None = None,
+                environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseLifecycleResponse
 ```
+
+Start the desktop.
+
+`resolution` selects its size (1024x768, 1280x720 or 1920x1080) and
+`environment` its Linux desktop environment (`xfce` or `gnome`);
+both are kept for later starts and restarts. An omitted setting reuses
+the last selection, or 1280x720 (1024x768 on Windows) and xfce if none
+was made. GNOME needs a system layer with GNOME (otherwise
+`UnsupportedOperationError`), at least 4 vCPUs and 8192 MiB
+(otherwise `BadRequestError`) and a successful preflight. Starting a
+running desktop with different settings raises `ConflictError`; call
+`restart` instead. macOS refuses both settings and Windows refuses
+`environment`, with `UnsupportedOperationError`, as does a Windows
+console that cannot change its resolution.
+
+With either setting, the SDK then reads the status once and raises
+`UnsupportedOperationError` when the desktop does not run the
+requested settings, since a guest that predates resolution selection
+accepts the request and ignores it. A status without a resolution is
+checked against the first display, and one without an environment
+means xfce, the only environment of guests that predate the selection.
+A guest with resolution selection but not environment selection refuses
+`environment` with `UnprocessableEntityError`. If the read fails,
+its error is raised although the start took effect; starting again with
+the same settings changes nothing.
 
 #### AsyncComputerUseService.stop
 
 ```python
-async def stop() -> ComputerUseLifecycleResult
+async def stop() -> ComputerUseLifecycleResponse
 ```
 
 #### AsyncComputerUseService.restart
 
 ```python
-async def restart() -> ComputerUseRestartResponse
+async def restart(*,
+                  resolution: ComputerUseResolution | None = None,
+                  environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseRestartResponse
 ```
+
+Restart the desktop and return once it is ready.
+
+`resolution` and `environment` work as in `start` and are kept for
+later starts; an omitted setting keeps the current selection. Use this to
+change a running desktop's settings. A concurrent restart with different
+settings raises `ConflictError`. With either setting, the SDK confirms
+it with one status read, as `start` does.
 
 ## A11yService
 
@@ -190,7 +284,7 @@ Synchronous A11yService.
 #### A11yService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncA11yService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### A11yService.find
@@ -203,7 +297,7 @@ def find(*,
          name: str | None = None,
          name_match: ComputerUseA11yNameMatch | None = None,
          states: Sequence[str] | None = None,
-         limit: int | None = None) -> ComputerUseA11yFindResult
+         limit: int | None = None) -> ComputerUseA11yFindResponse
 ```
 
 #### A11yService.focus
@@ -230,8 +324,14 @@ def set_value(*, id: str, value: str) -> None
 def tree(*,
          scope: ComputerUseA11yScope,
          pid: int | None = None,
-         max_depth: int | None = None) -> ComputerUseA11yTree
+         max_depth: int | None = None) -> ComputerUseA11yTreeResponse
 ```
+
+Read the accessibility tree, at most 256 levels below the root.
+
+`max_depth` is how many levels below the root to return: an integer
+from 0 to 256 (the SDK's cap), default 256. A deeper UI comes back cut
+at that depth with `truncated` set; `-1` (unbounded) is refused.
 
 ## AsyncA11yService
 
@@ -242,7 +342,7 @@ class AsyncA11yService()
 #### AsyncA11yService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncA11yService.tree
@@ -251,8 +351,14 @@ def __init__(transport: AsyncTransport) -> None
 async def tree(*,
                scope: ComputerUseA11yScope,
                pid: int | None = None,
-               max_depth: int | None = None) -> ComputerUseA11yTree
+               max_depth: int | None = None) -> ComputerUseA11yTreeResponse
 ```
+
+Read the accessibility tree, at most 256 levels below the root.
+
+`max_depth` is how many levels below the root to return: an integer
+from 0 to 256 (the SDK's cap), default 256. A deeper UI comes back cut
+at that depth with `truncated` set; `-1` (unbounded) is refused.
 
 #### AsyncA11yService.find
 
@@ -264,7 +370,7 @@ async def find(*,
                name: str | None = None,
                name_match: ComputerUseA11yNameMatch | None = None,
                states: Sequence[str] | None = None,
-               limit: int | None = None) -> ComputerUseA11yFindResult
+               limit: int | None = None) -> ComputerUseA11yFindResponse
 ```
 
 #### AsyncA11yService.focus
@@ -296,25 +402,25 @@ Synchronous AddonProcessesService.
 #### AddonProcessesService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncAddonProcessesService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### AddonProcessesService.errors
 
 ```python
-def errors(name: str) -> ComputerUseProcessErrors
+def errors(name: str, /) -> ComputerUseProcessErrorsResponse
 ```
 
 #### AddonProcessesService.logs
 
 ```python
-def logs(name: str) -> ComputerUseProcessLogs
+def logs(name: str, /) -> ComputerUseProcessLogsResponse
 ```
 
 #### AddonProcessesService.restart
 
 ```python
-def restart(name: str) -> ComputerUseProcessRestartResult
+def restart(name: str, /) -> ComputerUseProcessRestartResponse
 ```
 
 #### AddonProcessesService.status
@@ -328,7 +434,7 @@ def status() -> dict[str, ComputerUseProcessStatus]
 
 ```python
 @overload
-def status(name: str) -> ComputerUseProcessRunningStatus
+def status(name: str, /) -> ComputerUseProcessRunningStatus
 ```
 
 ## AsyncAddonProcessesService
@@ -340,7 +446,7 @@ class AsyncAddonProcessesService()
 #### AsyncAddonProcessesService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncAddonProcessesService.status
@@ -354,25 +460,25 @@ async def status() -> dict[str, ComputerUseProcessStatus]
 
 ```python
 @overload
-async def status(name: str) -> ComputerUseProcessRunningStatus
+async def status(name: str, /) -> ComputerUseProcessRunningStatus
 ```
 
 #### AsyncAddonProcessesService.restart
 
 ```python
-async def restart(name: str) -> ComputerUseProcessRestartResult
+async def restart(name: str, /) -> ComputerUseProcessRestartResponse
 ```
 
 #### AsyncAddonProcessesService.logs
 
 ```python
-async def logs(name: str) -> ComputerUseProcessLogs
+async def logs(name: str, /) -> ComputerUseProcessLogsResponse
 ```
 
 #### AsyncAddonProcessesService.errors
 
 ```python
-async def errors(name: str) -> ComputerUseProcessErrors
+async def errors(name: str, /) -> ComputerUseProcessErrorsResponse
 ```
 
 ## DisplayService
@@ -386,19 +492,19 @@ Synchronous DisplayService.
 #### DisplayService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncDisplayService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### DisplayService.info
 
 ```python
-def info() -> ComputerUseDisplayInfo
+def info() -> ComputerUseDisplayInfoResponse
 ```
 
 #### DisplayService.windows
 
 ```python
-def windows() -> ComputerUseDisplayWindows
+def windows() -> ComputerUseDisplayWindowsResponse
 ```
 
 ## AsyncDisplayService
@@ -410,19 +516,19 @@ class AsyncDisplayService()
 #### AsyncDisplayService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncDisplayService.info
 
 ```python
-async def info() -> ComputerUseDisplayInfo
+async def info() -> ComputerUseDisplayInfoResponse
 ```
 
 #### AsyncDisplayService.windows
 
 ```python
-async def windows() -> ComputerUseDisplayWindows
+async def windows() -> ComputerUseDisplayWindowsResponse
 ```
 
 ## KeyboardService
@@ -436,7 +542,7 @@ Synchronous KeyboardService.
 #### KeyboardService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncKeyboardService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### KeyboardService.hotkey
@@ -456,8 +562,10 @@ def key(*,
 #### KeyboardService.type
 
 ```python
-def type(*, text: str, delay: int | None = None) -> None
+def type(*, text: str, delay: float | None = None) -> None
 ```
+
+Type `text`; `delay` is the pause between key presses in seconds.
 
 ## AsyncKeyboardService
 
@@ -468,14 +576,16 @@ class AsyncKeyboardService()
 #### AsyncKeyboardService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncKeyboardService.type
 
 ```python
-async def type(*, text: str, delay: int | None = None) -> None
+async def type(*, text: str, delay: float | None = None) -> None
 ```
+
+Type `text`; `delay` is the pause between key presses in seconds.
 
 #### AsyncKeyboardService.key
 
@@ -502,7 +612,7 @@ Synchronous MouseService.
 #### MouseService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncMouseService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### MouseService.click
@@ -545,7 +655,7 @@ def scroll(*,
            x: int,
            y: int,
            direction: ComputerUseScrollDirection,
-           amount: int | None = None) -> ComputerUseScrollResult
+           amount: int | None = None) -> ComputerUseScrollResponse
 ```
 
 ## AsyncMouseService
@@ -557,7 +667,7 @@ class AsyncMouseService()
 #### AsyncMouseService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncMouseService.position
@@ -600,7 +710,7 @@ async def scroll(*,
                  x: int,
                  y: int,
                  direction: ComputerUseScrollDirection,
-                 amount: int | None = None) -> ComputerUseScrollResult
+                 amount: int | None = None) -> ComputerUseScrollResponse
 ```
 
 ## RecordingService
@@ -614,32 +724,63 @@ Synchronous RecordingService.
 #### RecordingService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncRecordingService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### RecordingService.delete
 
 ```python
-def delete(id: str) -> None
+def delete(id: str, /) -> None
 ```
 
 #### RecordingService.download
 
 ```python
-def download(id: str) -> bytes
+def download(id: str, /, *, max_response_bytes: Optional[int] = None) -> bytes
 ```
+
+Download a recording, holding the whole file in memory.
+
+No total deadline (it fails only when no bytes move for the client's
+`request_timeout`; with a `request_timeout` of `0`, nothing
+bounds it). `max_response_bytes` replaces the client's cap
+on the body for this call (`None` keeps the client's cap, `0` means
+no limit, and any other value (negative, fractional, boolean, string,
+above 2**53 - 1) is a `BadRequestError`); a larger recording raises
+`PayloadTooLargeError` before it is read in full. For a large
+recording, or one from a sandbox you do not trust, download its
+`file_path` with `sandbox.fs.download_file()`, which streams to disk
+with progress and cancellation.
 
 #### RecordingService.get
 
 ```python
-def get(id: str) -> ComputerUseRecording
+def get(id: str, /) -> ComputerUseRecording
 ```
+
+Read one recording, a live one included.
+
+While `end_time` is unset the recording is live, and its `status`
+is `recording`, `stopping`, `duration_limit_reached` or
+`size_limit_reached` (a limit was hit and the file is still being
+finalized), so do not use its file yet. A recording whose capture
+failed is still returned, with `status` `failed`; check a final
+recording's `status` as described on `stop()` before using its
+file.
 
 #### RecordingService.list
 
 ```python
-def list() -> ComputerUseRecordingList
+def list() -> ComputerUseRecordingsResponse
 ```
+
+List the live and retained recordings (one response, not paginated).
+
+Failed recordings stay in the list with `status` `failed`. A
+recording without `end_time` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also
+reported while a limit-ended recording is being finalized); check a
+final recording's `status` as described on `stop()`.
 
 #### RecordingService.start
 
@@ -647,11 +788,41 @@ def list() -> ComputerUseRecordingList
 def start(*, label: str | None = None) -> ComputerUseRecording
 ```
 
+Start recording the desktop and return the new recording (`status` `recording`).
+
+Raises `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`) while the
+desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording
+whose capture fails after it started is reported with `status`
+`failed` by `stop()`, `get()` and `list()`.
+
 #### RecordingService.stop
 
 ```python
 def stop(*, id: str) -> ComputerUseRecording
 ```
+
+Stop a recording and return its final metadata (`end_time` set).
+
+A successful return does not mean the file is usable: check
+`status` first. A recording is final once `end_time` is set, and
+only a final `completed`, `duration_limit_reached` or
+`size_limit_reached` recording has a usable file at `file_path`.
+`failed` (the capture ended on its own or produced no usable output)
+has none, and `interrupted` (the encoder had to be killed) may leave
+a partial or unplayable file. The vocabulary is open: treat any other
+value as not usable.
+
+Example::
+
+    rec = sandbox.computer_use.recording.start(label="demo")
+    # ... drive the desktop ...
+    rec = sandbox.computer_use.recording.stop(id=rec.id)
+    if rec.status in ("completed", "duration_limit_reached", "size_limit_reached"):
+        data = sandbox.computer_use.recording.download(rec.id)
+    else:
+        print(f"recording \{rec.id\} ended \{rec.status\}")
 
 ## AsyncRecordingService
 
@@ -662,7 +833,7 @@ class AsyncRecordingService()
 #### AsyncRecordingService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncRecordingService.start
@@ -671,34 +842,95 @@ def __init__(transport: AsyncTransport) -> None
 async def start(*, label: str | None = None) -> ComputerUseRecording
 ```
 
+Start recording the desktop and return the new recording (`status` `recording`).
+
+Raises `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`) while the
+desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording
+whose capture fails after it started is reported with `status`
+`failed` by `stop()`, `get()` and `list()`.
+
 #### AsyncRecordingService.stop
 
 ```python
 async def stop(*, id: str) -> ComputerUseRecording
 ```
 
+Stop a recording and return its final metadata (`end_time` set).
+
+A successful return does not mean the file is usable: check
+`status` first. A recording is final once `end_time` is set, and
+only a final `completed`, `duration_limit_reached` or
+`size_limit_reached` recording has a usable file at `file_path`.
+`failed` (the capture ended on its own or produced no usable output)
+has none, and `interrupted` (the encoder had to be killed) may leave
+a partial or unplayable file. The vocabulary is open: treat any other
+value as not usable.
+
+Example::
+
+    rec = await sandbox.computer_use.recording.start(label="demo")
+    # ... drive the desktop ...
+    rec = await sandbox.computer_use.recording.stop(id=rec.id)
+    if rec.status in ("completed", "duration_limit_reached", "size_limit_reached"):
+        data = await sandbox.computer_use.recording.download(rec.id)
+    else:
+        print(f"recording \{rec.id\} ended \{rec.status\}")
+
 #### AsyncRecordingService.list
 
 ```python
-async def list() -> ComputerUseRecordingList
+async def list() -> ComputerUseRecordingsResponse
 ```
+
+List the live and retained recordings (one response, not paginated).
+
+Failed recordings stay in the list with `status` `failed`. A
+recording without `end_time` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also
+reported while a limit-ended recording is being finalized); check a
+final recording's `status` as described on `stop()`.
 
 #### AsyncRecordingService.get
 
 ```python
-async def get(id: str) -> ComputerUseRecording
+async def get(id: str, /) -> ComputerUseRecording
 ```
+
+Read one recording, a live one included.
+
+While `end_time` is unset the recording is live, and its `status`
+is `recording`, `stopping`, `duration_limit_reached` or
+`size_limit_reached` (a limit was hit and the file is still being
+finalized), so do not use its file yet. A recording whose capture
+failed is still returned, with `status` `failed`; check a final
+recording's `status` as described on `stop()` before using its
+file.
 
 #### AsyncRecordingService.download
 
 ```python
-async def download(id: str) -> bytes
+async def download(id: str, /, *, max_response_bytes: Optional[int] = None) -> bytes
 ```
+
+Download a recording, holding the whole file in memory.
+
+No total deadline (it fails only when no bytes move for the client's
+`request_timeout`; with a `request_timeout` of `0`, nothing
+bounds it). `max_response_bytes` replaces the client's cap
+on the body for this call (`None` keeps the client's cap, `0` means
+no limit, and any other value (negative, fractional, boolean, string,
+above 2**53 - 1) is a `BadRequestError`); a larger recording raises
+`PayloadTooLargeError` before it is read in full. For a large
+recording, or one from a sandbox you do not trust, download its
+`file_path` with `sandbox.fs.download_file()`, which streams to disk
+with progress and cancellation.
 
 #### AsyncRecordingService.delete
 
 ```python
-async def delete(id: str) -> None
+async def delete(id: str, /) -> None
 ```
 
 ## ScreenService
@@ -712,7 +944,7 @@ Synchronous ScreenService.
 #### ScreenService.\_\_init\_\_
 
 ```python
-def __init__(impl: AsyncScreenService, bridge: SyncBridge) -> None
+def __init__() -> None
 ```
 
 #### ScreenService.screenshot
@@ -723,10 +955,12 @@ def screenshot(*,
                format: ComputerUseScreenshotFormat | None = None,
                quality: int | None = None,
                scale: float | None = None,
-               show_cursor: bool | None = None) -> ComputerUseScreenshot
+               show_cursor: bool | None = None) -> ComputerUseScreenshotResponse
 ```
 
 Capture the screen, or `region` of it.
+
+Setting any of `format`, `quality` or `scale` returns a compressed image.
 
 ## AsyncScreenService
 
@@ -737,7 +971,7 @@ class AsyncScreenService()
 #### AsyncScreenService.\_\_init\_\_
 
 ```python
-def __init__(transport: AsyncTransport) -> None
+def __init__() -> None
 ```
 
 #### AsyncScreenService.screenshot
@@ -748,7 +982,7 @@ async def screenshot(*,
                      format: ComputerUseScreenshotFormat | None = None,
                      quality: int | None = None,
                      scale: float | None = None,
-                     show_cursor: bool | None = None) -> ComputerUseScreenshot
+                     show_cursor: bool | None = None) -> ComputerUseScreenshotResponse
 ```
 
 Capture the screen, or `region` of it.
@@ -758,21 +992,21 @@ Setting any of `format`, `quality` or `scale` returns a compressed image.
 ## ComputerUseDesktopFailure
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseDesktopFailure()
 ```
 
 **Attributes**:
 
 - `code` _ComputerUseDesktopFailureCode_
+- `raw_code` _str_
 - `message` _str_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
-- `raw_code` _Optional\[str\] = None_
 
 ## ComputerUseNotStartedStatus
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseNotStartedStatus()
 ```
 
@@ -781,12 +1015,15 @@ class ComputerUseNotStartedStatus()
 - `status` _Literal\['inactive'\] = 'inactive'_
 - `desktop` _Literal\['not_started'\] = 'not_started'_
 - `cause` _None = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseStartingStatus
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseStartingStatus()
 ```
 
@@ -795,12 +1032,15 @@ class ComputerUseStartingStatus()
 - `status` _Literal\['inactive'\] = 'inactive'_
 - `desktop` _Literal\['starting'\] = 'starting'_
 - `cause` _None = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseReadyStatus
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseReadyStatus()
 ```
 
@@ -809,12 +1049,15 @@ class ComputerUseReadyStatus()
 - `status` _Literal\['active'\] = 'active'_
 - `desktop` _Literal\['ready'\] = 'ready'_
 - `cause` _None = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseFailedStatus
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseFailedStatus()
 ```
 
@@ -823,12 +1066,15 @@ class ComputerUseFailedStatus()
 - `cause` _ComputerUseDesktopFailure_
 - `status` _Literal\['inactive'\] = 'inactive'_
 - `desktop` _Literal\['failed'\] = 'failed'_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseUnknownStatus
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseUnknownStatus()
 ```
 
@@ -845,12 +1091,15 @@ attached to the unrecognized state, when it sent one.
 - `status` _Literal\['unknown'\] = 'unknown'_
 - `desktop` _Literal\['unknown'\] = 'unknown'_
 - `cause` _Optional\[ComputerUseDesktopFailure\] = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseRestartResponse
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseRestartResponse()
 ```
 
@@ -864,26 +1113,26 @@ class ComputerUseRestartResponse()
 ## ComputerUseProcessStatus
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseProcessStatus()
 ```
 
 **Attributes**:
 
-- `running` _Optional\[bool\] = None_
-- `priority` _Optional\[int\] = None_
-- `auto_restart` _Optional\[bool\] = None_
+- `running` _bool_
+- `priority` _int_
+- `auto_restart` _bool_
+- `failed` _bool_
+- `restart_attempts` _int_
+- `restart_backoff` _float_ - The current restart backoff, in seconds.
+- `status` _str_
 - `pid` _Optional\[int\] = None_
-- `failed` _Optional\[bool\] = None_
-- `restart_attempts` _Optional\[int\] = None_
-- `restart_backoff_ms` _Optional\[int\] = None_
-- `status` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseProcessRunningStatus
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseProcessRunningStatus()
 ```
 
@@ -895,7 +1144,7 @@ class ComputerUseProcessRunningStatus()
 ## ComputerUsePoint
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUsePoint()
 ```
 
@@ -907,7 +1156,7 @@ class ComputerUsePoint()
 ## ComputerUseRegion
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseRegion()
 ```
 
@@ -923,7 +1172,7 @@ A screen rectangle for `screen.screenshot(region=...)`.
 ## ComputerUseDisplay
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseDisplay()
 ```
 
@@ -939,7 +1188,7 @@ class ComputerUseDisplay()
 ## ComputerUseWindow
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseWindow()
 ```
 
@@ -956,7 +1205,7 @@ class ComputerUseWindow()
 ## ComputerUseAccessibilityBounds
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseAccessibilityBounds()
 ```
 
@@ -970,7 +1219,7 @@ class ComputerUseAccessibilityBounds()
 ## ComputerUseAccessibilityNode
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseAccessibilityNode()
 ```
 
@@ -980,17 +1229,17 @@ class ComputerUseAccessibilityNode()
 - `role` _str_
 - `name` _str_
 - `bounds` _ComputerUseAccessibilityBounds_
-- `states` _List\[str\]_
+- `states` _tuple\[str, ...\]_
 - `description` _Optional\[str\] = None_
-- `actions` _Optional\[List\[str\]\] = None_
-- `children` _Optional\[List\[ComputerUseAccessibilityNode\]\] = None_
+- `actions` _Optional\[tuple\[str, ...\]\] = None_
+- `children` _Optional\[tuple\[ComputerUseAccessibilityNode, ...\]\] = None_
 - `value` _Optional\[str\] = None_
 - `value_truncated` _bool = False_
 
 ## ComputerUseRecording
 
 ```python
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ComputerUseRecording()
 ```
 
@@ -999,11 +1248,46 @@ class ComputerUseRecording()
 - `id` _str_
 - `file_name` _str_
 - `file_path` _str_
-- `start_time` _str_
+- `start_time` _datetime_
 - `status` _str_
-- `end_time` _Optional\[str\] = None_
+- `end_time` _Optional\[datetime\] = None_
 - `duration_seconds` _Optional\[float\] = None_
 - `size_bytes` _Optional\[int\] = None_
+
+## ComputerUseResolution
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ComputerUseResolution()
+```
+
+A desktop resolution in pixels: 1024x768, 1280x720 or 1920x1080.
+
+The running desktop's size, which `computer_use.start()` / `restart()`
+take; the settings a sandbox is created with are `DesktopConfig` /
+`DesktopResolution`. `DesktopConfig` also takes it as its
+`resolution`.
+
+**Attributes**:
+
+- `width` _int_
+- `height` _int_
+
+#### parse\_computer\_use\_status
+
+```python
+def parse_computer_use_status(body: object) -> ComputerUseStatusResponse
+```
+
+Decode a computer-use status response body exactly as `sandbox.computer_use.status()` does.
+
+For apps that reach the toolbox through their own transport: `body` is the
+decoded JSON value of the toolbox's `GET /computeruse/status` response
+(`json.loads(text)`, a mapping), not the response bytes or text, which
+are refused as not an object. An unrecognized status/desktop pair comes
+back as `ComputerUseUnknownStatus` with the raw values; a body that
+breaks the contract raises `BadRequestError` (400, `BAD_REQUEST`,
+source `SDK`) naming the field.
 
 ## ComputerUseMouseButton
 
@@ -1051,6 +1335,12 @@ ComputerUseActivityStatus = Literal['active', 'inactive', 'unknown']
 
 ```python
 ComputerUseDesktopState = Literal['not_started', 'starting', 'ready', 'failed', 'unknown']
+```
+
+## ComputerUseDesktopEnvironment
+
+```python
+ComputerUseDesktopEnvironment = Literal['xfce', 'gnome', 'unknown']
 ```
 
 ## ComputerUseDesktopFailureCode

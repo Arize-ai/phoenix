@@ -2,43 +2,54 @@
 
 Start managing your sandboxes with Daytona.
 
-Daytona is secure and elastic cloud infrastructure built for autonomous agents.
+Daytona is the secure and elastic cloud infrastructure built for autonomous agents.
 
-Daytona provides composable **computers for agents** — [sandboxes](./sandboxes.md) — virtual machines with hardware isolation, a dedicated kernel, filesystem, network, and allocated vCPU, RAM, and disk.
+Daytona provides **computers for agents** — [sandboxes](../platform/sandboxes.md) — virtual machines with hardware isolation, a dedicated kernel, filesystem, network, and allocated CPU cores, RAM, and disk.
 
-Sandboxes are the core component of the Daytona platform and provide compute for agents. They spin up in under 90ms from code to execution and run any code in Python, TypeScript, and JavaScript. Built on OCI/Docker compatibility and massive parallelization, sandboxes deliver consistent, predictable environments for AI, autonomous agents, and reinforcement learning.
+Sandboxes are the core component of the Daytona platform and provide compute for agents. A sandbox is a virtual machine that an agent uses to run code, edit files, and use its tools. Built on OCI/Docker compatibility and massive parallelization, sandboxes deliver consistent, predictable runtimes for AI, autonomous agents, and reinforcement learning.
+
+- [Linux](./linux-sandboxes.md)
+- [Windows](../platform/windows-sandboxes.md)
+- [macOS](./macos-sandboxes.md)
+- [GPU](./gpu-sandboxes.md)
 
 ## Get started
 
-1. Create an account → [app.daytona.com](https://app.daytona.com)
-2. Get an API key → [app.daytona.com/dashboard/keys](https://app.daytona.com/dashboard/keys)
-3. Save the API key → `DAYTONA_API_KEY` environment variable or in a `.env` file.
+**Agent Prompt:**
 
-**.env:**
+```text
+Set up Daytona in this project. Before writing any Daytona code, verify the setup:
 
-```bash
-DAYTONA_API_KEY=YOUR_API_KEY
+1. Install the Daytona agent skill and use it for all Daytona code:
+
+    `npx skills add https://github.com/daytona/skills --skill daytona -y`
+
+    If the skill cannot be installed or does not load in this session, read https://www.daytona.com/SKILL.md instead.
+
+2. Check that the Daytona SDK is installed for the language used in this project. If not, install it.
+
+    Python: `pip install "daytona>=2,<3"`
+    TypeScript: `npm install @daytona/sdk@2`
+    Go: `go get go.daytona.com/sdk/v2@latest`
+
+3. Check that DAYTONA_API_KEY is set in the shell environment. Do not open environment files. If not set, tell the user they need an API key and point them to https://app.daytona.com/dashboard/keys to create one.
+
+4. Write a script that initializes the Daytona client, creates a sandbox with the v2 API (`daytona.v2.create()` in Python and TypeScript, `client.Create(ctx, "", nil)` in Go), runs a "Hello World" program inside it, captures the output, and deletes the sandbox. Follow the skill and https://www.daytona.com/docs/quickstart.md.
+
+5. Run the script to verify the sandbox works.
 ```
 
-**Bash/Zsh:**
+1. **Create an account** → [app.daytona.com](https://app.daytona.com)
+2. **Get an API key** → [app.daytona.com/dashboard/keys](https://app.daytona.com/dashboard/keys)
+3. **Save the API key** → **DAYTONA_API_KEY** environment variable or in a **.env** file.
 
-```bash
-export DAYTONA_API_KEY=YOUR_API_KEY
-```
-
-**Windows PowerShell:**
-
-```powershell
-$env:DAYTONA_API_KEY="YOUR_API_KEY"
-```
-
-4. Install the TypeScript SDK
+4. **Install the TypeScript SDK**
 
     ```bash
-    npm install @daytona/sdk@2.0.0-alpha.13
+    npm install @daytona/sdk@2
     ```
 
-5. Create a sandbox and run code
+5. **Create a sandbox and run code**
 
     ```typescript
     import { Daytona } from '@daytona/sdk'
@@ -53,11 +64,19 @@ $env:DAYTONA_API_KEY="YOUR_API_KEY"
 
 ## Reference
 
-Daytona provides a comprehensive set of resources for developers and agents to get started and build on the platform. A reference is documentation that a reader looks up for exact facts, such as names, values, and formats, instead of reading it from the first page to the last. You can find the following resources in the documentation:
+Daytona provides addresses, credentials, SDKs, APIs, and machine-readable docs for developers and agents that build on the platform.
 
-- **Daytona Sandboxes**: [Linux](./sandboxes.md#linux-sandboxes), [Windows](./sandboxes.md#windows-sandboxes), [GPU](./sandboxes.md#gpu-sandboxes), [macOS](./sandboxes.md#macos-sandboxes)
-- **Daytona SDKs**: [TypeScript](./README.md), [Python](../python-sdk/README.md)
-- **Daytona APIs**: [Platform](../api/README.md#daytona-api) ([OpenAPI](https://www.daytona.com/docs/openapi.json)), [Toolbox](../api/README.md#toolbox-api) ([OpenAPI](https://www.daytona.com/docs/toolbox-openapi.json))
-- **Daytona CLI**: [Mac/Linux/Windows](../cli/README.md)
-- **Daytona LLMs**: [llms.txt](https://www.daytona.com/llms.txt), [llms-full.txt](https://www.daytona.com/llms-full.txt)
-- **Daytona Markdown**: suffix pages with `.md` (e.g [sandboxes.md](./sandboxes.md))
+| **Resource**       | **Reference**                                                                                                                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**      | [https://app.daytona.com](https://app.daytona.com)                                                                                                                                                                                     |
+| **API**            | https://api.daytona.com, [Platform](../api/README.md#daytona-api) ([OpenAPI](https://www.daytona.com/docs/openapi.json)) |
+| **Toolbox**        | [Toolbox](../platform/sandboxes.md#toolbox), [Toolbox API](../api/README.md#toolbox-api) ([OpenAPI](https://www.daytona.com/docs/toolbox-openapi.json))                                                                                                                                                                   |
+| **Authentication** | [API keys](./authentication.md#get-an-api-key), [Environment variables](./authentication.md#environment-variables)                                                                                                                                           |
+| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), [GPU](./gpu-sandboxes.md)                                                                                                         |
+| **SDKs**           | [TypeScript](./README.md), [Python](../python-sdk/README.md), [Go](../go-sdk/README.md)                                                                                                                                                     |
+| **CLI**            | [Mac/Linux/Windows](../cli/README.md)                                                                                                                                                                                                         |
+| **Skills**         | [Agent Skills](../platform/agent-skills.md)                                                                                                                                                                                                     |
+| **Migration**      | [Migrate from Daytona v0](../platform/migrate-from-v0.md)                                                                                                                                                                                       |
+| **LLMs**           | [llms.txt](https://www.daytona.com/llms.txt), [llms-full.txt](https://www.daytona.com/llms-full.txt)                                                                                                                                   |
+| **Markdown**       | Suffix any docs page with .md, for example [sandboxes.md](../platform/sandboxes.md)                                                                                                                                                        |
+| **Glossary**       | [Definitions](https://www.daytona.com/definitions)                                                                                                                                                                                                      |

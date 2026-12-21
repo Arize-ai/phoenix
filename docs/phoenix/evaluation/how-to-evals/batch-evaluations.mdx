@@ -1,5 +1,6 @@
 ---
 title: "Batch Evaluations"
+sidebarTitle: "Evaluate a dataframe"
 ---
 
 ## Dataframe Evaluation Methods (Python only)
@@ -9,8 +10,8 @@ title: "Batch Evaluations"
 
 Both methods run multiple evaluators over a pandas dataframe. The output is an augmented dataframe with two added columns per score:
 
-1. `{score_name}_score` contains the JSON serialized score (or None if the evaluation failed)
-2. `{evaluator_name}_execution_details` contains information about the execution status, duration, and any exceptions that occurred.
+1. `{score_name}_score` contains a Python dictionary, or `None` if the evaluation failed.
+2. `{evaluator_name}_execution_details` contains a dictionary with `status`, `exceptions`, and `execution_seconds`. The status values are `DID NOT RUN`, `COMPLETED`, `COMPLETED WITH RETRIES`, and `FAILED`.
 
 #### Notes:
 
@@ -98,4 +99,7 @@ result = await async_evaluate_dataframe(dataframe=df, evaluators=[faithfulness_e
 result.head()
 ```
 
-See [Using Evals with Phoenix](/docs/phoenix/evaluation/how-to-evals/using-evals-with-phoenix) to learn how to run evals on project traces and upload them to Phoenix.&#x20;
+## Next steps
+
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Run evals on traces](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces): run evals on project traces and upload the results to Phoenix.

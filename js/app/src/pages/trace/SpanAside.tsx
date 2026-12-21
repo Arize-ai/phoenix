@@ -37,7 +37,7 @@ export function SpanAside(props: SpanAsideProps) {
         project {
           id
           ...AnnotationConfigListProjectAnnotationConfigFragment
-          annotationConfigs {
+          annotationConfigs(first: 1000) {
             configs: edges {
               config: node {
                 ... on Node {

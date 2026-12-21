@@ -1746,21 +1746,6 @@
       }
     },
     {
-      "id": "flowise-always-skip",
-      "document": "docs/phoenix/integrations/platforms/flowise/flowise-tracing.mdx",
-      "language": "skip",
-      "install_section": "",
-      "run_section": "",
-      "required_env": [],
-      "setup": {
-        "source": "skip_only",
-        "language": "skip"
-      },
-      "verification": {
-        "kind": "phoenix_spans"
-      }
-    },
-    {
       "id": "langflow-always-skip",
       "document": "docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx",
       "language": "skip",

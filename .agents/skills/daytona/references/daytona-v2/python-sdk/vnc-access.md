@@ -1,12 +1,12 @@
-# VNC Access (Python SDK)
+# Desktop (Python SDK)
 
 Interact with your sandbox's graphical desktop environment directly in the browser.
 
-VNC access is viewing and controlling the graphical desktop of a sandbox over VNC (Virtual Network Computing). A person uses it to watch an agent on the desktop, or to take it over.
+VNC access is viewing and controlling the graphical desktop of a sandbox over VNC (Virtual Network Computing). A person uses it to watch an agent on the desktop, or to take it over. It also lets a person run GUI applications in a sandbox that has no physical display.
 
-Daytona provides VNC access to a graphical desktop inside each Linux sandbox. The desktop ships with the sandbox runtime, so it works on any Linux sandbox image. It opens in the browser through the dashboard, and your own VNC client can connect to it as well. GPU sandboxes have no desktop, and the dashboard does not offer one for them.
+Daytona gives each sandbox a graphical desktop of its own, which all connected viewers share. GUI applications in the sandbox draw their windows on that desktop, and each viewer sees them as they appear there.
 
-Use VNC access to work with GUI applications in a Linux sandbox, or to watch GUI tests and inspect the desktop after a failure. [Computer use](./computer-use.md) is the programmatic API for AI agents, and VNC is the visual interface where you watch an agent work or take over when it cannot continue.
+Use VNC access to work with GUI applications in a sandbox, or to watch GUI tests and inspect the desktop after a failure. To let an AI agent operate the desktop from code instead, use [computer use](./computer-use.md). You then see what an agent or a test saw as it happened.
 
 ## Contents
 
@@ -23,65 +23,36 @@ Use VNC access to work with GUI applications in a Linux sandbox, or to watch GUI
 
 VNC access is used when a person needs to see or operate the desktop of a sandbox.
 
-- **Computer-use agents.** A person follows what an agent does on the desktop as it happens, from the browser. The agent drives the mouse and keyboard through Computer Use, and VNC shows the same desktop. Desktop interaction calls, such as screenshots and mouse and keyboard input, fail with a desktop-not-ready error until the desktop is ready.
+- **Computer-use agents.** A person follows what an agent does on the desktop as it happens, from the browser. The agent drives the mouse and keyboard through Computer Use, and VNC shows the same desktop.
 
-- **Takeover from an agent.** A person operates the desktop directly when an agent cannot continue, for example at a login screen. The **Desktop** tab in the dashboard gives mouse and keyboard control over the same desktop. Only members whose project API key has the sandbox write permission see that tab.
+- **Takeover from an agent.** A person operates the desktop directly when an agent cannot continue, for example at a login screen. The **Desktop** tab in the dashboard gives mouse and keyboard control over the same desktop.
 
-- **GUI applications.** Desktop applications with no web or command-line interface run in the sandbox and are used from the browser. The desktop stack ships with the sandbox runtime, so it works on any Linux image, including custom images without desktop packages. The virtual display runs at 1280x720 unless you start or restart it at 1024x768 or 1920x1080.
+- **GUI applications.** Desktop applications with no web or command-line interface run in the sandbox and are used from the browser. Each viewer sees the windows of those applications on the shared desktop and works them with mouse and keyboard.
 
-- **Desktop test debugging.** A person watches GUI tests run and inspects the desktop after a failure. A desktop restart clears all application windows, so inspect the desktop before you restart it. When the desktop itself fails, its status carries a cause with a code and a message.
+- **Desktop test debugging.** A person watches GUI tests run and inspects the desktop after a failure.
 
-- **Your own VNC client.** Any VNC client that supports WebSocket, such as noVNC, connects to the desktop through the Daytona proxy. An application embeds the desktop in its own interface. Browser clients that cannot set headers pass the API key as a query parameter.
+- **Your own VNC client.** Any VNC client that supports WebSocket, such as noVNC, connects to the desktop through the Daytona proxy. An application embeds the desktop in its own interface.
 
 ## Start the desktop
 
-Start the desktop to give a sandbox a graphical session for viewers and agents. A Linux desktop is a set of processes around a display server that holds the windows.
-
-The desktop of a sandbox runs inside the sandbox and lasts until it is stopped or the sandbox stops. It runs at the resolution set when it starts or restarts.
-
-Start the desktop of a running sandbox from the dashboard or programmatically, which starts Xvfb, the window manager, x11vnc, and D-Bus when the image or runtime provides it. Once the desktop is ready, the dashboard connects a browser VNC viewer with mouse and keyboard control. If the desktop fails to start, the **Desktop** tab shows the failure cause and offers **Restart Desktop**. Use **Fullscreen** for a larger view, or **Reconnect** if the connection drops.
+Start the desktop to give a sandbox a graphical session for viewers and agents. The desktop is a set of processes around a display server that holds the windows.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Open the sandbox you want to access
-3. Select the **Desktop** tab
-4. Click **Start Desktop** if the desktop is not started
-5. Click into the frame to control the desktop
-
-```python
-from daytona import Daytona
-
-daytona = Daytona()
-sandbox = daytona.v2.create()
-
-result = sandbox.computer_use.start()
-print("VNC processes started:", result.message)
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `resolution` | Sets the desktop size in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `ComputerUseResolution(width=1920, height=1080)` |
-
-> **Notes:**
->
-> - The sandbox must be running.
-> - start() returns once the X server and the VNC server accept connections.
-> - On a failed desktop, call restart() instead of start().
+2. Click the sandbox
+3. Open the **Desktop** tab
+4. Click **Start Desktop**
 
 ## Desktop operations
 
-Desktop operations are the actions that inspect or change a desktop after it starts. A desktop is the graphical interface of an operating system, drawn by a display server.
-
-A desktop operation on a sandbox acts on all desktop processes together.
-
-Use the operations below to check, stop, and restart the desktop. For operations on single desktop processes, such as restarting one process or reading its logs, see [computer use](./computer-use.md).
+Desktop operations are the actions that inspect or change a desktop after it starts. A desktop is the graphical interface of an operating system, operated with a mouse and keyboard.
 
 ### Get desktop status
 
-Get the desktop status to learn whether a desktop is running before a step that needs it. A status is a report of the state of a process or service at the moment of the request.
+Get the desktop status to learn whether a desktop is running before a step that needs it. A status is a report of the state of a service at the moment of the request.
 
-The status of a sandbox desktop reports its lifecycle state and whether it is active. A desktop is active only when it is ready, and inactive in every other state.
-
-Check whether the desktop of the sandbox is running before you connect a viewer or run computer use operations. The status field is active or inactive, and the desktop field reports the [desktop state](#desktop-states): not started, starting, ready, or failed.
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Desktop** tab
 
 ```python
 from daytona import Daytona
@@ -89,89 +60,42 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-status = sandbox.computer_use.status()
+status = sandbox.computer_use.status()  # [!code highlight] [!code word:computer_use.status:1]
 print("VNC status:", status.status, status.desktop)
 ```
 
 > **Notes:**
 >
-> - The sandbox must be running.
+> - **Prerequisites:** The sandbox must be running.
+> - **Effects:** The response holds the desktop state, so wait for `ready` before you connect a viewer or send input.
 
 ### Stop the desktop
 
-Stop the desktop to end its processes when the sandbox no longer needs a graphical session. Stopping a desktop ends the programs that draw and share the screen.
+Stop the desktop to end its processes when the sandbox no longer needs a graphical session. Stopping a desktop ends the programs that draw and share the screen, and every application window on the display closes with them. A desktop that no one watches or drives still holds memory and processor time.
 
-A stop ends all desktop processes in the sandbox. A stop of a failed desktop kills its processes, but the desktop stays in the failed state until a restart.
+A stop of a desktop ends the desktop of a sandbox, not the sandbox itself, which keeps running without one. The stop applies to every viewer at once, because they all share the one desktop of the sandbox.
 
-Stop the desktop when no one needs it. [Restart](#restart-the-desktop) a failed desktop instead of starting it.
-
-```python
-from daytona import Daytona
-
-daytona = Daytona()
-sandbox = daytona.v2.create()
-sandbox.computer_use.start()
-
-result = sandbox.computer_use.stop()
-print("VNC processes stopped:", result.message)
-```
-
-> **Notes:**
->
-> - The sandbox must be running.
+Stop the desktop [in code](./computer-use.md#stop-computer-use) when no one needs it, such as after an agent finishes a GUI task. To replace a desktop that failed, [restart](#restart-the-desktop) it instead. The sandbox then keeps its memory and processor time for the work that still runs in it.
 
 ### Restart the desktop
 
 Restart the desktop to replace its processes with a fresh desktop. A restart tears down the running processes and starts new ones in their place.
 
-A restart of a sandbox desktop is valid from every state and is the only way out of the failed state. Application windows live inside the X server, so a restart returns an empty desktop.
-
-Restart a failed desktop, or a desktop whose X server exited, to get a working desktop back. Inspect the desktop before you restart it, because the restart clears all application windows. The response reports an active status and a ready desktop.
-
-```python
-from daytona import Daytona
-
-daytona = Daytona()
-sandbox = daytona.v2.create()
-sandbox.computer_use.start()
-
-result = sandbox.computer_use.restart()
-print("VNC restarted:", result.message, result.desktop)
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `resolution` | Sets the desktop size in pixels.<br />**Default:** the current resolution<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `ComputerUseResolution(width=1920, height=1080)` |
-
-> **Notes:**
->
-> - The sandbox must be running.
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Desktop** tab
+4. Click **Restart Desktop**
 
 ## Desktop states
 
 Desktop states are the stages of the lifecycle of a desktop, from the first start to a stop or a failure. Each state decides which actions the desktop accepts.
-
-The state of a sandbox desktop changes when an operation acts on it or when a desktop process fails. Only a failed desktop has a cause, and the cause names what was lost.
-
-Check the desktop state and recover a failed desktop before you run computer use operations. The desktop field of the [status](#get-desktop-status) response is the desktop lifecycle state, and the status field derived from it is active when the desktop is ready and inactive otherwise. The cause object of a failed desktop has a code and a message with the platform detail. Treat an unknown code as a failure as well, because new codes can be added.
 
 | **`desktop`**     | **Meaning**                                                          | **Next step**                                      |
 | ----------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
 | `not_started`     | No desktop is running. Also the state after a sandbox stop or start. | [Start](#start-the-desktop) the desktop.           |
 | `starting`        | The desktop stack is coming up.                                      | Poll the status until `ready`.                     |
 | `ready`           | The desktop is running and the VNC server accepts connections.       | Connect a viewer or run Computer Use operations.   |
-| `failed`          | The desktop stopped working. `cause` carries `code` and `message`.   | [Restart](#restart-the-desktop) the desktop.       |
-
-| **`cause.code`**           | **Meaning**                                                                   |
-| -------------------------- | ----------------------------------------------------------------------------- |
-| `desktop_exited`           | The X server (`xvfb`) exited. Windows live inside it, so the desktop is gone. |
-| `addon_crashed`            | The desktop supervisor died while a desktop existed.                          |
-| `start_failed`             | Starting the stack or probing its readiness failed.                           |
-| `start_interrupted`        | The supervisor died while the desktop was starting.                           |
-| `session_ended`            | The bound interactive session ended.                                          |
-| `session_replaced`         | The bound interactive session was replaced by another logon.                  |
-| `state_corrupt`            | The retained desktop state could not be read or validated.                    |
-| `state_persistence_failed` | A desktop state transition could not be persisted.                            |
+| `failed`          | The desktop stopped working. `cause` carries a [failure code](./computer-use.md#get-status) and a message. | [Restart](#restart-the-desktop) the desktop.       |
 
 ```python
 from daytona import Daytona
@@ -180,41 +104,33 @@ from daytona.v2 import DesktopNotReadyError
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-status = sandbox.computer_use.status()
-if status.desktop == "failed":
+status = sandbox.computer_use.status()  # [!code highlight] [!code word:computer_use.status:1]
+if status.desktop == "failed":  # [!code highlight] [!code word:"failed":1]
     print("Desktop failed:", status.cause.code, status.cause.message)
     sandbox.computer_use.restart()
 
 try:
     sandbox.computer_use.screen.screenshot()
-except DesktopNotReadyError as e:
+except DesktopNotReadyError as e:  # [!code highlight] [!code word:DesktopNotReadyError:1]
     print("Desktop not ready:", e)
 ```
 
 > **Notes:**
 >
-> - The sandbox must be running.
-> - Every Computer Use operation (mouse, keyboard, screenshot, display, accessibility, recording start) requires the desktop to be in the `ready` state.
-> - Nothing retries calls on a desktop that is not ready, and retry does not recover a failed desktop.
-> - On a `ready` desktop, start returns the process status, or a conflict error for a different resolution.
-> - On a `starting` or `failed` desktop, start fails, so retrying it does not clear a failed desktop.
-> - Stop kills the processes of a `failed` desktop, but only restart leaves `failed`.
-> - D-Bus, the window manager, and x11vnc restart with backoff on exit; the desktop stays `ready`.
-> - A process that exits 6 times in a row, each time within 30 seconds of its start, is not restarted again, while the desktop still reports the `ready` state.
-> - Restart such a process through [computer use](./computer-use.md), or [restart](#restart-the-desktop) the desktop.
-> - Xvfb never restarts on its own and cannot restart as a single process, so [restart](#restart-the-desktop) the desktop.
+> - **Effects:** A restart closes every application window, so inspect the desktop before you restart it.
+> - **Recovery:** If the desktop is `failed`, restart it, because a start on a failed desktop is refused and a stop keeps the failed state.
 
 ## Connect your own VNC client
 
-Connect your own VNC client to show the desktop of a sandbox in your own viewer or application. A VNC client speaks the RFB protocol, and a client that supports WebSocket carries RFB over a WebSocket connection from a browser.
+Connect your own VNC client to show the desktop of a sandbox in a separate viewer or application. A VNC client speaks the RFB protocol, and a client that supports WebSocket carries RFB over a WebSocket connection from a browser.
 
-The VNC server of a sandbox runs in shared mode without a VNC password, so several viewers can share one desktop. An API key or a sandbox access token with desktop access is the only credential, and a viewer that prompts for a VNC password is not talking to the sandbox desktop.
+A connection to the desktop of a sandbox joins the single shared session of that desktop, beside the dashboard viewer and any other client. Every viewer sees the same screen, and input from any of them reaches the same applications.
 
-Connect any WebSocket-capable VNC client, such as noVNC, once the desktop is [started](#start-the-desktop) and the sandbox is running. The proxy bridges the VNC server of the sandbox as a WebSocket that carries raw RFB in binary frames. It echoes the binary subprotocol when the client requests it. It rejects a connection with an HTTP status before the handshake completes.
+Connect any VNC client that supports WebSocket, such as noVNC, to embed the desktop in your own application. For a viewer without a client of your own, open the desktop in the dashboard. Your application then shows the live desktop of the sandbox beside its own interface.
 
 | **Part**              | **Value**                                                   | **Description**                                                                                                         |
 | --------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **WebSocket address** | `wss://{proxyHost}/vnc/{sandboxId}`                         | The `{proxyHost}` is the host of the sandbox's toolbox_proxy_url from [get a sandbox](./sandboxes.md#get-a-sandbox). |
+| **WebSocket address** | `wss://{proxyHost}/vnc/{sandboxId}`                         | The `{proxyHost}` is the host of the [toolbox URL](../platform/sandboxes.md#toolbox) of the sandbox. |
 | **Header credential** | `Authorization: Bearer <API_KEY>`                           | The header carries the API key.                                                                                         |
 | **Query credential**  | `wss://{proxyHost}/vnc/{sandboxId}?daytona_token=<API_KEY>` | The daytona_token query parameter carries the API key for browser clients that cannot set headers.                      |
 
@@ -230,10 +146,6 @@ Connect any WebSocket-capable VNC client, such as noVNC, once the desktop is [st
 
 Automate the desktop to let an AI agent or a script operate GUI applications in a sandbox. Desktop automation sends mouse and keyboard input to a desktop from code and reads the screen back as images, with no person at a viewer.
 
-Automation of a sandbox desktop runs on the same desktop that VNC shows, so a person can watch an agent work in a viewer while it controls the mouse and keyboard.
-
-Automate desktop interactions with [computer use](./computer-use.md) once the desktop is running. Computer Use provides mouse operations (click, move, drag, scroll, and cursor position) and keyboard operations (typing, key presses, and hotkeys). It also provides screenshots (full screen, regions, and compressed images) and display operations (display information and open windows).
-
 ```python
 from daytona import Daytona
 
@@ -244,43 +156,42 @@ sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
 # Click to open browser
-sandbox.computer_use.mouse.click(x=50, y=50, button="left")
+sandbox.computer_use.mouse.click(x=50, y=50, button="left")  # [!code highlight] [!code word:computer_use.mouse.click:1]
 
 # Type a URL
-sandbox.computer_use.keyboard.type(text="https://www.daytona.io/docs/")
-sandbox.computer_use.keyboard.key(key="enter")
+sandbox.computer_use.keyboard.type(text="https://www.daytona.com/docs/")  # [!code highlight] [!code word:computer_use.keyboard.type:1]
+sandbox.computer_use.keyboard.key(key="enter")  # [!code highlight] [!code word:computer_use.keyboard.key:1]
 
 # Take a screenshot
-screenshot = sandbox.computer_use.screen.screenshot()
+screenshot = sandbox.computer_use.screen.screenshot()  # [!code highlight] [!code word:computer_use.screen.screenshot:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `x` | Sets the horizontal position of the click in desktop pixels.<br />**Required**<br />**Example:** `50` |
-| `y` | Sets the vertical position of the click in desktop pixels.<br />**Required**<br />**Example:** `50` |
-| `button` | Sets the mouse button.<br />**Default:** `"left"`<br />**Value:** `"left"`, `"middle"`, or `"right"`<br />**Example:** `"right"` |
-| `text` | Sets the text to type.<br />**Required**<br />**Example:** `"https://www.daytona.io/docs/"` |
-| `key` | Sets the name of the key to press.<br />**Required**<br />**Example:** `"enter"` |
+| `x` | Sets the horizontal position of the click in desktop pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
+| `y` | Sets the vertical position of the click in desktop pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
+| `text` | Sets the text to type.<br />**Required**<br />**Maximum:** 4096 Unicode code points |
+| `key` | Sets the name of the key to press.<br />**Required**<br />**Format:** a [supported key](./computer-use.md#supported-keys) name |
+| `button` | Sets the mouse button.<br />**Default:** `"left"`<br />**Value:** `left`, `right`, or `middle` |
 
 > **Notes:**
 >
-> - The sandbox must be running.
-> - start() returns once the X and VNC servers accept connections, so later calls need no status poll.
-> - On a failed desktop, call restart() instead of start().
+> - **Prerequisites:** The sandbox must be running.
+> - **Effects:** The start returns once the desktop is `ready`, so input and screenshot calls can follow it right away.
 
 ## Sandbox activity
 
-Sandbox activity is the traffic that marks a sandbox as in use and resets its idle timer. An idle timer stops unused resources: each sign of use restarts it, and it acts when it runs out.
+Sandbox activity is the traffic that marks a sandbox as in use and resets its idle timer. An idle timer stops unused resources: each sign of use restarts it, and it acts when it runs out. Platforms use idle timers so that forgotten resources stop consuming compute, while resources that are still in use keep running.
 
-A VNC session counts toward the sandbox's idle timeout only while the viewer sends input. A viewer left open on an unchanging screen sends nothing, so the idle timer runs.
+Sandbox activity on a desktop is the input that a viewer sends to it, such as mouse movement and key presses. What a viewer only watches, such as a changing screen, is not activity, so it does not keep the sandbox in use.
 
-Interact with the desktop to keep the sandbox active before its [idle timer](./linux-sandboxes.md#timeouts) runs out. The proxy records activity when the session connects and whenever the viewer sends bytes.
+Interact with the desktop to keep the sandbox active while a person works on it. To keep it active while no one uses the desktop, [reset the idle timer](./lifecycle.md#reset-the-idle-timer) from code instead of leaving a viewer open. The [idle timer](./lifecycle.md#idle-timeout) then follows the work on the sandbox, not an open window.
 
 ## Permissions
 
 VNC access runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md). The **Desktop** tab in the dashboard is shown only to members whose project API key has the sandbox write permission, alongside the **Terminal**, **Files**, and **SSH** tabs of the sandbox.
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the desktop operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the desktop operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                              |
 | --------------------- | --------------------------------------- |

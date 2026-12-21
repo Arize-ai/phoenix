@@ -3,7 +3,7 @@
 An installation token lasts an hour and a session can run for several, so GitHubAppToken
 mints a new token before the old one expires and writes it to the GitHub vault, which the
 GitHub MCP server and `gh` in the sandbox read, and to the repo mount of every session it
-follows, which `git push` uses. Whatever holds the token acts as the app's bot account.
+follows. Whatever holds the token acts as the app's bot account.
 """
 
 import json
@@ -18,6 +18,11 @@ import jwt
 
 GITHUB_API_URL = "https://api.github.com"
 GITHUB_MCP_SERVER_URL = "https://api.githubcopilot.com/mcp/"
+# The default toolset has no Actions tools. The CI agents read run, job and log data through
+# this read-only Actions toolset; the server fetches the logs, which the sandbox's limited
+# network couldn't download from GitHub's log storage. Only the CI vaults hold a credential
+# for it.
+GITHUB_ACTIONS_MCP_SERVER_URL = "https://api.githubcopilot.com/mcp/x/actions/readonly"
 GH_TOKEN_SECRET_NAME = "GH_TOKEN"
 # A session pushes factory/ branches, opens PRs and comments on issues and PRs. Without the
 # Workflows permission, GitHub refuses any push that touches .github/workflows.
@@ -61,15 +66,20 @@ class GitHubAppToken:
         *,
         client: anthropic.Anthropic,
         repo: str,
-        vault_id: str,
+        vault_id: Optional[str],
         app_client_id: str,
         app_private_key: str,
+        permissions: Optional[dict[str, str]] = None,
+        mcp_server_urls: tuple[str, ...] = (GITHUB_MCP_SERVER_URL,),
     ) -> None:
         self.client = client
         self.repo = repo
         self.vault_id = vault_id
         self.app_client_id = app_client_id
         self.app_private_key = app_private_key
+        self.permissions = TOKEN_PERMISSIONS if permissions is None else permissions
+        # The MCP servers the vault gets a credential for.
+        self.mcp_server_urls = mcp_server_urls
         self.token: Optional[str] = None
         self.expires_at = datetime.min.replace(tzinfo=timezone.utc)
         # Session ID to the ID of its github_repository resource.
@@ -86,7 +96,8 @@ class GitHubAppToken:
         if self.token is not None and datetime.now(timezone.utc) < self.expires_at - REFRESH_MARGIN:
             return self.token
         token, expires_at = self.mint()
-        self.write_vault_credentials(token=token)
+        if self.vault_id is not None:
+            self.write_vault_credentials(vault_id=self.vault_id, token=token)
         for session_id, resource_id in list(self.repo_resource_ids.items()):
             try:
                 self.client.beta.sessions.resources.update(
@@ -103,7 +114,7 @@ class GitHubAppToken:
         return token
 
     def mint(self) -> tuple[str, datetime]:
-        """Mint an installation token limited to this repo and TOKEN_PERMISSIONS."""
+        """Mint an installation token limited to this repo and the requested permissions."""
         now = int(time.time())
         app_jwt = jwt.encode(
             {"iat": now - 60, "exp": now + 540, "iss": self.app_client_id},
@@ -117,48 +128,56 @@ class GitHubAppToken:
             method="POST",
             path=f"/app/installations/{installation['id']}/access_tokens",
             bearer=app_jwt,
-            body={"repositories": [self.repo.split("/")[1]], "permissions": TOKEN_PERMISSIONS},
+            body={"repositories": [self.repo.split("/")[1]], "permissions": self.permissions},
         )
         token = access["token"]
         # Mask it in the Actions log, which is public, before anything can echo it.
         print(f"::add-mask::{token}", flush=True)
         return token, datetime.fromisoformat(access["expires_at"].replace("Z", "+00:00"))
 
-    def write_vault_credentials(self, *, token: str) -> None:
+    def write_vault_credentials(self, *, vault_id: str, token: str) -> None:
         """Write the token to the vault's GitHub MCP and GH_TOKEN credentials, or create them."""
-        mcp_credential_id = None
+        # The vault matches MCP URLs without regard to a trailing slash.
+        mcp_credential_ids: dict[str, Optional[str]] = {
+            url.rstrip("/"): None for url in self.mcp_server_urls
+        }
         gh_token_credential_id = None
-        for credential in self.client.beta.vaults.credentials.list(self.vault_id):
+        for credential in self.client.beta.vaults.credentials.list(vault_id):
             auth = credential.auth
-            # The vault matches MCP URLs without regard to a trailing slash.
             if auth.type == "static_bearer" and (
-                auth.mcp_server_url.rstrip("/") == GITHUB_MCP_SERVER_URL.rstrip("/")
+                auth.mcp_server_url.rstrip("/") in mcp_credential_ids
             ):
-                mcp_credential_id = credential.id
+                mcp_credential_ids[auth.mcp_server_url.rstrip("/")] = credential.id
             elif auth.type == "environment_variable" and auth.secret_name == GH_TOKEN_SECRET_NAME:
                 gh_token_credential_id = credential.id
 
-        if mcp_credential_id is None:
-            self.client.beta.vaults.credentials.create(
-                self.vault_id,
-                display_name="GitHub MCP",
-                auth={
-                    "type": "static_bearer",
-                    "mcp_server_url": GITHUB_MCP_SERVER_URL,
-                    "token": token,
-                },
-            )
-        else:
-            self.client.beta.vaults.credentials.update(
-                mcp_credential_id,
-                vault_id=self.vault_id,
-                auth={"type": "static_bearer", "token": token},
-            )
+        for mcp_server_url in self.mcp_server_urls:
+            mcp_credential_id = mcp_credential_ids[mcp_server_url.rstrip("/")]
+            if mcp_credential_id is None:
+                self.client.beta.vaults.credentials.create(
+                    vault_id,
+                    display_name=(
+                        "GitHub MCP"
+                        if mcp_server_url == GITHUB_MCP_SERVER_URL
+                        else "GitHub Actions MCP"
+                    ),
+                    auth={
+                        "type": "static_bearer",
+                        "mcp_server_url": mcp_server_url,
+                        "token": token,
+                    },
+                )
+            else:
+                self.client.beta.vaults.credentials.update(
+                    mcp_credential_id,
+                    vault_id=vault_id,
+                    auth={"type": "static_bearer", "token": token},
+                )
         # Header injection only, so `gh` in the sandbox can call GitHub but the token is never
         # substituted into a request body the agent wrote.
         if gh_token_credential_id is None:
             self.client.beta.vaults.credentials.create(
-                self.vault_id,
+                vault_id,
                 display_name="gh CLI",
                 auth={
                     "type": "environment_variable",
@@ -171,6 +190,6 @@ class GitHubAppToken:
         else:
             self.client.beta.vaults.credentials.update(
                 gh_token_credential_id,
-                vault_id=self.vault_id,
+                vault_id=vault_id,
                 auth={"type": "environment_variable", "secret_value": token},
             )

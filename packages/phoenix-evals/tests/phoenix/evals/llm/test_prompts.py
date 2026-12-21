@@ -1,7 +1,14 @@
+import inspect
+import os
+from collections.abc import Iterator
+from pathlib import Path
+from types import CoroutineType, GeneratorType
 from typing import Any, Dict, List, Optional
 
 import pytest
+from pydantic import BaseModel
 
+from phoenix.evals.exceptions import PhoenixTemplateRenderError
 from phoenix.evals.llm.prompts import (
     FormatterFactory,
     FStringFormatter,
@@ -16,6 +23,7 @@ from phoenix.evals.llm.prompts import (
     detect_template_format,
     is_openai_native_message_dict,
     normalize_role,
+    phoenix_prompt_to_prompt_template,
     validate_message_dict,
 )
 
@@ -80,6 +88,35 @@ class TestMustacheFormatterExtractVariablesWithTypes:
         assert "name" not in result
         assert "email" not in result
 
+    def test_vars_inside_inverted_section_are_extracted(self) -> None:
+        """An inverted section renders against the template's own variables."""
+        formatter = MustacheFormatter()
+        result = formatter.extract_variables_with_types("{{^urgent}}{{customer_name}}{{/urgent}}")
+        assert result == {"urgent": "section", "customer_name": "string"}
+
+    def test_sections_inside_inverted_section_are_extracted(self) -> None:
+        formatter = MustacheFormatter()
+        result = formatter.extract_variables_with_types(
+            "{{^done}}{{#steps}}{{name}}{{/steps}}{{/done}}"
+        )
+        assert result == {"done": "section", "steps": "section"}
+
+    def test_inverted_section_inside_section_reads_item_vars(self) -> None:
+        formatter = MustacheFormatter()
+        result = formatter.extract_variables_with_types(
+            "{{#users}}{{^admin}}{{name}}{{/admin}}{{/users}}"
+        )
+        assert result == {"users": "section"}
+
+    def test_inverted_section_vars_render(self) -> None:
+        template = PromptTemplate(template="{{^urgent}}Dear {{customer_name}},{{/urgent}}")
+        assert set(template.variables) == {
+            "urgent",
+            "customer_name",
+        }
+        rendered = template.render({"urgent": False, "customer_name": "Ada"})
+        assert rendered[0]["content"] == "Dear Ada,"
+
 
 # ---------------------------------------------------------------------------
 # extract_variables_with_types — FStringFormatter (all string)
@@ -96,6 +133,343 @@ class TestFStringFormatterExtractVariablesWithTypes:
         formatter = FStringFormatter()
         result = formatter.extract_variables_with_types("No variables here")
         assert result == {}
+
+    def test_format_spec_vars_keep_their_value(self) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types("{score:.2f} by {name} on turn {turn:03d}")
+        assert result == {"score": "section", "name": "string", "turn": "section"}
+
+    def test_conversion_vars_keep_their_value(self) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types("{doc!r} for {name}")
+        assert result == {"doc": "section", "name": "string"}
+
+    def test_format_spec_takes_precedence_over_plain_field(self) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types("{score} rounds to {score:.2f}")
+        assert result == {"score": "section"}
+
+
+_CANARY_ENV_VAR = "PHOENIX_EVALS_TEMPLATE_TEST_CANARY"
+_CANARY_VALUE = "canary-4c1d9e"
+_MODEL_TO_ENVIRON = f"model_dump.__globals__[sys].modules[os].environ[{_CANARY_ENV_VAR}]"
+_SECRET_VALUE = "sk-not-a-format-spec"
+
+
+class _ModuleHolder:
+    def __init__(self) -> None:
+        self.module = os
+
+
+def _yield_once() -> Iterator[int]:
+    yield 1
+
+
+async def _return_one() -> int:
+    return 1
+
+
+def _build_interpreter_state(kind: str) -> Any:
+    if kind == "module":
+        return os
+    if kind == "module-behind-attribute":
+        return _ModuleHolder()
+    if kind == "generator":
+        return _yield_once()
+    if kind == "frame":
+        return inspect.currentframe()
+    if kind == "coroutine":
+        return _return_one()
+    raise ValueError(kind)
+
+
+class _Answer(BaseModel):
+    label: str = "correct"
+
+
+class _Context:
+    _private_note = "private-note-value"
+
+    def read_note(self) -> str:
+        return "method-result-value"
+
+
+class TestFStringFormatterFieldAccess:
+    @pytest.fixture(autouse=True)
+    def _set_canary(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv(_CANARY_ENV_VAR, _CANARY_VALUE)
+
+    @pytest.mark.parametrize(
+        "prompt_template",
+        [
+            pytest.param(
+                PromptTemplate(
+                    template="Judge: {answer." + _MODEL_TO_ENVIRON + "}",
+                    template_format=TemplateFormat.F_STRING,
+                ),
+                id="prompt-template",
+            ),
+            pytest.param(
+                phoenix_prompt_to_prompt_template(
+                    {
+                        "template_type": "CHAT",
+                        "template_format": "F_STRING",
+                        "template": {
+                            "type": "chat",
+                            "messages": [
+                                {
+                                    "role": "user",
+                                    "content": "Judge: {answer." + _MODEL_TO_ENVIRON + "}",
+                                }
+                            ],
+                        },
+                    }
+                ),
+                id="phoenix-prompt",
+            ),
+        ],
+    )
+    def test_model_value_cannot_reach_process_environment(
+        self, prompt_template: PromptTemplate
+    ) -> None:
+        with pytest.raises(PhoenixTemplateRenderError) as exc_info:
+            prompt_template.render({"answer": _Answer()})
+        assert _CANARY_VALUE not in str(exc_info.value)
+
+    def test_formatter_rejects_model_value_chain(self) -> None:
+        with pytest.raises(PhoenixTemplateRenderError) as exc_info:
+            FStringFormatter().render(
+                "Judge: {answer." + _MODEL_TO_ENVIRON + "}", {"answer": _Answer()}
+            )
+        assert _CANARY_VALUE not in str(exc_info.value)
+
+    def test_auto_detected_template_rejects_private_attribute(self) -> None:
+        assert detect_template_format("Note: {ctx._private_note}") == TemplateFormat.F_STRING
+        template = PromptTemplate(template="Note: {ctx._private_note}")
+        with pytest.raises(PhoenixTemplateRenderError) as exc_info:
+            template.render({"ctx": _Context()})
+        assert "private-note-value" not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("{0}", id="index"),
+            pytest.param("{}", id="auto-number"),
+            pytest.param("{0[answer]}", id="index-then-key"),
+            pytest.param("{0[answer]." + _MODEL_TO_ENVIRON + "}", id="index-then-chain"),
+            pytest.param("{label:{0}}", id="index-in-format-spec"),
+        ],
+    )
+    def test_positional_fields_are_rejected(self, template: str) -> None:
+        variables = {"label": "ok", "answer": _Answer(), "api_key": _SECRET_VALUE}
+        with pytest.raises(PhoenixTemplateRenderError) as exc_info:
+            FStringFormatter().render(template, variables)
+        assert _SECRET_VALUE not in str(exc_info.value)
+        assert _CANARY_VALUE not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{ctx._private_note}", {"ctx": _Context()}, id="private-attribute"),
+            pytest.param("{answer.__class__}", {"answer": _Answer()}, id="dunder-attribute"),
+            pytest.param("{label.__class__.__name__}", {"label": "ok"}, id="dunder-on-str"),
+            pytest.param("{data[_hidden]}", {"data": {"_hidden": "x"}}, id="private-key"),
+            pytest.param("{data._hidden}", {"data": {"_hidden": "x"}}, id="private-dotted-key"),
+        ],
+    )
+    def test_names_starting_with_underscore_are_rejected(
+        self, template: str, variables: Dict[str, Any]
+    ) -> None:
+        with pytest.raises(PhoenixTemplateRenderError):
+            FStringFormatter().render(template, variables)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{ctx.read_note}", {"ctx": _Context()}, id="method"),
+            pytest.param("{answer.model_dump}", {"answer": _Answer()}, id="model-method"),
+            pytest.param("{label.upper}", {"label": "ok"}, id="builtin-method"),
+            pytest.param("{handler.label}", {"handler": _Context.read_note}, id="from-function"),
+            pytest.param("{cls.read_note}", {"cls": _Context}, id="from-class"),
+        ],
+    )
+    def test_steps_into_code_are_rejected(self, template: str, variables: Dict[str, Any]) -> None:
+        with pytest.raises(PhoenixTemplateRenderError) as exc_info:
+            FStringFormatter().render(template, variables)
+        assert "method-result-value" not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "kind, template",
+        [
+            pytest.param("module", "{state.sep}", id="module"),
+            pytest.param(
+                "module-behind-attribute", "{state.module.sep}", id="module-behind-attribute"
+            ),
+            pytest.param("generator", "{state.gi_frame.f_globals}", id="generator"),
+            pytest.param("frame", "{state.f_globals}", id="frame"),
+            pytest.param("coroutine", "{state.cr_frame.f_globals}", id="coroutine"),
+        ],
+    )
+    def test_steps_into_interpreter_state_are_rejected(self, kind: str, template: str) -> None:
+        state = _build_interpreter_state(kind)
+        try:
+            with pytest.raises(PhoenixTemplateRenderError, match="can only read into data values"):
+                FStringFormatter().render(template, {"state": state})
+        finally:
+            if isinstance(state, (GeneratorType, CoroutineType)):
+                state.close()
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("{label:{secret}}", id="value-as-spec"),
+            pytest.param("{label:>{secret}}", id="value-in-spec"),
+            pytest.param("{label:{secret!r}}", id="repr-as-spec"),
+        ],
+    )
+    def test_format_spec_errors_omit_the_value(self, template: str) -> None:
+        with pytest.raises(PhoenixTemplateRenderError) as exc_info:
+            FStringFormatter().render(template, {"label": "ok", "secret": _SECRET_VALUE})
+        assert _SECRET_VALUE not in str(exc_info.value)
+
+    def test_format_spec_fields_follow_the_same_rules(self) -> None:
+        with pytest.raises(PhoenixTemplateRenderError) as exc_info:
+            FStringFormatter().render(
+                "{label:{answer." + _MODEL_TO_ENVIRON + "}}",
+                {"label": "ok", "answer": _Answer()},
+            )
+        assert _CANARY_VALUE not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{label:>1001}", {"label": "ok"}, id="width"),
+            pytest.param("{label:0>2000}", {"label": "ok"}, id="width-with-fill"),
+            pytest.param("{score:01001.2f}", {"score": 0.5}, id="zero-padded-width"),
+            pytest.param("{score:.1001f}", {"score": 0.5}, id="precision"),
+            pytest.param("{label:.5000}", {"label": "ok"}, id="string-precision"),
+            pytest.param("{label:>{width}}", {"label": "ok", "width": 1001}, id="nested-width"),
+            pytest.param(
+                "{score:.{digits}f}", {"score": 0.5, "digits": 5000}, id="nested-precision"
+            ),
+        ],
+    )
+    def test_width_and_precision_are_capped(self, template: str, variables: Dict[str, Any]) -> None:
+        with pytest.raises(PhoenixTemplateRenderError, match="larger than 1000"):
+            FStringFormatter().render(template, variables)
+
+    @pytest.mark.parametrize(
+        "template, variables, expected",
+        [
+            pytest.param("{score:.2f}", {"score": 0.123}, "0.12", id="precision"),
+            pytest.param("{label:>6}", {"label": "ok"}, "    ok", id="width"),
+            pytest.param("{label:*^{width}}", {"label": "ok", "width": 6}, "**ok**", id="nested"),
+            pytest.param("{label:>1000}", {"label": "ok"}, " " * 998 + "ok", id="width-at-cap"),
+            pytest.param(
+                "{label!r} {label!s} {label!a}", {"label": "ok"}, "'ok' ok 'ok'", id="conv"
+            ),
+            pytest.param("{answer.label}", {"answer": _Answer()}, "correct", id="model-field"),
+            pytest.param("{user.name}", {"user": {"name": "Ada"}}, "Ada", id="dict-dotted"),
+            pytest.param("{user[name]}", {"user": {"name": "Ada"}}, "Ada", id="dict-key"),
+            pytest.param("{items[1][0]}", {"items": ["a", ["b"]]}, "b", id="list-index"),
+            pytest.param("{pair[1]}", {"pair": ("a", "b")}, "b", id="tuple-index"),
+            pytest.param(
+                "{flag} {count} {empty}",
+                {"flag": True, "count": 3, "empty": None},
+                "true 3 null",
+                id="scalars",
+            ),
+            pytest.param("{user.name}", {"user.name": "dotted"}, "dotted", id="dotted-key"),
+            pytest.param(
+                '{{"debug": true}} {env}', {"env": "prod"}, '{"debug": true} prod', id="json"
+            ),
+        ],
+    )
+    def test_data_fields_render(
+        self, template: str, variables: Dict[str, Any], expected: str
+    ) -> None:
+        assert FStringFormatter().render(template, variables) == expected
+
+    def test_missing_variable_raises_key_error(self) -> None:
+        with pytest.raises(KeyError):
+            FStringFormatter().render("{missing}", {})
+
+
+# ---------------------------------------------------------------------------
+# Rendering non-string values
+# ---------------------------------------------------------------------------
+
+
+class TestNonStringValuesRenderAsJson:
+    @pytest.mark.parametrize(
+        "template, template_format",
+        [
+            pytest.param("Context: {{doc}}", TemplateFormat.MUSTACHE, id="mustache"),
+            pytest.param("Context: {doc}", TemplateFormat.F_STRING, id="f-string"),
+        ],
+    )
+    def test_dict_values_render_as_json(
+        self, template: str, template_format: TemplateFormat
+    ) -> None:
+        prompt = PromptTemplate(template=template, template_format=template_format)
+        rendered = prompt.render({"doc": {"text": "héllo", "tags": ["a", "b"], "n": 1}})
+        assert rendered[0]["content"] == 'Context: {"text": "héllo", "tags": ["a", "b"], "n": 1}'
+
+    def test_message_list_values_render_as_json(self) -> None:
+        prompt = PromptTemplate(
+            template=[
+                {"role": "system", "content": "Labels: {{labels}}"},
+                {"role": "user", "content": [{"type": "text", "text": "Flags: {{flags}}"}]},
+            ]
+        )
+        rendered = prompt.render({"labels": ["good", "bad"], "flags": {"strict": True}})
+        assert rendered[0]["content"] == 'Labels: ["good", "bad"]'
+        assert rendered[1]["content"] == [{"type": "text", "text": 'Flags: {"strict": true}'}]
+
+    def test_deprecated_template_values_render_as_json(self) -> None:
+        with pytest.warns(DeprecationWarning):
+            template = Template(template="Context: {{doc}}")
+        assert template.render({"doc": {"text": "hello"}}) == 'Context: {"text": "hello"}'
+
+    def test_values_json_cannot_represent_render_as_str(self) -> None:
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": {1, 2}})
+        assert rendered == "Value: {1, 2}"
+
+    def test_mustache_section_values_keep_their_structure(self) -> None:
+        rendered = MustacheFormatter().render(
+            "{{#docs}}- {{text}}\n{{/docs}}{{^docs}}none{{/docs}}",
+            {"docs": [{"text": "a"}, {"text": "b"}]},
+        )
+        assert rendered == "- a\n- b\n"
+
+    def test_mustache_dotted_lookup_reads_root_object(self) -> None:
+        rendered = MustacheFormatter().render("{{user.name}}", {"user": {"name": "Ada"}})
+        assert rendered == "Ada"
+
+    def test_f_string_format_spec_formats_original_value(self) -> None:
+        rendered = FStringFormatter().render(
+            "{score:.2f} ({score}), turn {turn:03d}", {"score": 0.87654, "turn": 7}
+        )
+        assert rendered == "0.88 (0.87654), turn 007"
+
+    @pytest.mark.parametrize(
+        "value, expected",
+        [
+            pytest.param({"a": 1}, '|{"a": 1}  |', id="dict"),
+            pytest.param([1, 2], "|[1, 2]    |", id="list"),
+            pytest.param(None, "|null      |", id="none"),
+            pytest.param("text", "|text      |", id="string"),
+            pytest.param(7, "|7         |", id="int"),
+        ],
+    )
+    def test_f_string_format_spec_on_json_value_formats_its_json(
+        self, value: Any, expected: str
+    ) -> None:
+        assert FStringFormatter().render("|{value:<10}|", {"value": value}) == expected
+
+    def test_f_string_conversion_uses_python_value(self) -> None:
+        rendered = FStringFormatter().render("{doc!r}", {"doc": {"a": 1}})
+        assert rendered == "{'a': 1}"
 
 
 # ---------------------------------------------------------------------------
@@ -227,6 +601,20 @@ class TestFormatters:
         template = "Hello {{user.name}} from {{user.company}}"
         extracted_vars = formatter.extract_variables(template)
         assert set(extracted_vars) == {"user"}
+
+    @pytest.mark.parametrize("partial_location", ["relative", "parent-relative", "absolute"])
+    def test_mustache_partials_do_not_load_files(
+        self, partial_location: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "included.mustache").write_text("PARTIAL-FILE-CONTENTS")
+        monkeypatch.chdir(tmp_path)
+        partial_names = {
+            "relative": "included",
+            "parent-relative": f"../{tmp_path.name}/included",
+            "absolute": str(tmp_path / "included"),
+        }
+        template = "A{{> " + partial_names[partial_location] + "}}B"
+        assert MustacheFormatter().render(template, {}) == "AB"
 
 
 class TestFormatterFactory:

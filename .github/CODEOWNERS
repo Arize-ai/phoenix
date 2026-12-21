@@ -2,6 +2,6 @@
 /js/app @arize-ai/phoenix-javascript @arize-ai/oss-design
 /src @arize-ai/phoenix-python
 /packages @arize-ai/phoenix-python
-/examples @arize-ai/dev-rel @arize-ai/phoenix-python @arize-ai/phoenix-javascript
-/tutorials @arize-ai/dev-rel @arize-ai/phoenix-python @arize-ai/phoenix-javascript
+/examples @arize-ai/phoenix-python @arize-ai/phoenix-javascript
+/tutorials @arize-ai/phoenix-python @arize-ai/phoenix-javascript
 /.github @arize-ai/phoenix-python @arize-ai/phoenix-javascript

@@ -276,6 +276,37 @@ async def related(self, info: Info[Context, None]) -> Annotated["OtherType", str
     return OtherType(id=related_id)
 ```
 
+### Connection Fields
+
+A field that returns a list that can grow returns a `Connection[...]`, and every
+connection field paginates forward only, with a bounded page size:
+
+```python
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
+from phoenix.server.api.types.pagination import (
+    ConnectionArgs,
+    CursorString,
+    connection_from_list,
+)
+
+
+@strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
+async def things(
+    self,
+    info: Info[Context, None],
+    first: int,
+    after: Optional[CursorString] = UNSET,
+) -> Connection[Thing]:
+    args = ConnectionArgs(first=first, after=after if isinstance(after, CursorString) else None)
+    ...
+```
+
+- `first` is required and has no Python default. The extension exposes it as `Int!`
+  and rejects values below 1 or above `DEFAULT_MAX_PAGE_SIZE` with `BadRequest`.
+- Do not add `last` or `before`. The extension raises at schema build time if a
+  connection field declares them.
+- Callers that need every item pass the maximum page size or follow `pageInfo.endCursor`.
+
 ### Polymorphic Types (Interface + Implementations)
 
 When using `@strawberry.interface`, register all implementing types explicitly in the schema.

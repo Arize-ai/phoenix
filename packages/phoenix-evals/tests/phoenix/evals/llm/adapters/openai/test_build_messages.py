@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from phoenix.evals.llm.adapters.openai.adapter import OpenAIAdapter
+from phoenix.evals.llm._adapters.openai.adapter import OpenAIAdapter
 from phoenix.evals.llm.prompts import Message, MessageRole
 
 

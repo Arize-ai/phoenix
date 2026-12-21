@@ -26,6 +26,7 @@
 - DaytonaInternalServerException
 - DaytonaInvalidFilePathException
 - DaytonaLspServerNotInitializedException
+- DaytonaNodeOperationException
 - DaytonaNotFoundException
 - DaytonaProcessExecutionTimeoutException
 - DaytonaProcessNotFoundException
@@ -56,7 +57,7 @@ Sandbox sandbox = daytona.sandbox().get("nonexistent-id");
 } catch (DaytonaNotFoundException e) {
 // sandbox does not exist
 } catch (DaytonaAuthenticationException e) {
-// invalid API key
+// credentials not accepted (usually a missing, invalid or expired API key)
 } catch (DaytonaException e) {
 // other SDK error
 }
@@ -180,6 +181,26 @@ Creates a Daytona exception with HTTP status code, cause, error code, and source
 
 ### Methods
 
+#### getOperationId()
+```java
+public String getOperationId()
+```
+
+Accepted membership operation to inspect when polling fails.
+
+**Returns**:
+
+- `String` -
+
+#### setOperationId()
+```java
+public void setOperationId(String id)
+```
+
+**Parameters**:
+
+- `id` _String_ -
+
 #### setPendingHeaders()
 ```java
 public static void setPendingHeaders(Map<String, String> headers)
@@ -293,12 +314,14 @@ public DaytonaA11yUnavailableException(String message, Throwable cause, String c
 
 ## DaytonaAuthenticationException
 
-Raised when API credentials are missing or invalid (HTTP 401).
+Raised when a Daytona service does not accept the request's credentials (HTTP 401).
+
+Usually the API key or token is missing, invalid or expired.
 ```java
 try {
 daytona.sandbox().create();
 } catch (DaytonaAuthenticationException e) {
-System.err.println("Invalid or missing API key");
+System.err.println("Credentials not accepted: " + e.getMessage());
 }
 ```
 
@@ -1555,6 +1578,42 @@ public DaytonaLspServerNotInitializedException(String message, Throwable cause, 
 - `cause` _Throwable_ -
 - `code` _String_ -
 - `source` _String_ -
+
+## DaytonaNodeOperationException
+
+Rank-specific failures and successful results from a parallel node operation.
+
+### Constructors
+
+#### new DaytonaNodeOperationException()
+```java
+public DaytonaNodeOperationException(Map<Integer, Throwable> failures, Map<Integer, ExecuteResponse> results)
+```
+
+**Parameters**:
+
+- `failures` _Map\<Integer, Throwable\>_ -
+- `results` _Map\<Integer, ExecuteResponse\>_ -
+
+### Methods
+
+#### getFailures()
+```java
+public Map<Integer, Throwable> getFailures()
+```
+
+**Returns**:
+
+- `Map\<Integer, Throwable\>` -
+
+#### getResults()
+```java
+public Map<Integer, ExecuteResponse> getResults()
+```
+
+**Returns**:
+
+- `Map\<Integer, ExecuteResponse\>` -
 
 ## DaytonaNotFoundException
 
