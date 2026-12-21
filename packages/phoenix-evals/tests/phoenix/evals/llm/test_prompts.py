@@ -149,6 +149,35 @@ class TestFStringFormatterExtractVariablesWithTypes:
         result = formatter.extract_variables_with_types("{score} rounds to {score:.2f}")
         assert result == {"score": "section"}
 
+    def test_nested_format_spec_vars_are_extracted(self) -> None:
+        formatter = FStringFormatter()
+        assert formatter.extract_variables_with_types("{value:{width}.2f}") == {
+            "value": "section",
+            "width": "string",
+        }
+        assert formatter.extract_variables("{value:0{width}.{precision}f}") == [
+            "value",
+            "width",
+            "precision",
+        ]
+
+    def test_nested_format_spec_respects_section_precedence_and_depth_limit(self) -> None:
+        formatter = FStringFormatter()
+        assert formatter.extract_variables_with_types("{value:{width}.2f} ({width:02d})") == {
+            "value": "section",
+            "width": "section",
+        }
+        assert formatter.extract_variables("{a:{b:{c}}}") == ["a", "b"]
+
+    def test_prompt_template_includes_nested_format_spec_vars(self) -> None:
+        pt = PromptTemplate(
+            template="{value:0{width}.2f}",
+            template_format=TemplateFormat.F_STRING,
+        )
+        assert pt.variables == ["value", "width"]
+        assert pt.variable_types == {"value": "section", "width": "string"}
+        assert pt.render({"value": 3.14159, "width": 8})[0]["content"] == "00003.14"
+
 
 _CANARY_ENV_VAR = "PHOENIX_EVALS_TEMPLATE_TEST_CANARY"
 _CANARY_VALUE = "canary-4c1d9e"
