@@ -12,13 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from phoenix.db import models
 from phoenix.db.eval_work import MAX_ATTEMPTS
-from phoenix.db.helpers import SupportedSQLDialect
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.app import _db
 from phoenix.server.cleanup.coordinator import CleanupCoordinator
 from phoenix.server.cleanup.lifecycle import tombstone_project_evaluators
 from phoenix.server.online_eval import coordinator as coordinator_module
-from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.online_eval.coordinator import (
     CLAIM_LEASE_TTL_SECONDS,
     LEASE_ATTEMPTS_EXHAUSTED_ERROR,

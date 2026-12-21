@@ -14,8 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing_extensions import assert_never
 
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect
-from phoenix.server.online_eval.clock import current_database_time
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 
 _State = models.ProjectEvaluatorState
 
