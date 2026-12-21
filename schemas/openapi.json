@@ -14158,6 +14158,2558 @@
       }
     }
   },
+  "webhooks": {
+    "project.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Project created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "projectCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project.created"
+                      },
+                      "resource_type": {
+                        "const": "project"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "project.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Project updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "projectUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project.updated"
+                      },
+                      "resource_type": {
+                        "const": "project"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "project.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Project deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "projectDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project.deleted"
+                      },
+                      "resource_type": {
+                        "const": "project"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "dataset.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Dataset created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "datasetCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset.created"
+                      },
+                      "resource_type": {
+                        "const": "dataset"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "dataset.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Dataset updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "datasetUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset.updated"
+                      },
+                      "resource_type": {
+                        "const": "dataset"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "dataset.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Dataset deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "datasetDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset.deleted"
+                      },
+                      "resource_type": {
+                        "const": "dataset"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "dataset_version.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Dataset version created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "datasetVersionCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetVersionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_version.created"
+                      },
+                      "resource_type": {
+                        "const": "dataset_version"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "experiment.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Experiment created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "experimentCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExperimentEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "experiment.created"
+                      },
+                      "resource_type": {
+                        "const": "experiment"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "experiment.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Experiment updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "experimentUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExperimentEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "experiment.updated"
+                      },
+                      "resource_type": {
+                        "const": "experiment"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "experiment.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Experiment deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "experimentDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExperimentEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "experiment.deleted"
+                      },
+                      "resource_type": {
+                        "const": "experiment"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "prompt.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Prompt created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "promptCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt.created"
+                      },
+                      "resource_type": {
+                        "const": "prompt"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "prompt.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Prompt updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "promptUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt.updated"
+                      },
+                      "resource_type": {
+                        "const": "prompt"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "prompt.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Prompt deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "promptDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt.deleted"
+                      },
+                      "resource_type": {
+                        "const": "prompt"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "prompt_version.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Prompt version created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "promptVersionCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version.created"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "prompt_version_tag.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Prompt version tag created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "promptVersionTagCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version_tag.created"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version_tag"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "prompt_version_tag.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Prompt version tag updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "promptVersionTagUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version_tag.updated"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version_tag"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "prompt_version_tag.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Prompt version tag deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "promptVersionTagDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version_tag.deleted"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version_tag"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "decision.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Decision created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "decisionCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision.created"
+                      },
+                      "resource_type": {
+                        "const": "decision"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "decision.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Decision updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "decisionUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision.updated"
+                      },
+                      "resource_type": {
+                        "const": "decision"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "decision.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Decision deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "decisionDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision.deleted"
+                      },
+                      "resource_type": {
+                        "const": "decision"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "decision_version.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Decision version created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "decisionVersionCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version.created"
+                      },
+                      "resource_type": {
+                        "const": "decision_version"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "decision_version_tag.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Decision version tag created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "decisionVersionTagCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version_tag.created"
+                      },
+                      "resource_type": {
+                        "const": "decision_version_tag"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "decision_version_tag.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Decision version tag updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "decisionVersionTagUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version_tag.updated"
+                      },
+                      "resource_type": {
+                        "const": "decision_version_tag"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "decision_version_tag.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Decision version tag deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "decisionVersionTagDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version_tag.deleted"
+                      },
+                      "resource_type": {
+                        "const": "decision_version_tag"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "evaluator.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Evaluator created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "evaluatorCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "evaluator.created"
+                      },
+                      "resource_type": {
+                        "const": "evaluator"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "evaluator.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Evaluator updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "evaluatorUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "evaluator.updated"
+                      },
+                      "resource_type": {
+                        "const": "evaluator"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "evaluator.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Evaluator deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "evaluatorDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "evaluator.deleted"
+                      },
+                      "resource_type": {
+                        "const": "evaluator"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "project_evaluator.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Project evaluator created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "projectEvaluatorCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project_evaluator.created"
+                      },
+                      "resource_type": {
+                        "const": "project_evaluator"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "project_evaluator.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Project evaluator updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "projectEvaluatorUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project_evaluator.updated"
+                      },
+                      "resource_type": {
+                        "const": "project_evaluator"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "project_evaluator.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Project evaluator deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "projectEvaluatorDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project_evaluator.deleted"
+                      },
+                      "resource_type": {
+                        "const": "project_evaluator"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "dataset_evaluator.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Dataset evaluator created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "datasetEvaluatorCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_evaluator.created"
+                      },
+                      "resource_type": {
+                        "const": "dataset_evaluator"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "dataset_evaluator.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Dataset evaluator updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "datasetEvaluatorUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_evaluator.updated"
+                      },
+                      "resource_type": {
+                        "const": "dataset_evaluator"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "dataset_evaluator.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Dataset evaluator deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "datasetEvaluatorDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_evaluator.deleted"
+                      },
+                      "resource_type": {
+                        "const": "dataset_evaluator"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "annotation_config.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Annotation config created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "annotationConfigCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnotationConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "annotation_config.created"
+                      },
+                      "resource_type": {
+                        "const": "annotation_config"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "annotation_config.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Annotation config updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "annotationConfigUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnotationConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "annotation_config.updated"
+                      },
+                      "resource_type": {
+                        "const": "annotation_config"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "annotation_config.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Annotation config deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "annotationConfigDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnotationConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "annotation_config.deleted"
+                      },
+                      "resource_type": {
+                        "const": "annotation_config"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "user.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "User created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "userCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user.created"
+                      },
+                      "resource_type": {
+                        "const": "user"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "user.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "User updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "userUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user.updated"
+                      },
+                      "resource_type": {
+                        "const": "user"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "user.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "User deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "userDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user.deleted"
+                      },
+                      "resource_type": {
+                        "const": "user"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "user_api_key.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "User api key created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "userApiKeyCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user_api_key.created"
+                      },
+                      "resource_type": {
+                        "const": "user_api_key"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "user_api_key.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "User api key deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "userApiKeyDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user_api_key.deleted"
+                      },
+                      "resource_type": {
+                        "const": "user_api_key"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "system_api_key.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "System api key created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "systemApiKeyCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SystemApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "system_api_key.created"
+                      },
+                      "resource_type": {
+                        "const": "system_api_key"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "system_api_key.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "System api key deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "systemApiKeyDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SystemApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "system_api_key.deleted"
+                      },
+                      "resource_type": {
+                        "const": "system_api_key"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "custom_model_provider.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Custom model provider created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "customModelProviderCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomModelProviderEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "custom_model_provider.created"
+                      },
+                      "resource_type": {
+                        "const": "custom_model_provider"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "custom_model_provider.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Custom model provider updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "customModelProviderUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomModelProviderEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "custom_model_provider.updated"
+                      },
+                      "resource_type": {
+                        "const": "custom_model_provider"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "custom_model_provider.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Custom model provider deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "customModelProviderDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomModelProviderEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "custom_model_provider.deleted"
+                      },
+                      "resource_type": {
+                        "const": "custom_model_provider"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "sandbox_config.created": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Sandbox config created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "sandboxConfigCreated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "sandbox_config.created"
+                      },
+                      "resource_type": {
+                        "const": "sandbox_config"
+                      },
+                      "action": {
+                        "const": "created"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "sandbox_config.updated": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Sandbox config updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "sandboxConfigUpdated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "sandbox_config.updated"
+                      },
+                      "resource_type": {
+                        "const": "sandbox_config"
+                      },
+                      "action": {
+                        "const": "updated"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "sandbox_config.deleted": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Sandbox config deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "sandboxConfigDeleted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "sandbox_config.deleted"
+                      },
+                      "resource_type": {
+                        "const": "sandbox_config"
+                      },
+                      "action": {
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "webhook.test": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Webhook test",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "webhookTest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookTestEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "webhook.test"
+                      },
+                      "resource_type": {
+                        "const": "webhook"
+                      },
+                      "action": {
+                        "const": "test"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    }
+  },
   "components": {
     "schemas": {
       "AddDatasetLabelToDatasetResponseBody": {
@@ -14445,6 +16997,112 @@
           "data"
         ],
         "title": "AnnotateTracesResponseBody"
+      },
+      "AnnotationConfigEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "annotation_config.created",
+              "annotation_config.updated",
+              "annotation_config.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "annotation_config",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationConfigEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "AnnotationConfigEvent",
+        "description": "An annotation config was created, updated, or deleted."
+      },
+      "AnnotationConfigEventData": {
+        "properties": {
+          "annotation_config": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CategoricalAnnotationConfig"
+              },
+              {
+                "$ref": "#/components/schemas/ContinuousAnnotationConfig"
+              },
+              {
+                "$ref": "#/components/schemas/FreeformAnnotationConfig"
+              }
+            ],
+            "title": "Annotation Config",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "CATEGORICAL": "#/components/schemas/CategoricalAnnotationConfig",
+                "CONTINUOUS": "#/components/schemas/ContinuousAnnotationConfig",
+                "FREEFORM": "#/components/schemas/FreeformAnnotationConfig"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "annotation_config"
+        ],
+        "title": "AnnotationConfigEventData"
       },
       "AnnotationResult": {
         "properties": {
@@ -17499,6 +20157,93 @@
         ],
         "title": "CustomModelProvider"
       },
+      "CustomModelProviderEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "custom_model_provider.created",
+              "custom_model_provider.updated",
+              "custom_model_provider.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "custom_model_provider",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/CustomModelProviderEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "CustomModelProviderEvent",
+        "description": "A custom model provider was created, updated, or deleted.\n\nThe payload never contains the provider's credentials."
+      },
+      "CustomModelProviderEventData": {
+        "properties": {
+          "custom_model_provider": {
+            "$ref": "#/components/schemas/CustomModelProvider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "custom_model_provider"
+        ],
+        "title": "CustomModelProviderEventData"
+      },
       "CustomProviderModelSelection": {
         "properties": {
           "providerType": {
@@ -17703,6 +20448,101 @@
         ],
         "title": "DatasetEvaluator"
       },
+      "DatasetEvaluatorEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "dataset_evaluator.created",
+              "dataset_evaluator.updated",
+              "dataset_evaluator.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "dataset_evaluator",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DatasetEvaluatorEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "DatasetEvaluatorEvent",
+        "description": "A dataset evaluator was created, updated, or deleted."
+      },
+      "DatasetEvaluatorEventData": {
+        "properties": {
+          "dataset_evaluator": {
+            "$ref": "#/components/schemas/DatasetEvaluator"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          },
+          "evaluator": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_evaluator",
+          "dataset",
+          "evaluator"
+        ],
+        "title": "DatasetEvaluatorEventData"
+      },
       "DatasetEvaluatorResponseBody": {
         "properties": {
           "data": {
@@ -17742,6 +20582,93 @@
           "next_cursor"
         ],
         "title": "DatasetEvaluatorsResponseBody"
+      },
+      "DatasetEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "dataset.created",
+              "dataset.updated",
+              "dataset.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "dataset",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DatasetEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "DatasetEvent",
+        "description": "A dataset was created, updated, or deleted."
+      },
+      "DatasetEventData": {
+        "properties": {
+          "dataset": {
+            "$ref": "#/components/schemas/Dataset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset"
+        ],
+        "title": "DatasetEventData"
       },
       "DatasetExample": {
         "properties": {
@@ -17973,6 +20900,89 @@
           "created_at"
         ],
         "title": "DatasetVersion"
+      },
+      "DatasetVersionEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "dataset_version.created",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "dataset_version",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "created",
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DatasetVersionEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "DatasetVersionEvent",
+        "description": "A dataset version was created because examples were added, changed, or removed."
+      },
+      "DatasetVersionEventData": {
+        "properties": {
+          "dataset_version": {
+            "$ref": "#/components/schemas/DatasetVersion"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_version",
+          "dataset"
+        ],
+        "title": "DatasetVersionEventData"
       },
       "DatasetWithExampleCount": {
         "properties": {
@@ -18297,6 +21307,93 @@
           "output_configs"
         ],
         "title": "DecisionEvaluatorDefinition"
+      },
+      "DecisionEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "decision.created",
+              "decision.updated",
+              "decision.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "decision",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DecisionEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "DecisionEvent",
+        "description": "A decision was created, updated, or deleted."
+      },
+      "DecisionEventData": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "DecisionEventData"
       },
       "DecisionJsonState": {
         "properties": {
@@ -18838,6 +21935,89 @@
         "title": "DecisionVersionData",
         "description": "A decision version to save: its template format, state template, questions, and the\nmodel that answers. Saved versions are immutable; saving again adds a version."
       },
+      "DecisionVersionEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "decision_version.created",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "decision_version",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "created",
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DecisionVersionEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "DecisionVersionEvent",
+        "description": "A decision version was created."
+      },
+      "DecisionVersionEventData": {
+        "properties": {
+          "decision_version": {
+            "$ref": "#/components/schemas/DecisionVersion"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision_version",
+          "decision"
+        ],
+        "title": "DecisionVersionEventData"
+      },
       "DecisionVersionSelector": {
         "properties": {
           "type": {
@@ -18917,6 +22097,101 @@
           "name"
         ],
         "title": "DecisionVersionTagData"
+      },
+      "DecisionVersionTagEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "decision_version_tag.created",
+              "decision_version_tag.updated",
+              "decision_version_tag.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "decision_version_tag",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DecisionVersionTagEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "DecisionVersionTagEvent",
+        "description": "A decision version tag was created, moved to another version, or deleted."
+      },
+      "DecisionVersionTagEventData": {
+        "properties": {
+          "decision_version_tag": {
+            "$ref": "#/components/schemas/DecisionVersionTag"
+          },
+          "decision_version": {
+            "$ref": "#/components/schemas/ParentReference"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision_version_tag",
+          "decision_version",
+          "decision"
+        ],
+        "title": "DecisionVersionTagEventData"
       },
       "DeleteAnnotationConfigResponseBody": {
         "properties": {
@@ -19407,6 +22682,116 @@
         ],
         "title": "EvaluatorDefinitionsResponseBody"
       },
+      "EvaluatorEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "evaluator.created",
+              "evaluator.updated",
+              "evaluator.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "evaluator",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/EvaluatorEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "EvaluatorEvent",
+        "description": "An evaluator was created, updated, or deleted."
+      },
+      "EvaluatorEventData": {
+        "properties": {
+          "evaluator": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CodeEvaluatorDefinition"
+              },
+              {
+                "$ref": "#/components/schemas/LLMEvaluatorDefinition"
+              },
+              {
+                "$ref": "#/components/schemas/BuiltInEvaluatorDefinition"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionEvaluatorDefinition"
+              }
+            ],
+            "title": "Evaluator",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "builtin": "#/components/schemas/BuiltInEvaluatorDefinition",
+                "code": "#/components/schemas/CodeEvaluatorDefinition",
+                "decision": "#/components/schemas/DecisionEvaluatorDefinition",
+                "llm": "#/components/schemas/LLMEvaluatorDefinition"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluator"
+        ],
+        "title": "EvaluatorEventData"
+      },
       "Experiment": {
         "properties": {
           "id": {
@@ -19558,6 +22943,97 @@
         },
         "type": "object",
         "title": "ExperimentEvaluationResult"
+      },
+      "ExperimentEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "experiment.created",
+              "experiment.updated",
+              "experiment.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "experiment",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/ExperimentEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "ExperimentEvent",
+        "description": "An experiment was created, updated, or deleted."
+      },
+      "ExperimentEventData": {
+        "properties": {
+          "experiment": {
+            "$ref": "#/components/schemas/Experiment"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment",
+          "dataset"
+        ],
+        "title": "ExperimentEventData"
       },
       "ExperimentRun": {
         "properties": {
@@ -21728,10 +25204,6 @@
             "const": "LOCAL",
             "title": "Auth Method"
           },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          },
           "password_needs_reset": {
             "type": "boolean",
             "title": "Password Needs Reset"
@@ -21855,6 +25327,27 @@
           "TYPESAFE"
         ],
         "title": "ModelProvider"
+      },
+      "NamedParentReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the resource."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The resource's name when the event was built."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedParentReference",
+        "description": "A resource the object belongs to, by ID and name."
       },
       "OAuth2User": {
         "properties": {
@@ -22484,6 +25977,21 @@
         "additionalProperties": false,
         "type": "object",
         "title": "OtlpStatus"
+      },
+      "ParentReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the resource."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ParentReference",
+        "description": "A resource the object belongs to, by ID. Used for versions, which have no name."
       },
       "PatchAgentSessionRequestBody": {
         "properties": {
@@ -23569,6 +27077,101 @@
         ],
         "title": "ProjectEvaluator"
       },
+      "ProjectEvaluatorEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "project_evaluator.created",
+              "project_evaluator.updated",
+              "project_evaluator.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "project_evaluator",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/ProjectEvaluatorEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "ProjectEvaluatorEvent",
+        "description": "A project evaluator was created, updated, or deleted."
+      },
+      "ProjectEvaluatorEventData": {
+        "properties": {
+          "project_evaluator": {
+            "$ref": "#/components/schemas/ProjectEvaluator"
+          },
+          "project": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          },
+          "evaluator": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_evaluator",
+          "project",
+          "evaluator"
+        ],
+        "title": "ProjectEvaluatorEventData"
+      },
       "ProjectEvaluatorResponseBody": {
         "properties": {
           "data": {
@@ -23608,6 +27211,93 @@
           "next_cursor"
         ],
         "title": "ProjectEvaluatorsResponseBody"
+      },
+      "ProjectEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "project.created",
+              "project.updated",
+              "project.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "project",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/ProjectEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "ProjectEvent",
+        "description": "A project was created, updated, or deleted."
+      },
+      "ProjectEventData": {
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "title": "ProjectEventData"
       },
       "ProjectRetentionPolicyData": {
         "properties": {
@@ -24227,6 +27917,93 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PromptDeepSeekInvocationParametersContent"
+      },
+      "PromptEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "prompt.created",
+              "prompt.updated",
+              "prompt.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "prompt",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/PromptEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "PromptEvent",
+        "description": "A prompt was created, updated, or deleted."
+      },
+      "PromptEventData": {
+        "properties": {
+          "prompt": {
+            "$ref": "#/components/schemas/Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "title": "PromptEventData"
       },
       "PromptFireworksInvocationParameters": {
         "properties": {
@@ -25718,6 +29495,89 @@
         "title": "PromptVersionData",
         "description": "Prompt content shared by prompt and evaluator APIs."
       },
+      "PromptVersionEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "prompt_version.created",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "prompt_version",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "created",
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/PromptVersionEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "PromptVersionEvent",
+        "description": "A prompt version was created."
+      },
+      "PromptVersionEventData": {
+        "properties": {
+          "prompt_version": {
+            "$ref": "#/components/schemas/PromptVersion"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt_version",
+          "prompt"
+        ],
+        "title": "PromptVersionEventData"
+      },
       "PromptVersionSelector": {
         "properties": {
           "type": {
@@ -25800,6 +29660,101 @@
           "name"
         ],
         "title": "PromptVersionTagData"
+      },
+      "PromptVersionTagEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "prompt_version_tag.created",
+              "prompt_version_tag.updated",
+              "prompt_version_tag.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "prompt_version_tag",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/PromptVersionTagEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "PromptVersionTagEvent",
+        "description": "A prompt version tag was created, moved to another version, or deleted."
+      },
+      "PromptVersionTagEventData": {
+        "properties": {
+          "prompt_version_tag": {
+            "$ref": "#/components/schemas/PromptVersionTag"
+          },
+          "prompt_version": {
+            "$ref": "#/components/schemas/ParentReference"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt_version_tag",
+          "prompt_version",
+          "prompt"
+        ],
+        "title": "PromptVersionTagEventData"
       },
       "PromptVersionUIContext": {
         "properties": {
@@ -26120,6 +30075,93 @@
           "is_usable"
         ],
         "title": "SandboxConfig"
+      },
+      "SandboxConfigEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox_config.created",
+              "sandbox_config.updated",
+              "sandbox_config.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "sandbox_config",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/SandboxConfigEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "SandboxConfigEvent",
+        "description": "A sandbox config was created, updated, or deleted."
+      },
+      "SandboxConfigEventData": {
+        "properties": {
+          "sandbox_config": {
+            "$ref": "#/components/schemas/SandboxConfig"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sandbox_config"
+        ],
+        "title": "SandboxConfigEventData"
       },
       "SandboxConfigsResponseBody": {
         "properties": {
@@ -27479,6 +31521,133 @@
         ],
         "title": "SubmitAgentSessionToolOutputsResponseBody",
         "description": "The trailing assistant message with the submitted outputs applied."
+      },
+      "SystemActor": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "system",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "SystemActor",
+        "description": "Phoenix made the change on its own, such as in a retention job."
+      },
+      "SystemApiKeyActor": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "system_api_key",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the system API key."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The key's name when the change was made."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "name"
+        ],
+        "title": "SystemApiKeyActor",
+        "description": "A request authenticated with a system API key made the change."
+      },
+      "SystemApiKeyEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "system_api_key.created",
+              "system_api_key.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "system_api_key",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/SystemApiKeyEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "SystemApiKeyEvent",
+        "description": "A system API key was created or deleted. The payload never contains the key itself."
+      },
+      "SystemApiKeyEventData": {
+        "properties": {
+          "system_api_key": {
+            "$ref": "#/components/schemas/ApiKey"
+          }
+        },
+        "type": "object",
+        "required": [
+          "system_api_key"
+        ],
+        "title": "SystemApiKeyEventData"
       },
       "TextContentPart": {
         "properties": {
@@ -29100,6 +33269,33 @@
         "title": "UpsertOrDeleteSecretsResult",
         "description": "Result payload listing which keys were upserted and which were deleted."
       },
+      "UserActor": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "user",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the user."
+          },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "The user's username when the change was made."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "username"
+        ],
+        "title": "UserActor",
+        "description": "A user made the change, in the UI or with one of their API keys."
+      },
       "UserApiKey": {
         "properties": {
           "id": {
@@ -29150,6 +33346,197 @@
           "user"
         ],
         "title": "UserApiKey"
+      },
+      "UserApiKeyEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "user_api_key.created",
+              "user_api_key.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "user_api_key",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserApiKeyEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "UserApiKeyEvent",
+        "description": "A user API key was created or deleted. The payload never contains the key itself."
+      },
+      "UserApiKeyEventData": {
+        "properties": {
+          "user_api_key": {
+            "$ref": "#/components/schemas/UserApiKey"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_api_key"
+        ],
+        "title": "UserApiKeyEventData"
+      },
+      "UserEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "user.created",
+              "user.updated",
+              "user.deleted"
+            ],
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "user",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "UserEvent",
+        "description": "A user was created, updated, or deleted."
+      },
+      "UserEventData": {
+        "properties": {
+          "user": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LocalUser"
+              },
+              {
+                "$ref": "#/components/schemas/OAuth2User"
+              },
+              {
+                "$ref": "#/components/schemas/LDAPUser"
+              }
+            ],
+            "title": "User",
+            "discriminator": {
+              "propertyName": "auth_method",
+              "mapping": {
+                "LDAP": "#/components/schemas/LDAPUser",
+                "LOCAL": "#/components/schemas/LocalUser",
+                "OAUTH2": "#/components/schemas/OAuth2User"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "title": "UserEventData"
       },
       "ValidationError": {
         "properties": {
@@ -29211,6 +33598,79 @@
         ],
         "title": "WebAccessContext",
         "description": "User's per-turn request to expose web search / fetch tools."
+      },
+      "WebhookTestEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "webhook.test",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "webhook",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "test",
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/WebhookTestEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "WebhookTestEvent",
+        "description": "A test event, sent to check that a receiver verifies signatures."
+      },
+      "WebhookTestEventData": {
+        "properties": {},
+        "type": "object",
+        "title": "WebhookTestEventData",
+        "description": "Empty: a test event carries no resource."
       },
       "phoenix__db__types__data_stream_protocol__request_types__DynamicToolInputStreamingPart": {
         "properties": {

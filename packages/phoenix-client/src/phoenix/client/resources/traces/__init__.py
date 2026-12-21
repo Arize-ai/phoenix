@@ -14,20 +14,28 @@ from typing import (
 import httpx
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
     GET_TRACES_FILTER_EXPRESSION,
     GET_TRACES_FILTERS,
     LIST_PROJECT_TRACES,
 )
-from phoenix.client.utils.annotation_helpers import (
+from phoenix.client.utils._annotation_helpers import (
     _chunk_trace_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
     _create_trace_annotation,  # pyright: ignore[reportPrivateUsage]
     _validate_trace_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
 )
-from phoenix.client.utils.server_requirements import AsyncServerVersionGuard, ServerVersionGuard
+from phoenix.client.utils._server_requirements import AsyncServerVersionGuard, ServerVersionGuard
 
 if TYPE_CHECKING:
     import pandas as pd
+
+__all__ = [
+    "InsertedTraceAnnotation",
+    "TraceAnnotationData",
+    "Traces",
+    "AsyncTraces",
+]
+
 
 DEFAULT_TIMEOUT_IN_SECONDS = 5
 

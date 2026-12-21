@@ -56,7 +56,7 @@ dependencies = [
   "arize-phoenix-sqlean>=0.2.1",
   "cachetools",
   "python-multipart",  # see https://www.starlette.io/#dependencies
-  "arize-phoenix-evals>=4.0.0",
+  "arize-phoenix-evals>=5.1.1",
   "arize-phoenix-otel>=0.17.3",
   "fastapi>=0.142.0",  # 0.142 adds native OpenTelemetry support
   "fastmcp-slim[client,server]>=4.2.6,<5",  # client: pydantic-ai's MCPToolset, used by the agent assistant. server: the in-process MCP server mounted at /mcp.
@@ -497,7 +497,14 @@ exclude-newer-package = { arize-phoenix-client = "2099-12-31T00:00:00Z", arize-p
 # capped `python-dotenv` below the `>=1.1.0` fastmcp requires. Overriding is safe
 # because phoenix uses litellm purely as a client library and never reaches the
 # code paths those bounds guard.
+# pydantic-ai-slim[google] caps google-genai<3 (pydantic/pydantic-ai#14728 is
+# lifting it to <4 but is unreleased). phoenix-evals' Google Decisions adapter
+# needs google-genai>=3.2, so we override the cap to keep one coherent lock.
+# google-genai 3.x flips the default Gemini API version from v1beta to v1, so
+# the server's Google clients pin api_version="v1beta" to keep their prior
+# behavior (model_provider.py, model_factory.py).
 override-dependencies = [
+  "google-genai>=3.2,<4",
   "openai>=3.31.0,<4",
   "python-dotenv>=1.1.0",
 ]

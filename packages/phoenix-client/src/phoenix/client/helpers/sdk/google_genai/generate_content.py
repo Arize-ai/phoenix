@@ -183,7 +183,7 @@ def to_chat_messages_and_kwargs(
     obj: v1.PromptVersionData,
     /,
     *,
-    variables: Mapping[str, str] = MappingProxyType({}),
+    variables: Mapping[str, Any] = MappingProxyType({}),
     formatter: Optional[TemplateFormatter] = None,
 ) -> tuple[list[genai_types.Content], GoogleGenAIModelKwargs]:
     formatter = formatter or to_formatter(obj)
@@ -640,7 +640,7 @@ class _ContentConversion:
     @staticmethod
     def to_google(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
         tool_call_names: Optional[Mapping[str, str]] = None,
@@ -803,7 +803,7 @@ class _TextContentPartConversion:
     @staticmethod
     def to_google(
         obj: v1.TextContentPart,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> genai_types.Part:

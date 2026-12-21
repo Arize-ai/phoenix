@@ -37,10 +37,10 @@ from ._criteria import (
     Label,
     Name,
 )
+from ._tracing import trace
 from .decision import DecisionModel
 from .llm import LLM, PromptLike
-from .llm.prompts import PromptTemplate, Template
-from .tracing import trace
+from .llm.prompts import PromptTemplate, Template, serialize_variable_value
 from .utils import (
     _deprecate_positional_args,
     _deprecate_source_and_heuristic,
@@ -85,12 +85,7 @@ def _smart_string_coerce(value: Any) -> str:
         >>> _smart_string_coerce([1, 2, 3])
         '[1, 2, 3]'
     """
-    if isinstance(value, str):
-        return value
-    try:
-        return json.dumps(value, ensure_ascii=False)
-    except (TypeError, ValueError):
-        return str(value)
+    return serialize_variable_value(value)
 
 
 SmartString = Annotated[str, BeforeValidator(_smart_string_coerce)]
@@ -682,6 +677,8 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
         # If no explicit input_schema, build a type-aware Pydantic model:
         #   - section vars ({{#var}}, {{^var}}) → Any, passed through unchanged
         #     so pystache can iterate lists / use dicts for conditionals
+        #   - f-string vars with a format spec ({score:.2f}) → Any, so the spec
+        #     formats the original value rather than its string form
         #   - string vars ({{var}}, {var}) → SmartString, JSON-serialised if
         #     not already a string (produces valid JSON, unlike str())
         if input_schema is None:
@@ -1560,9 +1557,12 @@ def _prepare_dataframe_evaluation(
         result_df[execution_details_col] = [None] * len(dataframe)
         # Re-running an evaluator replaces its previous scores; if every row fails, no new
         # score is written, so an old column would otherwise survive next to FAILED details.
-        score_col = f"{evaluator_name}_score"
-        if score_col in result_df.columns:
-            result_df[score_col] = [None] * len(dataframe)
+        # A multi-criteria evaluator writes one score column per criterion name.
+        score_names = [evaluator_name, *(c["name"] for c in evaluator._describe_criteria())]
+        for score_name in dict.fromkeys(score_names):
+            score_col = f"{score_name}_score"
+            if score_col in result_df.columns:
+                result_df[score_col] = [None] * len(dataframe)
 
     return result_df, eval_inputs, task_inputs
 
@@ -1950,10 +1950,14 @@ async def async_evaluate_dataframe(
 
 
 __all__ = [
-    "EnforcedString",
-    "SmartString",
     "Score",
     "Criterion",
+    "DirectionType",
+    "EvalInput",
+    "EvaluatorDescription",
+    "InputMappingType",
+    "KindType",
+    "ToolSchema",
     "Evaluator",
     "LLMEvaluator",
     "ClassificationEvaluator",

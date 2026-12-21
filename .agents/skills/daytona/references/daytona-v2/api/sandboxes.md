@@ -10,6 +10,7 @@ Create, inspect, and manage sandboxes.
 - [Create a sandbox](#create-a-sandbox)
 - [Wait for sandboxes](#wait-for-sandboxes)
 - [Create a sandbox from a snapshot](#create-a-sandbox-from-a-snapshot)
+- [Create a GPU sandbox](#create-a-gpu-sandbox)
 - [Create a macOS sandbox](#create-a-macos-sandbox)
 - [Search sandboxes](#search-sandboxes)
 - [Get a sandbox](#get-a-sandbox)
@@ -19,12 +20,17 @@ Create, inspect, and manage sandboxes.
 - [Get sandbox console logs](#get-sandbox-console-logs)
 - [Sign a sandbox file URL](#sign-a-sandbox-file-url)
 - [Fork a sandbox](#fork-a-sandbox)
+- [Get the sandbox identity tokens](#get-the-sandbox-identity-tokens)
+- [Set the sandbox identity tokens](#set-the-sandbox-identity-tokens)
 - [Set sandbox labels](#set-sandbox-labels)
 - [Update a sandbox lifecycle policy](#update-a-sandbox-lifecycle-policy)
 - [Get sandbox logs](#get-sandbox-logs)
 - [Get the sandbox network policy](#get-the-sandbox-network-policy)
 - [Set a sandbox network policy](#set-a-sandbox-network-policy)
 - [Pause a sandbox](#pause-a-sandbox)
+- [Get the sandbox process exit action](#get-the-sandbox-process-exit-action)
+- [Create a sandbox process exit action](#create-a-sandbox-process-exit-action)
+- [Delete the sandbox process exit action](#delete-the-sandbox-process-exit-action)
 - [Reset a sandbox idle timer](#reset-a-sandbox-idle-timer)
 - [Restart a sandbox](#restart-a-sandbox)
 - [Resume a sandbox](#resume-a-sandbox)
@@ -38,11 +44,13 @@ Create, inspect, and manage sandboxes.
 
 `GET /events/{region}`
 
+Opens a WebSocket that streams sandbox state changes. Mint a ticket with `POST /events/{region}/ticket` at the same base URL and request the subprotocols `daytona.events.v1, daytona.ticket.<ticket>` in the `Sec-WebSocket-Protocol` header; the server answers 101 with `daytona.events.v1`, and a missing, expired or already used ticket answers 401. Then send `{"type":"subscribe","ids":[{"id":"<sandbox ID>"}]}` text frames: each ID is answered with a `snapshot` frame carrying its current `status` and `version`, or an `error` frame, and then with an `event` frame for each change.
+
 ### Parameters
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `region` | path | string | Yes | The event stream region tag, or `_` when sandbox IDs carry no region tag |
+| `region` | path | string | Yes | The region ID of the sandboxes to stream, as listed by `GET /regions` (a region-tagged sandbox ID ends with it), or `_` when sandbox IDs carry no region |
 
 ### Responses
 
@@ -60,13 +68,15 @@ Create, inspect, and manage sandboxes.
 
 `POST /events/{region}/ticket`
 
+Returns a single-use ticket that opens the sandbox event stream at `GET /events/{region}`, valid for `expires_in_ms` after it is minted. Send both requests to the same base URL: the `api_base_url` that `GET /regions` lists for the region. Present the ticket in the `Sec-WebSocket-Protocol` header as `daytona.events.v1, daytona.ticket.<ticket>`; it is not accepted as a bearer token or a query parameter.
+
 **Auth:** `api_key` (`read:sandboxes`), `platform_token` (`read:sandboxes`)
 
 ### Parameters
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `region` | path | string | Yes | The event stream region tag, or `_` when sandbox IDs carry no region tag |
+| `region` | path | string | Yes | The region ID of the sandboxes to stream, as listed by `GET /regions` (a region-tagged sandbox ID ends with it), or `_` when sandbox IDs carry no region |
 
 ### Responses
 
@@ -84,6 +94,8 @@ Create, inspect, and manage sandboxes.
 ## List sandboxes
 
 `GET /sandboxes`
+
+Deprecated: use `GET /sandboxes/search` to list the project's sandboxes.
 
 **Auth:** `api_key` (`read:sandboxes`), `platform_token` (`read:sandboxes`)
 
@@ -131,7 +143,10 @@ Creates a Linux sandbox when Linux sandboxes are available to the organization.
 | `disk_mib` | integer (int32) \| null | No | Writable disk size in MiB. |
 | `env` | map of string | No | Sandbox-specific environment variables (real values, verbatim). Names must be POSIX-ish identifiers (`[A-Za-z_][A-Za-z0-9_]*`). Names the platform reserves for its own use, including every `DAYTONA_*` name other than `DAYTONA_API_URL`, `DAYTONA_OTEL_ENDPOINT` and `DAYTONA_DOCKER_START` (so `DAYTONA_SANDBOX_TOKEN` too), fail the create with 400 naming the key. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
+| `identity` | null \| [SandboxIdentitySettings](./schemas.md#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`). Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | No | Identity token bindings: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. |
 | `image` | string \| null | No | Image name or `img_…` id. Omit to boot the platform default image. |
+| `kvm` | boolean | No | Whether the sandbox gets nested virtualization: it boots with `/dev/kvm`, so it can run virtual machines of its own. Requires kvm sandboxes to be enabled for the organization. A kvm sandbox cannot be persistent and cannot have volumes, project secrets, a desktop or a network policy. Defaults to `false`. |
 | `labels` | map of string | No | User-defined labels. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](./schemas.md#updatesandboxlifecyclepolicyrequest) | No | Automatic timeout and idle-expiry behavior. |
 | `memory_max_mib` | integer (int32) \| null | No | Per-sandbox memory limit in MiB. Defaults to the most memory a sandbox can have. |
@@ -234,6 +249,63 @@ Creates a Linux sandbox from a snapshot when Linux sandboxes are available to th
 
 ---
 
+## Create a GPU sandbox
+
+`POST /sandboxes/gpu`
+
+Creates a GPU sandbox when GPU sandboxes are available to the organization.
+
+**Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
+
+### Request Body
+
+`application/json`: [CreateGpuSandboxRequest](./schemas.md#creategpusandboxrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `cores_max` | number (double) \| null | No | Maximum CPU, in cores (1 core = 2 vCPUs): the size the sandbox boots at. A positive multiple of 0.5, at most the per-card bound (8 cores by default) times `gpu`; absent => that maximum. With `gpu_type` `gb10`, the CPU sandbox cap instead. Set equal to `cpu` for a fixed shape. |
+| `cpu` | number (double) \| null | No | Reserved CPU, in cores (1 core = 2 vCPUs). Absent => 8 (16 vCPUs); with `gpu_type` `gb10`, the CPU sandbox default. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `disk_max_mib` | integer (int32) \| null | No | Disk limit in MiB: the writable layer's size, at most the per-card bound (1048576, 1 TiB, by default) times `gpu`; absent => that maximum. With `gpu_type` `gb10`, the CPU sandbox cap instead. When the image is a disk capture, it must equal the captured disk size or be absent. |
+| `disk_mib` | integer (int32) \| null | No | Reserved disk in MiB. Absent => 524288 (512 GiB); with `gpu_type` `gb10`, the CPU sandbox default. |
+| `env` | map of string | No | Environment variables defined when the sandbox is created. |
+| `gpu` | integer (int32) | Yes | Number of GPUs passed through to the sandbox's virtual machine. Each one is a whole card that no other sandbox uses. Must be 1 with `gpu_type` `gb10`, which takes a whole DGX Spark. |
+| `gpu_type` | null \| [GpuTypeSelector](./schemas.md#gputypeselector) | No | The GPU type to run on, or several in order of preference. Absent means any type the platform offers by default. An unknown type is a 400 that lists the valid ones. `gb10` takes a whole DGX Spark (one container with its one GPU) and cannot be listed with other types. |
+| `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
+| `identity` | null \| [SandboxIdentitySettings](./schemas.md#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`). Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | No | Identity token bindings: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. Not supported with `gpu_type` `gb10`. |
+| `image` | string | Yes | Image ID or name. |
+| `labels` | map of string | No | User-defined labels. |
+| `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](./schemas.md#updatesandboxlifecyclepolicyrequest) | No | Automatic timeout and idle-expiry behavior. |
+| `memory_max_mib` | integer (int32) \| null | No | Memory limit in MiB. The guest holds all of its memory from boot, so its limit is `memory_mib`: when given, it must equal an explicit `memory_mib`. |
+| `memory_mib` | integer (int32) \| null | No | Reserved memory in MiB: the guest's size, at least 2048 per GPU card by default. Absent => 196608 (192 GiB); with `gpu_type` `gb10`, the CPU sandbox default and no per-card minimum. |
+| `name` | string \| null | No | Sandbox name. A name is generated when omitted. |
+| `network_policy` | null \| [SetSandboxNetworkPolicyRequest](./schemas.md#setsandboxnetworkpolicyrequest) | No | Outbound network rules applied to the sandbox. |
+| `ports` | array of [PortMapping](./schemas.md#portmapping) | No | Ports exposed when the sandbox starts. |
+| `region_id` | string \| null | No | The region to create the sandbox in. Any listed region, including `earth` (anywhere). When omitted: the project's default region, then the organization's, then `earth`. |
+| `secrets` | array of [SandboxSecretAttachment](./schemas.md#sandboxsecretattachment) | No | Project secrets to attach. Each is a secret name, injected under an environment variable of the same name, or an object that names the variable: `{"name": "tenant-a-openai", "env": "OPENAI_API_KEY"}`. |
+| `user` | string \| null | No | Default operating-system user. |
+| `volumes` | array of [VolumeMount](./schemas.md#volumemount) | No | Bucket volumes to mount before the sandbox's entrypoint starts. A disk volume is a 400. |
+| `wait_seconds` | integer (int64) \| null | No | Seconds to wait before returning. Defaults to 3; `0` returns immediately. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 202 | Accepted: the GPU sandbox create | [SandboxCreateOperation](./schemas.md#sandboxcreateoperation) (`application/json`) |
+| 400 | The body, create timeout, or wait duration is invalid, the GPU type is unknown, the GPU count is above what the type allows, the memory request is below the per-GPU minimum, or no GPU machine in the region could ever hold the request (`BAD_REQUEST` or `CREATE_TTL_OUT_OF_RANGE`), or the network policy's domain rules explicitly disable default deny (`NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 402 | The organization is suspended (`ORG_SUSPENDED`), the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`), or the organization has no paid balance that covers GPU usage (`INSUFFICIENT_BALANCE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The organization does not have GPU sandboxes available (`FEATURE_NOT_ENABLED`), or its GPU access is under review (`GPU_ACCESS_UNDER_REVIEW`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Image not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The image or requested sandbox configuration conflicts with the request (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 413 | The request body is too large (`CREATE_BODY_TOO_LARGE`). The request metadata is too large (`PAYLOAD_TOO_LARGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 502 | The organization GPU limit could not be verified (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | Sandbox creation is temporarily unavailable, or every DGX Spark in the region holds a sandbox: a DGX Spark runs one sandbox at a time, so retry after one is deleted (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
 ## Create a macOS sandbox
 
 `POST /sandboxes/macos`
@@ -254,6 +326,8 @@ Creates a macOS sandbox on a Mac reservation of the organization. The sizes of t
 | `disk_mib` | integer (int32) \| null | No | Disk for this sandbox in MiB, macOS included, at least 81920. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). For a create from a captured image, omitted or null uses the image's `disk_mib`, and a smaller value returns 400. The disk and the disk volumes must fit the disk space of the sandbox's Mac (`sandbox_disk_mib` in `GET /mac-models`). |
 | `env` | map of string | No | Sandbox-specific environment variables. Names must be valid environment variable names. |
 | `idempotency_key` | string \| null | No | Idempotency key; the `Idempotency-Key` header wins if both are set. It also covers a reservation the create buys: a retry never buys two. |
+| `identity` | null \| [SandboxIdentitySettings](./schemas.md#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`), as on the Linux create. Requires permission to read the project's secrets when set. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | No | Identity token bindings, as on the Linux create: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. |
 | `image` | string | Yes | The macOS image, by name or `img_…` id: a platform macOS image, typically `base-macos`, or a macOS image of this project in the request's region, such as an image captured from a macOS sandbox. |
 | `labels` | map of string | No | User-defined labels. Not visible inside the sandbox. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](./schemas.md#updatesandboxlifecyclepolicyrequest) | No | Sandbox lifecycle policy: idle stop and delete timeouts and a wall-clock deadline. Use `POST /sandboxes/{id}/pause` to pause a macOS sandbox. Project lifecycle defaults do not apply to macOS: omitted fields use platform defaults. |
@@ -298,7 +372,7 @@ Searches the project's sandboxes using the supplied filters. Results may be brie
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `q` | query | string | No | Free text over the sandbox `name` and `image_ref`. A value that is a sandbox ID matches that sandbox exactly. |
+| `q` | query | string | No | Free text over the sandbox `name` and `image_ref`, plus any case-insensitive substring of the name. A value that is a sandbox ID matches that sandbox exactly. |
 | `name_prefix` | query | string | No | `name` starts with this string (case-sensitive). |
 | `id_prefix` | query | string | No | The sandbox ID starts with this string. |
 | `status` | query | array of [SandboxStatus](./schemas.md#sandboxstatus) | No | Comma-separated lifecycle statuses. An unrecognized value answers 400. |
@@ -529,6 +603,7 @@ Forks a persistent Linux, Windows or macOS sandbox. A Windows fork requires `win
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `sandbox_id` | path | string | Yes | The sandbox ID |
+| `Idempotency-Key` | header | string \| null | No | Fork keys are scoped to the project on the regional API that owns the source; the same key on another regional API is a separate operation. Use 1 to 256 printable ASCII characters after trimming. Retry the same source and options with the same key to get the original fork ID and its current status. Omitting an option and sending its default are equivalent. Use a new key for a new fork. A delete request for the fork releases its key. |
 
 ### Request Body
 
@@ -541,21 +616,92 @@ Omit the body to use the default name and the memory setting for the source's cl
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox fork | [ForkSandboxOperation](./schemas.md#forksandboxoperation) (`application/json`) |
-| 400 | The fork cannot be placed with the requested settings (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The idempotency key is invalid, or the fork cannot be placed with the requested settings (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). The source sandbox is on hold (`SANDBOX_ABUSE_HOLD`). Windows or macOS sandbox creation is not enabled for the organization, or the source or project has zero data retention (`FEATURE_NOT_ENABLED`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The class or requested fork mode is unsupported, or Windows memory forks are not enabled for the organization or supported for this source (`NOT_SUPPORTED_FOR_CLASS`). The source state or configuration prevents the fork, the source changed state, or another fork is in progress (`CONFLICT`). The sandbox is still starting, stopping or pausing, or its previous fork is still being recorded; retry after the delay in the Retry-After header (`SANDBOX_TRANSITION_IN_PROGRESS`). The source's secrets changed during the fork; retry (`SECRETS_TRANSITION_IN_PROGRESS`). The macOS source disk is not ready; retry later (`DISK_NOT_READY`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The class or requested fork mode is unsupported, or Windows memory forks are not enabled for the organization or supported for this source (`NOT_SUPPORTED_FOR_CLASS`). The idempotency key was used for a different fork, the source state or configuration prevents the fork, the source changed state, or another fork is in progress (`CONFLICT`). The sandbox is still starting, stopping or pausing, or its previous fork is still being recorded; retry after the delay in the Retry-After header (`SANDBOX_TRANSITION_IN_PROGRESS`). The source's secrets changed during the fork; retry (`SECRETS_TRANSITION_IN_PROGRESS`). The macOS source disk is not ready; retry later (`DISK_NOT_READY`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 410 | The fork created with the idempotency key is no longer available (`GONE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | The organization's Windows sandbox limit could not be verified; retry shortly (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | The fork is temporarily unavailable, including when there is no capacity for a child where the Windows source runs (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
+## Get the sandbox identity tokens
+
+`GET /sandboxes/{sandbox_id}/identity`
+
+**Auth:** `api_key` (`read:sandboxes`, `read:secrets`), `platform_token` (`read:sandboxes`, `read:secrets`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `sandbox_id` | path | string | Yes | The sandbox ID |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The sandbox identity tokens | [SandboxIdentity](./schemas.md#sandboxidentity) (`application/json`) |
+| 400 | The sandbox does not support identity tokens (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Set the sandbox identity tokens
+
+`PUT /sandboxes/{sandbox_id}/identity`
+
+Replaces the sandbox's identity token bindings and fetch endpoint, which share their revision and `ETag` with the sandbox secrets. Each binding puts a placeholder in an environment variable of the sandbox; a request the sandbox sends over verified TLS to one of the binding's `allowed_domains` carries a short-lived identity token in place of the placeholder. With `fetch`, the sandbox fetches identity tokens for the listed audiences from `http://169.254.255.1:15082`.
+
+**Auth:** `api_key` (`write:sandboxes`, `read:secrets`), `platform_token` (`write:sandboxes`, `read:secrets`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `sandbox_id` | path | string | Yes | The sandbox ID |
+| `If-Match` | header | string | Yes | The `ETag` from the last read or update of these identity tokens or of the sandbox secrets |
+
+### Request Body
+
+Full replacement of the sandbox's identity token bindings and fetch endpoint.
+
+`application/json`: [SetSandboxIdentityRequest](./schemas.md#setsandboxidentityrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `fetch` | null \| [SandboxIdentityFetch](./schemas.md#sandboxidentityfetch) | No | The identity token fetch endpoint. Omit it, or send null, to remove it. |
+| `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | Yes | The complete desired set of identity token bindings. A binding that keeps its name keeps its placeholder. Required; send `[]` to remove every binding. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 202 | Accepted: the sandbox identity tokens update | [SandboxIdentity](./schemas.md#sandboxidentity) (`application/json`) |
+| 400 | The request is invalid, or the sandbox does not support identity tokens (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | A sandbox transition, memory snapshot or fork is in progress (`SECRETS_TRANSITION_IN_PROGRESS`). The sandbox has failed, was deleted or is lost (`CONFLICT`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 412 | The desired revision is stale (`STALE_SECRETS_REVISION`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 428 | The If-Match header is missing (`IF_MATCH_REQUIRED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | Identity tokens are not available for this sandbox right now (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
 ## Set sandbox labels
 
 `PUT /sandboxes/{sandbox_id}/labels`
+
+Replaces the sandbox labels. Adding, removing or changing a label that one of the sandbox's identity tokens carries as a claim also requires permission to read the project's secrets.
 
 **Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
 
@@ -692,7 +838,7 @@ Updates the supplied lifecycle settings. Omitted settings remain unchanged.
 
 ### Request Body
 
-Full replacement. Send a JSON object to set the policy, or `null` to reset the sandbox to open network access. An empty body is rejected. With a non-null `allow_domains`, `block_all` defaults to `true` and setting it to `false` is rejected (`NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`). A non-empty `allow_cidrs` without default deny or a domain gate has no effect and is rejected (`400 BAD_REQUEST`). CIDRs with host bits set are rejected with the canonical network in the message. An `outbound_proxy` is rejected on macOS sandboxes (`400 BAD_REQUEST`) and while the feature is not enabled (`503 SERVICE_UNAVAILABLE`).
+Full replacement. Send a JSON object to set the policy, or `null` to reset the sandbox to open network access. An empty body is rejected. With a non-null `allow_domains`, `block_all` defaults to `true` and setting it to `false` is rejected (`NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`). A non-empty `allow_cidrs` without default deny or a domain gate has no effect and is rejected (`400 BAD_REQUEST`). CIDRs with host bits set are rejected with the canonical network in the message. An `outbound_proxy` is rejected while the feature is not enabled (`503 SERVICE_UNAVAILABLE`), and so is `outbound_proxy.identity` while sandbox identity is not enabled. Setting `outbound_proxy.identity` requires permission to read the project's secrets, unless the current policy already sends the identity token to the same proxy `url`. Adding a proxy on macOS also requires macOS proxy support to be enabled (`400 BAD_REQUEST`). On macOS, intercepted web traffic goes through the proxy even when the destination is in `allow_cidrs`. Removing the proxy from a running or paused macOS sandbox can be refused (`409 MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`); stop the sandbox first.
 
 `application/json`: null \| [SetSandboxNetworkPolicyRequest](./schemas.md#setsandboxnetworkpolicyrequest)
 
@@ -705,7 +851,7 @@ Full replacement. Send a JSON object to set the policy, or `null` to reset the s
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | A sandbox transition is in progress (`NETWORK_POLICY_TRANSITION_IN_PROGRESS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | A sandbox transition is in progress (`NETWORK_POLICY_TRANSITION_IN_PROGRESS`), or a macOS sandbox must stop before removing the proxy (`MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 412 | The desired revision is stale (`STALE_NETWORK_POLICY_REVISION`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 428 | The If-Match header is missing (`IF_MATCH_REQUIRED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -733,8 +879,106 @@ Full replacement. Send a JSON object to set the policy, or `null` to reset the s
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The sandbox class does not support pausing (`NOT_SUPPORTED_FOR_CLASS`). The sandbox has attached volumes, is not running, or its configuration does not allow pausing (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox class does not support pausing (`NOT_SUPPORTED_FOR_CLASS`); a Windows sandbox can be paused only when the organization has Windows pause enabled. The sandbox has attached volumes, is not running, its configuration does not allow pausing, or its host cannot pause it right now (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Get the sandbox process exit action
+
+`GET /sandboxes/{sandbox_id}/process-exit-action`
+
+**Auth:** `api_key` (`read:sandboxes`), `platform_token` (`read:sandboxes`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `sandbox_id` | path | string | Yes | The sandbox ID |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The process exit action | [SandboxProcessExitAction](./schemas.md#sandboxprocessexitaction) (`application/json`) |
+| 400 | The sandbox ID names another kind of resource (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox class does not support process exit actions (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not running, or does not support process exit actions yet (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | The sandbox did not answer; retry shortly (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Create a sandbox process exit action
+
+`POST /sandboxes/{sandbox_id}/process-exit-action`
+
+Deletes, stops or pauses the sandbox when a process inside it exits. The sandbox must be running, and it holds one process exit action at a time. A `delete` action also needs the permission to delete the sandbox.
+
+**Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `sandbox_id` | path | string | Yes | The sandbox ID |
+
+### Request Body
+
+`application/json`: [CreateSandboxProcessExitActionRequest](./schemas.md#createsandboxprocessexitactionrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `action` | [ProcessExitActionKind](./schemas.md#processexitactionkind) | Yes | What to do with the sandbox once the process exits. |
+| `delay_seconds` | integer (int64) | No | Seconds to wait after the process exits before the action runs. |
+| `pid` | integer (int32) | Yes | The process to watch, by its id inside the sandbox. It must be running. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 201 | The created process exit action | [SandboxProcessExitAction](./schemas.md#sandboxprocessexitaction) (`application/json`) |
+| 400 | The body is invalid, the process is not running in the sandbox, or the sandbox ID names another kind of resource (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The required permission is missing (`FORBIDDEN`). The sandbox has zero data retention, which allows no stop or pause action (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox class does not support process exit actions, or the action (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not running, cannot take the action, already has a process exit action, or does not support process exit actions yet (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | The sandbox did not answer; retry shortly (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Delete the sandbox process exit action
+
+`DELETE /sandboxes/{sandbox_id}/process-exit-action`
+
+Cancels the process exit action named by `If-Match`, unless it has already fired. Cancelling a `delete` action, or one whose `created_at` is `null`, also needs the permission to delete the sandbox.
+
+**Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `sandbox_id` | path | string | Yes | The sandbox ID |
+| `If-Match` | header | string | Yes | The `id` of the process exit action to cancel |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 204 | Process exit action deleted |  |
+| 400 | The If-Match header is not a process exit action ID, or the sandbox ID names another kind of resource (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Sandbox or process exit action not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox class does not support process exit actions (`NOT_SUPPORTED_FOR_CLASS`). The action has already fired, the sandbox is not running, or it does not support process exit actions yet (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 412 | Another process exit action is armed, and stays armed (`STALE_PROCESS_EXIT_ACTION`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 428 | The If-Match header is missing (`IF_MATCH_REQUIRED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | The sandbox did not answer; retry shortly (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -767,9 +1011,11 @@ Full replacement. Send a JSON object to set the policy, or `null` to reset the s
 
 `POST /sandboxes/{sandbox_id}/restart`
 
-Restarts a running persistent sandbox: it stops and keeps its disk, then
-starts again. Running processes and memory are not kept. Linux and Windows
-sandboxes only.
+Restarts a running sandbox: a persistent Linux or Windows sandbox stops and
+starts again, and a GPU sandbox that runs in a virtual machine reboots in
+place, keeping its GPUs and address. The disk is kept; running processes and
+memory are not. Other GPU sandboxes, such as a DGX Spark one (`gpu_type`
+`gb10`), cannot be restarted.
 
 **Auth:** `api_key` (`write:sandboxes`), `sandbox_token`, `sandbox_token`, `platform_token` (`write:sandboxes`)
 
@@ -783,13 +1029,14 @@ sandboxes only.
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 202 | Accepted: the sandbox restart. The sandbox stops, then starts again; `status` is the sandbox's status at acceptance, `stopping` | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
+| 202 | Accepted: the sandbox restart. `status` is the sandbox's status at acceptance: `stopping` for a sandbox that stops and starts again, `running` for a GPU sandbox that reboots in place: its guest has gone down when this answers, and its toolbox answers again once the rebooted guest is up | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The sandbox class does not support restarting (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not persistent or not running (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox class does not support restarting (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not persistent, not running, already restarting, or cannot reboot in place (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | The restart could not be started; try again. Or a GPU sandbox's restart is still under way (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -810,6 +1057,7 @@ sandboxes only.
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox resume | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
+| 400 | The sandbox has a network policy, which a Windows sandbox cannot enforce (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -849,6 +1097,8 @@ sandboxes only.
 
 `PUT /sandboxes/{sandbox_id}/secrets`
 
+On a running macOS sandbox, new processes inherit newly attached placeholders, but existing processes keep their original environment. After the sandbox applies the revision, it stops substituting the detached secret's value even if its placeholder remains in the environment.
+
 **Auth:** `api_key` (`write:sandboxes`, `read:secrets`), `platform_token` (`write:sandboxes`, `read:secrets`)
 
 ### Parameters
@@ -873,7 +1123,7 @@ Full replacement of the secrets attached to the sandbox, by project secret name 
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox secrets update | [SandboxSecrets](./schemas.md#sandboxsecrets) (`application/json`) |
-| 400 | The request is invalid, names an unknown secret, moves an attached secret to another variable, or the sandbox class is unsupported (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The request is invalid, names an unknown secret, moves an attached secret to another variable, attaches a secret under the variable of an identity token binding, or the sandbox class is unsupported (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -914,7 +1164,15 @@ Full replacement of the secrets attached to the sandbox, by project secret name 
 
 `POST /sandboxes/{sandbox_id}/start`
 
-macOS: Starts the sandbox with its disk and size on any Mac of the organization. After a start on a different Mac, iCloud asks the user to sign in again. If the organization has no Mac reservation in the region and auto-reserve is on, the start buys one.
+Cold-boots a paused or stopped persistent sandbox from its disk, discarding
+saved memory and processes; use POST /sandboxes/{sandbox_id}/resume to restore
+memory from a paused sandbox.
+
+macOS first stops a paused sandbox, then boots its disk on an eligible Mac of
+the organization (sign in to iCloud again on a different Mac).
+macOS buys a reservation when the organization has none in the region and
+auto-reserve is enabled; a legacy disk instead requires its own Mac under its
+own active reservation.
 
 **Auth:** `api_key` (`write:sandboxes`), `platform_token` (`write:sandboxes`)
 
@@ -928,7 +1186,7 @@ macOS: Starts the sandbox with its disk and size on any Mac of the organization.
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 202 | Accepted: the sandbox start | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
+| 202 | Accepted: the sandbox start. A paused macOS sandbox stops before its disk is booted and answers with status `stopping`, as does a repeated start while it is still stopping or its disk is still being saved; other accepted starts answer with status `assigned`. A start refused after the asynchronous stop leaves the sandbox stopped with the reason in its error | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`). The organization's balance is too low for the Mac reservation auto-reserve buys (`INSUFFICIENT_BALANCE`), or that reservation's charge did not succeed (`CHARGE_FAILED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). macOS sandboxes are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |

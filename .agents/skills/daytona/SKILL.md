@@ -17,10 +17,8 @@ Check which version the code or project targets before you write or change it.
 |---|---|---|
 | SDK entry point | `daytona.v2.create()` | `daytona.create()` |
 | SDK version | Python and TypeScript `2.x`; Go module `go.daytona.com/sdk/v2` | Python and TypeScript `0.x`, or `2.x` through the `daytona.v0` namespace; Go module `github.com/daytona/clients/sdk-go` |
-| SDK languages | Python, TypeScript, Go | Python, TypeScript, Java, Go, Ruby |
 | API base URL | `https://api.daytona.com` | `https://app.daytona.io/api` |
 | Dashboard | `https://app.daytona.com` | `https://app.daytona.io` |
-| Linux sandbox lifecycle | Ephemeral: no stop, start, or archive. Delete discards the filesystem. | Stop, start, archive |
 | CLI install (macOS) | `brew install daytonaio/cli/daytona` | `brew install daytonaio/cli/daytona-v0` |
 
 1. **Existing code:** use the version the code already targets. Check the installed SDK version (`pip show daytona`, `package.json`, the Go module path in `go.mod`), the SDK calls (`daytona.v2` or not), and the API host.

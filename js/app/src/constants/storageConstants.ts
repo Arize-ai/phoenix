@@ -19,6 +19,8 @@ export const FEATURE_FLAGS_STORAGE_KEY = "arize-phoenix-feature-flags";
 /** Prefix react-resizable-panels writes `useDefaultLayout` layouts under. */
 export const PANEL_LAYOUT_STORAGE_KEY_PREFIX = "react-resizable-panels:";
 export const DRAWER_SIZE_STORAGE_KEY_PREFIX = "arize-phoenix-drawer-";
+export const PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX =
+  "arize-phoenix-playground-workspace-";
 
 // Tables and views
 export const PROMPTS_TABLE_STORAGE_KEY = "arize-phoenix-prompts-table";

@@ -148,6 +148,7 @@ The price of reserving one Mac for a period.
 - `id` _string_
 - `defaultModel` _string_
 - `models` _readonly MacCatalogModel\[\]_
+- `maxReservationPeriods?` _number_ - Most periods one request can buy or add. Absent if the API does not report it.
 
 ***
 
@@ -162,6 +163,7 @@ A dedicated-Mac reservation. Timestamps are RFC 3339 strings.
 - `projectId` _string_
 - `region` _string_
 - `autoRenew` _boolean_
+- `autoRenewWhenEmpty?` _boolean_ - Whether automatic renewal also applies when no sandbox uses the Mac.
 - `slotsUsed` _number_
 - `model?` _string_
 - `capacity?` _MacResources_

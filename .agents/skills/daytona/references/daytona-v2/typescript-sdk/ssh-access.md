@@ -4,9 +4,9 @@ Access your sandboxes over SSH with a sandbox access token or a project API key.
 
 SSH access is encrypted access to a sandbox over the SSH (Secure Shell) network protocol. Local tools such as terminals and IDEs use it to edit and run code inside the sandbox.
 
-Daytona serves SSH access to every sandbox at the SSH gateway of the sandbox's region. Each session reaches a shell or a forwarded port inside one sandbox, and it stays open for as long as that sandbox runs.
+Daytona serves SSH access to every sandbox at the SSH gateway of the sandbox's region. Each session is a shell or a forwarded port inside one sandbox, with the files and programs of that sandbox.
 
-Use SSH access to connect an IDE to a sandbox, or to open a shell in it from your terminal. To hand SSH access to a person or a CI job, give it an SSH token instead of an API key. The token is limited to a single sandbox.
+Use SSH access to connect an IDE to a sandbox, or to open a shell in it from your terminal. Your local tools then work on the code in the sandbox as if it were on your machine.
 
 ## Contents
 
@@ -25,15 +25,15 @@ Use SSH access to connect an IDE to a sandbox, or to open a shell in it from you
 
 SSH access is used when a local tool needs a shell or a TCP connection inside a sandbox.
 
-- **IDE remote development.** VS Code and JetBrains IDEs connect over SSH, then edit and run code in the sandbox. JetBrains Gateway installs the selected IDE in the sandbox. Each IDE takes the SSH command from the dashboard as its connection URL.
+- **IDE remote development.** VS Code and JetBrains IDEs connect over SSH, then edit and run code in the sandbox.
 
 - **Local terminals.** A developer opens a shell in the sandbox from their own terminal, with no software installed in the sandbox. Resizing the local window resizes the remote shell.
 
-- **File transfer.** `scp` and `sftp` copy files between your computer and the sandbox with the standard OpenSSH clients. Relative paths resolve against the [working directory](#session-environment) of the session.
+- **File transfer.** `scp` and `sftp` copy files between your computer and the sandbox with the standard OpenSSH clients.
 
-- **Scripts and pipelines.** A one-shot command returns the exit code of the remote command, with stdout and stderr on separate streams. Input piped into `ssh` reaches the remote command. Closing stdin on the client half-closes the remote stdin, so piped commands end once they consume the input.
+- **Scripts and pipelines.** A one-shot command returns the exit code of the remote command, with stdout and stderr on separate streams. Input piped into `ssh` reaches the remote command.
 
-- **Local service access.** Local port forwarding connects a local port to a database or web server in the sandbox, without exposing it to the internet. The target address resolves inside the sandbox, so `localhost:8080` reaches a service bound there. Remote forwarding with `-R` is not supported.
+- **Local service access.** Local port forwarding connects a local port to a database or web server in the sandbox, without exposing it to the internet.
 
 ## SSH gateway
 
@@ -48,6 +48,10 @@ ssh -p 2222 '<sandboxId>#<token>'@<sshGatewayHost>
 | **Flag** | **Description** |
 | --- | --- |
 | `-p` | Sets the port of the SSH gateway. |
+
+> **Notes:**
+>
+> - **Compatibility:** The gateway reads the credential only from the username, so it never asks for a password or a key.
 
 ## Connect to a sandbox
 
@@ -74,7 +78,15 @@ daytona sandbox ssh {sandboxId} -L 8080:localhost:8080
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<sandbox-id>` | Sets the sandbox to connect to.<br />**Required**<br />**Format:** a sandbox ID |
+| `[command]` | Sets the command to run in the sandbox instead of an interactive shell.<br />**Format:** a command and its arguments |
 | `-L` | Forwards a local port to an address that resolves inside the sandbox.<br />**Format:** LOCAL_PORT:HOST:PORT |
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be running, unless [wake on request](./lifecycle.md#wake-on-request) starts it. The OpenSSH `ssh` client must be on your PATH.
+> - **Compatibility:** CLI flags go before the sandbox ID, and every argument after the sandbox ID goes to `ssh`.
+> - **Effects:** Each connection uses a new SSH token that expires after five minutes, and the open session outlives it.
 
 **API:**
 
@@ -87,9 +99,14 @@ curl 'https://api.daytona.com/sandboxes/{sandboxId}' \
 ssh -p 2222 '<sandboxId>#<token>'@<sshGatewayHost>
 ```
 
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be running, unless [wake on request](./lifecycle.md#wake-on-request) starts it.
+> - **Effects:** The response holds ssh_gateway_host and ssh_gateway_port, so connect to that host and port.
+
 ### Create an SSH token
 
-Create an SSH token to hand SSH access to one sandbox without sharing a project-wide credential. An access token is a credential that grants a limited set of operations for a limited time.
+Create an SSH token to hand SSH access to one sandbox without sharing a project-wide credential. An access token is a short-lived credential that grants a fixed set of operations on one resource.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -103,19 +120,30 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
-const token = await sandbox.createAccessToken({ operations: ['ssh'], ports: [], ttlSeconds: 3600 })
+// [!code word:'ssh':1]
+const token = await sandbox.createAccessToken({ operations: ['ssh'], ports: [], ttlSeconds: 3600 }) // [!code highlight] [!code word:createAccessToken:1]
 console.log(`ssh -p 2222 '${sandbox.id}#${token.accessToken}'@<sshGatewayHost>`)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `operations` | Sets the operations the token allows.<br />**Default:** every operation the caller can grant<br />**Value:** `toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `desktop`, `ssh`, `sandbox:stop`, `sandbox:pause`, or `sandbox:delete` |
-| `ports` | Sets the private preview ports the token reaches.<br />**Default:** every private preview port of the sandbox<br />**Format:** a list of port numbers from 1 to 65535, other than 2280, 2281, and 22220, with duplicates merged and at most 128 different ports<br />**Value:** `[]` for no private preview port |
-| `ttlSeconds` | Sets the token lifetime in seconds.<br />**Default:** the deployment default, `3600` unless the deployment overrides it<br />**Minimum:** `1`<br />**Maximum:** the deployment cap, `86400` by default |
+| `operations` | Sets the operations that the token grants.<br />**Default:** every operation that the caller can grant<br />**Value:** any of `toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `desktop`, `ssh`, `sandbox:stop`, `sandbox:pause`, and `sandbox:delete`, or `[]` for preview ports only |
+| `ports` | Sets the private preview ports that the token can reach.<br />**Default:** all ports<br />**Maximum:** 128 ports<br />**Format:** ports from `1` to `65535`, except the sandbox daemon ports 2280, 2281, and 22220<br />**Value:** `[]` for no ports |
+| `ttlSeconds` | Sets the token lifetime in seconds.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400` |
+
+> **Notes:**
+>
+> - **Effects:** The gateway checks the token only when a client connects, so an open session stays open after the token expires.
 
 ## Run commands and transfer files
 
 Run commands and transfer files to work in a sandbox from a local terminal or script. An SSH client runs one command or an interactive shell on the remote host, and file transfer clients copy files over the same protocol.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **SSH** tab
+4. Copy a command in the **Examples** section
+5. Run the command in your terminal
 
 **CLI:**
 
@@ -141,6 +169,10 @@ sftp -P 2222 '<sandboxId>#<token>'@<sshGatewayHost>
 | `-p` | Sets the port of the SSH gateway for ssh. |
 | `-P` | Sets the port of the SSH gateway for scp and sftp. |
 
+> **Notes:**
+>
+> - **Effects:** A one-shot command keeps the sandbox active until it exits, while an interactive session counts as activity only when you type. Closing the connection ends the remote command.
+
 ## Forward ports
 
 Forward ports to reach a service in a sandbox from a local computer. Local port forwarding listens on a local port and carries each connection through the SSH connection to a remote address.
@@ -157,6 +189,11 @@ ssh -p 2222 -N -L 8080:localhost:8080 '<sandboxId>#<token>'@<sshGatewayHost>
 | `-L` | Forwards a local port to an address that resolves inside the sandbox.<br />**Format:** LOCAL_PORT:HOST:PORT |
 | `-N` | Runs no remote command, so the connection only forwards ports. |
 | `-p` | Sets the port of the SSH gateway. |
+
+> **Notes:**
+>
+> - **Compatibility:** The gateway refuses remote forwarding with `-R`, so only local forwarding works.
+> - **Effects:** A forward counts as sandbox activity only while your computer sends data through it.
 
 ## Connect from an IDE
 
@@ -183,9 +220,9 @@ JetBrains IDEs are development environments that connect to remote hosts through
 
 A session environment is the shell, the working directory, and the terminal that a remote login starts in. The server that accepts the login sets them up before the first command runs.
 
-The session environment of a Linux sandbox is the shell and working directory that its SSH sessions start in, taken from the sandbox and its image. A session has no idle timeout of its own.
+The session environment of a sandbox is the shell and working directory that its SSH sessions start in, taken from the sandbox and its image. Every session of the sandbox starts in it, whether it opens a shell, runs one command, or copies files.
 
-Run one-shot commands and file transfers in the same shell and working directory as an interactive session, with no setup of their own. To change where sessions start, set the working directory and shell in the [image](./images.md) of the sandbox.
+Rely on the session environment to run commands or copy files over SSH without setup. To change where sessions start, set the working directory and shell in the [image](./images.md) of the sandbox. Scripts and interactive sessions then see the same files at the same relative paths.
 
 | **Property**          | **Behavior**                                                                                                                                                        |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -210,13 +247,18 @@ ssh -p 2222 -o ServerAliveInterval=3 -o ServerAliveCountMax=2 '<sandboxId>#<toke
 | `-o ServerAliveInterval` | Sets the seconds without data from the gateway before the client sends a keepalive message. Set it with ServerAliveCountMax so that the client detects a dead connection quickly. |
 | `-p` | Sets the port of the SSH gateway. |
 
+> **Notes:**
+>
+> - **Effects:** The gateway closes the connection when the sandbox stops or pauses, and the session cannot resume.
+> - **Recovery:** On a dropped connection, connect again to start a new session.
+
 ## Host keys
 
 A host key is the key that an SSH server proves its identity with. The client stores the server's public key on the first connection and warns when the key changes. A changed key can mean that the server was rebuilt, or that another host sits between the client and the server.
 
 The host key that a client sees for a sandbox is the key of the SSH gateway of the sandbox's region, not a key of the sandbox itself. Each gateway presents one stable host key for every sandbox it serves.
 
-Treat a host key change warning for a gateway host you have connected to before as suspicious, and verify it before accepting the new key. Accept the key of each gateway host once, since its entry stays valid across sandboxes and gateway restarts.
+Treat a host key change warning for a gateway host you have connected to before as suspicious, and verify it before accepting the new key. Accept the key of each gateway host once, and the same entry then verifies every sandbox that the gateway serves.
 
 ## Permissions
 

@@ -134,7 +134,7 @@ renew(
    options: RenewReservationOptions = {}): Promise<MacReservation>;
 ```
 
-Renew the reservation for its next period, which the server charges. The request always carries an Idempotency-Key: idempotencyKey when given, otherwise a random key the SDK generates for this call. Pass your own key if you may retry, so a retry after a lost response does not pay for a second period. Throws LimitExceededError (a RateLimitError) with limit === 'max_mac_reservations' when the renewal would keep the organization over its Mac reservation limit.
+Add paid periods to a reservation, up to the region's limit in the Mac catalog. Retry with the same key and period count to avoid paying twice. Throws LimitExceededError (a RateLimitError) with limit === 'max_mac_reservations' when the renewal would keep the organization over its Mac reservation limit.
 
 **Parameters**:
 
@@ -153,7 +153,7 @@ update(
    options: UpdateReservationOptions): Promise<MacReservation>;
 ```
 
-Turn the reservation's auto-renewal on or off. Turning it on needs the
+Change one or both renewal settings. Omitted settings stay unchanged. Turning auto-renew on needs the
 organization's macOS access enabled; turning it off works
 without that access, so an organization can stop a reservation renewing. Fails with
 `ConflictError` when the reservation is no longer live.
@@ -177,6 +177,8 @@ without that access, so an organization can stop a reservation renewing. Fails w
 - `model?` _string_ - Omitted uses the region's default model; unavailable models are not upgraded.
 - `idempotencyKey?` _string_ - Reuse this key on retries to avoid reserving and charging for a second Mac.
 - `autoRenew?` _boolean_ - Omitted uses the organization's auto-reserve setting at purchase time.
+- `periods?` _number_ - How many 24-hour periods to buy per Mac, 1 to 30 (default 1).
+- `autoRenewWhenEmpty?` _boolean_ - With auto-renew on, also renew when no sandbox uses the Mac (default false).
 
 ***
 
@@ -188,6 +190,8 @@ without that access, so an organization can stop a reservation renewing. Fails w
 - `model?` _string_ - Omitted uses the region's default model; unavailable models are not upgraded.
 - `idempotencyKey?` _string_ - Reuse this key on retries to avoid reserving and charging for a second Mac.
 - `autoRenew?` _boolean_ - Omitted uses the organization's auto-reserve setting at purchase time.
+- `periods?` _number_ - How many 24-hour periods to buy per Mac, 1 to 30 (default 1).
+- `autoRenewWhenEmpty?` _boolean_ - With auto-renew on, also renew when no sandbox uses the Mac (default false).
 - `count` _number_ - How many Macs to reserve, 1 to 100.
 - `minCount?` _number_ - The fewest Macs to accept, 1 to count. Omitted means all or nothing.
 
@@ -206,7 +210,8 @@ without that access, so an organization can stop a reservation renewing. Fails w
 
 **Properties**:
 
-- `idempotencyKey?` _string_ - Reuse this key on retries to avoid charging for another period.
+- `idempotencyKey?` _string_ - Reuse this key and period count on retries to avoid paying twice.
+- `periods?` _number_ - How many 24-hour periods to add, 1 to 30 (default 1).
 
 ***
 
@@ -214,4 +219,5 @@ without that access, so an organization can stop a reservation renewing. Fails w
 
 **Properties**:
 
-- `autoRenew` _boolean_
+- `autoRenew?` _boolean_ - Omit to leave automatic renewal unchanged.
+- `autoRenewWhenEmpty?` _boolean_ - Omit to leave renewal when no sandbox uses the Mac unchanged.

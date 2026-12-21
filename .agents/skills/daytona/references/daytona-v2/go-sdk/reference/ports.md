@@ -22,6 +22,11 @@ type Ports struct {
 Ports inspects listeners and manages a sandbox's preview endpoints.
 Obtain it from Sandbox.Ports. It is safe for concurrent use.
 
+For a URL that opens without any credential, call Expose with
+&ExposePortOptions\{Public: true\}. PreviewLink gives a private endpoint's URL
+and a token to send in the X-Daytona-Preview-Token header; SignedPreviewLink
+gives a private, time-limited URL that carries its token in the hostname.
+
 #### Ports.ExpireSignedPreviewLinks
 
 ```go
@@ -162,8 +167,11 @@ func (p *Ports) SignedPreviewLink(
 ) (*SignedPreviewLink, error)
 ```
 
-SignedPreviewLink returns a self-contained URL needing no headers or other
-credentials. Nil options or zero ExpiresIn selects the 60-second server default.
+SignedPreviewLink returns a private, time-limited URL that carries its own
+token in the hostname, so it needs no request headers. It is not
+credential-free: anyone who holds the URL can open the port until it
+expires. For a URL that needs no credential, use Expose with Public: true.
+Nil options or zero ExpiresIn selects the 60-second server default.
 Positive lifetimes must be whole seconds; the deployment caps the maximum,
 typically seven days. Invalid ports, reserved daemon ports, and
 non-whole-second or negative lifetimes return
@@ -309,7 +317,8 @@ type SignedPreviewLink struct {
 }
 ```
 
-SignedPreviewLink is a self-contained URL requiring no authentication header.
+SignedPreviewLink is a private, time-limited URL that carries its own token,
+so it needs no authentication header.
 
 #### SignedPreviewLink.GoString
 

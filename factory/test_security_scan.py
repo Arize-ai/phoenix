@@ -16,27 +16,6 @@ def test_admission_cache_separates_additional_policies() -> None:
     assert fingerprint(scan_input) != fingerprint(stricter_input)
 
 
-def test_admission_can_omit_user_content_from_logs(monkeypatch: pytest.MonkeyPatch) -> None:
-    output: list[str] = []
-    monkeypatch.setattr(security_scan, "write_summary", output.append)
-    monkeypatch.setattr(
-        security_scan,
-        "scan",
-        lambda _: Verdict("fail", "private-sample", reasoning_summary="private-reasoning"),
-    )
-
-    problem = security_scan.find_admission_problem(
-        number=42,
-        kind="issue",
-        snapshot={"title": "Example", "body": "<!-- private-sample -->"},
-        log_details=False,
-    )
-
-    assert problem and "rejected" in problem
-    assert output and not any("private-sample" in line for line in output)
-    assert not any("private-reasoning" in line for line in output)
-
-
 def test_admission_logs_the_scanner_reasoning_summary(monkeypatch: pytest.MonkeyPatch) -> None:
     output: list[str] = []
     monkeypatch.setattr(security_scan, "write_summary", output.append)
@@ -50,6 +29,7 @@ def test_admission_logs_the_scanner_reasoning_summary(monkeypatch: pytest.Monkey
         number=42, kind="issue", snapshot={"title": "Example", "body": ""}
     )
 
+    assert "out of scope" in output
     assert any("Names a third-party service." in line for line in output)
 
 

@@ -32,6 +32,18 @@ process.env["PHOENIX_DISABLE_RATE_LIMIT"] = "True";
 // Keep the built-in model prices the bundled manifest's instead of fetching
 // newer ones from GitHub after startup.
 process.env["PHOENIX_DISABLE_MODEL_COST_AUTO_UPDATE"] = "True";
+// One access token serves an entire browser project: auth.setup.ts logs in once
+// per role and every test in chromium, firefox and app-frame starts from that
+// shared storage state. The 10-minute default lifetime
+// (phoenix.auth.DEFAULT_ACCESS_TOKEN_EXPIRY_MINUTES) is shorter than a slow CI
+// run, and once it lapses the first context to refresh rotates the shared
+// refresh token -- _refresh_tokens revokes the token it was given
+// (src/phoenix/server/api/routers/auth.py) -- so every later context presents a
+// revoked token, is refused, and is sent to /login (#18869). Give the test
+// servers a lifetime that outlasts the suite instead. An explicit
+// PHOENIX_ACCESS_TOKEN_EXPIRY_MINUTES still wins, so a deliberately short value
+// can still be used to exercise expiry.
+process.env["PHOENIX_ACCESS_TOKEN_EXPIRY_MINUTES"] ??= "720";
 
 // Enable Prometheus so the PrometheusMiddleware is mounted on every request
 // during the e2e suite. This produces metrics on :9090 and, crucially, gives

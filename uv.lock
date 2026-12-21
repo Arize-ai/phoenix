@@ -43,6 +43,7 @@ members = [
     "harbor-verifiers",
 ]
 overrides = [
+    { name = "google-genai", specifier = ">=3.2,<4" },
     { name = "openai", specifier = ">=3.31.0,<4" },
     { name = "python-dotenv", specifier = ">=1.1.0" },
 ]
@@ -866,7 +867,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-client"
-version = "5.0.0"
+version = "5.1.1"
 source = { editable = "packages/phoenix-client" }
 dependencies = [
     { name = "certifi" },
@@ -875,6 +876,7 @@ dependencies = [
     { name = "openinference-semantic-conventions" },
     { name = "opentelemetry-exporter-otlp" },
     { name = "opentelemetry-sdk" },
+    { name = "pystache" },
     { name = "tqdm" },
     { name = "typing-extensions" },
 ]
@@ -921,6 +923,7 @@ requires-dist = [
     { name = "openinference-semantic-conventions" },
     { name = "opentelemetry-exporter-otlp" },
     { name = "opentelemetry-sdk" },
+    { name = "pystache", specifier = ">=0.6.8" },
     { name = "pytest", marker = "extra == 'pytest'", specifier = ">=7" },
     { name = "tqdm" },
     { name = "typing-extensions" },
@@ -950,7 +953,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-evals"
-version = "5.0.0"
+version = "5.1.2"
 source = { editable = "packages/phoenix-evals" }
 dependencies = [
     { name = "jsonpath-ng" },
@@ -968,6 +971,7 @@ dependencies = [
 dev = [
     { name = "anthropic" },
     { name = "boto3" },
+    { name = "google-genai" },
     { name = "litellm", marker = "python_full_version < '3.14'" },
     { name = "openai" },
     { name = "typesafe-sdk" },
@@ -975,6 +979,7 @@ dev = [
 test = [
     { name = "anthropic" },
     { name = "boto3" },
+    { name = "google-genai" },
     { name = "litellm", marker = "python_full_version < '3.14'" },
     { name = "nest-asyncio" },
     { name = "openai" },
@@ -1008,6 +1013,8 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'test'", specifier = ">=1,<2" },
     { name = "boto3", marker = "extra == 'dev'" },
     { name = "boto3", marker = "extra == 'test'" },
+    { name = "google-genai", marker = "extra == 'dev'", specifier = ">=3.2" },
+    { name = "google-genai", marker = "extra == 'test'", specifier = ">=3.2" },
     { name = "jsonpath-ng" },
     { name = "litellm", marker = "python_full_version < '3.14' and extra == 'dev'", specifier = ">=1.83.14,!=1.107.0" },
     { name = "litellm", marker = "python_full_version < '3.14' and extra == 'test'", specifier = ">=1.83.14,!=1.107.0" },
@@ -1035,7 +1042,7 @@ provides-extras = ["dev", "test"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "google-genai", specifier = ">=3.2" },
     { name = "mypy", specifier = "==2.4.0" },
     { name = "mypy-boto3-bedrock-runtime" },
     { name = "pyright", extras = ["nodejs"] },
@@ -1050,7 +1057,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-otel"
-version = "0.17.3"
+version = "0.17.4"
 source = { editable = "packages/phoenix-otel" }
 dependencies = [
     { name = "openinference-instrumentation" },

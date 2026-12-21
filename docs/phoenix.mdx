@@ -149,13 +149,13 @@ Phoenix is a container-based service that stores its data in a SQL database, SQL
 For a managed platform, use Arize AX. It reads the same OpenTelemetry and OpenInference data, so your instrumentation stays the same.
 
 <CardGroup cols={3}>
-  <Card title="Self-host Phoenix" icon="server" href="/docs/phoenix/self-hosting">
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/phoenix.avif" title="Self-host Phoenix" href="/docs/phoenix/self-hosting">
     Deploy, configure, and secure your own instance
   </Card>
-  <Card title="Arize AX" icon="cloud" href="https://arize.com/products/ax?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=home" arrow>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/arizeax.avif" title="Arize AX" href="https://arize.com/products/ax?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=home" arrow>
     A managed enterprise platform from Arize
   </Card>
-  <Card title="Arize Phoenix or Arize AX" icon="scale-balanced" href="/docs/phoenix/resources/frequently-asked-questions/what-is-the-difference-between-phoenix-and-arize">
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/phoenix-arizeax.avif" title="Arize Phoenix or Arize AX" href="/docs/phoenix/resources/frequently-asked-questions/what-is-the-difference-between-phoenix-and-arize">
     How the two platforms compare and how to choose
   </Card>
 </CardGroup>
@@ -182,16 +182,54 @@ Phoenix is built and backed by [Arize AI](https://arize.com/phoenix/), a leader 
 Phoenix Academy follows Wonder Toys, a shopping assistant agent, from its first trace to a tested change that is ready to ship. Or go straight to a quickstart.
 
 <CardGroup cols={2}>
-  <Card title="Phoenix Academy" icon="graduation-cap" href="/docs/phoenix/learn" horizontal>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/agent.avif" title="Phoenix Academy" href="/docs/phoenix/learn">
     Improve an agent, one stage at a time
   </Card>
-  <Card title="Set up tracing" icon="telescope" href="/docs/phoenix/get-started/get-started-tracing" horizontal>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/trace.avif" title="Set up tracing" href="/docs/phoenix/get-started/get-started-tracing">
     Send your first traces to Phoenix
   </Card>
-  <Card title="Evaluate live traces" icon="scale-balanced" href="/docs/phoenix/get-started/get-started-project-evaluators" horizontal>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/eval.avif" title="Evaluate live traces" href="/docs/phoenix/get-started/get-started-project-evaluators">
     Add a project evaluator to new traffic
   </Card>
-  <Card title="Run experiments" icon="flask" href="/docs/phoenix/get-started/get-started-experiments" horizontal>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/experiment.avif" title="Run experiments" href="/docs/phoenix/get-started/get-started-experiments">
     Compare two versions of your agent on one dataset
   </Card>
 </CardGroup>
+
+## Frequently asked questions
+
+<AccordionGroup>
+
+  <Accordion title="Is Phoenix free?">
+    Yes. Every feature is free to [self-host](/docs/phoenix/self-hosting), including single sign-on, roles, and data retention policies. Phoenix has no seat fees, no usage limits, and no license key. You pay only for the infrastructure that you run it on.
+  </Accordion>
+
+  <Accordion title="What license does Phoenix use?">
+    Phoenix is released under the [Elastic License 2.0](/docs/phoenix/self-hosting/license), and its [full source](https://github.com/Arize-ai/phoenix) is on GitHub. You can read it, change it, and run it for your own team or company at no cost. The license does not let you offer Phoenix to other companies as a hosted service. The Phoenix client and OpenTelemetry packages, and the [OpenInference](/docs/phoenix/resources/openinference) instrumentors, use the Apache 2.0 license.
+  </Accordion>
+
+  <Accordion title="How do I deploy Phoenix?">
+    Phoenix is one container. It stores its data in SQLite, or in PostgreSQL for production, and needs no other service. Start it from your [terminal](/docs/phoenix/self-hosting/deployment-options/terminal) or with [Docker](/docs/phoenix/self-hosting/deployment-options/docker). Or deploy it to [Kubernetes](/docs/phoenix/self-hosting/deployment-options/kubernetes-helm), [AWS](/docs/phoenix/self-hosting/deployment-options/aws-with-cloudformation), [Google Cloud Run](/docs/phoenix/self-hosting/deployment-options/google-cloud-run), [Azure](/docs/phoenix/self-hosting/deployment-options/azure), [Railway](/docs/phoenix/self-hosting/deployment-options/railway), or [Render](/docs/phoenix/self-hosting/deployment-options/render).
+  </Accordion>
+
+  <Accordion title="Where does my data go?">
+    Your traces, prompts, datasets, and evaluation results stay in your own database. Phoenix does not send them to Arize or to any third party. By default, the web interface sends basic usage analytics, such as page views. To turn them off, set `PHOENIX_TELEMETRY_ENABLED=false`. Phoenix can also run [without internet access](/docs/phoenix/self-hosting/security/privacy#air-gapped-deployments).
+  </Accordion>
+
+  <Accordion title="Does Phoenix work with my framework and model provider?">
+    Yes. Phoenix accepts traces over OpenTelemetry, so it is not tied to one framework or one model provider. [OpenInference](/docs/phoenix/resources/openinference) has instrumentors for the common agent frameworks and model providers in Python, TypeScript, Java, Go, and .NET. If your agent already sends OpenTelemetry traces, point its exporter at Phoenix. Find your stack in the [integrations](/docs/phoenix/integrations).
+  </Accordion>
+
+  <Accordion title="Does tracing slow down my agent?">
+    No. With [batching enabled](/docs/phoenix/production-guide#enable-batch-processing), spans upload in the background, and your agent does not wait for Phoenix.
+  </Accordion>
+
+  <Accordion title="Can my coding agent use Phoenix?">
+    Yes. Connect [Claude Code, Codex, Cursor, and other coding agents](/docs/phoenix/integrations/developer-tools/coding-agents) to the [MCP server](/docs/phoenix/integrations/mcp) built into Phoenix, or install the [`px` CLI](/docs/phoenix/integrations/developer-tools/cli) and the [Phoenix skills](/docs/phoenix/integrations/developer-tools/skills). Your coding agent can then read traces, run experiments, and change prompts. In the Phoenix UI, [PXI](/docs/phoenix/pxi) does the same work for you.
+  </Accordion>
+
+  <Accordion title="What if I want a managed platform?">
+    Use Arize AX. It reads the same OpenTelemetry and OpenInference data, so your instrumentation stays the same when you move. [Arize Phoenix or Arize AX](/docs/phoenix/resources/frequently-asked-questions/what-is-the-difference-between-phoenix-and-arize) compares the two.
+  </Accordion>
+
+</AccordionGroup>

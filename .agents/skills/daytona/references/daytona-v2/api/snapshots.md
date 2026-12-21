@@ -50,6 +50,8 @@ Creates a Linux memory snapshot containing memory and disk (`full`). macOS retur
 
 `GET /snapshots`
 
+Deprecated: use `GET /snapshots/search` to list the project's snapshots.
+
 **Auth:** `api_key` (`read:snapshots`), `platform_token` (`read:snapshots`)
 
 ### Parameters
@@ -86,7 +88,7 @@ Searches the project's snapshots using the supplied filters. Results may be brie
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `q` | query | string | No | Free text over the snapshot name. A value that is a snapshot ID matches that snapshot exactly. |
+| `q` | query | string | No | Free text over the snapshot name, including any case-insensitive substring of it. A value that is a snapshot ID matches that snapshot exactly. |
 | `name` | query | string | No | Match this exact snapshot name. |
 | `name_prefix` | query | string | No | `name` starts with this string (case-sensitive). |
 | `status` | query | array of [SnapshotStatus](./schemas.md#snapshotstatus) | No | Comma-separated capture statuses. An unrecognized value answers 400. |

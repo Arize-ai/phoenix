@@ -127,7 +127,7 @@ daytona sandbox list --all
 
 ### Acknowledgements
 
-An acknowledgement is the short answer of a command that leaves no resource to print, such as a delete. It names the resource the command acted on and the action as a true value, so a script can check the result.
+An acknowledgement is the short answer of a command that leaves no resource to print, such as a delete. It confirms what the command did, so a script can check the result.
 
 | **Identifier** | **ID**       | **Description**                                                                   |
 | -------------- | ------------ | --------------------------------------------------------------------------------- |
@@ -174,7 +174,7 @@ An exit status is the number that a process returns to the program that started 
 | **Exit status** | `exit_code` | Repeats the exit status of the command, in the object written to standard error with JSON or YAML output. |
 | **Code**    | `code`        | Holds the error code that the server returned, when it returned one.                    |
 | **Message** | `message`     | Describes the error.                                                                    |
-| **Source**  | `source`      | Names where the error comes from: `CLI`, `PROCESS`, `SSH`, or the service, such as `DAYTONA_API`. |
+| **Source**  | `source`      | Names where the error comes from: `CLI`, `PROCESS`, `SSH`, `UPGRADE`, or the service, such as `DAYTONA_API`. |
 | **Trace ID** | `trace_id`   | Identifies the request in the logs of the server, when the server returned one.         |
 | **Hint**    | `hint`        | Suggests how to fix the error, when the command has a suggestion.                       |
 
@@ -239,4 +239,4 @@ Global flags apply to every command.
 | `--project` |  | `string` |  | project id or name for this call (env DAYTONA_PROJECT) |
 | `--quiet` | `-q` | `bool` |  | suppress progress and informational output on stderr |
 | `--version` | `-v` | `bool` |  | print the CLI version and exit |
-| `--yes` | `-y` | `bool` |  | confirm the commands that ask first: every delete, remove, revoke and leave command, Mac reservation purchases (reservation create, sandbox create-macos without a reservation, a macOS sandbox start that auto-reserves), reservation renew, reservation update --auto-renew=true, org region proxy-token rotate with no or a zero --overlap (it ends the old token at once), billing plan set and billing automatic-top-up set; non-interactive runs (no terminal, -o json\|yaml, or CI) refuse them without it. --dry-run previews and every other command, including creates that buy no Mac reservation and the other billing writes, never ask (env DAYTONA_YES=1) |
+| `--yes` | `-y` | `bool` |  | confirm the commands that ask first: every delete, remove, revoke and leave command, Mac reservation purchases (reservation create, sandbox create-macos without a reservation, a macOS sandbox start that auto-reserves), reservation renew, reservation update --auto-renew=true or --auto-renew-when-empty=true, org region proxy-token rotate with no or a zero --overlap (it ends the old token at once), billing plan set and billing automatic-top-up set; non-interactive runs (no terminal, -o json\|yaml, or CI) refuse them without it. --dry-run previews and every other command, including creates that buy no Mac reservation and the other billing writes, never ask (env DAYTONA_YES=1) |

@@ -12,6 +12,7 @@
 - [AsyncPtyService](#asyncptyservice)
 - [Session](#session)
 - [AsyncSession](#asyncsession)
+- [ProcessExitAction](#processexitaction)
 - [TerminalSize](#terminalsize)
 - [ProcessInfo](#processinfo)
 - [ProcessHandleJSON](#processhandlejson)
@@ -36,6 +37,8 @@
 - [ProcessStdinMode](#processstdinmode)
 - [ProcessReason](#processreason)
 - [ProcessSignal](#processsignal)
+- [ProcessExitActionKind](#processexitactionkind)
+- [ProcessExitActionStatus](#processexitactionstatus)
 - [StreamLogEvent](#streamlogevent)
 
 ## ProcessHandle
@@ -588,6 +591,10 @@ def create_session(*,
 
 Create one persistent shell; cwd and env apply to all its commands.
 
+Every command in the session and everything it starts can read `env`;
+pass credentials for HTTPS APIs as project secrets attached to the
+sandbox instead.
+
 `shell` must be a POSIX shell (bash, sh, dash, zsh, ksh) on Linux
 and macOS; another shell is refused when the session is created.
 
@@ -687,6 +694,8 @@ redirect: `nohup cmd > server.log 2>&1 &`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process on expiry.
@@ -742,6 +751,8 @@ untrusted input. For persistent shell state, use `create_session`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param stdin: `"open"` keeps stdin open for `handle.write_stdin()`;
     `"closed"` (default) gives the process an empty stdin.
@@ -785,6 +796,10 @@ async def create_session(*,
 ```
 
 Create one persistent shell; cwd and env apply to all its commands.
+
+Every command in the session and everything it starts can read `env`;
+pass credentials for HTTPS APIs as project secrets attached to the
+sandbox instead.
 
 `shell` must be a POSIX shell (bash, sh, dash, zsh, ksh) on Linux
 and macOS; another shell is refused when the session is created.
@@ -833,6 +848,8 @@ untrusted input. For persistent shell state, use `create_session`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param stdin: `"open"` keeps stdin open for `handle.write_stdin()`;
     `"closed"` (default) gives the process an empty stdin.
@@ -901,6 +918,8 @@ redirect: `nohup cmd > server.log 2>&1 &`.
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process on expiry.
@@ -1059,6 +1078,9 @@ Start a detached PTY process; without `command` it runs the sandbox shell.
 `daytona.v2.types.TerminalSize` for the limits). `TERM` is
 `xterm-256color` unless `env` sets it. `execution_timeout` is a
 server-side deadline in seconds; omitted or `0` means no deadline.
+The PTY's process and everything it starts can read `env`; pass
+credentials for HTTPS APIs as project secrets attached to the sandbox
+instead.
 
 ## AsyncPtyService
 
@@ -1098,6 +1120,9 @@ Start a detached PTY process; without `command` it runs the sandbox shell.
 `daytona.v2.types.TerminalSize` for the limits). `TERM` is
 `xterm-256color` unless `env` sets it. `execution_timeout` is a
 server-side deadline in seconds; omitted or `0` means no deadline.
+The PTY's process and everything it starts can read `env`; pass
+credentials for HTTPS APIs as project secrets attached to the sandbox
+instead.
 
 #### AsyncPtyService.attach
 
@@ -1347,6 +1372,32 @@ async def delete() -> None
 ```
 
 End this shell and remove it and all its commands.
+
+## ProcessExitAction
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class ProcessExitAction()
+```
+
+A sandbox's process exit action, as `create_process_exit_action()` and
+`get_process_exit_action()` report it.
+
+Every field but `status` / `raw_status` is `None` when `status` is
+`unset`. Pass `id` as `if_match` to `cancel_process_exit_action()`.
+`created_at` is `None` for an action armed in another sandbox whose
+memory this one was restored from.
+
+**Attributes**:
+
+- `status` _ProcessExitActionStatus_
+- `raw_status` _str_
+- `id` _Optional\[str\] = None_
+- `pid` _Optional\[int\] = None_
+- `action` _Optional\[Literal\[ProcessExitActionKind, 'unknown'\]\] = None_
+- `raw_action` _Optional\[str\] = None_
+- `delay_seconds` _Optional\[int\] = None_
+- `created_at` _Optional\[datetime\] = None_
 
 ## TerminalSize
 
@@ -1650,6 +1701,25 @@ ProcessReason = Literal['exited', 'signaled', 'timed_out', 'lost', 'failed', 'un
 ```python
 ProcessSignal = Literal['TERM', 'KILL', 'INT', 'HUP', 'QUIT', 'USR1', 'USR2']
 ```
+
+## ProcessExitActionKind
+
+```python
+ProcessExitActionKind = Literal['delete', 'stop', 'pause']
+```
+
+What a process exit action does to the sandbox once the process exits.
+
+## ProcessExitActionStatus
+
+```python
+ProcessExitActionStatus = Literal['unset', 'armed', 'fired', 'unknown']
+```
+
+`unset`: nothing is armed. `armed`: the process runs, or it has exited
+and the delay has not elapsed yet. `fired`: the process exited and the delay
+elapsed; the action is being run. `unknown`: a status this release does not
+know (the wire value is on `raw_status`).
 
 ## StreamLogEvent
 

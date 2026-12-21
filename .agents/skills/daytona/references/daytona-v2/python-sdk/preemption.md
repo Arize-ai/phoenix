@@ -2,11 +2,11 @@
 
 Sandbox spot capacity, reclaim detection, and recovery.
 
-Preemption is the reclaiming of the resources of a running sandbox so that another sandbox can use them. A preemptible sandbox runs on capacity that can be reclaimed, known as spot capacity, and gives up continuous running for a lower price. It suits work that can stop and start again.
+Preemption is the reclaiming of the resources of a running sandbox so that another sandbox can use them. A preemptible sandbox runs on capacity that can be reclaimed, known as spot capacity, and gives up continuous running for a lower price.
 
-Daytona places every sandbox on one of two capacity tiers, on-demand or spot, when the sandbox is created, and the tier never changes. An on-demand sandbox keeps its resources until it is deleted, while a spot sandbox is reclaimed at any time to free capacity for on-demand sandboxes.
+Daytona places every sandbox on a capacity tier when the sandbox is created. An on-demand sandbox keeps its resources until it is deleted, while a spot sandbox is reclaimed at any time to free capacity for on-demand sandboxes.
 
-Use spot sandboxes for work that tolerates an interruption in exchange for a lower price. For work that must run without interruption, create on-demand sandboxes instead. A reclaimed ephemeral sandbox is deleted with its filesystem, while a reclaimed persistent sandbox keeps its disk.
+Use spot sandboxes for batch jobs and other work that tolerates an interruption in exchange for a lower price. For work that must run without interruption, create on-demand sandboxes instead.
 
 | **Concept**    | **Description**                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------- |
@@ -31,15 +31,15 @@ Use spot sandboxes for work that tolerates an interruption in exchange for a low
 
 Spot sandboxes are used for work that tolerates an interruption in exchange for a lower price.
 
-- **Batch jobs.** Data processing, builds, CI runs, and test runs start again from the beginning when a sandbox is reclaimed. Each job opts in to spot when its sandbox is created, and the tier cannot change afterwards.
+- **Batch jobs.** Data processing, builds, CI runs, and test runs start again from the beginning when a sandbox is reclaimed.
 
-- **Evaluation and reinforcement learning (RL).** Many short test cases or episodes run on spot sandboxes. A reclaimed test case or episode runs again in a new sandbox. Newer spot sandboxes are reclaimed before older ones, so a reclaim interrupts the least accumulated work first.
+- **Evaluation and reinforcement learning (RL).** Many short test cases or episodes run on spot sandboxes. A reclaimed test case or episode runs again in a new sandbox.
 
-- **Stateless workers.** Workers that keep no state in the sandbox lose nothing on a reclaim. A new spot sandbox replaces the reclaimed one. Daytona does not create the replacement on its own, so the application creates it.
+- **Stateless workers.** Workers that keep no state in the sandbox lose nothing on a reclaim. A new spot sandbox replaces the reclaimed one.
 
-- **Results outside the sandbox.** A spot sandbox writes its output to storage outside the sandbox, such as your own object storage, so a reclaim loses only the work in progress. A replacement sandbox continues from the last checkpoint in that storage. The reclaim time on the old sandbox tells a reclaim apart from a delete you requested.
+- **Results outside the sandbox.** A spot sandbox writes its output to storage outside the sandbox, such as your own object storage, so a reclaim loses only the work in progress. A replacement sandbox continues from the last checkpoint in that storage.
 
-- **Development and experiments.** Sandboxes whose loss costs only a restart run at the spot price. A reclaim comes with no warning.
+- **Development and experiments.** Sandboxes whose loss costs only a restart run at the spot price.
 
 ## Spot sandboxes
 
@@ -56,28 +56,33 @@ from daytona import Daytona
 
 daytona = Daytona()
 
-sandbox = daytona.v2.create(spot=True)
+sandbox = daytona.v2.create(spot=True)  # [!code highlight] [!code word:spot:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `spot` | Places the sandbox on discounted, reclaimable capacity.<br />**Default:** `False` |
 
+> **Notes:**
+>
+> - **Compatibility:** The tier cannot change after the sandbox is created, and a fork of a spot sandbox is a spot sandbox too.
+> - **Effects:** A reclaim deletes an ephemeral sandbox with its filesystem, and pauses or stops a persistent sandbox with its disk kept, so create the sandbox as persistent to keep its files.
+
 ## Reclaim policy
 
 A reclaim policy is the rule that decides when a platform takes capacity back from preemptible sandboxes, and which sandboxes it takes it from first. A preemptible sandbox runs on spare capacity, which the platform takes back when work with a higher priority needs it. A reclaim needs no request from the owner of the sandbox.
 
-The reclaim policy of a spot sandbox is a threshold on the share of each host resource that sandboxes on the host reserve or are about to reserve. When one resource crosses it, running spot sandboxes on the host are reclaimed, newest first, until the projected reservation drops below it. On-demand sandboxes are never reclaimed.
+The reclaim policy of a spot sandbox is the rule that gives its capacity to on-demand sandboxes when they need it. It acts on spot sandboxes alone, so an on-demand sandbox keeps its resources until it is deleted.
 
-Plan for a reclaim at any time, and create a replacement sandbox when one happens, because the platform never creates one on its own. Continue the work in it as [reclaim recovery](#reclaim-recovery) describes. A reclaim is immediate, with no advance notice and no grace period.
+Plan for a reclaim at any time, and keep spot sandboxes for work that loses little when one happens. To tell a reclaim from a delete, see [reclaim detection](#reclaim-detection). Work planned this way gets the lower price, while a reclaim costs it only a restart.
 
 ## Reclaim outcomes
 
 A reclaim outcome is the state that a preemptible sandbox is left in after its capacity is taken back. It decides which data of the sandbox survives, and whether the sandbox can continue or must be replaced. A sandbox that keeps its disk continues from its files, while a deleted one leaves only data stored outside it.
 
-The reclaim outcome of a spot sandbox is one of two results, decided by whether the sandbox is persistent. An ephemeral sandbox is deleted as on a request of its owner. A persistent sandbox keeps its disk and is paused, or stopped when it runs Windows or has a volume attached.
+The reclaim outcome of a spot sandbox is a property of the sandbox, set by how the sandbox is created rather than by the reclaim itself. It applies to that one sandbox, whichever other sandboxes on its host are reclaimed with it.
 
-Keep the data that must survive a reclaim in storage outside the sandbox, such as a [volume](./volumes.md) or your own object storage. Bring a sandbox that kept its disk back to a running [state](./lifecycle.md#states) to continue from its files. A deleted sandbox cannot continue, so replace it with a new one.
+Keep the data that must survive a reclaim in storage outside the sandbox, such as a [volume](./volumes.md) or your own object storage. To continue the work after a reclaim, see [reclaim recovery](#reclaim-recovery). Data kept outside the sandbox outlasts every outcome, so the work always has a point to continue from.
 
 ## Reclaim detection
 
@@ -89,17 +94,18 @@ from daytona import Daytona, DaytonaNotFoundError
 daytona = Daytona()
 
 try:
-    sandbox = daytona.v2.get("{sandboxId}")
+    sandbox = daytona.v2.get("{sandboxId}")  # [!code highlight] [!code word:get:1]
 
     # None unless the platform reclaimed this spot sandbox
-    if sandbox.spot_evicted_at:
+    if sandbox.spot_evicted_at:  # [!code highlight] [!code word:spot_evicted_at:1]
         print(f"reclaimed at {sandbox.spot_evicted_at}, state: {sandbox.state}")
 except DaytonaNotFoundError:
     # The ID is unknown, or Daytona purged the record of the deleted sandbox
     print("sandbox not found")
 
 # Find spot sandboxes; deleted sandboxes are not returned
-page = daytona.v2.search(spot=True)
+# [!code word:spot:1]
+page = daytona.v2.search(spot=True)  # [!code highlight] [!code word:search:1]
 for sandbox in page.items:
     print(sandbox.id, sandbox.state, sandbox.spot_evicted_at)
 ```
@@ -107,6 +113,10 @@ for sandbox in page.items:
 | **Parameter** | **Description** |
 | --- | --- |
 | `spot` | Filters by capacity type.<br />**Default:** both types<br />**Value:** `True` for spot sandboxes only, or `False` for on-demand sandboxes only |
+
+> **Notes:**
+>
+> - **Effects:** Starting or resuming a reclaimed sandbox clears its reclaim time, so read the reclaim time before you bring the sandbox back.
 
 ## Reclaim recovery
 
@@ -119,11 +129,12 @@ daytona = Daytona()
 previous = daytona.v2.get("{sandboxId}")
 
 # A reclaimed sandbox is deleted; only data outside it remains
-if previous.spot_evicted_at:
-    sandbox = daytona.v2.create(spot=True)
+if previous.spot_evicted_at:  # [!code highlight] [!code word:spot_evicted_at:1]
+    # [!code word:spot:1]
+    sandbox = daytona.v2.create(spot=True)  # [!code highlight] [!code word:create:1]
 
     # Continue from the last checkpoint the previous sandbox wrote to your own storage
-    result = sandbox.process.run("python3 train.py --resume-from s3://my-bucket/checkpoint")
+    result = sandbox.process.run("python3 train.py --resume-from s3://my-bucket/checkpoint")  # [!code highlight] [!code word:process.run:1]
 
     # A command that fails does not raise; check its exit code
     print(result.exit_code, result.output)
@@ -133,10 +144,15 @@ if previous.spot_evicted_at:
 | --- | --- |
 | `spot` | Places the new sandbox on discounted, reclaimable capacity.<br />**Default:** `False` |
 
+> **Notes:**
+>
+> - **Prerequisites:** The reclaimed sandbox must have written its checkpoint to storage outside itself, such as a volume or your own object storage.
+> - **Compatibility:** A new sandbox is needed only for a reclaimed ephemeral sandbox, because a reclaimed persistent sandbox keeps its disk and continues after a start or resume.
+
 ## Opt in to preemption
 
 Opt in to preemption to trade continuous running for a lower price. The result is a sandbox that can be interrupted at any time, which suits work that can restart or continue from a checkpoint. The saving grows with the share of work on preemptible capacity, and each interruption costs the work done since the last checkpoint.
 
-An opt-in to preemption places one sandbox on spot capacity when the sandbox is created, and the sandbox keeps that tier for its whole life. Other sandboxes in the same project keep their own tier, while a fork of a spot sandbox inherits it.
+An opt-in to preemption places one sandbox on spot capacity when the sandbox is created, and the sandbox keeps that tier for its whole life. Other sandboxes in the same project keep their own tier.
 
-Opt in for batch and test work that can restart, and keep sandboxes that serve live traffic or hold the only copy of their state on on-demand capacity. When a sandbox stops responding, check whether it was [reclaimed](#reclaim-detection), then continue the work in a [new sandbox](#reclaim-recovery). Only Linux and Windows sandboxes run on spot capacity.
+Opt in for batch and test work that can restart, and keep sandboxes that serve live traffic or hold the only copy of their state on on-demand capacity. Split this way, the work that can restart runs at the lower price, and the work that cannot keeps running.

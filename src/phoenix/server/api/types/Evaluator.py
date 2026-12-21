@@ -56,8 +56,16 @@ from phoenix.server.api.types.LabelFraction import LabelFraction
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.pagination import (
     ConnectionArgs,
+    Cursor,
+    CursorSortColumn,
+    CursorSortColumnDataType,
     CursorString,
+    connection_from_cursors_and_nodes,
     connection_from_list,
+)
+from phoenix.server.api.types.ProjectEvaluatorEvaluation import (
+    ProjectEvaluatorEvaluation,
+    get_project_evaluator_annotation_names,
 )
 from phoenix.server.api.types.SandboxConfig import Language
 from phoenix.server.api.types.SpanCostSummary import SpanCostSummary
@@ -66,6 +74,11 @@ from phoenix.server.evaluators.input_descriptions import (
     described_llm_input_schema,
 )
 from phoenix.server.evaluators.results.annotations import result_annotation
+from phoenix.server.evaluators.results.evaluations import (
+    EvaluatedTarget,
+    get_latest_results,
+    list_evaluated_targets,
+)
 from phoenix.server.evaluators.runtime.base import result_annotation_names
 from phoenix.server.evaluators.runtime.builtin import (
     BuiltInEvaluator as BuiltInEvaluatorClass,
@@ -1710,6 +1723,77 @@ class ProjectEvaluator(Node):
             annotation_name=annotation_name,
             config=config,
             time_range=time_range,
+        )
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
+            "This evaluator's evaluations in the time range, newest first: each target with an "
+            "annotation under one of the evaluator's annotation names, with the latest one per "
+            "name. Spans and traces are placed by trace start time, sessions by session start "
+            "time, the same as distribution."
+        ),
+        extensions=[RequireForwardPaginationExtension()],
+    )
+    async def evaluations(
+        self,
+        info: Info[Context, None],
+        time_range: TimeRange,
+        first: int,
+        after: Optional[CursorString] = UNSET,
+    ) -> Connection[ProjectEvaluatorEvaluation]:
+        if time_range.start is None:
+            raise BadRequest("Start time is required")
+        record = await self._get_record(info)
+        annotation_names = await get_project_evaluator_annotation_names(info, record)
+        position: Optional[EvaluatedTarget] = None
+        if after:
+            try:
+                cursor = Cursor.from_string(after)
+            except (ValueError, KeyError):
+                raise BadRequest(f"Invalid cursor: {after}")
+            if cursor.sort_column is None or not isinstance(cursor.sort_column.value, datetime):
+                raise BadRequest(f"Invalid cursor: {after}")
+            position = EvaluatedTarget(
+                target_rowid=cursor.rowid, start_time=cursor.sort_column.value
+            )
+        async with info.context.db.read() as session:
+            targets = await list_evaluated_targets(
+                session,
+                project_rowid=record.project_id,
+                evaluation_target=record.evaluation_target,
+                annotation_names=annotation_names,
+                time_range=time_range,
+                after=position,
+                limit=first + 1,
+            )
+            page = targets[:first]
+            results = await get_latest_results(
+                session,
+                evaluation_target=record.evaluation_target,
+                annotation_names=annotation_names,
+                target_rowids=[target.target_rowid for target in page],
+            )
+        return connection_from_cursors_and_nodes(
+            [
+                (
+                    Cursor(
+                        rowid=target.target_rowid,
+                        sort_column=CursorSortColumn(
+                            type=CursorSortColumnDataType.DATETIME,
+                            value=target.start_time,
+                        ),
+                    ),
+                    ProjectEvaluatorEvaluation.from_results(
+                        project_evaluator=record,
+                        target_rowid=target.target_rowid,
+                        start_time=target.start_time,
+                        results=results.get(target.target_rowid, []),
+                    ),
+                )
+                for target in page
+            ],
+            has_previous_page=False,
+            has_next_page=len(targets) > first,
         )
 
     @strawberry.field(  # type: ignore[untyped-decorator]

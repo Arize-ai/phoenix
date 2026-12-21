@@ -273,17 +273,14 @@ export function ServerEvaluationChartsPanelGroup({
     <Group orientation="vertical" {...chartsLayout}>
       {hasCharts && (
         <MetricChartsPanel>
-          <View
-            paddingStart="size-200"
-            paddingEnd="size-200"
-            paddingTop="size-100"
-            height="100%"
-          >
+          <View paddingTop="size-100" height="100%">
             {/* Retries after an error once the page refetches or the range changes. */}
             <ErrorBoundary
               resetKey={`${fetchKey} ${timeRangeISOStrings.start} ${timeRangeISOStrings.end}`}
               fallback={() => (
-                <Alert variant="danger">Couldn't load the charts</Alert>
+                <View paddingStart="size-200" paddingEnd="size-200">
+                  <Alert variant="danger">Couldn't load the charts</Alert>
+                </View>
               )}
             >
               <Suspense
@@ -360,7 +357,7 @@ function ServerEvaluationCharts({
     fetchKey,
   };
   return (
-    <ChartPanelStrip chartCount={charts.length}>
+    <ChartPanelStrip chartCount={charts.length} hasPageGutters>
       {charts.map((chart) => (
         <ServerEvaluationChartPanel
           key={chart.key}
@@ -379,7 +376,7 @@ function ServerEvaluationChartsSkeleton({
   charts: ServerEvaluationChart[];
 }) {
   return (
-    <ChartPanelStrip chartCount={charts.length}>
+    <ChartPanelStrip chartCount={charts.length} hasPageGutters>
       {charts.map((chart) => (
         <ChartPanel
           key={chart.key}

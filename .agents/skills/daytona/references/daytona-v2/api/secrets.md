@@ -15,6 +15,8 @@ Manage project secrets. Values are encrypted at rest and never returned.
 
 `GET /secrets`
 
+Deprecated: use `GET /secrets/search` to list the project's secrets.
+
 **Auth:** `api_key` (`read:secrets`), `platform_token` (`read:secrets`)
 
 ### Parameters
@@ -154,11 +156,11 @@ hyphens. A name with a hyphen is attached to a sandbox under an explicit
 
 `PATCH /secrets/{name}`
 
-Changes any subset of the value, the allowed domains and the description,
-and keeps the rest. Without `value`, `allowed_domains` can only remove
-hosts from the scope. Running Linux sandboxes receive a changed value or
-scope without a restart; other sandboxes may receive it only when they
-next start.
+Update the value, allowed domains, description, or any combination of these;
+omitted fields are unchanged. If you omit `value`, you can remove hosts from
+the allowed domains but cannot add hosts. Running Linux, GPU, and macOS
+sandboxes that support runtime secrets apply changes without a restart; use
+`GET /sandboxes/{id}/secrets` to check when the revision is applied.
 
 **Auth:** `api_key` (`write:secrets`), `platform_token` (`write:secrets`)
 

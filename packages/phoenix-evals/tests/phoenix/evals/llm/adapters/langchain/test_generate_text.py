@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from phoenix.evals.llm.adapters.langchain.adapter import LangChainModelAdapter
+from phoenix.evals.llm._adapters.langchain.adapter import LangChainModelAdapter
 
 # The blocks langchain-anthropic returns when a reply contains thinking.
 _ANTHROPIC_THINKING = {"type": "thinking", "thinking": "2 + 2 is 4", "signature": "sig"}

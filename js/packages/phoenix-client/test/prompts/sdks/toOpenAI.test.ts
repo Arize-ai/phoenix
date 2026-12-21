@@ -5,6 +5,7 @@ import { assertType, describe, expect, it } from "vitest";
 import { toOpenAI } from "../../../src/prompts/sdks/toOpenAI";
 import { toSDK } from "../../../src/prompts/sdks/toSDK";
 import type { PromptVersion } from "../../../src/types/prompts";
+import { PromptTemplateFormatError } from "../../../src/utils/formatPromptMessages";
 import {
   BASE_MOCK_PROMPT_VERSION,
   BASE_MOCK_PROMPT_VERSION_RESPONSE_FORMAT,
@@ -357,4 +358,44 @@ describe("toOpenAI type compatibility", () => {
     });
     expect(result.response_format).toEqual({ type: "json_object" });
   });
+});
+
+describe("toSDK with Mustache variables", () => {
+  const mockPrompt = {
+    ...BASE_MOCK_PROMPT_VERSION,
+    template: {
+      type: "chat",
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "text", text: "Answer {{ input.query }}" }],
+        },
+      ],
+    },
+  } satisfies PromptVersion;
+
+  it("should fill dotted names from nested variables", () => {
+    const result = toSDK({
+      sdk: "openai",
+      prompt: mockPrompt,
+      variables: { input: { query: "hello" } },
+    });
+
+    expect(result?.messages).toEqual([
+      { role: "user", content: [{ type: "text", text: "Answer hello" }] },
+    ]);
+  });
+
+  it.each(["openai", "anthropic", "ai"] as const)(
+    "should throw for a missing variable with the %s SDK",
+    (sdk) => {
+      expect(() =>
+        toSDK({
+          sdk,
+          prompt: mockPrompt,
+          variables: { "input.query": "hello" },
+        })
+      ).toThrow(PromptTemplateFormatError);
+    }
+  );
 });

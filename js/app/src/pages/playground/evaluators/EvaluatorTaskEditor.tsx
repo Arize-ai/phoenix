@@ -440,6 +440,7 @@ function EvaluatorTaskEditorContent({
         justifyContent="space-between"
         alignItems="center"
         gap="size-100"
+        wrap="wrap"
       >
         <Flex
           direction="row"

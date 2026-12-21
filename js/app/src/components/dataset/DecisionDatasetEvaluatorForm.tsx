@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { graphql, useMutation } from "react-relay";
 
+import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
+import { DecisionDirtyCheck } from "@phoenix/components/evaluators/decision/DecisionDirtyCheck";
 import { DecisionEvaluatorDraftProvider } from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
 import { DecisionEvaluatorForm } from "@phoenix/components/evaluators/decision/DecisionEvaluatorForm";
 import {
@@ -9,7 +11,10 @@ import {
   type DecisionEvaluatorData,
 } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { deriveDecisionOutputConfigs } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
-import { useDecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
+import {
+  getDecisionPendingReason,
+  useDecisionEvaluatorDraft,
+} from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
 import {
   DecisionEvaluatorValidationError,
   useDecisionEvaluatorSave,
@@ -20,9 +25,18 @@ import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evaluators/EvaluatorPreviewOutputConfigsContext";
+import type { RegisterDirtyCheck } from "@phoenix/components/evaluators/EvaluatorSlideover";
+import {
+  type EvaluatorSubmitGateInput,
+  getEvaluatorSubmitRefusal,
+  useEvaluatorSubmitGate,
+} from "@phoenix/components/evaluators/evaluatorSubmitGate";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
 import { toDecisionPreview } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
-import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
+import {
+  useEvaluatorStore,
+  useEvaluatorStoreInstance,
+} from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
@@ -37,6 +51,7 @@ type Props = {
   updateConnectionIds?: string[];
   onClose: () => void;
   onSaved?: (id: string) => void;
+  registerDirtyCheck: RegisterDirtyCheck;
 };
 
 export function DecisionDatasetEvaluatorForm(props: Props) {
@@ -55,13 +70,18 @@ function DecisionDatasetEvaluatorFormContent({
   updateConnectionIds = [],
   onClose,
   onSaved,
+  registerDirtyCheck,
 }: Props) {
   const notifySuccess = useNotifySuccess();
+  const store = useEvaluatorStoreInstance();
   const bindingName = useEvaluatorStore((state) =>
     datasetEvaluatorId ? state.evaluator.name : state.evaluator.globalName
   );
   const draft = useDecisionEvaluatorDraft({ initialEvaluator });
-  const isDraftReady = !draft.isLoading && draft.isVersionReady;
+  const [hasLoaded, setHasLoaded] = useState(false);
+  if (!hasLoaded && draft.isVersionReady) {
+    setHasLoaded(true);
+  }
   const { buildCreateInput, buildUpdateInput } =
     useDecisionEvaluatorSave(draft);
   const [submitError, setSubmitError] = useState<string | undefined>();
@@ -117,10 +137,21 @@ function DecisionDatasetEvaluatorFormContent({
     kindLabel: "decision",
   });
 
-  const onSubmit = async () => {
-    if (!isDraftReady) return;
+  const gateInput: EvaluatorSubmitGateInput = {
+    recordKind: "dataset",
+    variables: draft.variables,
+    submitLabel: isEditing ? "update" : "create",
+    pendingReason: getDecisionPendingReason(draft),
+  };
+  const gate = useEvaluatorSubmitGate(gateInput);
+
+  const onSubmit = async (): Promise<EvaluatorSubmitResult> => {
     setSubmitError(undefined);
     setShowValidationError(false);
+    const refusal = getEvaluatorSubmitRefusal({ gate: gateInput, store });
+    if (refusal) {
+      return refusal;
+    }
     try {
       let id: string;
       if (datasetEvaluatorId) {
@@ -144,12 +175,22 @@ function DecisionDatasetEvaluatorFormContent({
       });
       onSaved?.(id);
       onClose();
+      return {
+        ok: true,
+        acceptedBy: "user",
+        evaluator: { id, name: bindingName },
+      };
     } catch (error) {
       if (error instanceof DecisionEvaluatorValidationError) {
         setShowValidationError(true);
-      } else {
-        setSubmitError(getMutationErrorMessage(error));
+        return {
+          ok: false,
+          error: `The form refused to save: ${error.message}`,
+        };
       }
+      const message = getMutationErrorMessage(error);
+      setSubmitError(message);
+      return { ok: false, error: message };
     } finally {
       setIsSubmitting(false);
     }
@@ -164,12 +205,19 @@ function DecisionDatasetEvaluatorFormContent({
         ),
       }}
     >
+      {hasLoaded ? (
+        <DecisionDirtyCheck
+          draft={draft}
+          registerDirtyCheck={registerDirtyCheck}
+        />
+      ) : null}
       <EvaluatorFormDialogContent
         title={title}
         submitLabel={isEditing ? "Update" : "Create"}
         onSubmit={() => void onSubmit()}
         isSubmitting={isSubmitting}
-        isSubmitDisabled={!isDraftReady}
+        isSubmitDisabled={gate.isSubmitDisabled}
+        submitHint={gate.submitHint}
         error={submitError ?? draft.loadError}
         errorTitle={
           isEditing

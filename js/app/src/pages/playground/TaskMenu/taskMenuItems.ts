@@ -34,7 +34,7 @@ export type TaskMenuItem = {
 };
 
 export type TaskMenuSection = {
-  id: "duplicate" | "prompts" | "decisions" | "evaluators" | "new";
+  id: "prompts" | "decisions" | "evaluators" | "new";
   title: string | null;
   items: TaskMenuItem[];
 };
@@ -178,13 +178,6 @@ function getTaskTypeSections({
   return sections;
 }
 
-/** The section the Compare menu adds ahead of the task list. */
-export const DUPLICATE_SECTION: TaskMenuSection = {
-  id: "duplicate",
-  title: null,
-  items: [{ key: "duplicate", label: "Duplicate this task", isAction: true }],
-};
-
 /**
  * Whether choosing `source` for the instance loads it into the same task
  * rather than replacing the task: another prompt into a prompt task, another
@@ -205,10 +198,6 @@ export function parseTaskMenuKey(
   key: string,
   prompts: TaskMenuPrompt[]
 ): PlaygroundInstanceSource | null {
-  if (key === "duplicate") {
-    return { type: "duplicate" };
-  }
-
   const separator = key.indexOf(":");
 
   if (separator === -1) {

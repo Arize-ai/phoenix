@@ -60,9 +60,11 @@ import { ProjectEvaluatorDetailsPage } from "@phoenix/pages/project/evaluators/P
 import {
   ProjectEvaluatorMetricsTab,
   ProjectEvaluatorOverviewTab,
+  ProjectEvaluatorEvaluationsTab,
   ProjectEvaluatorTracesTab,
   ProjectEvaluatorVersionsTab,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorDetailsTabs";
+import { ProjectEvaluatorEvaluationTargetPage } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEvaluationTargetPage";
 import { projectEvaluatorTabRouteId } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import {
   PROJECT_EVALUATOR_DETAILS_ROUTE_ID,
@@ -796,7 +798,7 @@ export const appRouteObjects = createRoutesFromElements(
                   agentRoute: {
                     label: "Project Evaluator Details",
                     description:
-                      "Inspect a project evaluator's configuration and scope policy — model, prompt template, or source code and sandbox for code evaluators, annotation output configs, input mapping, evaluation target, filter condition, sampling rate, enabled state, and whether tracing is on (the Advanced card) — a stats overview for the selected time range (evaluation run volume by status, scores and labels produced, LLM cost, last run and queue activity), its metrics over time (scores and labels produced, evaluation run volume, latency percentiles, and LLM cost), a code evaluator's version history with diffs, and the traces its own runs produced. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
+                      "Inspect a project evaluator's configuration and scope policy — model, prompt template, or source code and sandbox for code evaluators, annotation output configs, input mapping, evaluation target, filter condition, sampling rate, enabled state, and whether tracing is on (the Advanced card) — a stats overview for the selected time range (evaluation run volume by status, scores and labels produced, LLM cost, last run and queue activity), its evaluations (each span, trace, or session it judged with the result it wrote), its metrics over time (scores and labels produced, evaluation run volume, latency percentiles, and LLM cost), a code evaluator's version history with diffs, and the traces its own runs produced. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
                   },
                 }}
               >
@@ -816,6 +818,42 @@ export const appRouteObjects = createRoutesFromElements(
                         label: "Edit Project Evaluator",
                         description:
                           "Edit a project evaluator's definition and scope, and its advanced settings such as turning tracing of each evaluation on or off to save storage. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
+                      },
+                    }}
+                  />
+                </Route>
+                <Route
+                  id={projectEvaluatorTabRouteId("evaluations")}
+                  path="evaluations"
+                  element={<ProjectEvaluatorEvaluationsTab />}
+                  handle={{
+                    agentRoute: {
+                      label: "Project Evaluator Evaluations",
+                      description:
+                        "Browse a project evaluator's evaluations in the selected time range, newest first: each span, trace, or session it judged with the label, score, and explanation it wrote, and a link to the evaluator's own trace. Open a row to inspect the evaluated trace or session. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
+                    },
+                  }}
+                >
+                  <Route path="edit" element={<EditProjectEvaluatorPage />} />
+                  <Route
+                    path=":targetId"
+                    element={<ProjectEvaluatorEvaluationTargetPage />}
+                    handle={{
+                      agentRoute: {
+                        label: "Project Evaluator Evaluation Target",
+                        description:
+                          "Inspect the trace or session a project evaluator's evaluation judged. targetId is the trace ID for span and trace evaluators, with the evaluated span selected by selectedSpanNodeId, or the ProjectSession Relay node ID for session evaluators.",
+                      },
+                    }}
+                  />
+                  <Route
+                    path="evaluator-traces/:traceId"
+                    element={<ProjectEvaluatorTracePage />}
+                    handle={{
+                      agentRoute: {
+                        label: "Project Evaluator Evaluation Trace",
+                        description:
+                          "Inspect the trace a project evaluator wrote for one evaluation, over its Evaluations tab — its mapped inputs, model call or sandbox run, and parsed judgment. The traceId route param uses the GraphQL Trace.traceId OpenTelemetry trace ID, not Trace.id.",
                       },
                     }}
                   />

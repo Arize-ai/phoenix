@@ -70,7 +70,6 @@ export const PartsMarquee = ({ set, rows }) => {
             { name: "OpenCode", href: "/docs/phoenix/integrations/coding-agents/opencode", logo: "opencode" },
             { name: "n8n", href: "/docs/phoenix/integrations/platforms/n8n", logo: "n8n" },
             { name: "Dify", href: "/docs/phoenix/integrations/platforms/dify", logo: "dify" },
-            { name: "Flowise", href: "/docs/phoenix/integrations/platforms/flowise", logo: "flowise" },
             { name: "Langflow", href: "/docs/phoenix/integrations/platforms/langflow", logo: "langflow" },
             { name: "Open WebUI", href: "/docs/phoenix/integrations/platforms/openwebui", logo: "openwebui" },
           ],
