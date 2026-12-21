@@ -218,10 +218,10 @@ function AnnotationDetailsListItem({
               maxWidth="160px"
               color="text-500"
             />
-            {annotation.evaluatorTrace ? (
+            {annotation.evaluatorTraceId ? (
               <View flex="none">
                 <EvaluatorTraceLinkButton
-                  evaluatorTrace={annotation.evaluatorTrace}
+                  evaluatorTraceId={annotation.evaluatorTraceId}
                   showTooltip={false}
                 />
               </View>

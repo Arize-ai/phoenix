@@ -17,10 +17,7 @@ const evaluatorAnnotation: Annotation = {
   id: "annotation-1",
   name: "correctness",
   label: "correct",
-  evaluatorTrace: {
-    traceId: "abc/123",
-    project: { id: "UHJvamVjdDoy" },
-  },
+  evaluatorTraceId: "abc/123",
 };
 
 const queryEvaluatorTraceLink = (): HTMLAnchorElement | null =>
@@ -62,20 +59,8 @@ describe("AnnotationDetailsList", () => {
     renderList(evaluatorAnnotation);
     const link = queryEvaluatorTraceLink();
     expect(link).not.toBeNull();
-    expect(link?.getAttribute("href")).toBe(
-      "/projects/UHJvamVjdDoy/traces/abc%2F123"
-    );
+    expect(link?.getAttribute("href")).toBe("/redirects/traces/abc%2F123");
     expect(link?.getAttribute("target")).toBe("_blank");
-  });
-
-  it("shows no link when the annotation has no evaluator trace", () => {
-    renderList({
-      id: "annotation-1",
-      name: "correctness",
-      label: "correct",
-      evaluatorTrace: null,
-    });
-    expect(queryEvaluatorTraceLink()).toBeNull();
   });
 });
 

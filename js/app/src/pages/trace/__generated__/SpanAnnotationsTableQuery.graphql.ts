@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ac8c7fde21d75ee731660c4a027e07b6>>
+ * @generated SignedSource<<f17d5aa7cb1dcc3b958770b0bb1282ca>>
  * @lightSyntaxTransform
  */
 
@@ -204,32 +204,8 @@ return {
                   {
                     "alias": null,
                     "args": null,
-                    "concreteType": "Trace",
-                    "kind": "LinkedField",
-                    "name": "evaluatorTrace",
-                    "plural": false,
-                    "selections": [
-                      {
-                        "alias": null,
-                        "args": null,
-                        "kind": "ScalarField",
-                        "name": "traceId",
-                        "storageKey": null
-                      },
-                      {
-                        "alias": null,
-                        "args": null,
-                        "concreteType": "Project",
-                        "kind": "LinkedField",
-                        "name": "project",
-                        "plural": false,
-                        "selections": [
-                          (v2/*:: as any*/)
-                        ],
-                        "storageKey": null
-                      },
-                      (v2/*:: as any*/)
-                    ],
+                    "kind": "ScalarField",
+                    "name": "evaluatorTraceId",
                     "storageKey": null
                   }
                 ],
@@ -245,12 +221,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "b7ea4ea197feb65a36e8015234bb070b",
+    "cacheID": "7f58368f30cbffb7fbcbf61a0b419c39",
     "id": null,
     "metadata": {},
     "name": "SpanAnnotationsTableQuery",
     "operationKind": "query",
-    "text": "query SpanAnnotationsTableQuery(\n  $id: ID!\n) {\n  span: node(id: $id) {\n    __typename\n    ...SpanAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SpanAnnotationsTable_annotations on Span {\n  id\n  spanAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n    evaluatorTrace {\n      traceId\n      project {\n        id\n      }\n      id\n    }\n  }\n}\n"
+    "text": "query SpanAnnotationsTableQuery(\n  $id: ID!\n) {\n  span: node(id: $id) {\n    __typename\n    ...SpanAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SpanAnnotationsTable_annotations on Span {\n  id\n  spanAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n    evaluatorTraceId\n  }\n}\n"
   }
 };
 })();

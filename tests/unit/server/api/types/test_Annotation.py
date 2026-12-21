@@ -9,24 +9,21 @@ from phoenix.server.types import DbSessionFactory
 from tests.unit.graphql import AsyncGraphQLClient
 
 _START_TIME = datetime(2021, 1, 1, tzinfo=timezone.utc)
-_EVALUATOR_TRACE_ID = "evaluator-trace"
+_EVALUATOR_TRACE_ID = "0123456789abcdef0123456789abcdef"
 
 
 class _Subjects(NamedTuple):
     span_rowid: int
     trace_rowid: int
     project_session_rowid: int
-    evaluator_project_rowid: int
 
 
 @pytest.fixture
 async def subjects(db: DbSessionFactory) -> _Subjects:
-    """An application project with a session, trace and span to annotate, and an
-    evaluator project holding the evaluator's trace."""
+    """A project with a session, trace and span to annotate."""
     async with db() as session:
         app_project = models.Project(name="app-project")
-        evaluator_project = models.Project(name="evaluator-project")
-        session.add_all([app_project, evaluator_project])
+        session.add(app_project)
         await session.flush()
         project_session = models.ProjectSession(
             session_id="session-1",
@@ -43,13 +40,7 @@ async def subjects(db: DbSessionFactory) -> _Subjects:
             start_time=_START_TIME,
             end_time=_START_TIME,
         )
-        evaluator_trace = models.Trace(
-            trace_id=_EVALUATOR_TRACE_ID,
-            project_rowid=evaluator_project.id,
-            start_time=_START_TIME,
-            end_time=_START_TIME,
-        )
-        session.add_all([app_trace, evaluator_trace])
+        session.add(app_trace)
         await session.flush()
         span = models.Span(
             trace_rowid=app_trace.id,
@@ -73,7 +64,6 @@ async def subjects(db: DbSessionFactory) -> _Subjects:
             span_rowid=span.id,
             trace_rowid=app_trace.id,
             project_session_rowid=project_session.id,
-            evaluator_project_rowid=evaluator_project.id,
         )
 
 
@@ -113,13 +103,13 @@ async def _insert_annotation(
         return GlobalID(type_name, str(annotation.id))
 
 
-_EVALUATOR_TRACE_FIELDS = "evaluatorTrace { traceId project { id } }"
+_EVALUATOR_TRACE_ID_FIELD = "evaluatorTraceId"
 
 _ANNOTATION_NODE_QUERY = f"""
     query ($id: ID!) {{
         node(id: $id) {{
-            ... on SpanAnnotation {{ {_EVALUATOR_TRACE_FIELDS} }}
-            ... on TraceAnnotation {{ {_EVALUATOR_TRACE_FIELDS} }}
+            ... on SpanAnnotation {{ {_EVALUATOR_TRACE_ID_FIELD} }}
+            ... on TraceAnnotation {{ {_EVALUATOR_TRACE_ID_FIELD} }}
         }}
     }}
 """
@@ -129,19 +119,19 @@ _SESSION_ANNOTATIONS_QUERY = f"""
     query ($id: ID!) {{
         node(id: $id) {{
             ... on ProjectSession {{
-                sessionAnnotations {{ {_EVALUATOR_TRACE_FIELDS} }}
+                sessionAnnotations {{ {_EVALUATOR_TRACE_ID_FIELD} }}
             }}
         }}
     }}
 """
 
 
-async def _query_evaluator_trace(
+async def _query_evaluator_trace_id(
     *,
     gql_client: AsyncGraphQLClient,
     subjects: _Subjects,
     annotation_id: GlobalID,
-) -> Optional[dict[str, Any]]:
+) -> Optional[str]:
     is_session_annotation = annotation_id.type_name == "ProjectSessionAnnotation"
     response = await gql_client.execute(
         query=_SESSION_ANNOTATIONS_QUERY if is_session_annotation else _ANNOTATION_NODE_QUERY,
@@ -155,12 +145,12 @@ async def _query_evaluator_trace(
     assert response.data is not None
     node = response.data["node"]
     annotation = node["sessionAnnotations"][0] if is_session_annotation else node
-    evaluator_trace: Optional[dict[str, Any]] = annotation["evaluatorTrace"]
-    return evaluator_trace
+    evaluator_trace_id: Optional[str] = annotation["evaluatorTraceId"]
+    return evaluator_trace_id
 
 
 @pytest.mark.parametrize("target", ["SPAN", "TRACE", "SESSION"])
-async def test_evaluator_trace_resolves_the_trace_named_in_metadata(
+async def test_evaluator_trace_id_is_read_from_metadata(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
     subjects: _Subjects,
@@ -172,25 +162,22 @@ async def test_evaluator_trace_resolves_the_trace_named_in_metadata(
         target=target,
         metadata={"phoenix.evaluator_trace_id": _EVALUATOR_TRACE_ID},
     )
-    evaluator_trace = await _query_evaluator_trace(
-        gql_client=gql_client, subjects=subjects, annotation_id=annotation_id
+    assert (
+        await _query_evaluator_trace_id(
+            gql_client=gql_client, subjects=subjects, annotation_id=annotation_id
+        )
+        == _EVALUATOR_TRACE_ID
     )
-    assert evaluator_trace == {
-        "traceId": _EVALUATOR_TRACE_ID,
-        "project": {"id": str(GlobalID("Project", str(subjects.evaluator_project_rowid)))},
-    }
 
 
 @pytest.mark.parametrize(
     "metadata",
     [
         pytest.param({}, id="no-key"),
-        pytest.param({"phoenix.evaluator_trace_id": "missing-trace"}, id="trace-not-found"),
         pytest.param({"phoenix.evaluator_trace_id": 123}, id="not-a-string"),
-        pytest.param({"phoenix.evaluator_trace_id": ""}, id="empty-string"),
     ],
 )
-async def test_evaluator_trace_is_null_without_an_existing_trace(
+async def test_evaluator_trace_id_is_null_without_a_trace_id_string(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
     subjects: _Subjects,
@@ -200,30 +187,7 @@ async def test_evaluator_trace_is_null_without_an_existing_trace(
         db=db, subjects=subjects, target="SPAN", metadata=metadata
     )
     assert (
-        await _query_evaluator_trace(
-            gql_client=gql_client, subjects=subjects, annotation_id=annotation_id
-        )
-        is None
-    )
-
-
-async def test_evaluator_trace_is_null_when_the_evaluator_project_is_deleted(
-    db: DbSessionFactory,
-    gql_client: AsyncGraphQLClient,
-    subjects: _Subjects,
-) -> None:
-    annotation_id = await _insert_annotation(
-        db=db,
-        subjects=subjects,
-        target="SPAN",
-        metadata={"phoenix.evaluator_trace_id": _EVALUATOR_TRACE_ID},
-    )
-    async with db() as session:
-        evaluator_project = await session.get(models.Project, subjects.evaluator_project_rowid)
-        assert evaluator_project is not None
-        evaluator_project.deleted_at = _START_TIME
-    assert (
-        await _query_evaluator_trace(
+        await _query_evaluator_trace_id(
             gql_client=gql_client, subjects=subjects, annotation_id=annotation_id
         )
         is None
