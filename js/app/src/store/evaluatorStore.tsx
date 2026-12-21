@@ -35,6 +35,8 @@ export type EvaluatorMappingSourceState = {
   [TRecordKind in EvaluatorRecordKind]: {
     recordKind: TRecordKind;
     source: EvaluatorMappingSource<TRecordKind>;
+    /** Set while the source stands in for a record that isn't loaded. */
+    isPlaceholder?: boolean;
   };
 }[EvaluatorRecordKind];
 
@@ -153,6 +155,8 @@ export type EvaluatorStoreActions = {
     source: EvaluatorMappingSource<TRecordKind>;
     /** The bench row the source was bound from; omitted for any other source. */
     recordKey?: string | null;
+    /** Set when the source stands in for a record that isn't loaded. */
+    isPlaceholder?: boolean;
   }) => void;
   /**
    * Replaces the test payload, as PXI does. On a dataset bench the payload
@@ -688,10 +692,17 @@ export const createEvaluatorStore = (
               "setDatasetId"
             );
           },
-          setEvaluatorMappingSource({ recordKey = null, ...source }) {
+          setEvaluatorMappingSource({
+            recordKey = null,
+            isPlaceholder,
+            ...source
+          }) {
+            const evaluatorMappingSource = readEvaluatorMappingSource(source);
             set(
               {
-                evaluatorMappingSource: readEvaluatorMappingSource(source),
+                evaluatorMappingSource: isPlaceholder
+                  ? { ...evaluatorMappingSource, isPlaceholder }
+                  : evaluatorMappingSource,
                 evaluatorMappingSourceRecordKey: recordKey,
               },
               undefined,
