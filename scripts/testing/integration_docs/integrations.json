@@ -1851,21 +1851,6 @@
       }
     },
     {
-      "id": "openrouter-broadcast-always-skip",
-      "document": "docs/phoenix/integrations/llm-providers/openrouter.mdx",
-      "language": "skip",
-      "install_section": "",
-      "run_section": "",
-      "required_env": [],
-      "setup": {
-        "source": "skip_only",
-        "language": "skip"
-      },
-      "verification": {
-        "kind": "phoenix_spans"
-      }
-    },
-    {
       "id": "n8n-always-skip",
       "document": "docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx",
       "language": "skip",
