@@ -16,7 +16,7 @@ concurrency:
 jobs:
   publish:
     if: github.repository == 'Arize-ai/phoenix' && github.event.workflow_run.conclusion == 'success'
-    uses: githubnext/projections/.github/workflows/pull-request.yml@b826870ee5f6543bb0ba02a5178a302c4e9cffb5 # v0.9.0
+    uses: githubnext/projections/.github/workflows/pull-request.yml@6d47e79d7447e52bbd3e225f22b40502ce67c8f5 # v0.10.0
     permissions:
       actions: read
       contents: write
