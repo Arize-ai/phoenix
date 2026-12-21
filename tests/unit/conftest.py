@@ -97,6 +97,7 @@ from phoenix.server import app as server_app
 from phoenix.server.agents.capabilities import MintlifyDocsMCPServer
 from phoenix.server.api.schema import build_graphql_schema
 from phoenix.server.app import _db, create_app
+from phoenix.server.daemons.webhook_sender import WebhookSender
 from phoenix.server.dml_event import DmlEvent
 from phoenix.server.dml_event_handler import DmlEventHandler
 from phoenix.server.encryption import EncryptionService
@@ -1114,8 +1115,13 @@ def httpx_client(
 
 @pytest.fixture
 def webhooks_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turns webhooks on in an app built after it, so request it with `usefixtures`."""
+    """Turns webhooks on in an app built after it, so request it with `usefixtures`.
+
+    The app's sender does not start: it would resolve and dial the receivers' hosts, so tests
+    of the sender drive it directly with a fake network."""
     monkeypatch.setenv(ENV_PHOENIX_WEBHOOKS_ENABLED, "true")
+    for name in ("__aenter__", "__aexit__"):
+        monkeypatch.setattr(WebhookSender, name, _no_op)
 
 
 @pytest.fixture

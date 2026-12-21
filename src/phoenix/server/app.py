@@ -136,6 +136,7 @@ from phoenix.server.daemons.experiment_sweeper import ExperimentSweeper
 from phoenix.server.daemons.generative_model_store import GenerativeModelStore
 from phoenix.server.daemons.model_cost_manifest_fetcher import ModelCostManifestFetcher
 from phoenix.server.daemons.system_settings import SystemSettings
+from phoenix.server.daemons.webhook_sender import WebhookSender
 from phoenix.server.deployment_secret import (
     OAUTH2_LOGIN_CONTEXT_KEY_PURPOSE,
     REDACTION_KEY_PURPOSE,
@@ -724,6 +725,7 @@ def _lifespan(
     online_eval_session_producer: Optional[SessionEvaluationProducer] = None,
     online_eval_trace_producer: Optional[TraceEvaluationProducer] = None,
     cleanup_worker: Optional[CleanupWorker] = None,
+    webhook_sender: Optional[WebhookSender] = None,
     token_store: Optional[TokenStore] = None,
     tracer_provider: Optional["TracerProvider"] = None,
     lifespan_telemetry: Optional[LifespanServerTelemetry] = None,
@@ -816,6 +818,8 @@ def _lifespan(
                 )
                 await stack.enter_async_context(grpc_server)
                 await stack.enter_async_context(dml_event_handler)
+                if webhook_sender is not None:
+                    await stack.enter_async_context(webhook_sender)
                 for precursor in initial_annotation_precursors:
                     await enqueue_annotations(precursor)
                 if trace_data_sweeper:
@@ -1229,6 +1233,9 @@ def create_app(
         last_updated_at=last_updated_at,
     )
     event_bus = EventBus(enabled=get_env_webhooks_enabled())
+    webhook_sender = (
+        WebhookSender(event_bus=event_bus) if event_bus.enabled and not read_only else None
+    )
     trace_data_sweeper = TraceDataSweeper(
         db=db,
         dml_event_handler=dml_event_handler,
@@ -1382,6 +1389,7 @@ def create_app(
             online_eval_session_producer=online_eval_session_producer,
             online_eval_trace_producer=online_eval_trace_producer,
             cleanup_worker=cleanup_worker,
+            webhook_sender=webhook_sender,
             grpc_interceptors=grpc_interceptors,
             token_store=token_store,
             tracer_provider=tracer_provider,
