@@ -1110,9 +1110,7 @@ class TestRetentionRuns:
         self,
         db: DbSessionFactory,
     ) -> None:
-        _, policy_name = await self._seed_traces_with_spans(
-            db, num_spans_per_expired_trace=[]
-        )
+        _, policy_name = await self._seed_traces_with_spans(db, num_spans_per_expired_trace=[])
 
         await self._apply(
             db, policy_name, batch_size=2, ran_at=datetime(2026, 12, 1, tzinfo=timezone.utc)
