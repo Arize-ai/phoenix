@@ -13,8 +13,8 @@ from datetime import timedelta
 from sqlalchemy import or_, update
 
 from phoenix.db import models
+from phoenix.db.helpers import current_database_time
 from phoenix.db.insertion.helpers import OnConflict, insert_on_conflict
-from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.types import DbSessionFactory
 
 logger = logging.getLogger(__name__)
