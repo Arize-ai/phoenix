@@ -266,17 +266,32 @@ class Message(TypedDict):
 PromptLike = Union[str, List[Dict[str, Any]], List[Message]]
 
 
+def _json_default(value: Any) -> Any:
+    """Convert NumPy scalars and arrays to JSON-serialisable Python values."""
+    item = getattr(value, "item", None)
+    if callable(item):
+        try:
+            return item()
+        except (TypeError, ValueError):
+            pass
+    tolist = getattr(value, "tolist", None)
+    if callable(tolist):
+        return tolist()
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 def serialize_variable_value(value: Any) -> str:
     """Returns the text that a template variable's value renders as.
 
     A string renders as is. Any other value renders as JSON, so a dict reaches
-    the prompt as `{"key": "value"}` rather than as a Python repr. A value that
-    JSON can't represent renders with `str()`.
+    the prompt as `{"key": "value"}` rather than as a Python repr. NumPy
+    scalars and arrays are converted to their Python equivalents first. A value
+    that JSON can't represent renders with `str()`.
     """
     if isinstance(value, str):
         return value
     try:
-        return json.dumps(value, ensure_ascii=False)
+        return json.dumps(value, ensure_ascii=False, default=_json_default)
     except (TypeError, ValueError):
         return str(value)
 
