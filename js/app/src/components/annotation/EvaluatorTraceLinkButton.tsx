@@ -8,19 +8,20 @@ import {
   TriggerWrap,
 } from "@phoenix/components";
 
-import type { EvaluatorTrace } from "./types";
-
 const LINK_LABEL = "View evaluation trace";
 
 /**
  * Opens the trace of the evaluator run that produced an annotation. It opens in
  * a new tab so the user keeps their place in the annotated trace or session.
+ * The trace redirect finds the trace's project on click, and shows the
+ * not-found page when the trace no longer exists.
  */
 export function EvaluatorTraceLinkButton({
-  evaluatorTrace,
+  evaluatorTraceId,
   showTooltip,
 }: {
-  evaluatorTrace: EvaluatorTrace;
+  /** The OpenTelemetry trace ID of the evaluator run */
+  evaluatorTraceId: string;
   /**
    * Whether hovering the button shows its label in a tooltip. Pass false inside
    * a PreviewTrigger popover: a tooltip there closes the popover, because
@@ -34,7 +35,7 @@ export function EvaluatorTraceLinkButton({
       variant="quiet"
       aria-label={`${LINK_LABEL} (opens in a new tab)`}
       leadingVisual={<Icon svg={<Icons.Trace />} />}
-      to={`/projects/${evaluatorTrace.project.id}/traces/${encodeURIComponent(evaluatorTrace.traceId)}`}
+      to={`/redirects/traces/${encodeURIComponent(evaluatorTraceId)}`}
       target="_blank"
     />
   );
@@ -44,7 +45,7 @@ export function EvaluatorTraceLinkButton({
   return (
     <TooltipTrigger delay={0}>
       <TriggerWrap>{linkButton}</TriggerWrap>
-      <Tooltip>
+      <Tooltip placement="end">
         <TooltipArrow />
         {LINK_LABEL}
       </Tooltip>

@@ -5503,6 +5503,11 @@ type ProjectSessionAnnotation implements Node & Annotation & AnnotationMetadataM
 
   """The project session associated with the annotation."""
   projectSession: ProjectSession!
+
+  """
+  The OpenTelemetry trace ID of the evaluator run that produced the annotation, when an evaluator recorded one; null otherwise. The trace may no longer exist.
+  """
+  evaluatorTraceId: String
 }
 
 type ProjectSessionAnnotationMutationPayload {
@@ -6902,6 +6907,11 @@ type SpanAnnotation implements Node & Annotation & AnnotationMetadataMixin {
 
   """The span associated with the annotation."""
   span: Span!
+
+  """
+  The OpenTelemetry trace ID of the evaluator run that produced the annotation, when an evaluator recorded one; null otherwise. The trace may no longer exist.
+  """
+  evaluatorTraceId: String
 }
 
 enum SpanAnnotationColumn {
@@ -7366,6 +7376,11 @@ type TraceAnnotation implements Node & Annotation & AnnotationMetadataMixin {
 
   """The trace associated with the annotation."""
   trace: Trace!
+
+  """
+  The OpenTelemetry trace ID of the evaluator run that produced the annotation, when an evaluator recorded one; null otherwise. The trace may no longer exist.
+  """
+  evaluatorTraceId: String
 }
 
 enum TraceAnnotationColumn {

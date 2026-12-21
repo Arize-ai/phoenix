@@ -9,12 +9,6 @@ export type {
   AnnotationConfigFreeform,
 } from "@phoenix/pages/settings/types";
 
-/** The trace of the evaluator run that produced an annotation */
-export type EvaluatorTrace = {
-  readonly traceId: string;
-  readonly project: { readonly id: string };
-};
-
 export interface Annotation {
   id?: string;
   name: string;
@@ -24,7 +18,8 @@ export interface Annotation {
   metadata?: Record<string, unknown>;
   /** A decision evaluator's typed result */
   decision?: DecisionAnnotation | null;
-  evaluatorTrace?: EvaluatorTrace | null;
+  /** The OpenTelemetry trace ID of the evaluator run that produced it */
+  evaluatorTraceId?: string | null;
   annotatorKind?: string;
   createdAt?: string;
   updatedAt?: string;

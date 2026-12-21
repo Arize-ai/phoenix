@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3a548b0cf86f447f12dd74a0ca222449>>
+ * @generated SignedSource<<39649566cd07734c6866496d02e08e41>>
  * @lightSyntaxTransform
  */
 
@@ -204,32 +204,8 @@ return {
                   {
                     "alias": null,
                     "args": null,
-                    "concreteType": "Trace",
-                    "kind": "LinkedField",
-                    "name": "evaluatorTrace",
-                    "plural": false,
-                    "selections": [
-                      {
-                        "alias": null,
-                        "args": null,
-                        "kind": "ScalarField",
-                        "name": "traceId",
-                        "storageKey": null
-                      },
-                      {
-                        "alias": null,
-                        "args": null,
-                        "concreteType": "Project",
-                        "kind": "LinkedField",
-                        "name": "project",
-                        "plural": false,
-                        "selections": [
-                          (v2/*:: as any*/)
-                        ],
-                        "storageKey": null
-                      },
-                      (v2/*:: as any*/)
-                    ],
+                    "kind": "ScalarField",
+                    "name": "evaluatorTraceId",
                     "storageKey": null
                   }
                 ],
@@ -245,12 +221,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "b8e72ab2163264231d73331eae395352",
+    "cacheID": "f92eb5fe32118b925bcf9b3587fb1871",
     "id": null,
     "metadata": {},
     "name": "SessionAnnotationsTableQuery",
     "operationKind": "query",
-    "text": "query SessionAnnotationsTableQuery(\n  $id: ID!\n) {\n  session: node(id: $id) {\n    __typename\n    ...SessionAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SessionAnnotationsTable_annotations on ProjectSession {\n  id\n  sessionAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n    evaluatorTrace {\n      traceId\n      project {\n        id\n      }\n      id\n    }\n  }\n}\n"
+    "text": "query SessionAnnotationsTableQuery(\n  $id: ID!\n) {\n  session: node(id: $id) {\n    __typename\n    ...SessionAnnotationsTable_annotations\n    id\n  }\n}\n\nfragment SessionAnnotationsTable_annotations on ProjectSession {\n  id\n  sessionAnnotations {\n    id\n    name\n    label\n    score\n    explanation\n    metadata\n    annotatorKind\n    identifier\n    source\n    createdAt\n    updatedAt\n    user {\n      id\n      username\n      profilePictureUrl\n    }\n    evaluatorTraceId\n  }\n}\n"
   }
 };
 })();

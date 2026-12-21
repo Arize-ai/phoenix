@@ -138,9 +138,9 @@ function AnnotationsTable({
         enableResizing: false,
         cell: ({ row }) => (
           <Flex direction="row" justifyContent="end" gap="size-50">
-            {row.original.evaluatorTrace ? (
+            {row.original.evaluatorTraceId ? (
               <EvaluatorTraceLinkButton
-                evaluatorTrace={row.original.evaluatorTrace}
+                evaluatorTraceId={row.original.evaluatorTraceId}
                 showTooltip
               />
             ) : null}
@@ -223,12 +223,7 @@ export function SpanAnnotationsTable({
             username
             profilePictureUrl
           }
-          evaluatorTrace {
-            traceId
-            project {
-              id
-            }
-          }
+          evaluatorTraceId
         }
       }
     `,
