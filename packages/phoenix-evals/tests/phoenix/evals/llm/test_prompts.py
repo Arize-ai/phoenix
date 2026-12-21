@@ -458,6 +458,10 @@ class TestNonStringValuesRenderAsJson:
         rendered = MustacheFormatter().render("Value: {{value}}", {"value": np.array([5])})
         assert rendered == "Value: [5]"
 
+    def test_zero_dim_array_renders_as_a_scalar(self) -> None:
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": np.array(5)})
+        assert rendered == "Value: 5"
+
     def test_unexpected_error_from_item_falls_back_to_str(self) -> None:
         class RaisesOnItem:
             def item(self) -> Any:
