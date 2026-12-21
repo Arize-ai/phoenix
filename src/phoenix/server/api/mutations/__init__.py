@@ -43,6 +43,7 @@ from phoenix.server.api.mutations.system_settings_mutations import SystemSetting
 from phoenix.server.api.mutations.trace_annotations_mutations import TraceAnnotationMutationMixin
 from phoenix.server.api.mutations.trace_mutations import TraceMutationMixin
 from phoenix.server.api.mutations.user_mutations import UserMutationMixin
+from phoenix.server.api.mutations.webhook_mutations import WebhookMutationMixin
 
 
 @strawberry.type
@@ -78,5 +79,6 @@ class Mutation(
     TraceAnnotationMutationMixin,
     TraceMutationMixin,
     UserMutationMixin,
+    WebhookMutationMixin,
 ):
     pass

@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from deepdiff.diff import DeepDiff
 from faker import Faker
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 from openai import pydantic_function_tool
 from openai.lib._pydantic import to_strict_json_schema
 from pydantic import BaseModel, ValidationError, create_model
@@ -42,13 +42,22 @@ from phoenix.db.types.prompts import (
     ToolCallFunction,
     ToolResultContentPart,
 )
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.api.helpers.prompt_version_tags import upsert_prompt_version_tag
 from phoenix.server.api.routers.v1.prompt_models import PromptVersionData
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Prompt import Prompt
 from phoenix.server.api.types.PromptVersion import PromptVersion
+from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.types import DbSessionFactory
+from tests.unit._helpers import (
+    _add_webhook,
+    _admin_secret_actor,
+    _get_delivered_payloads,
+    _get_event_bus,
+    _unordered,
+)
 
 fake = Faker()
 
@@ -151,6 +160,7 @@ class TestPrompts:
             production_tag = next(tag for tag in tags if tag.name.root == "production")
             assert production_tag.description == "Serves traffic"
 
+    @pytest.mark.usefixtures("webhooks_enabled")
     @pytest.mark.parametrize("is_new_prompt", [False, True])
     async def test_create_prompt_rolls_back_version_and_tags_on_tagging_failure(
         self,
@@ -158,7 +168,10 @@ class TestPrompts:
         httpx_client: httpx2.AsyncClient,
         db: DbSessionFactory,
         monkeypatch: pytest.MonkeyPatch,
+        app: FastAPI,
     ) -> None:
+        event_bus = _get_event_bus(app)
+        webhook = _add_webhook(event_bus)
         existing_prompt, versions = await self._insert_prompt_versions(db)
         prompt_name = token_hex(16) if is_new_prompt else existing_prompt.name.root
         await self._tag_prompt_version(db, versions[0], Identifier.model_validate("production"))
@@ -170,11 +183,21 @@ class TestPrompts:
             name: Identifier,
             description: Optional[str] = None,
             user_id: Optional[int] = None,
+            *,
+            event_bus: EventBus,
+            principal: Optional[PhoenixUser],
         ) -> models.PromptVersionTag:
             if name.root == "staging":
                 raise HTTPException(422, "Tagging failed")
             tag = await upsert_prompt_version_tag(
-                session, prompt_id, prompt_version_id, name, description, user_id=user_id
+                session,
+                prompt_id,
+                prompt_version_id,
+                name,
+                description,
+                user_id=user_id,
+                event_bus=event_bus,
+                principal=principal,
             )
             await session.flush()
             return tag
@@ -224,6 +247,13 @@ class TestPrompts:
                 )
                 is None
             )
+        assert event_bus.list_deliveries(webhook_id=webhook.id) == []
+        tag_path = (
+            f"v1/prompt_versions/{GlobalID('PromptVersion', str(versions[0].id))}/tags/production"
+        )
+        assert (await httpx_client.delete(tag_path)).status_code == 204
+        (payload,) = _get_delivered_payloads(event_bus, webhook_id=webhook.id)
+        assert payload["type"] == "prompt_version_tag.deleted"
 
     @pytest.mark.parametrize("tag_name", ["", "Production", "invalid tag!"])
     async def test_create_prompt_rejects_invalid_tags_without_saving_prompt(
@@ -1512,6 +1542,78 @@ class TestPromptRestContract:
         assert moved["prompt_version_id"] == second["id"]
         tags = (await httpx_client.get(f"v1/prompt_versions/{second['id']}/tags")).json()["data"]
         assert [(t["name"], t["prompt_version_id"]) for t in tags] == [("prod", second["id"])]
+
+    @pytest.mark.usefixtures("webhooks_enabled")
+    async def test_every_tag_write_makes_its_delivery(
+        self, auth_app: FastAPI, admin_secret_client: httpx2.AsyncClient
+    ) -> None:
+        event_bus = _get_event_bus(auth_app)
+        webhook = _add_webhook(event_bus)
+
+        async def write(path: str, body: dict[str, Any]) -> dict[str, Any]:
+            response = await admin_secret_client.post(path, json=body)
+            assert response.is_success, response.text
+            data: dict[str, Any] = response.json()["data"]
+            return data
+
+        version = self._version()
+        first = await write(
+            "v1/prompts",
+            {"prompt": {"name": "qa"}, "version": version, "tags": [{"name": "staging"}]},
+        )
+        second = await write(
+            "v1/prompts/qa/versions", {"version": version, "tags": [{"name": "staging"}]}
+        )
+        created = await write(
+            f"v1/prompt_versions/{first['id']}/tags", {"name": "production", "description": "live"}
+        )
+        moved = await write(
+            f"v1/prompt_versions/{second['id']}/tags",
+            {"name": "production", "description": "live"},
+        )
+        unchanged = await write(
+            f"v1/prompt_versions/{second['id']}/tags",
+            {"name": "production", "description": "live"},
+        )
+        assert unchanged == moved
+        tags_path = f"v1/prompt_versions/{second['id']}/tags"
+        (staging,) = (
+            tag
+            for tag in (await admin_secret_client.get(tags_path)).json()["data"]
+            if tag["name"] == "staging"
+        )
+        assert (await admin_secret_client.delete(f"{tags_path}/production")).status_code == 204
+        assert (await admin_secret_client.delete("v1/prompts/qa")).status_code == 204
+
+        def expected_event(
+            action: str, tag: dict[str, Any], prompt_version: dict[str, Any]
+        ) -> dict[str, Any]:
+            return {
+                "type": f"prompt_version_tag.{action}",
+                "resource_type": "prompt_version_tag",
+                "action": action,
+                "actor": _admin_secret_actor(),
+                "data": {
+                    "prompt_version_tag": {
+                        "description": None,
+                        **tag,
+                        "prompt_version_id": prompt_version["id"],
+                    },
+                    "prompt_version": {"id": prompt_version["id"]},
+                    "prompt": {"id": first["prompt_id"], "name": "qa"},
+                },
+            }
+
+        assert _get_delivered_payloads(event_bus, webhook_id=webhook.id) == _unordered(
+            [
+                expected_event("created", staging, first),
+                expected_event("updated", staging, second),
+                expected_event("created", created, first),
+                expected_event("updated", moved, second),
+                expected_event("deleted", moved, second),
+                expected_event("deleted", staging, second),
+            ]
+        )
 
     async def test_errors_are_problem_details_naming_the_field(
         self, httpx_client: httpx2.AsyncClient

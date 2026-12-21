@@ -1,6 +1,8 @@
 from typing import Any, Optional
 
+import httpx2
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import func, select
 from strawberry.relay.types import GlobalID
 
@@ -8,6 +10,13 @@ from phoenix.config import ENV_PHOENIX_MASK_INTERNAL_SERVER_ERRORS
 from phoenix.db import models
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.types import DbSessionFactory
+from tests.unit._helpers import (
+    _add_webhook,
+    _admin_secret_actor,
+    _get_delivered_payloads,
+    _get_event_bus,
+    _unordered,
+)
 from tests.unit.graphql import AsyncGraphQLClient
 
 
@@ -2186,3 +2195,103 @@ class TestPromptMutations:
         )
         assert result.data is None
         assert calls == 2
+
+
+@pytest.mark.usefixtures("webhooks_enabled")
+async def test_every_tag_mutation_makes_its_delivery(
+    auth_app: FastAPI,
+    admin_secret_client: httpx2.AsyncClient,
+) -> None:
+    event_bus = _get_event_bus(auth_app)
+    webhook = _add_webhook(event_bus)
+    gql_client = AsyncGraphQLClient(admin_secret_client)
+
+    async def execute(mutation: str, input_type: str, input: dict[str, Any]) -> dict[str, Any]:
+        result = await gql_client.execute(
+            f"mutation($input: {input_type}!) {{ {mutation} }}", {"input": input}
+        )
+        assert result.data and not result.errors, result.errors
+        payload: dict[str, Any] = next(iter(result.data.values()))
+        return payload
+
+    prompt_version = {
+        "templateFormat": "MUSTACHE",
+        "template": {"messages": [{"role": "USER", "content": [{"text": {"text": "{{q}}"}}]}]},
+        "invocationParameters": {"openai": {}},
+        "modelProvider": "OPENAI",
+        "modelName": "gpt-4o",
+    }
+    set_tag = "setPromptVersionTag(input: $input) { promptVersionTag { id } }"
+    prompt = await execute(
+        "createChatPrompt(input: $input) { id version { id } versionTags { id } }",
+        "CreateChatPromptInput",
+        {
+            "name": "qa",
+            "promptVersion": prompt_version,
+            "tags": [{"name": "production", "description": "live"}, {"name": "staging"}],
+        },
+    )
+    first_version_id = prompt["version"]["id"]
+    production_id, staging_id = (tag["id"] for tag in prompt["versionTags"])
+    prompt = await execute(
+        "createChatPromptVersion(input: $input) { id version { id } }",
+        "CreateChatPromptVersionInput",
+        {
+            "promptId": prompt["id"],
+            "promptVersion": prompt_version,
+            "tags": [{"name": "production"}],
+        },
+    )
+    second_version_id = prompt["version"]["id"]
+    for version_id, description in [
+        (second_version_id, "live"),
+        (second_version_id, "serves traffic"),
+        (first_version_id, None),
+    ]:
+        await execute(
+            set_tag,
+            "SetPromptVersionTagInput",
+            {"promptVersionId": version_id, "name": "production", "description": description},
+        )
+    await execute(
+        "deletePromptVersionTag(input: $input) { prompt { id } }",
+        "DeletePromptVersionTagInput",
+        {"promptVersionTagId": production_id},
+    )
+    await execute(
+        "deletePrompt(input: $input) { __typename }",
+        "DeletePromptInput",
+        {"promptId": prompt["id"]},
+    )
+
+    def expected_event(
+        action: str, name: str, version_id: str, description: Optional[str]
+    ) -> dict[str, Any]:
+        return {
+            "type": f"prompt_version_tag.{action}",
+            "resource_type": "prompt_version_tag",
+            "action": action,
+            "actor": _admin_secret_actor(),
+            "data": {
+                "prompt_version_tag": {
+                    "id": {"production": production_id, "staging": staging_id}[name],
+                    "name": name,
+                    "description": description,
+                    "prompt_version_id": version_id,
+                },
+                "prompt_version": {"id": version_id},
+                "prompt": {"id": prompt["id"], "name": "qa"},
+            },
+        }
+
+    assert _get_delivered_payloads(event_bus, webhook_id=webhook.id) == _unordered(
+        [
+            expected_event("created", "production", first_version_id, "live"),
+            expected_event("created", "staging", first_version_id, None),
+            expected_event("updated", "production", second_version_id, "live"),
+            expected_event("updated", "production", second_version_id, "serves traffic"),
+            expected_event("updated", "production", first_version_id, "serves traffic"),
+            expected_event("deleted", "production", first_version_id, "serves traffic"),
+            expected_event("deleted", "staging", first_version_id, None),
+        ]
+    )
