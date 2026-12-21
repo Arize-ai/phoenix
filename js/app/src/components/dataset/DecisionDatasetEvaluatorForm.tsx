@@ -15,6 +15,7 @@ import {
   getDecisionPendingReason,
   useDecisionEvaluatorDraft,
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
+import { useDecisionEvaluatorDraftRegistration } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraftRegistration";
 import {
   DecisionEvaluatorValidationError,
   useDecisionEvaluatorSave,
@@ -228,6 +229,11 @@ function DecisionDatasetEvaluatorFormContent({
       setIsSubmitting(false);
     }
   };
+  useDecisionEvaluatorDraftRegistration({
+    mode: isEditing ? "edit" : "create",
+    draft,
+    submit: onSubmit,
+  });
 
   const switchToLlm =
     onSwitchToLlm && !isEditing
@@ -291,7 +297,10 @@ function DecisionDatasetEvaluatorFormContent({
             />
           }
           right={
-            <DatasetEvaluatorTestBench decision={toDecisionPreview(draft)} />
+            <DatasetEvaluatorTestBench
+              decision={toDecisionPreview(draft)}
+              agentTest={{ kind: "decision" }}
+            />
           }
           renderInputVariables={(form) => (
             <EvaluatorInputVariablesProvider variables={draft.variables}>

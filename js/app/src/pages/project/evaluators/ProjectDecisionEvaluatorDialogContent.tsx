@@ -17,6 +17,7 @@ import {
   getDecisionPendingReason,
   useDecisionEvaluatorDraft,
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
+import { useDecisionEvaluatorDraftRegistration } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraftRegistration";
 import {
   DecisionEvaluatorValidationError,
   useDecisionEvaluatorSave,
@@ -35,16 +36,12 @@ import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evalu
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
 import {
   type EvaluatorPreviewDecision,
-  selectPreviewEvaluatorName,
   toDecisionPreview,
 } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
 import type { EvaluatorFormDirtyCheck } from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import type { ModelMenuValue } from "@phoenix/components/generative";
 import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
-import {
-  useEvaluatorStore,
-  useEvaluatorStoreInstance,
-} from "@phoenix/contexts/EvaluatorContext";
+import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
 import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
@@ -64,7 +61,6 @@ import {
   type ProjectEvaluatorScope,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
-import { useProjectDecisionEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectDecisionEvaluatorDraftRegistration";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 type ScopeProps = {
@@ -158,12 +154,8 @@ function ProjectDecisionEvaluatorLayout({
 }) {
   const gate = useProjectEvaluatorSubmitGate(submitGate);
   const recordKind = toEvaluatorRecordKind(scope.targetType);
-  // The bench names a draft's results the way it names its preview runs.
-  const evaluatorName = useEvaluatorStore(selectPreviewEvaluatorName);
   return (
-    <EvaluatorPreviewOutputConfigsProvider
-      value={{ outputConfigs, evaluatorName }}
-    >
+    <EvaluatorPreviewOutputConfigsProvider value={{ outputConfigs }}>
       <EvaluatorFormDialogContent
         title={title}
         submitLabel={SUBMIT_LABELS[submitLabel]}
@@ -320,9 +312,8 @@ function CreateProjectDecisionEvaluatorForm({
     setSubmitError(message);
     return { ok: false, error: message };
   };
-  useProjectDecisionEvaluatorDraftRegistration({
+  useDecisionEvaluatorDraftRegistration({
     mode: "create",
-    evaluatorNodeId: null,
     draft,
     submit: onSubmit,
   });
@@ -505,9 +496,8 @@ function EditProjectDecisionEvaluatorForm({
       setIsSubmitting(false);
     }
   };
-  useProjectDecisionEvaluatorDraftRegistration({
+  useDecisionEvaluatorDraftRegistration({
     mode: "edit",
-    evaluatorNodeId: draft.initialEvaluator?.id ?? null,
     draft,
     submit: onSubmit,
   });

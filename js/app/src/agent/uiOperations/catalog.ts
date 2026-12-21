@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AgentClientAction, AgentStore } from "@phoenix/store/agentStore";
 
 import { annotationConfigOperations } from "./operations/annotationConfig";
+import { builtInEvaluatorDraftOperations } from "./operations/builtInEvaluatorDraft";
 import { codeEvaluatorDraftOperations } from "./operations/codeEvaluatorDraft";
 import { datasetEvaluatorOperations } from "./operations/datasetEvaluators";
 import { datasetLabelOperations } from "./operations/datasetLabels";
@@ -53,6 +54,7 @@ const knownUIOperations: UIOperationDescriptor[] = [
   ...llmEvaluatorDraftOperations,
   ...projectEvaluatorOperations,
   ...decisionEvaluatorDraftOperations,
+  ...builtInEvaluatorDraftOperations,
   ...datasetWriteOperations,
   ...datasetSplitOperations,
   ...datasetLabelOperations,
