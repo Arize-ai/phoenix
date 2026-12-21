@@ -166,3 +166,34 @@ class TestCreateEvaluatorWithTraceId:
             trace_id="async-trace-123",
         )
         assert received["trace_id"] == "async-trace-123"
+
+
+def test_create_evaluator_binds_single_keyword_only_parameter() -> None:
+    @create_evaluator(kind="CODE", name="keyword-only")
+    def evaluator(*, result: str) -> bool:
+        return result == "test"
+
+    assert evaluator.evaluate(output="test") == {"score": 1.0, "label": "True"}
+
+
+def test_create_evaluator_passes_experiment_fields_to_variadic_keywords() -> None:
+    @create_evaluator(kind="CODE", name="variadic-keywords")
+    def evaluator(**fields: Any) -> bool:
+        return fields == {"output": "test", "trace_id": "abc123"}
+
+    assert evaluator.evaluate(output="test", trace_id="abc123") == {
+        "score": 1.0,
+        "label": "True",
+    }
+
+
+@pytest.mark.anyio
+async def test_create_evaluator_binds_keyword_only_parameter_with_variadic_keywords() -> None:
+    @create_evaluator(kind="CODE", name="keyword-only-with-variadic")
+    async def evaluator(*, output: str, **fields: Any) -> bool:
+        return output == "test" and fields == {"trace_id": "abc123"}
+
+    assert await evaluator.async_evaluate(output="test", trace_id="abc123") == {
+        "score": 1.0,
+        "label": "True",
+    }
