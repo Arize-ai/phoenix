@@ -132,6 +132,8 @@ The **Settings → Usage & Retention** tab shows how much data Phoenix receives 
 
 The **Usage** card on the **General** tab shows the database size and the spans of the last 30 days.
 
+If authentication is enabled, only admins see usage. Members and viewers see the retention policies on the **Usage & Retention** tab, but not the usage cards. The GraphQL API also refuses the usage fields to them.
+
 ## Frequently Asked Questions
 
 ### Why doesn't my storage usage decrease after deleting traces?

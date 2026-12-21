@@ -46,20 +46,20 @@ const statCardsCSS = css`
   }
 `;
 
-export function SettingsDataPage() {
-  const loaderData = useLoaderData<SettingsDataLoaderType>();
-  invariant(loaderData, "loaderData is required");
-  const { queryRef, timeRangeKey, timeRanges, activeSince } = loaderData;
+function SettingsDataUsage({
+  query,
+  loaderData,
+}: {
+  query: settingsDataPageLoaderQuery["response"];
+  loaderData: SettingsDataLoaderType;
+}) {
+  const { timeRangeKey, timeRanges, activeSince } = loaderData;
   const [, setSearchParams] = useSearchParams();
-  const data = usePreloadedQuery<settingsDataPageLoaderQuery>(
-    settingsDataPageLoaderGql,
-    queryRef
-  );
   const numDays = getUsageTimeRangeNumDays(timeRangeKey);
   return (
-    <div css={pageCSS}>
+    <>
       <SpanVolumeCard
-        query={data}
+        query={query}
         timeRangeKey={timeRangeKey}
         currentStart={timeRanges.current.start}
         onTimeRangeKeyChange={(key) => {
@@ -73,12 +73,28 @@ export function SettingsDataPage() {
         }}
       />
       <div css={statCardsCSS}>
-        <ProjectsStatCard query={data} activeSince={activeSince} />
-        <DatabaseStatCard query={data} />
-        <RemovedByRetentionStatCard query={data} numDays={numDays} />
+        <ProjectsStatCard query={query} activeSince={activeSince} />
+        <DatabaseStatCard query={query} />
+        <RemovedByRetentionStatCard query={query} numDays={numDays} />
       </div>
-      <UsageByProjectCard query={data} numDays={numDays} />
-      <DatabaseTablesCard query={data} />
+      <UsageByProjectCard query={query} numDays={numDays} />
+      <DatabaseTablesCard query={query} />
+    </>
+  );
+}
+
+export function SettingsDataPage() {
+  const loaderData = useLoaderData<SettingsDataLoaderType>();
+  invariant(loaderData, "loaderData is required");
+  const data = usePreloadedQuery<settingsDataPageLoaderQuery>(
+    settingsDataPageLoaderGql,
+    loaderData.queryRef
+  );
+  return (
+    <div css={pageCSS}>
+      {loaderData.canViewUsage ? (
+        <SettingsDataUsage query={data} loaderData={loaderData} />
+      ) : null}
       <Card
         title="Retention Policies"
         titleExtra={

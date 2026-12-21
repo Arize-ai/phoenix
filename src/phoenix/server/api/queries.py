@@ -41,7 +41,7 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
+from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsAdminIfAuthEnabled, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
@@ -1851,7 +1851,8 @@ class Query:
 
     @strawberry.field(
         description="Span counts by status in each time bin, across every project that is "
-        "not deleted. Empty bins have a zero count.",
+        "not deleted. Empty bins have a zero count. Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
     )  # type: ignore
     async def span_count_time_series(
         self,
@@ -1868,7 +1869,9 @@ class Query:
 
     @strawberry.field(
         description="The number of spans that trace retention policies deleted in runs that "
-        "started in the time range. A float, because the sum can exceed a 32-bit integer.",
+        "started in the time range. A float, because the sum can exceed a 32-bit integer. "
+        "Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
     )  # type: ignore
     async def num_spans_removed_by_retention(
         self,
@@ -1884,7 +1887,9 @@ class Query:
             return float(await session.scalar(stmt) or 0)
 
     @strawberry.field(
-        description="The number of projects of every kind that are not deleted.",
+        description="The number of projects of every kind that are not deleted. "
+        "Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
     )  # type: ignore
     async def num_projects(
         self,
@@ -1896,14 +1901,20 @@ class Query:
 
     @strawberry.field(
         description="The allocated storage capacity of the database in bytes. "
-        "Return None if this information is unavailable.",
+        "Return None if this information is unavailable. "
+        "Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
     )  # type: ignore
     async def db_storage_capacity_bytes(self) -> Optional[float]:
         if gibibytes := get_env_database_allocated_storage_capacity_gibibytes():
             return gibibytes * 2**30
         return None
 
-    @strawberry.field
+    @strawberry.field(
+        description="The size of each database table in bytes. "
+        "Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
+    )  # type: ignore
     async def db_table_stats(
         self,
         info: Info[Context, None],

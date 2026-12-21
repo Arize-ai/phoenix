@@ -84,14 +84,18 @@ export function SettingsGeneralPage() {
           <PlatformVersionStatus />
         </form>
       </Card>
-      <Suspense
-        fallback={<UsageSummaryCardSkeleton numDays={GENERAL_USAGE_NUM_DAYS} />}
-      >
-        <GeneralUsageSummary
-          queryRef={loaderData.queryRef}
-          currentStart={loaderData.timeRanges.current.start}
-        />
-      </Suspense>
+      {loaderData.queryRef ? (
+        <Suspense
+          fallback={
+            <UsageSummaryCardSkeleton numDays={GENERAL_USAGE_NUM_DAYS} />
+          }
+        >
+          <GeneralUsageSummary
+            queryRef={loaderData.queryRef}
+            currentStart={loaderData.timeRanges.current.start}
+          />
+        </Suspense>
+      ) : null}
       <CanManageRetentionPolicy>
         <div css={fullWidthCSS}>
           <GlobalRetentionPolicyCard />

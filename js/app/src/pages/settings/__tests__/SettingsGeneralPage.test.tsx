@@ -1,22 +1,26 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { loadQuery, RelayEnvironmentProvider } from "react-relay";
+import { RelayEnvironmentProvider } from "react-relay";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { createMockEnvironment, MockPayloadGenerator } from "relay-test-utils";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
 
-import type { settingsGeneralPageLoaderQuery } from "../__generated__/settingsGeneralPageLoaderQuery.graphql";
 import { SettingsGeneralPage } from "../SettingsGeneralPage";
-import {
-  GENERAL_USAGE_NUM_DAYS,
-  settingsGeneralPageLoaderGQL,
-} from "../settingsGeneralPageLoader";
-import {
-  getUsageQueryVariables,
-  getUsageTimeRanges,
-} from "../usage/usageTimeRange";
+import { settingsGeneralPageLoader } from "../settingsGeneralPageLoader";
+
+type MockEnvironment = ReturnType<typeof createMockEnvironment>;
+
+const relayEnvironmentRef = vi.hoisted(() => ({
+  current: null as MockEnvironment | null,
+}));
+
+vi.mock("@phoenix/RelayEnvironment", () => ({
+  get default() {
+    return relayEnvironmentRef.current;
+  },
+}));
 
 installTestMatchMedia();
 
@@ -26,8 +30,8 @@ let originalConfig: typeof window.Config;
 
 beforeEach(() => {
   originalConfig = { ...window.Config };
-  // With authentication on and no viewer, the default retention policy card,
-  // which has its own query, is hidden.
+  // With authentication on and no viewer in the viewer context, the default
+  // retention policy card, which has its own query, is hidden.
   window.Config.authenticationEnabled = true;
   window.Config.allowExternalResources = false;
   container = document.createElement("div");
@@ -41,28 +45,24 @@ afterEach(() => {
   });
   container.remove();
   window.Config = originalConfig;
+  relayEnvironmentRef.current = null;
 });
 
-async function renderGeneralPage(
-  environment: ReturnType<typeof createMockEnvironment>
-) {
-  const timeRanges = getUsageTimeRanges({ numDays: GENERAL_USAGE_NUM_DAYS });
-  const { spanCountTimeRange, timeBinConfig } = getUsageQueryVariables({
-    timeRanges,
-  });
+function listOperationNames(environment: MockEnvironment) {
+  return environment.mock
+    .getAllOperations()
+    .map((operation) => operation.request.node.params.name);
+}
+
+async function renderGeneralPageAs({ roleName }: { roleName: string }) {
+  const environment = createMockEnvironment();
+  relayEnvironmentRef.current = environment;
   const router = createMemoryRouter(
     [
       {
         path: "/settings/general",
         element: <SettingsGeneralPage />,
-        loader: () => ({
-          queryRef: loadQuery<settingsGeneralPageLoaderQuery>(
-            environment,
-            settingsGeneralPageLoaderGQL,
-            { spanCountTimeRange, timeBinConfig }
-          ),
-          timeRanges,
-        }),
+        loader: settingsGeneralPageLoader,
       },
     ],
     { initialEntries: ["/settings/general"] }
@@ -76,12 +76,19 @@ async function renderGeneralPage(
       </RelayEnvironmentProvider>
     );
   });
+  await act(async () => {
+    environment.mock.resolveMostRecentOperation((operation) =>
+      MockPayloadGenerator.generate(operation, {
+        UserRole: () => ({ name: roleName }),
+      })
+    );
+  });
+  return environment;
 }
 
 describe("SettingsGeneralPage", () => {
-  it("shows the platform details while the usage summary loads", async () => {
-    const environment = createMockEnvironment();
-    await renderGeneralPage(environment);
+  it("shows an admin the platform details while the usage summary loads", async () => {
+    const environment = await renderGeneralPageAs({ roleName: "ADMIN" });
 
     expect(container.textContent).toContain("Hostname");
     expect(
@@ -103,5 +110,16 @@ describe("SettingsGeneralPage", () => {
     expect(container.querySelector('[aria-label="Loading usage"]')).toBeNull();
     expect(container.textContent).toContain("2.0 GiB");
     expect(container.textContent).toContain("Hostname");
+  });
+
+  it("does not request or show usage for a member", async () => {
+    const environment = await renderGeneralPageAs({ roleName: "MEMBER" });
+
+    expect(container.textContent).toContain("Hostname");
+    expect(container.textContent).not.toContain("Usage");
+    expect(container.querySelector('[aria-label="Loading usage"]')).toBeNull();
+    expect(listOperationNames(environment)).not.toContain(
+      "settingsGeneralPageLoaderQuery"
+    );
   });
 });

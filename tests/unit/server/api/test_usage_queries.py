@@ -2,15 +2,29 @@
 
 from datetime import datetime, timedelta, timezone
 from secrets import token_hex
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, Optional
+
+import pytest
+from fastapi import FastAPI
 
 from phoenix.db import models
+from phoenix.db.models import UserRoleName
 from phoenix.db.types.trace_retention import (
     MaxDaysRule,
     TraceRetentionCronExpression,
     TraceRetentionRule,
 )
-from phoenix.server.types import DbSessionFactory
+from phoenix.server.api.auth import MSG_ADMIN_ONLY
+from phoenix.server.bearer_auth import PhoenixUser
+from phoenix.server.types import (
+    AccessTokenAttributes,
+    AccessTokenClaims,
+    AccessTokenId,
+    DbSessionFactory,
+    RefreshTokenId,
+    UserId,
+)
 from tests.unit._helpers import _add_project, _add_span, _add_trace
 from tests.unit.graphql import AsyncGraphQLClient
 
@@ -212,3 +226,77 @@ class TestNumSpansRemovedByRetention:
 
         assert not response.errors and response.data is not None
         assert response.data["numSpansRemovedByRetention"] == 0
+
+
+_USAGE_FIELD_QUERIES = {
+    "spanCountTimeSeries": """
+      query ($timeRange: TimeRange!) {
+        spanCountTimeSeries(timeRange: $timeRange) {
+          data {
+            totalCount
+          }
+        }
+      }
+    """,
+    "numSpansRemovedByRetention": """
+      query ($timeRange: TimeRange!) {
+        numSpansRemovedByRetention(timeRange: $timeRange)
+      }
+    """,
+    "numProjects": "query { numProjects }",
+    "dbStorageCapacityBytes": "query { dbStorageCapacityBytes }",
+    "dbTableStats": "query { dbTableStats { numBytes } }",
+}
+
+
+def _phoenix_user(role: UserRoleName) -> PhoenixUser:
+    user_id = UserId(1)
+    return PhoenixUser(
+        user_id,
+        AccessTokenClaims(
+            subject=user_id,
+            token_id=AccessTokenId(1),
+            attributes=AccessTokenAttributes(user_role=role, refresh_token_id=RefreshTokenId(1)),
+        ),
+    )
+
+
+class TestUsageFieldsAreAdminOnly:
+    @pytest.mark.parametrize("field_name", list(_USAGE_FIELD_QUERIES))
+    @pytest.mark.parametrize(
+        "auth_enabled, role, is_allowed",
+        [
+            pytest.param(True, "VIEWER", False, id="viewer"),
+            pytest.param(True, "MEMBER", False, id="member"),
+            pytest.param(True, "ADMIN", True, id="admin"),
+            pytest.param(False, None, True, id="authentication-disabled"),
+        ],
+    )
+    async def test_only_admins_read_usage_when_authentication_is_enabled(
+        self,
+        app: FastAPI,
+        db: DbSessionFactory,
+        field_name: str,
+        auth_enabled: bool,
+        role: Optional[UserRoleName],
+        is_allowed: bool,
+    ) -> None:
+        user = _phoenix_user(role) if role is not None else None
+        end = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        result = await app.state.graphql_schema.execute(
+            _USAGE_FIELD_QUERIES[field_name],
+            variable_values={
+                "timeRange": {
+                    "start": (end - timedelta(days=1)).isoformat(),
+                    "end": end.isoformat(),
+                }
+            },
+            context_value=SimpleNamespace(auth_enabled=auth_enabled, user=user, db=db),
+        )
+        if is_allowed:
+            assert not result.errors
+            assert result.data is not None
+            assert field_name in result.data
+        else:
+            assert [error.message for error in result.errors or []] == [MSG_ADMIN_ONLY]
+            assert not (result.data or {}).get(field_name)

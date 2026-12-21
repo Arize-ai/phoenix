@@ -6206,22 +6206,28 @@ type Query {
   projectTraceRetentionPolicies(first: Int!, after: String): ProjectTraceRetentionPolicyConnection!
 
   """
-  Span counts by status in each time bin, across every project that is not deleted. Empty bins have a zero count.
+  Span counts by status in each time bin, across every project that is not deleted. Empty bins have a zero count. Admin only when authentication is enabled.
   """
   spanCountTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): SpanCountTimeSeries!
 
   """
-  The number of spans that trace retention policies deleted in runs that started in the time range. A float, because the sum can exceed a 32-bit integer.
+  The number of spans that trace retention policies deleted in runs that started in the time range. A float, because the sum can exceed a 32-bit integer. Admin only when authentication is enabled.
   """
   numSpansRemovedByRetention(timeRange: TimeRange!): Float!
 
-  """The number of projects of every kind that are not deleted."""
+  """
+  The number of projects of every kind that are not deleted. Admin only when authentication is enabled.
+  """
   numProjects: Int!
 
   """
-  The allocated storage capacity of the database in bytes. Return None if this information is unavailable.
+  The allocated storage capacity of the database in bytes. Return None if this information is unavailable. Admin only when authentication is enabled.
   """
   dbStorageCapacityBytes: Float
+
+  """
+  The size of each database table in bytes. Admin only when authentication is enabled.
+  """
   dbTableStats: [DbTableStats!]!
   serverStatus: ServerStatus!
 
