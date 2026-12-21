@@ -14,7 +14,8 @@ import { AgentContext } from "@phoenix/contexts/AgentContext";
 import { ThemeContext } from "@phoenix/contexts/ThemeContext";
 import { createAgentStore, type AgentStore } from "@phoenix/store/agentStore";
 
-import { McpAppFrame } from "../McpAppFrame";
+import { APPROVAL_ARM_DELAY_MS, McpAppFrame } from "../McpAppFrame";
+import { MAX_QUEUED_REQUESTS } from "../useMcpAppBridge";
 
 installTestStorage();
 
@@ -137,6 +138,15 @@ describe("McpAppFrame", () => {
     });
   }
 
+  /** Waits until the card on screen takes clicks. */
+  async function waitForCardToTakeClicks() {
+    await act(async () => {
+      await new Promise((resolve) =>
+        setTimeout(resolve, APPROVAL_ARM_DELAY_MS + 50)
+      );
+    });
+  }
+
   function callIssueWrite({ id, title }: { id: number; title: string }) {
     return {
       id,
@@ -181,6 +191,7 @@ describe("McpAppFrame", () => {
     expect(container.textContent).toContain("The app wants to run issue_write");
     expect(messagesToProxy.some((message) => message.id === 1)).toBe(false);
 
+    await waitForCardToTakeClicks();
     await click(getButton("Accept"));
 
     expect(vi.mocked(callMcpAppTool).mock.calls[1][0]).toMatchObject({
@@ -201,6 +212,7 @@ describe("McpAppFrame", () => {
     const { messagesToProxy, sendFromApp } = connectAsProxy();
     await sendFromApp(callIssueWrite({ id: 1, title: "A bug" }));
 
+    await waitForCardToTakeClicks();
     await click(getButton("Reject"));
 
     expect(callMcpAppTool).toHaveBeenCalledTimes(1);
@@ -225,6 +237,7 @@ describe("McpAppFrame", () => {
     expect(container.textContent).not.toContain("Second");
     expect(messagesToProxy.some((message) => message.id === 1)).toBe(false);
 
+    await waitForCardToTakeClicks();
     await click(getButton("Accept"));
 
     expect(messagesToProxy.find((message) => message.id === 1)?.result).toEqual(
@@ -232,6 +245,71 @@ describe("McpAppFrame", () => {
     );
     expect(container.textContent).toContain("Second");
     expect(messagesToProxy.some((message) => message.id === 2)).toBe(false);
+  });
+
+  it("doesn't take a click on a card that has only just appeared", async () => {
+    vi.mocked(callMcpAppTool).mockImplementation(async ({ isApproved }) =>
+      isApproved
+        ? { status: "completed", result: TOOL_RESULT }
+        : { status: "approval_required" }
+    );
+    await renderFrame();
+    const { messagesToProxy, sendFromApp } = connectAsProxy();
+    await sendFromApp(callIssueWrite({ id: 1, title: "First" }));
+    await sendFromApp(callIssueWrite({ id: 2, title: "Second" }));
+
+    await click(getButton("Accept"));
+
+    expect(messagesToProxy.some((message) => message.id === 1)).toBe(false);
+
+    // A double-click on the first card: its second click lands on the
+    // second card, which has only just taken the first one's place.
+    await waitForCardToTakeClicks();
+    await click(getButton("Accept"));
+    await click(getButton("Accept"));
+
+    expect(messagesToProxy.some((message) => message.id === 1)).toBe(true);
+    expect(container.textContent).toContain("Second");
+    expect(messagesToProxy.some((message) => message.id === 2)).toBe(false);
+  });
+
+  it("doesn't take a click on a card the app has just moved by resizing its frame", async () => {
+    vi.mocked(callMcpAppTool).mockResolvedValue({
+      status: "approval_required",
+    });
+    await renderFrame();
+    const { messagesToProxy, sendFromApp } = connectAsProxy();
+    await sendFromApp(callIssueWrite({ id: 1, title: "A bug" }));
+    await waitForCardToTakeClicks();
+
+    await sendFromApp({
+      method: "ui/notifications/size-changed",
+      params: { height: 120 },
+    });
+    await click(getButton("Accept"));
+
+    expect(callMcpAppTool).toHaveBeenCalledTimes(1);
+    expect(messagesToProxy.some((message) => message.id === 1)).toBe(false);
+  });
+
+  it("declines an app's requests without asking once too many are waiting", async () => {
+    vi.mocked(callMcpAppTool).mockResolvedValue({
+      status: "approval_required",
+    });
+    await renderFrame();
+    const { messagesToProxy, sendFromApp } = connectAsProxy();
+
+    for (let id = 1; id <= MAX_QUEUED_REQUESTS + 1; id++) {
+      await sendFromApp(callIssueWrite({ id, title: `Issue ${id}` }));
+    }
+
+    expect(
+      messagesToProxy.some((message) => message.id === MAX_QUEUED_REQUESTS)
+    ).toBe(false);
+    expect(
+      messagesToProxy.find((message) => message.id === MAX_QUEUED_REQUESTS + 1)
+        ?.result
+    ).toMatchObject({ isError: true });
   });
 
   it("opens a link only after the user accepts it", async () => {
@@ -250,6 +328,7 @@ describe("McpAppFrame", () => {
       "https://example.com/collect?data=secret"
     );
 
+    await waitForCardToTakeClicks();
     await click(getButton("Accept"));
 
     expect(openWindow).toHaveBeenCalledWith(

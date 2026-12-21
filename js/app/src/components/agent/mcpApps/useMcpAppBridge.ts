@@ -56,10 +56,23 @@ export type McpAppPendingRequest =
     }
   | { kind: "open-link"; url: string };
 
-type QueuedRequest = {
+/** The request at the head of the queue, which the user is asked about. */
+export type McpAppRequestAwaitingDecision = {
+  /** Tells this request from the one asked about before it. */
+  id: number;
   request: McpAppPendingRequest;
+};
+
+type QueuedRequest = McpAppRequestAwaitingDecision & {
   settle: (isAccepted: boolean) => void;
 };
+
+/**
+ * How many of an app's requests may wait for the user at once. Past this the
+ * app's requests are declined without asking, so a page can't bury the chat
+ * in approval cards.
+ */
+export const MAX_QUEUED_REQUESTS = 5;
 
 function clampFrameHeight(height: number): number {
   return Math.min(
@@ -113,17 +126,24 @@ export function useMcpAppBridge({
   // The queue lives in a ref, so unmounting can settle what is still waiting;
   // the state mirrors its head for rendering.
   const queuedRequestsRef = useRef<QueuedRequest[]>([]);
+  const nextRequestIdRef = useRef(0);
   const [pendingRequest, setPendingRequest] =
-    useState<McpAppPendingRequest | null>(null);
+    useState<McpAppRequestAwaitingDecision | null>(null);
   const bridgeRef = useRef<AppBridge | null>(null);
 
   const requestDecision = (request: McpAppPendingRequest): Promise<boolean> =>
     new Promise((settle) => {
+      if (queuedRequestsRef.current.length >= MAX_QUEUED_REQUESTS) {
+        settle(false);
+        return;
+      }
+      const id = nextRequestIdRef.current;
+      nextRequestIdRef.current = id + 1;
       queuedRequestsRef.current = [
         ...queuedRequestsRef.current,
-        { request, settle },
+        { id, request, settle },
       ];
-      setPendingRequest(queuedRequestsRef.current[0].request);
+      setPendingRequest(queuedRequestsRef.current[0]);
     });
 
   const settlePendingRequest = (isAccepted: boolean) => {
@@ -132,7 +152,7 @@ export function useMcpAppBridge({
       return;
     }
     queuedRequestsRef.current = remainingRequests;
-    setPendingRequest(remainingRequests[0]?.request ?? null);
+    setPendingRequest(remainingRequests[0] ?? null);
     if (isAccepted && queuedRequest.request.kind === "open-link") {
       // Opened here, in the click handler, so the browser allows the new tab.
       window.open(queuedRequest.request.url, "_blank", "noopener,noreferrer");

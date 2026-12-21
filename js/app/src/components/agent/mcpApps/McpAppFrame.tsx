@@ -36,6 +36,14 @@ import {
 } from "./useMcpAppBridge";
 import { useMcpAppDocument } from "./useMcpAppDocument";
 
+/**
+ * How long a request's card is shown before it takes a click. The app decides
+ * when a card appears and how tall its frame is, so without the wait it could
+ * put **Accept** under a click the user meant for something else: the second
+ * click of a double-click, or a click on the app itself.
+ */
+export const APPROVAL_ARM_DELAY_MS = 500;
+
 /** How far below the chat's visible area an app starts to load. */
 const LOAD_MARGIN = "400px";
 
@@ -75,6 +83,33 @@ function getApprovalPreview(request: McpAppPendingRequest): ApprovalPreview {
     default:
       return assertUnreachable(request);
   }
+}
+
+/**
+ * The card for one request an app made. It takes clicks only once it has
+ * been on screen for `APPROVAL_ARM_DELAY_MS`; the caller remounts it, with a
+ * new `key`, whenever its request or its place on the page changes.
+ */
+function PendingRequestCard({
+  request,
+  onSettle,
+}: {
+  request: McpAppPendingRequest;
+  onSettle: (isAccepted: boolean) => void;
+}) {
+  const [isArmed, setIsArmed] = useState(false);
+  useEffect(() => {
+    const timeoutId = setTimeout(() => setIsArmed(true), APPROVAL_ARM_DELAY_MS);
+    return () => clearTimeout(timeoutId);
+  }, []);
+  return (
+    <ApprovalCard
+      preview={getApprovalPreview(request)}
+      onAccept={() => onSettle(true)}
+      onReject={() => onSettle(false)}
+      isDisabled={!isArmed}
+    />
+  );
 }
 
 /**
@@ -162,7 +197,6 @@ function McpAppView({
           title={`App for ${mcpAppData.resourceUri}`}
           sandbox={MCP_APP_FRAME_SANDBOX}
           srcDoc={buildMcpAppSandboxProxySrcDoc({
-            frameDomains: appDocument.csp.frameDomains,
             colorScheme,
           })}
           style={{ height: frameHeight, colorScheme }}
@@ -171,10 +205,12 @@ function McpAppView({
       )}
       {pendingRequest !== null ? (
         <div className="mcp-app-frame__approval">
-          <ApprovalCard
-            preview={getApprovalPreview(pendingRequest)}
-            onAccept={() => settlePendingRequest(true)}
-            onReject={() => settlePendingRequest(false)}
+          <PendingRequestCard
+            // The frame's height sets where the card sits, and the app sets
+            // the frame's height.
+            key={`${pendingRequest.id}:${frameHeight}`}
+            request={pendingRequest.request}
+            onSettle={settlePendingRequest}
           />
         </div>
       ) : null}
