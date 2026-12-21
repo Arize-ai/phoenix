@@ -1,13 +1,9 @@
 import { css } from "@emotion/react";
-import type { TooltipContentProps } from "recharts";
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 
-import { Text } from "@phoenix/components";
 import {
   ChartEmptyStateOverlay,
   ChartResponsiveContainer,
-  ChartTooltip,
-  ChartTooltipItem,
   compactChartMargin,
   compactTimeXAxisProps,
   compactYAxisProps,
@@ -16,43 +12,16 @@ import {
   useBinTimeTickFormatter,
   useSequentialChartColors,
 } from "@phoenix/components/chart";
-import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
-import {
-  intFormatter,
-  intShortFormatter,
-} from "@phoenix/utils/numberFormatUtils";
+import { intShortFormatter } from "@phoenix/utils/numberFormatUtils";
 
 import type { SpanVolumeDatum } from "./spanVolume";
+import { SpanVolumeTooltipContent } from "./SpanVolumeTooltipContent";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const chartContainerCSS = css`
   height: 180px;
 `;
-
-function SpanVolumeTooltipContent({
-  active,
-  payload,
-  label,
-}: TooltipContentProps) {
-  const { dateFormatter } = useTimeFormatters();
-  if (!active || !payload?.length) {
-    return null;
-  }
-  return (
-    <ChartTooltip>
-      <Text weight="heavy" size="S">
-        {dateFormatter(new Date(Number(label)))}
-      </Text>
-      <ChartTooltipItem
-        color={payload[0].color ?? "transparent"}
-        shape="square"
-        name="spans"
-        value={intFormatter(Number(payload[0].value))}
-      />
-    </ChartTooltip>
-  );
-}
 
 /**
  * A bar chart of the number of spans received each day.

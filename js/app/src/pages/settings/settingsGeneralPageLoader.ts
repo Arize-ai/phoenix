@@ -30,15 +30,13 @@ export const settingsGeneralPageLoaderGQL = graphql`
  */
 export async function settingsGeneralPageLoader() {
   const timeRanges = getUsageTimeRanges({ numDays: GENERAL_USAGE_NUM_DAYS });
-  const { spanCountTimeRange, timeBinConfig } = getUsageQueryVariables({
-    timeRanges,
-  });
+  const { timeRange, timeBinConfig } = getUsageQueryVariables({ timeRanges });
   const canViewUsage = await fetchCanViewUsage();
   const queryRef = canViewUsage
     ? loadQuery<settingsGeneralPageLoaderQuery>(
         RelayEnvironment,
         settingsGeneralPageLoaderGQL,
-        { spanCountTimeRange, timeBinConfig }
+        { spanCountTimeRange: timeRange, timeBinConfig }
       )
     : null;
   return { queryRef, timeRanges };

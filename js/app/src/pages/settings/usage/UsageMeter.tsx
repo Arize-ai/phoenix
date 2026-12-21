@@ -4,7 +4,7 @@ import { Meter } from "react-aria-components";
 /**
  * The height of the meter's track.
  */
-export const USAGE_METER_HEIGHT = "var(--global-dimension-size-75)";
+const USAGE_METER_HEIGHT = "var(--global-dimension-size-75)";
 
 const usageMeterCSS = css`
   width: 100%;
