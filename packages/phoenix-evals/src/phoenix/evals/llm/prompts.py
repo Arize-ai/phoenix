@@ -268,15 +268,15 @@ PromptLike = Union[str, List[Dict[str, Any]], List[Message]]
 
 def _json_default(value: Any) -> Any:
     """Convert NumPy scalars and arrays to JSON-serialisable Python values."""
+    tolist = getattr(value, "tolist", None)
+    if callable(tolist):
+        return tolist()
     item = getattr(value, "item", None)
     if callable(item):
         try:
             return item()
-        except (TypeError, ValueError):
+        except Exception:
             pass
-    tolist = getattr(value, "tolist", None)
-    if callable(tolist):
-        return tolist()
     raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
