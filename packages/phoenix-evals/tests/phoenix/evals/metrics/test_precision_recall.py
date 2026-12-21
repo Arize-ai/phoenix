@@ -262,6 +262,7 @@ async def test_rerun_clears_precision_recall_scores_when_every_row_fails(
     expected_cols: List[str],
 ) -> None:
     import pandas as pd
+
     from phoenix.evals import async_evaluate_dataframe, evaluate_dataframe
 
     evaluator = PrecisionRecallFScore(**kwargs)
