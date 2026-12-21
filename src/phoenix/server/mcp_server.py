@@ -170,13 +170,32 @@ def _strip_schema_titles(node: Any) -> None:
     schema it must read. Types, enums, descriptions, and required markers are
     preserved.
     """
-    if isinstance(node, dict):
-        node.pop("title", None)
-        for value in node.values():
+    if not isinstance(node, dict):
+        return
+    node.pop("title", None)
+    # Only visit subschemas. Property and definition names, defaults, and examples
+    # can all contain a literal "title".
+    for key, value in node.items():
+        if key in {"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}:
+            for subschema in value.values():
+                _strip_schema_titles(subschema)
+        elif key in {"allOf", "anyOf", "oneOf", "prefixItems"}:
+            for subschema in value:
+                _strip_schema_titles(subschema)
+        elif key in {
+            "items",
+            "additionalProperties",
+            "contains",
+            "contentSchema",
+            "propertyNames",
+            "unevaluatedItems",
+            "unevaluatedProperties",
+            "if",
+            "then",
+            "else",
+            "not",
+        }:
             _strip_schema_titles(value)
-    elif isinstance(node, list):
-        for item in node:
-            _strip_schema_titles(item)
 
 
 def _annotate_from_rest_method(route: Any, component: Any) -> None:
