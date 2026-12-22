@@ -131,6 +131,14 @@ class TestValidateNpmPackageSpec:
         with pytest.raises(ValueError, match="invalid npm package spec"):
             validate_npm_package_spec(spec)
 
+    def test_rejects_overly_long_spec(self) -> None:
+        from phoenix.server.sandbox.types import MAX_PACKAGE_SPEC_LENGTH
+
+        over_limit = "a" * (MAX_PACKAGE_SPEC_LENGTH + 1)
+        with pytest.raises(ValueError, match="invalid npm package spec"):
+            validate_npm_package_spec(over_limit)
+
+
 
 class TestValidatePythonPackageSpec:
     @pytest.mark.parametrize(
@@ -161,6 +169,24 @@ class TestValidatePythonPackageSpec:
     def test_invalid(self, req: str) -> None:
         with pytest.raises(ValueError, match="invalid Python package spec"):
             validate_python_package_spec(req)
+
+    def test_rejects_long_malformed_spec_quickly(self) -> None:
+        import time
+
+        from phoenix.server.sandbox.types import _PYTHON_REQUIREMENT_RE, MAX_PACKAGE_SPEC_LENGTH
+
+        malformed = "a" + " " * 2000 + "!"
+        start = time.perf_counter()
+        assert _PYTHON_REQUIREMENT_RE.match(malformed) is None
+        with pytest.raises(ValueError, match="invalid Python package spec"):
+            validate_python_package_spec(malformed)
+        elapsed = time.perf_counter() - start
+        assert elapsed < 0.1
+
+        over_limit = "a" * (MAX_PACKAGE_SPEC_LENGTH + 1)
+        with pytest.raises(ValueError, match="invalid Python package spec"):
+            validate_python_package_spec(over_limit)
+
 
 
 class TestPythonDependenciesValidation:
