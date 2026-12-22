@@ -275,7 +275,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 ### LLM Providers
 
 - [OpenAI](https://arize.com/docs/phoenix/integrations/llm-providers/openai): Trace the OpenAI SDK, including the Decisions API, in Python, TypeScript and Go, and use OpenAI models as judge models
-- [OpenAI Agents SDK Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing): Trace OpenAI Agents SDK workflows including tool calls and handoffs
+- [OpenAI Agents](https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing): Trace OpenAI Agents SDK workflows including tool calls and handoffs
 - [Anthropic](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic): Trace the Anthropic SDK in Python, TypeScript and Go, and use Claude as a judge model
 - [Amazon Bedrock Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing): Auto-instrument Bedrock SDK with openinference-instrumentation-bedrock
 - [Amazon Bedrock Agents Tracing](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing): Trace Bedrock agent orchestration workflows
@@ -357,7 +357,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Claude Agent SDK (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/claude-agent-sdk): Instrument Claude Agent SDK in TypeScript
 - [Mastra Tracing](https://arize.com/docs/phoenix/integrations/typescript/mastra/mastra-tracing): Auto-instrument Mastra agent workflows
 - [MCP Tracing (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript): Trace MCP interactions in TypeScript
-- [OpenAI Agents SDK (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/openai-agents): Trace @openai/agents runs, handoffs, and guardrails with @arizeai/openinference-instrumentation-openai-agents
+- [OpenAI Agents (TypeScript)](https://arize.com/docs/phoenix/integrations/typescript/openai-agents): Trace @openai/agents runs, handoffs, and guardrails with @arizeai/openinference-instrumentation-openai-agents
 - [TanStack AI Tracing](https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing): Auto-instrument TanStack AI chat, tool calls, and agent loops
 - [Vercel AI SDK Tracing](https://arize.com/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js): Trace Vercel AI SDK v7 calls with @arizeai/phoenix-otel, including experimental_decide decision models as DECISION spans
 - [Vercel Eve Tracing](https://arize.com/docs/phoenix/integrations/typescript/vercel/eve-tracing): Trace Vercel Eve filesystem-first agents by registering the @arizeai/openinference-vercel span processor
