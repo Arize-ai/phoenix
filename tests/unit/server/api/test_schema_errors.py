@@ -11,6 +11,7 @@ from phoenix.server.api.exceptions import NotFound, PhoenixErrorMasker
 from phoenix.server.api.schema import PhoenixSchema
 
 SECRET = "alice@example.com"
+SCHEMA_LOGGER_NAMES = ("strawberry.execution", "phoenix.server.api.schema")
 
 
 @strawberry.type
@@ -43,8 +44,13 @@ def schema() -> strawberry.Schema:
 
 @pytest.fixture(autouse=True)
 def _capture_error_logs(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.DEBUG, logger="strawberry.execution")
-    caplog.set_level(logging.DEBUG, logger="phoenix.server.api.schema")
+    for logger_name in SCHEMA_LOGGER_NAMES:
+        caplog.set_level(logging.DEBUG, logger=logger_name)
+
+
+def list_schema_log_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    """Other tests' leftovers, such as connections the garbage collector closes, log here too."""
+    return [record for record in caplog.records if record.name in SCHEMA_LOGGER_NAMES]
 
 
 class TestPhoenixSchemaProcessErrors:
@@ -54,7 +60,7 @@ class TestPhoenixSchemaProcessErrors:
         result = await schema.execute(f'query Q {{ user(email: "{SECRET}") }}')
 
         assert result.errors and SECRET in result.errors[0].message
-        assert caplog.records == []
+        assert list_schema_log_records(caplog) == []
 
     async def test_resolver_faults_are_logged_without_the_message(
         self, schema: strawberry.Schema, caplog: pytest.LogCaptureFixture
@@ -62,7 +68,7 @@ class TestPhoenixSchemaProcessErrors:
         result = await schema.execute(f'query Q {{ boom(email: "{SECRET}") }}')
 
         assert result.errors
-        (record,) = caplog.records
+        (record,) = list_schema_log_records(caplog)
         assert record.name == "phoenix.server.api.schema"
         assert record.levelno == logging.ERROR
         assert record.getMessage() == "GraphQL operation Q failed at path ['boom']"
@@ -75,7 +81,7 @@ class TestPhoenixSchemaProcessErrors:
         result = await schema.execute(f'query Q {{ nope(email: "{SECRET}") }}')
 
         assert result.errors
-        (record,) = caplog.records
+        (record,) = list_schema_log_records(caplog)
         assert record.levelno == logging.WARNING
         assert record.getMessage() == "GraphQL operation Q rejected at [(1, 11)]"
         assert SECRET not in record.getMessage()
@@ -111,7 +117,7 @@ class TestPhoenixSchemaProcessErrors:
         else:
             errors = list(result.errors or [])
         assert [error.message for error in errors] == ["an unexpected error occurred"]
-        (record,) = caplog.records
+        (record,) = list_schema_log_records(caplog)
         assert record.levelno == logging.ERROR
         assert record.getMessage() == "GraphQL operation Q failed at path ['optionalBoom']"
         assert record.exc_info is not None
