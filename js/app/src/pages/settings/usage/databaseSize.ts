@@ -72,27 +72,24 @@ export function rankTableSizes({
 /**
  * The share of the capacity at which database usage shows as high.
  */
-export const HIGH_DATABASE_USAGE_RATIO = 0.9;
+const HIGH_DATABASE_USAGE_RATIO = 0.9;
 
 /**
  * Whether the database uses a high share of its capacity. Usage is never
  * high without a capacity.
  * @param params.usedBytes - the space the database uses
  * @param params.capacityBytes - the allocated capacity, or null when none is set
- * @param params.highUsageRatio - the share of the capacity that counts as high
  */
 export function isDatabaseUsageHigh({
   usedBytes,
   capacityBytes,
-  highUsageRatio = HIGH_DATABASE_USAGE_RATIO,
 }: {
   usedBytes: number;
   capacityBytes: number | null;
-  highUsageRatio?: number;
 }): boolean {
   return (
     capacityBytes != null &&
     capacityBytes > 0 &&
-    usedBytes / capacityBytes >= highUsageRatio
+    usedBytes / capacityBytes >= HIGH_DATABASE_USAGE_RATIO
   );
 }

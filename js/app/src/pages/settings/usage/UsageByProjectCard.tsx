@@ -15,16 +15,14 @@ import { useViewerCanManageRetentionPolicy } from "@phoenix/contexts/ViewerConte
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 import { formatInt } from "@phoenix/utils/numberFormatUtils";
 import type { RetentionPolicyRule } from "@phoenix/utils/retentionPolicyUtils";
-import {
-  canRetentionRuleDeleteTraces,
-  createPolicyRuleSummaryText,
-} from "@phoenix/utils/retentionPolicyUtils";
+import { createPolicyRuleSummaryText } from "@phoenix/utils/retentionPolicyUtils";
 
 import { NewRetentionPolicyDialog } from "../NewRetentionPolicyDialog";
 import type { UsageByProjectCard_projectRetentionPolicy$key } from "./__generated__/UsageByProjectCard_projectRetentionPolicy.graphql";
 import type { UsageByProjectCard_query$key } from "./__generated__/UsageByProjectCard_query.graphql";
 import type { UsageByProjectCardAssignPolicyMutation } from "./__generated__/UsageByProjectCardAssignPolicyMutation.graphql";
 import { AssignRetentionPolicyDialog } from "./AssignRetentionPolicyDialog";
+import { canRetentionRuleDeleteTraces } from "./canRetentionRuleDeleteTraces";
 import type { ProjectUsage, RankedProjectUsage } from "./projectUsage";
 import { rankProjectsBySpans } from "./projectUsage";
 import { ProjectUsageTable } from "./ProjectUsageTable";

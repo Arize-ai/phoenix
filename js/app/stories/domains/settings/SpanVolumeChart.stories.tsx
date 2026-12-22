@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
 
 import { View } from "@phoenix/components";
+import { ONE_DAY_MS } from "@phoenix/constants/timeConstants";
 import type { SpanVolumeDatum } from "@phoenix/pages/settings/usage/spanVolume";
 import { SpanVolumeChart } from "@phoenix/pages/settings/usage/SpanVolumeChart";
 import { SpanVolumeSparkChart } from "@phoenix/pages/settings/usage/SpanVolumeSparkChart";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const FIRST_DAY = Date.UTC(2026, 10, 19);
 
 function createDailySpans({
@@ -16,7 +16,7 @@ function createDailySpans({
   getNumSpans: (dayIndex: number) => number;
 }): SpanVolumeDatum[] {
   return Array.from({ length: numDays }, (_, dayIndex) => ({
-    timestamp: FIRST_DAY + dayIndex * DAY_MS,
+    timestamp: FIRST_DAY + dayIndex * ONE_DAY_MS,
     numSpans: getNumSpans(dayIndex),
   }));
 }

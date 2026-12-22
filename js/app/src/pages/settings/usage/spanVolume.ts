@@ -1,8 +1,7 @@
+import { ONE_DAY_MS } from "@phoenix/constants/timeConstants";
 import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
 
-const HALF_DAY_MS = 12 * 60 * 60 * 1000;
-
-export type SpanCountDatum = {
+type SpanCountDatum = {
   readonly timestamp: string;
   readonly totalCount: number | null;
 };
@@ -19,10 +18,10 @@ export type SpanVolumeDatum = {
  * day before the one it reports. The middle of the bin is always on that day.
  */
 export function getSpanVolumeBinMidpoint(binStartTimestamp: number): Date {
-  return new Date(binStartTimestamp + HALF_DAY_MS);
+  return new Date(binStartTimestamp + ONE_DAY_MS / 2);
 }
 
-export type SpanVolumeSummary = {
+type SpanVolumeSummary = {
   /** One bin per day of the current period, in time order. */
   dailySpans: SpanVolumeDatum[];
   numSpans: number;

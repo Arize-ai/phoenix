@@ -16,11 +16,11 @@ export const GENERAL_USAGE_NUM_DAYS = 30;
 
 export const settingsGeneralPageLoaderGQL = graphql`
   query settingsGeneralPageLoaderQuery(
-    $spanCountTimeRange: TimeRange!
+    $timeRange: TimeRange!
     $timeBinConfig: TimeBinConfig!
   ) {
-    ...UsageSummaryCard_query
-      @arguments(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig)
+    ...UsageStats_query
+      @arguments(spanCountTimeRange: $timeRange, timeBinConfig: $timeBinConfig)
   }
 `;
 
@@ -38,7 +38,7 @@ export function settingsGeneralPageLoader() {
       ? loadQuery<settingsGeneralPageLoaderQuery>(
           RelayEnvironment,
           settingsGeneralPageLoaderGQL,
-          { spanCountTimeRange: timeRange, timeBinConfig }
+          { timeRange, timeBinConfig }
         )
       : null
   );

@@ -1,20 +1,15 @@
 import { useMemo } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import { Text } from "@phoenix/components";
-import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
 import {
   createPolicyRuleSummaryText,
   isRetentionRuleInfinite,
 } from "@phoenix/utils/retentionPolicyUtils";
 
 import type { UsageStats_query$key } from "./__generated__/UsageStats_query.graphql";
-import { isDatabaseUsageHigh, sumTableBytes } from "./databaseSize";
-import { DatabaseUsage } from "./DatabaseUsage";
-import { DefaultRetentionStat } from "./DefaultRetentionStat";
-import { getSpanVolumeChangeText, summarizeSpanVolume } from "./spanVolume";
-import { UsageStat } from "./UsageStat";
-import { UsageStatGroup } from "./UsageStatGroup";
+import { sumTableBytes } from "./databaseSize";
+import { summarizeSpanVolume } from "./spanVolume";
+import { UsageOverview } from "./UsageOverview";
 
 /**
  * The headline usage figures: the space the database uses, the spans
@@ -24,12 +19,21 @@ export function UsageStats({
   query,
   numDays,
   currentStart,
+  hasPreviousPeriod = false,
+  policiesHref,
 }: {
   query: UsageStats_query$key;
   /** The number of days in the time range. */
   numDays: number;
   /** The start of the time range; earlier bins count as the period before. */
   currentStart: Date;
+  /**
+   * Whether the span count series also covers the period before the time
+   * range, to compare the two.
+   */
+  hasPreviousPeriod?: boolean;
+  /** Where to manage retention policies. */
+  policiesHref?: string;
 }) {
   const data = useFragment<UsageStats_query$key>(
     graphql`
@@ -81,7 +85,7 @@ export function UsageStats({
     `,
     query
   );
-  const { numSpans, numSpansBefore } = useMemo(
+  const { dailySpans, numSpans, numSpansBefore } = useMemo(
     () =>
       summarizeSpanVolume({
         data: data.spanCountTimeSeries.data,
@@ -89,30 +93,22 @@ export function UsageStats({
       }),
     [data.spanCountTimeSeries.data, currentStart]
   );
-  const usedBytes = sumTableBytes(data.dbTableStats);
-  const capacityBytes = data.dbStorageCapacityBytes ?? null;
   const defaultPolicy = data.defaultProjectTraceRetentionPolicy;
   return (
-    <UsageStatGroup>
-      <DatabaseUsage usedBytes={usedBytes} capacityBytes={capacityBytes} />
-      <UsageStat label="Spans ingested" value={formatIntCompact(numSpans)}>
-        <Text size="XS" color="text-700">
-          {`Last ${numDays} days, ${getSpanVolumeChangeText({
-            numSpans,
-            numSpansBefore,
-            numDays,
-          })}`}
-        </Text>
-      </UsageStat>
-      <DefaultRetentionStat
-        ruleText={createPolicyRuleSummaryText(defaultPolicy.rule)}
-        numProjects={defaultPolicy.projects.edges.length}
-        hasMoreProjects={defaultPolicy.projects.pageInfo.hasNextPage}
-        isWarning={
-          isRetentionRuleInfinite(defaultPolicy.rule) &&
-          isDatabaseUsageHigh({ usedBytes, capacityBytes })
-        }
-      />
-    </UsageStatGroup>
+    <UsageOverview
+      dailySpans={dailySpans}
+      numSpans={numSpans}
+      numSpansBefore={hasPreviousPeriod ? numSpansBefore : undefined}
+      numDays={numDays}
+      usedBytes={sumTableBytes(data.dbTableStats)}
+      capacityBytes={data.dbStorageCapacityBytes ?? null}
+      defaultRetentionRuleText={createPolicyRuleSummaryText(defaultPolicy.rule)}
+      isDefaultRetentionInfinite={isRetentionRuleInfinite(defaultPolicy.rule)}
+      numDefaultRetentionProjects={defaultPolicy.projects.edges.length}
+      hasMoreDefaultRetentionProjects={
+        defaultPolicy.projects.pageInfo.hasNextPage
+      }
+      policiesHref={policiesHref}
+    />
   );
 }

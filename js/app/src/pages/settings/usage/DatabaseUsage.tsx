@@ -2,7 +2,7 @@ import { Text } from "@phoenix/components";
 import { percentFormatter } from "@phoenix/utils/numberFormatUtils";
 import { storageSizeFormatter } from "@phoenix/utils/storageSizeFormatUtils";
 
-import { HIGH_DATABASE_USAGE_RATIO } from "./databaseSize";
+import { isDatabaseUsageHigh } from "./databaseSize";
 import { UsageMeter } from "./UsageMeter";
 import { UsageStat } from "./UsageStat";
 
@@ -31,7 +31,7 @@ export function DatabaseUsage({
           value={usedBytes}
           maxValue={capacityBytes}
           label="Database space used"
-          highUsageRatio={HIGH_DATABASE_USAGE_RATIO}
+          isHigh={isDatabaseUsageHigh({ usedBytes, capacityBytes })}
         />
       )}
       <Text size="XS" color="text-700">

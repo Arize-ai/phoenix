@@ -135,13 +135,9 @@ afterEach(() => {
 
 async function renderCard({
   environment,
-  numProjects = 2,
-  hasMoreProjects = false,
   alphaStartTime = null,
 }: {
   environment: MockEnvironment;
-  numProjects?: number;
-  hasMoreProjects?: boolean;
   alphaStartTime?: string | null;
 }) {
   await act(async () => {
@@ -163,9 +159,8 @@ async function renderCard({
     environment.mock.resolveMostRecentOperation((operation) =>
       MockPayloadGenerator.generate(operation, {
         Query: () => ({
-          numProjects,
           projects: {
-            pageInfo: { hasNextPage: hasMoreProjects },
+            pageInfo: { hasNextPage: false },
             edges: [
               {
                 node: makeProject({

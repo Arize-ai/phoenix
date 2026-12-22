@@ -102,46 +102,9 @@ export const createPolicyScheduleSummaryText = ({
   return `${scheduleString} (UTC)`;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Whether a rule keeps every trace, so it never deletes one.
  */
 export function isRetentionRuleInfinite(rule: RetentionPolicyRule): boolean {
   return rule.__typename === "TraceRetentionRuleMaxDays" && rule.maxDays === 0;
-}
-
-/**
- * Whether applying a rule to a project can delete traces the project holds
- * now. A rule that limits the trace count can delete from any project with
- * traces, because the count is not known here.
- * @param params.rule - the rule to apply
- * @param params.oldestTraceStartTime - when the project's oldest trace
- * started, or null without traces
- * @param params.now - the time to measure trace age from
- */
-export function canRetentionRuleDeleteTraces({
-  rule,
-  oldestTraceStartTime,
-  now = new Date(),
-}: {
-  rule: RetentionPolicyRule;
-  oldestTraceStartTime: Date | null;
-  now?: Date;
-}): boolean {
-  if (oldestTraceStartTime == null || isRetentionRuleInfinite(rule)) {
-    return false;
-  }
-  switch (rule.__typename) {
-    case "TraceRetentionRuleMaxDays":
-      return (
-        oldestTraceStartTime.getTime() < now.getTime() - rule.maxDays * DAY_MS
-      );
-    case "TraceRetentionRuleMaxCount":
-    case "TraceRetentionRuleMaxDaysOrCount":
-    case "%other":
-      return true;
-    default:
-      return assertUnreachable(rule);
-  }
 }

@@ -1,11 +1,17 @@
 import { addDays, startOfDay } from "date-fns";
 
 import { getUTCOffsetMinutes } from "@phoenix/hooks/useUTCOffsetMinutes";
-import { assertUnreachable } from "@phoenix/typeUtils";
 
-export const USAGE_TIME_RANGE_KEYS = ["7d", "30d", "90d"] as const;
+/**
+ * The number of days in each usage time range, today included.
+ */
+const USAGE_TIME_RANGE_NUM_DAYS = { "7d": 7, "30d": 30, "90d": 90 } as const;
 
-export type UsageTimeRangeKey = (typeof USAGE_TIME_RANGE_KEYS)[number];
+export type UsageTimeRangeKey = keyof typeof USAGE_TIME_RANGE_NUM_DAYS;
+
+export const USAGE_TIME_RANGE_KEYS = Object.keys(
+  USAGE_TIME_RANGE_NUM_DAYS
+) as UsageTimeRangeKey[];
 
 const DEFAULT_USAGE_TIME_RANGE_KEY: UsageTimeRangeKey = "30d";
 
@@ -14,7 +20,9 @@ export const USAGE_TIME_RANGE_SEARCH_PARAM = "range";
 export function isUsageTimeRangeKey(
   value: unknown
 ): value is UsageTimeRangeKey {
-  return USAGE_TIME_RANGE_KEYS.some((key) => key === value);
+  return (
+    typeof value === "string" && Object.hasOwn(USAGE_TIME_RANGE_NUM_DAYS, value)
+  );
 }
 
 /**
@@ -28,19 +36,10 @@ export function parseUsageTimeRangeKey(
 }
 
 export function getUsageTimeRangeNumDays(key: UsageTimeRangeKey): number {
-  switch (key) {
-    case "7d":
-      return 7;
-    case "30d":
-      return 30;
-    case "90d":
-      return 90;
-    default:
-      return assertUnreachable(key);
-  }
+  return USAGE_TIME_RANGE_NUM_DAYS[key];
 }
 
-export type UsageTimeRange = {
+type UsageTimeRange = {
   start: Date;
   end: Date;
 };

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c21285dc68f0212fa182e36af8545928>>
+ * @generated SignedSource<<00e467573c95c69c4d9af9e11183c288>>
  * @lightSyntaxTransform
  */
 
@@ -20,11 +20,11 @@ export type TimeBinConfig = {
   utcOffsetMinutes?: number;
 };
 export type settingsGeneralPageLoaderQuery$variables = {
-  spanCountTimeRange: TimeRange;
   timeBinConfig: TimeBinConfig;
+  timeRange: TimeRange;
 };
 export type settingsGeneralPageLoaderQuery$data = {
-  readonly " $fragmentSpreads": FragmentRefs<"UsageSummaryCard_query">;
+  readonly " $fragmentSpreads": FragmentRefs<"UsageStats_query">;
 };
 export type settingsGeneralPageLoaderQuery = {
   response: settingsGeneralPageLoaderQuery$data;
@@ -32,45 +32,36 @@ export type settingsGeneralPageLoaderQuery = {
 };
 
 const node: ConcreteRequest = (function(){
-var v0 = [
-  {
-    "defaultValue": null,
-    "kind": "LocalArgument",
-    "name": "spanCountTimeRange"
-  },
-  {
-    "defaultValue": null,
-    "kind": "LocalArgument",
-    "name": "timeBinConfig"
-  }
-],
-v1 = [
-  {
-    "kind": "Variable",
-    "name": "timeBinConfig",
-    "variableName": "timeBinConfig"
-  },
-  {
-    "kind": "Variable",
-    "name": "timeRange",
-    "variableName": "spanCountTimeRange"
-  }
-],
+var v0 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "timeBinConfig"
+},
+v1 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "timeRange"
+},
 v2 = {
+  "kind": "Variable",
+  "name": "timeBinConfig",
+  "variableName": "timeBinConfig"
+},
+v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v3 = {
+v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "maxCount",
   "storageKey": null
 },
-v4 = {
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -79,15 +70,25 @@ v4 = {
 };
 return {
   "fragment": {
-    "argumentDefinitions": (v0/*:: as any*/),
+    "argumentDefinitions": [
+      (v0/*:: as any*/),
+      (v1/*:: as any*/)
+    ],
     "kind": "Fragment",
     "metadata": null,
     "name": "settingsGeneralPageLoaderQuery",
     "selections": [
       {
-        "args": (v1/*:: as any*/),
+        "args": [
+          {
+            "kind": "Variable",
+            "name": "spanCountTimeRange",
+            "variableName": "timeRange"
+          },
+          (v2/*:: as any*/)
+        ],
         "kind": "FragmentSpread",
-        "name": "UsageSummaryCard_query"
+        "name": "UsageStats_query"
       }
     ],
     "type": "Query",
@@ -95,7 +96,10 @@ return {
   },
   "kind": "Request",
   "operation": {
-    "argumentDefinitions": (v0/*:: as any*/),
+    "argumentDefinitions": [
+      (v1/*:: as any*/),
+      (v0/*:: as any*/)
+    ],
     "kind": "Operation",
     "name": "settingsGeneralPageLoaderQuery",
     "selections": [
@@ -126,7 +130,14 @@ return {
       },
       {
         "alias": null,
-        "args": (v1/*:: as any*/),
+        "args": [
+          (v2/*:: as any*/),
+          {
+            "kind": "Variable",
+            "name": "timeRange",
+            "variableName": "timeRange"
+          }
+        ],
         "concreteType": "SpanCountTimeSeries",
         "kind": "LinkedField",
         "name": "spanCountTimeSeries",
@@ -168,7 +179,7 @@ return {
         "name": "defaultProjectTraceRetentionPolicy",
         "plural": false,
         "selections": [
-          (v2/*:: as any*/),
+          (v3/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -187,7 +198,7 @@ return {
               {
                 "kind": "InlineFragment",
                 "selections": [
-                  (v3/*:: as any*/)
+                  (v4/*:: as any*/)
                 ],
                 "type": "TraceRetentionRuleMaxCount",
                 "abstractKey": null
@@ -195,7 +206,7 @@ return {
               {
                 "kind": "InlineFragment",
                 "selections": [
-                  (v4/*:: as any*/)
+                  (v5/*:: as any*/)
                 ],
                 "type": "TraceRetentionRuleMaxDays",
                 "abstractKey": null
@@ -203,8 +214,8 @@ return {
               {
                 "kind": "InlineFragment",
                 "selections": [
-                  (v4/*:: as any*/),
-                  (v3/*:: as any*/)
+                  (v5/*:: as any*/),
+                  (v4/*:: as any*/)
                 ],
                 "type": "TraceRetentionRuleMaxDaysOrCount",
                 "abstractKey": null
@@ -260,7 +271,7 @@ return {
                     "name": "node",
                     "plural": false,
                     "selections": [
-                      (v2/*:: as any*/)
+                      (v3/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -276,16 +287,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "6fc38f925dfed50628c72f6d6cdc593e",
+    "cacheID": "67226667c9426fc43aa76224b57573f8",
     "id": null,
     "metadata": {},
     "name": "settingsGeneralPageLoaderQuery",
     "operationKind": "query",
-    "text": "query settingsGeneralPageLoaderQuery(\n  $spanCountTimeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  ...UsageSummaryCard_query_4vfmkN\n}\n\nfragment UsageSummaryCard_query_4vfmkN on Query {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n  defaultProjectTraceRetentionPolicy {\n    id\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n    projects(first: 1000) {\n      pageInfo {\n        hasNextPage\n      }\n      edges {\n        node {\n          id\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query settingsGeneralPageLoaderQuery(\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  ...UsageStats_query_1LUKQ1\n}\n\nfragment UsageStats_query_1LUKQ1 on Query {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  spanCountTimeSeries(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n  defaultProjectTraceRetentionPolicy {\n    id\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n    projects(first: 1000) {\n      pageInfo {\n        hasNextPage\n      }\n      edges {\n        node {\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "d104d795de970d3a1a85278a149474f8";
+(node as any).hash = "e8f4b2a4f6a633bad5b346d6bb0c06ff";
 
 export default node;

@@ -1,20 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react";
 
 import { View } from "@phoenix/components";
+import { ONE_DAY_MS } from "@phoenix/constants/timeConstants";
 import type { SpanVolumeDatum } from "@phoenix/pages/settings/usage/spanVolume";
 import {
   UsageOverview,
   UsageOverviewSkeleton,
 } from "@phoenix/pages/settings/usage/UsageOverview";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const FIRST_DAY = Date.UTC(2026, 10, 19);
 const GIBIBYTE = 2 ** 30;
 
 const thirtyDaysOfSpans: SpanVolumeDatum[] = Array.from(
   { length: 30 },
   (_, dayIndex) => ({
-    timestamp: FIRST_DAY + dayIndex * DAY_MS,
+    timestamp: FIRST_DAY + dayIndex * ONE_DAY_MS,
     numSpans: Math.round(
       18_000 + dayIndex * 450 + (dayIndex % 7 >= 5 ? -4_000 : 0)
     ),
@@ -87,6 +87,12 @@ export const ManyProjects: Story = {
     numDefaultRetentionProjects: 1000,
     hasMoreDefaultRetentionProjects: true,
   },
+};
+
+export const ComparedWithPreviousPeriod: Story = {
+  name: "Compared With Previous Period",
+  tags: ["!dev"],
+  args: { numSpansBefore: 610_000, policiesHref: undefined },
 };
 
 export const NoSpans: Story = {

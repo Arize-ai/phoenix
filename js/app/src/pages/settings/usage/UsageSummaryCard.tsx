@@ -1,17 +1,10 @@
 import { css } from "@emotion/react";
-import { useMemo } from "react";
-import { graphql, useFragment } from "react-relay";
 
 import { Card, Link, TextSkeleton } from "@phoenix/components";
-import {
-  createPolicyRuleSummaryText,
-  isRetentionRuleInfinite,
-} from "@phoenix/utils/retentionPolicyUtils";
 
-import type { UsageSummaryCard_query$key } from "./__generated__/UsageSummaryCard_query.graphql";
-import { sumTableBytes } from "./databaseSize";
-import { summarizeSpanVolume } from "./spanVolume";
-import { UsageOverview, UsageOverviewSkeleton } from "./UsageOverview";
+import type { UsageStats_query$key } from "./__generated__/UsageStats_query.graphql";
+import { UsageOverviewSkeleton } from "./UsageOverview";
+import { UsageStats } from "./UsageStats";
 
 const USAGE_AND_RETENTION_PATH = "/settings/data";
 
@@ -24,10 +17,6 @@ const usageSummaryCardSkeletonCSS = css`
   }
 `;
 
-function UsageSummaryCardLink() {
-  return <Link to={USAGE_AND_RETENTION_PATH}>View usage & retention</Link>;
-}
-
 /**
  * A summary of the database's size, the spans ingested over the last
  * `numDays` days and the default retention policy, linking to the Usage &
@@ -38,86 +27,20 @@ export function UsageSummaryCard({
   numDays,
   currentStart,
 }: {
-  query: UsageSummaryCard_query$key;
+  query: UsageStats_query$key;
   numDays: number;
-  /** The start of the summarized period; earlier bins are left out. */
+  /** The start of the summarized period. */
   currentStart: Date;
 }) {
-  const data = useFragment<UsageSummaryCard_query$key>(
-    graphql`
-      fragment UsageSummaryCard_query on Query
-      @argumentDefinitions(
-        timeRange: { type: "TimeRange!" }
-        timeBinConfig: { type: "TimeBinConfig!" }
-      ) {
-        dbTableStats {
-          numBytes
-        }
-        dbStorageCapacityBytes
-        spanCountTimeSeries(
-          timeRange: $timeRange
-          timeBinConfig: $timeBinConfig
-        ) {
-          data {
-            timestamp
-            totalCount
-          }
-        }
-        defaultProjectTraceRetentionPolicy {
-          id
-          rule {
-            __typename
-            ... on TraceRetentionRuleMaxCount {
-              maxCount
-            }
-            ... on TraceRetentionRuleMaxDays {
-              maxDays
-            }
-            ... on TraceRetentionRuleMaxDaysOrCount {
-              maxDays
-              maxCount
-            }
-          }
-          projects(first: 1000) {
-            pageInfo {
-              hasNextPage
-            }
-            edges {
-              node {
-                id
-              }
-            }
-          }
-        }
-      }
-    `,
-    query
-  );
-  const { dailySpans, numSpans } = useMemo(
-    () =>
-      summarizeSpanVolume({
-        data: data.spanCountTimeSeries.data,
-        currentStart,
-      }),
-    [data.spanCountTimeSeries.data, currentStart]
-  );
-  const defaultPolicy = data.defaultProjectTraceRetentionPolicy;
   return (
-    <Card title="Usage" extra={<UsageSummaryCardLink />}>
-      <UsageOverview
-        dailySpans={dailySpans}
-        numSpans={numSpans}
+    <Card
+      title="Usage"
+      extra={<Link to={USAGE_AND_RETENTION_PATH}>View usage & retention</Link>}
+    >
+      <UsageStats
+        query={query}
         numDays={numDays}
-        usedBytes={sumTableBytes(data.dbTableStats)}
-        capacityBytes={data.dbStorageCapacityBytes ?? null}
-        defaultRetentionRuleText={createPolicyRuleSummaryText(
-          defaultPolicy.rule
-        )}
-        isDefaultRetentionInfinite={isRetentionRuleInfinite(defaultPolicy.rule)}
-        numDefaultRetentionProjects={defaultPolicy.projects.edges.length}
-        hasMoreDefaultRetentionProjects={
-          defaultPolicy.projects.pageInfo.hasNextPage
-        }
+        currentStart={currentStart}
         policiesHref={USAGE_AND_RETENTION_PATH}
       />
     </Card>

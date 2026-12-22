@@ -12,12 +12,11 @@ import {
   useBinTimeTickFormatter,
   useSequentialChartColors,
 } from "@phoenix/components/chart";
+import { ONE_DAY_MS } from "@phoenix/constants/timeConstants";
 import { intShortFormatter } from "@phoenix/utils/numberFormatUtils";
 
 import type { SpanVolumeDatum } from "./spanVolume";
 import { SpanVolumeTooltipContent } from "./SpanVolumeTooltipContent";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const chartContainerCSS = css`
   height: 180px;
@@ -36,7 +35,7 @@ export function SpanVolumeChart({
   const timeTickFormatter = useBinTimeTickFormatter({ scale: "DAY" });
   const hasSpans = data.some((datum) => datum.numSpans > 0);
   const firstTimestamp = data[0]?.timestamp ?? 0;
-  const lastTimestamp = data[data.length - 1]?.timestamp ?? DAY_MS;
+  const lastTimestamp = data[data.length - 1]?.timestamp ?? ONE_DAY_MS;
   return (
     <div css={chartContainerCSS}>
       <ChartEmptyStateOverlay
@@ -51,7 +50,10 @@ export function SpanVolumeChart({
               dataKey="timestamp"
               type="number"
               scale="time"
-              domain={[firstTimestamp - DAY_MS / 2, lastTimestamp + DAY_MS / 2]}
+              domain={[
+                firstTimestamp - ONE_DAY_MS / 2,
+                lastTimestamp + ONE_DAY_MS / 2,
+              ]}
               tickFormatter={(timestamp) =>
                 timeTickFormatter(new Date(timestamp))
               }

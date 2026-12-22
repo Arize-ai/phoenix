@@ -6,7 +6,7 @@ import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
 import { isDatabaseUsageHigh } from "./databaseSize";
 import { DatabaseUsage } from "./DatabaseUsage";
 import { DefaultRetentionStat } from "./DefaultRetentionStat";
-import type { SpanVolumeDatum } from "./spanVolume";
+import { getSpanVolumeChangeText, type SpanVolumeDatum } from "./spanVolume";
 import {
   SPAN_VOLUME_SPARK_CHART_HEIGHT,
   SpanVolumeSparkChart,
@@ -45,6 +45,7 @@ const usageOverviewSkeletonCSS = css`
 export function UsageOverview({
   dailySpans,
   numSpans,
+  numSpansBefore,
   numDays,
   usedBytes,
   capacityBytes,
@@ -57,6 +58,11 @@ export function UsageOverview({
   /** One bin per day of the period, in time order. */
   dailySpans: SpanVolumeDatum[];
   numSpans: number;
+  /**
+   * The spans ingested in the period before. With it, the spans figure
+   * compares the two periods; without it, the figure charts the daily spans.
+   */
+  numSpansBefore?: number;
   /** The number of days in the period. */
   numDays: number;
   usedBytes: number;
@@ -71,7 +77,7 @@ export function UsageOverview({
   /** Whether more projects are on the default policy than were counted. */
   hasMoreDefaultRetentionProjects: boolean;
   /** Where to manage retention policies. */
-  policiesHref: string;
+  policiesHref?: string;
 }) {
   return (
     <UsageStatGroup>
@@ -80,14 +86,20 @@ export function UsageOverview({
         label="Spans ingested"
         value={formatIntCompact(numSpans)}
         valueVisual={
-          <SpanVolumeSparkChart
-            data={dailySpans}
-            label={`Spans per day over the last ${numDays} days`}
-          />
+          numSpansBefore == null ? (
+            <SpanVolumeSparkChart
+              data={dailySpans}
+              label={`Spans per day over the last ${numDays} days`}
+            />
+          ) : undefined
         }
       >
         <Text size="XS" color="text-700">
-          {`Last ${numDays} days, ${formatIntCompact(Math.round(numSpans / numDays))} per day on average`}
+          {`Last ${numDays} days, ${
+            numSpansBefore == null
+              ? `${formatIntCompact(Math.round(numSpans / numDays))} per day on average`
+              : getSpanVolumeChangeText({ numSpans, numSpansBefore, numDays })
+          }`}
         </Text>
       </UsageStat>
       <DefaultRetentionStat

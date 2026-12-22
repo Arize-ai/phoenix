@@ -32,22 +32,15 @@ export function UsageMeter({
   value,
   maxValue,
   label,
-  highUsageRatio,
+  isHigh = false,
 }: {
   value: number;
   maxValue: number;
   /** The accessible name of the meter. */
   label: string;
-  /**
-   * The share of `maxValue`, from 0 to 1, at and above which the meter shows
-   * usage as high. Without it, usage never shows as high.
-   */
-  highUsageRatio?: number;
+  /** Whether the meter shows usage as high. */
+  isHigh?: boolean;
 }) {
-  const isHigh =
-    highUsageRatio != null &&
-    maxValue > 0 &&
-    value / maxValue >= highUsageRatio;
   return (
     <Meter
       aria-label={label}
