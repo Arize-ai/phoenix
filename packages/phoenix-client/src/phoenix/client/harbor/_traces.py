@@ -760,6 +760,11 @@ def _read_v2_documents(
     try:
         consolidated = atif.load_trajectories(canonical_path)
         roots = to_documents(atif.downgrade_to_v1(consolidated))
+        if not roots:
+            loader.warn(
+                f"Skipped Harbor ATIF v2 root {display_path!r}: it holds no top-level trajectory."
+            )
+            return [], []
         subagent_ids = {
             entry.trajectory_id
             for entry in consolidated.trajectories
