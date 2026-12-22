@@ -6471,7 +6471,7 @@ input SandboxConfigVariantInput @oneOf {
 }
 
 """
-Admin-scoped deployment routing for a sandbox provider. Only providers that expose routing kwargs on their SDK ``create()`` appear in this union; others (WASM, Deno, Vercel, Modal) expose ``deployment: null``.
+Deployment routing for a sandbox provider. Only providers that expose routing kwargs on their SDK ``create()`` appear in this union; others (WASM, Deno, Vercel, Modal) expose ``deployment: null``.
 """
 union SandboxDeployment = DaytonaDeploymentData | E2BDeploymentData
 
@@ -6498,7 +6498,7 @@ type SandboxProvider implements Node {
   enabled: Boolean!
 
   """
-  Admin-scoped deployment routing parsed from the stored ``SandboxProvider.config`` JSON. Returns ``null`` for providers whose SDK has no routing kwargs (WASM, Deno, Vercel, Modal) or when the stored blob is empty.
+  Deployment routing parsed from the stored ``SandboxProvider.config`` JSON. Returns ``null`` for providers whose SDK has no routing kwargs (WASM, Deno, Vercel, Modal) or when the stored blob is empty.
   """
   deployment: SandboxDeployment
   configs: [SandboxConfig!]!

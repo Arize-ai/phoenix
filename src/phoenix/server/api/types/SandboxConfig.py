@@ -214,7 +214,7 @@ SandboxDeployment = Annotated[
     strawberry.union(
         "SandboxDeployment",
         description=(
-            "Admin-scoped deployment routing for a sandbox provider. Only "
+            "Deployment routing for a sandbox provider. Only "
             "providers that expose routing kwargs on their SDK ``create()`` "
             "appear in this union; others (WASM, Deno, Vercel, Modal) expose "
             "``deployment: null``."
@@ -248,7 +248,7 @@ class SandboxProvider(Node):
 
     @strawberry.field(  # type: ignore
         description=(
-            "Admin-scoped deployment routing parsed from the stored "
+            "Deployment routing parsed from the stored "
             "``SandboxProvider.config`` JSON. Returns ``null`` for providers "
             "whose SDK has no routing kwargs (WASM, Deno, Vercel, Modal) or "
             "when the stored blob is empty."

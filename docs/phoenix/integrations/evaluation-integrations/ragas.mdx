@@ -15,16 +15,7 @@ The workflow has these steps:
 
 - Evaluate agent performance using Ragas
 
-The key steps follow. The complete code is in this notebook:
-
-<Card
-  title="Google Colab"
-  icon="python"
-  href="https://colab.research.google.com/github/Arize-ai/tutorials/blob/main/python/cookbooks/phoenix_evals_examples/ragas_retrieval_evals_tutorial.ipynb"
-  horizontal
->
-  colab.research.google.com
-</Card>
+The key steps follow.
 
 ## Creating the Agent
 
@@ -64,7 +55,7 @@ Agents can go awry for a variety of reasons. We can use Ragas to evaluate whethe
 
 We'll import both metrics we're measuring from Ragas, and use the `multi_turn_ascore(sample)` to get the results. The `AgentGoalAccuracyWithReference` metric compares the final output to the reference to see if the goal was accomplished. The `ToolCallAccuracy` metric compares the tool call to the reference tool call to see if the tool call was made correctly.
 
-In the notebook, we also define the helper function `conversation_to_ragas_sample` which converts the agent messages into a format that Ragas can use.
+The task function and evaluators use a helper, `conversation_to_ragas_sample`, that converts the agent messages into a sample that Ragas can score. Write it for your agent's message format.
 
 The following code snippets define our task function and evaluators.
 

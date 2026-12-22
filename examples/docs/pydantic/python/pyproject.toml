@@ -1,0 +1,26 @@
+[project]
+name = "docs-example-pydantic"
+version = "0.0.0"
+description = "Runnable code behind the Pydantic AI integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "openinference-instrumentation-pydantic-ai",
+  "pydantic-ai>=2",
+  "opentelemetry-sdk",
+  "opentelemetry-exporter-otlp",
+  "opentelemetry-api",
+]
+
+[dependency-groups]
+evals = [
+  "pydantic-evals",
+  "arize-phoenix-otel",
+  "arize-phoenix-client",
+  "openai",
+  "openinference-instrumentation-openai",
+  "pandas",
+]
+
+[tool.uv]
+package = false
+default-groups = ["evals"]

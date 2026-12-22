@@ -605,43 +605,11 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/anthropic</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go</loc>
-    <lastmod>2026-06-02T15:33:22+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/baseten</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/baseten/baseten-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -649,15 +617,7 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cohere</loc>
-    <lastmod>2026-08-07T22:40:57+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cohere/cohere-tracing</loc>
     <lastmod>2026-08-07T22:40:57+00:00</lastmod>
   </url>
   <url>
@@ -665,15 +625,7 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/doubleword</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -681,27 +633,11 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk</loc>
-    <lastmod>2026-06-02T15:33:22+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/gravitee</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -709,15 +645,7 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/groq/groq-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -725,15 +653,7 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/mistralai</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
@@ -741,63 +661,19 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/ollama</loc>
     <lastmod>2026-08-07T22:40:57+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/ollama/ollama-tracing</loc>
-    <lastmod>2026-08-07T22:40:57+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk</loc>
-    <lastmod>2026-10-28T15:18:09+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk</loc>
-    <lastmod>2026-10-28T15:18:09+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openai</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk</loc>
-    <lastmod>2026-06-02T15:33:22+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openrouter</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/orcarouter</loc>
-    <lastmod>2026-07-08T22:09:50+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing</loc>
     <lastmod>2026-07-08T22:09:50+00:00</lastmod>
   </url>
   <url>
@@ -805,15 +681,7 @@
     <lastmod>2026-09-22T23:33:20+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing</loc>
-    <lastmod>2026-09-22T23:33:20+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/prismml</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/prismml/prismml-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -821,15 +689,7 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/qwen/qwen-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/together</loc>
-    <lastmod>2026-08-07T22:40:57+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/together/together-tracing</loc>
     <lastmod>2026-08-07T22:40:57+00:00</lastmod>
   </url>
   <url>
@@ -837,19 +697,7 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/typesafe</loc>
-    <lastmod>2026-09-18T21:37:46+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python</loc>
-    <lastmod>2026-09-18T21:37:46+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript</loc>
     <lastmod>2026-09-18T21:37:46+00:00</lastmod>
   </url>
   <url>
@@ -857,15 +705,7 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/vllm</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -873,384 +713,164 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/xai/xai-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/z-ai</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/ag2</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/beeai</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/agentspec</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/beeai/beeai-tracing-js</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/agno</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/claude-agent-sdk</loc>
-    <lastmod>2026-02-24T23:37:19+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/arconia</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/langchain</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/atomic-agents</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/langchain/langchain-js</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/autogen</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/mastra</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/bedrock-agentcore</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/mastra/mastra-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/mcp</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/crewai</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/openai-agents</loc>
-    <lastmod>2026-06-11T17:45:13+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/dspy</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai</loc>
-    <lastmod>2026-05-02T02:56:56+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/google-adk</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing</loc>
-    <lastmod>2026-05-02T02:56:56+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/graphite</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/vercel</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/guardrails-ai</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/haystack</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/typescript/vercel/eve-tracing</loc>
-    <lastmod>2026-07-06T16:57:24+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/ag2</loc>
-    <lastmod>2026-08-07T22:40:57+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/instructor</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/ag2/ag2-tracing</loc>
-    <lastmod>2026-08-07T22:40:57+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/annotation</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/agentspec</loc>
-    <lastmod>2026-02-15T00:07:42+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain</loc>
+    <lastmod>2026-12-22T19:14:23+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/agentspec/agentspec-tracing</loc>
-    <lastmod>2026-02-15T00:07:42+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain4j</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/agno</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/langgraph</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/agno/agno-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/livekit-agents</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/atomic-agents</loc>
-    <lastmod>2026-10-15T21:34:48+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/llamaindex</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing</loc>
-    <lastmod>2026-10-15T21:34:48+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/mastra</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/autogen</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/mcp</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/autogen/autogen-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/autogen/autogen-agentchat-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/nvidia</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/bedrock-agentcore</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/openai-agents</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/openlit</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/beeai</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/openllmetry</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/beeai/beeai-tracing-python</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/pipecat</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/claude-agent-sdk</loc>
-    <lastmod>2026-03-04T16:16:41+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/crewai</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/restate</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/crewai/crewai-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/semantic-kernel</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/dspy</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/springai</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/dspy/dspy-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/strands-agents</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/google-adk</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/tanstack-ai</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/google-adk/google-adk-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/temporal</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/graphite</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/graphite/graphite-integration-guide</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/guardrails-ai</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/haystack</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/haystack/haystack-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/hugging-face-smolagents</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/instructor</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/instructor/instructor-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/livekit-agents</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/llamaindex</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/langchain</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/langchain/langchain-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/langgraph</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/langgraph/langgraph-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/mcp-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/microsoft-agent-framework</loc>
-    <lastmod>2026-10-23T19:07:59+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing</loc>
-    <lastmod>2026-10-23T19:07:59+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/nvidia</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/nvidia/nemo-agent-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/openlit</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/openlit/openlit-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/openllmetry</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/openllmetry/openllmetry-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/pipecat</loc>
-    <lastmod>2026-10-23T15:55:15+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/pipecat/pipecat-tracing</loc>
-    <lastmod>2026-10-23T15:55:15+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/portkey</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/portkey/portkey-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/pydantic</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/pydantic/pydantic-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/pydantic/pydantic-evals</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/restate</loc>
-    <lastmod>2026-04-17T18:51:49+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/restate/restate-tracing</loc>
-    <lastmod>2026-04-17T18:51:49+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/semantic-kernel</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/strands-agents</loc>
-    <lastmod>2026-04-02T15:57:00+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing</loc>
-    <lastmod>2026-04-02T15:57:00+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/temporal</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/temporal/temporal-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/annotation</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/annotation/annotation-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/google-adk</loc>
-    <lastmod>2026-09-15T21:10:16+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/google-adk/google-adk-tracing</loc>
-    <lastmod>2026-09-15T21:10:16+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/langchain4j</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/langchain4j/langchain4j-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/springai</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/springai/springai-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/arconia</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/java/arconia/arconia-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/dotnet/microsoft-agent-framework</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/agent-frameworks/vercel</loc>
+    <lastmod>2026-12-22T20:37:18+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents</loc>
@@ -1315,6 +935,14 @@
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/python/portkey</loc>
+    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/python/portkey/portkey-tracing</loc>
+    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/vector-databases/qdrant</loc>

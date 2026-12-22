@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-openllmetry"
+version = "0.0.0"
+description = "Runnable code behind the OpenLLMetry & Traceloop integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "traceloop-sdk",
+  "openinference-instrumentation-openllmetry",
+  "arize-phoenix-otel",
+  "openai",
+  "httpx",
+]
+
+[tool.uv]
+package = false

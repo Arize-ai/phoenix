@@ -1,0 +1,14 @@
+[project]
+name = "docs-example-langgraph"
+version = "0.0.0"
+description = "Runnable code behind the LangGraph integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-langchain",
+  "langgraph",
+  "langchain-openai",
+]
+
+[tool.uv]
+package = false

@@ -1,0 +1,13 @@
+[project]
+name = "docs-example-together"
+version = "0.0.0"
+description = "Runnable code behind the Together AI integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-together",
+  "together>=2.0.0",
+]
+
+[tool.uv]
+package = false
