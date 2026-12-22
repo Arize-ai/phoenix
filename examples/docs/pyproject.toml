@@ -7,6 +7,19 @@
 # code. Readers install the latest release of each.
 [tool.uv.workspace]
 members = ["*/python"]
+# These examples need versions that the other examples cannot install with,
+# such as openai below 3. Each is its own uv project, with its own uv.lock and
+# the same Phoenix sources, so that the shared lock keeps the versions that the
+# other pages document.
+exclude = [
+  "agentspec/python",
+  "atomic-agents/python",
+  "beeai/python",
+  "crewai/python",
+  "guardrails-ai/python",
+  "openlit/python",
+  "semantic-kernel/python",
+]
 
 [tool.uv.sources]
 arize-phoenix-client = { path = "../../packages/phoenix-client", editable = true }

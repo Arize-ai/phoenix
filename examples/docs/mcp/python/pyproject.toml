@@ -1,0 +1,16 @@
+[project]
+name = "docs-example-mcp"
+version = "0.0.0"
+description = "Runnable code behind the MCP integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-mcp",
+  "openinference-instrumentation-openai",
+  "openai",
+  "openai-agents",
+  "fastmcp",
+]
+
+[tool.uv]
+package = false

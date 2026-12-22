@@ -10,7 +10,7 @@ description: "Trace every call your app sends through the Hugging Face Inference
 The [Hugging Face router](https://huggingface.co/docs/inference-providers/index) has an OpenAI-compatible endpoint at `https://router.huggingface.co/v1`. Call it with the OpenAI Python client and your Hugging Face token, and the OpenAI instrumentor traces each request.
 
 <Note>
-These steps instrument the OpenAI-compatible Hugging Face router. That is separate from the [Hugging Face smolagents integration](/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing), which instruments agent framework spans.
+These steps instrument the OpenAI-compatible Hugging Face router. That is separate from the [Hugging Face smolagents integration](/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents), which instruments agent framework spans.
 </Note>
 
 <Tabs>
@@ -75,6 +75,6 @@ These steps instrument the OpenAI-compatible Hugging Face router. That is separa
 ## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/huggingface.avif" href="/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing" title="Hugging Face smolagents"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/huggingface.avif" href="/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents" title="Hugging Face smolagents"/>
   <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

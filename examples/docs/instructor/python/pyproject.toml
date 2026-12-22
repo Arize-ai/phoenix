@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-instructor"
+version = "0.0.0"
+description = "Runnable code behind the Instructor integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-instructor",
+  "openinference-instrumentation-openai",
+  "instructor",
+  "openai",
+]
+
+[tool.uv]
+package = false

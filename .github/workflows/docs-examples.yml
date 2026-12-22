@@ -56,7 +56,7 @@ jobs:
         with:
           version-file: "pyproject.toml"
           resolution-strategy: "lowest"
-          cache-dependency-glob: "examples/docs/uv.lock"
+          cache-dependency-glob: "examples/docs/**/uv.lock"
       - name: Install pnpm
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
         with:

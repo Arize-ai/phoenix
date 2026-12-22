@@ -1,0 +1,12 @@
+[project]
+name = "docs-example-ag2"
+version = "0.0.0"
+description = "Runnable code behind the AG2 integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "ag2[openai,tracing]>=1.0,<2",
+  "arize-phoenix-otel",
+]
+
+[tool.uv]
+package = false
