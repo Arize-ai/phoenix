@@ -12,6 +12,10 @@ tracer_provider = register(
 # docs:end connect
 
 # docs:start run
+import ast
+import operator
+from collections.abc import Callable
+
 import instructor
 import openai
 from atomic_agents import (
@@ -24,7 +28,6 @@ from atomic_agents import (
     BasicChatOutputSchema,
 )
 from pydantic import Field
-from sympy import sympify
 
 tracer = tracer_provider.get_tracer(__name__)
 client = instructor.from_openai(openai.OpenAI())
@@ -50,9 +53,37 @@ class CalculatorOutputSchema(BaseIOSchema):
     result: str = Field(...)
 
 
+BINARY_OPERATORS: dict[type[ast.operator], Callable[[float, float], float]] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+}
+UNARY_OPERATORS: dict[type[ast.unaryop], Callable[[float], float]] = {
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
+
+
+def evaluate_arithmetic(node: ast.expr) -> float:
+    """Evaluate numbers and + - * / only, so that model output never runs as code."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, int | float):
+        if isinstance(node.value, bool):
+            raise ValueError(f"Unsupported expression: {ast.unparse(node)}")
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPERATORS:
+        return BINARY_OPERATORS[type(node.op)](
+            evaluate_arithmetic(node.left), evaluate_arithmetic(node.right)
+        )
+    if isinstance(node, ast.UnaryOp) and type(node.op) in UNARY_OPERATORS:
+        return UNARY_OPERATORS[type(node.op)](evaluate_arithmetic(node.operand))
+    raise ValueError(f"Unsupported expression: {ast.unparse(node)}")
+
+
 class CalculatorTool(BaseTool[CalculatorInputSchema, CalculatorOutputSchema]):
     def run(self, params: CalculatorInputSchema) -> CalculatorOutputSchema:
-        return CalculatorOutputSchema(result=str(sympify(params.expression)))
+        expression = ast.parse(params.expression, mode="eval").body
+        return CalculatorOutputSchema(result=str(evaluate_arithmetic(expression)))
 
 
 class CalculationResultSchema(BaseIOSchema):
