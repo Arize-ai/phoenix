@@ -771,6 +771,46 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
   box-shadow: none;
 }
 
+/* A grid of brand marks keeps two columns on a phone. Mintlify drops every
+   card group to one column below 640 px, which makes the integrations index
+   one 16:9 panel per screen. */
+@media (max-width: 639px) {
+  .card-group:has(img[src*='/docs-cards/integrations/']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* The integrations index lists a hundred cards, so each one is a compact
+   tile. The 16:9 logo art keeps its mark inside the middle two fifths of the
+   canvas height, so a 5:2 band cropped from the centre shows seven tenths of
+   it and keeps the whole mark at every card width. */
+.card-group:has(img[src*='/docs-cards/integrations/']) {
+  gap: 0 12px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) .card {
+  margin-block: 6px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-image'] {
+  aspect-ratio: 5 / 2;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-content-container'] {
+  padding: 10px 14px 12px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-content-container'] h2 {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-content-container'] .prose {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .frame.frame {
   background: var(--px-surface);
   border: 1px solid var(--px-line);

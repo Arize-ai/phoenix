@@ -142,6 +142,9 @@ replaces = [
 [integrations.antigravity]
 logo = "antigravity"
 
+[integrations.arconia]
+logo = "arconia"
+
 [integrations.arizeax]
 logo = "arizeax"
 
@@ -682,6 +685,9 @@ logo = "railway"
 [integrations.render]
 logo = "render"
 
+[integrations.restate]
+logo = "restate"
+
 [integrations.scalekit]
 logo = "scalekit"
 replaces = [
@@ -696,6 +702,9 @@ logo = "spring"
 replaces = [
   "https://storage.googleapis.com/arize-phoenix-assets/assets/images/spring-ai.png",
 ]
+
+[integrations.strands]
+logo = "strands"
 
 [integrations.tanstack]
 logo = "tanstack"
@@ -743,6 +752,9 @@ logo = "typescript"
 replaces = [
   "https://storage.googleapis.com/arize-assets/dev-rel/Image%20Assets%20Public/ts-logo.png",
 ]
+
+[integrations.uqlm]
+logo = "uqlm"
 
 [integrations.vercel]
 logo = "vercel"

@@ -21,7 +21,7 @@ Trace your [Claude Code](https://code.claude.com/docs/en/overview) sessions in P
 
 ## Launch Phoenix
 
-The fastest way to get started with Phoenix is by signing up for a [free Phoenix Cloud account](https://app.arize.com/auth/phoenix/signup?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=claude-code). If you prefer, you can also run Phoenix in your [terminal](/docs/phoenix/self-hosting/deployment-options/terminal) or [self-host it](/docs/phoenix/self-hosting).
+Run Phoenix in your [terminal](/docs/phoenix/self-hosting/deployment-options/terminal), or [self-host it](/docs/phoenix/self-hosting).
 
 Go to the settings page in your Phoenix instance to find your **endpoint** and **API key**. A self-hosted Phoenix defaults to `http://localhost:6006`; the API key is only required when auth is enabled.
 
@@ -144,7 +144,7 @@ Subagents nest inside the turn that spawned them, so a `Task` delegation shows u
 The tracing plugin also works with the [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) in both Python and TypeScript. The SDK loads the plugin locally — no marketplace install is required — but the setup must be done in your application code before the SDK session starts, so the agent cannot configure it at runtime.
 
 <Warning>
-You must use `ClaudeSDKClient`. The standalone `query()` function does not support hooks, so tracing will not work with it.
+In Python, you must use `ClaudeSDKClient`. The standalone `query()` function does not support hooks, so tracing will not work with it. The TypeScript SDK has no `ClaudeSDKClient`: its `query()` function loads the plugin's hooks.
 </Warning>
 
 ### 1. Locate the plugin
@@ -178,59 +178,96 @@ The same `ARIZE_LOG_*` redaction flags from [Configuration](#configuration) appl
 
 ### 3. Wire the plugin into your app
 
-Pass the plugin path and settings file to `ClaudeSDKClient`:
+Pass the plugin path and settings file to the SDK. The examples read both paths from `CLAUDE_CODE_TRACING_PLUGIN_PATH` and `CLAUDE_CODE_SETTINGS_PATH` when you set them.
 
 <Tabs>
-<Tab title="Python" icon="python">
+  <Tab title="Python" icon="python">
+    {/* install: examples/docs/claude-code/python/pyproject.toml */}
+    ```bash
+    pip install claude-agent-sdk
+    ```
 
-```python
-from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+    Pass the options to `ClaudeSDKClient`:
 
-PLUGIN_PATH = "./coding-harness-tracing/claude-code-tracing"  # or your install path
+    {/* snippet: examples/docs/claude-code/python/app.py#client */}
+    ```python
+    import asyncio
+    import os
 
-options = ClaudeAgentOptions(
-    plugins=[{"type": "local", "path": PLUGIN_PATH}],
-    settings="./settings.local.json",
-)
+    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
-async with ClaudeSDKClient(options=options) as client:
-    await client.query("Your prompt here")
-    async for message in client.receive_response():
-        print(message)
-```
+    PLUGIN_PATH = os.environ.get(
+        "CLAUDE_CODE_TRACING_PLUGIN_PATH",
+        "./coding-harness-tracing/claude-code-tracing",  # or your install path
+    )
+    SETTINGS_PATH = os.environ.get("CLAUDE_CODE_SETTINGS_PATH", "./settings.local.json")
 
-</Tab>
-<Tab title="TypeScript" icon="js">
+    options = ClaudeAgentOptions(
+        plugins=[{"type": "local", "path": PLUGIN_PATH}],
+        settings=SETTINGS_PATH,
+    )
 
-```typescript
-import { ClaudeSDKClient } from "@anthropic-ai/claude-agent-sdk";
 
-const PLUGIN_PATH = "./coding-harness-tracing/claude-code-tracing"; // or your install path
+    async def main() -> None:
+        async with ClaudeSDKClient(options=options) as client:
+            await client.query("Your prompt here")
+            async for message in client.receive_response():
+                print(message)
 
-const client = new ClaudeSDKClient({
-  plugins: [{ type: "local", path: PLUGIN_PATH }],
-  settings: "./settings.local.json",
-});
 
-await client.connect();
-await client.query("Your prompt here");
-for await (const message of client.receiveResponse()) {
-  console.log(message);
-}
-await client.close();
-```
+    asyncio.run(main())
+    ```
 
-</Tab>
+    If you installed via the curl or local installer, the harness ships a Python convenience helper that returns a pre-configured `ClaudeAgentOptions` (plugin path + `setting_sources=["user"]` so user-level Claude settings are honored):
+
+    {/* snippet: examples/docs/claude-code/python/helper.py#helper */}
+    ```python
+    import asyncio
+
+    from claude_agent_sdk import ClaudeSDKClient
+    from tracing.claude_code.agent_sdk import claude_options
+
+
+    async def main() -> None:
+        async with ClaudeSDKClient(options=claude_options()) as client:
+            await client.query("Your prompt here")
+            async for message in client.receive_response():
+                print(message)
+
+
+    asyncio.run(main())
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    {/* install: js/examples/docs/claude-code/package.json */}
+    ```bash
+    npm install @anthropic-ai/claude-agent-sdk
+    ```
+
+    Pass the options to `query()`:
+
+    {/* snippet: js/examples/docs/claude-code/app.ts#client */}
+    ```typescript
+    import { query } from "@anthropic-ai/claude-agent-sdk";
+
+    const PLUGIN_PATH =
+      process.env.CLAUDE_CODE_TRACING_PLUGIN_PATH ??
+      "./coding-harness-tracing/claude-code-tracing"; // or your install path
+    const SETTINGS_PATH =
+      process.env.CLAUDE_CODE_SETTINGS_PATH ?? "./settings.local.json";
+
+    for await (const message of query({
+      prompt: "Your prompt here",
+      options: {
+        plugins: [{ type: "local", path: PLUGIN_PATH }],
+        settings: SETTINGS_PATH,
+      },
+    })) {
+      console.log(message);
+    }
+    ```
+  </Tab>
 </Tabs>
-
-If you installed via the curl or local installer, the harness ships a Python convenience helper that returns a pre-configured `ClaudeAgentOptions` (plugin path + `setting_sources=["user"]` so user-level Claude settings are honored):
-
-```python
-from tracing.claude_code.agent_sdk import claude_options
-
-async with ClaudeSDKClient(options=claude_options()) as client:
-    ...
-```
 
 ### Validate
 

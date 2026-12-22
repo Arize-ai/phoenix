@@ -1,0 +1,11 @@
+[project]
+name = "docs-example-claude-code"
+version = "0.0.0"
+description = "Runnable code behind the Agent SDK setup on the Claude Code integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "claude-agent-sdk",
+]
+
+[tool.uv]
+package = false

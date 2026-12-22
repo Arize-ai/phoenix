@@ -113,7 +113,8 @@ def find_uv_sources(manifest: Path) -> set[str]:
     """Return the normalized names that a ``[tool.uv.sources]`` entry resolves.
 
     uv applies the workspace root's sources to every member, so this reads the
-    manifest's own table and the one of each enclosing workspace root.
+    manifest's own table and the one of each enclosing workspace root. A project
+    that the root's ``exclude`` lists is not a member and gets none of its sources.
     """
     names: set[str] = set()
     for directory in (manifest.parent, *manifest.parent.parents):
@@ -121,8 +122,15 @@ def find_uv_sources(manifest: Path) -> set[str]:
         if not candidate.exists():
             continue
         uv_table = tomllib.loads(candidate.read_text()).get("tool", {}).get("uv", {})
+        workspace = uv_table.get("workspace")
+        if workspace is not None and directory != manifest.parent:
+            excluded = {
+                path for pattern in workspace.get("exclude", []) for path in directory.glob(pattern)
+            }
+            if manifest.parent in excluded:
+                break
         names.update(normalize_python_name(name) for name in uv_table.get("sources", {}))
-        if "workspace" in uv_table:
+        if workspace is not None:
             break
         if directory == REPO_ROOT:
             break

@@ -1,12 +1,17 @@
 ---
 title: "Cleanlab"
+description: "Score the trustworthiness of traced LLM responses with Cleanlab TLM, and log the scores to Phoenix as span annotations."
 ---
+
+| Languages | Results in Phoenix | Library |
+| --- | --- | --- |
+| Python | Span annotations | [cleanlab-tlm](https://pypi.org/project/cleanlab-tlm/) |
 
 Ensuring the reliability and accuracy of LLM-generated responses is a critical challenge for production AI systems. Poor-quality training data, ambiguous labels, and untrustworthy outputs can degrade model performance and lead to unreliable results.
 
 [Cleanlab TLM](https://cleanlab.ai/tlm/) is a tool that estimates the trustworthiness of an LLM response. It provides a confidence score that helps detect hallucinations, ambiguous responses, and potential misinterpretations. This enables teams to flag unreliable outputs and improve the robustness of their AI systems.
 
-Use Cleanlab’s Trustworthy Language Model (TLM) with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging TLM for automated data quality assessment and Phoenix for response analysis, you can build more robust and trustworthy AI applications.
+Use Cleanlab's Trustworthy Language Model (TLM) with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging TLM for automated data quality assessment and Phoenix for response analysis, you can build more robust and trustworthy AI applications.
 
 The workflow has three parts:
 
@@ -16,84 +21,121 @@ The workflow has three parts:
 
 * Leveraging Phoenix for tracing and visualizing response evaluations.
 
-### Key Implementation Steps for generating evals w/ TLM
+## Key implementation steps for generating evals with TLM
 
-1. Install Dependencies, Set up API Keys, Obtain LLM Responses + Trace in Phoenix
+The code blocks below are parts of one script, `app.py`. Run them in order.
 
-2. Download Trace Dataset
+<Steps>
+  <Step title="Install dependencies, set up API keys, and trace LLM responses in Phoenix">
+    {/* install: examples/docs/cleanlab/python/pyproject.toml */}
+    ```bash
+    pip install arize-phoenix-client cleanlab-tlm pandas
+    ```
 
-```python
-from phoenix.client import Client
+    TLM reads `CLEANLAB_TLM_API_KEY` from the environment. The Phoenix client reads `PHOENIX_COLLECTOR_ENDPOINT`, and `PHOENIX_API_KEY` if your Phoenix has authentication on.
 
-client = Client()
-spans_df = client.spans.get_spans_dataframe(project_name=[your_project_name])
-spans_df.head()
-```
+    ```bash
+    export CLEANLAB_TLM_API_KEY="<your-cleanlab-tlm-api-key>"
+    export PHOENIX_COLLECTOR_ENDPOINT="http://localhost:6006"
+    export PHOENIX_PROJECT_NAME="<your-project-name>"
+    ```
 
-3. Prep data from trace dataset
+    Trace the LLM calls that you want to score into that project, for example with the [OpenAI integration](/docs/phoenix/integrations/llm-providers/openai).
+  </Step>
+  <Step title="Download the trace dataset">
+    {/* snippet: examples/docs/cleanlab/python/app.py#download */}
+    ```python app.py
+    import os
 
-```python
-# Create a new DataFrame with input and output columns
-eval_df = spans_df[["context.span_id", "attributes.input.value", "attributes.output.value"]].copy()
-eval_df.set_index("context.span_id", inplace=True)
+    from phoenix.client import Client
 
-# Combine system and user prompts from the traces
-def get_prompt(input_value):
-    if isinstance(input_value, str):
-        input_value = json.loads(input_value)
-    system_prompt = input_value["messages"][0]["content"]
-    user_prompt = input_value["messages"][1]["content"]
-    return system_prompt + "\n" + user_prompt
+    client = Client()
+    spans_df = client.spans.get_spans_dataframe(
+        project_identifier=os.environ.get("PHOENIX_PROJECT_NAME", "default")
+    )
+    spans_df.head()
+    ```
+  </Step>
+  <Step title="Prepare data from the trace dataset">
+    The code reads OpenAI chat completion spans: the first input message is the system prompt, the second is the user prompt, and the response is the first choice.
 
-# Get the responses from the traces
-def get_response(output_value):
-    if isinstance(output_value, str):
-        output_value = json.loads(output_value)
-    return output_value["choices"][0]["message"]["content"]
+    {/* snippet: examples/docs/cleanlab/python/app.py#prep */}
+    ```python app.py
+    import json
+    from typing import Any
 
-# Create a list of prompts and associated responses
-prompts = [get_prompt(input_value) for input_value in eval_df["attributes.input.value"]]
-responses = [get_response(output_value) for output_value in eval_df["attributes.output.value"]]
+    # Create a new DataFrame with input and output columns
+    eval_df = spans_df[["context.span_id", "attributes.input.value", "attributes.output.value"]]
+    eval_df = eval_df.set_index("context.span_id")
 
-eval_df["prompt"] = prompts
-eval_df["response"] = responses
-```
 
-4. Setup TLM & Evaluate each pair
+    # Combine system and user prompts from the traces
+    def get_prompt(input_value: Any) -> str:
+        if isinstance(input_value, str):
+            input_value = json.loads(input_value)
+        system_prompt = input_value["messages"][0]["content"]
+        user_prompt = input_value["messages"][1]["content"]
+        return system_prompt + "\n" + user_prompt
 
-```python
-from cleanlab_tlm import TLM
 
-tlm = TLM(options={"log": ["explanation"]})
+    # Get the responses from the traces
+    def get_response(output_value: Any) -> str:
+        if isinstance(output_value, str):
+            output_value = json.loads(output_value)
+        return output_value["choices"][0]["message"]["content"]
 
-# Evaluate each of the prompt, response pairs using TLM
-evaluations = tlm.get_trustworthiness_score(prompts, responses)
 
-# Extract the trustworthiness scores and explanations from the evaluations
-trust_scores = [entry["trustworthiness_score"] for entry in evaluations]
-explanations = [entry["log"]["explanation"] for entry in evaluations]
+    # Create a list of prompts and associated responses
+    prompts = [get_prompt(input_value) for input_value in eval_df["attributes.input.value"]]
+    responses = [get_response(output_value) for output_value in eval_df["attributes.output.value"]]
 
-# Add the trust scores and explanations to the DataFrame
-eval_df["score"] = trust_scores
-eval_df["explanation"] = explanations
-```
+    eval_df["prompt"] = prompts
+    eval_df["response"] = responses
+    ```
+  </Step>
+  <Step title="Set up TLM and evaluate each pair">
+    {/* snippet: examples/docs/cleanlab/python/app.py#tlm */}
+    ```python app.py
+    from cleanlab_tlm import TLM
 
-5. Upload Evals to Phoenix
+    tlm = TLM(options={"log": ["explanation"]})
 
-```python
-from phoenix.client import Client
+    # Evaluate each of the prompt, response pairs using TLM
+    evaluations = tlm.get_trustworthiness_score(prompts, responses)
+    # A list of prompts returns a list of scores
+    assert isinstance(evaluations, list)
 
-eval_df["score"] = eval_df["score"].astype(float)
-eval_df["explanation"] = eval_df["explanation"].astype(str)
+    # Extract the trustworthiness scores and explanations from the evaluations
+    trust_scores = [entry["trustworthiness_score"] for entry in evaluations]
+    explanations = [entry.get("log", {}).get("explanation") for entry in evaluations]
 
-client = Client()
-client.spans.log_span_annotations_dataframe(
-    dataframe=eval_df,
-    annotation_name="Trustworthiness",
-    annotator_kind="LLM",
-)
-```
+    # Add the trust scores and explanations to the DataFrame
+    eval_df["score"] = trust_scores
+    eval_df["explanation"] = explanations
+    ```
+  </Step>
+  <Step title="Upload evals to Phoenix">
+    {/* snippet: examples/docs/cleanlab/python/app.py#upload */}
+    ```python app.py
+    eval_df["score"] = eval_df["score"].astype(float)
+    eval_df["explanation"] = eval_df["explanation"].astype(str)
+
+    client.spans.log_span_annotations_dataframe(
+        dataframe=eval_df,
+        annotation_name="Trustworthiness",
+        annotator_kind="LLM",
+    )
+    ```
+  </Step>
+</Steps>
 
 <Frame>
     <iframe src="https://cdn.iframe.ly/OZSLW7W" width={1000} height={400} allowFullScreen></iframe>
 </Frame>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ragas.avif" href="/docs/phoenix/integrations/evaluation-integrations/ragas" title="Ragas"/>
+</Columns>

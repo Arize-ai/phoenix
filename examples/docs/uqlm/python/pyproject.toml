@@ -1,0 +1,20 @@
+[project]
+name = "docs-example-uqlm"
+version = "0.0.0"
+description = "Runnable code behind the UQLM integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-client",
+  "uqlm>=0.5",
+  "langchain-openai",
+  "openai",
+  "pandas",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+arize-phoenix-client = { path = "../../../../packages/phoenix-client", editable = true }
+arize-phoenix-evals = { path = "../../../../packages/phoenix-evals", editable = true }
+arize-phoenix-otel = { path = "../../../../packages/phoenix-otel", editable = true }

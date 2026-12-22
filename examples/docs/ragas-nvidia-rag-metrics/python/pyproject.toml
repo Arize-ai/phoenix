@@ -1,0 +1,16 @@
+[project]
+name = "docs-example-ragas-nvidia-rag-metrics"
+version = "0.0.0"
+description = "Runnable code behind the Ragas NVIDIA RAG metrics integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "ragas>=0.4.4",
+  "arize-phoenix-otel",
+  "arize-phoenix-client",
+  "openai",
+  "openinference-instrumentation-openai",
+  "pandas",
+]
+
+[tool.uv]
+package = false
