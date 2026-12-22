@@ -74,7 +74,7 @@ class _JSONRenderedDict(dict[str, Any]):
     """
 
     def __str__(self) -> str:
-        return json.dumps(self, default=str)
+        return json.dumps(self, default=str, ensure_ascii=False)
 
 
 def cast_template_variable_types(
@@ -93,7 +93,7 @@ def cast_template_variable_types(
                 # A whole entity bound to a string variable renders into a prompt, so
                 # it has to be JSON rather than a Python repr.
                 casted_template_variables[key] = (
-                    json.dumps(value, default=str)
+                    json.dumps(value, default=str, ensure_ascii=False)
                     if isinstance(value, (dict, list))
                     else str(value)
                 )

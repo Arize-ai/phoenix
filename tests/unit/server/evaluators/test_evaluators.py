@@ -619,6 +619,28 @@ class TestCastTemplateVariableTypes:
         )
         assert result == {"key": 42}
 
+    def test_preserves_non_ascii_in_json_serialized_values(self) -> None:
+        template_variables = {
+            "dict_val": {"answer": "استرداد validé 退款"},
+            "list_val": ["استرداد", "validé", "退款"],
+            "untyped_obj": {"answer": "استرداد validé 退款"},
+        }
+        input_schema = {
+            "type": "object",
+            "properties": {
+                "dict_val": {"type": "string"},
+                "list_val": {"type": "string"},
+                "untyped_obj": {},
+            },
+        }
+        result = cast_template_variable_types(
+            template_variables=template_variables,
+            input_schema=input_schema,
+        )
+        assert result["dict_val"] == '{"answer": "استرداد validé 退款"}'
+        assert result["list_val"] == '["استرداد", "validé", "退款"]'
+        assert str(result["untyped_obj"]) == '{"answer": "استرداد validé 退款"}'
+
 
 class TestDottedTemplateTokenBinding:
     """
