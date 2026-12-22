@@ -703,6 +703,12 @@ class TestFormatAsAnnotationDataframe:
                 id="human_kind",
             ),
             pytest.param(
+                {"score": 0.9, "kind": "decision"},
+                "test",
+                "DECISION",
+                id="decision_kind",
+            ),
+            pytest.param(
                 {"score": 0.6, "kind": "unknown_kind"},
                 "test",
                 "LLM",

@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from phoenix.evals._criteria import ClassificationResponse, ClassificationResult
+from phoenix.evals.decision import DecisionModel
 from phoenix.evals.evaluators import (
     ClassificationEvaluator,
     Criterion,
@@ -49,6 +50,28 @@ class MockLLM(LLM):
                     label=self._first_label(c["labels"]),
                     explanation="This is a good result",
                 )
+                for name, c in criteria.items()
+            }
+        )
+
+    async def async_generate_classifications(
+        self, prompt, criteria, include_explanation=True, method=None
+    ):
+        return self.generate_classifications(prompt, criteria, include_explanation, method)
+
+
+class MockDecisionModel(DecisionModel):
+    """Mock DecisionModel judge that skips adapter selection and returns a fixed label."""
+
+    def __init__(self, model: str = "test-decision-model"):
+        # Skip the parent constructor to avoid resolving a real provider/adapter.
+        self.provider = "typesafe"
+        self.model = model
+
+    def generate_classifications(self, prompt, criteria, include_explanation=True, method=None):
+        return ClassificationResponse(
+            results={
+                name: ClassificationResult(label=next(iter(c["labels"])))
                 for name, c in criteria.items()
             }
         )
@@ -638,6 +661,32 @@ class TestClassificationEvaluator:
 
         assert len(result) == 1
         assert result[0].name == "test_evaluator"
+
+    def test_classification_evaluator_llm_judge_has_llm_kind(self):
+        """An LLM-backed classifier tags its evaluator and Scores as kind 'llm'."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockLLM(),
+            prompt_template="Test template with {input}",
+            choices=["good", "bad"],
+        )
+
+        assert evaluator.kind == "llm"
+        [score] = evaluator._evaluate({"input": "test"})
+        assert score.kind == "llm"
+
+    def test_classification_evaluator_decision_judge_has_decision_kind(self):
+        """A DecisionModel-backed classifier tags its evaluator and Scores as kind 'decision'."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockDecisionModel(),
+            prompt_template="Test template with {input}",
+            choices=["good", "bad"],
+        )
+
+        assert evaluator.kind == "decision"
+        [score] = evaluator._evaluate({"input": "test"})
+        assert score.kind == "decision"
 
     def test_classification_evaluator_evaluate_with_score_map(self):
         """Test classification evaluation with score mapping."""
