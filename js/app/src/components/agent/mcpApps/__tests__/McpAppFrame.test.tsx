@@ -1,7 +1,18 @@
-import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/ext-apps/app-bridge";
+import {
+  LATEST_PROTOCOL_VERSION,
+  type McpUiHostContext,
+} from "@modelcontextprotocol/ext-apps/app-bridge";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
 import type { McpAppData } from "@phoenix/agent/mcp/mcpAppParts";
@@ -41,6 +52,15 @@ const MCP_APP_DATA: McpAppData = {
   serverId: "github",
 };
 const TOOL_RESULT = { content: [{ type: "text", text: "created" }] };
+const INITIALIZE_REQUEST = {
+  id: 1,
+  method: "ui/initialize",
+  params: {
+    appInfo: { name: "issue-write", version: "1.0.0" },
+    appCapabilities: {},
+    protocolVersion: LATEST_PROTOCOL_VERSION,
+  },
+};
 
 type JsonRpcMessage = {
   id?: number;
@@ -87,14 +107,16 @@ describe("McpAppFrame", () => {
     vi.restoreAllMocks();
   });
 
-  async function renderFrame() {
+  async function renderFrame({
+    theme = "dark",
+  }: { theme?: "dark" | "light" } = {}) {
     await act(async () => {
       root.render(
         <ThemeContext.Provider
           value={{
-            theme: "dark",
-            systemTheme: "dark",
-            themeMode: "dark",
+            theme,
+            systemTheme: theme,
+            themeMode: theme,
             setThemeMode: () => {},
           }}
         >
@@ -183,15 +205,7 @@ describe("McpAppFrame", () => {
     await renderFrame();
     const { messagesToProxy, sendFromApp } = connectAsProxy();
 
-    await sendFromApp({
-      id: 1,
-      method: "ui/initialize",
-      params: {
-        appInfo: { name: "issue-write", version: "1.0.0" },
-        appCapabilities: {},
-        protocolVersion: LATEST_PROTOCOL_VERSION,
-      },
-    });
+    await sendFromApp(INITIALIZE_REQUEST);
     expect(
       messagesToProxy.some((message) =>
         message.method?.startsWith("ui/notifications/tool-")
@@ -210,6 +224,70 @@ describe("McpAppFrame", () => {
         (message) => message.method === "ui/notifications/tool-result"
       )?.params
     ).toEqual(MCP_APP_DATA.result);
+  });
+
+  it("sends the app the chat's theme and Phoenix's style variables, and sends them again when the theme changes", async () => {
+    const themeTokens = document.createElement("style");
+    themeTokens.textContent = `
+      .theme--dark { --global-text-color-900: dark-theme-text; }
+      .theme--light { --global-text-color-900: light-theme-text; }
+    `;
+    document.head.appendChild(themeTokens);
+    onTestFinished(() => themeTokens.remove());
+    await renderFrame({ theme: "dark" });
+    const { messagesToProxy, sendFromApp } = connectAsProxy();
+
+    await sendFromApp(INITIALIZE_REQUEST);
+    await sendFromApp({ method: "ui/notifications/initialized" });
+
+    const initializeResult = messagesToProxy.find(
+      (message) => message.id === INITIALIZE_REQUEST.id
+    )?.result as { hostContext?: McpUiHostContext } | undefined;
+    expect(initializeResult?.hostContext).toMatchObject({
+      theme: "dark",
+      styles: {
+        variables: { "--color-text-primary": "dark-theme-text" },
+      },
+    });
+
+    await renderFrame({ theme: "light" });
+
+    expect(
+      messagesToProxy.find(
+        (message) => message.method === "ui/notifications/host-context-changed"
+      )?.params
+    ).toMatchObject({
+      theme: "light",
+      styles: { variables: { "--color-text-primary": "light-theme-text" } },
+    });
+  });
+
+  it("relays the app's own resource reads through Phoenix and answers with the result", async () => {
+    await renderFrame();
+    const { messagesToProxy, sendFromApp } = connectAsProxy();
+    const otherResource = {
+      contents: [
+        { uri: "ui://github/other", mimeType: "text/plain", text: "other" },
+      ],
+    };
+    vi.mocked(readMcpAppResource).mockResolvedValueOnce(otherResource);
+
+    await sendFromApp({
+      id: 2,
+      method: "resources/read",
+      params: { uri: "ui://github/other" },
+    });
+
+    expect(vi.mocked(readMcpAppResource)).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sessionId: SESSION_ID,
+        serverId: MCP_APP_DATA.serverId,
+        uri: "ui://github/other",
+      })
+    );
+    expect(messagesToProxy.find((message) => message.id === 2)?.result).toEqual(
+      otherResource
+    );
   });
 
   it("asks before a write the app makes even when edits bypass approval, and runs it once accepted", async () => {
