@@ -17,7 +17,7 @@
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
-    "ai": "^6.0.330",
+    "ai": "^6.0.331",
     "zod": "^4.6.7"
   },
   "devDependencies": {

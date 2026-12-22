@@ -12,7 +12,7 @@
     "@ai-sdk/openai": "4.0.108",
     "@arizeai/openinference-vercel": "^3.3.3",
     "@arizeai/phoenix-otel": "workspace:*",
-    "ai": "^7.0.152",
+    "ai": "^6.0.331",
     "eve": "^0.25.3",
     "zod": "^4.6.7"
   },

@@ -82,7 +82,7 @@
     "@ai-sdk/otel": "^1.0.206",
     "@arizeai/openinference-core": "^2.8.3",
     "@opentelemetry/api": "^1.10.0",
-    "ai": "^7.1.15",
+    "ai": "^6.0.331",
     "jsonpath-plus": "^10.4.0",
     "mustache": "^4.2.0",
     "zod": "^4.6.7"

@@ -86,7 +86,7 @@
     "@tanstack/react-virtual": "^3.14.26",
     "@uiw/codemirror-themes": "^4.25.12",
     "@uiw/react-codemirror": "^4.25.12",
-    "ai": "^7.0.152",
+    "ai": "^6.0.331",
     "clsx": "^2.1.1",
     "codemirror-json-schema": "^0.8.1",
     "copy-to-clipboard": "^4.0.2",

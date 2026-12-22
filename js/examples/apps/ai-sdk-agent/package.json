@@ -12,7 +12,7 @@
     "@ai-sdk/openai": "4.0.108",
     "@ai-sdk/otel": "^1.0.152",
     "@arizeai/phoenix-otel": "workspace:*",
-    "ai": "^7.0.152",
+    "ai": "^6.0.331",
     "zod": "^4.6.7"
   },
   "devDependencies": {
