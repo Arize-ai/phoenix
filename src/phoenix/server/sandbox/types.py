@@ -56,7 +56,9 @@ class SandboxRuntimeContext:
     monty: "MontyRuntime"
 
 
-# Dependency-spec grammar. Mirrored in js/app/src/pages/settings/sandboxes/utils.tsx.
+# Dependency-spec grammar. Mirrored in js/app/src/utils/packageSpecUtils.ts.
+
+MAX_PACKAGE_SPEC_LENGTH = 256
 
 _IDENT = r"[A-Za-z0-9](?:[A-Za-z0-9._~-]*[A-Za-z0-9])?"
 
@@ -64,18 +66,22 @@ _NPM_NAME = rf"(?:@{_IDENT}/)?{_IDENT}"
 _NPM_VERSION = r"[^@\s]+"
 _NPM_REQUIREMENT_RE = re.compile(rf"^(?:{_NPM_NAME})(?:@{_NPM_VERSION})?$")
 
-_PY_EXTRAS = r"(?:\[\s*[A-Za-z0-9._-]+(?:\s*,\s*[A-Za-z0-9._-]+)*\s*\])?"
+_PY_EXTRAS = r"\[\s*[A-Za-z0-9._-]+(?:\s*,\s*[A-Za-z0-9._-]+)*\s*\]"
 _PY_VERSION_CLAUSE = r"(?:===|==|!=|~=|<=|>=|<|>)\s*[A-Za-z0-9*][A-Za-z0-9.*+!_-]*"
 _PYTHON_REQUIREMENT_RE = re.compile(
-    rf"^{_IDENT}\s*{_PY_EXTRAS}\s*"
-    rf"(?:{_PY_VERSION_CLAUSE}(?:\s*,\s*{_PY_VERSION_CLAUSE})*)?\s*$"
+    rf"^{_IDENT}(?:\s*{_PY_EXTRAS})?"
+    rf"(?:\s*{_PY_VERSION_CLAUSE}(?:\s*,\s*{_PY_VERSION_CLAUSE})*)?$"
 )
 
 
 def validate_npm_package_spec(spec: str) -> str:
     """Strip and validate a single npm install spec; raise ValueError if invalid."""
     stripped = spec.strip()
-    if not stripped or not _NPM_REQUIREMENT_RE.match(stripped):
+    if (
+        not stripped
+        or len(stripped) > MAX_PACKAGE_SPEC_LENGTH
+        or not _NPM_REQUIREMENT_RE.match(stripped)
+    ):
         raise ValueError(
             f"invalid npm package spec {spec!r} "
             "(expected e.g. 'lodash', 'lodash@^4.17', '@scope/pkg@1.2.3')"
@@ -86,7 +92,11 @@ def validate_npm_package_spec(spec: str) -> str:
 def validate_python_package_spec(spec: str) -> str:
     """Strip and validate a single Python package spec; raise ValueError if invalid."""
     stripped = spec.strip()
-    if not stripped or not _PYTHON_REQUIREMENT_RE.match(stripped):
+    if (
+        not stripped
+        or len(stripped) > MAX_PACKAGE_SPEC_LENGTH
+        or not _PYTHON_REQUIREMENT_RE.match(stripped)
+    ):
         raise ValueError(
             f"invalid Python package spec {spec!r} "
             "(expected e.g. 'requests', 'numpy==1.26.0', 'httpx[http2]>=0.27,<1')"
