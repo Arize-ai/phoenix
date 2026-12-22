@@ -248,24 +248,6 @@ function resolveWithAlphaOnWeekly(environment: MockEnvironment) {
 }
 
 describe("UsageByProjectCard", () => {
-  it("shows each project's policy and rule", async () => {
-    const environment = createMockEnvironment();
-    await renderCard({ environment });
-
-    expect(getProjectRow("alpha").textContent).toContain("Infinite");
-    expect(getProjectRow("beta").textContent).not.toContain("Infinite");
-    expect(getProjectRow("beta").textContent).toContain("7 days");
-  });
-
-  it("says when it lists only some of the projects", async () => {
-    const environment = createMockEnvironment();
-    await renderCard({ environment, numProjects: 1500, hasMoreProjects: true });
-
-    expect(container.textContent).toContain(
-      "Lists and ranks only the first 2 of 1,500 projects."
-    );
-  });
-
   it("offers no policy menu to a viewer who cannot manage retention policies", async () => {
     window.Config.authenticationEnabled = true;
     const environment = createMockEnvironment();

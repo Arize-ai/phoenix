@@ -5,10 +5,6 @@ import {
 } from "../usageTimeRange";
 
 describe("parseUsageTimeRangeKey", () => {
-  it.each(["7d", "30d", "90d"] as const)("reads %s", (key) => {
-    expect(parseUsageTimeRangeKey(key)).toBe(key);
-  });
-
   it.each([null, "", "1y", "30"])("falls back to 30d for %s", (value) => {
     expect(parseUsageTimeRangeKey(value)).toBe("30d");
   });

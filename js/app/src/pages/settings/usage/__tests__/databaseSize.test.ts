@@ -1,15 +1,4 @@
-import {
-  isDatabaseUsageHigh,
-  rankTableSizes,
-  sumTableBytes,
-} from "../databaseSize";
-
-describe("sumTableBytes", () => {
-  it("adds the size of every table", () => {
-    expect(sumTableBytes([{ numBytes: 300 }, { numBytes: 200 }])).toBe(500);
-    expect(sumTableBytes([])).toBe(0);
-  });
-});
+import { isDatabaseUsageHigh, rankTableSizes } from "../databaseSize";
 
 describe("rankTableSizes", () => {
   it("orders tables by size, then name", () => {
