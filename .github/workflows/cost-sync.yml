@@ -4,10 +4,9 @@ name: Sync Model Pricing Data
 #   1. Re-sync the cost manifest's token prices from LiteLLM (every run).
 #   2. Have Claude audit the hard-coded playground model dropdowns
 #      (`model_names=` lists in chat_clients.py) for shut-down models to
-#      drop and new GA models to add (when prices changed, on Mondays, or on
-#      manual dispatch).
+#      drop and new GA models to add every day, including days with no price changes.
 #   3. Publish both to one fixed branch so the open PR is updated in place
-#      instead of opening a new PR every weekday. Publishing runs in its own
+#      instead of opening a new PR every day. Publishing runs in its own
 #      job from a fresh checkout, so the PAT never shares a runner with code
 #      Claude could have edited.
 
@@ -24,11 +23,11 @@ env:
 
 on:
   schedule:
-    - cron: "0 13 * * 1-5"  # every weekday morning
+    - cron: "0 13 * * *"
   workflow_dispatch:
     inputs:
       audit_models:
-        description: "Run the Claude playground model-list audit even if prices did not change"
+        description: "Audit the shared Playground and PXI catalog alongside prices"
         type: boolean
         default: true
 
@@ -87,16 +86,10 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           AUDIT_INPUT: ${{ inputs.audit_models }}
-          PRICES_CHANGED: ${{ steps.prices.outputs.changed }}
         run: |
-          # New models usually land in LiteLLM (and so in the manifest diff)
-          # first; the Monday run catches shut-down dates that pass without any
-          # price change.
-          run=false
+          run=true
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            [ "$AUDIT_INPUT" = "true" ] && run=true
-          elif [ "$PRICES_CHANGED" = "true" ] || [ "$(date -u +%u)" = "1" ]; then
-            run=true
+            run="$AUDIT_INPUT"
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "Audit playground models: $run"
@@ -160,22 +153,23 @@ jobs:
           # registered secrets. Note: logs are public.
           show_full_output: 'true'
           prompt: |
-            You are keeping Phoenix's hard-coded playground model dropdowns current.
-            The price sync already ran; its uncommitted change to
-            `${{ env.MANIFEST_PATH }}` is in the working tree. Do NOT edit that file.
+            Audit the chat catalog shared by Playground and PXI model search. Check each
+            provider independently, including providers with no named models. A model
+            missing on Azure or Bedrock is a gap even if OpenAI already lists it.
+            The price sync already ran. Leave `${{ env.MANIFEST_PATH }}` untouched.
 
             ## Scope
             The dropdown lists are the `model_names=[...]` arguments of the
-            `@register_client(model_type="chat", ...)` decorators, and the module-level lists they
+            `@register_client(model_type="CHAT", ...)` decorators, and the module-level lists they
             splat (`OPENAI_CHAT_COMPLETIONS_MODELS`, `OPENAI_REASONING_MODELS`,
             `ANTHROPIC_ADAPTIVE_THINKING_MODELS`, `ANTHROPIC_EXTENDED_THINKING_MODELS`,
-            `GEMINI_2_5_MODELS`, `GEMINI_3_MODELS`, `MINIMAX_MODEL_NAMES`, ...), all in
+            `GEMINI_4_MODELS`, `GEMINI_3_MODELS`, `MINIMAX_MODEL_NAMES`, ...), all in
             `${{ env.CHAT_CLIENTS_PATH }}`.
 
             You may edit ONLY:
               - `${{ env.CHAT_CLIENTS_PATH }}`
-              - `${{ env.CHAT_CLIENTS_TEST_PATH }}` (only where a test pins a
-                list you changed)
+              - `${{ env.CHAT_CLIENTS_TEST_PATH }}` (extend the provider registration
+                tests for additions and update expectations for confirmed retirements)
             and write your summary to `${{ env.AUDIT_DIR }}/summary.md`. Any other edit
             is discarded by the workflow. Do not commit, push, or open a PR.
 
@@ -190,28 +184,32 @@ jobs:
                 a deprecation or a launch.
 
             ## 1. Remove shut-down models
-            Remove a model only when it is past its shutdown/retirement date, as shown
-            by a `deprecation_date` on or before today in LiteLLM, an existing inline
-            comment in the file (e.g. "will be shut down on ..."), or the provider's
-            deprecations page. "Deprecated but still served" is NOT enough: leave it,
-            and list it under "Upcoming shutdowns" in the summary. Never remove
+            Use LiteLLM deprecation dates as leads. Remove a model only after its
+            provider confirms the endpoint has stopped serving that ID. Report aliases
+            that still route to a successor and future shutdowns in the summary. Never remove
             `PROVIDER_DEFAULT`. Leave Ollama's list alone (local models never shut down).
 
             ## 2. Add new models
-            Add a model only when ALL of these hold:
+            Compare the full catalog against each provider's public model list, even
+            when manifest.diff is empty. Check Azure Foundry as well as LiteLLM's
+            azure_ai/ entries, Bedrock Converse and its cross-region profiles, and
+            serverless chat offerings on Fireworks and Together. Check provider docs
+            for launches that predate pricing coverage. Require all of the following.
               - it is a generally available chat/responses model for a provider that
                 already has a client here (`mode` is `chat` or `responses`; skip
                 embedding, image, audio, realtime, moderation, search-only, and
                 fine-tune entries, and dated snapshots when an undated alias exists);
               - it is the provider's own model ID, matching the naming style already
                 used in that list (e.g. Bedrock IDs keep the `anthropic.` prefix);
-              - it has a matching entry in `${{ env.MANIFEST_PATH }}` (so the playground
-                can show its cost);
+              - the provider documents the exact API ID and availability. Cite its URL.
+                Flag missing Phoenix prices in the summary, but do not withhold a
+                verified model solely because pricing has not synced;
               - its request surface matches the list it goes into. These lists drive
-                behaviour, not just the dropdown: `OPENAI_CHAT_COMPLETIONS_MODELS` routes
-                to /v1/chat/completions, and the two Anthropic lists differ in whether
+                request defaults. `OPENAI_REASONING_MODELS` is shared
+                with Azure and affects its default API. Keep OpenAI-only launches in
+                the OpenAI decorator. The two Anthropic lists differ in whether
                 temperature/extended thinking are accepted. Read the comments and the
-                client code before choosing a list; if you cannot tell, do not add it
+                client code before choosing a list. If you cannot tell, do not add it
                 and list it under "Needs a human" instead.
             Keep each list ordered newest-first in the style already used.
 
@@ -221,8 +219,8 @@ jobs:
             `js/packages/phoenix-cli/src/pxi/preflight.ts`,
             `js/app/src/constants/generativeConstants.ts`,
             `js/app/src/components/agent/agentModelConfig.ts`, or
-            `js/app/src/store/agentStore.ts`. If any of them names a model you removed,
-            say so under "Needs a human".
+            `js/app/src/store/agentStore.ts`. Report any gaps or retirements affecting
+            PXI recommendations or defaults under "Needs a human".
 
             ## 4. Verify
             Run, and fix until they pass:
@@ -232,15 +230,14 @@ jobs:
 
             ## 5. Summary
             Always write `${{ env.AUDIT_DIR }}/summary.md`, even when nothing changed
-            (then its first line must be exactly `NO_CHANGES`). Otherwise use these
-            sections, one bullet per model with provider, list, and evidence (date +
-            source URL or LiteLLM field):
+            (use `NO_CHANGES` only if there are no findings to report). Otherwise use these
+            sections, one bullet per model with provider, list, date and provider URL.
               ### Removed (shut down)
               ### Added
               ### Upcoming shutdowns (not removed)
               ### Needs a human
-            Keep it concise; it becomes part of the PR body.
-          claude_args: '--allowedTools Read,Edit,Write,Glob,Grep,"Bash(jq:*)","Bash(git diff:*)","Bash(git status:*)","Bash(grep:*)","Bash(cat:*)","Bash(head:*)","Bash(tail:*)","Bash(wc:*)","Bash(sort:*)","Bash(date:*)","Bash(ls:*)","Bash(uv run ruff:*)","Bash(uv run pytest:*)","WebFetch(domain:platform.openai.com)","WebFetch(domain:developers.openai.com)","WebFetch(domain:docs.anthropic.com)","WebFetch(domain:docs.claude.com)","WebFetch(domain:platform.claude.com)","WebFetch(domain:ai.google.dev)","WebFetch(domain:cloud.google.com)","WebFetch(domain:docs.aws.amazon.com)","WebFetch(domain:learn.microsoft.com)","WebFetch(domain:docs.x.ai)","WebFetch(domain:api-docs.deepseek.com)","WebFetch(domain:console.groq.com)","WebFetch(domain:inference-docs.cerebras.ai)","WebFetch(domain:docs.together.ai)","WebFetch(domain:docs.perplexity.ai)","WebFetch(domain:platform.moonshot.ai)","WebFetch(domain:docs.z.ai)","WebFetch(domain:platform.minimax.io)"'
+            Keep it concise for the run summary and PR body.
+          claude_args: '--allowedTools Read,Edit,Write,Glob,Grep,"Bash(jq:*)","Bash(git diff:*)","Bash(git status:*)","Bash(grep:*)","Bash(cat:*)","Bash(head:*)","Bash(tail:*)","Bash(wc:*)","Bash(sort:*)","Bash(date:*)","Bash(ls:*)","Bash(uv run ruff:*)","Bash(uv run pytest:*)","WebFetch(domain:platform.openai.com)","WebFetch(domain:developers.openai.com)","WebFetch(domain:docs.anthropic.com)","WebFetch(domain:docs.claude.com)","WebFetch(domain:platform.claude.com)","WebFetch(domain:ai.google.dev)","WebFetch(domain:cloud.google.com)","WebFetch(domain:docs.aws.amazon.com)","WebFetch(domain:learn.microsoft.com)","WebFetch(domain:docs.x.ai)","WebFetch(domain:docs.grok.com)","WebFetch(domain:aistudio.google.com)","WebFetch(domain:docs.fireworks.ai)","WebFetch(domain:api-docs.deepseek.com)","WebFetch(domain:console.groq.com)","WebFetch(domain:inference-docs.cerebras.ai)","WebFetch(domain:docs.together.ai)","WebFetch(domain:docs.perplexity.ai)","WebFetch(domain:platform.moonshot.ai)","WebFetch(domain:docs.z.ai)","WebFetch(domain:platform.minimax.io)","WebFetch(domain:dev.meta.ai)"'
 
       - name: Restrict and verify model-list changes
         id: audit
@@ -315,7 +312,7 @@ jobs:
             echo ""
             echo "## Playground model lists"
             if [ "$AUDIT_RAN" != "true" ]; then
-              echo "Audit skipped this run (runs when prices change, on Mondays, or on manual dispatch)."
+              echo "Model audit disabled for this manual run."
             elif [ "$AUDIT_OUTCOME" != "success" ]; then
               echo "Audit failed; see the workflow logs."
             elif [ "$MODELS_REVERTED" = "true" ]; then
@@ -331,7 +328,7 @@ jobs:
               echo "No model additions or removals needed."
             fi
           } > "$RUNNER_TEMP/pr-body.md"
-          cat "$RUNNER_TEMP/pr-body.md"
+          cat "$RUNNER_TEMP/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$PRICES_CHANGED" = "true" ] || [ "$MODELS_CHANGED" = "true" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
