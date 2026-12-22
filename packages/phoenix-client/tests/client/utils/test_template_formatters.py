@@ -291,6 +291,15 @@ class TestMustacheTemplateFormatter:
                 "{{text}}" * 11, variables={"text": "a" * 1_000_000}
             )
 
+    def test_section_text_counts_on_every_pass(self) -> None:
+        template = "{{#items}}" + "a" * 1_000 + "{{/items}}"
+        with pytest.raises(TemplateFormatterError, match="exceeds the maximum length"):
+            MustacheBaseTemplateFormatter().format(template, variables={"items": [1] * 20_000})
+
+    def test_template_text_counts_toward_the_render_limit(self) -> None:
+        with pytest.raises(TemplateFormatterError, match="exceeds the maximum length"):
+            MustacheBaseTemplateFormatter().format("a" * 10_000_001, variables={})
+
     def test_render_limit_applies_to_each_render(self) -> None:
         formatter = MustacheBaseTemplateFormatter()
         for _ in range(3):

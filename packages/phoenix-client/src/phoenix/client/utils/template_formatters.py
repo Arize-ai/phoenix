@@ -325,10 +325,15 @@ class FStringBaseTemplateFormatter(BaseTemplateFormatter):
         return _render_f_string(template=template, variables=variables, nesting_depth=0)
 
 
+# pystache's node classes are private and untyped.
+_SECTION_NODE_TYPE: type[Any] = pystache_parser._SectionNode  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+_INVERTED_NODE_TYPE: type[Any] = pystache_parser._InvertedNode  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+_PARTIAL_NODE_TYPE: type[Any] = pystache_parser._PartialNode  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+
 # Partial, comment, and set-delimiter nodes read no variable.
 _MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
-    pystache_parser._SectionNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
-    pystache_parser._InvertedNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+    _SECTION_NODE_TYPE,
+    _INVERTED_NODE_TYPE,
     pystache_parser._EscapeNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
     pystache_parser._LiteralNode,  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
 )
@@ -392,8 +397,8 @@ def _charge_mustache_nodes(
     """
     charge = _CHARGE_PER_CONTEXT_SEARCHED * (section_depth + 1)
     for index, node in enumerate(nodes):
-        is_section = isinstance(node, pystache_parser._SectionNode)  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
-        is_inverted = isinstance(node, pystache_parser._InvertedNode)  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+        is_section = isinstance(node, _SECTION_NODE_TYPE)
+        is_inverted = isinstance(node, _INVERTED_NODE_TYPE)
         if is_section or is_inverted:
             if section_depth >= _MAX_MUSTACHE_SECTION_DEPTH:
                 raise TemplateFormatterError(
@@ -416,7 +421,7 @@ def _charge_mustache_nodes(
             nodes[index] = _ChargedMustacheNode(
                 node=node, charge=charge, budget=budget, charges_output=True
             )
-        elif isinstance(node, pystache_parser._PartialNode):  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+        elif isinstance(node, _PARTIAL_NODE_TYPE):
             nodes[index] = _ChargedMustacheNode(node=node, charge=charge, budget=budget)
 
 
