@@ -407,6 +407,15 @@
         "pages": [
           "docs/phoenix/integrations",
           {
+            "group": "Developer Tools",
+            "pages": [
+              "docs/phoenix/integrations/developer-tools/coding-agents",
+              "docs/phoenix/integrations/developer-tools/cli",
+              "docs/phoenix/integrations/mcp",
+              "docs/phoenix/integrations/developer-tools/skills"
+            ]
+          },
+          {
             "group": "Coding Agents",
             "pages": [
               "docs/phoenix/integrations/coding-agents/antigravity",
@@ -419,15 +428,6 @@
               "docs/phoenix/integrations/coding-agents/kiro",
               "docs/phoenix/integrations/coding-agents/oh-my-pi",
               "docs/phoenix/integrations/coding-agents/opencode"
-            ]
-          },
-          {
-            "group": "Developer Tools",
-            "pages": [
-              "docs/phoenix/integrations/developer-tools/coding-agents",
-              "docs/phoenix/integrations/developer-tools/cli",
-              "docs/phoenix/integrations/mcp",
-              "docs/phoenix/integrations/developer-tools/skills"
             ]
           },
           {
