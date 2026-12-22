@@ -1,3 +1,4 @@
+from sqlalchemy import delete
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -111,3 +112,21 @@ async def test_additive_project_policies(db: DbSessionFactory) -> None:
                 )
             )
         assert await project_names() == {"search", "support"}
+
+
+async def test_admin_project_reads_require_role_policy(db: DbSessionFactory) -> None:
+    async with _auth_app(db) as (app, client):
+        admin = await _add_user(db, "ADMIN")
+        headers = _bearer(await _api_key(app.state.get_token_store(), admin))
+        async with db() as session:
+            session.add(models.Project(name="restricted"))
+        url = "v1/projects/restricted"
+        assert (await client.get(url, headers=headers)).status_code == 200
+        async with db() as session:
+            await session.execute(
+                delete(models.AccessPolicy).where(
+                    models.AccessPolicy.user_role_id == admin.user_role_id
+                )
+            )
+        assert (await client.get(url, headers=headers)).status_code == 404
+        assert (await client.get("v1/projects", headers=headers)).json()["data"] == []

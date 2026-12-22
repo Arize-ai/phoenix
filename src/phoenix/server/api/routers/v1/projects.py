@@ -75,8 +75,6 @@ def _project_read_filter(request: Request) -> ColumnElement[bool]:
         return true()
     if not isinstance(request.user, PhoenixUser):
         return false()
-    if request.user.is_admin:
-        return true()
     return project_access_filter(user_id=int(request.user.identity), permission="read")
 
 
