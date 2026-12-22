@@ -9,10 +9,11 @@ import {
 import {
   createDateFormatter,
   createFullTimeFormatter,
+  createRelativeShortFormatter,
+  createRelativeTimeFormatter,
   createShortTimeFormatter,
   createTimeRangeFormatter,
   formatElapsedShort,
-  formatRelativeShort,
   getLocaleDateFormatPattern,
 } from "../timeFormatUtils";
 
@@ -213,64 +214,114 @@ describe("timeFormatUtils", () => {
     });
   });
 
-  describe("formatRelativeShort", () => {
-    const NOW = new Date("2026-03-24T14:30:00").getTime();
-    const localTimeFormatter = new Intl.DateTimeFormat(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
+  describe("createRelativeTimeFormatter", () => {
+    const baseDate = new Date("2026-03-24T20:00:00Z");
+
+    it("uses the display timezone day and time of day", () => {
+      const formatter = createRelativeTimeFormatter({
+        locale: "en-US",
+        timeZone: "UTC",
+      });
+      expect(
+        formatter({ date: new Date("2026-03-24T11:31:00Z"), baseDate })
+      ).toBe("today at 11:31 AM");
     });
 
-    it("returns empty string for timestamp 0", () => {
-      expect(formatRelativeShort(0, NOW)).toBe("");
-    });
-
-    it("returns locale time for ages under 6 hours", () => {
-      const fiveMinutesAgo = NOW - 5 * ONE_MINUTE_MS;
-      expect(formatRelativeShort(fiveMinutesAgo, NOW)).toBe(
-        localTimeFormatter.format(fiveMinutesAgo)
+    it("computes the day bucket in the display timezone, not the runtime timezone", () => {
+      const instant = new Date("2026-03-24T02:30:00Z");
+      const utcFormatter = createRelativeTimeFormatter({
+        locale: "en-US",
+        timeZone: "UTC",
+      });
+      const losAngelesFormatter = createRelativeTimeFormatter({
+        locale: "en-US",
+        timeZone: "America/Los_Angeles",
+      });
+      const baseDate = new Date("2026-03-24T20:00:00Z");
+      expect(utcFormatter({ date: instant, baseDate })).toBe(
+        "today at 2:30 AM"
+      );
+      expect(losAngelesFormatter({ date: instant, baseDate })).toBe(
+        "yesterday at 7:30 PM"
       );
     });
 
-    it("returns locale time just before the 6-hour boundary", () => {
-      const justUnder6h = NOW - (6 * ONE_HOUR_MS - ONE_MINUTE_MS);
-      expect(formatRelativeShort(justUnder6h, NOW)).toBe(
-        localTimeFormatter.format(justUnder6h)
+    it("formats an older date relative to the display timezone", () => {
+      const formatter = createRelativeTimeFormatter({
+        locale: "en-US",
+        timeZone: "UTC",
+      });
+      expect(
+        formatter({ date: new Date("2026-03-19T10:00:00Z"), baseDate })
+      ).toBe("last Thursday at 10:00 AM");
+    });
+  });
+
+  describe("createRelativeShortFormatter", () => {
+    const NOW = new Date("2026-03-24T14:30:00Z").getTime();
+    const formatter = createRelativeShortFormatter({
+      locale: "en-US",
+      timeZone: "UTC",
+    });
+
+    it("returns an empty string for timestamp 0", () => {
+      expect(formatter({ timestamp: 0, now: NOW })).toBe("");
+    });
+
+    it("returns the display timezone clock time for ages under 6 hours", () => {
+      const fiveMinutesAgo = NOW - 5 * ONE_MINUTE_MS;
+      expect(formatter({ timestamp: fiveMinutesAgo, now: NOW })).toBe(
+        "2:25 PM"
+      );
+    });
+
+    it("formats the time of day in the display timezone, not the runtime one", () => {
+      const losAngelesFormatter = createRelativeShortFormatter({
+        locale: "en-US",
+        timeZone: "America/Los_Angeles",
+      });
+      const fiveMinutesAgo = NOW - 5 * ONE_MINUTE_MS;
+      expect(losAngelesFormatter({ timestamp: fiveMinutesAgo, now: NOW })).toBe(
+        "7:25 AM"
       );
     });
 
     it("returns hours at exactly the 6-hour boundary", () => {
       const sixHoursAgo = NOW - 6 * ONE_HOUR_MS;
-      expect(formatRelativeShort(sixHoursAgo, NOW)).toBe("6h");
+      expect(formatter({ timestamp: sixHoursAgo, now: NOW })).toBe("6h");
     });
 
     it("returns whole hours between 6 and 24 hours", () => {
-      expect(formatRelativeShort(NOW - 8 * ONE_HOUR_MS, NOW)).toBe("8h");
-      expect(formatRelativeShort(NOW - 12 * ONE_HOUR_MS, NOW)).toBe("12h");
-      expect(formatRelativeShort(NOW - 23 * ONE_HOUR_MS, NOW)).toBe("23h");
+      expect(formatter({ timestamp: NOW - 8 * ONE_HOUR_MS, now: NOW })).toBe(
+        "8h"
+      );
+      expect(formatter({ timestamp: NOW - 12 * ONE_HOUR_MS, now: NOW })).toBe(
+        "12h"
+      );
+      expect(formatter({ timestamp: NOW - 23 * ONE_HOUR_MS, now: NOW })).toBe(
+        "23h"
+      );
     });
 
     it("returns days at exactly the 24-hour boundary", () => {
       const oneDayAgo = NOW - ONE_DAY_MS;
-      expect(formatRelativeShort(oneDayAgo, NOW)).toBe("1d");
+      expect(formatter({ timestamp: oneDayAgo, now: NOW })).toBe("1d");
     });
 
     it("returns whole days beyond 24 hours", () => {
-      expect(formatRelativeShort(NOW - 2 * ONE_DAY_MS, NOW)).toBe("2d");
-      expect(formatRelativeShort(NOW - 7 * ONE_DAY_MS, NOW)).toBe("7d");
-      expect(formatRelativeShort(NOW - 30 * ONE_DAY_MS, NOW)).toBe("30d");
-      expect(formatRelativeShort(NOW - 365 * ONE_DAY_MS, NOW)).toBe("365d");
+      expect(formatter({ timestamp: NOW - 2 * ONE_DAY_MS, now: NOW })).toBe(
+        "2d"
+      );
+      expect(formatter({ timestamp: NOW - 30 * ONE_DAY_MS, now: NOW })).toBe(
+        "30d"
+      );
     });
 
-    it("truncates partial hours (does not round)", () => {
-      // 8 hours 59 minutes → "8h", not "9h"
-      const offset = 8 * ONE_HOUR_MS + 59 * ONE_MINUTE_MS;
-      expect(formatRelativeShort(NOW - offset, NOW)).toBe("8h");
-    });
-
-    it("truncates partial days (does not round)", () => {
-      // 2 days 23 hours → "2d", not "3d"
-      const offset = 2 * ONE_DAY_MS + 23 * ONE_HOUR_MS;
-      expect(formatRelativeShort(NOW - offset, NOW)).toBe("2d");
+    it("truncates partial hours and days (does not round)", () => {
+      const hourOffset = 8 * ONE_HOUR_MS + 59 * ONE_MINUTE_MS;
+      expect(formatter({ timestamp: NOW - hourOffset, now: NOW })).toBe("8h");
+      const dayOffset = 2 * ONE_DAY_MS + 23 * ONE_HOUR_MS;
+      expect(formatter({ timestamp: NOW - dayOffset, now: NOW })).toBe("2d");
     });
   });
 

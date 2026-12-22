@@ -1,10 +1,9 @@
-import { formatRelative } from "date-fns/formatRelative";
 import type { ReactNode } from "react";
 
 import { Flex, Text, View } from "@phoenix/components";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { UserPicture } from "@phoenix/components/user/UserPicture";
-import { useCurrentTime } from "@phoenix/hooks";
+import { useCurrentTime, useTimeFormatters } from "@phoenix/hooks";
 
 type VersionSummaryProps = {
   id: string;
@@ -32,6 +31,7 @@ export function VersionSummary({
   tags,
 }: VersionSummaryProps) {
   const { nowEpochMs } = useCurrentTime();
+  const { relativeTimeFormatter } = useTimeFormatters();
   return (
     <Flex direction="column" gap="size-50">
       <View width="100%">
@@ -90,7 +90,10 @@ export function VersionSummary({
                 </Flex>
               )}
               <Text color="text-300" size="XS">
-                {formatRelative(createdAt, nowEpochMs)}
+                {relativeTimeFormatter({
+                  date: new Date(createdAt),
+                  baseDate: new Date(nowEpochMs),
+                })}
               </Text>
             </Flex>
           </Flex>
