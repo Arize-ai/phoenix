@@ -135,6 +135,35 @@ CREATE INDEX ix_oauth2_clients_registration_client_ip ON oauth2_clients
     (registration_client_ip, created_at);
 
 
+-- Table: permission_sets
+-- ----------------------
+CREATE TABLE permission_sets (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR NOT NULL,
+    is_built_in BOOLEAN NOT NULL,
+    CONSTRAINT uq_permission_sets_name UNIQUE (name),
+    CONSTRAINT "ck_permission_sets_`built_in_names`"
+        CHECK (is_built_in = (name IN ('Resource Viewer', 'Resource Editor'))),
+    CONSTRAINT "ck_permission_sets_`valid_name`"
+        CHECK (name = trim(name) AND name <> '')
+);
+
+
+-- Table: permission_set_items
+-- ---------------------------
+CREATE TABLE permission_set_items (
+    permission_set_id INTEGER NOT NULL,
+    permission VARCHAR NOT NULL,
+    CONSTRAINT pk_permission_set_items PRIMARY KEY (permission_set_id, permission),
+    CONSTRAINT "ck_permission_set_items_`valid_permission`"
+        CHECK (permission IN ('read', 'write', 'manage_access')),
+    CONSTRAINT fk_permission_set_items_permission_set_id_permission_sets
+        FOREIGN KEY (permission_set_id)
+        REFERENCES permission_sets (id)
+        ON DELETE CASCADE
+);
+
+
 -- Table: project_trace_retention_policies
 -- ---------------------------------------
 CREATE TABLE project_trace_retention_policies (
@@ -435,6 +464,46 @@ CREATE TABLE span_cost_details (
 CREATE INDEX ix_span_cost_details_token_type ON span_cost_details (token_type);
 
 
+-- Table: user_groups
+-- ------------------
+CREATE TABLE user_groups (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    provider VARCHAR NOT NULL,
+    group_key VARCHAR NOT NULL,
+    display_name VARCHAR,
+    CONSTRAINT uq_user_groups_provider_group_key UNIQUE (provider, group_key),
+    CONSTRAINT "ck_user_groups_`trimmed_provider`"
+        CHECK (provider = trim(provider) AND provider <> ''),
+    CONSTRAINT "ck_user_groups_`valid_display_name`"
+        CHECK (display_name = trim(display_name) AND display_name <> ''),
+    CONSTRAINT "ck_user_groups_`valid_group_key`"
+        CHECK (group_key = trim(group_key) AND group_key <> ''),
+    CONSTRAINT "ck_user_groups_`valid_provider`"
+        CHECK (
+            provider IN ('local', 'ldap')
+            OR (substr(provider, 1, 7) = 'oauth2:' AND length(provider) > 7)
+        )
+);
+
+
+-- Table: user_group_attributes
+-- ----------------------------
+CREATE TABLE user_group_attributes (
+    user_group_id INTEGER NOT NULL,
+    "key" VARCHAR NOT NULL,
+    value VARCHAR NOT NULL,
+    CONSTRAINT pk_user_group_attributes PRIMARY KEY (user_group_id, "key", value),
+    CONSTRAINT "ck_user_group_attributes_`valid_key`"
+        CHECK (key = trim(key) AND key <> ''),
+    CONSTRAINT "ck_user_group_attributes_`valid_value`"
+        CHECK (value = trim(value) AND value <> ''),
+    CONSTRAINT fk_user_group_attributes_user_group_id_user_groups
+        FOREIGN KEY (user_group_id)
+        REFERENCES user_groups (id)
+        ON DELETE CASCADE
+);
+
+
 -- Table: user_roles
 -- -----------------
 CREATE TABLE user_roles (
@@ -504,6 +573,107 @@ CREATE UNIQUE INDEX ix_users_oauth2_unique ON users (oauth2_client_id, oauth2_us
     WHERE auth_method = 'OAUTH2';
 CREATE INDEX ix_users_user_role_id ON users (user_role_id);
 CREATE UNIQUE INDEX ix_users_username ON users (username);
+
+
+-- Table: access_policies
+-- ----------------------
+CREATE TABLE access_policies (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    user_group_id INTEGER,
+    user_id INTEGER,
+    user_role_id INTEGER,
+    permission_set_id INTEGER NOT NULL,
+    resource_type VARCHAR NOT NULL,
+    project_id INTEGER,
+    resource_attribute_key VARCHAR,
+    resource_attribute_value VARCHAR,
+    subject_type VARCHAR,
+    subject_attribute_key VARCHAR,
+    operator VARCHAR,
+    CONSTRAINT "ck_access_policies_`at_most_one_subject`"
+        CHECK (
+            (user_group_id IS NULL OR (user_id IS NULL AND user_role_id IS NULL))
+            AND (user_id IS NULL OR user_role_id IS NULL)
+        ),
+    CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`"
+        CHECK (resource_type = 'project' OR project_id IS NULL),
+    CONSTRAINT "ck_access_policies_`resource_id_excludes_attribute_filter`"
+        CHECK (project_id IS NULL OR resource_attribute_key IS NULL),
+    CONSTRAINT "ck_access_policies_`valid_attribute_filter`"
+        CHECK (
+            (
+                resource_attribute_key IS NULL
+                AND resource_attribute_value IS NULL
+                AND subject_type IS NULL
+                AND subject_attribute_key IS NULL
+                AND operator IS NULL
+            )
+            OR (
+                resource_attribute_key IS NOT NULL
+                AND resource_attribute_value IS NOT NULL
+                AND subject_type IS NULL
+                AND subject_attribute_key IS NULL
+                AND operator IS NULL
+            )
+            OR (
+                resource_attribute_key IS NOT NULL
+                AND resource_attribute_value IS NULL
+                AND subject_type IS NOT NULL
+                AND subject_attribute_key IS NOT NULL
+                AND operator IS NOT NULL
+            )
+        ),
+    CONSTRAINT "ck_access_policies_`valid_operator`"
+        CHECK (operator IN ('equals', 'intersects')),
+    CONSTRAINT "ck_access_policies_`valid_resource_attribute_key`"
+        CHECK (
+            resource_attribute_key = trim(resource_attribute_key)
+            AND resource_attribute_key <> ''
+        ),
+    CONSTRAINT "ck_access_policies_`valid_resource_attribute_value`"
+        CHECK (
+            resource_attribute_value = trim(resource_attribute_value)
+            AND resource_attribute_value <> ''
+        ),
+    CONSTRAINT "ck_access_policies_`valid_resource_type`"
+        CHECK (resource_type IN ('project')),
+    CONSTRAINT "ck_access_policies_`valid_subject_attribute_key`"
+        CHECK (
+            subject_attribute_key = trim(subject_attribute_key)
+            AND subject_attribute_key <> ''
+        ),
+    CONSTRAINT "ck_access_policies_`valid_subject_type`"
+        CHECK (subject_type IN ('user', 'group')),
+    CONSTRAINT fk_access_policies_permission_set_id_permission_sets
+        FOREIGN KEY (permission_set_id)
+        REFERENCES permission_sets (id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_access_policies_project_id_projects
+        FOREIGN KEY (project_id)
+        REFERENCES projects (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_access_policies_user_group_id_user_groups
+        FOREIGN KEY (user_group_id)
+        REFERENCES user_groups (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_access_policies_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES users (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_access_policies_user_role_id_user_roles
+        FOREIGN KEY (user_role_id)
+        REFERENCES user_roles (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_access_policies_permission_set_id ON access_policies
+    (permission_set_id);
+CREATE INDEX ix_access_policies_project_id ON access_policies (project_id);
+CREATE UNIQUE INDEX ix_access_policies_unique_grant ON access_policies
+    (coalesce(user_group_id, 0), coalesce(user_id, 0), coalesce(user_role_id, 0), permission_set_id, resource_type, coalesce(project_id, 0), coalesce(resource_attribute_key, ''), coalesce(resource_attribute_value, ''), coalesce(subject_type, ''), coalesce(subject_attribute_key, ''), coalesce(operator, ''));
+CREATE INDEX ix_access_policies_user_group_id ON access_policies (user_group_id);
+CREATE INDEX ix_access_policies_user_id ON access_policies (user_id);
+CREATE INDEX ix_access_policies_user_role_id ON access_policies (user_role_id);
 
 
 -- Table: api_keys
@@ -2042,6 +2212,41 @@ CREATE UNIQUE INDEX ix_access_tokens_refresh_token_id ON access_tokens
 CREATE INDEX ix_access_tokens_user_id ON access_tokens (user_id);
 
 
+-- Table: resource_attributes
+-- --------------------------
+CREATE TABLE resource_attributes (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    resource_type VARCHAR NOT NULL,
+    project_id INTEGER,
+    "key" VARCHAR NOT NULL,
+    value VARCHAR NOT NULL,
+    created_by INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT uq_resource_attributes_project_id_key_value
+        UNIQUE (project_id, "key", value),
+    CONSTRAINT "ck_resource_attributes_`project_id_matches_resource_type`"
+        CHECK ((resource_type = 'project') = (project_id IS NOT NULL)),
+    CONSTRAINT "ck_resource_attributes_`valid_key`"
+        CHECK (key = trim(key) AND key <> ''),
+    CONSTRAINT "ck_resource_attributes_`valid_resource_type`"
+        CHECK (resource_type IN ('project')),
+    CONSTRAINT "ck_resource_attributes_`valid_value`"
+        CHECK (value = trim(value) AND value <> ''),
+    CONSTRAINT fk_resource_attributes_created_by_users
+        FOREIGN KEY (created_by)
+        REFERENCES users (id)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_resource_attributes_project_id_projects
+        FOREIGN KEY (project_id)
+        REFERENCES projects (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_resource_attributes_created_by ON resource_attributes (created_by);
+CREATE INDEX ix_resource_attributes_resource_type_key_value ON resource_attributes
+    (resource_type, "key", value);
+
+
 -- Table: sandbox_providers
 -- ------------------------
 CREATE TABLE sandbox_providers (
@@ -2255,3 +2460,39 @@ CREATE TABLE trace_annotations (
 
 CREATE INDEX ix_trace_annotations_trace_rowid ON trace_annotations (trace_rowid);
 CREATE INDEX ix_trace_annotations_user_id ON trace_annotations (user_id);
+
+
+-- Table: user_attributes
+-- ----------------------
+CREATE TABLE user_attributes (
+    user_id INTEGER NOT NULL,
+    "key" VARCHAR NOT NULL,
+    value VARCHAR NOT NULL,
+    CONSTRAINT pk_user_attributes PRIMARY KEY (user_id, "key", value),
+    CONSTRAINT "ck_user_attributes_`valid_key`" CHECK (key = trim(key) AND key <> ''),
+    CONSTRAINT "ck_user_attributes_`valid_value`"
+        CHECK (value = trim(value) AND value <> ''),
+    CONSTRAINT fk_user_attributes_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES users (id)
+        ON DELETE CASCADE
+);
+
+
+-- Table: user_group_memberships
+-- -----------------------------
+CREATE TABLE user_group_memberships (
+    user_group_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    CONSTRAINT pk_user_group_memberships PRIMARY KEY (user_group_id, user_id),
+    CONSTRAINT fk_user_group_memberships_user_group_id_user_groups
+        FOREIGN KEY (user_group_id)
+        REFERENCES user_groups (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_user_group_memberships_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES users (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_user_group_memberships_user_id ON user_group_memberships (user_id);
