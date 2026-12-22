@@ -89,6 +89,26 @@ describe("validateDependencyPackages", () => {
       expect(result.message).toContain("bad spec!");
       expect(result.message).not.toContain("another bad!");
     });
+
+    it("rejects long malformed specs with many spaces quickly", () => {
+      const malformed = "a" + " ".repeat(2000) + "!";
+      const start = performance.now();
+      const result = validateDependencyPackages({
+        packagesText: malformed,
+        language: "PYTHON",
+      });
+      const elapsedMs = performance.now() - start;
+      expect(result).toMatchObject({ valid: false });
+      expect(elapsedMs).toBeLessThan(100);
+    });
+
+    it("rejects overly long specs", () => {
+      const result = validateDependencyPackages({
+        packagesText: "a".repeat(257),
+        language: "PYTHON",
+      });
+      expect(result).toMatchObject({ valid: false });
+    });
   });
 
   describe("TYPESCRIPT", () => {
