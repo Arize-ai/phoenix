@@ -1,5 +1,8 @@
 import argparse
+import importlib.util
 import json
+import re
+import tomllib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -10,6 +13,7 @@ from unittest.mock import Mock, call
 import github_app
 import pytest
 import review
+import yaml
 from anthropic._response import BinaryAPIResponse
 
 HEAD_SHA = "1" * 40
@@ -437,6 +441,144 @@ def test_explicit_review_of_a_generated_chore_runs(
     factory_chore.read_changed_paths.assert_not_called()
     factory_chore.scan_admission.assert_called_once()
     factory_chore.start_session.assert_called_once()
+
+
+# GENERATED_CHORES against the workflows that open those PRs, so a renamed branch or a new
+# package shows up here rather than as reviews of release PRs or, worse, skips of others.
+REPO_ROOT = Path(review.__file__).resolve().parent.parent
+CHORES = {chore.name: chore for chore in review.GENERATED_CHORES}
+
+
+def read_workflow(name: str) -> dict[Any, Any]:
+    return yaml.safe_load((REPO_ROOT / ".github" / "workflows" / name).read_text())
+
+
+def find_step(steps: list[dict[str, Any]], uses: str) -> dict[str, Any]:
+    (step,) = [step for step in steps if step.get("uses", "").startswith(f"{uses}@")]
+    return step
+
+
+def branch_filter(pattern: str) -> re.Pattern[str]:
+    """A GitHub Actions branch filter: `**` matches anything, `*` anything but `/`."""
+    parts = re.split(r"(\*\*|\*)", pattern)
+    return re.compile(
+        "".join(
+            ".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part) for part in parts
+        )
+    )
+
+
+def release_please_packages() -> dict[str, dict[str, Any]]:
+    config = json.loads((REPO_ROOT / "release-please-config.json").read_text())
+    # One PR per package; otherwise release-please opens a single release-please--branches--main.
+    assert config["separate-pull-requests"] is True
+    return config["packages"]
+
+
+def test_release_please_chore_matches_release_yml() -> None:
+    workflow = read_workflow("release.yml")
+    # PyYAML reads the `on` key as True.
+    assert workflow[True]["push"]["branches"] == ["main"]
+    step = find_step(workflow["jobs"]["release"]["steps"], "googleapis/release-please-action")
+    # No config-file, manifest-file or target-branch: the defaults below apply.
+    assert set(step["with"]) == {"token"}
+    chore = CHORES["release-please release"]
+    assert chore.paths.fullmatch(".release-please-manifest.json")
+    for path, package in release_please_packages().items():
+        assert package["release-type"] == "python"
+        branch = f"release-please--branches--main--components--{package['package-name']}"
+        assert chore.branch.fullmatch(branch)
+        prefix = "" if path == "." else f"{path}/"
+        # The file that holds each package's version, so the PR changes it: a static
+        # `version` in pyproject.toml, hatch's version file, or an `extra-files` entry.
+        pyproject_path = REPO_ROOT / prefix / "pyproject.toml"
+        project = tomllib.loads(pyproject_path.read_text()) if pyproject_path.exists() else {}
+        version_files = list(package.get("extra-files", []))
+        if "version" in project.get("project", {}):
+            version_files.append("pyproject.toml")
+        elif "version" in project.get("project", {}).get("dynamic", []):
+            version_files.append(project["tool"]["hatch"]["version"]["path"])
+        assert version_files, f"{path} has no version file release-please updates"
+        for name in ["CHANGELOG.md", *version_files]:
+            assert chore.paths.fullmatch(f"{prefix}{name}"), f"{prefix}{name}"
+
+
+def test_release_please_chore_allows_what_sync_lockfile_pushes() -> None:
+    workflow = read_workflow("sync-lockfile-release-pr.yml")
+    filters = [branch_filter(pattern) for pattern in workflow[True]["push"]["branches"]]
+    for package in release_please_packages().values():
+        branch = f"release-please--branches--main--components--{package['package-name']}"
+        assert any(pattern.fullmatch(branch) for pattern in filters), branch
+    (commit,) = [
+        step
+        for step in workflow["jobs"]["sync-lockfile"]["steps"]
+        if "git add" in step.get("run", "")
+    ]
+    (added,) = re.findall(r"^\s*git add (.+)$", commit["run"], flags=re.MULTILINE)
+    for path in added.split():
+        assert CHORES["release-please release"].paths.fullmatch(path), path
+
+
+def test_changesets_chore_matches_typescript_packages_publish_yml() -> None:
+    workflow = read_workflow("typescript-packages-publish.yml")
+    assert workflow[True]["push"]["branches"] == ["main"]
+    step = find_step(workflow["jobs"]["version"]["steps"], "changesets/action")
+    # With no `branch` input, changesets/action pushes changeset-release/<the pushed branch>.
+    assert "branch" not in step["with"]
+    assert step["with"]["cwd"] == "js"
+    js_dir = REPO_ROOT / "js"
+    scripts = json.loads((js_dir / "package.json").read_text())["scripts"]
+    assert step["with"]["version-script"] == "pnpm ci:version"
+    assert scripts["ci:version"] == "pnpm changeset version"
+    chore = CHORES["Changesets release"]
+    assert chore.branch.fullmatch("changeset-release/main")
+    assert chore.paths.fullmatch("js/.changeset/some-change.md")
+    # `changeset version` bumps every public workspace package it isn't told to ignore.
+    config = json.loads((js_dir / ".changeset" / "config.json").read_text())
+    workspace = yaml.safe_load((js_dir / "pnpm-workspace.yaml").read_text())
+    versioned = []
+    for pattern in workspace["packages"]:
+        for manifest_path in sorted(js_dir.glob(f"{pattern}/package.json")):
+            manifest = json.loads(manifest_path.read_text())
+            if not manifest.get("private") and manifest["name"] not in config["ignore"]:
+                versioned.append(manifest_path.parent.relative_to(REPO_ROOT).as_posix())
+    assert versioned
+    for directory in versioned:
+        for name in ("package.json", "CHANGELOG.md"):
+            assert chore.paths.fullmatch(f"{directory}/{name}"), f"{directory}/{name}"
+
+
+def test_gitops_chore_matches_docker_build_release_yml() -> None:
+    job = read_workflow("docker-build-release.yml")["jobs"]["update-self-deployment"]
+    pull_request = find_step(job["steps"], "peter-evans/create-pull-request")["with"]
+    assert pull_request["base"] == "main"
+    version = "${{ needs.version.outputs.version }}"
+    assert version in pull_request["branch"]
+    chore = CHORES["GitOps version bump"]
+    for release in ("23.2.0", "24.0.0rc1"):
+        assert chore.branch.fullmatch(pull_request["branch"].replace(version, release))
+    runs = [step["run"].strip() for step in job["steps"] if "run" in step]
+    scripts = [match for run in runs for match in re.findall(r"python (scripts/\S+\.py)", run)]
+    assert sorted(scripts) == ["scripts/update_helm.py", "scripts/update_kustomize.py"]
+    written = []
+    for script in scripts:
+        spec = importlib.util.spec_from_file_location(Path(script).stem, REPO_ROOT / script)
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        written += [
+            value.relative_to(REPO_ROOT).as_posix()
+            for name, value in vars(module).items()
+            if name.endswith("_PATH") and isinstance(value, Path)
+        ]
+    assert sorted(written) == ["helm/Chart.yaml", "helm/values.yaml", "kustomize/base/phoenix.yaml"]
+    # helm-docs writes README.md next to each chart it finds, and helm/ holds one chart.
+    assert "helm-docs --chart-search-root=helm" in runs
+    assert [
+        p.relative_to(REPO_ROOT).as_posix() for p in (REPO_ROOT / "helm").rglob("Chart.yaml")
+    ] == ["helm/Chart.yaml"]
+    for path in [*written, "helm/README.md"]:
+        assert chore.paths.fullmatch(path), path
 
 
 def test_review_only_mounts_read_credentials(

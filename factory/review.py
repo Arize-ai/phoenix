@@ -127,7 +127,8 @@ class GeneratedChore(NamedTuple):
 
 # Release and GitOps PRs the factory app opens for other workflows. One that changes only the
 # files its generator writes gets no automatic review. Each path pattern lists what that
-# generator writes, so keep it in sync with the source named above it.
+# generator writes, so keep it in sync with the source named above it; test_review.py checks
+# the branches and files against those workflows.
 GENERATED_CHORES = (
     # typescript-packages-publish.yml: changesets/action runs `pnpm changeset version` in js/,
     # which deletes the consumed changesets and bumps each public package's package.json and
