@@ -66,7 +66,7 @@ export const ProfileEntrySchema = z.object({
     .record(z.string(), z.string())
     .optional()
     .describe(
-      "Extra HTTP headers sent with every request from this profile. Useful for custom auth or routing. Values override defaults."
+      'Extra HTTP headers sent with every request from this profile, as an object of header name to value (e.g. {"X-Custom-Header": "value"}). Useful for custom auth or routing. Values override defaults.'
     ),
   oauthTokens: OAuthTokensSchema.optional().describe(
     "OAuth token pair created by `px auth login`. Tokens are secrets and are stored in the settings file with mode 0600."

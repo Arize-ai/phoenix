@@ -32,7 +32,7 @@
             "type": "string"
           },
           "headers": {
-            "description": "Extra HTTP headers sent with every request from this profile. Useful for custom auth or routing. Values override defaults.",
+            "description": "Extra HTTP headers sent with every request from this profile, as an object of header name to value (e.g. {\"X-Custom-Header\": \"value\"}). Useful for custom auth or routing. Values override defaults.",
             "type": "object",
             "propertyNames": {
               "type": "string"
