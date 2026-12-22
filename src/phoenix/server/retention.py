@@ -98,10 +98,16 @@ class TraceDataSweeper(DaemonTask):
         what was committed even when a later batch fails.
         """
         try:
+            # A project is on the default policy when it stores no policy id, or the
+            # default policy's id, which the GraphQL mutation stores on assignment.
             project_rowids = (
                 (
                     sa.select(Project.id).where(
-                        Project.trace_retention_policy_id.is_(None),
+                        sa.or_(
+                            Project.trace_retention_policy_id.is_(None),
+                            Project.trace_retention_policy_id
+                            == DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID,
+                        ),
                         Project.deleted_at.is_(None),
                     )
                 )
