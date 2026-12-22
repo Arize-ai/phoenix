@@ -373,6 +373,60 @@ def test_generated_chore_check_reviews_a_head_that_moved_while_listing(
     factory_chore.start_session.assert_not_called()
 
 
+# sync-lockfile-release-pr.yml pushes this ~20 s after a release-please PR opens, so the run
+# for the `opened` event reads a newer head (#18955: event 4313b95b, run saw be21f63d).
+LOCKFILE_SYNC_SHA = "3" * 40
+
+
+def assert_head_changed_comment(calls: Mock) -> None:
+    calls.comment_on_pr.assert_called_once()
+    assert "the head changed" in calls.comment_on_pr.call_args.kwargs["body"]
+    calls.scan_admission.assert_not_called()
+    calls.start_session.assert_not_called()
+    calls.write_github_outputs.assert_called_once_with(started="false")
+
+
+@pytest.mark.parametrize("chore", [CLIENT_RELEASE, CLIENT_RELEASE_WITH_DOCS_LOCK])
+def test_automatic_review_skips_a_release_whose_head_moved_to_its_lockfile_sync(
+    factory_chore: Mock, ready_pr: dict[str, Any], chore: tuple[str, list[str]]
+) -> None:
+    use_chore(factory_chore, ready_pr, chore)
+    ready_pr["headRefOid"] = LOCKFILE_SYNC_SHA
+
+    review.run_start(args=start_args())
+
+    assert_skipped(factory_chore)
+    factory_chore.comment_on_pr.assert_not_called()
+
+
+def test_automatic_review_judges_a_moved_head_by_its_own_files(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    branch, paths = CLIENT_RELEASE
+    use_chore(factory_chore, ready_pr, (branch, [*paths, "src/phoenix/server/app.py"]))
+    ready_pr["headRefOid"] = LOCKFILE_SYNC_SHA
+
+    review.run_start(args=start_args())
+
+    # The moved head's files were checked, and one isn't generated, so the run goes on to
+    # the usual head-changed handling rather than skipping.
+    factory_chore.read_changed_paths.assert_called_once()
+    assert_head_changed_comment(factory_chore)
+
+
+def test_generated_chore_check_reviews_a_moved_head_that_moves_again_while_listing(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, CLIENT_RELEASE)
+    ready_pr["headRefOid"] = LOCKFILE_SYNC_SHA
+    factory_chore.read_pr.side_effect = [ready_pr, {**ready_pr, "headRefOid": "4" * 40}]
+
+    review.run_start(args=start_args())
+
+    factory_chore.read_changed_paths.assert_called_once()
+    assert_head_changed_comment(factory_chore)
+
+
 def test_explicit_review_of_a_generated_chore_runs(
     factory_chore: Mock, ready_pr: dict[str, Any]
 ) -> None:

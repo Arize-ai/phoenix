@@ -738,11 +738,16 @@ def read_changed_paths(*, pr_number: int) -> list[str]:
     ).splitlines()
 
 
-def find_generated_chore(*, pr: dict[str, Any], head_sha: str) -> Optional[str]:
-    """Name the GENERATED_CHORES entry `pr` is at `head_sha`, or None to review it as usual.
+def find_generated_chore(*, pr: dict[str, Any]) -> Optional[str]:
+    """Name the GENERATED_CHORES entry `pr` is at its current head, or None to review it as usual.
 
-    The author comes from the triggering event (PR_AUTHOR). Anything unexpected, including a
-    failure to list the files, returns None: a failed check must never suppress a review.
+    `pr` is read when the run starts, so its head can be newer than the event's:
+    sync-lockfile-release-pr.yml pushes `chore: sync uv.lock` to a release-please PR seconds
+    after it opens. This run never reviews a head that moved (check_requested_head refuses
+    it), so judging the current head's files gives nothing up, and one that doesn't qualify
+    still gets the head-changed comment. The author comes from the triggering event
+    (PR_AUTHOR). Anything unexpected, including a failure to list the files, returns None: a
+    failed check must never suppress a review.
     """
     try:
         author = os.environ.get("PR_AUTHOR", "")
@@ -756,11 +761,11 @@ def find_generated_chore(*, pr: dict[str, Any], head_sha: str) -> Optional[str]:
             (chore for chore in GENERATED_CHORES if chore.branch.fullmatch(pr["headRefName"])),
             None,
         )
-        if chore is None or pr["headRefOid"] != head_sha:
+        if chore is None:
             return None
         paths = read_changed_paths(pr_number=pr["number"])
         # The files API lists the current head, so the head must not have moved meanwhile.
-        if read_pr(pr_number=pr["number"])["headRefOid"] != head_sha:
+        if read_pr(pr_number=pr["number"])["headRefOid"] != pr["headRefOid"]:
             return None
         if not 0 < len(paths) <= MAX_GENERATED_CHORE_PATHS:
             return None
@@ -787,9 +792,12 @@ def run_start(*, args: argparse.Namespace) -> None:
             return
         if not args.head_sha:
             raise ValueError("Automatic review requires the head commit from its ready event")
-        if chore := find_generated_chore(pr=pr, head_sha=args.head_sha):
+        if chore := find_generated_chore(pr=pr):
             # Silent by design: the PR gets no comment or label.
-            message = f"Skipped the automatic review: {chore} PR that changes only generated files."
+            message = (
+                f"Skipped the automatic review: {chore} PR that changes only generated files"
+                f" at {pr['headRefOid'][:10]} (event head {args.head_sha[:10]})."
+            )
             print(message)
             write_step_summary(message)
             write_github_outputs(started="false")
