@@ -7,6 +7,8 @@ import type { AIQueryModelConfig } from "@phoenix/components/filter/ai/types";
 import { PREFERENCES_STORAGE_KEY } from "@phoenix/constants/storageConstants";
 import type { ServerEvaluationChartKey } from "@phoenix/pages/evaluators/project-evaluators/serverEvaluationChartCatalog";
 import { DEFAULT_SERVER_EVALUATION_CHART_KEYS } from "@phoenix/pages/evaluators/project-evaluators/serverEvaluationChartCatalog";
+import type { ProjectEvaluatorEvaluationChartKey } from "@phoenix/pages/project/evaluators/projectEvaluatorEvaluationChartCatalog";
+import { DEFAULT_PROJECT_EVALUATOR_EVALUATION_CHART_KEYS } from "@phoenix/pages/project/evaluators/projectEvaluatorEvaluationChartCatalog";
 import type {
   ResourceShareGrouping,
   ResourceShareMetric,
@@ -105,6 +107,10 @@ export interface PreferencesProps {
    * The charts shown on the project evaluators page, in display order
    */
   serverEvaluationChartKeys: ServerEvaluationChartKey[];
+  /**
+   * The charts shown on a project evaluator's Evaluations tab, in display order
+   */
+  projectEvaluatorEvaluationChartKeys: ProjectEvaluatorEvaluationChartKey[];
   /**
    * What the resource share chart on the project evaluators page measures,
    * and whether it has a bar per project or per evaluator
@@ -262,6 +268,12 @@ export interface PreferencesState extends PreferencesProps {
    */
   setServerEvaluationChartKeys: (
     serverEvaluationChartKeys: ServerEvaluationChartKey[]
+  ) => void;
+  /**
+   * Setter for the charts shown on a project evaluator's Evaluations tab
+   */
+  setProjectEvaluatorEvaluationChartKeys: (
+    projectEvaluatorEvaluationChartKeys: ProjectEvaluatorEvaluationChartKey[]
   ) => void;
   /**
    * Setter for the resource share chart's measure and grouping
@@ -433,6 +445,15 @@ export const createPreferencesStore = (
     setServerEvaluationChartKeys: (serverEvaluationChartKeys) => {
       set({ serverEvaluationChartKeys }, false, {
         type: "setServerEvaluationChartKeys",
+      });
+    },
+    projectEvaluatorEvaluationChartKeys:
+      DEFAULT_PROJECT_EVALUATOR_EVALUATION_CHART_KEYS,
+    setProjectEvaluatorEvaluationChartKeys: (
+      projectEvaluatorEvaluationChartKeys
+    ) => {
+      set({ projectEvaluatorEvaluationChartKeys }, false, {
+        type: "setProjectEvaluatorEvaluationChartKeys",
       });
     },
     serverResourceShareView: { metric: "cost", grouping: "project" },

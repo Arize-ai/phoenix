@@ -7,8 +7,8 @@ import { Text } from "@phoenix/components";
 import {
   type AnnotationOptimizationConfig,
   getOptimizationValueFromConfig,
-  getBinaryLabelOptimizations,
 } from "@phoenix/components/annotation";
+import { useConfigLabelColors } from "@phoenix/components/annotation/annotationLabelColors";
 import { useProjectAnnotationConfigsByName } from "@phoenix/components/annotation/useProjectAnnotationConfigsByName";
 import {
   AnnotationMetricsChart,
@@ -130,6 +130,7 @@ function ProjectAnnotationMetricsPanel({
   fillHeight = false,
   title,
   subtitle,
+  selectedLabel = null,
 }: {
   series: AnnotationMetricsSeries;
   annotationConfig?: AnnotationOptimizationConfig;
@@ -141,14 +142,17 @@ function ProjectAnnotationMetricsPanel({
   fillHeight?: boolean;
   title: string;
   subtitle: string;
+  selectedLabel?: string | null;
 }) {
   const [view, setView] = useState(() =>
     getDefaultAnnotationMetricsView(series)
   );
-  const activeView = series.views.includes(view)
+  const availableView = series.views.includes(view)
     ? view
     : getDefaultAnnotationMetricsView(series);
-  const showViewToggle = series.views.length > 1;
+  const activeView = selectedLabel == null ? availableView : "labels";
+  const showViewToggle = series.views.length > 1 && selectedLabel == null;
+  const getLabelColors = useConfigLabelColors(annotationConfig);
 
   return (
     <ChartPanel
@@ -185,10 +189,8 @@ function ProjectAnnotationMetricsPanel({
                 score: meanScore,
               })
             }
-            labelOptimizations={getBinaryLabelOptimizations({
-              config: annotationConfig,
-              labels: series.labels,
-            })}
+            labelColors={getLabelColors(series.labels)}
+            selectedLabel={selectedLabel}
             renderTooltipHeader={(point) => (
               <Text weight="heavy" size="S">
                 {fullTimeFormatter(new Date(point.x))}
@@ -215,6 +217,8 @@ type ProjectAnnotationMetricPanelProps = ProjectMetricViewProps & {
   title?: string;
   /** Panel subtitle; the shared annotation-chart description when omitted. */
   subtitle?: string;
+  /** Shows this label's share alone over time; every label when null. */
+  selectedLabel?: string | null;
 };
 
 /**
@@ -321,6 +325,7 @@ function ProjectAnnotationMetricPanelContent({
   fillHeight: boolean;
   title: string;
   subtitle: string;
+  selectedLabel?: string | null;
 }) {
   const scale = useTimeBinScale({ timeRange: props.timeRange });
   const timeTickFormatter = useBinTimeTickFormatter({ scale });

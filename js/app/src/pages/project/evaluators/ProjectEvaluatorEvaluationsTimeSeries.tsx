@@ -36,12 +36,10 @@ import { intFormatter } from "@phoenix/utils/numberFormatUtils";
  * table count: an evaluation retried after an error counts once.
  */
 export function ProjectEvaluatorEvaluationsTimeSeries({
-  projectId,
   projectEvaluatorId,
   timeRange,
   onTimeRangeSelected,
-}: ProjectMetricViewProps & {
-  /** The evaluator whose evaluations to chart, one of the project's. */
+}: Omit<ProjectMetricViewProps, "projectId"> & {
   projectEvaluatorId: string;
 }) {
   const visibleTimeRange = useFrozenWhileHidden(timeRange);
@@ -50,25 +48,20 @@ export function ProjectEvaluatorEvaluationsTimeSeries({
   const data = useLazyLoadQuery<ProjectEvaluatorEvaluationsTimeSeriesQuery>(
     graphql`
       query ProjectEvaluatorEvaluationsTimeSeriesQuery(
-        $projectId: ID!
+        $projectEvaluatorId: ID!
         $timeRange: TimeRange!
         $timeBinConfig: TimeBinConfig!
       ) {
-        project: node(id: $projectId) {
-          ... on Project {
-            evaluationActivity(
+        projectEvaluator: node(id: $projectEvaluatorId) {
+          ... on ProjectEvaluator {
+            evaluationCountTimeSeries(
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
             ) {
-              series {
+              data {
                 timestamp
-                groups {
-                  projectEvaluator {
-                    id
-                  }
-                  evaluatedCount
-                  failedCount
-                }
+                evaluatedCount
+                failedCount
               }
             }
           }
@@ -76,7 +69,7 @@ export function ProjectEvaluatorEvaluationsTimeSeries({
       }
     `,
     {
-      projectId,
+      projectEvaluatorId,
       timeRange: {
         start: visibleTimeRange.start.toISOString(),
         end: visibleTimeRange.end.toISOString(),
@@ -85,18 +78,13 @@ export function ProjectEvaluatorEvaluationsTimeSeries({
     },
     useMetricQueryFetchOptions()
   );
-  const chartData = (data.project.evaluationActivity?.series ?? []).map(
-    (bin) => {
-      const group = bin.groups.find(
-        ({ projectEvaluator }) => projectEvaluator?.id === projectEvaluatorId
-      );
-      return {
-        timestamp: new Date(bin.timestamp).getTime(),
-        failed: group?.failedCount ?? 0,
-        evaluated: group?.evaluatedCount ?? 0,
-      };
-    }
-  );
+  const chartData = (
+    data.projectEvaluator.evaluationCountTimeSeries?.data ?? []
+  ).map((point) => ({
+    timestamp: new Date(point.timestamp).getTime(),
+    failed: point.failedCount,
+    evaluated: point.evaluatedCount,
+  }));
   const hasData = chartData.some(
     ({ failed, evaluated }) => failed + evaluated > 0
   );

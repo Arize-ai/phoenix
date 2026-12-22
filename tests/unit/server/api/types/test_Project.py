@@ -36,6 +36,7 @@ from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBinS
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.api.types.pagination import Cursor, CursorSortColumn, CursorSortColumnDataType
 from phoenix.server.api.types.Project import Project
+from phoenix.server.evaluators.results.distribution import get_evaluator_distribution
 from phoenix.server.sandbox.sync import sync_languages
 from phoenix.server.types import DbSessionFactory
 from phoenix.trace.dsl import SpanFilter
@@ -9611,6 +9612,43 @@ class TestEvaluatorComparison:
             "meanScore": pytest.approx(0.55),
             "labelCounts": None,
         }
+
+    async def test_distribution_reads_scores_only_when_one_is_selected(
+        self,
+        _comparison_data: dict[str, Any],
+        gql_client: AsyncGraphQLClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        includes_scores: list[bool] = []
+
+        async def record_include_scores(**kwargs: Any) -> Any:
+            includes_scores.append(kwargs["include_scores"])
+            return await get_evaluator_distribution(**kwargs)
+
+        monkeypatch.setattr(
+            "phoenix.server.api.types.EvaluatorDistribution.get_evaluator_distribution",
+            record_include_scores,
+        )
+        variables = self._variables(_comparison_data, "judge", "judge")
+        for selection in (
+            "labelCounts { label count }",
+            "... on EvaluatorDistribution { mean: meanScore }",
+        ):
+            response = await gql_client.execute(
+                query="""
+                    query($id: ID!, $timeRange: TimeRange!) {
+                        node(id: $id) {
+                            ... on ProjectEvaluator {
+                                distribution(timeRange: $timeRange) { evaluatedCount SELECTION }
+                            }
+                        }
+                    }
+                """.replace("SELECTION", selection),
+                variables={"id": variables["a"], "timeRange": variables["timeRange"]},
+            )
+            assert not response.errors and response.data
+            assert response.data["node"]["distribution"]["evaluatedCount"] == 3
+        assert includes_scores == [False, True]
 
     @pytest.mark.parametrize("annotation_name", ["judge", "toxicity"])
     async def test_distribution_rejects_names_the_evaluator_does_not_write(

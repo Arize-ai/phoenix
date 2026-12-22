@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<4d6da47690095b4434bd50b6553aeab2>>
+ * @generated SignedSource<<2cc5f5ae0ceb9b9983bfc33a3e3d553c>>
  * @lightSyntaxTransform
  */
 
@@ -9,12 +9,17 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
+export type ProjectEvaluatorEvaluationFilter = {
+  annotationName: string;
+  label: string;
+};
 export type TimeRange = {
   end?: string | null;
   start?: string | null;
 };
 export type ProjectEvaluatorEvaluationsTablePaginationQuery$variables = {
   after?: string | null;
+  filter?: ProjectEvaluatorEvaluationFilter | null;
   first?: number | null;
   id: string;
   timeRange: TimeRange;
@@ -36,32 +41,42 @@ var v0 = {
   "name": "after"
 },
 v1 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "filter"
+},
+v2 = {
   "defaultValue": 50,
   "kind": "LocalArgument",
   "name": "first"
 },
-v2 = {
+v3 = {
   "defaultValue": null,
   "kind": "LocalArgument",
   "name": "id"
 },
-v3 = {
+v4 = {
   "defaultValue": null,
   "kind": "LocalArgument",
   "name": "timeRange"
 },
-v4 = [
+v5 = [
   {
     "kind": "Variable",
     "name": "id",
     "variableName": "id"
   }
 ],
-v5 = [
+v6 = [
   {
     "kind": "Variable",
     "name": "after",
     "variableName": "after"
+  },
+  {
+    "kind": "Variable",
+    "name": "filter",
+    "variableName": "filter"
   },
   {
     "kind": "Variable",
@@ -74,103 +89,103 @@ v5 = [
     "variableName": "timeRange"
   }
 ],
-v6 = {
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v7 = {
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v8 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v9 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "optimizationDirection",
   "storageKey": null
 },
-v10 = {
+v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "label",
   "storageKey": null
 },
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "score",
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "lowerBound",
   "storageKey": null
 },
-v13 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "upperBound",
   "storageKey": null
 },
-v14 = {
+v15 = {
   "kind": "InlineFragment",
   "selections": [
-    (v7/*:: as any*/)
+    (v8/*:: as any*/)
   ],
   "type": "Node",
   "abstractKey": "__isNode"
 },
-v15 = {
+v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "traceId",
   "storageKey": null
 },
-v16 = [
-  (v15/*:: as any*/),
-  (v7/*:: as any*/)
+v17 = [
+  (v16/*:: as any*/),
+  (v8/*:: as any*/)
 ],
-v17 = {
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "value",
   "storageKey": null
 },
-v18 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "description",
   "storageKey": null
 },
-v19 = {
+v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "probability",
   "storageKey": null
 },
-v20 = {
+v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -183,7 +198,8 @@ return {
       (v0/*:: as any*/),
       (v1/*:: as any*/),
       (v2/*:: as any*/),
-      (v3/*:: as any*/)
+      (v3/*:: as any*/),
+      (v4/*:: as any*/)
     ],
     "kind": "Fragment",
     "metadata": null,
@@ -191,14 +207,14 @@ return {
     "selections": [
       {
         "alias": null,
-        "args": (v4/*:: as any*/),
+        "args": (v5/*:: as any*/),
         "concreteType": null,
         "kind": "LinkedField",
         "name": "node",
         "plural": false,
         "selections": [
           {
-            "args": (v5/*:: as any*/),
+            "args": (v6/*:: as any*/),
             "kind": "FragmentSpread",
             "name": "ProjectEvaluatorEvaluationsTable_projectEvaluator"
           }
@@ -214,26 +230,27 @@ return {
     "argumentDefinitions": [
       (v0/*:: as any*/),
       (v1/*:: as any*/),
-      (v3/*:: as any*/),
-      (v2/*:: as any*/)
+      (v2/*:: as any*/),
+      (v4/*:: as any*/),
+      (v3/*:: as any*/)
     ],
     "kind": "Operation",
     "name": "ProjectEvaluatorEvaluationsTablePaginationQuery",
     "selections": [
       {
         "alias": null,
-        "args": (v4/*:: as any*/),
+        "args": (v5/*:: as any*/),
         "concreteType": null,
         "kind": "LinkedField",
         "name": "node",
         "plural": false,
         "selections": [
-          (v6/*:: as any*/),
           (v7/*:: as any*/),
+          (v8/*:: as any*/),
           {
             "kind": "InlineFragment",
             "selections": [
-              (v8/*:: as any*/),
+              (v9/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -249,7 +266,7 @@ return {
                 "name": "evaluator",
                 "plural": false,
                 "selections": [
-                  (v6/*:: as any*/),
+                  (v7/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -258,11 +275,11 @@ return {
                     "name": "outputConfigs",
                     "plural": true,
                     "selections": [
-                      (v6/*:: as any*/),
+                      (v7/*:: as any*/),
                       {
                         "kind": "InlineFragment",
                         "selections": [
-                          (v8/*:: as any*/),
+                          (v9/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -277,7 +294,7 @@ return {
                       {
                         "kind": "InlineFragment",
                         "selections": [
-                          (v9/*:: as any*/),
+                          (v10/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -286,8 +303,8 @@ return {
                             "name": "values",
                             "plural": true,
                             "selections": [
-                              (v10/*:: as any*/),
-                              (v11/*:: as any*/)
+                              (v11/*:: as any*/),
+                              (v12/*:: as any*/)
                             ],
                             "storageKey": null
                           }
@@ -298,9 +315,9 @@ return {
                       {
                         "kind": "InlineFragment",
                         "selections": [
-                          (v9/*:: as any*/),
-                          (v12/*:: as any*/),
-                          (v13/*:: as any*/)
+                          (v10/*:: as any*/),
+                          (v13/*:: as any*/),
+                          (v14/*:: as any*/)
                         ],
                         "type": "ContinuousAnnotationConfig",
                         "abstractKey": null
@@ -308,7 +325,7 @@ return {
                       {
                         "kind": "InlineFragment",
                         "selections": [
-                          (v9/*:: as any*/),
+                          (v10/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -316,23 +333,23 @@ return {
                             "name": "threshold",
                             "storageKey": null
                           },
-                          (v12/*:: as any*/),
-                          (v13/*:: as any*/)
+                          (v13/*:: as any*/),
+                          (v14/*:: as any*/)
                         ],
                         "type": "FreeformAnnotationConfig",
                         "abstractKey": null
                       },
-                      (v14/*:: as any*/)
+                      (v15/*:: as any*/)
                     ],
                     "storageKey": null
                   },
-                  (v7/*:: as any*/)
+                  (v8/*:: as any*/)
                 ],
                 "storageKey": null
               },
               {
                 "alias": null,
-                "args": (v5/*:: as any*/),
+                "args": (v6/*:: as any*/),
                 "concreteType": "ProjectEvaluatorEvaluationConnection",
                 "kind": "LinkedField",
                 "name": "evaluations",
@@ -354,7 +371,7 @@ return {
                         "name": "node",
                         "plural": false,
                         "selections": [
-                          (v7/*:: as any*/),
+                          (v8/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -370,12 +387,12 @@ return {
                             "name": "target",
                             "plural": false,
                             "selections": [
-                              (v6/*:: as any*/),
+                              (v7/*:: as any*/),
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v7/*:: as any*/),
                                   (v8/*:: as any*/),
+                                  (v9/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -383,7 +400,7 @@ return {
                                     "kind": "LinkedField",
                                     "name": "trace",
                                     "plural": false,
-                                    "selections": (v16/*:: as any*/),
+                                    "selections": (v17/*:: as any*/),
                                     "storageKey": null
                                   }
                                 ],
@@ -393,8 +410,8 @@ return {
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v7/*:: as any*/),
-                                  (v15/*:: as any*/),
+                                  (v8/*:: as any*/),
+                                  (v16/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -403,8 +420,8 @@ return {
                                     "name": "rootSpan",
                                     "plural": false,
                                     "selections": [
-                                      (v8/*:: as any*/),
-                                      (v7/*:: as any*/)
+                                      (v9/*:: as any*/),
+                                      (v8/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   }
@@ -415,7 +432,7 @@ return {
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v7/*:: as any*/),
+                                  (v8/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -427,7 +444,7 @@ return {
                                 "type": "ProjectSession",
                                 "abstractKey": null
                               },
-                              (v14/*:: as any*/)
+                              (v15/*:: as any*/)
                             ],
                             "storageKey": null
                           },
@@ -439,10 +456,10 @@ return {
                             "name": "results",
                             "plural": true,
                             "selections": [
-                              (v6/*:: as any*/),
-                              (v8/*:: as any*/),
-                              (v10/*:: as any*/),
+                              (v7/*:: as any*/),
+                              (v9/*:: as any*/),
                               (v11/*:: as any*/),
+                              (v12/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -487,7 +504,7 @@ return {
                                     "name": "question",
                                     "plural": false,
                                     "selections": [
-                                      (v8/*:: as any*/),
+                                      (v9/*:: as any*/),
                                       {
                                         "alias": null,
                                         "args": null,
@@ -503,8 +520,8 @@ return {
                                         "name": "choices",
                                         "plural": true,
                                         "selections": [
-                                          (v17/*:: as any*/),
-                                          (v18/*:: as any*/)
+                                          (v18/*:: as any*/),
+                                          (v19/*:: as any*/)
                                         ],
                                         "storageKey": null
                                       },
@@ -516,8 +533,8 @@ return {
                                         "name": "levels",
                                         "plural": true,
                                         "selections": [
-                                          (v10/*:: as any*/),
-                                          (v18/*:: as any*/)
+                                          (v11/*:: as any*/),
+                                          (v19/*:: as any*/)
                                         ],
                                         "storageKey": null
                                       }
@@ -532,11 +549,11 @@ return {
                                     "name": "answer",
                                     "plural": false,
                                     "selections": [
-                                      (v6/*:: as any*/),
+                                      (v7/*:: as any*/),
                                       {
                                         "kind": "InlineFragment",
                                         "selections": [
-                                          (v19/*:: as any*/)
+                                          (v20/*:: as any*/)
                                         ],
                                         "type": "PredicateAnswer",
                                         "abstractKey": null
@@ -551,7 +568,7 @@ return {
                                             "name": "choice",
                                             "storageKey": null
                                           },
-                                          (v20/*:: as any*/),
+                                          (v21/*:: as any*/),
                                           {
                                             "alias": "choiceProbabilities",
                                             "args": null,
@@ -560,8 +577,8 @@ return {
                                             "name": "probabilities",
                                             "plural": true,
                                             "selections": [
-                                              (v17/*:: as any*/),
-                                              (v19/*:: as any*/)
+                                              (v18/*:: as any*/),
+                                              (v20/*:: as any*/)
                                             ],
                                             "storageKey": null
                                           }
@@ -579,7 +596,7 @@ return {
                                             "name": "expectedLevel",
                                             "storageKey": null
                                           },
-                                          (v20/*:: as any*/),
+                                          (v21/*:: as any*/),
                                           {
                                             "alias": "levelProbabilities",
                                             "args": null,
@@ -595,7 +612,7 @@ return {
                                                 "name": "level",
                                                 "storageKey": null
                                               },
-                                              (v19/*:: as any*/)
+                                              (v20/*:: as any*/)
                                             ],
                                             "storageKey": null
                                           }
@@ -630,7 +647,7 @@ return {
                                 ],
                                 "storageKey": null
                               },
-                              (v14/*:: as any*/)
+                              (v15/*:: as any*/)
                             ],
                             "storageKey": null
                           },
@@ -641,10 +658,10 @@ return {
                             "kind": "LinkedField",
                             "name": "evaluatorTrace",
                             "plural": false,
-                            "selections": (v16/*:: as any*/),
+                            "selections": (v17/*:: as any*/),
                             "storageKey": null
                           },
-                          (v6/*:: as any*/)
+                          (v7/*:: as any*/)
                         ],
                         "storageKey": null
                       },
@@ -688,9 +705,10 @@ return {
               },
               {
                 "alias": null,
-                "args": (v5/*:: as any*/),
+                "args": (v6/*:: as any*/),
                 "filters": [
-                  "timeRange"
+                  "timeRange",
+                  "filter"
                 ],
                 "handle": "connection",
                 "key": "ProjectEvaluatorEvaluationsTable_evaluations",
@@ -707,16 +725,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "be5ae2f25f4a0e2ff3128b99d4b24fc1",
+    "cacheID": "7a240e9ca09ea6656f58032056596a36",
     "id": null,
     "metadata": {},
     "name": "ProjectEvaluatorEvaluationsTablePaginationQuery",
     "operationKind": "query",
-    "text": "query ProjectEvaluatorEvaluationsTablePaginationQuery(\n  $after: String = null\n  $first: Int = 50\n  $timeRange: TimeRange!\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ...ProjectEvaluatorEvaluationsTable_projectEvaluator_3lNLKh\n    id\n  }\n}\n\nfragment ProjectEvaluatorEvaluationsTable_projectEvaluator_3lNLKh on ProjectEvaluator {\n  id\n  name\n  evaluationTarget\n  ...useProjectEvaluatorResultAnnotationsFragment\n  evaluations(timeRange: $timeRange, first: $first, after: $after) {\n    edges {\n      node {\n        id\n        startTime\n        target {\n          __typename\n          ... on Span {\n            id\n            name\n            trace {\n              traceId\n              id\n            }\n          }\n          ... on Trace {\n            id\n            traceId\n            rootSpan {\n              name\n              id\n            }\n          }\n          ... on ProjectSession {\n            id\n            sessionId\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        results {\n          __typename\n          name\n          label\n          score\n          explanation\n          annotatorKind\n          updatedAt\n          decision {\n            status\n            question {\n              name\n              type\n              choices {\n                value\n                description\n              }\n              levels {\n                label\n                description\n              }\n            }\n            answer {\n              __typename\n              ... on PredicateAnswer {\n                probability\n              }\n              ... on ChoiceAnswer {\n                choice\n                confidence\n                choiceProbabilities: probabilities {\n                  value\n                  probability\n                }\n              }\n              ... on ScaleAnswer {\n                expectedLevel\n                confidence\n                levelProbabilities: probabilities {\n                  level\n                  probability\n                }\n              }\n            }\n            requestedModel\n            resolvedModel\n            modelProvider\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        evaluatorTrace {\n          traceId\n          id\n        }\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment useProjectEvaluatorResultAnnotationsFragment on ProjectEvaluator {\n  name\n  evaluator {\n    __typename\n    outputConfigs {\n      __typename\n      ... on AnnotationConfigBase {\n        __isAnnotationConfigBase: __typename\n        name\n        annotationType\n      }\n      ... on CategoricalAnnotationConfig {\n        optimizationDirection\n        values {\n          label\n          score\n        }\n      }\n      ... on ContinuousAnnotationConfig {\n        optimizationDirection\n        lowerBound\n        upperBound\n      }\n      ... on FreeformAnnotationConfig {\n        optimizationDirection\n        threshold\n        lowerBound\n        upperBound\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ProjectEvaluatorEvaluationsTablePaginationQuery(\n  $after: String = null\n  $filter: ProjectEvaluatorEvaluationFilter = null\n  $first: Int = 50\n  $timeRange: TimeRange!\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ...ProjectEvaluatorEvaluationsTable_projectEvaluator_4hBHJ0\n    id\n  }\n}\n\nfragment ProjectEvaluatorEvaluationsTable_projectEvaluator_4hBHJ0 on ProjectEvaluator {\n  id\n  name\n  evaluationTarget\n  ...useProjectEvaluatorResultAnnotationsFragment\n  evaluations(timeRange: $timeRange, filter: $filter, first: $first, after: $after) {\n    edges {\n      node {\n        id\n        startTime\n        target {\n          __typename\n          ... on Span {\n            id\n            name\n            trace {\n              traceId\n              id\n            }\n          }\n          ... on Trace {\n            id\n            traceId\n            rootSpan {\n              name\n              id\n            }\n          }\n          ... on ProjectSession {\n            id\n            sessionId\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        results {\n          __typename\n          name\n          label\n          score\n          explanation\n          annotatorKind\n          updatedAt\n          decision {\n            status\n            question {\n              name\n              type\n              choices {\n                value\n                description\n              }\n              levels {\n                label\n                description\n              }\n            }\n            answer {\n              __typename\n              ... on PredicateAnswer {\n                probability\n              }\n              ... on ChoiceAnswer {\n                choice\n                confidence\n                choiceProbabilities: probabilities {\n                  value\n                  probability\n                }\n              }\n              ... on ScaleAnswer {\n                expectedLevel\n                confidence\n                levelProbabilities: probabilities {\n                  level\n                  probability\n                }\n              }\n            }\n            requestedModel\n            resolvedModel\n            modelProvider\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        evaluatorTrace {\n          traceId\n          id\n        }\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment useProjectEvaluatorResultAnnotationsFragment on ProjectEvaluator {\n  name\n  evaluator {\n    __typename\n    outputConfigs {\n      __typename\n      ... on AnnotationConfigBase {\n        __isAnnotationConfigBase: __typename\n        name\n        annotationType\n      }\n      ... on CategoricalAnnotationConfig {\n        optimizationDirection\n        values {\n          label\n          score\n        }\n      }\n      ... on ContinuousAnnotationConfig {\n        optimizationDirection\n        lowerBound\n        upperBound\n      }\n      ... on FreeformAnnotationConfig {\n        optimizationDirection\n        threshold\n        lowerBound\n        upperBound\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "323e45232b06248cf14e31247bc2d118";
+(node as any).hash = "d2cc167d6ae5d3aae86b85e8ab291852";
 
 export default node;

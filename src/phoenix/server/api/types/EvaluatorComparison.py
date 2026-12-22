@@ -132,7 +132,7 @@ class EvaluatorComparisonSummary:
     )
     async def shared_distribution(self, info: Info[Context, None]) -> EvaluatorDistribution:
         return await resolve_evaluator_distribution(
-            db=info.context.db,
+            info,
             project_rowid=self.project_rowid,
             evaluation_target=self.evaluation_target,
             annotation_name=self.annotation_name,

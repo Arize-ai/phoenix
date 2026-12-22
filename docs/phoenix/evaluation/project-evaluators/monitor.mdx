@@ -57,8 +57,29 @@ If the queue grows, lower the sampling of an evaluator, make its filter narrower
 | Tab | Content |
 | --- | --- |
 | **Overview** | Scores and labels over time, the activity of the evaluator, and its settings. |
+| **Evaluations** | The spans, traces, or sessions that the evaluator evaluated, with their results, and charts of the evaluations. |
 | **Traces** | One trace for each evaluation, with its input, output, latency, and cost. A failed evaluation shows the error. |
 | **Metrics** | Results, evaluations by status, latency, and cost over time. |
+
+### Evaluations
+
+Each row of the **Evaluations** tab is a span, trace, or session and its results. The charts above the table show the same time range. To add, remove, or reorder charts, select **Charts**.
+
+| Chart | Content | Time axis |
+| --- | --- | --- |
+| **Evaluation results** | Scores or labels over time. | The start of the evaluated trace or session. |
+| **Top labels** | The count and share of the most frequent labels, as a donut or a bar. If there are more than seven labels, **Other labels (grouped)** contains the less frequent labels. Outputs that are configured as a score do not have this chart, unless a decision evaluator adds a label to them. | |
+| **Evaluations by status** | Evaluated and failed evaluations over time. | The time that the evaluation ran. |
+| **Evaluation cost** | The model cost over time. Code evaluators do not have this chart. | The time that the evaluation ran. |
+| **Evaluation latency** | The latency percentiles over time. This chart is off by default. | The time that the evaluation ran. |
+
+The cost and latency charts use the traces of the evaluator. Evaluations that run with tracing off are not included.
+
+- To filter the table by a label, select the label in **Top labels**. **Evaluation results** then shows only the share of that label. To clear the filter, select the label again. You cannot select **Other labels (grouped)**.
+- To see a shorter time range, drag across a chart. The time range of the page changes.
+- If the evaluator has more than one output, select the output for **Evaluation results** and **Top labels** in the **Output** menu.
+
+A failed evaluation has no result, so it is not in the table. To see its error, open the **Traces** tab.
 
 ## Results
 

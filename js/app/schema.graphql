@@ -2886,6 +2886,24 @@ type EvaluationChunk implements ChatCompletionSubscriptionPayload {
   error: String
 }
 
+"""A project evaluator's completed evaluations over time."""
+type EvaluationCountTimeSeries {
+  """One point per time bin, oldest first, with every bin in the range."""
+  data: [EvaluationCountTimeSeriesDataPoint!]!
+}
+
+"""A project evaluator's completed evaluations in one time bin."""
+type EvaluationCountTimeSeriesDataPoint {
+  """The start of the bin."""
+  timestamp: DateTime!
+
+  """Evaluations that produced an annotation in the bin."""
+  evaluatedCount: Int!
+
+  """Evaluations given up on in the bin."""
+  failedCount: Int!
+}
+
 """Seconds from an evaluation being queued to its result."""
 type EvaluationLag {
   """Median lag, in seconds."""
@@ -5143,14 +5161,19 @@ type ProjectEvaluator implements Node {
   lag(timeRange: TimeRange): EvaluationLag
 
   """
+  Evaluations this evaluator completed in the range, per time bin, placed by when each finished or was given up on. Finished span evaluations are deleted once older than the online evaluation retention period, so a range reaching past it counts less than it covers.
+  """
+  evaluationCountTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): EvaluationCountTimeSeries!
+
+  """
   Distribution of one of this evaluator's outputs over all annotated targets in range: the output written under annotationName, or the primary output when it is omitted. Spans and traces filter on trace start time; sessions on session start time. Uses the latest annotation per target and name across annotation identifiers.
   """
   distribution(timeRange: TimeRange!, annotationName: String = null): EvaluatorDistribution!
 
   """
-  This evaluator's evaluations in the time range, newest first: each target with an annotation under one of the evaluator's annotation names, with the latest one per name. Spans and traces are placed by trace start time, sessions by session start time, the same as distribution.
+  This evaluator's evaluations in the time range, newest first: each target with an annotation under one of the evaluator's annotation names, with the latest one per name. Spans and traces are placed by trace start time, sessions by session start time, the same as distribution. A filter keeps the evaluations with a matching result.
   """
-  evaluations(timeRange: TimeRange!, first: Int!, after: String): ProjectEvaluatorEvaluationConnection!
+  evaluations(timeRange: TimeRange!, first: Int!, after: String, filter: ProjectEvaluatorEvaluationFilter): ProjectEvaluatorEvaluationConnection!
 
   """
   Score aggregates for each annotation this evaluator writes on the evaluated project: totals over the requested time range, totals over the previous window, and a binned mean-score series. An open-ended time range means "up to now" and requires an explicit previousTimeRange, since an open window has no duration to mirror backward; a closed range derives the previous window as the equal-length range before it when previousTimeRange is omitted. Loading is batched across the project's evaluators, so requesting this for a page of evaluators costs a fixed number of queries.
@@ -5256,6 +5279,17 @@ type ProjectEvaluatorEvaluationEdge {
 
   """The item at the end of the edge"""
   node: ProjectEvaluatorEvaluation!
+}
+
+"""
+Match evaluations by the label of one result: the latest annotation under annotationName, the same result the evaluation returns under that name.
+"""
+input ProjectEvaluatorEvaluationFilter {
+  """One of the annotation names the evaluator writes its results under."""
+  annotationName: String!
+
+  """The exact label to match."""
+  label: String!
 }
 
 type ProjectEvaluatorFailureSummary {

@@ -8,9 +8,9 @@ import { Icon, Icons } from "../core/icon";
 /**
  * The visual archetype of a chart, used to render a small preview glyph so a
  * chart can be recognized by its shape (vertical bars, a ranked horizontal
- * "top N" chart, or a line) before it is added to a view.
+ * "top N" chart, a line, or a pie) before it is added to a view.
  */
-export type ChartTypeIconType = "bar" | "barHorizontal" | "line";
+export type ChartTypeIconType = "bar" | "barHorizontal" | "line" | "pie";
 
 export interface ChartTypeIconProps {
   /**
@@ -29,6 +29,7 @@ const CHART_TYPE_GLYPHS: Record<ChartTypeIconType, ReactNode> = {
   bar: <Icons.ChartNoAxesColumn />,
   barHorizontal: <Icons.ChartBarDecreasing />,
   line: <Icons.ChartLine />,
+  pie: <Icons.PieChart />,
 };
 
 /**
@@ -39,6 +40,7 @@ export const CHART_TYPE_LABELS: Record<ChartTypeIconType, string> = {
   bar: "Bar chart",
   barHorizontal: "Ranked bar chart",
   line: "Line chart",
+  pie: "Pie chart",
 };
 
 const chartTypeIconCSS = css`

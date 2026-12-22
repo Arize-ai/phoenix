@@ -3830,10 +3830,21 @@ class TestProjectEvaluatorAnnotationScoreMetricsMultiOutput:
 
 
 class TestProjectEvaluatorEvaluations:
-    _QUERY = """query ($id: ID!, $timeRange: TimeRange!, $first: Int!, $after: String) {
+    _QUERY = """query (
+        $id: ID!
+        $timeRange: TimeRange!
+        $first: Int!
+        $after: String
+        $filter: ProjectEvaluatorEvaluationFilter
+    ) {
         node(id: $id) {
             ... on ProjectEvaluator {
-                evaluations(timeRange: $timeRange, first: $first, after: $after) {
+                evaluations(
+                    timeRange: $timeRange
+                    first: $first
+                    after: $after
+                    filter: $filter
+                ) {
                     pageInfo { hasNextPage endCursor }
                     edges {
                         node {
@@ -3929,6 +3940,7 @@ class TestProjectEvaluatorEvaluations:
         first: int = 10,
         after: Optional[str] = None,
         end: Optional[datetime] = None,
+        filter: Optional[dict[str, str]] = None,
     ) -> dict[str, Any]:
         response = await gql_client.execute(
             self._QUERY,
@@ -3940,6 +3952,7 @@ class TestProjectEvaluatorEvaluations:
                 },
                 "first": first,
                 "after": after,
+                "filter": filter,
             },
         )
         assert not response.errors and response.data
@@ -4037,6 +4050,94 @@ class TestProjectEvaluatorEvaluations:
             ("quality.depth", "fail"),
             ("quality.clarity", "pass"),
         ]
+
+    async def test_label_filter_matches_the_latest_result_under_its_name_across_pages(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        # (depth results oldest first, clarity result)
+        targets: list[tuple[tuple[str, ...], str]] = [
+            (("fail",), "pass"),
+            (("fail", "pass"), "fail"),  # corrected since
+            (("pass", "fail"), "pass"),
+            (("pass",), "fail"),
+            (("fail", "fail"), "fail"),
+        ]
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(
+                session,
+                evaluation_target="SPAN",
+                output_config_names=("depth", "clarity"),
+            )
+            project = await session.get(models.Project, project_evaluator.project_id)
+            assert project is not None
+            spans = []
+            for hour, (depth_labels, clarity_label) in enumerate(targets):
+                trace = await _add_trace(
+                    session, project, start_time=self._START + timedelta(hours=hour)
+                )
+                span = await _add_span(session, trace)
+                spans.append(span)
+                session.add(
+                    self._span_annotation(span, name="quality.clarity", label=clarity_label)
+                )
+                # The same update time, so the row id decides which one is the latest.
+                for index, label in enumerate(depth_labels):
+                    session.add(
+                        self._span_annotation(
+                            span,
+                            name="quality.depth",
+                            label=label,
+                            identifier=str(index),
+                            updated_at=self._START,
+                        )
+                    )
+                    await session.flush()
+
+        async def list_target_ids(annotation_name: str, label: str) -> list[str]:
+            target_ids: list[str] = []
+            after: Optional[str] = None
+            while True:
+                page = await self._query(
+                    gql_client,
+                    project_evaluator.id,
+                    first=2,
+                    after=after,
+                    filter={"annotationName": annotation_name, "label": label},
+                )
+                target_ids += [edge["node"]["target"]["id"] for edge in page["edges"]]
+                if not page["pageInfo"]["hasNextPage"]:
+                    return target_ids
+                after = page["pageInfo"]["endCursor"]
+
+        def ids(*indexes: int) -> list[str]:
+            return [str(GlobalID("Span", str(spans[index].id))) for index in indexes]
+
+        assert await list_target_ids("quality.depth", "fail") == ids(4, 2, 0)
+        assert await list_target_ids("quality.depth", "pass") == ids(3, 1)
+        assert await list_target_ids("quality.clarity", "fail") == ids(4, 3, 1)
+        assert await list_target_ids("quality.depth", "absent") == []
+
+    async def test_label_filter_rejects_a_name_the_evaluator_does_not_write(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(session, evaluation_target="SPAN")
+
+        response = await gql_client.execute(
+            self._QUERY,
+            variables={
+                "id": str(GlobalID("ProjectEvaluator", str(project_evaluator.id))),
+                "timeRange": {"start": self._START.isoformat()},
+                "first": 10,
+                "filter": {"annotationName": "other", "label": "pass"},
+            },
+        )
+
+        assert response.errors and "writes no results under 'other'" in response.errors[0].message
 
     async def test_evaluator_trace_is_read_only_from_the_evaluator_trace_project(
         self,

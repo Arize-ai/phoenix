@@ -42,6 +42,7 @@ export const projectEvaluatorDetailsLoaderGQL = graphql`
         ...DecisionProjectEvaluatorDetails_projectEvaluator
         ...CodeProjectEvaluatorConfigCards_projectEvaluator
         ...ProjectEvaluatorMetrics_projectEvaluator
+        ...ProjectEvaluatorEvaluationsView_projectEvaluator
         ...AnnotationConfigurationCard_projectEvaluator
       }
     }

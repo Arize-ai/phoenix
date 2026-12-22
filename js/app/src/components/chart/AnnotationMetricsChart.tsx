@@ -38,11 +38,7 @@ import {
 import { ChartEmptyStateOverlay } from "./ChartEmptyStateOverlay";
 import { ChartResponsiveContainer } from "./ChartResponsiveContainer";
 import { ChartTooltip, ChartTooltipItem } from "./ChartTooltip";
-import {
-  getCategoryChartColor,
-  useCategoryChartColors,
-  useSemanticChartColors,
-} from "./colors";
+import { getCategoryChartColor, useCategoryChartColors } from "./colors";
 import {
   COMPACT_CHART_ANIMATION_DURATION_MS,
   compactChartMargin,
@@ -211,13 +207,12 @@ type AnnotationMetricsChartProps = {
   renderTooltipHeader: (point: AnnotationMetricsChartPoint) => ReactNode;
   getMeanScoreOptimizationValue?: (meanScore: number) => number | null;
   /**
-   * Classifies the series' labels as good versus bad, one flag per label in
-   * `series.labels` order, to color a two-label distribution green and red.
-   * Pass null (or omit) to keep the categorical palette;
-   * `getBinaryLabelOptimizations` computes this and returns null whenever the
-   * labels carry no such meaning.
+   * One color per label in `series.labels` order; the categorical palette in
+   * that order when omitted.
    */
-  labelOptimizations?: ReadonlyArray<boolean> | null;
+  labelColors?: ReadonlyArray<string>;
+  /** Draws this label's share alone in the labels view; every label when null. */
+  selectedLabel?: string | null;
   chartProps?: ComponentProps<typeof ComposedChart>;
   additionalLegendItems?: ReadonlyArray<LegendPayload>;
   emptyStateMessage?: string;
@@ -234,10 +229,11 @@ type AnnotationMetricsChartProps = {
 
 export function AnnotationMetricsChart(props: AnnotationMetricsChartProps) {
   // Label series use positional data keys. Reset temporary legend selections
-  // when that position-to-label mapping changes instead of hiding a new label.
+  // when that position-to-label mapping changes instead of hiding a new label,
+  // and when a label is selected, so that it is never one the legend hides.
   return (
     <AnnotationMetricsChartContent
-      key={JSON.stringify(props.series.labels)}
+      key={JSON.stringify([props.series.labels, props.selectedLabel])}
       {...props}
     />
   );
@@ -246,7 +242,8 @@ export function AnnotationMetricsChart(props: AnnotationMetricsChartProps) {
 function getAnnotationChartState({
   series,
   view,
-}: Pick<AnnotationMetricsChartProps, "series" | "view">) {
+  selectedLabel,
+}: Pick<AnnotationMetricsChartProps, "series" | "view" | "selectedLabel">) {
   const { data, reference } = series;
   const isScoreView = view === "scores";
   const scoreValues = [...data, reference].flatMap((point) =>
@@ -269,12 +266,20 @@ function getAnnotationChartState({
         ...point,
         otherFraction: getAnnotationOtherFraction({ point }),
       }));
+  const shownLabels = series.labels
+    .map((label, index) => ({ label, index }))
+    .filter(({ label }) => selectedLabel == null || label === selectedLabel);
   return {
     chartData,
     yAxis,
-    hasOtherValues: chartData.some(
-      (point) => "otherFraction" in point && point.otherFraction != null
-    ),
+    shownLabels,
+    hasOtherValues:
+      selectedLabel == null &&
+      chartData.some(
+        (point) => "otherFraction" in point && point.otherFraction != null
+      ),
+    isEmpty:
+      data.length === 0 || (selectedLabel != null && shownLabels.length === 0),
     isReferencePrepended,
     isScoreView,
   };
@@ -288,7 +293,8 @@ function AnnotationMetricsChartContent({
   syncId,
   renderTooltipHeader,
   getMeanScoreOptimizationValue,
-  labelOptimizations,
+  labelColors,
+  selectedLabel,
   chartProps,
   additionalLegendItems,
   renderReference,
@@ -297,32 +303,22 @@ function AnnotationMetricsChartContent({
 }: AnnotationMetricsChartProps) {
   const { theme } = useTheme();
   const categoryColors = useCategoryChartColors();
-  // A good label reads the same green as an optimized score does elsewhere.
-  const semanticColors = useSemanticChartColors();
   const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
-  const { data, labels } = series;
   const {
     chartData,
     yAxis,
+    shownLabels,
     hasOtherValues,
+    isEmpty,
     isReferencePrepended,
     isScoreView,
-  } = getAnnotationChartState({ series, view });
+  } = getAnnotationChartState({ series, view, selectedLabel });
   const isScoreLine = isScoreView && chartType === "lineTimeSeries";
-  // Null means "no good-versus-bad reading": stay on the categorical palette.
-  const appliedLabelOptimizations =
-    (isScoreView ? null : labelOptimizations) ?? null;
-  const getLabelFill = (index: number) =>
-    appliedLabelOptimizations
-      ? appliedLabelOptimizations[index]
-        ? semanticColors.success
-        : semanticColors.danger
-      : getCategoryChartColor({ index, colors: categoryColors });
 
   return (
     <ChartEmptyStateOverlay
-      isEmpty={data.length === 0}
+      isEmpty={isEmpty}
       message={emptyStateMessage}
       chartType={isScoreLine ? "line" : "bar"}
     >
@@ -390,10 +386,12 @@ function AnnotationMetricsChartContent({
           )}
           {!isScoreView &&
             renderLabelShareBars({
-              segments: labels.map((label, index) => ({
+              segments: shownLabels.map(({ label, index }) => ({
                 label,
                 index,
-                color: getLabelFill(index),
+                color:
+                  labelColors?.[index] ??
+                  getCategoryChartColor({ index, colors: categoryColors }),
               })),
               stackId: DISTRIBUTION_STACK_ID,
               hasOtherValues,

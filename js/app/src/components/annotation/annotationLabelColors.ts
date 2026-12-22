@@ -1,12 +1,17 @@
 import {
+  getCategoryChartColor,
   GRAYSCALE_CATEGORICAL_COLORS,
   useCategoryChartColors,
   useGrayscaleCategoricalColors,
+  useSemanticChartColors,
   useSequentialChartColors,
 } from "@phoenix/components/chart/colors";
 import { useWordColor } from "@phoenix/hooks/useWordColor";
 
-import type { AnnotationOptimizationConfig } from "./optimizationUtils";
+import {
+  type AnnotationOptimizationConfig,
+  getBinaryLabelOptimizations,
+} from "./optimizationUtils";
 
 /**
  * The palette an annotation's labels are drawn from: the annotation's own
@@ -125,4 +130,42 @@ export function getAnnotationLabelColor(
   return colors[
     index === -1 ? fallbackIndex % colors.length : index % colors.length
   ];
+}
+
+/**
+ * Chart colors for an annotation's labels that do not depend on which of the
+ * config's labels a chart holds: green and red when the config has two labels,
+ * one good and one bad, and otherwise the categorical palette in config order.
+ * Labels the config does not list take the next colors alphabetically, so
+ * their colors agree only between charts that hold the same ones.
+ *
+ * @param annotationConfig - the annotation's config, when known
+ * @returns a function from a chart's labels to one color per label, in order
+ */
+export function useConfigLabelColors(
+  annotationConfig: AnnotationOptimizationConfig | undefined
+): (labels: ReadonlyArray<string>) => string[] {
+  const categoryColors = useCategoryChartColors();
+  const semanticColors = useSemanticChartColors();
+  const configLabels = (annotationConfig?.values ?? []).flatMap(({ label }) =>
+    label == null ? [] : [label]
+  );
+  const optimizations = getBinaryLabelOptimizations({
+    config: annotationConfig,
+    labels: configLabels,
+  });
+  return (labels) => {
+    const unlistedLabels = labels
+      .filter((label) => !configLabels.includes(label))
+      .sort();
+    const orderedLabels = [...configLabels, ...unlistedLabels];
+    return labels.map((label) => {
+      const index = orderedLabels.indexOf(label);
+      const isGood = optimizations?.[index];
+      if (isGood == null) {
+        return getCategoryChartColor({ index, colors: categoryColors });
+      }
+      return isGood ? semanticColors.success : semanticColors.danger;
+    });
+  };
 }

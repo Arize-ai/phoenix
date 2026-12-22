@@ -32,6 +32,9 @@ from phoenix.server.api.dataloaders.project_evaluator_latest_outcomes import (
 from phoenix.server.api.dataloaders.project_evaluator_run_counts import ProjectEvaluatorRunCounts
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
+from phoenix.server.api.input_types.ProjectEvaluatorEvaluationFilter import (
+    ProjectEvaluatorEvaluationFilter,
+)
 from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBucketSpec
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.api.types.AnnotationConfig import (
@@ -45,7 +48,10 @@ from phoenix.server.api.types.CostBreakdown import CostBreakdown
 from phoenix.server.api.types.DecisionScoringConfig import DecisionScoringConfig
 from phoenix.server.api.types.EvaluationActivity import (
     EVALUATION_ACTIVITY_RETENTION_NOTE,
+    EvaluationCountTimeSeries,
+    EvaluationCountTimeSeriesDataPoint,
     EvaluationLag,
+    closed_time_range,
     to_gql_evaluation_lag,
 )
 from phoenix.server.api.types.EvaluatorDistribution import (
@@ -76,6 +82,7 @@ from phoenix.server.evaluators.input_descriptions import (
 from phoenix.server.evaluators.results.annotations import result_annotation
 from phoenix.server.evaluators.results.evaluations import (
     EvaluatedTarget,
+    ResultLabel,
     get_latest_results,
     list_evaluated_targets,
 )
@@ -1695,6 +1702,33 @@ class ProjectEvaluator(Node):
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description=(
+            "Evaluations this evaluator completed in the range, per time bin, placed by when "
+            "each finished or was given up on. " + EVALUATION_ACTIVITY_RETENTION_NOTE
+        )
+    )
+    async def evaluation_count_time_series(
+        self,
+        info: Info[Context, None],
+        time_range: TimeRange,
+        time_bin_config: Optional[TimeBinConfig] = UNSET,
+    ) -> EvaluationCountTimeSeries:
+        start, end = closed_time_range(time_range)
+        counts = await info.context.data_loaders.project_evaluator_evaluation_counts.load(
+            (self.id, start, end, TimeBucketSpec.from_config(time_bin_config))
+        )
+        return EvaluationCountTimeSeries(
+            data=[
+                EvaluationCountTimeSeriesDataPoint(
+                    timestamp=point.timestamp,
+                    evaluated_count=point.evaluated_count,
+                    failed_count=point.failed_count,
+                )
+                for point in counts
+            ]
+        )
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
             "Distribution of one of this evaluator's outputs over all annotated targets in range: "
             "the output written under annotationName, or the primary output when it is omitted. "
             "Spans and traces filter on trace start time; sessions on session start time. "
@@ -1717,7 +1751,7 @@ class ProjectEvaluator(Node):
         )
         annotation_name, config = result_annotation(record, evaluator, annotation_name)
         return await resolve_evaluator_distribution(
-            db=info.context.db,
+            info,
             project_rowid=record.project_id,
             evaluation_target=record.evaluation_target,
             annotation_name=annotation_name,
@@ -1730,7 +1764,8 @@ class ProjectEvaluator(Node):
             "This evaluator's evaluations in the time range, newest first: each target with an "
             "annotation under one of the evaluator's annotation names, with the latest one per "
             "name. Spans and traces are placed by trace start time, sessions by session start "
-            "time, the same as distribution."
+            "time, the same as distribution. A filter keeps the evaluations with a matching "
+            "result."
         ),
         extensions=[RequireForwardPaginationExtension()],
     )
@@ -1740,11 +1775,21 @@ class ProjectEvaluator(Node):
         time_range: TimeRange,
         first: int,
         after: Optional[CursorString] = UNSET,
+        filter: Optional[ProjectEvaluatorEvaluationFilter] = UNSET,
     ) -> Connection[ProjectEvaluatorEvaluation]:
         if time_range.start is None:
             raise BadRequest("Start time is required")
         record = await self._get_record(info)
         annotation_names = await get_project_evaluator_annotation_names(info, record)
+        result_label: Optional[ResultLabel] = None
+        if filter:
+            evaluator = (
+                await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
+                if record.evaluator_id is not None
+                else None
+            )
+            annotation_name, _ = result_annotation(record, evaluator, filter.annotation_name)
+            result_label = ResultLabel(annotation_name=annotation_name, label=filter.label)
         position: Optional[EvaluatedTarget] = None
         if after:
             try:
@@ -1765,6 +1810,7 @@ class ProjectEvaluator(Node):
                 time_range=time_range,
                 after=position,
                 limit=first + 1,
+                result_label=result_label,
             )
             page = targets[:first]
             results = await get_latest_results(

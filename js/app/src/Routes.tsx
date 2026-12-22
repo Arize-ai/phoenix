@@ -14,7 +14,11 @@ import {
   createDataRouterNavigationStateSource,
   registerRouterNavigationStateSource,
 } from "@phoenix/agent/tools/navigation/routerStateRegistry";
-import { EXPERIMENT_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams";
+import {
+  EXPERIMENT_FILTER_CONDITION_PARAM,
+  PROJECT_EVALUATOR_LABEL_PARAM,
+  PROJECT_EVALUATOR_OUTPUT_PARAM,
+} from "@phoenix/constants/searchParams";
 import type { CopyFn } from "@phoenix/hooks/useMatchesWithCrumb";
 import type { DatasetEvaluatorDetailsLoaderData } from "@phoenix/pages/dataset/evaluators/datasetEvaluatorDetailsLoader";
 import { datasetEvaluatorDetailsLoader } from "@phoenix/pages/dataset/evaluators/datasetEvaluatorDetailsLoader";
@@ -264,6 +268,29 @@ export const revalidateUnlessOnlySearchChanges: ShouldRevalidateFunction = ({
   }
   return defaultShouldRevalidate;
 };
+
+const EVALUATION_SELECTION_PARAMS = [
+  PROJECT_EVALUATOR_OUTPUT_PARAM,
+  PROJECT_EVALUATOR_LABEL_PARAM,
+];
+
+// The project evaluator details loader holds the evaluator's run summary, so a
+// new time range refreshes it. The output and label chosen on the Evaluations
+// tab only narrow what that tab already shows.
+export const revalidateUnlessOnlyEvaluationSelectionChanges: ShouldRevalidateFunction =
+  ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
+    if (currentUrl.href === nextUrl.href) return defaultShouldRevalidate;
+    const [currentHref, nextHref] = [currentUrl, nextUrl].map((url) => {
+      const urlWithoutSelection = new URL(url);
+      EVALUATION_SELECTION_PARAMS.forEach((param) =>
+        urlWithoutSelection.searchParams.delete(param)
+      );
+      // Reads the same whether or not deleting a param re-encoded the rest.
+      urlWithoutSelection.searchParams.sort();
+      return urlWithoutSelection.href;
+    });
+    return currentHref === nextHref ? false : defaultShouldRevalidate;
+  };
 
 // :promptId's loader always revalidates so versions saved elsewhere show up,
 // except when opening or switching versions of the same prompt: its query
@@ -802,6 +829,9 @@ export const appRouteObjects = createRoutesFromElements(
                 path=":projectEvaluatorId"
                 element={<ProjectEvaluatorDetailsPage />}
                 loader={projectEvaluatorDetailsLoader}
+                shouldRevalidate={
+                  revalidateUnlessOnlyEvaluationSelectionChanges
+                }
                 handle={{
                   crumb: (data: ProjectEvaluatorDetailsLoaderData) =>
                     data?.evaluatorDisplayName ??
@@ -809,7 +839,7 @@ export const appRouteObjects = createRoutesFromElements(
                   agentRoute: {
                     label: "Project Evaluator Details",
                     description:
-                      "Inspect a project evaluator's configuration and scope policy — model, prompt template, or source code and sandbox for code evaluators, annotation output configs, input mapping, evaluation target, filter condition, sampling rate, enabled state, and whether tracing is on (the Advanced card) — a stats overview for the selected time range (evaluation run volume by status, scores and labels produced, LLM cost, last run and queue activity), its evaluations (each span, trace, or session it judged with the result it wrote), its metrics over time (scores and labels produced, evaluation run volume, latency percentiles, and LLM cost), a code evaluator's version history with diffs, and the traces its own runs produced. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
+                      "Inspect a project evaluator's configuration and scope policy — model, prompt template, or source code and sandbox for code evaluators, annotation output configs, input mapping, evaluation target, filter condition, sampling rate, enabled state, and whether tracing is on (the Advanced card) — a stats overview for the selected time range (evaluation run volume by status, scores and labels produced, LLM cost, last run and queue activity), its evaluations (each span, trace, or session it judged with the result it wrote, filterable by label, under charts of results over time, the label distribution, evaluated and failed evaluations, cost, and latency), its metrics over time (scores and labels produced, evaluation run volume, latency percentiles, and LLM cost), a code evaluator's version history with diffs, and the traces its own runs produced. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
                   },
                 }}
               >
