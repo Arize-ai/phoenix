@@ -243,55 +243,120 @@ description: "Trace the model calls and agent invocations your app sends to Amaz
 
 ## Evaluate with Amazon Bedrock
 
-Use a Bedrock model as the judge model for Phoenix evaluators. Phoenix calls Bedrock through LiteLLM, so install `litellm` and `boto3`.
+Use a Bedrock model as the judge model for Phoenix evaluators.
 
-{/* install: examples/docs/amazon-bedrock/python/pyproject.toml#evals */}
-```bash
-pip install arize-phoenix-evals litellm boto3
-```
+<Tabs>
+  <Tab title="Python" icon="python">
+    Phoenix calls Bedrock through LiteLLM, so install `litellm` and `boto3`.
 
-Use the `"litellm"` provider with a Bedrock model ID. LiteLLM reads AWS credentials from the standard environment variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION_NAME`.
+    {/* install: examples/docs/amazon-bedrock/python/pyproject.toml#evals */}
+    ```bash
+    pip install arize-phoenix-evals litellm boto3
+    ```
 
-{/* snippet: examples/docs/amazon-bedrock/python/evals.py#evals */}
-```python
-from phoenix.evals import LLM, evaluate_dataframe
-from phoenix.evals.metrics import FaithfulnessEvaluator
+    Use the `"litellm"` provider with a Bedrock model ID. LiteLLM reads AWS credentials from the standard environment variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION_NAME`.
 
-llm = LLM(provider="litellm", model="bedrock/us.anthropic.claude-sonnet-4-6")
-evaluator = FaithfulnessEvaluator(llm=llm)
-```
+    {/* snippet: examples/docs/amazon-bedrock/python/evals.py#evals */}
+    ```python
+    from phoenix.evals import LLM, evaluate_dataframe
+    from phoenix.evals.metrics import FaithfulnessEvaluator
 
-Score a dataframe with the evaluator:
+    llm = LLM(provider="litellm", model="bedrock/us.anthropic.claude-sonnet-4-6")
+    evaluator = FaithfulnessEvaluator(llm=llm)
+    ```
 
-{/* snippet: examples/docs/amazon-bedrock/python/evals.py#evaluate */}
-```python
-results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
-```
+    Score a dataframe with the evaluator:
+
+    {/* snippet: examples/docs/amazon-bedrock/python/evals.py#evaluate */}
+    ```python
+    results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    {/* install: js/examples/docs/amazon-bedrock/evals/package.json */}
+    ```bash
+    npm install @ai-sdk/amazon-bedrock @arizeai/phoenix-evals @aws-sdk/credential-providers
+    ```
+
+    Use the `bedrock` provider from the AI SDK with a Bedrock model ID. It reads AWS credentials from `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`, and the region from `AWS_REGION`.
+
+    {/* snippet: js/examples/docs/amazon-bedrock/evals/evals.ts#evals */}
+    ```typescript
+    import { bedrock } from "@ai-sdk/amazon-bedrock";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: bedrock("us.anthropic.claude-sonnet-4-6"),
+    });
+    ```
+
+    Score an example with the evaluator:
+
+    {/* snippet: js/examples/docs/amazon-bedrock/evals/evals.ts#evaluate */}
+    ```typescript
+    const result = await evaluator.evaluate({
+      input: "Why is the ocean salty?",
+      output: "Rivers carry dissolved minerals from rocks into the sea.",
+      context: "Rain weathers rocks; rivers carry the dissolved salts to the ocean.",
+    });
+    console.log(result.label, result.explanation);
+    ```
+  </Tab>
+</Tabs>
 
 ### Assume a role
 
-If you must assume an IAM role, put its credentials in the environment before you create the `LLM`. The example reads the role from `AWS_ROLE_ARN`.
+If you must assume an IAM role, use its temporary credentials.
 
-{/* snippet: examples/docs/amazon-bedrock/python/assume_role.py#assume-role */}
-```python
-import os
+<Tabs>
+  <Tab title="Python" icon="python">
+    Put the role's credentials in the environment before you create the `LLM`. The example reads the role from `AWS_ROLE_ARN`.
 
-import boto3
-from phoenix.evals import LLM
+    {/* snippet: examples/docs/amazon-bedrock/python/assume_role.py#assume-role */}
+    ```python
+    import os
 
-sts_client = boto3.client("sts")
-response = sts_client.assume_role(
-    RoleArn=os.environ["AWS_ROLE_ARN"],
-    RoleSessionName="PhoenixEvalsSession",
-)
+    import boto3
+    from phoenix.evals import LLM
 
-creds = response["Credentials"]
-os.environ["AWS_ACCESS_KEY_ID"] = creds["AccessKeyId"]
-os.environ["AWS_SECRET_ACCESS_KEY"] = creds["SecretAccessKey"]
-os.environ["AWS_SESSION_TOKEN"] = creds["SessionToken"]
+    sts_client = boto3.client("sts")
+    response = sts_client.assume_role(
+        RoleArn=os.environ["AWS_ROLE_ARN"],
+        RoleSessionName="PhoenixEvalsSession",
+    )
 
-llm = LLM(provider="litellm", model="bedrock/us.anthropic.claude-sonnet-4-6")
-```
+    creds = response["Credentials"]
+    os.environ["AWS_ACCESS_KEY_ID"] = creds["AccessKeyId"]
+    os.environ["AWS_SECRET_ACCESS_KEY"] = creds["SecretAccessKey"]
+    os.environ["AWS_SESSION_TOKEN"] = creds["SessionToken"]
+
+    llm = LLM(provider="litellm", model="bedrock/us.anthropic.claude-sonnet-4-6")
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    Give the provider a `credentialProvider` that assumes the role. The example reads the role from `AWS_ROLE_ARN`.
+
+    {/* snippet: js/examples/docs/amazon-bedrock/evals/assume-role.ts#assume-role */}
+    ```typescript
+    import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+    import { fromTemporaryCredentials } from "@aws-sdk/credential-providers";
+
+    const bedrock = createAmazonBedrock({
+      credentialProvider: fromTemporaryCredentials({
+        params: {
+          RoleArn: process.env.AWS_ROLE_ARN,
+          RoleSessionName: "PhoenixEvalsSession",
+        },
+      }),
+    });
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: bedrock("us.anthropic.claude-sonnet-4-6"),
+    });
+    ```
+  </Tab>
+</Tabs>
 
 ## Related
 

@@ -60,29 +60,65 @@ description: "Trace every call your app makes to Mistral models through the Mist
 
 ## Evaluate with MistralAI
 
-Use a Mistral model as the judge model for Phoenix evaluators. The `LLM` wrapper calls Mistral through LiteLLM, so install `litellm` with the evals package.
+Use a Mistral model as the judge model for Phoenix evaluators.
 
-{/* install: examples/docs/mistralai/python/pyproject.toml#evals */}
-```bash
-pip install arize-phoenix-evals litellm
-```
+<Tabs>
+  <Tab title="Python" icon="python">
+    The `LLM` wrapper calls Mistral through LiteLLM, so install `litellm` with the evals package.
 
-LiteLLM reads `MISTRAL_API_KEY` from the environment. Prefix the model name with `mistral/`.
+    {/* install: examples/docs/mistralai/python/pyproject.toml#evals */}
+    ```bash
+    pip install arize-phoenix-evals litellm
+    ```
 
-{/* snippet: examples/docs/mistralai/python/evals.py#evals */}
-```python
-from phoenix.evals import LLM
+    LiteLLM reads `MISTRAL_API_KEY` from the environment. Prefix the model name with `mistral/`.
 
-llm = LLM(provider="litellm", model="mistral/mistral-large-latest")
-```
+    {/* snippet: examples/docs/mistralai/python/evals.py#evals */}
+    ```python
+    from phoenix.evals import LLM
 
-To check the connection, generate text with the model:
+    llm = LLM(provider="litellm", model="mistral/mistral-large-latest")
+    ```
 
-{/* snippet: examples/docs/mistralai/python/evals.py#generate */}
-```python
-response = llm.generate_text(prompt="Hello there, how are you?")
-print(response)
-```
+    To check the connection, generate text with the model:
+
+    {/* snippet: examples/docs/mistralai/python/evals.py#generate */}
+    ```python
+    response = llm.generate_text(prompt="Hello there, how are you?")
+    print(response)
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    {/* install: js/examples/docs/mistralai/evals/package.json */}
+    ```bash
+    npm install @ai-sdk/mistral @arizeai/phoenix-evals
+    ```
+
+    The `mistral` provider from the AI SDK reads `MISTRAL_API_KEY` from the environment.
+
+    {/* snippet: js/examples/docs/mistralai/evals/evals.ts#evals */}
+    ```typescript
+    import { mistral } from "@ai-sdk/mistral";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: mistral("mistral-large-latest"),
+    });
+    ```
+
+    Score an example with the evaluator:
+
+    {/* snippet: js/examples/docs/mistralai/evals/evals.ts#evaluate */}
+    ```typescript
+    const result = await evaluator.evaluate({
+      input: "What is the capital of France?",
+      output: "Paris is the capital of France.",
+      context: "Paris is the capital and largest city of France.",
+    });
+    console.log(result.label, result.explanation);
+    ```
+  </Tab>
+</Tabs>
 
 ## Related
 

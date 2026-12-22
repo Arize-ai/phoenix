@@ -236,64 +236,96 @@ description: "Trace every call your app makes to Gemini through the Google Gen A
 
 ## Evaluate with Google
 
-Use Gemini as the judge model for Phoenix evaluators. The `"google"` provider calls Gemini through the Google Gen AI SDK, and needs `google-genai` 1.0.0 or later.
+Use Gemini as the judge model for Phoenix evaluators.
 
-{/* install: examples/docs/google-gen-ai/python/pyproject.toml#evals */}
-```bash
-pip install arize-phoenix-evals google-genai
-```
+<Tabs>
+  <Tab title="Python" icon="python">
+    {/* install: examples/docs/google-gen-ai/python/pyproject.toml#evals */}
+    ```bash
+    pip install arize-phoenix-evals google-genai
+    ```
 
-To use the Gemini Developer API, set `GOOGLE_API_KEY` or `GEMINI_API_KEY`:
+    The `"google"` provider calls Gemini through the Google Gen AI SDK, and needs `google-genai` 1.0.0 or later. To use the Gemini Developer API, set `GOOGLE_API_KEY` or `GEMINI_API_KEY`:
 
-```bash
-export GOOGLE_API_KEY=your_api_key_here
-```
+    ```bash
+    export GOOGLE_API_KEY=your_api_key_here
+    ```
 
-Create the `LLM` and score an example with an evaluator:
+    Create the `LLM` and score an example with an evaluator:
 
-{/* snippet: examples/docs/google-gen-ai/python/evals.py#evals */}
-```python
-from phoenix.evals import LLM
-from phoenix.evals.metrics import FaithfulnessEvaluator
+    {/* snippet: examples/docs/google-gen-ai/python/evals.py#evals */}
+    ```python
+    from phoenix.evals import LLM
+    from phoenix.evals.metrics import FaithfulnessEvaluator
 
-llm = LLM(provider="google", model="gemini-2.5-flash")
+    llm = LLM(provider="google", model="gemini-2.5-flash")
 
-evaluator = FaithfulnessEvaluator(llm=llm)
-result = evaluator.evaluate(
-    eval_input={
-        "input": "What is the capital of France?",
-        "output": "Paris is the capital of France.",
-        "context": "Paris is the capital and largest city of France.",
-    }
-)
-result[0].pretty_print()
-```
+    evaluator = FaithfulnessEvaluator(llm=llm)
+    result = evaluator.evaluate(
+        eval_input={
+            "input": "What is the capital of France?",
+            "output": "Paris is the capital of France.",
+            "context": "Paris is the capital and largest city of France.",
+        }
+    )
+    result[0].pretty_print()
+    ```
 
-To use Vertex AI, pass `vertexai=True` with your Google Cloud project and location. The example reads the project from `GOOGLE_CLOUD_PROJECT`:
+    To use Vertex AI, pass `vertexai=True` with your Google Cloud project and location. The example reads the project from `GOOGLE_CLOUD_PROJECT`:
 
-{/* snippet: examples/docs/google-gen-ai/python/vertexai_evals.py#vertexai */}
-```python
-import os
+    {/* snippet: examples/docs/google-gen-ai/python/vertexai_evals.py#vertexai */}
+    ```python
+    import os
 
-from phoenix.evals import LLM
+    from phoenix.evals import LLM
 
-llm = LLM(
-    provider="google",
-    model="gemini-2.5-flash",
-    vertexai=True,
-    project=os.environ["GOOGLE_CLOUD_PROJECT"],
-    location="us-central1",
-)
-```
+    llm = LLM(
+        provider="google",
+        model="gemini-2.5-flash",
+        vertexai=True,
+        project=os.environ["GOOGLE_CLOUD_PROJECT"],
+        location="us-central1",
+    )
+    ```
 
-The `"vertex"` provider calls Vertex AI through LiteLLM instead, as [Evaluate with Vertex AI](/docs/phoenix/integrations/llm-providers/vertexai#evaluate-with-vertex-ai) shows.
+    The `"vertex"` provider calls Vertex AI through LiteLLM instead, as [Evaluate with Vertex AI](/docs/phoenix/integrations/llm-providers/vertexai#evaluate-with-vertex-ai) shows.
 
-The `"google"` provider supports every Gemini model in the Google Gen AI SDK, including:
+    The `"google"` provider supports every Gemini model in the Google Gen AI SDK, including:
 
-* `gemini-2.5-flash` (default)
-* `gemini-2.5-flash-001`
-* `gemini-3.6-flash`
-* `gemini-3.1-pro-preview`
+    * `gemini-2.5-flash` (default)
+    * `gemini-2.5-flash-001`
+    * `gemini-3.6-flash`
+    * `gemini-3.1-pro-preview`
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    {/* install: js/examples/docs/google-gen-ai/evals/package.json */}
+    ```bash
+    npm install @ai-sdk/google @arizeai/phoenix-evals
+    ```
+
+    The `google` provider from the AI SDK calls the Gemini Developer API and reads `GOOGLE_GENERATIVE_AI_API_KEY` from the environment.
+
+    Create the evaluator and score an example:
+
+    {/* snippet: js/examples/docs/google-gen-ai/evals/evals.ts#evals */}
+    ```typescript
+    import { google } from "@ai-sdk/google";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: google("gemini-2.5-flash"),
+    });
+    const result = await evaluator.evaluate({
+      input: "What is the capital of France?",
+      output: "Paris is the capital of France.",
+      context: "Paris is the capital and largest city of France.",
+    });
+    console.log(result.label, result.explanation);
+    ```
+
+    To use Vertex AI, use the `vertex` provider from `@ai-sdk/google-vertex`, as [Evaluate with Vertex AI](/docs/phoenix/integrations/llm-providers/vertexai#evaluate-with-vertex-ai) shows.
+  </Tab>
+</Tabs>
 
 <Note>
 We acknowledge [Siddharth Sahu](https://github.com/sahusiddharth) for this valuable contribution and support.

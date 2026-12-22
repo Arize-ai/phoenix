@@ -67,47 +67,117 @@ description: "Trace every call your app makes through LiteLLM or LiteLLM Proxy, 
 
 ## Evaluate with LiteLLM
 
-Use any model that LiteLLM supports as the judge model for Phoenix evaluators. Requires `litellm>=1.0.3`.
+Use any model that LiteLLM supports as the judge model for Phoenix evaluators.
 
-{/* install: examples/docs/litellm/python/pyproject.toml#evals */}
-```bash
-pip install arize-phoenix-evals litellm
-```
+<Tabs>
+  <Tab title="Python" icon="python">
+    Requires `litellm>=1.0.3`.
 
-LiteLLM supports [more than 100 providers](https://docs.litellm.ai/docs/providers). Set the environment variables for your provider before you create the `LLM`. For provider-specific configuration, see [LiteLLM provider params](https://docs.litellm.ai/docs/completion/input#provider-specific-params).
+    {/* install: examples/docs/litellm/python/pyproject.toml#evals */}
+    ```bash
+    pip install arize-phoenix-evals litellm
+    ```
 
-{/* snippet: examples/docs/litellm/python/evals.py#evals */}
-```python
-from phoenix.evals import LLM, evaluate_dataframe
-from phoenix.evals.metrics import FaithfulnessEvaluator
+    LiteLLM supports [more than 100 providers](https://docs.litellm.ai/docs/providers). Set the environment variables for your provider before you create the `LLM`. For provider-specific configuration, see [LiteLLM provider params](https://docs.litellm.ai/docs/completion/input#provider-specific-params).
 
-llm = LLM(provider="litellm", model="gpt-4o")
-evaluator = FaithfulnessEvaluator(llm=llm)
-```
+    {/* snippet: examples/docs/litellm/python/evals.py#evals */}
+    ```python
+    from phoenix.evals import LLM, evaluate_dataframe
+    from phoenix.evals.metrics import FaithfulnessEvaluator
 
-Score a dataframe with the evaluator:
+    llm = LLM(provider="litellm", model="gpt-4o")
+    evaluator = FaithfulnessEvaluator(llm=llm)
+    ```
 
-{/* snippet: examples/docs/litellm/python/evals.py#evaluate */}
-```python
-results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
-```
+    Score a dataframe with the evaluator:
+
+    {/* snippet: examples/docs/litellm/python/evals.py#evaluate */}
+    ```python
+    results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    LiteLLM is a Python library, so TypeScript calls a [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) through its OpenAI-compatible API.
+
+    {/* install: js/examples/docs/litellm/evals/package.json */}
+    ```bash
+    npm install @ai-sdk/openai-compatible @arizeai/phoenix-evals
+    ```
+
+    The example reads the proxy URL from `LITELLM_PROXY_URL` and its key from `LITELLM_API_KEY`. The model name is a model that the proxy serves. `supportsStructuredOutputs` makes the provider ask for the evaluator's JSON schema, which the evaluator needs to read the label.
+
+    {/* snippet: js/examples/docs/litellm/evals/evals.ts#evals */}
+    ```typescript
+    import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const litellm = createOpenAICompatible({
+      name: "litellm",
+      baseURL: process.env.LITELLM_PROXY_URL ?? "http://localhost:4000",
+      apiKey: process.env.LITELLM_API_KEY,
+      supportsStructuredOutputs: true,
+    });
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: litellm("gpt-4o"),
+    });
+    ```
+
+    Score an example with the evaluator:
+
+    {/* snippet: js/examples/docs/litellm/evals/evals.ts#evaluate */}
+    ```typescript
+    const result = await evaluator.evaluate({
+      input: "What's the capital of China?",
+      output: "The capital of China is Beijing.",
+      context: "Beijing is the capital of the People's Republic of China.",
+    });
+    console.log(result.label, result.explanation);
+    ```
+  </Tab>
+</Tabs>
 
 ### Ollama
 
-To use a local Ollama model, set the URL of your Ollama server:
+To use a local Ollama model as the judge model:
 
-```bash
-export OLLAMA_API_BASE="http://localhost:11434"
-```
+<Tabs>
+  <Tab title="Python" icon="python">
+    Set the URL of your Ollama server:
 
-Then give the model name with the `ollama/` prefix:
+    ```bash
+    export OLLAMA_API_BASE="http://localhost:11434"
+    ```
 
-{/* snippet: examples/docs/litellm/python/ollama_evals.py#ollama */}
-```python
-from phoenix.evals import LLM
+    Then give the model name with the `ollama/` prefix:
 
-llm = LLM(provider="litellm", model="ollama/llama3")
-```
+    {/* snippet: examples/docs/litellm/python/ollama_evals.py#ollama */}
+    ```python
+    from phoenix.evals import LLM
+
+    llm = LLM(provider="litellm", model="ollama/llama3")
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    Ollama serves an OpenAI-compatible API, so the same provider calls it directly. The example reads the server URL from `OLLAMA_API_BASE` and the model from `OLLAMA_MODEL`:
+
+    {/* snippet: js/examples/docs/litellm/evals/ollama.ts#ollama */}
+    ```typescript
+    import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const ollama = createOpenAICompatible({
+      name: "ollama",
+      baseURL: `${process.env.OLLAMA_API_BASE ?? "http://localhost:11434"}/v1`,
+      supportsStructuredOutputs: true,
+    });
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: ollama(process.env.OLLAMA_MODEL ?? "llama3"),
+    });
+    ```
+  </Tab>
+</Tabs>
 
 ## Related
 
