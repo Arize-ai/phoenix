@@ -209,6 +209,7 @@ def factory_chore(
     monkeypatch.setenv("FACTORY_GITHUB_LOGIN", FACTORY_LOGIN)
     monkeypatch.setenv("PR_AUTHOR", FACTORY_LOGIN)
     ready_pr["isCrossRepository"] = False
+    ready_pr["baseRefName"] = "main"
     return github_and_session
 
 
@@ -291,6 +292,7 @@ def test_automatic_review_reviews_chores_with_other_changes(
         ({"PR_AUTHOR": ""}, {}),
         ({"FACTORY_GITHUB_LOGIN": ""}, {}),
         ({}, {"isCrossRepository": True}),
+        ({}, {"baseRefName": "release-22.x"}),
     ],
 )
 def test_automatic_review_reviews_release_branches_from_anyone_else(
@@ -316,6 +318,18 @@ def test_automatic_review_reviews_a_dependabot_lockfile_bump(
 ) -> None:
     monkeypatch.setenv("PR_AUTHOR", "dependabot[bot]")
     use_chore(factory_chore, ready_pr, ("dependabot/uv/filelock-4.3.0", ["uv.lock"]))  # #18514
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_automatic_review_reviews_a_chore_with_too_many_files_to_list(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    branch, paths = CHANGESETS_RELEASE
+    changesets = [f"js/.changeset/change-{n}.md" for n in range(review.MAX_GENERATED_CHORE_PATHS)]
+    use_chore(factory_chore, ready_pr, (branch, [*paths, *changesets]))
 
     review.run_start(args=start_args())
 

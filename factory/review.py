@@ -159,6 +159,9 @@ GENERATED_CHORES = (
         re.compile(r"kustomize/base/phoenix\.yaml|helm/(Chart\.yaml|values\.yaml|README\.md)"),
     ),
 )
+# Generated PRs change a dozen or so paths. The files API stops at 3,000 files, so a longer
+# list could hide one past the end.
+MAX_GENERATED_CHORE_PATHS = 100
 
 
 def read_pr(*, pr_number: int) -> dict[str, Any]:
@@ -746,6 +749,9 @@ def find_generated_chore(*, pr: dict[str, Any], head_sha: str) -> Optional[str]:
         factory_login = os.environ.get("FACTORY_GITHUB_LOGIN", "")
         if not factory_login or author != factory_login or pr["isCrossRepository"]:
             return None
+        # Every generator targets main.
+        if pr["baseRefName"] != "main":
+            return None
         chore = next(
             (chore for chore in GENERATED_CHORES if chore.branch.fullmatch(pr["headRefName"])),
             None,
@@ -756,7 +762,9 @@ def find_generated_chore(*, pr: dict[str, Any], head_sha: str) -> Optional[str]:
         # The files API lists the current head, so the head must not have moved meanwhile.
         if read_pr(pr_number=pr["number"])["headRefOid"] != head_sha:
             return None
-        if not paths or not all(chore.paths.fullmatch(path) for path in paths):
+        if not 0 < len(paths) <= MAX_GENERATED_CHORE_PATHS:
+            return None
+        if not all(chore.paths.fullmatch(path) for path in paths):
             return None
         return chore.name
     except Exception as error:
