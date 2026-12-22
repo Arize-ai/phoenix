@@ -453,6 +453,7 @@ jobs:
             scripts/test_sync_docs_snippets.py
             scripts/sync_integration_cards.py
             scripts/test_sync_integration_cards.py
+            .agents/skills/phoenix-docs/assets/cards/cards.toml
             docs.json
             docs/
             examples/docs/
