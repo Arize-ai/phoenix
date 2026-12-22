@@ -1074,6 +1074,48 @@ class TestAtifV2Roots:
         }
         assert sum(span.get("parent_id") in tool_ids for span in agent_roots(from_v2)) == 1
 
+    def test_v2_subagent_continuation_stays_beneath_its_caller(self, tmp_path: Path) -> None:
+        parent = trajectory()
+        parent["steps"][1]["tool_calls"] = [
+            {"tool_call_id": "call-1", "function_name": "delegate", "arguments": {}}
+        ]
+        parent["steps"][1]["observation"] = {
+            "results": [
+                {
+                    "source_call_id": "call-1",
+                    "content": "delegated",
+                    "subagent_trajectory_ref": [
+                        {"trajectory_id": "child-original", "trajectory_path": "child.json"}
+                    ],
+                }
+            ]
+        }
+        child = trajectory(session_id="child-session")
+        child["trajectory_id"] = "child-original"
+        child["continued_trajectory_ref"] = "child.cont-1.json"
+        child_continuation = trajectory(session_id="child-session-cont-1")
+        child_continuation["trajectory_id"] = "child-original-cont-1"
+        child_continuation["steps"][-1]["message"] = "Child finished"
+        linked = {"child.json": child, "child.cont-1.json": child_continuation}
+        write(tmp_path / "v1/task-a__1/agent/trajectory.json", parent)
+        for name, document in linked.items():
+            write(tmp_path / f"v1/task-a__1/agent/{name}", document)
+        write_v2(tmp_path / "v2/task-a__1/agent/trajectory.atif.jsonl", parent, linked=linked)
+
+        from_v1 = build(tmp_path / "v1")
+        from_v2 = build(tmp_path / "v2")
+
+        assert from_v1 is not None and from_v2 is not None
+        assert summarize_span_tree(from_v2) == summarize_span_tree(from_v1)
+        names = {span["context"]["span_id"]: span["name"] for span in from_v2.spans}
+        assert sorted(
+            (span["name"], names.get(span.get("parent_id"))) for span in agent_roots(from_v2)
+        ) == [
+            ("terminus-2", "delegate"),
+            ("terminus-2", "harbor.trial task-a"),
+            ("terminus-2 (continuation 1)", "delegate"),
+        ]
+
     def test_v1_root_is_read_when_both_versions_exist(self, tmp_path: Path) -> None:
         newer = trajectory()
         newer["steps"][-1]["message"] = "From v2"
