@@ -3,13 +3,22 @@ packages:
   - packages/*
   - examples/apps/*
   - examples/docs/*
+  - examples/docs/*/evals
   - benchmarks/*
 
 # Versions of the third-party packages the docs examples (examples/docs/*)
 # share. Dependabot bumps these entries; see .github/dependabot.yml.
 catalog:
+  "@ai-sdk/anthropic": ^4.0.125
+  "@ai-sdk/azure": ^4.0.149
+  "@ai-sdk/openai": ^4.0.141
+  "@anthropic-ai/sdk": ^1.16.0
   "@arizeai/openinference-instrumentation-openai": ^4.4.0
+  "@langchain/anthropic": ^1.6.0
+  "@langchain/core": ^1.5.6
   "@types/node": ^26.6.6
+  ai: ^7.1.15
+  langchain: ^1.6.0
   openai: ^7.30.1
   tsx: ^4.23.15
   typescript: ^7.0.2
@@ -56,6 +65,9 @@ packageExtensions:
   # The OpenInference instrumentations import the SDK they patch for its types
   # without declaring it, so each docs example would type-check against
   # whichever SDK version pnpm hoists. As a peer, it resolves to the example's.
+  "@arizeai/openinference-instrumentation-anthropic":
+    peerDependencies:
+      "@anthropic-ai/sdk": "*"
   "@arizeai/openinference-instrumentation-openai":
     peerDependencies:
       openai: "*"

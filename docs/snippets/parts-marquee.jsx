@@ -26,11 +26,11 @@ export const PartsMarquee = ({ set, rows }) => {
           parts: [
             { name: "LangGraph", href: "/docs/phoenix/integrations/python/langgraph", logo: "langgraph" },
             { name: "Claude Agent SDK", href: "/docs/phoenix/integrations/typescript/claude-agent-sdk", logo: "claude" },
-            { name: "OpenAI Agents SDK", href: "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing", logo: "openai" },
+            { name: "OpenAI Agents", href: "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing", logo: "openai" },
             { name: "Vercel AI SDK", href: "/docs/phoenix/integrations/typescript/vercel", logo: "vercel" },
             { name: "Mastra", href: "/docs/phoenix/integrations/typescript/mastra", logo: "mastra" },
             { name: "LlamaIndex", href: "/docs/phoenix/integrations/python/llamaindex", logo: "llamaindex" },
-            { name: "LangChain", href: "/docs/phoenix/integrations/python/langchain", logo: "langchain" },
+            { name: "LangChain", href: "/docs/phoenix/integrations/agent-frameworks/langchain", logo: "langchain" },
             { name: "CrewAI", href: "/docs/phoenix/integrations/python/crewai", logo: "crewai" },
             { name: "Google ADK", href: "/docs/phoenix/integrations/python/google-adk", logo: "adk" },
             { name: "Pydantic AI", href: "/docs/phoenix/integrations/python/pydantic", logo: "pydantic" },

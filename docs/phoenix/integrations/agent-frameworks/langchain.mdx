@@ -1,0 +1,138 @@
+---
+title: "LangChain"
+description: "Trace every chain, agent, model call and tool call in your LangChain app, in Python or TypeScript."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript | Chain, LLM, prompt and tool spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-langchain) and [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-langchain) |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/langchain/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-langchain langchain_openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, LangChain here.
+
+        {/* snippet: examples/docs/langchain/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "langchain-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Run a chain as usual. `ChatOpenAI` reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/langchain/python/app.py#run */}
+        ```python app.py
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_openai import ChatOpenAI
+
+        prompt = ChatPromptTemplate.from_template("{x} {y} {z}?").partial(x="why is", z="blue")
+        chain = prompt | ChatOpenAI(model="gpt-5.6-terra")
+        response = chain.invoke(dict(y="sky"))
+        print(response.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each chain run is a trace: a CHAIN span for the chain, with PROMPT and LLM spans for its steps. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-langchain/examples).
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        Instrumentation 4.0.0 and later supports LangChain 1.0 and later. For older versions of LangChain, use [`@arizeai/openinference-instrumentation-langchain-v0`](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-langchain-v0), which still gets patches.
+
+        {/* install: js/examples/docs/langchain/package.json */}
+        ```bash
+        npm install @arizeai/openinference-instrumentation-langchain @arizeai/phoenix-otel @langchain/anthropic @langchain/core langchain zod
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. Instrument the `@langchain/core/callbacks/manager` module by hand, because `@langchain/core` has no traditional module structure.
+
+        {/* snippet: js/examples/docs/langchain/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { LangChainInstrumentation } from "@arizeai/openinference-instrumentation-langchain";
+        import { register } from "@arizeai/phoenix-otel";
+        import * as CallbackManagerModule from "@langchain/core/callbacks/manager";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "langchain-app",
+        });
+
+        // LangChain has no traditional module structure, so instrument its
+        // callbacks manager by hand.
+        const instrumentation = new LangChainInstrumentation();
+        instrumentation.manuallyInstrument(CallbackManagerModule);
+        ```
+      </Step>
+      <Step title="Run your app">
+        <Warning>
+        `@langchain/anthropic` calls Claude through `@anthropic-ai/sdk`, which records its own spans from 0.134.0. Set `ANTHROPIC_OPEN_TELEMETRY=false` so that each model call appears once in Phoenix.
+        </Warning>
+
+        Import `instrumentation.ts` first, then build your agent as usual. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/langchain/app.ts */}
+        ```typescript app.ts
+        import { createAgent, tool } from "langchain";
+        import * as z from "zod";
+
+        import { provider } from "./instrumentation.js";
+
+        const getWeather = tool(({ city }) => `It's always sunny in ${city}!`, {
+          name: "get_weather",
+          description: "Get the weather for a given city",
+          schema: z.object({
+            city: z.string(),
+          }),
+        });
+
+        const agent = createAgent({
+          model: "claude-sonnet-5-5",
+          tools: [getWeather],
+        });
+
+        try {
+          console.log(
+            await agent.invoke({
+              messages: [{ role: "user", content: "What's the weather in Tokyo?" }],
+            })
+          );
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace, with CHAIN spans for the agent's steps and LLM spans for the model calls.
+
+        <Frame>
+          <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/langgraphjs.png" alt="LangGraph JavaScript agent trace with nested spans in Phoenix" />
+        </Frame>
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langgraph.avif" href="/docs/phoenix/integrations/python/langgraph" title="LangGraph"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/java/langchain4j" title="LangChain4j"/>
+</Columns>

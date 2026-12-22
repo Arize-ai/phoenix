@@ -86,7 +86,7 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 
 | Detection signal | Integration | Doc URL |
 |---|---|---|
-| `langchain` | LangChain | https://arize.com/docs/phoenix/integrations/python/langchain |
+| `langchain` | LangChain | https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain |
 | `langgraph` | LangGraph | https://arize.com/docs/phoenix/integrations/python/langgraph |
 | `llama_index` | LlamaIndex | https://arize.com/docs/phoenix/integrations/python/llamaindex |
 | `crewai` | CrewAI | https://arize.com/docs/phoenix/integrations/python/crewai |
@@ -111,7 +111,7 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 
 | Detection signal | Integration | Doc URL |
 |---|---|---|
-| `langchain` or `@langchain/core` (in `package.json`) | LangChain JS | https://arize.com/docs/phoenix/integrations/typescript/langchain |
+| `langchain` or `@langchain/core` (in `package.json`) | LangChain JS | https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain |
 | `@mastra/core` (in `package.json`) | Mastra | https://arize.com/docs/phoenix/integrations/typescript/mastra |
 | `@vercel/ai` or `ai` (in `package.json` — **must** be corroborated by `@vercel/ai` in dependencies or `import { ... } from 'ai'` in source) | Vercel AI SDK | https://arize.com/docs/phoenix/integrations/typescript/vercel |
 | `@i-am-bee` (in `package.json`) | BeeAI JS | https://arize.com/docs/phoenix/integrations/typescript/beeai |

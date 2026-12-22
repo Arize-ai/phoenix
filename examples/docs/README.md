@@ -5,7 +5,7 @@ The runnable code behind the code blocks in the Phoenix docs. Each page that sho
 | Language | Where | Toolchain |
 | --- | --- | --- |
 | Python | `examples/docs/<page>/python/` | A member of the uv workspace in this directory, with its own `uv.lock` |
-| TypeScript | `js/examples/docs/<page>/` | A member of the pnpm workspace in `js/` |
+| TypeScript | `js/examples/docs/<page>/`, and `js/examples/docs/<page>/evals/` for the page's Evaluate section | Members of the pnpm workspace in `js/` |
 | Go | `examples/docs/<page>/go/` | A plain Go module |
 
 The examples use the Phoenix packages from this checkout: Python through the path sources in `pyproject.toml`, TypeScript through `workspace:*`. Third-party versions come from `uv.lock`, the pnpm catalog in `js/pnpm-workspace.yaml`, and each Go module's `go.sum`.
