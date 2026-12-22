@@ -1642,11 +1642,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "3.32.7"
+version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0f/59/e19834834cb01a32febfbb0f8a23a9088088f5d45991824ff2bc3b5e8acb/filelock-3.32.7.tar.gz", hash = "sha256:37b8a3d9811b0f9aef7e5ec5c71bb320de52df51e6ca9bcd6f5ad81187660da7", size = 225154, upload-time = "2026-09-16T00:24:20.907Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/bf/a895b0b8e83d0a64d134f658e393e83998abfc22bbb8b58181ce55268706/filelock-4.3.0.tar.gz", hash = "sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1", size = 742199, upload-time = "2026-11-22T02:15:03.187Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/df/31098c5aeb4d966b553641472bd55fcf5fdfac953549894b8a765ba44e91/filelock-3.32.7-py3-none-any.whl", hash = "sha256:65ff0d0190ea42038b32bda4b77834fb05be2cad4c5b9b01aa4dfb3614536e52", size = 100157, upload-time = "2026-09-16T00:24:19.543Z" },
+    { url = "https://files.pythonhosted.org/packages/68/66/870b527908a06c7ec0e91239bd2c4d0bb22921efd4f915428b4e47d461a6/filelock-4.3.0-py3-none-any.whl", hash = "sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979", size = 244553, upload-time = "2026-11-22T02:15:01.667Z" },
 ]
 
 [[package]]
@@ -4652,7 +4652,7 @@ wheels = [
 
 [[package]]
 name = "together"
-version = "3.7.0"
+version = "2.36.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -4667,9 +4667,9 @@ dependencies = [
     { name = "types-pyyaml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/14/f3/9839d0bef2381ae84b80554b1e3b3220568a973d768e9801a813084f39d0/together-3.7.0.tar.gz", hash = "sha256:f0fd957320d30cfe3b30badbad38eeb68a37c75e5446164b2c6736da079125ce", size = 1209074, upload-time = "2026-12-11T17:45:55.255Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e1/ff/7d6393b5dbf2e218adad67c4166327f3156df7302528e20b285a54ce5428/together-2.36.0.tar.gz", hash = "sha256:a1b1c0d7a74d590935ebfa05d6611293bef5abdd33a12295796decb1f872b0e4", size = 866905, upload-time = "2026-09-23T15:43:34.273Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/65/e5/e82c9a2c0aec468cebbe0260f8bec531d50437c02aad07cf178e3c1d842d/together-3.7.0-py3-none-any.whl", hash = "sha256:05044a06ec03e014baec914b2989fe4f63aeb8e3bb8db3c191a5bad53ca6d951", size = 967284, upload-time = "2026-12-11T17:45:53.693Z" },
+    { url = "https://files.pythonhosted.org/packages/54/b5/df3fbeb9ba3db8dc2538b8fb023bc0c122025a6481d48346da6508ec120c/together-2.36.0-py3-none-any.whl", hash = "sha256:8b3d1216aeb0e5121c2d723453a3aa4c764ca77a8db29858409f9016baccf41d", size = 749402, upload-time = "2026-09-23T15:43:32.936Z" },
 ]
 
 [[package]]
