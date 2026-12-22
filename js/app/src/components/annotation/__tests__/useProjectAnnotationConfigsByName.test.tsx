@@ -12,6 +12,9 @@ import { getOptimizationValueFromConfig } from "../optimizationUtils";
 import { useProjectAnnotationConfigsByName } from "../useProjectAnnotationConfigsByName";
 import type { useProjectAnnotationConfigsByNameTestQuery } from "./__generated__/useProjectAnnotationConfigsByNameTestQuery.graphql";
 
+/** Every map the hook returned, in render order. */
+const renderedConfigs: ReadonlyMap<string, unknown>[] = [];
+
 function ConfigScores({ names }: { names: string[] }) {
   const data = useLazyLoadQuery<useProjectAnnotationConfigsByNameTestQuery>(
     graphql`
@@ -30,6 +33,7 @@ function ConfigScores({ names }: { names: string[] }) {
     { names, first: names.length }
   );
   const configs = useProjectAnnotationConfigsByName(data.node);
+  renderedConfigs.push(configs);
   return names.map((name) => (
     <div key={name} data-name={name}>
       {String(
@@ -94,6 +98,7 @@ describe("project annotation display configs", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
+    renderedConfigs.length = 0;
   });
 
   afterEach(() => {
@@ -208,6 +213,41 @@ describe("project annotation display configs", () => {
         }),
       ],
     });
+    expect(scores()).toEqual(["-1"]);
+  });
+
+  it("keeps the same map when the project data changes but its configs do not", async () => {
+    const environment = await renderScores({
+      names: ["manual"],
+      evaluators: [
+        projectEvaluator({
+          name: "manual",
+          outputs: [outputConfig({ id: "evaluator-config" })],
+        }),
+      ],
+      configs: [
+        outputConfig({
+          name: "manual",
+          direction: "MINIMIZE",
+          id: "manual-config",
+        }),
+      ],
+    });
+    const rendersBeforeUpdate = renderedConfigs.length;
+
+    // the project config overrides this one, so the map's content is unchanged
+    await act(async () => {
+      environment.commitUpdate((store) => {
+        store
+          .get("evaluator-config")!
+          .setValue("NONE", "optimizationDirection");
+      });
+    });
+
+    expect(renderedConfigs.length).toBeGreaterThan(rendersBeforeUpdate);
+    expect(renderedConfigs.at(-1)).toBe(
+      renderedConfigs[rendersBeforeUpdate - 1]
+    );
     expect(scores()).toEqual(["-1"]);
   });
 });
