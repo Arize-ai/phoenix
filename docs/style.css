@@ -780,6 +780,36 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
   }
 }
 
+/* The integrations index lists a hundred cards, so each one is a compact
+   tile. The logo art centres its mark in the middle two fifths of the canvas,
+   so a short band cropped from the centre keeps the whole mark. */
+.card-group:has(img[src*='/docs-cards/integrations/']) {
+  gap: 0 12px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) .card {
+  margin-block: 6px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-image'] {
+  height: 56px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-content-container'] {
+  padding: 10px 14px 12px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-content-container'] h2 {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-content-container'] .prose {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .frame.frame {
   background: var(--px-surface);
   border: 1px solid var(--px-line);
