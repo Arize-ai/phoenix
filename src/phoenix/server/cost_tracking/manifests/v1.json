@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T13:06:20Z",
-  "models_sha256": "ba4e2c12a6a1bfb6fe6e814df34b26a7cea6697ae6a68b839be036a4a3c7c2ac",
+  "generated_at": "2026-12-21T13:07:29Z",
+  "models_sha256": "8723a5dab67d878c0927294cafff3bb2fb3aa11efc70ea35a33d8813a20952a3",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -13506,6 +13506,33 @@
       ]
     },
     {
+      "name": "gemini/gemini-4-helium-eap",
+      "name_pattern": "gemini-4-helium-eap",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 7.5e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "reasoning"
+        }
+      ]
+    },
+    {
       "name": "gemini/gemini-4-hydrogen",
       "name_pattern": "gemini-4-hydrogen",
       "source": "litellm",
@@ -13639,6 +13666,33 @@
           "base_rate": 1.05e-6,
           "is_prompt": false,
           "token_type": "output"
+        }
+      ]
+    },
+    {
+      "name": "gemini/gemini-helium",
+      "name_pattern": "gemini-helium",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 7.5e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "reasoning"
         }
       ]
     },
