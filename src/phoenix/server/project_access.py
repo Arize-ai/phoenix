@@ -1,0 +1,45 @@
+"""Project policy predicates for authenticated users."""
+
+from sqlalchemy import ColumnElement, or_, select
+
+from phoenix.db import models
+
+
+def project_access_filter(
+    *, user_id: int, permission: models.AccessPermission
+) -> ColumnElement[bool]:
+    """Match projects with at least one applicable grant containing the requested permission."""
+    policy = models.AccessPolicy
+    membership = models.UserGroupMembership
+    item = models.PermissionSetItem
+    attribute = models.ResourceAttribute
+    groups = select(membership.user_group_id).where(membership.user_id == user_id)
+    fixed_match = (
+        select(attribute.id)
+        .where(
+            attribute.resource_type == "project",
+            attribute.project_id == models.Project.id,
+            attribute.key == policy.resource_attribute_key,
+            attribute.value == policy.resource_attribute_value,
+        )
+        .correlate(models.Project, policy)
+        .exists()
+    )
+    return (
+        select(policy.id)
+        .join(item, item.permission_set_id == policy.permission_set_id)
+        .join(models.User, models.User.id == user_id)
+        .where(
+            policy.resource_type == "project",
+            item.permission == permission,
+            or_(policy.user_id.is_(None), policy.user_id == models.User.id),
+            or_(policy.user_role_id.is_(None), policy.user_role_id == models.User.user_role_id),
+            or_(policy.user_group_id.is_(None), policy.user_group_id.in_(groups)),
+            or_(policy.project_id.is_(None), policy.project_id == models.Project.id),
+            # Dynamic filters must never fall through to a type-wide grant.
+            policy.subject_type.is_(None),
+            or_(policy.resource_attribute_key.is_(None), fixed_match),
+        )
+        .correlate(models.Project)
+        .exists()
+    )

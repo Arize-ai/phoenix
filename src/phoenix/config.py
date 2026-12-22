@@ -425,6 +425,7 @@ Whether to mask internal server errors from the GraphQL and REST APIs. Defaults 
 """
 
 # Authentication settings
+ENV_PHOENIX_ENABLE_PROJECT_REST_READ_POLICIES = "PHOENIX_ENABLE_PROJECT_REST_READ_POLICIES"
 ENV_PHOENIX_ENABLE_AUTH = "PHOENIX_ENABLE_AUTH"
 """
 Require authentication. When unset, enabled for non-loopback PHOENIX_HOST values
@@ -1321,6 +1322,11 @@ def auth_enabled_for_host(host: Optional[str]) -> bool:
     if (explicit := _bool_val(ENV_PHOENIX_ENABLE_AUTH)) is not None:
         return explicit
     return not is_loopback_host(host)
+
+
+def get_env_enable_project_rest_read_policies() -> bool:
+    """Enable experimental policy checks only for the REST project list and detail routes."""
+    return _bool_val(ENV_PHOENIX_ENABLE_PROJECT_REST_READ_POLICIES, False)
 
 
 def get_env_disable_basic_auth() -> bool:
