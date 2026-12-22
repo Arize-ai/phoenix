@@ -88,6 +88,29 @@ class BuildSectionsTestCase(unittest.TestCase):
             ],
         )
 
+    def test_languages_come_from_the_first_tabs_only(self) -> None:
+        self.write_docs_json([{"group": "LLM Providers", "pages": ["docs/mistral"]}])
+        self.write_page(
+            "docs/mistral",
+            """
+            ---
+            title: "Mistral"
+            ---
+            <Tabs>
+              <Tab title="Python">x</Tab>
+            </Tabs>
+
+            ## Evaluate with Mistral
+
+            <Tabs>
+              <Tab title="Python">y</Tab>
+              <Tab title="TypeScript">z</Tab>
+            </Tabs>
+            """,
+        )
+
+        self.assertEqual(build_sections()[0]["tiles"][0]["languages"], ["Python"])
+
     def test_nested_groups_flatten_into_their_section(self) -> None:
         self.write_docs_json(
             [{"group": "Platforms", "pages": [{"group": "Dify", "pages": ["docs/dify"]}]}]
