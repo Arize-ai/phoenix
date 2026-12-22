@@ -1,3 +1,4 @@
+from math import isnan
 from typing import Any, Dict, List
 
 import pytest
@@ -232,3 +233,30 @@ def test_precision_recall_fscore_errors(
 def test_precision_recall_fscore_rejects_non_finite_beta(beta: float) -> None:
     with pytest.raises(ValueError, match="beta must be finite and > 0"):
         PrecisionRecallFScore(beta=beta)
+
+
+def test_f_score_is_defined_when_precision_is_undefined() -> None:
+    evaluator = PrecisionRecallFScore(positive_label="answerable", zero_division=float("nan"))
+    scores = evaluator.evaluate(
+        {
+            "expected": ["answerable", "unanswerable"],
+            "output": ["unanswerable", "unanswerable"],
+        }
+    )
+    by_name = _scores_by_name(scores)
+    assert isnan(by_name["precision"])
+    assert by_name["recall"] == 0.0
+    assert by_name["f1"] == 0.0
+
+
+def test_f_score_with_large_finite_beta() -> None:
+    evaluator = PrecisionRecallFScore(positive_label="answerable", beta=1e200)
+    scores = evaluator.evaluate(
+        {
+            "expected": ["answerable", "answerable", "unanswerable"],
+            "output": ["answerable", "unanswerable", "unanswerable"],
+        }
+    )
+    assert scores[0].score == 1.0
+    assert scores[1].score == 0.5
+    assert scores[2].score == pytest.approx(0.5)

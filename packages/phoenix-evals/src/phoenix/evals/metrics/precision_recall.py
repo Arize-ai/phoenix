@@ -192,8 +192,7 @@ class PrecisionRecallFScore(Evaluator):
                 class_counts.true_positive, class_counts.true_positive + class_counts.false_negative
             )
             suffix = ""
-            # Binary one-vs-rest: F is computed from this class's precision/recall.
-            f_score = self._compute_f_score(precision, recall, self.beta)
+            f_score = self._compute_f_score(class_counts)
         else:
             precision, recall, f_score = self._aggregate_precision_recall(counts_by_label)
             suffix = "" if self.average == "macro" else f"_{self.average}"
@@ -344,7 +343,7 @@ class PrecisionRecallFScore(Evaluator):
             fn = sum(c.false_negative for c in counts_by_label.values())
             precision = self._safe_div(tp, tp + fp)
             recall = self._safe_div(tp, tp + fn)
-            return precision, recall, self._compute_f_score(precision, recall, self.beta)
+            return precision, recall, self._compute_f_score(_ClassCounts(tp, fp, fn))
 
         # per-class metrics
         per_class_precision: List[float] = []
@@ -356,7 +355,7 @@ class PrecisionRecallFScore(Evaluator):
             r = self._safe_div(c.true_positive, c.true_positive + c.false_negative)
             per_class_precision.append(p)
             per_class_recall.append(r)
-            per_class_f.append(self._compute_f_score(p, r, self.beta))
+            per_class_f.append(self._compute_f_score(c))
             supports.append(c.support)
 
         if self.average == "macro":
@@ -374,23 +373,21 @@ class PrecisionRecallFScore(Evaluator):
         f_score = sum(f * s for f, s in zip(per_class_f, supports)) / total
         return precision, recall, f_score
 
-    def _compute_f_score(self, precision: float, recall: float, beta: float) -> float:
-        """Compute the F-beta score from precision and recall.
+    def _compute_f_score(self, counts: _ClassCounts) -> float:
+        """Compute F-beta from label counts, independently of precision/recall fallbacks."""
+        tp = counts.true_positive
+        if tp == 0:
+            return 0.0 if counts.false_positive or counts.false_negative else self.zero_division
 
-        Args:
-            precision (float): The precision value.
-            recall (float): The recall value.
-            beta (float): The beta parameter for F-score calculation.
-
-        Returns:
-            float: The F-beta score.
-        """
-        if precision == 0.0 and recall == 0.0:
-            return 0.0
-        beta_sq = beta * beta
-        numerator = (1 + beta_sq) * precision * recall
-        denominator = (beta_sq * precision) + recall
-        return self._safe_div(numerator, denominator)
+        # Scale the two weights before squaring to avoid overflow for large finite beta.
+        if self.beta > 1:
+            precision_weight, recall_weight = (1 / self.beta) ** 2, 1.0
+        else:
+            precision_weight, recall_weight = 1.0, self.beta**2
+        numerator = (precision_weight + recall_weight) * tp
+        return numerator / (
+            precision_weight * (tp + counts.false_positive) + recall_weight * counts.support
+        )
 
     def _resolve_positive_label(
         self,
