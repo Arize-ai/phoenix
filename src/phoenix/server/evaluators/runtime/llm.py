@@ -6,7 +6,7 @@ from typing import Any, Optional, Sequence, TypeAlias
 
 import openinference.instrumentation as oi
 from opentelemetry.context import Context
-from opentelemetry.trace import NoOpTracer, Status, StatusCode, Tracer, format_trace_id
+from opentelemetry.trace import Status, StatusCode, Tracer, format_trace_id
 from typing_extensions import TypedDict, override
 
 from phoenix.db.types.annotation_configs import CategoricalOutputConfig, OutputConfigType
@@ -35,6 +35,7 @@ from phoenix.server.evaluators.input_mapping import (
     cast_template_variable_types,
     validate_template_variables,
 )
+from phoenix.server.evaluators.runtime._tracing import isolate_evaluator_tracer
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
@@ -166,7 +167,7 @@ class LLMEvaluator(BaseEvaluator):
     ) -> list[EvaluationResult]:
         start_time = datetime.now(timezone.utc)
         annotation_names = result_annotation_names(name, output_configs)
-        tracer_ = tracer or NoOpTracer()
+        tracer_ = isolate_evaluator_tracer(tracer)
 
         with tracer_.start_as_current_span(
             f"Evaluator: {name}",

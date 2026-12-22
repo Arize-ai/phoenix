@@ -9,7 +9,7 @@ from typing import Any, Optional, Sequence, TypeVar
 
 import openinference.instrumentation as oi
 from opentelemetry.context import Context
-from opentelemetry.trace import NoOpTracer, Status, StatusCode, Tracer, format_trace_id
+from opentelemetry.trace import Status, StatusCode, Tracer, format_trace_id
 
 from phoenix.db.types.annotation_configs import (
     CategoricalAnnotationValue,
@@ -24,6 +24,7 @@ from phoenix.server.evaluators.input_mapping import (
     cast_template_variable_types,
     validate_template_variables,
 )
+from phoenix.server.evaluators.runtime._tracing import isolate_evaluator_tracer
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
@@ -206,7 +207,7 @@ class ContainsEvaluator(BuiltInEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> EvaluationResult:
         start_time = datetime.now(timezone.utc)
-        tracer_ = tracer or NoOpTracer()
+        tracer_ = isolate_evaluator_tracer(tracer)
 
         with tracer_.start_as_current_span(
             f"Evaluator: {name}",
@@ -455,7 +456,7 @@ class ExactMatchEvaluator(BuiltInEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> EvaluationResult:
         start_time = datetime.now(timezone.utc)
-        tracer_ = tracer or NoOpTracer()
+        tracer_ = isolate_evaluator_tracer(tracer)
 
         with tracer_.start_as_current_span(
             f"Evaluator: {name}",
@@ -658,7 +659,7 @@ class RegexEvaluator(BuiltInEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> EvaluationResult:
         start_time = datetime.now(timezone.utc)
-        tracer_ = tracer or NoOpTracer()
+        tracer_ = isolate_evaluator_tracer(tracer)
 
         with tracer_.start_as_current_span(
             f"Evaluator: {name}",
@@ -885,7 +886,7 @@ class LevenshteinDistanceEvaluator(BuiltInEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> EvaluationResult:
         start_time = datetime.now(timezone.utc)
-        tracer_ = tracer or NoOpTracer()
+        tracer_ = isolate_evaluator_tracer(tracer)
 
         with tracer_.start_as_current_span(
             f"Evaluator: {name}",
@@ -1114,7 +1115,7 @@ class JSONDistanceEvaluator(BuiltInEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> EvaluationResult:
         start_time = datetime.now(timezone.utc)
-        tracer_ = tracer or NoOpTracer()
+        tracer_ = isolate_evaluator_tracer(tracer)
 
         with tracer_.start_as_current_span(
             f"Evaluator: {name}",

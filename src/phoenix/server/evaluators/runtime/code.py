@@ -11,7 +11,7 @@ from typing import Any, NamedTuple, Optional, Sequence, cast
 
 import openinference.instrumentation as oi
 from opentelemetry.context import Context
-from opentelemetry.trace import NoOpTracer, Status, StatusCode, Tracer, format_trace_id
+from opentelemetry.trace import Status, StatusCode, Tracer, format_trace_id
 
 from phoenix.db.types.annotation_configs import (
     CategoricalOutputConfig,
@@ -20,6 +20,7 @@ from phoenix.db.types.annotation_configs import (
 )
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.server.evaluators.input_mapping import apply_input_mapping
+from phoenix.server.evaluators.runtime._tracing import isolate_evaluator_tracer
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
@@ -391,7 +392,7 @@ class CodeEvaluatorRunner(BaseEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> list[EvaluationResult]:
         start_time = datetime.now(timezone.utc)
-        tracer_ = tracer or NoOpTracer()
+        tracer_ = isolate_evaluator_tracer(tracer)
         masker = SandboxSecretMasker(self._sandbox_backend.secret_values)
 
         with tracer_.start_as_current_span(

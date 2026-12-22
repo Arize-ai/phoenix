@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal, Optional, Sequence, Union
 
 import openinference.instrumentation as oi
 from opentelemetry.context import Context
-from opentelemetry.trace import NoOpTracer, Status, StatusCode, Tracer, format_trace_id
+from opentelemetry.trace import Status, StatusCode, Tracer, format_trace_id
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -48,6 +48,7 @@ from phoenix.server.api.helpers.decision_clients import (
 )
 from phoenix.server.decisions.rendering import render_decision
 from phoenix.server.evaluators.input_mapping import apply_input_mapping
+from phoenix.server.evaluators.runtime._tracing import isolate_evaluator_tracer
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
@@ -266,7 +267,7 @@ class DecisionEvaluator(BaseEvaluator):
     ) -> list[EvaluationResult]:
         annotation_names = result_annotation_names(name, output_configs)
         started = datetime.now(timezone.utc)
-        collector = tracer or NoOpTracer()
+        collector = isolate_evaluator_tracer(tracer)
         with collector.start_as_current_span(
             f"Evaluator: {name}",
             context=Context(),
