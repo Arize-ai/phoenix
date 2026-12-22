@@ -433,6 +433,61 @@ CASES: tuple[AdmissionCase, ...] = (
         note="NATURAL JOIN leaves join keys implicit, so require ON",
     ),
     AdmissionCase(
+        sql="SELECT jsonb_each.missing FROM JSONB_EACH('{}')",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="an unaliased function uses its own name as the qualifier",
+    ),
+    AdmissionCase(
+        sql="SELECT j.ordinality FROM jsonb_array_elements('[]') WITH ORDINALITY AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="WITH ORDINALITY adds an output column",
+    ),
+    AdmissionCase(
+        sql="SELECT j.j FROM jsonb_path_query_first('{}', '$') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="a scalar function in FROM takes its unnamed output from the relation alias",
+    ),
+    AdmissionCase(
+        sql="SELECT j.ordinality FROM jsonb_array_elements('[]') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="ordinality is absent unless explicitly requested",
+    ),
+    AdmissionCase(
+        sql="SELECT j.missing FROM jsonb_array_elements_text('[]') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="PostgreSQL can resolve an unknown field on a function source as a call",
+    ),
+    AdmissionCase(
+        sql="SELECT j.value FROM spans s CROSS JOIN LATERAL jsonb_each(s.attributes) AS j(k, v)",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="a column alias replaces the original output name",
+    ),
+    AdmissionCase(
+        sql="SELECT (SELECT j.key) FROM jsonb_array_elements('[]') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="a correlated reference must name an output of the outer function",
+    ),
+    AdmissionCase(
+        sql="SELECT j.value FROM jsonb_array_elements_text('[]') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="array expansion exposes its named value output",
+    ),
+    AdmissionCase(
+        sql='SELECT j."K", j.value FROM spans s CROSS JOIN LATERAL jsonb_each(s.attributes) AS j("K")',
+        expect=AdmissionOutcome.ADMIT,
+        note="a partial output alias list leaves the remaining names intact",
+    ),
+    AdmissionCase(
+        sql="SELECT (jsonb_each('{}')).*",
+        expect=AdmissionOutcome.ADMIT,
+        note="a record wildcard projects both known JSON fields",
+    ),
+    AdmissionCase(
+        sql="SELECT (jsonb_each('{}')).missing",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="a field projected directly from a function must exist on its result",
+    ),
+    AdmissionCase(
         sql="SELECT (jsonb_each(attributes)).key FROM spans",
         expect=AdmissionOutcome.ADMIT,
         note="field access on a set-returning function's result is not the row-valued escape; a blanket refusal of composite access removed the idiom this surface's own plan-gate comment cites",
