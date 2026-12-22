@@ -6,7 +6,8 @@
 The examples live in three places, one per toolchain:
 
 - ``examples/docs/<page>/python/``: members of the uv workspace in ``examples/docs``.
-- ``js/examples/docs/<page>/``: members of the pnpm workspace in ``js``.
+- ``js/examples/docs/<page>/``: members of the pnpm workspace in ``js``, with the
+  code of a page's Evaluate section in ``js/examples/docs/<page>/evals/``.
 - ``examples/docs/<page>/go/``: plain Go modules.
 
 ``typecheck`` runs pyright in the examples' uv environment, ``tsc --noEmit``
@@ -80,10 +81,12 @@ def typecheck_python() -> bool:
 
 
 def typecheck_typescript() -> bool:
-    examples = "{./examples/docs/*}"
-    return run_command(
-        [PNPM, "--filter", f"{examples}^...", "run", "build"], cwd=JS_ROOT
-    ) and run_command([PNPM, "--filter", examples, "run", "typecheck"], cwd=JS_ROOT)
+    examples = ["{./examples/docs/*}", "{./examples/docs/*/evals}"]
+    build_filters = [part for example in examples for part in ("--filter", f"{example}^...")]
+    typecheck_filters = [part for example in examples for part in ("--filter", example)]
+    return run_command([PNPM, *build_filters, "run", "build"], cwd=JS_ROOT) and run_command(
+        [PNPM, *typecheck_filters, "run", "typecheck"], cwd=JS_ROOT
+    )
 
 
 def typecheck_go() -> bool:

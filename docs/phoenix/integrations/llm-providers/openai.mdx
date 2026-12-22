@@ -510,64 +510,131 @@ Phoenix names the decision model in the span's input card. The model and its usa
 
 Use an OpenAI model as the judge model for Phoenix evaluators.
 
-{/* install: examples/docs/openai/python/pyproject.toml#evals */}
-```bash
-pip install arize-phoenix-evals openai
-```
+<Tabs>
+  <Tab title="Python" icon="python">
+    {/* install: examples/docs/openai/python/pyproject.toml#evals */}
+    ```bash
+    pip install arize-phoenix-evals openai
+    ```
 
-The `LLM` wrapper reads `OPENAI_API_KEY` from the environment. To pass the key in code, add `api_key=...`.
+    The `LLM` wrapper reads `OPENAI_API_KEY` from the environment. To pass the key in code, add `api_key=...`.
 
-{/* snippet: examples/docs/openai/python/evals.py#evals */}
-```python
-from phoenix.evals import LLM, evaluate_dataframe
-from phoenix.evals.metrics import FaithfulnessEvaluator
+    {/* snippet: examples/docs/openai/python/evals.py#evals */}
+    ```python
+    from phoenix.evals import LLM, evaluate_dataframe
+    from phoenix.evals.metrics import FaithfulnessEvaluator
 
-llm = LLM(provider="openai", model="gpt-4o")
-evaluator = FaithfulnessEvaluator(llm=llm)
-```
+    llm = LLM(provider="openai", model="gpt-4o")
+    evaluator = FaithfulnessEvaluator(llm=llm)
+    ```
 
-Score a dataframe with the evaluator:
+    Score a dataframe with the evaluator:
 
-{/* snippet: examples/docs/openai/python/evals.py#evaluate */}
-```python
-results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
-```
+    {/* snippet: examples/docs/openai/python/evals.py#evaluate */}
+    ```python
+    results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+    ```
 
-Other keyword arguments set model parameters, and `sync_client_kwargs` and `async_client_kwargs` go to the OpenAI clients:
+    Other keyword arguments set model parameters, and `sync_client_kwargs` and `async_client_kwargs` go to the OpenAI clients:
 
-{/* snippet: examples/docs/openai/python/evals.py#parameters */}
-```python
-llm = LLM(
-    provider="openai",
-    model="gpt-4o",
-    temperature=0.0,
-    sync_client_kwargs={"timeout": 60.0},
-    async_client_kwargs={"timeout": 120.0},
-)
-```
+    {/* snippet: examples/docs/openai/python/evals.py#parameters */}
+    ```python
+    llm = LLM(
+        provider="openai",
+        model="gpt-4o",
+        temperature=0.0,
+        sync_client_kwargs={"timeout": 60.0},
+        async_client_kwargs={"timeout": 120.0},
+    )
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    {/* install: js/examples/docs/openai/evals/package.json */}
+    ```bash
+    npm install @ai-sdk/azure @ai-sdk/openai @arizeai/phoenix-evals ai
+    ```
+
+    The `openai` provider from the AI SDK reads `OPENAI_API_KEY` from the environment. To pass the key in code, use `createOpenAI({ apiKey })`.
+
+    {/* snippet: js/examples/docs/openai/evals/evals.ts#evals */}
+    ```typescript
+    import { openai } from "@ai-sdk/openai";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: openai("gpt-4o"),
+    });
+    ```
+
+    Score an example with the evaluator:
+
+    {/* snippet: js/examples/docs/openai/evals/evals.ts#evaluate */}
+    ```typescript
+    const result = await evaluator.evaluate({
+      input: "Why is the sky blue?",
+      output: "Air scatters blue light more than red light.",
+      context: "Rayleigh scattering by air molecules is strongest for short wavelengths.",
+    });
+    console.log(result.label, result.explanation);
+    ```
+
+    To set model parameters, wrap the model with the AI SDK's `defaultSettingsMiddleware`, and pass the wrapped model to the evaluator:
+
+    {/* snippet: js/examples/docs/openai/evals/parameters.ts#parameters */}
+    ```typescript
+    import { defaultSettingsMiddleware, wrapLanguageModel } from "ai";
+
+    const model = wrapLanguageModel({
+      model: openai("gpt-4o"),
+      middleware: defaultSettingsMiddleware({
+        settings: { temperature: 0 },
+      }),
+    });
+    ```
+  </Tab>
+</Tabs>
 
 ### Azure OpenAI
 
-Use the `"azure"` provider for Azure OpenAI deployments. `model` is the deployment name, which the Azure OpenAI playground shows.
+Use an Azure OpenAI deployment as the judge model. The model name is the deployment name, which the Azure OpenAI playground shows.
 
-{/* snippet: examples/docs/openai/python/azure_evals.py#azure */}
-```python
-from phoenix.evals import LLM
+<Tabs>
+  <Tab title="Python" icon="python">
+    Use the `"azure"` provider:
 
-llm = LLM(
-    provider="azure",
-    model="gpt-4o",  # the deployment name
-    api_key=os.environ["AZURE_OPENAI_API_KEY"],
-    api_version="2024-02-01",
-    base_url=os.environ["AZURE_OPENAI_ENDPOINT"],
-)
-```
+    {/* snippet: examples/docs/openai/python/azure_evals.py#azure */}
+    ```python
+    from phoenix.evals import LLM
+
+    llm = LLM(
+        provider="azure",
+        model="gpt-4o",  # the deployment name
+        api_key=os.environ["AZURE_OPENAI_API_KEY"],
+        api_version="2024-02-01",
+        base_url=os.environ["AZURE_OPENAI_ENDPOINT"],
+    )
+    ```
+
+    For full details on Azure OpenAI, see the [OpenAI Python library](https://github.com/openai/openai-python#microsoft-azure-openai).
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    Use the `azure` provider from `@ai-sdk/azure`. It reads the resource name from `AZURE_RESOURCE_NAME` and the key from `AZURE_API_KEY`:
+
+    {/* snippet: js/examples/docs/openai/evals/azure.ts#azure */}
+    ```typescript
+    import { azure } from "@ai-sdk/azure";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: azure("gpt-4o"), // the deployment name
+    });
+    ```
+  </Tab>
+</Tabs>
 
 <Frame caption="How to find the model param in Azure">
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/c01cbde1-image.jpeg" alt="Azure OpenAI deployment endpoint and API key configuration" />
 </Frame>
-
-For full details on Azure OpenAI, see the [OpenAI Python library](https://github.com/openai/openai-python#microsoft-azure-openai).
 
 ## Related
 

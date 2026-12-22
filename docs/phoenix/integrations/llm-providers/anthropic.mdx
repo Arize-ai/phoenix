@@ -292,28 +292,62 @@ description: "Trace every call your app makes to Claude through the Anthropic SD
 
 Use Claude as the judge model for Phoenix evaluators.
 
-{/* install: examples/docs/anthropic/python/pyproject.toml#evals */}
-```bash
-pip install arize-phoenix-evals anthropic
-```
+<Tabs>
+  <Tab title="Python" icon="python">
+    {/* install: examples/docs/anthropic/python/pyproject.toml#evals */}
+    ```bash
+    pip install arize-phoenix-evals anthropic
+    ```
 
-The `LLM` wrapper reads `ANTHROPIC_API_KEY` from the environment. To pass the key in code, add `api_key=...`.
+    The `LLM` wrapper reads `ANTHROPIC_API_KEY` from the environment. To pass the key in code, add `api_key=...`.
 
-{/* snippet: examples/docs/anthropic/python/evals.py#evals */}
-```python
-from phoenix.evals import LLM, evaluate_dataframe
-from phoenix.evals.metrics import FaithfulnessEvaluator
+    {/* snippet: examples/docs/anthropic/python/evals.py#evals */}
+    ```python
+    from phoenix.evals import LLM, evaluate_dataframe
+    from phoenix.evals.metrics import FaithfulnessEvaluator
 
-llm = LLM(provider="anthropic", model="claude-sonnet-4-6")
-evaluator = FaithfulnessEvaluator(llm=llm)
-```
+    llm = LLM(provider="anthropic", model="claude-sonnet-4-6")
+    evaluator = FaithfulnessEvaluator(llm=llm)
+    ```
 
-Score a dataframe with the evaluator:
+    Score a dataframe with the evaluator:
 
-{/* snippet: examples/docs/anthropic/python/evals.py#evaluate */}
-```python
-results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
-```
+    {/* snippet: examples/docs/anthropic/python/evals.py#evaluate */}
+    ```python
+    results_df = evaluate_dataframe(dataframe=df, evaluators=[evaluator])
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    {/* install: js/examples/docs/anthropic/evals/package.json */}
+    ```bash
+    npm install @ai-sdk/anthropic @arizeai/phoenix-evals
+    ```
+
+    The `anthropic` provider from the AI SDK reads `ANTHROPIC_API_KEY` from the environment. To pass the key in code, use `createAnthropic({ apiKey })`.
+
+    {/* snippet: js/examples/docs/anthropic/evals/evals.ts#evals */}
+    ```typescript
+    import { anthropic } from "@ai-sdk/anthropic";
+    import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createFaithfulnessEvaluator({
+      model: anthropic("claude-sonnet-4-6"),
+    });
+    ```
+
+    Score an example with the evaluator:
+
+    {/* snippet: js/examples/docs/anthropic/evals/evals.ts#evaluate */}
+    ```typescript
+    const result = await evaluator.evaluate({
+      input: "Why is the ocean salty?",
+      output: "Rivers carry dissolved minerals from rocks into the sea.",
+      context: "Rain weathers rocks; rivers carry the dissolved salts to the ocean.",
+    });
+    console.log(result.label, result.explanation);
+    ```
+  </Tab>
+</Tabs>
 
 ## Related
 

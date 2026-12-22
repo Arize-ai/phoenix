@@ -39,6 +39,10 @@ updates:
     cooldown:
       default-days: 7
     allow:
+      - dependency-name: "@ai-sdk/anthropic"
+      - dependency-name: "@ai-sdk/azure"
+      - dependency-name: "@ai-sdk/openai"
+      - dependency-name: "ai"
       - dependency-name: "openai"
       - dependency-name: "@arizeai/openinference-instrumentation-openai"
       - dependency-name: "@anthropic-ai/sdk"
