@@ -37,7 +37,7 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Lint-only | Together Python Lint | `docs/phoenix/integrations/llm-providers/together.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Openrouter Python Lint | `docs/phoenix/integrations/llm-providers/openrouter.mdx` | Installs dependencies and syntax-checks the example. |
 | Lint-only | Orcarouter Python Lint | `docs/phoenix/integrations/llm-providers/orcarouter.mdx` | Installs dependencies and syntax-checks the example. |
-| Always skip | Guardrails Python | `docs/phoenix/integrations/agent-frameworks/guardrails-ai.mdx` | The documented framework and instrumentor target the quarantined original Guardrails package; the guide needs a rewrite before end-to-end checks can run. |
+| Always skip | Guardrails Python | `docs/phoenix/integrations/agent-frameworks/guardrails-ai.mdx` | The example installs its validator from PyPI and needs only OPENAI_API_KEY, but has not run in CI since the move to the merged page. Move it to skip_if_missing_env once a run passes. |
 | Enabled | Langchain Python | `docs/phoenix/integrations/agent-frameworks/langchain.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Openai Agents Typescript | `docs/phoenix/integrations/agent-frameworks/openai-agents.mdx` | Checks documented output and Phoenix spans. |
 | Enabled | Instructor Python | `docs/phoenix/integrations/agent-frameworks/instructor.mdx` | Checks documented output and Phoenix spans. |
@@ -82,7 +82,6 @@ This is a human-maintained onboarding checklist. CI discovers runnable docs from
 | Always skip | Cloudflare Ai Gateway Python | `docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway.mdx` | Requires a Cloudflare AI Gateway account and configured endpoint. |
 | Lint-only | Bedrock Agentcore Python | `docs/phoenix/integrations/agent-frameworks/bedrock-agentcore.mdx` | Installs dependencies and syntax-checks the example. |
 | Env-gated | Tanstack Ai Typescript | `docs/phoenix/integrations/agent-frameworks/tanstack-ai.mdx` | Runs when required credentials/settings are configured; otherwise skips. |
-| Lint-only | Eve Typescript Lint | `docs/phoenix/integrations/agent-frameworks/vercel.mdx` | Installs dependencies and syntax-checks the example. |
 | Always skip | Antigravity | `docs/phoenix/integrations/coding-agents/antigravity.mdx` | Interactive coding-agent session; no deterministic CI run. |
 | Always skip | Claude Code | `docs/phoenix/integrations/coding-agents/claude-code.mdx` | Requires an interactive CLI session; no deterministic CI run. |
 | Always skip | Codex | `docs/phoenix/integrations/coding-agents/codex.mdx` | Requires an interactive CLI session; no deterministic CI run. |
