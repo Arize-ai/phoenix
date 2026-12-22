@@ -270,6 +270,45 @@ class TestMustacheTemplateFormatter:
         with pytest.raises(TemplateFormatterError):
             MustacheBaseTemplateFormatter().format("{{#items}}", variables={"items": []})
 
+    @pytest.mark.timeout(30)
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param("some text", id="text"),
+            pytest.param("", id="renders-nothing"),
+            pytest.param("{{missing}}", id="missing-lookup"),
+            pytest.param("{{^items}}{{/items}}", id="inverted-section"),
+        ],
+    )
+    def test_nested_sections_stop_at_the_render_limit(self, body: str) -> None:
+        template = "{{#items}}" * 12 + body + "{{/items}}" * 12
+        with pytest.raises(TemplateFormatterError, match="exceeds the maximum length"):
+            MustacheBaseTemplateFormatter().format(template, variables={"items": list(range(10))})
+
+    def test_long_value_stops_at_the_render_limit(self) -> None:
+        with pytest.raises(TemplateFormatterError, match="exceeds the maximum length"):
+            MustacheBaseTemplateFormatter().format(
+                "{{text}}" * 11, variables={"text": "a" * 1_000_000}
+            )
+
+    def test_render_limit_applies_to_each_render(self) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        for _ in range(3):
+            assert len(formatter.format("{{text}}", variables={"text": "a" * 6_000_000})) == (
+                6_000_000
+            )
+
+    @pytest.mark.parametrize("opening", ["{{#items}}", "{{^empty}}"])
+    def test_sections_nested_past_the_limit_raise(self, opening: str) -> None:
+        closing = opening.replace("#", "/").replace("^", "/")
+        variables: dict[str, Any] = {"items": [1], "empty": [], "text": "ok"}
+        at_limit = opening * 100 + "{{text}}" + closing * 100
+        assert MustacheBaseTemplateFormatter().format(at_limit, variables=variables) == "ok"
+        with pytest.raises(TemplateFormatterError, match="nested too deeply"):
+            MustacheBaseTemplateFormatter().format(
+                opening + at_limit + closing, variables=variables
+            )
+
     def test_prompt_version_formats_nested_variables(self) -> None:
         prompt_version = PromptVersion(
             [{"role": "user", "content": "Answer {{ input.query }}"}],
