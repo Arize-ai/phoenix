@@ -131,6 +131,24 @@ def write(path: Path, value: dict[str, Any]) -> None:
     path.write_text(json.dumps(value))
 
 
+def delegating_trajectory(subagent_ref: dict[str, Any]) -> dict[str, Any]:
+    """Return a trajectory whose agent step calls ``delegate`` and links ``subagent_ref``."""
+    document = trajectory()
+    document["steps"][1]["tool_calls"] = [
+        {"tool_call_id": "call-1", "function_name": "delegate", "arguments": {}}
+    ]
+    document["steps"][1]["observation"] = {
+        "results": [
+            {
+                "source_call_id": "call-1",
+                "content": "delegated",
+                "subagent_trajectory_ref": [subagent_ref],
+            }
+        ]
+    }
+    return document
+
+
 def write_v2(
     path: Path,
     document: dict[str, Any],
@@ -1009,23 +1027,11 @@ def test_zero_llm_control_step_keeps_trace_without_inventing_work(tmp_path: Path
 
 class TestAtifV2Roots:
     def test_v2_root_builds_the_same_tree_as_its_v1_source(self, tmp_path: Path) -> None:
-        parent = trajectory()
+        parent = delegating_trajectory({"trajectory_id": "embedded-original"})
         child = trajectory(session_id="embedded-session")
         child["trajectory_id"] = "embedded-original"
         parent["subagent_trajectories"] = [child]
         parent["steps"][1]["metrics"] = {"prompt_tokens": 12, "completion_tokens": 3}
-        parent["steps"][1]["tool_calls"] = [
-            {"tool_call_id": "call-1", "function_name": "delegate", "arguments": {}}
-        ]
-        parent["steps"][1]["observation"] = {
-            "results": [
-                {
-                    "source_call_id": "call-1",
-                    "content": "delegated",
-                    "subagent_trajectory_ref": [{"trajectory_id": "embedded-original"}],
-                }
-            ]
-        }
         write(tmp_path / "v1/task-a__1/agent/trajectory.json", parent)
         write_v2(tmp_path / "v2/task-a__1/agent/trajectory.atif.jsonl", parent)
 
@@ -1038,21 +1044,9 @@ class TestAtifV2Roots:
         assert len(agent_roots(from_v2)) == 2
 
     def test_v2_subagent_from_a_separate_v1_file_stays_linked(self, tmp_path: Path) -> None:
-        parent = trajectory()
-        parent["steps"][1]["tool_calls"] = [
-            {"tool_call_id": "call-1", "function_name": "delegate", "arguments": {}}
-        ]
-        parent["steps"][1]["observation"] = {
-            "results": [
-                {
-                    "source_call_id": "call-1",
-                    "content": "delegated",
-                    "subagent_trajectory_ref": [
-                        {"trajectory_id": "child-original", "trajectory_path": "child.json"}
-                    ],
-                }
-            ]
-        }
+        parent = delegating_trajectory(
+            {"trajectory_id": "child-original", "trajectory_path": "child.json"}
+        )
         child = trajectory(session_id="child-session")
         child["trajectory_id"] = "child-original"
         child["steps"][-1]["message"] = "Child done"
@@ -1079,21 +1073,9 @@ class TestAtifV2Roots:
         assert sum(span.get("parent_id") in tool_ids for span in agent_roots(from_v2)) == 1
 
     def test_v2_subagent_continuation_stays_beneath_its_caller(self, tmp_path: Path) -> None:
-        parent = trajectory()
-        parent["steps"][1]["tool_calls"] = [
-            {"tool_call_id": "call-1", "function_name": "delegate", "arguments": {}}
-        ]
-        parent["steps"][1]["observation"] = {
-            "results": [
-                {
-                    "source_call_id": "call-1",
-                    "content": "delegated",
-                    "subagent_trajectory_ref": [
-                        {"trajectory_id": "child-original", "trajectory_path": "child.json"}
-                    ],
-                }
-            ]
-        }
+        parent = delegating_trajectory(
+            {"trajectory_id": "child-original", "trajectory_path": "child.json"}
+        )
         child = trajectory(session_id="child-session")
         child["trajectory_id"] = "child-original"
         child["continued_trajectory_ref"] = "child.cont-1.json"
@@ -1261,3 +1243,12 @@ class TestAtifV2Roots:
 
         assert build(tmp_path) is None
         assert "invalid Harbor ATIF v2 root 'agent/trajectory.atif.jsonl'" in caplog.text
+
+    def test_native_resume_uses_the_last_step_with_a_v2_snapshot(self, tmp_path: Path) -> None:
+        write_v2(tmp_path / "task-a__1/steps/prepare/agent/trajectory.atif.jsonl", trajectory())
+        (tmp_path / "task-a__1/steps/solve/agent").mkdir(parents=True)
+
+        result = build(tmp_path, step_names=("prepare", "solve"), resume_trajectory=True)
+
+        assert result is not None
+        assert result.source_paths == ("steps/prepare/agent/trajectory.atif.jsonl",)

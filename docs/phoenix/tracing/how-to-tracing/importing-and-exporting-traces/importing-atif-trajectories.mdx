@@ -52,7 +52,7 @@ client = Client()
 upload_atif_trajectories_as_spans(client, trajectories, project_name="my-agent-eval")
 ```
 
-The conversion keeps steps, tool calls, metrics, and subagents. It drops child trajectories that are not subagents, such as retry, fork, and continuation branches. A continuation chain converted from ATIF v1 files is kept, because ATIF v2 stores its segments as separate trajectories, not as children. If the v2 file was converted from v1 files, subagents from separate v1 files are not included.
+The conversion keeps steps, tool calls, metrics, and subagents. It drops child trajectories that are not subagents, such as retry, fork, and continuation branches. A v2 file converted from ATIF v1 files differs in two ways. Its continuation chains are kept, because the conversion records them and `downgrade_to_v1` restores them. Subagents that came from separate v1 files are not included.
 
 ### Trace hierarchy
 
