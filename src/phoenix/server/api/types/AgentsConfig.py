@@ -59,6 +59,21 @@ class AgentsConfig:
             "When false, each user must supply their own personal access token."
         ),
     )
+    excalidraw_server_enabled: bool = strawberry.field(
+        description=(
+            "Deploy-time ceiling for the PXI Excalidraw diagram tools: true when "
+            "external resources are allowed and PHOENIX_AGENTS_DISABLE_EXCALIDRAW "
+            "is unset. When false, the Excalidraw setting is hidden entirely."
+        ),
+    )
+    excalidraw_enabled: bool = strawberry.field(
+        description=(
+            "Whether the PXI Excalidraw diagram tools are effectively enabled: "
+            "requires the `agent.assistant.excalidraw` system setting to be on "
+            "(default off), PHOENIX_AGENTS_DISABLE_EXCALIDRAW to be unset, and "
+            "external resources to be allowed."
+        ),
+    )
     allow_local_traces: bool = strawberry.field(
         description=(
             "Admin ceiling for persisting PXI traces in this Phoenix instance. "

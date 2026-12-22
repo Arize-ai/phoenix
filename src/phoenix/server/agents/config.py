@@ -16,11 +16,16 @@ from phoenix.config import (
     get_env_phoenix_agents_collector_api_key,
     get_env_phoenix_agents_collector_endpoint,
     get_env_phoenix_agents_disable_bash,
+    get_env_phoenix_agents_excalidraw_enabled,
     get_env_phoenix_agents_force_tracing,
     get_env_phoenix_agents_github_enabled,
     get_env_phoenix_agents_web_access_enabled,
 )
-from phoenix.server.settings.registry import AgentGitHubSetting, AgentTraceRecordingSetting
+from phoenix.server.settings.registry import (
+    AgentExcalidrawSetting,
+    AgentGitHubSetting,
+    AgentTraceRecordingSetting,
+)
 
 
 @dataclass(frozen=True)
@@ -38,6 +43,7 @@ class AgentsEnvConfig:
     web_access_enabled: bool
     server_bash_enabled: bool
     github_enabled: bool
+    excalidraw_enabled: bool
 
     @classmethod
     def from_env(cls) -> AgentsEnvConfig:
@@ -49,6 +55,7 @@ class AgentsEnvConfig:
             web_access_enabled=get_env_phoenix_agents_web_access_enabled(),
             server_bash_enabled=not get_env_phoenix_agents_disable_bash(),
             github_enabled=get_env_phoenix_agents_github_enabled(),
+            excalidraw_enabled=get_env_phoenix_agents_excalidraw_enabled(),
         )
 
     def allows_local_traces(self, trace_recording: AgentTraceRecordingSetting) -> bool:
@@ -63,3 +70,8 @@ class AgentsEnvConfig:
         """Whether the PXI GitHub tools are effectively enabled: the env ceiling
         allows them and the admin has turned them on."""
         return self.github_enabled and github.enabled
+
+    def allows_excalidraw(self, excalidraw: AgentExcalidrawSetting) -> bool:
+        """Whether the PXI Excalidraw tools are effectively enabled: the env
+        ceiling allows them and the admin has turned them on."""
+        return self.excalidraw_enabled and excalidraw.enabled

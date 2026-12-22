@@ -14,6 +14,7 @@ from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.settings.registry import (
     AgentAssistantEnabledSetting,
+    AgentExcalidrawSetting,
     AgentGitHubSetting,
     AgentSessionRetentionSetting,
     AgentTraceRecordingSetting,
@@ -37,6 +38,11 @@ class AgentGithubEnabled:
 
 
 @strawberry.type
+class AgentExcalidrawEnabled:
+    enabled: bool
+
+
+@strawberry.type
 class AgentSessionRetention:
     max_idle_days: int | None
     max_count_per_user: int | None
@@ -49,6 +55,11 @@ class SetAgentAssistantEnabledInput:
 
 @strawberry.input
 class SetAgentGithubEnabledInput:
+    enabled: bool
+
+
+@strawberry.input
+class SetAgentExcalidrawEnabledInput:
     enabled: bool
 
 
@@ -107,6 +118,21 @@ class SystemSettingsMutationMixin:
         )
         setting = info.context.settings.agent_github
         return AgentGithubEnabled(enabled=setting.enabled)
+
+    @strawberry.mutation(
+        permission_classes=[IsAdminIfAuthEnabled, IsNotReadOnly, IsNotViewer, IsLocked]
+    )  # type: ignore
+    async def set_agent_excalidraw_enabled(
+        self,
+        info: Info[Context, None],
+        input: SetAgentExcalidrawEnabledInput,
+    ) -> AgentExcalidrawEnabled:
+        await info.context.settings.update_agent_excalidraw(
+            AgentExcalidrawSetting(enabled=input.enabled),
+            user_id=info.context.user_id,
+        )
+        setting = info.context.settings.agent_excalidraw
+        return AgentExcalidrawEnabled(enabled=setting.enabled)
 
     @strawberry.mutation(
         permission_classes=[IsAdminIfAuthEnabled, IsNotReadOnly, IsNotViewer, IsLocked]

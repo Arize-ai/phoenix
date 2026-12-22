@@ -12,12 +12,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from phoenix.server.agents.capabilities.excalidraw_mcp import (
+    EXCALIDRAW_AGENT_TOOLS,
+    EXCALIDRAW_APP_TOOLS,
+    EXCALIDRAW_APPROVAL_REQUIRED_TOOLS,
+    EXCALIDRAW_MCP_TOOLSET_ID,
+    ExcalidrawMCPToolset,
+)
 from phoenix.server.agents.capabilities.github_mcp import (
     GITHUB_MCP_TOOLSET_ID,
     GITHUB_TOOL_ALLOWLIST,
     GITHUB_WRITE_TOOLS,
     GitHubMCPToolset,
 )
+from phoenix.server.agents.capabilities.remote_mcp import OptionalRemoteMCPToolset
 from phoenix.server.agents.github import GitHubMCPConfig
 
 MAX_MCP_APP_RESPONSE_BYTES = 8 * 1024 * 1024
@@ -32,7 +40,7 @@ client's default limit of 1 MiB: GitHub's issue form is about 1.2 MiB.
 class McpAppServer:
     """An MCP server an app's requests are relayed to, scoped to one request."""
 
-    toolset: GitHubMCPToolset[Any]
+    toolset: OptionalRemoteMCPToolset[Any]
     agent_tool_names: frozenset[str]
     """Tools the agent may call on this server."""
     app_tool_names: frozenset[str]
@@ -57,6 +65,7 @@ def build_mcp_app_server(
     server_id: str,
     *,
     github_mcp_config: GitHubMCPConfig | None,
+    excalidraw_mcp_url: str | None,
 ) -> McpAppServer | None:
     """Return the server an app's ``serverId`` names, or ``None`` when it names
     none the requester can reach.
@@ -65,6 +74,8 @@ def build_mcp_app_server(
         server_id: The ``serverId`` of the app's ``data-mcp-apps`` part.
         github_mcp_config: The requester's GitHub connection, or ``None`` when
             the GitHub tools are off or no token is configured.
+        excalidraw_mcp_url: The Excalidraw MCP server's URL, or ``None`` when
+            the Excalidraw tools are off.
     """
     if server_id == GITHUB_MCP_TOOLSET_ID and github_mcp_config is not None:
         return McpAppServer(
@@ -75,5 +86,14 @@ def build_mcp_app_server(
             # GitHub's `issues` toolset has no tool that is only for apps.
             app_tool_names=frozenset(),
             approval_required_tool_names=GITHUB_WRITE_TOOLS,
+        )
+    if server_id == EXCALIDRAW_MCP_TOOLSET_ID and excalidraw_mcp_url is not None:
+        return McpAppServer(
+            toolset=ExcalidrawMCPToolset(
+                excalidraw_mcp_url, max_sse_event_size=MAX_MCP_APP_RESPONSE_BYTES
+            ),
+            agent_tool_names=EXCALIDRAW_AGENT_TOOLS,
+            app_tool_names=EXCALIDRAW_APP_TOOLS,
+            approval_required_tool_names=EXCALIDRAW_APPROVAL_REQUIRED_TOOLS,
         )
     return None

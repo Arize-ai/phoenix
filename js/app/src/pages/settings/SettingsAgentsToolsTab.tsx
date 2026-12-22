@@ -20,6 +20,7 @@ import { useIsAdminOrAuthDisabled } from "@phoenix/contexts/ViewerContext";
 import { GITHUB_PAT_CREDENTIAL_KEY } from "@phoenix/store/agentStore";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 
+import type { SettingsAgentsToolsTabSetAgentExcalidrawEnabledMutation } from "./__generated__/SettingsAgentsToolsTabSetAgentExcalidrawEnabledMutation.graphql";
 import type { SettingsAgentsToolsTabSetAgentGithubEnabledMutation } from "./__generated__/SettingsAgentsToolsTabSetAgentGithubEnabledMutation.graphql";
 import { useSecretMutation } from "./secrets/SecretsMutation";
 import {
@@ -203,6 +204,62 @@ function GithubToolsSystemSetting() {
 }
 
 /**
+ * System-scoped switch controlling whether the assistant can draw diagrams
+ * with the Excalidraw MCP server. The server needs no credentials, so the
+ * switch is the whole setting. Rendered only for admins, and only while the
+ * deploy-time flag allows the tools.
+ */
+function ExcalidrawToolsSystemSetting() {
+  const isAdmin = useIsAdminOrAuthDisabled();
+  const excalidrawServerEnabled = useAgentContext(
+    (state) => state.agentsConfig.excalidrawServerEnabled
+  );
+  const excalidrawEnabled = useAgentContext(
+    (state) => state.agentsConfig.excalidrawEnabled
+  );
+
+  const [setAgentExcalidrawEnabled, isUpdatingExcalidrawEnabled] =
+    useAgentsConfigMutation<SettingsAgentsToolsTabSetAgentExcalidrawEnabledMutation>(
+      {
+        mutation: graphql`
+          mutation SettingsAgentsToolsTabSetAgentExcalidrawEnabledMutation(
+            $input: SetAgentExcalidrawEnabledInput!
+          ) {
+            setAgentExcalidrawEnabled(input: $input) {
+              enabled
+            }
+          }
+        `,
+        errorTitle: "Failed to update Excalidraw diagrams",
+        // The env ceiling is already known true here — the row only renders
+        // when excalidrawServerEnabled — so the DB setting is the effective state.
+        applyResponse: (response) => ({
+          excalidrawEnabled: response.setAgentExcalidrawEnabled.enabled,
+        }),
+      }
+    );
+
+  if (!isAdmin || !excalidrawServerEnabled) {
+    return null;
+  }
+  return (
+    <li>
+      <SettingsSwitchRow
+        title="Excalidraw diagrams"
+        icon={<Icons.Edit2 />}
+        titleExtra={<SystemBadge />}
+        description="Lets the assistant draw diagrams in the chat with Excalidraw's MCP server. Diagram contents are sent to that server, and the diagram viewer loads code from esm.sh."
+        isSelected={excalidrawEnabled}
+        onChange={(next) => {
+          setAgentExcalidrawEnabled({ input: { enabled: next } });
+        }}
+        isDisabled={isUpdatingExcalidrawEnabled}
+      />
+    </li>
+  );
+}
+
+/**
  * Credentials the assistant uses to act on external services as the viewer.
  * For admins, the system-scoped GitHub gate is paired with the personal token
  * card in one grouped card so the gating dependency is visible in place.
@@ -248,6 +305,7 @@ export function SettingsAgentsToolsTab() {
         <ul css={settingsRowsCSS}>
           <AgentWebAccessSettings />
           {isServerAgentRuntimeEnabled() ? <AgentSubagentsSettings /> : null}
+          <ExcalidrawToolsSystemSetting />
         </ul>
       </SettingsAgentsSection>
       <ConnectionsSection />

@@ -158,6 +158,10 @@ input AgentCustomProviderModelSelectionInput {
   modelName: String!
 }
 
+type AgentExcalidrawEnabled {
+  enabled: Boolean!
+}
+
 type AgentGithubEnabled {
   enabled: Boolean!
 }
@@ -286,6 +290,16 @@ type AgentsConfig {
   Whether a workspace-wide GitHub token is configured (the GITHUB_PERSONAL_ACCESS_TOKEN secret or environment variable). When false, each user must supply their own personal access token.
   """
   githubWorkspaceTokenConfigured: Boolean!
+
+  """
+  Deploy-time ceiling for the PXI Excalidraw diagram tools: true when external resources are allowed and PHOENIX_AGENTS_DISABLE_EXCALIDRAW is unset. When false, the Excalidraw setting is hidden entirely.
+  """
+  excalidrawServerEnabled: Boolean!
+
+  """
+  Whether the PXI Excalidraw diagram tools are effectively enabled: requires the `agent.assistant.excalidraw` system setting to be on (default off), PHOENIX_AGENTS_DISABLE_EXCALIDRAW to be unset, and external resources to be allowed.
+  """
+  excalidrawEnabled: Boolean!
 
   """
   Admin ceiling for persisting PXI traces in this Phoenix instance. Sourced from the `agent.assistant.trace_recording` system setting. When False, users cannot turn on local trace recording for themselves.
@@ -4487,6 +4501,7 @@ type Mutation {
   deleteSpanAnnotations(input: DeleteAnnotationsInput!): SpanAnnotationMutationPayload!
   setAgentAssistantEnabled(input: SetAgentAssistantEnabledInput!): AgentAssistantEnabled!
   setAgentGithubEnabled(input: SetAgentGithubEnabledInput!): AgentGithubEnabled!
+  setAgentExcalidrawEnabled(input: SetAgentExcalidrawEnabledInput!): AgentExcalidrawEnabled!
   setAgentTraceRecording(input: SetAgentTraceRecordingInput!): AgentTraceRecording!
   setAgentSessionRetention(input: SetAgentSessionRetentionInput!): AgentSessionRetention!
   createProjectSessionAnnotations(input: CreateProjectSessionAnnotationInput!): ProjectSessionAnnotationMutationPayload!
@@ -6601,6 +6616,10 @@ type ServerStatus {
 }
 
 input SetAgentAssistantEnabledInput {
+  enabled: Boolean!
+}
+
+input SetAgentExcalidrawEnabledInput {
   enabled: Boolean!
 }
 

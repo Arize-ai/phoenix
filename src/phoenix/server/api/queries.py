@@ -2019,6 +2019,8 @@ class Query:
             github_server_enabled=env.github_enabled,
             github_enabled=github_enabled,
             github_workspace_token_configured=github_workspace_token_configured,
+            excalidraw_server_enabled=env.excalidraw_enabled,
+            excalidraw_enabled=env.allows_excalidraw(info.context.settings.agent_excalidraw),
             allow_local_traces=env.allows_local_traces(trace_recording),
             allow_remote_export=env.allows_remote_export(trace_recording),
             session_retention_max_idle_days=session_retention.max_idle_days or None,

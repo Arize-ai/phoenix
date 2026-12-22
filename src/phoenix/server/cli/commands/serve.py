@@ -139,6 +139,7 @@ def _render_boot_message(
             web_access_enabled=agents_env.web_access_enabled,
             server_bash_enabled=agents_env.server_bash_enabled,
             github_enabled=agents_env.allows_github(system_settings.agent_github),
+            excalidraw_enabled=agents_env.allows_excalidraw(system_settings.agent_excalidraw),
         ),
     ).render()
 

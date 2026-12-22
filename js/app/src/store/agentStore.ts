@@ -87,6 +87,10 @@ export type AgentServerConfig = {
   githubEnabled: boolean;
   /** Whether a workspace-wide GitHub token is configured server-side. */
   githubWorkspaceTokenConfigured: boolean;
+  /** Deploy-time ceiling for the PXI Excalidraw diagram tools (env configuration). */
+  excalidrawServerEnabled: boolean;
+  /** Whether the PXI Excalidraw diagram tools are effectively enabled (env and admin setting). */
+  excalidrawEnabled: boolean;
   allowLocalTraces: boolean;
   allowRemoteExport: boolean;
   /**
@@ -243,6 +247,8 @@ const DEFAULT_AGENT_SERVER_CONFIG: AgentServerConfig = {
   githubServerEnabled: false,
   githubEnabled: false,
   githubWorkspaceTokenConfigured: false,
+  excalidrawServerEnabled: false,
+  excalidrawEnabled: false,
   allowLocalTraces: false,
   allowRemoteExport: false,
   sessionRetentionMaxIdleDays: null,
@@ -409,6 +415,7 @@ export interface AgentState extends AgentProps {
         | "assistantEnabled"
         | "githubEnabled"
         | "githubWorkspaceTokenConfigured"
+        | "excalidrawEnabled"
         | "allowLocalTraces"
         | "allowRemoteExport"
         | "sessionRetentionMaxIdleDays"

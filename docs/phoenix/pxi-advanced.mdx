@@ -21,6 +21,8 @@ Each row is backed by a **skill**, a reusable procedure for one Phoenix workflow
 
 **File GitHub issues.** When PXI finds a real defect it can file an issue linking the relevant traces, through [GitHub's MCP server](https://github.com/github/github-mcp-server). Add a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with **Issues read/write** under **Settings → Assistant → Tools → GitHub**, or set `githubPersonalAccessToken` in `~/.px/settings.json` for the terminal. Issues are filed as you, after approval.
 
+**Draw diagrams.** PXI can draw a diagram in the chat with [Excalidraw's MCP server](https://github.com/excalidraw/excalidraw-mcp). It is off by default; an admin turns it on under **Settings → Assistant → Tools → Excalidraw diagrams**. The diagram's contents are sent to that server, and the viewer loads code from `esm.sh`. If you approve an export, the diagram is uploaded to excalidraw.com with a link anyone can open. Diagrams show in the browser chat only, not in the terminal `pxi` client.
+
 ## Conversations
 
 Chats are saved on the server, so a conversation survives a reload and is the same session in the panel or the `pxi` client. The panel header lists past chats to continue, rename, or delete; a **temporary** chat is never saved. On any message, **Rewind** drops it and everything after, and **Branch** forks a new chat from that point.
@@ -75,13 +77,15 @@ The `DISABLE` and `FORCE` variables take `true`. The others take a URL, token, o
 | Variable | Effect |
 | --- | --- |
 | `PHOENIX_DISABLE_AGENT_ASSISTANT` | Turn PXI off for the deployment. |
-| `PHOENIX_ALLOW_EXTERNAL_RESOURCES` | `false` blocks all external access: docs lookups, web search and fetch, and GitHub tools. |
+| `PHOENIX_ALLOW_EXTERNAL_RESOURCES` | `false` blocks all external access: docs lookups, web search and fetch, GitHub tools and Excalidraw diagrams. |
 | `PHOENIX_AGENTS_DISABLE_WEB_ACCESS` | No web search or fetch. |
 | `PHOENIX_AGENTS_DISABLE_BASH` | No server-side bash, subagents, or terminal agent. |
 | `PHOENIX_AGENTS_DISABLE_GITHUB` | No GitHub issue tools. |
 | `PHOENIX_AGENTS_ENABLE_MCP_CODE_MODE` | `false` gives PXI one tool per read-only REST endpoint instead of `search` and sandboxed `execute`. Independent of the `/mcp` server's `PHOENIX_ENABLE_MCP_CODE_MODE`. |
 | `PHOENIX_AGENTS_GITHUB_MCP_URL` | Self-hosted GitHub MCP server URL. |
 | `GITHUB_PERSONAL_ACCESS_TOKEN` | Fallback GitHub token for all users. |
+| `PHOENIX_AGENTS_DISABLE_EXCALIDRAW` | No Excalidraw diagrams, whatever the admin setting says. |
+| `PHOENIX_AGENTS_EXCALIDRAW_MCP_URL` | Self-hosted Excalidraw MCP server URL. |
 | `PHOENIX_AGENTS_FORCE_TRACING` | Record and export every user's chats. |
 | `PHOENIX_AGENTS_COLLECTOR_ENDPOINT` | Where exported chat traces go. |
 | `PHOENIX_AGENTS_COLLECTOR_API_KEY` | Key for that collector. |

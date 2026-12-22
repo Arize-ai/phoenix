@@ -419,6 +419,7 @@ def test_the_relay_accepts_app_pages_over_the_mcp_clients_default_limit(
         github_mcp_config=GitHubMCPConfig(
             base_url="https://github.example/mcp/", token=SecretStr(_ENV_TOKEN)
         ),
+        excalidraw_mcp_url=None,
     )
 
     assert mcp_app_server is not None

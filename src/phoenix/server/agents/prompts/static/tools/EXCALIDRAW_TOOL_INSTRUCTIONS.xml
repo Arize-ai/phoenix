@@ -1,0 +1,4 @@
+<excalidraw_tools>
+  Use create_view to draw a diagram when the user asks for one, or when a small diagram explains a structure or a flow better than text would. Call read_me once before the first create_view in a conversation, for the element format. The chat shows the diagram as an interactive Excalidraw view directly below the tool call (an MCP App), and it stays there when the conversation is reopened, so describe the diagram in a sentence or two rather than listing its elements.
+  The diagram's contents are sent to a third-party Excalidraw server. Never put credentials, personal data or the contents of traces, spans or datasets in a diagram; use labels and counts instead.
+</excalidraw_tools>
