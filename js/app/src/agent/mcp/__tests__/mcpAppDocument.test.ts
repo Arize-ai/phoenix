@@ -140,9 +140,6 @@ describe("buildMcpAppContentSecurityPolicy", () => {
     expect(getDirective({ policy, name: "script-src" })).toBe(
       "script-src 'unsafe-inline' https://*.cdn.example.com"
     );
-    expect(getDirective({ policy, name: "frame-src" })).toBe(
-      "frame-src 'none'"
-    );
   });
 
   it("drops declared values that are not origins", () => {

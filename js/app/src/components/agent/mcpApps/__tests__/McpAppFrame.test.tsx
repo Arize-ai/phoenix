@@ -57,6 +57,12 @@ describe("McpAppFrame", () => {
     localStorage.removeItem("arize-phoenix-assistant");
     vi.mocked(readMcpAppResource).mockReset();
     vi.mocked(callMcpAppTool).mockReset();
+    // The relay runs a write only once the request says the user approved it.
+    vi.mocked(callMcpAppTool).mockImplementation(async ({ isApproved }) =>
+      isApproved
+        ? { status: "completed", result: TOOL_RESULT }
+        : { status: "approval_required" }
+    );
     vi.mocked(readMcpAppResource).mockResolvedValue({
       contents: [
         {
@@ -176,9 +182,6 @@ describe("McpAppFrame", () => {
     store.setState({
       permissions: { ...store.getState().permissions, edits: "bypass" },
     });
-    vi.mocked(callMcpAppTool)
-      .mockResolvedValueOnce({ status: "approval_required" })
-      .mockResolvedValueOnce({ status: "completed", result: TOOL_RESULT });
     await renderFrame();
     const { messagesToProxy, sendFromApp } = connectAsProxy();
 
@@ -205,9 +208,6 @@ describe("McpAppFrame", () => {
   });
 
   it("answers the app with an error and runs nothing when the user rejects", async () => {
-    vi.mocked(callMcpAppTool).mockResolvedValue({
-      status: "approval_required",
-    });
     await renderFrame();
     const { messagesToProxy, sendFromApp } = connectAsProxy();
     await sendFromApp(callIssueWrite({ id: 1, title: "A bug" }));
@@ -222,11 +222,6 @@ describe("McpAppFrame", () => {
   });
 
   it("holds a second write until the first is decided", async () => {
-    vi.mocked(callMcpAppTool).mockImplementation(async ({ isApproved }) =>
-      isApproved
-        ? { status: "completed", result: TOOL_RESULT }
-        : { status: "approval_required" }
-    );
     await renderFrame();
     const { messagesToProxy, sendFromApp } = connectAsProxy();
 
@@ -248,11 +243,6 @@ describe("McpAppFrame", () => {
   });
 
   it("doesn't take a click on a card that has only just appeared", async () => {
-    vi.mocked(callMcpAppTool).mockImplementation(async ({ isApproved }) =>
-      isApproved
-        ? { status: "completed", result: TOOL_RESULT }
-        : { status: "approval_required" }
-    );
     await renderFrame();
     const { messagesToProxy, sendFromApp } = connectAsProxy();
     await sendFromApp(callIssueWrite({ id: 1, title: "First" }));
@@ -274,9 +264,6 @@ describe("McpAppFrame", () => {
   });
 
   it("doesn't take a click on a card the app has just moved by resizing its frame", async () => {
-    vi.mocked(callMcpAppTool).mockResolvedValue({
-      status: "approval_required",
-    });
     await renderFrame();
     const { messagesToProxy, sendFromApp } = connectAsProxy();
     await sendFromApp(callIssueWrite({ id: 1, title: "A bug" }));
@@ -293,9 +280,6 @@ describe("McpAppFrame", () => {
   });
 
   it("declines an app's requests without asking once too many are waiting", async () => {
-    vi.mocked(callMcpAppTool).mockResolvedValue({
-      status: "approval_required",
-    });
     await renderFrame();
     const { messagesToProxy, sendFromApp } = connectAsProxy();
 

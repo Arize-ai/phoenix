@@ -44,13 +44,11 @@ class McpAppServer:
     def can_app_call_tool(self, tool_name: str) -> bool:
         """Whether a page may call ``tool_name``.
 
-        A page may call the tools the agent may call and the tools named in
-        ``app_tool_names``, and nothing else. A server marks a tool as only for
-        apps itself (``_meta.ui.visibility`` is ``["app"]``), but a page is
-        untrusted and such a tool can write, so Phoenix goes by its own list
-        and not by the server's marking. Tools in
-        ``approval_required_tool_names`` still need the user's approval, and
-        the server's own visibility rules still apply when the call is made.
+        Only the tools the agent may call and those in ``app_tool_names``.
+        Phoenix goes by its own list, not by the server's marking of a tool as
+        only for apps (``_meta.ui.visibility``), because the page is untrusted
+        and such a tool can write. The user's approval and the server's own
+        visibility rules still apply when the call is made.
         """
         return tool_name in self.agent_tool_names or tool_name in self.app_tool_names
 

@@ -217,22 +217,19 @@ const buildSandboxProxyScript = (colorScheme: McpAppColorScheme) => `(() => {
 
 /**
  * Build the `srcdoc` of the sandbox proxy (SEP-1865), the frame Phoenix
- * writes that sits between the chat and the app's own frame. A page can
- * always navigate its own frame, and no CSP of its own stops that, so a
- * single frame lets an app send what it read to any URL and hands the bridge
- * to whatever page loads there. A frame's navigations are checked against
- * its parent's `frame-src`, so the proxy's `frame-src 'none'` keeps the app's
- * frame on the app page.
+ * writes that sits between the chat and the app's own frame. It takes the
+ * app page only from Phoenix and relays messages between the two.
  *
- * The frame origins an app declares (`frameDomains`) are not honored. A page
- * on such an origin would run without the app's policy and still hold the
- * bridge, and the declaration comes from the untrusted resource. The app's
- * frame inherits this policy, so the app can't embed other pages either.
+ * A page can always navigate its own frame, and no CSP of its own stops
+ * that. The page that loads would run without the app's policy and still
+ * hold the bridge. A frame's navigations are checked against its parent's
+ * `frame-src`, so the proxy's `frame-src 'none'` keeps the app's frame on the
+ * app page. That is also why the frame origins an app declares
+ * (`frameDomains`) are not honored, and the app can't embed other pages: its
+ * frame inherits this policy.
  *
- * The proxy's policy has only `frame-src`: a `srcdoc` child inherits its
- * parent's policy, so anything more would also restrict the app. The proxy
- * relays messages between Phoenix and the app's frame, and takes the app
- * page only from Phoenix.
+ * The policy has only `frame-src`, because anything more would be inherited
+ * by the app's frame and restrict the app.
  * @param params.colorScheme - the chat's color scheme when the app loads,
  *   which the proxy and the app's frame both use
  */
@@ -241,10 +238,9 @@ export function buildMcpAppSandboxProxySrcDoc({
 }: {
   colorScheme: McpAppColorScheme;
 }): string {
-  const policy = "frame-src 'none'";
   return [
     "<!DOCTYPE html>",
-    `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
+    `<meta http-equiv="Content-Security-Policy" content="frame-src 'none'">`,
     `<meta name="color-scheme" content="${colorScheme}">`,
     "<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;width:100%;height:100%;border:0}</style>",
     `<body><script>${buildSandboxProxyScript(colorScheme)}</script></body>`,

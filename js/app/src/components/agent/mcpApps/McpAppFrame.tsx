@@ -196,9 +196,7 @@ function McpAppView({
           className="mcp-app-frame__iframe"
           title={`App for ${mcpAppData.resourceUri}`}
           sandbox={MCP_APP_FRAME_SANDBOX}
-          srcDoc={buildMcpAppSandboxProxySrcDoc({
-            colorScheme,
-          })}
+          srcDoc={buildMcpAppSandboxProxySrcDoc({ colorScheme })}
           style={{ height: frameHeight, colorScheme }}
           referrerPolicy="no-referrer"
         />

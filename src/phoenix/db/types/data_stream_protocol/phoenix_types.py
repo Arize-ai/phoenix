@@ -96,6 +96,7 @@ class McpAppData(CamelBaseModel):
     server_id: str | None = None
     """The ID of the toolset that ran the tool, which routes the app's requests."""
     server_hash: str | None = None
+    """Sent by pydantic-ai with the same value as ``server_id``. Phoenix doesn't read it."""
 
 
 _DATA_PART_PAYLOAD_TYPES: dict[str, type[CamelBaseModel]] = {

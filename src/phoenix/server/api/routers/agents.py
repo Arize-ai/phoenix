@@ -2597,9 +2597,8 @@ async def _relay_mcp_app_request(mcp_app_server: McpAppServer) -> AsyncIterator[
     except HTTPException:
         raise
     except Exception as error:
-        # Anything else is a failure to reach or talk to the server, such as a
-        # timeout or a transport error. The log names only the failure class,
-        # for the same reason the response does.
+        # A failure to reach or talk to the server, such as a timeout. Only its
+        # class is logged and returned, for the reason above.
         logger.warning("MCP App request to the MCP server failed (%s)", type(error).__name__)
         raise HTTPException(
             status_code=502, detail=f"The MCP server request failed: {type(error).__name__}"
