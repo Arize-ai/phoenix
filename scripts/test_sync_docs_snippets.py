@@ -38,7 +38,7 @@ class SyncTestCase(unittest.TestCase):
 
 
 class TestInstallPython(SyncTestCase):
-    def test_renders_workspace_sources_bare_and_tight_pins_as_written(self) -> None:
+    def test_renders_workspace_sources_bare_and_quotes_tight_pins_and_extras(self) -> None:
         self.write(
             "examples/docs/pyproject.toml",
             """
@@ -72,7 +72,7 @@ class TestInstallPython(SyncTestCase):
             block,
             [
                 "pip install arize-phoenix-otel openinference-instrumentation-anthropic"
-                ' anthropic langchain[anthropic] "numpy<3" "pandas>=2,<3"'
+                " anthropic 'langchain[anthropic]' 'numpy<3' 'pandas>=2,<3'"
             ],
         )
 
@@ -114,7 +114,7 @@ class TestInstallPython(SyncTestCase):
 
 
 class TestInstallNpm(SyncTestCase):
-    def test_renders_workspace_catalog_and_caret_bare_and_other_specs_pinned(self) -> None:
+    def test_renders_workspace_catalog_and_caret_bare_and_quotes_other_specs(self) -> None:
         self.write(
             "js/examples/docs/openai/package.json",
             """
@@ -140,7 +140,7 @@ class TestInstallNpm(SyncTestCase):
             block,
             [
                 "    npm install @arizeai/phoenix-otel openai @langchain/core zod"
-                " @opentelemetry/api@~1.9.0 @opentelemetry/sdk-trace-node@2.12.0"
+                " '@opentelemetry/api@~1.9.0' @opentelemetry/sdk-trace-node@2.12.0"
             ],
         )
 

@@ -38,7 +38,7 @@ TYPESCRIPT_ROOT = JS_ROOT / "examples" / "docs"
 UV = str(REPO_ROOT / "scripts" / "uv.sh")
 PNPM = os.environ.get("PNPM", "pnpm")
 GO_BUILD_LINE = re.compile(r"^//go:build\s+(?P<expression>.+)$", re.MULTILINE)
-GO_TAG = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*")
+GO_TAG = re.compile(r"(?P<negation>!?)\s*(?P<tag>[A-Za-z_][A-Za-z0-9_.]*)")
 
 Language = Literal["python", "typescript", "go"]
 LANGUAGES: tuple[Language, ...] = ("python", "typescript", "go")
@@ -58,9 +58,15 @@ def list_go_modules() -> list[Path]:
 
 
 def read_go_build_tags(source: Path) -> list[str]:
-    """Return the tags that the file's ``//go:build`` line names."""
+    """Return the tags that the file's ``//go:build`` line requires, leaving out negated tags."""
     match = GO_BUILD_LINE.search(source.read_text())
-    return GO_TAG.findall(match.group("expression")) if match else []
+    if not match:
+        return []
+    return [
+        tag.group("tag")
+        for tag in GO_TAG.finditer(match.group("expression"))
+        if not tag.group("negation")
+    ]
 
 
 def list_go_build_tags(module: Path) -> list[str]:
@@ -133,8 +139,6 @@ def run_example(path: Path) -> int:
         package = (cwd / "package.json").relative_to(JS_ROOT).parent
         if not run_command([PNPM, "--filter", f"{{./{package}}}^...", "run", "build"], cwd=JS_ROOT):
             return 1
-    endpoint = os.environ.get("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006")
-    print(f"Sending spans to {endpoint}", flush=True)
     return 0 if run_command(command, cwd=cwd) else 1
 
 

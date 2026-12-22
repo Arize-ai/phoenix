@@ -19,6 +19,7 @@ on:
       - "js/pnpm-workspace.yaml"
       - "js/pnpm-lock.yaml"
       - "scripts/docs_examples.py"
+      - "scripts/test_docs_examples.py"
       - ".github/workflows/docs-examples.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -32,6 +33,7 @@ on:
       - "js/pnpm-workspace.yaml"
       - "js/pnpm-lock.yaml"
       - "scripts/docs_examples.py"
+      - "scripts/test_docs_examples.py"
       - ".github/workflows/docs-examples.yml"
   workflow_dispatch:
 

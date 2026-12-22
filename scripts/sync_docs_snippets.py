@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
 import sys
 import textwrap
 import tomllib
@@ -141,7 +142,7 @@ def format_python_requirement(requirement: str, sourced: set[str]) -> str:
     )
     if is_lower_bound:
         return name
-    return f'"{match.group("name")}{match.group("extras") or ""}{rest}"'
+    return f"{name}{rest}"
 
 
 def render_pip_install(manifest: Path, group: str | None) -> list[str]:
@@ -155,7 +156,7 @@ def render_pip_install(manifest: Path, group: str | None) -> list[str]:
         raise SnippetError(f"pyproject.toml has no {table} to install")
     sourced = find_uv_sources(manifest)
     packages = [format_python_requirement(requirement, sourced) for requirement in dependencies]
-    return ["pip install " + " ".join(packages)]
+    return [shlex.join(["pip", "install", *packages])]
 
 
 def render_npm_install(manifest: Path) -> list[str]:
@@ -166,7 +167,7 @@ def render_npm_install(manifest: Path) -> list[str]:
         name if NPM_BARE_SPECS.match(spec.strip()) else f"{name}@{spec.strip()}"
         for name, spec in dependencies.items()
     ]
-    return ["npm install " + " ".join(packages)]
+    return [shlex.join(["npm", "install", *packages])]
 
 
 def render_go_get(manifest: Path) -> list[str]:
