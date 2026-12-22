@@ -506,7 +506,7 @@ export const IntegrationTiles = () => {
           ]
         },
         {
-          "name": "OpenAI Agents SDK",
+          "name": "OpenAI Agents",
           "href": "/docs/phoenix/integrations/agent-frameworks/openai-agents",
           "languages": [
             "Python",
