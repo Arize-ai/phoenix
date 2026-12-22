@@ -88,6 +88,11 @@ async function renderDataPageAs({ roleName }: { roleName: string }) {
           dbStorageCapacityBytes: null,
           spanCountTimeSeries: { data: [] },
           projects: { edges: [] },
+          defaultProjectTraceRetentionPolicy: {
+            id: "policy-default",
+            rule: { __typename: "TraceRetentionRuleMaxDays", maxDays: 0 },
+            projects: { pageInfo: { hasNextPage: false }, edges: [] },
+          },
           projectTraceRetentionPolicies: { edges: [] },
         }),
       })
@@ -103,8 +108,7 @@ describe("SettingsDataPage", () => {
     expect(pageOperation.request.variables.canViewUsage).toBe(true);
     expect(container.textContent).toContain("Span volume");
     expect(container.textContent).toContain("Spans ingested");
-    expect(container.textContent).toContain("Removed by retention");
-    expect(container.textContent).toContain("Kept forever");
+    expect(container.textContent).toContain("Default retention");
     expect(container.textContent).toContain("Spans in the last 30 days");
     expect(container.textContent).toContain("Retention Policies");
   });
@@ -118,6 +122,6 @@ describe("SettingsDataPage", () => {
     expect(pageOperation.request.variables.canViewUsage).toBe(false);
     expect(container.textContent).toContain("Retention Policies");
     expect(container.textContent).not.toContain("Span volume");
-    expect(container.textContent).not.toContain("Kept forever");
+    expect(container.textContent).not.toContain("Default retention");
   });
 });

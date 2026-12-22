@@ -1868,25 +1868,6 @@ class Query:
         )
 
     @strawberry.field(
-        description="The number of spans that trace retention policies deleted in runs that "
-        "started in the time range. A float, because the sum can exceed a 32-bit integer. "
-        "Admin only when authentication is enabled.",
-        permission_classes=[IsAdminIfAuthEnabled],
-    )  # type: ignore
-    async def num_spans_removed_by_retention(
-        self,
-        info: Info[Context, None],
-        time_range: TimeRange,
-    ) -> float:
-        stmt = select(func.coalesce(func.sum(models.ProjectTraceRetentionRun.num_spans_deleted), 0))
-        if time_range.start:
-            stmt = stmt.where(time_range.start <= models.ProjectTraceRetentionRun.ran_at)
-        if time_range.end:
-            stmt = stmt.where(models.ProjectTraceRetentionRun.ran_at < time_range.end)
-        async with info.context.db.read() as session:
-            return float(await session.scalar(stmt) or 0)
-
-    @strawberry.field(
         description="The number of projects of every kind that are not deleted. "
         "Admin only when authentication is enabled.",
         permission_classes=[IsAdminIfAuthEnabled],

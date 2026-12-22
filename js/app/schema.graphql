@@ -6211,11 +6211,6 @@ type Query {
   spanCountTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): SpanCountTimeSeries!
 
   """
-  The number of spans that trace retention policies deleted in runs that started in the time range. A float, because the sum can exceed a 32-bit integer. Admin only when authentication is enabled.
-  """
-  numSpansRemovedByRetention(timeRange: TimeRange!): Float!
-
-  """
   The number of projects of every kind that are not deleted. Admin only when authentication is enabled.
   """
   numProjects: Int!

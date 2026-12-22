@@ -5,7 +5,6 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { createMockEnvironment, MockPayloadGenerator } from "relay-test-utils";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
-import { DEFAULT_RETENTION_POLICY_NAME } from "@phoenix/constants";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
 
 import { SettingsGeneralPage } from "../SettingsGeneralPage";
@@ -103,36 +102,13 @@ describe("SettingsGeneralPage", () => {
             dbTableStats: [{ numBytes: 2 * 1024 ** 3 }],
             dbStorageCapacityBytes: null,
             spanCountTimeSeries: { data: [] },
-            projects: {
-              pageInfo: { hasNextPage: false },
-              edges: [
-                {
-                  node: {
-                    id: "alpha",
-                    traceRetentionPolicy: {
-                      id: "policy-default",
-                      name: DEFAULT_RETENTION_POLICY_NAME,
-                      rule: {
-                        __typename: "TraceRetentionRuleMaxDays",
-                        maxDays: 0,
-                      },
-                    },
-                  },
-                },
-                {
-                  node: {
-                    id: "beta",
-                    traceRetentionPolicy: {
-                      id: "policy-weekly",
-                      name: "Weekly",
-                      rule: {
-                        __typename: "TraceRetentionRuleMaxDays",
-                        maxDays: 7,
-                      },
-                    },
-                  },
-                },
-              ],
+            defaultProjectTraceRetentionPolicy: {
+              id: "policy-default",
+              rule: { __typename: "TraceRetentionRuleMaxDays", maxDays: 30 },
+              projects: {
+                pageInfo: { hasNextPage: false },
+                edges: [{ node: { id: "alpha" } }, { node: { id: "beta" } }],
+              },
             },
           }),
         })
@@ -142,7 +118,10 @@ describe("SettingsGeneralPage", () => {
     expect(container.querySelector('[aria-label="Loading usage"]')).toBeNull();
     expect(container.textContent).toContain("2.0 GiB");
     expect(container.textContent).toContain("No capacity limit set");
-    expect(container.textContent).toContain("Kept forever1of 2 projects");
+    expect(container.textContent).toContain("Default retention30 days");
+    expect(container.textContent).toContain(
+      "Applies to 2 projects without their own policy."
+    );
     expect(
       container.querySelector('a[href="/settings/data"]')?.textContent
     ).toBeTruthy();

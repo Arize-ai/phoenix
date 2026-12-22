@@ -36,9 +36,10 @@ const meta: Meta<typeof UsageOverview> = {
     numDays: 30,
     usedBytes: 17.4 * GIBIBYTE,
     capacityBytes: 50 * GIBIBYTE,
-    numProjectsRetainedForever: 3,
-    numProjects: 6,
-    isCountingSomeProjects: false,
+    defaultRetentionRuleText: "Infinite",
+    isDefaultRetentionInfinite: true,
+    numDefaultRetentionProjects: 3,
+    hasMoreDefaultRetentionProjects: false,
     policiesHref: "/settings/data",
   },
   decorators: [
@@ -70,10 +71,22 @@ export const HighUsage: Story = {
   args: { usedBytes: 46 * GIBIBYTE },
 };
 
-export const NoProjectsKeptForever: Story = {
-  name: "No Projects Kept Forever",
+export const LimitedDefaultRetention: Story = {
+  name: "Limited Default Retention",
   tags: ["!dev"],
-  args: { numProjectsRetainedForever: 0 },
+  args: {
+    defaultRetentionRuleText: "30 days",
+    isDefaultRetentionInfinite: false,
+  },
+};
+
+export const ManyProjects: Story = {
+  name: "Many Projects",
+  tags: ["!dev"],
+  args: {
+    numDefaultRetentionProjects: 1000,
+    hasMoreDefaultRetentionProjects: true,
+  },
 };
 
 export const NoSpans: Story = {

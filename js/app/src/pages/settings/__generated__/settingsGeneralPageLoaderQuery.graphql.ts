@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<13a8d222fb507b22271c5cb49f51f6d6>>
+ * @generated SignedSource<<c21285dc68f0212fa182e36af8545928>>
  * @lightSyntaxTransform
  */
 
@@ -162,132 +162,105 @@ return {
       },
       {
         "alias": null,
-        "args": [
-          {
-            "kind": "Literal",
-            "name": "filter",
-            "value": {
-              "kinds": [
-                "STANDARD",
-                "PLAYGROUND",
-                "EXPERIMENT",
-                "EVALUATOR"
-              ]
-            }
-          },
-          {
-            "kind": "Literal",
-            "name": "first",
-            "value": 1000
-          },
-          {
-            "kind": "Literal",
-            "name": "sort",
-            "value": {
-              "col": "endTime",
-              "dir": "desc"
-            }
-          }
-        ],
-        "concreteType": "ProjectConnection",
+        "args": null,
+        "concreteType": "ProjectTraceRetentionPolicy",
         "kind": "LinkedField",
-        "name": "projects",
+        "name": "defaultProjectTraceRetentionPolicy",
         "plural": false,
         "selections": [
+          (v2/*:: as any*/),
           {
             "alias": null,
             "args": null,
-            "concreteType": "PageInfo",
+            "concreteType": null,
             "kind": "LinkedField",
-            "name": "pageInfo",
+            "name": "rule",
             "plural": false,
             "selections": [
               {
                 "alias": null,
                 "args": null,
                 "kind": "ScalarField",
-                "name": "hasNextPage",
+                "name": "__typename",
                 "storageKey": null
+              },
+              {
+                "kind": "InlineFragment",
+                "selections": [
+                  (v3/*:: as any*/)
+                ],
+                "type": "TraceRetentionRuleMaxCount",
+                "abstractKey": null
+              },
+              {
+                "kind": "InlineFragment",
+                "selections": [
+                  (v4/*:: as any*/)
+                ],
+                "type": "TraceRetentionRuleMaxDays",
+                "abstractKey": null
+              },
+              {
+                "kind": "InlineFragment",
+                "selections": [
+                  (v4/*:: as any*/),
+                  (v3/*:: as any*/)
+                ],
+                "type": "TraceRetentionRuleMaxDaysOrCount",
+                "abstractKey": null
               }
             ],
             "storageKey": null
           },
           {
             "alias": null,
-            "args": null,
-            "concreteType": "ProjectEdge",
+            "args": [
+              {
+                "kind": "Literal",
+                "name": "first",
+                "value": 1000
+              }
+            ],
+            "concreteType": "ProjectConnection",
             "kind": "LinkedField",
-            "name": "edges",
-            "plural": true,
+            "name": "projects",
+            "plural": false,
             "selections": [
               {
                 "alias": null,
                 "args": null,
-                "concreteType": "Project",
+                "concreteType": "PageInfo",
                 "kind": "LinkedField",
-                "name": "node",
+                "name": "pageInfo",
                 "plural": false,
                 "selections": [
-                  (v2/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
-                    "concreteType": "ProjectTraceRetentionPolicy",
+                    "kind": "ScalarField",
+                    "name": "hasNextPage",
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "ProjectEdge",
+                "kind": "LinkedField",
+                "name": "edges",
+                "plural": true,
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "Project",
                     "kind": "LinkedField",
-                    "name": "traceRetentionPolicy",
+                    "name": "node",
                     "plural": false,
                     "selections": [
-                      (v2/*:: as any*/),
-                      {
-                        "alias": null,
-                        "args": null,
-                        "kind": "ScalarField",
-                        "name": "name",
-                        "storageKey": null
-                      },
-                      {
-                        "alias": null,
-                        "args": null,
-                        "concreteType": null,
-                        "kind": "LinkedField",
-                        "name": "rule",
-                        "plural": false,
-                        "selections": [
-                          {
-                            "alias": null,
-                            "args": null,
-                            "kind": "ScalarField",
-                            "name": "__typename",
-                            "storageKey": null
-                          },
-                          {
-                            "kind": "InlineFragment",
-                            "selections": [
-                              (v3/*:: as any*/)
-                            ],
-                            "type": "TraceRetentionRuleMaxCount",
-                            "abstractKey": null
-                          },
-                          {
-                            "kind": "InlineFragment",
-                            "selections": [
-                              (v4/*:: as any*/)
-                            ],
-                            "type": "TraceRetentionRuleMaxDays",
-                            "abstractKey": null
-                          },
-                          {
-                            "kind": "InlineFragment",
-                            "selections": [
-                              (v4/*:: as any*/),
-                              (v3/*:: as any*/)
-                            ],
-                            "type": "TraceRetentionRuleMaxDaysOrCount",
-                            "abstractKey": null
-                          }
-                        ],
-                        "storageKey": null
-                      }
+                      (v2/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -295,20 +268,20 @@ return {
                 "storageKey": null
               }
             ],
-            "storageKey": null
+            "storageKey": "projects(first:1000)"
           }
         ],
-        "storageKey": "projects(filter:{\"kinds\":[\"STANDARD\",\"PLAYGROUND\",\"EXPERIMENT\",\"EVALUATOR\"]},first:1000,sort:{\"col\":\"endTime\",\"dir\":\"desc\"})"
+        "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "0b6f70fc089af66c81b487ad73be6dbc",
+    "cacheID": "6fc38f925dfed50628c72f6d6cdc593e",
     "id": null,
     "metadata": {},
     "name": "settingsGeneralPageLoaderQuery",
     "operationKind": "query",
-    "text": "query settingsGeneralPageLoaderQuery(\n  $spanCountTimeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  ...UsageSummaryCard_query_4vfmkN\n}\n\nfragment UsageSummaryCard_query_4vfmkN on Query {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n  projects(first: 1000, sort: {col: endTime, dir: desc}, filter: {kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR]}) {\n    pageInfo {\n      hasNextPage\n    }\n    edges {\n      node {\n        id\n        traceRetentionPolicy {\n          id\n          name\n          rule {\n            __typename\n            ... on TraceRetentionRuleMaxCount {\n              maxCount\n            }\n            ... on TraceRetentionRuleMaxDays {\n              maxDays\n            }\n            ... on TraceRetentionRuleMaxDaysOrCount {\n              maxDays\n              maxCount\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query settingsGeneralPageLoaderQuery(\n  $spanCountTimeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  ...UsageSummaryCard_query_4vfmkN\n}\n\nfragment UsageSummaryCard_query_4vfmkN on Query {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n  defaultProjectTraceRetentionPolicy {\n    id\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n    projects(first: 1000) {\n      pageInfo {\n        hasNextPage\n      }\n      edges {\n        node {\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();

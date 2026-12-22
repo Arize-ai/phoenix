@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<18b08e61cbd9eba731624e387333df2c>>
+ * @generated SignedSource<<83b6cbbcad06cb0b61ad01725e0d56d6>>
  * @lightSyntaxTransform
  */
 
@@ -67,58 +67,57 @@ v5 = [
     "variableName": "spanCountTimeRange"
   }
 ],
-v6 = {
-  "kind": "Variable",
-  "name": "timeRange",
-  "variableName": "timeRange"
-},
-v7 = [
-  (v6/*:: as any*/)
+v6 = [
+  {
+    "kind": "Variable",
+    "name": "timeRange",
+    "variableName": "timeRange"
+  }
 ],
-v8 = {
+v7 = {
   "kind": "Literal",
   "name": "first",
   "value": 1000
 },
-v9 = [
-  (v8/*:: as any*/)
+v8 = [
+  (v7/*:: as any*/)
 ],
-v10 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v11 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v12 = {
+v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v13 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "maxCount",
   "storageKey": null
 },
-v14 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "maxDays",
   "storageKey": null
 },
-v15 = {
+v14 = {
   "alias": null,
   "args": null,
   "concreteType": null,
@@ -126,11 +125,11 @@ v15 = {
   "name": "rule",
   "plural": false,
   "selections": [
-    (v12/*:: as any*/),
+    (v11/*:: as any*/),
     {
       "kind": "InlineFragment",
       "selections": [
-        (v13/*:: as any*/)
+        (v12/*:: as any*/)
       ],
       "type": "TraceRetentionRuleMaxCount",
       "abstractKey": null
@@ -138,7 +137,7 @@ v15 = {
     {
       "kind": "InlineFragment",
       "selections": [
-        (v14/*:: as any*/)
+        (v13/*:: as any*/)
       ],
       "type": "TraceRetentionRuleMaxDays",
       "abstractKey": null
@@ -146,8 +145,8 @@ v15 = {
     {
       "kind": "InlineFragment",
       "selections": [
-        (v14/*:: as any*/),
-        (v13/*:: as any*/)
+        (v13/*:: as any*/),
+        (v12/*:: as any*/)
       ],
       "type": "TraceRetentionRuleMaxDaysOrCount",
       "abstractKey": null
@@ -155,21 +154,21 @@ v15 = {
   ],
   "storageKey": null
 },
-v16 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "gradientStartColor",
   "storageKey": null
 },
-v17 = {
+v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "gradientEndColor",
   "storageKey": null
 },
-v18 = {
+v17 = {
   "alias": null,
   "args": null,
   "concreteType": "ProjectTraceRetentionPolicy",
@@ -177,17 +176,29 @@ v18 = {
   "name": "traceRetentionPolicy",
   "plural": false,
   "selections": [
+    (v9/*:: as any*/),
     (v10/*:: as any*/),
-    (v11/*:: as any*/),
-    (v15/*:: as any*/)
+    (v14/*:: as any*/)
   ],
+  "storageKey": null
+},
+v18 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "hasNextPage",
   "storageKey": null
 },
 v19 = {
   "alias": null,
   "args": null,
-  "kind": "ScalarField",
-  "name": "hasNextPage",
+  "concreteType": "PageInfo",
+  "kind": "LinkedField",
+  "name": "pageInfo",
+  "plural": false,
+  "selections": [
+    (v18/*:: as any*/)
+  ],
   "storageKey": null
 };
 return {
@@ -219,8 +230,7 @@ return {
                 "name": "spanCountTimeRange",
                 "variableName": "spanCountTimeRange"
               },
-              (v4/*:: as any*/),
-              (v6/*:: as any*/)
+              (v4/*:: as any*/)
             ],
             "kind": "FragmentSpread",
             "name": "UsageStats_query"
@@ -231,7 +241,7 @@ return {
             "name": "DatabaseTablesCard_query"
           },
           {
-            "args": (v7/*:: as any*/),
+            "args": (v6/*:: as any*/),
             "kind": "FragmentSpread",
             "name": "UsageByProjectCard_query"
           }
@@ -259,7 +269,7 @@ return {
     "selections": [
       {
         "alias": null,
-        "args": (v9/*:: as any*/),
+        "args": (v8/*:: as any*/),
         "concreteType": "ProjectTraceRetentionPolicyConnection",
         "kind": "LinkedField",
         "name": "projectTraceRetentionPolicies",
@@ -281,8 +291,8 @@ return {
                 "name": "node",
                 "plural": false,
                 "selections": [
+                  (v9/*:: as any*/),
                   (v10/*:: as any*/),
-                  (v11/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -290,10 +300,10 @@ return {
                     "name": "cronExpression",
                     "storageKey": null
                   },
-                  (v15/*:: as any*/),
+                  (v14/*:: as any*/),
                   {
                     "alias": null,
-                    "args": (v9/*:: as any*/),
+                    "args": (v8/*:: as any*/),
                     "concreteType": "ProjectConnection",
                     "kind": "LinkedField",
                     "name": "projects",
@@ -315,11 +325,11 @@ return {
                             "name": "node",
                             "plural": false,
                             "selections": [
-                              (v11/*:: as any*/),
                               (v10/*:: as any*/),
+                              (v9/*:: as any*/),
+                              (v15/*:: as any*/),
                               (v16/*:: as any*/),
-                              (v17/*:: as any*/),
-                              (v18/*:: as any*/)
+                              (v17/*:: as any*/)
                             ],
                             "storageKey": null
                           }
@@ -329,7 +339,7 @@ return {
                     ],
                     "storageKey": "projects(first:1000)"
                   },
-                  (v12/*:: as any*/)
+                  (v11/*:: as any*/)
                 ],
                 "storageKey": null
               },
@@ -358,7 +368,7 @@ return {
                 "name": "endCursor",
                 "storageKey": null
               },
-              (v19/*:: as any*/)
+              (v18/*:: as any*/)
             ],
             "storageKey": null
           }
@@ -367,7 +377,7 @@ return {
       },
       {
         "alias": null,
-        "args": (v9/*:: as any*/),
+        "args": (v8/*:: as any*/),
         "filters": null,
         "handle": "connection",
         "key": "RetentionPoliciesTable_projectTraceRetentionPolicies",
@@ -449,9 +459,57 @@ return {
           },
           {
             "alias": null,
-            "args": (v7/*:: as any*/),
+            "args": null,
+            "concreteType": "ProjectTraceRetentionPolicy",
+            "kind": "LinkedField",
+            "name": "defaultProjectTraceRetentionPolicy",
+            "plural": false,
+            "selections": [
+              (v9/*:: as any*/),
+              (v14/*:: as any*/),
+              {
+                "alias": null,
+                "args": (v8/*:: as any*/),
+                "concreteType": "ProjectConnection",
+                "kind": "LinkedField",
+                "name": "projects",
+                "plural": false,
+                "selections": [
+                  (v19/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "ProjectEdge",
+                    "kind": "LinkedField",
+                    "name": "edges",
+                    "plural": true,
+                    "selections": [
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "Project",
+                        "kind": "LinkedField",
+                        "name": "node",
+                        "plural": false,
+                        "selections": [
+                          (v9/*:: as any*/)
+                        ],
+                        "storageKey": null
+                      }
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": "projects(first:1000)"
+              }
+            ],
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
             "kind": "ScalarField",
-            "name": "numSpansRemovedByRetention",
+            "name": "numProjects",
             "storageKey": null
           },
           {
@@ -469,7 +527,7 @@ return {
                   ]
                 }
               },
-              (v8/*:: as any*/),
+              (v7/*:: as any*/),
               {
                 "kind": "Literal",
                 "name": "sort",
@@ -484,18 +542,7 @@ return {
             "name": "projects",
             "plural": false,
             "selections": [
-              {
-                "alias": null,
-                "args": null,
-                "concreteType": "PageInfo",
-                "kind": "LinkedField",
-                "name": "pageInfo",
-                "plural": false,
-                "selections": [
-                  (v19/*:: as any*/)
-                ],
-                "storageKey": null
-              },
+              (v19/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -512,14 +559,13 @@ return {
                     "name": "node",
                     "plural": false,
                     "selections": [
+                      (v9/*:: as any*/),
                       (v10/*:: as any*/),
-                      (v18/*:: as any*/),
-                      (v11/*:: as any*/),
+                      (v15/*:: as any*/),
                       (v16/*:: as any*/),
-                      (v17/*:: as any*/),
                       {
                         "alias": null,
-                        "args": (v7/*:: as any*/),
+                        "args": (v6/*:: as any*/),
                         "kind": "ScalarField",
                         "name": "recordCount",
                         "storageKey": null
@@ -530,7 +576,8 @@ return {
                         "kind": "ScalarField",
                         "name": "startTime",
                         "storageKey": null
-                      }
+                      },
+                      (v17/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -539,29 +586,22 @@ return {
               }
             ],
             "storageKey": "projects(filter:{\"kinds\":[\"STANDARD\",\"PLAYGROUND\",\"EXPERIMENT\",\"EVALUATOR\"]},first:1000,sort:{\"col\":\"endTime\",\"dir\":\"desc\"})"
-          },
-          {
-            "alias": null,
-            "args": null,
-            "kind": "ScalarField",
-            "name": "numProjects",
-            "storageKey": null
           }
         ]
       }
     ]
   },
   "params": {
-    "cacheID": "b5d425f159f23138b79b4fa5ffa1d0cb",
+    "cacheID": "57f6a7e70f9b84fb48acf21eaec23cfa",
     "id": null,
     "metadata": {},
     "name": "settingsDataPageLoaderQuery",
     "operationKind": "query",
-    "text": "query settingsDataPageLoaderQuery(\n  $timeRange: TimeRange!\n  $spanCountTimeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $canViewUsage: Boolean!\n) {\n  ...SpanVolumeCard_query_4vfmkN @include(if: $canViewUsage)\n  ...UsageStats_query_1KlJ5h @include(if: $canViewUsage)\n  ...DatabaseTablesCard_query @include(if: $canViewUsage)\n  ...UsageByProjectCard_query_3E0ZE6 @include(if: $canViewUsage)\n  ...RetentionPoliciesTable_policies\n}\n\nfragment DatabaseTablesCard_query on Query {\n  dbTableStats {\n    tableName\n    numBytes\n  }\n  dbStorageCapacityBytes\n}\n\nfragment RetentionPoliciesTable_policies on Query {\n  projectTraceRetentionPolicies(first: 1000) {\n    edges {\n      node {\n        ...RetentionPoliciesTable_retentionPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_retentionPolicy on ProjectTraceRetentionPolicy {\n  id\n  name\n  cronExpression\n  rule {\n    __typename\n    ... on TraceRetentionRuleMaxCount {\n      maxCount\n    }\n    ... on TraceRetentionRuleMaxDays {\n      maxDays\n    }\n    ... on TraceRetentionRuleMaxDaysOrCount {\n      maxDays\n      maxCount\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        name\n        id\n        gradientStartColor\n        gradientEndColor\n        ...UsageByProjectCard_projectRetentionPolicy\n      }\n    }\n  }\n}\n\nfragment SpanVolumeCard_query_4vfmkN on Query {\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n}\n\nfragment UsageByProjectCard_projectRetentionPolicy on Project {\n  traceRetentionPolicy {\n    id\n    name\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n  }\n}\n\nfragment UsageByProjectCard_query_3E0ZE6 on Query {\n  numProjects\n  projects(first: 1000, sort: {col: endTime, dir: desc}, filter: {kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR]}) {\n    pageInfo {\n      hasNextPage\n    }\n    edges {\n      node {\n        id\n        name\n        gradientStartColor\n        gradientEndColor\n        recordCount(timeRange: $timeRange)\n        startTime\n        ...UsageByProjectCard_projectRetentionPolicy\n      }\n    }\n  }\n  projectTraceRetentionPolicies(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        rule {\n          __typename\n          ... on TraceRetentionRuleMaxCount {\n            maxCount\n          }\n          ... on TraceRetentionRuleMaxDays {\n            maxDays\n          }\n          ... on TraceRetentionRuleMaxDaysOrCount {\n            maxDays\n            maxCount\n          }\n        }\n      }\n    }\n  }\n}\n\nfragment UsageStats_query_1KlJ5h on Query {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n  numSpansRemovedByRetention(timeRange: $timeRange)\n  projects(first: 1000, sort: {col: endTime, dir: desc}, filter: {kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR]}) {\n    pageInfo {\n      hasNextPage\n    }\n    edges {\n      node {\n        id\n        traceRetentionPolicy {\n          id\n          name\n          rule {\n            __typename\n            ... on TraceRetentionRuleMaxCount {\n              maxCount\n            }\n            ... on TraceRetentionRuleMaxDays {\n              maxDays\n            }\n            ... on TraceRetentionRuleMaxDaysOrCount {\n              maxDays\n              maxCount\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query settingsDataPageLoaderQuery(\n  $timeRange: TimeRange!\n  $spanCountTimeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $canViewUsage: Boolean!\n) {\n  ...SpanVolumeCard_query_4vfmkN @include(if: $canViewUsage)\n  ...UsageStats_query_11GPF4 @include(if: $canViewUsage)\n  ...DatabaseTablesCard_query @include(if: $canViewUsage)\n  ...UsageByProjectCard_query_3E0ZE6 @include(if: $canViewUsage)\n  ...RetentionPoliciesTable_policies\n}\n\nfragment DatabaseTablesCard_query on Query {\n  dbTableStats {\n    tableName\n    numBytes\n  }\n  dbStorageCapacityBytes\n}\n\nfragment RetentionPoliciesTable_policies on Query {\n  projectTraceRetentionPolicies(first: 1000) {\n    edges {\n      node {\n        ...RetentionPoliciesTable_retentionPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_retentionPolicy on ProjectTraceRetentionPolicy {\n  id\n  name\n  cronExpression\n  rule {\n    __typename\n    ... on TraceRetentionRuleMaxCount {\n      maxCount\n    }\n    ... on TraceRetentionRuleMaxDays {\n      maxDays\n    }\n    ... on TraceRetentionRuleMaxDaysOrCount {\n      maxDays\n      maxCount\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        name\n        id\n        gradientStartColor\n        gradientEndColor\n        ...UsageByProjectCard_projectRetentionPolicy\n      }\n    }\n  }\n}\n\nfragment SpanVolumeCard_query_4vfmkN on Query {\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n}\n\nfragment UsageByProjectCard_projectRetentionPolicy on Project {\n  traceRetentionPolicy {\n    id\n    name\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n  }\n}\n\nfragment UsageByProjectCard_query_3E0ZE6 on Query {\n  numProjects\n  projects(first: 1000, sort: {col: endTime, dir: desc}, filter: {kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR]}) {\n    pageInfo {\n      hasNextPage\n    }\n    edges {\n      node {\n        id\n        name\n        gradientStartColor\n        gradientEndColor\n        recordCount(timeRange: $timeRange)\n        startTime\n        ...UsageByProjectCard_projectRetentionPolicy\n      }\n    }\n  }\n  projectTraceRetentionPolicies(first: 1000) {\n    edges {\n      node {\n        id\n        name\n        rule {\n          __typename\n          ... on TraceRetentionRuleMaxCount {\n            maxCount\n          }\n          ... on TraceRetentionRuleMaxDays {\n            maxDays\n          }\n          ... on TraceRetentionRuleMaxDaysOrCount {\n            maxDays\n            maxCount\n          }\n        }\n      }\n    }\n  }\n}\n\nfragment UsageStats_query_11GPF4 on Query {\n  dbTableStats {\n    numBytes\n  }\n  dbStorageCapacityBytes\n  spanCountTimeSeries(timeRange: $spanCountTimeRange, timeBinConfig: $timeBinConfig) {\n    data {\n      timestamp\n      totalCount\n    }\n  }\n  defaultProjectTraceRetentionPolicy {\n    id\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n    projects(first: 1000) {\n      pageInfo {\n        hasNextPage\n      }\n      edges {\n        node {\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "1d2bad1429cb3f32de3ec76e40166493";
+(node as any).hash = "7b43d781c0af1a44742452df8b833bac";
 
 export default node;

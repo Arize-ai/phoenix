@@ -248,12 +248,12 @@ function resolveWithAlphaOnWeekly(environment: MockEnvironment) {
 }
 
 describe("UsageByProjectCard", () => {
-  it("marks projects kept forever on the default policy", async () => {
+  it("shows each project's policy and rule", async () => {
     const environment = createMockEnvironment();
     await renderCard({ environment });
 
-    expect(getProjectRow("alpha").textContent).toContain("Kept forever");
-    expect(getProjectRow("beta").textContent).not.toContain("Kept forever");
+    expect(getProjectRow("alpha").textContent).toContain("Infinite");
+    expect(getProjectRow("beta").textContent).not.toContain("Infinite");
     expect(getProjectRow("beta").textContent).toContain("7 days");
   });
 
@@ -299,7 +299,7 @@ describe("UsageByProjectCard", () => {
     await resolveWithAlphaOnWeekly(environment);
 
     expect(getProjectRow("alpha").textContent).toContain("Weekly");
-    expect(getProjectRow("alpha").textContent).not.toContain("Kept forever");
+    expect(getProjectRow("alpha").textContent).not.toContain("Infinite");
   });
 
   it("shows a failed assignment in the card until the next attempt", async () => {
@@ -409,7 +409,7 @@ describe("UsageByProjectCard", () => {
     });
 
     expect(getProjectRow("alpha").textContent).toContain("New Policy");
-    expect(getProjectRow("alpha").textContent).not.toContain("Kept forever");
+    expect(getProjectRow("alpha").textContent).not.toContain("Infinite");
   });
 
   it("updates a row when a project leaves its policy for the default", async () => {
@@ -441,6 +441,6 @@ describe("UsageByProjectCard", () => {
     expect(getProjectRow("beta").textContent).toContain(
       DEFAULT_RETENTION_POLICY_NAME
     );
-    expect(getProjectRow("beta").textContent).toContain("Kept forever");
+    expect(getProjectRow("beta").textContent).toContain("Infinite");
   });
 });

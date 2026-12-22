@@ -3,20 +3,22 @@ import { graphql, useFragment } from "react-relay";
 
 import { Text } from "@phoenix/components";
 import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
+import {
+  createPolicyRuleSummaryText,
+  isRetentionRuleInfinite,
+} from "@phoenix/utils/retentionPolicyUtils";
 
 import type { UsageStats_query$key } from "./__generated__/UsageStats_query.graphql";
 import { isDatabaseUsageHigh, sumTableBytes } from "./databaseSize";
 import { DatabaseUsage } from "./DatabaseUsage";
-import { KeptForeverStat } from "./KeptForeverStat";
-import { isProjectRetainedForever } from "./projectUsage";
+import { DefaultRetentionStat } from "./DefaultRetentionStat";
 import { getSpanVolumeChangeText, summarizeSpanVolume } from "./spanVolume";
 import { UsageStat } from "./UsageStat";
 import { UsageStatGroup } from "./UsageStatGroup";
 
 /**
  * The headline usage figures: the space the database uses, the spans
- * ingested and removed by retention in the time range, and the projects that
- * keep their traces forever.
+ * ingested in the time range, and the default retention policy.
  */
 export function UsageStats({
   query,
@@ -33,7 +35,6 @@ export function UsageStats({
     graphql`
       fragment UsageStats_query on Query
       @argumentDefinitions(
-        timeRange: { type: "TimeRange!" }
         spanCountTimeRange: { type: "TimeRange!" }
         timeBinConfig: { type: "TimeBinConfig!" }
       ) {
@@ -50,34 +51,28 @@ export function UsageStats({
             totalCount
           }
         }
-        numSpansRemovedByRetention(timeRange: $timeRange)
-        projects(
-          first: 1000
-          sort: { col: endTime, dir: desc }
-          filter: { kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR] }
-        ) {
-          pageInfo {
-            hasNextPage
+        defaultProjectTraceRetentionPolicy {
+          id
+          rule {
+            __typename
+            ... on TraceRetentionRuleMaxCount {
+              maxCount
+            }
+            ... on TraceRetentionRuleMaxDays {
+              maxDays
+            }
+            ... on TraceRetentionRuleMaxDaysOrCount {
+              maxDays
+              maxCount
+            }
           }
-          edges {
-            node {
-              id
-              traceRetentionPolicy {
+          projects(first: 1000) {
+            pageInfo {
+              hasNextPage
+            }
+            edges {
+              node {
                 id
-                name
-                rule {
-                  __typename
-                  ... on TraceRetentionRuleMaxCount {
-                    maxCount
-                  }
-                  ... on TraceRetentionRuleMaxDays {
-                    maxDays
-                  }
-                  ... on TraceRetentionRuleMaxDaysOrCount {
-                    maxDays
-                    maxCount
-                  }
-                }
               }
             }
           }
@@ -96,12 +91,7 @@ export function UsageStats({
   );
   const usedBytes = sumTableBytes(data.dbTableStats);
   const capacityBytes = data.dbStorageCapacityBytes ?? null;
-  const numProjectsRetainedForever = data.projects.edges.filter(({ node }) =>
-    isProjectRetainedForever({
-      policyName: node.traceRetentionPolicy.name,
-      rule: node.traceRetentionPolicy.rule,
-    })
-  ).length;
+  const defaultPolicy = data.defaultProjectTraceRetentionPolicy;
   return (
     <UsageStatGroup>
       <DatabaseUsage usedBytes={usedBytes} capacityBytes={capacityBytes} />
@@ -114,19 +104,14 @@ export function UsageStats({
           })}`}
         </Text>
       </UsageStat>
-      <UsageStat
-        label="Removed by retention"
-        value={formatIntCompact(data.numSpansRemovedByRetention)}
-      >
-        <Text size="XS" color="text-700">
-          {`Spans deleted by policies in the last ${numDays} days`}
-        </Text>
-      </UsageStat>
-      <KeptForeverStat
-        numProjectsRetainedForever={numProjectsRetainedForever}
-        numProjects={data.projects.edges.length}
-        isCountingSomeProjects={data.projects.pageInfo.hasNextPage}
-        isDatabaseUsageHigh={isDatabaseUsageHigh({ usedBytes, capacityBytes })}
+      <DefaultRetentionStat
+        ruleText={createPolicyRuleSummaryText(defaultPolicy.rule)}
+        numProjects={defaultPolicy.projects.edges.length}
+        hasMoreProjects={defaultPolicy.projects.pageInfo.hasNextPage}
+        isWarning={
+          isRetentionRuleInfinite(defaultPolicy.rule) &&
+          isDatabaseUsageHigh({ usedBytes, capacityBytes })
+        }
       />
     </UsageStatGroup>
   );

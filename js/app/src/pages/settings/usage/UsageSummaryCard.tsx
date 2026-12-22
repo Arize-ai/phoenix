@@ -3,10 +3,13 @@ import { useMemo } from "react";
 import { graphql, useFragment } from "react-relay";
 
 import { Card, Link, TextSkeleton } from "@phoenix/components";
+import {
+  createPolicyRuleSummaryText,
+  isRetentionRuleInfinite,
+} from "@phoenix/utils/retentionPolicyUtils";
 
 import type { UsageSummaryCard_query$key } from "./__generated__/UsageSummaryCard_query.graphql";
 import { sumTableBytes } from "./databaseSize";
-import { isProjectRetainedForever } from "./projectUsage";
 import { summarizeSpanVolume } from "./spanVolume";
 import { UsageOverview, UsageOverviewSkeleton } from "./UsageOverview";
 
@@ -27,8 +30,8 @@ function UsageSummaryCardLink() {
 
 /**
  * A summary of the database's size, the spans ingested over the last
- * `numDays` days and the projects that keep their traces forever, linking to
- * the Usage & Retention settings.
+ * `numDays` days and the default retention policy, linking to the Usage &
+ * Retention settings.
  */
 export function UsageSummaryCard({
   query,
@@ -60,33 +63,28 @@ export function UsageSummaryCard({
             totalCount
           }
         }
-        projects(
-          first: 1000
-          sort: { col: endTime, dir: desc }
-          filter: { kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR] }
-        ) {
-          pageInfo {
-            hasNextPage
+        defaultProjectTraceRetentionPolicy {
+          id
+          rule {
+            __typename
+            ... on TraceRetentionRuleMaxCount {
+              maxCount
+            }
+            ... on TraceRetentionRuleMaxDays {
+              maxDays
+            }
+            ... on TraceRetentionRuleMaxDaysOrCount {
+              maxDays
+              maxCount
+            }
           }
-          edges {
-            node {
-              id
-              traceRetentionPolicy {
+          projects(first: 1000) {
+            pageInfo {
+              hasNextPage
+            }
+            edges {
+              node {
                 id
-                name
-                rule {
-                  __typename
-                  ... on TraceRetentionRuleMaxCount {
-                    maxCount
-                  }
-                  ... on TraceRetentionRuleMaxDays {
-                    maxDays
-                  }
-                  ... on TraceRetentionRuleMaxDaysOrCount {
-                    maxDays
-                    maxCount
-                  }
-                }
               }
             }
           }
@@ -103,12 +101,7 @@ export function UsageSummaryCard({
       }),
     [data.spanCountTimeSeries.data, currentStart]
   );
-  const numProjectsRetainedForever = data.projects.edges.filter(({ node }) =>
-    isProjectRetainedForever({
-      policyName: node.traceRetentionPolicy.name,
-      rule: node.traceRetentionPolicy.rule,
-    })
-  ).length;
+  const defaultPolicy = data.defaultProjectTraceRetentionPolicy;
   return (
     <Card title="Usage" extra={<UsageSummaryCardLink />}>
       <UsageOverview
@@ -117,9 +110,14 @@ export function UsageSummaryCard({
         numDays={numDays}
         usedBytes={sumTableBytes(data.dbTableStats)}
         capacityBytes={data.dbStorageCapacityBytes ?? null}
-        numProjectsRetainedForever={numProjectsRetainedForever}
-        numProjects={data.projects.edges.length}
-        isCountingSomeProjects={data.projects.pageInfo.hasNextPage}
+        defaultRetentionRuleText={createPolicyRuleSummaryText(
+          defaultPolicy.rule
+        )}
+        isDefaultRetentionInfinite={isRetentionRuleInfinite(defaultPolicy.rule)}
+        numDefaultRetentionProjects={defaultPolicy.projects.edges.length}
+        hasMoreDefaultRetentionProjects={
+          defaultPolicy.projects.pageInfo.hasNextPage
+        }
         policiesHref={USAGE_AND_RETENTION_PATH}
       />
     </Card>

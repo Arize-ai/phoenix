@@ -1,4 +1,4 @@
-"""Server-wide usage fields on Query: span volume, projects and spans removed by retention."""
+"""Server-wide usage fields on Query: span volume and projects."""
 
 from datetime import datetime, timedelta, timezone
 from secrets import token_hex
@@ -10,11 +10,6 @@ from fastapi import FastAPI
 
 from phoenix.db import models
 from phoenix.db.models import UserRoleName
-from phoenix.db.types.trace_retention import (
-    MaxDaysRule,
-    TraceRetentionCronExpression,
-    TraceRetentionRule,
-)
 from phoenix.server.api.auth import MSG_ADMIN_ONLY
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.types import (
@@ -148,86 +143,6 @@ class TestNumProjects:
         assert response.data["numProjects"] == num_projects_before + 2
 
 
-class TestNumSpansRemovedByRetention:
-    async def test_sums_runs_that_started_in_the_time_range(
-        self,
-        db: DbSessionFactory,
-        gql_client: AsyncGraphQLClient,
-    ) -> None:
-        start = datetime(2026, 11, 1, tzinfo=timezone.utc)
-        end = start + timedelta(days=30)
-        async with db() as session:
-            policy = models.ProjectTraceRetentionPolicy(
-                name=token_hex(4),
-                cron_expression=TraceRetentionCronExpression(root="0 0 * * *"),
-                rule=TraceRetentionRule(root=MaxDaysRule(max_days=7)),
-            )
-            session.add(policy)
-            await session.flush()
-            session.add_all(
-                models.ProjectTraceRetentionRun(
-                    policy_id=policy_id,
-                    ran_at=ran_at,
-                    num_traces_deleted=1,
-                    num_spans_deleted=num_spans_deleted,
-                )
-                for policy_id, ran_at, num_spans_deleted in (
-                    (policy.id, start - timedelta(seconds=1), 1000),
-                    (policy.id, start, 10),
-                    (None, start + timedelta(days=10), 20),
-                    (policy.id, end - timedelta(seconds=1), 30),
-                    (policy.id, end, 2000),
-                )
-            )
-
-        response = await gql_client.execute(
-            query="query ($timeRange: TimeRange!) { numSpansRemovedByRetention(timeRange: $timeRange) }",
-            variables={"timeRange": {"start": start.isoformat(), "end": end.isoformat()}},
-        )
-
-        assert not response.errors and response.data is not None
-        assert response.data["numSpansRemovedByRetention"] == 60
-
-    async def test_sums_past_a_32_bit_integer(
-        self,
-        db: DbSessionFactory,
-        gql_client: AsyncGraphQLClient,
-    ) -> None:
-        start = datetime(2026, 11, 1, tzinfo=timezone.utc)
-        num_spans_per_run = 3 * 2**31
-        async with db() as session:
-            session.add_all(
-                models.ProjectTraceRetentionRun(
-                    policy_id=None,
-                    ran_at=start + timedelta(days=day),
-                    num_traces_deleted=num_spans_per_run // 5,
-                    num_spans_deleted=num_spans_per_run,
-                )
-                for day in range(2)
-            )
-
-        response = await gql_client.execute(
-            query="query ($timeRange: TimeRange!) { numSpansRemovedByRetention(timeRange: $timeRange) }",
-            variables={"timeRange": {"start": start.isoformat()}},
-        )
-
-        assert not response.errors and response.data is not None
-        assert response.data["numSpansRemovedByRetention"] == 2 * num_spans_per_run
-
-    async def test_is_zero_without_runs(
-        self,
-        gql_client: AsyncGraphQLClient,
-    ) -> None:
-        start = datetime(2026, 11, 1, tzinfo=timezone.utc)
-        response = await gql_client.execute(
-            query="query ($timeRange: TimeRange!) { numSpansRemovedByRetention(timeRange: $timeRange) }",
-            variables={"timeRange": {"start": start.isoformat()}},
-        )
-
-        assert not response.errors and response.data is not None
-        assert response.data["numSpansRemovedByRetention"] == 0
-
-
 _USAGE_FIELD_QUERIES = {
     "spanCountTimeSeries": """
       query ($timeRange: TimeRange!) {
@@ -236,11 +151,6 @@ _USAGE_FIELD_QUERIES = {
             totalCount
           }
         }
-      }
-    """,
-    "numSpansRemovedByRetention": """
-      query ($timeRange: TimeRange!) {
-        numSpansRemovedByRetention(timeRange: $timeRange)
       }
     """,
     "numProjects": "query { numProjects }",

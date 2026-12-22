@@ -28,7 +28,6 @@ export const settingsDataPageLoaderGql = graphql`
         )
       ...UsageStats_query
         @arguments(
-          timeRange: $timeRange
           spanCountTimeRange: $spanCountTimeRange
           timeBinConfig: $timeBinConfig
         )

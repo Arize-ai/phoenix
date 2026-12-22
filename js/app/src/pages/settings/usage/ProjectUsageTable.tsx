@@ -150,11 +150,7 @@ export function ProjectUsageTable({
                   ) : (
                     <Text>{project.retentionPolicyName}</Text>
                   )}
-                  <Text color="text-700">
-                    {project.isRetainedForever
-                      ? "Kept forever"
-                      : project.retentionRuleText}
-                  </Text>
+                  <Text color="text-700">{project.retentionRuleText}</Text>
                 </Flex>
               </td>
               <td>

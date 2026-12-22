@@ -26,7 +26,7 @@ import type { UsageByProjectCard_query$key } from "./__generated__/UsageByProjec
 import type { UsageByProjectCardAssignPolicyMutation } from "./__generated__/UsageByProjectCardAssignPolicyMutation.graphql";
 import { AssignRetentionPolicyDialog } from "./AssignRetentionPolicyDialog";
 import type { ProjectUsage, RankedProjectUsage } from "./projectUsage";
-import { isProjectRetainedForever, rankProjectsBySpans } from "./projectUsage";
+import { rankProjectsBySpans } from "./projectUsage";
 import { ProjectUsageTable } from "./ProjectUsageTable";
 
 const PROJECT_RETENTION_POLICY_FRAGMENT = graphql`
@@ -165,10 +165,6 @@ export function UsageByProjectCard({
             retentionRuleText: createPolicyRuleSummaryText(
               traceRetentionPolicy.rule
             ),
-            isRetainedForever: isProjectRetainedForever({
-              policyName: traceRetentionPolicy.name,
-              rule: traceRetentionPolicy.rule,
-            }),
             oldestTraceStartTime: node.startTime
               ? new Date(node.startTime)
               : null,

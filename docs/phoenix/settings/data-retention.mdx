@@ -121,13 +121,12 @@ The **Settings → Usage & Retention** tab shows how much data Phoenix receives 
 
 * **Database** - the approximate space that the database uses. If an allocated capacity is set with `PHOENIX_DATABASE_ALLOCATED_STORAGE_CAPACITY_GIBIBYTES`, it also shows the percentage used and the space that is free.
 * **Spans ingested** - the spans that all projects ingested in the last 7, 30 or 90 days, compared with the period before. Deleted projects are not counted.
-* **Removed by retention** - the spans that retention policies deleted in the selected period. Phoenix records each policy run that deletes traces from this release on.
-* **Kept forever** - the number of projects that are on the `Default` policy while it has no limit. It shows a warning when the database uses 90% or more of its capacity.
+* **Default retention** - the rule of the `Default` policy and the number of projects that it applies to, which are the projects without their own policy. It shows a warning when the rule is infinite and the database uses 90% or more of its capacity.
 * **Span volume** - the spans that all projects ingested each day in the selected period.
 * **Database by table** - the space that each table uses, including its indexes, and its share of the space used. The largest tables are listed by name, and the others are summed in one row. This card shows only on PostgreSQL. SQLite reports only the total size.
 * **Projects** - the spans of each project in the selected period, its share of all spans, its retention policy and its oldest trace. To assign a policy to a project, select it in the project's row. To create a policy for the project, select **New policy** in the same menu. If the policy can delete traces that the project has now, Phoenix asks you to confirm.
 
-The **Usage** card on the **General** tab shows the database size, the spans of the last 30 days and the number of projects that are kept forever.
+The **Usage** card on the **General** tab shows the database size, the spans of the last 30 days and the default retention policy.
 
 If authentication is enabled, only admins see usage. Members and viewers see the retention policies on the **Usage & Retention** tab, but not the usage cards. The GraphQL API also refuses the usage fields to them.
 

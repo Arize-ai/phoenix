@@ -1,5 +1,5 @@
 import type { ProjectUsage } from "../projectUsage";
-import { isProjectRetainedForever, rankProjectsBySpans } from "../projectUsage";
+import { rankProjectsBySpans } from "../projectUsage";
 
 function makeProject({
   name,
@@ -17,7 +17,6 @@ function makeProject({
     retentionPolicyId: "policy-default",
     retentionPolicyName: "Default",
     retentionRuleText: "Infinite",
-    isRetainedForever: true,
     oldestTraceStartTime: null,
   };
 }
@@ -45,27 +44,5 @@ describe("rankProjectsBySpans", () => {
         ({ share }) => share
       )
     ).toEqual([0]);
-  });
-});
-
-describe("isProjectRetainedForever", () => {
-  const infiniteRule = {
-    __typename: "TraceRetentionRuleMaxDays",
-    maxDays: 0,
-  } as const;
-
-  it("is true only on the default policy with no limit", () => {
-    expect(
-      isProjectRetainedForever({ policyName: "Default", rule: infiniteRule })
-    ).toBe(true);
-    expect(
-      isProjectRetainedForever({
-        policyName: "Default",
-        rule: { __typename: "TraceRetentionRuleMaxDays", maxDays: 30 },
-      })
-    ).toBe(false);
-    expect(
-      isProjectRetainedForever({ policyName: "Archive", rule: infiniteRule })
-    ).toBe(false);
   });
 });

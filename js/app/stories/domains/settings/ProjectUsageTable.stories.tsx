@@ -30,8 +30,6 @@ function createProject({
     retentionPolicyId: retentionPolicyName,
     retentionPolicyName,
     retentionRuleText,
-    isRetainedForever:
-      retentionPolicyName === "Default" && retentionRuleText === "Infinite",
     gradientStartColor,
     gradientEndColor,
     oldestTraceStartTime: numSpans > 0 ? OLDEST_TRACE_START_TIME : null,

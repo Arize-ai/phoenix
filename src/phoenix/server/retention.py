@@ -4,22 +4,13 @@ import logging
 from asyncio import create_task, gather, sleep
 from datetime import datetime, timedelta, timezone
 from time import time
-from typing import Optional
 
 import sqlalchemy as sa
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from phoenix.db.constants import DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
 from phoenix.db.helpers import SupportedSQLDialect
-from phoenix.db.models import (
-    Project,
-    ProjectSession,
-    ProjectTraceRetentionPolicy,
-    ProjectTraceRetentionRun,
-    Span,
-    Trace,
-)
+from phoenix.db.models import Project, ProjectSession, ProjectTraceRetentionPolicy, Trace
 from phoenix.server.dml_event import SpanDeleteEvent
 from phoenix.server.dml_event_handler import DmlEventHandler
 from phoenix.server.prometheus import (
@@ -92,10 +83,7 @@ class TraceDataSweeper(DaemonTask):
         """Delete matching traces in independently committed batches.
 
         PostgreSQL skips locked candidates. Batching limits deleted rows,
-        not statement duration. Each application writes one
-        ``ProjectTraceRetentionRun``, and each batch adds its deleted traces and
-        spans to it in the transaction that deletes them, so the counts match
-        what was committed even when a later batch fails.
+        not statement duration.
         """
         try:
             # A project is on the default policy when it stores no policy id, or the
@@ -118,44 +106,19 @@ class TraceDataSweeper(DaemonTask):
             # over all of the policy's traces. The batch limit bounds deletions, not the
             # ranking work, which can still exceed the statement timeout.
             deletion_filter = policy.rule.deletion_filter(project_rowids)
-            candidate_ids = (
-                sa.select(Trace.id).where(deletion_filter).limit(_TRACE_DELETE_BATCH_SIZE)
-            )
-            if self._db.dialect is SupportedSQLDialect.POSTGRESQL:
-                candidate_ids = candidate_ids.with_for_update(skip_locked=True)
-            ran_at = self._now()
-            run_id: Optional[int] = None
             while self._running:
+                candidate_ids = (
+                    sa.select(Trace.id).where(deletion_filter).limit(_TRACE_DELETE_BATCH_SIZE)
+                )
+                if self._db.dialect is SupportedSQLDialect.POSTGRESQL:
+                    candidate_ids = candidate_ids.with_for_update(skip_locked=True)
+                stmt = (
+                    sa.delete(Trace)
+                    .where(Trace.id.in_(candidate_ids))
+                    .returning(Trace.project_rowid)
+                )
                 async with self._db() as session:
-                    trace_ids = (await session.scalars(candidate_ids)).all()
-                    # Spans go with their traces by ON DELETE CASCADE, so they are counted
-                    # before the delete, in its transaction.
-                    num_spans_deleted = (
-                        await session.scalar(
-                            sa.select(sa.func.count(Span.id)).where(Span.trace_rowid.in_(trace_ids))
-                        )
-                        if trace_ids
-                        else 0
-                    ) or 0
-                    deleted_project_rowids = (
-                        (
-                            await session.scalars(
-                                sa.delete(Trace)
-                                .where(Trace.id.in_(trace_ids))
-                                .returning(Trace.project_rowid)
-                            )
-                        ).all()
-                        if trace_ids
-                        else []
-                    )
-                    run_id = await _record_retention_run(
-                        session,
-                        run_id=run_id,
-                        policy_id=policy.id,
-                        ran_at=ran_at,
-                        num_traces_deleted=len(deleted_project_rowids),
-                        num_spans_deleted=num_spans_deleted,
-                    )
+                    deleted_project_rowids = (await session.scalars(stmt)).all()
                 # Publish only committed changes, including batches before a later failure.
                 # RETURNING is bounded by the batch size even for a large backlog.
                 if deleted_project_rowids:
@@ -240,40 +203,3 @@ class TraceDataSweeper(DaemonTask):
     async def _sleep_until_next_hour(self) -> None:
         next_hour = self._now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
         await sleep((next_hour - self._now()).total_seconds())
-
-
-async def _record_retention_run(
-    session: AsyncSession,
-    *,
-    run_id: Optional[int],
-    policy_id: int,
-    ran_at: datetime,
-    num_traces_deleted: int,
-    num_spans_deleted: int,
-) -> Optional[int]:
-    """Add a batch's deletions to its run's record, creating the record on the first batch
-    that deletes something. A run that deletes nothing leaves no record.
-
-    Returns the id of the run's record, or None while it has none.
-    """
-    if not (num_traces_deleted or num_spans_deleted):
-        return run_id
-    if run_id is None:
-        run = ProjectTraceRetentionRun(
-            policy_id=policy_id,
-            ran_at=ran_at,
-            num_traces_deleted=num_traces_deleted,
-            num_spans_deleted=num_spans_deleted,
-        )
-        session.add(run)
-        await session.flush()
-        return run.id
-    await session.execute(
-        sa.update(ProjectTraceRetentionRun)
-        .where(ProjectTraceRetentionRun.id == run_id)
-        .values(
-            num_traces_deleted=ProjectTraceRetentionRun.num_traces_deleted + num_traces_deleted,
-            num_spans_deleted=ProjectTraceRetentionRun.num_spans_deleted + num_spans_deleted,
-        )
-    )
-    return run_id

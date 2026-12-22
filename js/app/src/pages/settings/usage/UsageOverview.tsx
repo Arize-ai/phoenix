@@ -5,7 +5,7 @@ import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
 
 import { isDatabaseUsageHigh } from "./databaseSize";
 import { DatabaseUsage } from "./DatabaseUsage";
-import { KeptForeverStat } from "./KeptForeverStat";
+import { DefaultRetentionStat } from "./DefaultRetentionStat";
 import type { SpanVolumeDatum } from "./spanVolume";
 import {
   SPAN_VOLUME_SPARK_CHART_HEIGHT,
@@ -40,7 +40,7 @@ const usageOverviewSkeletonCSS = css`
 
 /**
  * The instance's usage at a glance: the space the database uses, the spans
- * ingested in the period, and the projects that keep their traces forever.
+ * ingested in the period, and the default retention policy.
  */
 export function UsageOverview({
   dailySpans,
@@ -48,9 +48,10 @@ export function UsageOverview({
   numDays,
   usedBytes,
   capacityBytes,
-  numProjectsRetainedForever,
-  numProjects,
-  isCountingSomeProjects,
+  defaultRetentionRuleText,
+  isDefaultRetentionInfinite,
+  numDefaultRetentionProjects,
+  hasMoreDefaultRetentionProjects,
   policiesHref,
 }: {
   /** One bin per day of the period, in time order. */
@@ -61,12 +62,15 @@ export function UsageOverview({
   usedBytes: number;
   /** The allocated capacity, or null when none is set. */
   capacityBytes: number | null;
-  numProjectsRetainedForever: number;
-  /** The number of projects counted. */
-  numProjects: number;
-  /** Whether more projects exist than were counted. */
-  isCountingSomeProjects: boolean;
-  /** Where to assign retention policies. */
+  /** A summary of the default policy's rule, e.g. "30 days" or "Infinite". */
+  defaultRetentionRuleText: string;
+  /** Whether the default policy keeps every trace. */
+  isDefaultRetentionInfinite: boolean;
+  /** The number of projects counted on the default policy. */
+  numDefaultRetentionProjects: number;
+  /** Whether more projects are on the default policy than were counted. */
+  hasMoreDefaultRetentionProjects: boolean;
+  /** Where to manage retention policies. */
   policiesHref: string;
 }) {
   return (
@@ -86,11 +90,14 @@ export function UsageOverview({
           {`Last ${numDays} days, ${formatIntCompact(Math.round(numSpans / numDays))} per day on average`}
         </Text>
       </UsageStat>
-      <KeptForeverStat
-        numProjectsRetainedForever={numProjectsRetainedForever}
-        numProjects={numProjects}
-        isCountingSomeProjects={isCountingSomeProjects}
-        isDatabaseUsageHigh={isDatabaseUsageHigh({ usedBytes, capacityBytes })}
+      <DefaultRetentionStat
+        ruleText={defaultRetentionRuleText}
+        numProjects={numDefaultRetentionProjects}
+        hasMoreProjects={hasMoreDefaultRetentionProjects}
+        isWarning={
+          isDefaultRetentionInfinite &&
+          isDatabaseUsageHigh({ usedBytes, capacityBytes })
+        }
         policiesHref={policiesHref}
       />
     </UsageStatGroup>
