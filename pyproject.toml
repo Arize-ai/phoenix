@@ -490,9 +490,10 @@ exclude-newer = "3 days"
 # this to be installable at all on the day it publishes. The openinference
 # packages are ours too (Arize-ai/openinference), and phoenix regularly needs a
 # semantic convention or instrumentation helper the day it is released.
-# atif (harbor-framework/atif) is exempt so the Harbor plugin can read ATIF v2
-# files as soon as Harbor writes them.
-exclude-newer-package = { atif = "2099-12-31T00:00:00Z", arize-phoenix-client = "2099-12-31T00:00:00Z", arize-phoenix-evals = "2099-12-31T00:00:00Z", arize-phoenix-otel = "2099-12-31T00:00:00Z", arize-phoenix-sqlean = "2099-12-31T00:00:00Z", openinference-instrumentation = "2099-12-31T00:00:00Z", openinference-semantic-conventions = "2099-12-31T00:00:00Z" }
+# atif (harbor-framework/atif) is third-party, so its exemption is dated: it
+# admits atif 2.0.0, which the Harbor plugin needs to read ATIF v2 files, and
+# nothing newer. Remove the entry once 2.0.0 is older than the cooldown.
+exclude-newer-package = { atif = "2026-12-19T00:00:00Z", arize-phoenix-client = "2099-12-31T00:00:00Z", arize-phoenix-evals = "2099-12-31T00:00:00Z", arize-phoenix-otel = "2099-12-31T00:00:00Z", arize-phoenix-sqlean = "2099-12-31T00:00:00Z", openinference-instrumentation = "2099-12-31T00:00:00Z", openinference-semantic-conventions = "2099-12-31T00:00:00Z" }
 # litellm bounds shared dependencies below what the rest of the tree needs: it
 # caps `openai<3` while phoenix and pydantic-ai require openai 3, and it has
 # capped `python-dotenv` below the `>=1.1.0` fastmcp requires. Overriding is safe

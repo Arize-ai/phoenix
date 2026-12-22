@@ -652,17 +652,17 @@ def _load_v2_file(
     """Load an ATIF v2 root as the v1 documents it downgrades to.
 
     A v2 file holds every trajectory of the run, so references are not read
-    from disk. Consecutive top-level documents linked by
+    from disk. Within one downgrade result, consecutive documents linked by
     ``continued_trajectory_ref`` are the segments of one continuation chain.
     Subagent refs are rewritten to the loaded subagents' trial-scoped IDs.
     """
     canonical_path = _accepted_path(loader, path, allowed_directory, None, suffix=".jsonl")
     if canonical_path is None:
         return None
-    roots, subagents = _read_v2_documents(loader, canonical_path)
+    roots, subagent_groups = _read_v2_documents(loader, canonical_path)
     if not roots:
         return None
-    documents = [*roots, *subagents]
+    documents = [*roots, *(document for group in subagent_groups for document in group)]
     producer_ids = [document.get("trajectory_id") for document in documents]
     relative_path = _display_path(canonical_path, loader.trial_root)
     for index, document in enumerate(documents):
@@ -681,17 +681,8 @@ def _load_v2_file(
             fallback_timestamp=fallback_timestamp,
         )
 
-    chain_root_id = ""
-    chain_index = 0
-    for index, document in enumerate(roots):
-        if index > 0 and roots[index - 1].get("continued_trajectory_ref"):
-            chain_index += 1
-            document[_IS_CONTINUATION_KEY] = True
-            document[_CONTINUATION_INDEX_KEY] = chain_index
-            document[_CONTINUATION_OF_KEY] = chain_root_id
-        else:
-            chain_root_id = cast(str, document["trajectory_id"])
-            chain_index = 0
+    for group in [roots, *subagent_groups]:
+        _mark_continuation_chain(group)
 
     loaded_ids = {
         producer_id: cast(str, document["trajectory_id"])
@@ -716,16 +707,33 @@ def _load_v2_file(
     return documents[0]
 
 
+def _mark_continuation_chain(documents: Sequence[MutableMapping[str, Any]]) -> None:
+    """Mark each document that continues the one before it as a continuation segment."""
+    chain_root_id = ""
+    chain_index = 0
+    for index, document in enumerate(documents):
+        if index > 0 and documents[index - 1].get("continued_trajectory_ref"):
+            chain_index += 1
+            document[_IS_CONTINUATION_KEY] = True
+            document[_CONTINUATION_INDEX_KEY] = chain_index
+            document[_CONTINUATION_OF_KEY] = chain_root_id
+        else:
+            chain_root_id = cast(str, document["trajectory_id"])
+            chain_index = 0
+
+
 def _read_v2_documents(
     loader: _Loader,
     canonical_path: Path,
-) -> tuple[list[MutableMapping[str, Any]], list[MutableMapping[str, Any]]]:
+) -> tuple[list[MutableMapping[str, Any]], list[list[MutableMapping[str, Any]]]]:
     """Downgrade an ATIF v2 file with the ``atif`` SDK into root and subagent documents.
 
     The SDK downgrades only top-level trajectories and embeds the subagents it
     can. A subagent that a v1 source kept in its own file comes back as a ref
-    alone, so each referenced subagent left out is downgraded separately.
-    Returns two empty lists, with a warning, when the file cannot be read.
+    alone, so each referenced subagent left out is downgraded separately. Each
+    such downgrade is returned as its own group, since it can hold the segments
+    of a continuation chain. Returns two empty lists, with a warning, when the
+    file cannot be read.
     """
     display_path = _display_path(canonical_path, loader.trial_root)
     try:
@@ -752,7 +760,7 @@ def _read_v2_documents(
     try:
         consolidated = atif.load_trajectories(canonical_path)
         roots = to_documents(atif.downgrade_to_v1(consolidated))
-        subagents: list[MutableMapping[str, Any]] = []
+        subagent_groups: list[list[MutableMapping[str, Any]]] = []
         subagent_ids = {
             entry.trajectory_id
             for entry in consolidated.trajectories
@@ -763,7 +771,9 @@ def _read_v2_documents(
         while pending:
             loaded_ids = {
                 document.get("trajectory_id")
-                for document in _documents_with_embedded_subagents([*roots, *subagents])
+                for document in _documents_with_embedded_subagents(
+                    [*roots, *(document for group in subagent_groups for document in group)]
+                )
             }
             referenced_ids = {
                 ref_id
@@ -773,15 +783,13 @@ def _read_v2_documents(
             }
             missing_ids = sorted((referenced_ids & subagent_ids) - loaded_ids - requested_ids)
             requested_ids.update(missing_ids)
-            pending = [
-                document
+            new_groups = [
+                to_documents(atif.downgrade_to_v1(consolidated, trajectory_id=trajectory_id))
                 for trajectory_id in missing_ids
-                for document in to_documents(
-                    atif.downgrade_to_v1(consolidated, trajectory_id=trajectory_id)
-                )
             ]
-            subagents.extend(pending)
-        return roots, subagents
+            subagent_groups.extend(new_groups)
+            pending = [document for group in new_groups for document in group]
+        return roots, subagent_groups
     except (OSError, ValueError, AtifError) as error:
         loader.warn(f"Skipped invalid Harbor ATIF v2 root {display_path!r}: {error}")
         return [], []
