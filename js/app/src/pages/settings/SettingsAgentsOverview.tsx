@@ -5,6 +5,7 @@ import { Link as RouterLink } from "react-router";
 import { Flex, Icon, Icons, Text } from "@phoenix/components";
 import { getEditPermissionLabel } from "@phoenix/components/agent/AgentEditPermissionMenu";
 import { useAgentContext } from "@phoenix/contexts/AgentContext";
+import { useIsAdminOrAuthDisabled } from "@phoenix/contexts/ViewerContext";
 import {
   getEffectiveAttachUserId,
   getEffectiveTraceRecordingSettings,
@@ -107,6 +108,7 @@ export function SettingsAgentsOverview() {
     (state) => state.permissions.edits
   );
 
+  const isAdmin = useIsAdminOrAuthDisabled();
   const isSubagentsAvailable = isServerAgentRuntimeEnabled();
   const isWebSearchOn =
     agentsConfig.webAccessEnabled && capabilities["web.access"];
@@ -124,7 +126,10 @@ export function SettingsAgentsOverview() {
       ? [`Subagents ${onOff(capabilities["subagents.enabled"])}`]
       : []),
     ...(agentsConfig.githubServerEnabled ? [githubSummary] : []),
-    ...(agentsConfig.excalidrawServerEnabled
+    // Only an admin has the switch, so anyone else is told about diagrams
+    // only when they are on.
+    ...(agentsConfig.excalidrawServerEnabled &&
+    (isAdmin || agentsConfig.excalidrawEnabled)
       ? [`Diagrams ${onOff(agentsConfig.excalidrawEnabled)}`]
       : []),
   ].join(" · ");

@@ -21,7 +21,7 @@ Each row is backed by a **skill**, a reusable procedure for one Phoenix workflow
 
 **File GitHub issues.** When PXI finds a real defect it can file an issue linking the relevant traces, through [GitHub's MCP server](https://github.com/github/github-mcp-server). Add a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with **Issues read/write** under **Settings → Assistant → Tools → GitHub**, or set `githubPersonalAccessToken` in `~/.px/settings.json` for the terminal. Issues are filed as you, after approval.
 
-**Draw diagrams.** PXI can draw a diagram in the chat with [Excalidraw's MCP server](https://github.com/excalidraw/excalidraw-mcp). It is off by default; an admin turns it on under **Settings → Assistant → Tools → Excalidraw diagrams**. The diagram's contents are sent to that server, and the viewer loads code from `esm.sh`.
+**Draw diagrams.** PXI can draw a diagram in the chat with [Excalidraw's MCP server](https://github.com/excalidraw/excalidraw-mcp). It is off by default; an admin turns it on under **Settings → Assistant → Tools → Excalidraw diagrams**. The diagram's contents are sent to that server, and the viewer loads code from `esm.sh`. If you approve an export, the diagram is uploaded to excalidraw.com with a link anyone can open. Diagrams show in the browser chat only, not in the terminal `pxi` client.
 
 ## Conversations
 

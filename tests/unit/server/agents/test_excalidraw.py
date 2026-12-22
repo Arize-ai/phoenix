@@ -115,15 +115,24 @@ class TestExcalidrawSetting:
             "agentsConfig": {"excalidrawServerEnabled": True, "excalidrawEnabled": True}
         }
 
-    async def test_the_env_var_overrides_the_admin_setting(
+    @pytest.mark.parametrize(
+        ("env_var", "value"),
+        [
+            ("PHOENIX_AGENTS_DISABLE_EXCALIDRAW", "true"),
+            ("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "false"),
+        ],
+    )
+    async def test_the_deployment_overrides_the_admin_setting(
         self,
         gql_client: AsyncGraphQLClient,
         httpx_client: httpx2.AsyncClient,
         agent_session_id: str,
         monkeypatch: pytest.MonkeyPatch,
+        env_var: str,
+        value: str,
     ) -> None:
         await _set_enabled(gql_client, True)
-        monkeypatch.setenv("PHOENIX_AGENTS_DISABLE_EXCALIDRAW", "true")
+        monkeypatch.setenv(env_var, value)
 
         config = await gql_client.execute(query=_CONFIG_QUERY)
         response = await httpx_client.post(
