@@ -327,9 +327,8 @@ class PrecisionRecallFScore(Evaluator):
 
         Mirrors scikit-learn's ``average`` semantics: for ``macro``/``weighted``
         the F-beta is computed per class and then averaged (not derived from the
-        aggregated precision/recall). For ``micro`` the per-class confusion
-        counts are pooled first, so F-beta is computed from the pooled
-        precision/recall.
+        aggregated precision/recall). For `micro`, compute all three metrics
+        from the pooled confusion counts.
 
         Args:
             counts_by_label (Mapping[Hashable, _ClassCounts]): Counts for each label.
