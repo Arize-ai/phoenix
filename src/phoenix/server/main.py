@@ -22,7 +22,7 @@ def main() -> None:
     parser = ArgumentParser(
         prog="phoenix",
         description="Arize Phoenix: AI observability and evaluation.",
-        epilog="Run `phoenix serve` to start the server (default: http://localhost:6006).",
+        epilog="Run `phoenix serve` to start the server.",
     )
     subparsers = parser.add_subparsers(dest="command", title="commands", metavar="<command>")
 
