@@ -14,10 +14,10 @@ def project_access_filter(
     item = models.PermissionSetItem
     resource_attribute = models.ResourceAttribute
     group_ids = select(membership.user_group_id).where(membership.user_id == user_id)
-    fixed_match = (
+    matches_resource_attribute_value = (
         select(resource_attribute.id)
         .where(
-            resource_attribute.resource_type == "project",
+            resource_attribute.resource_type == models.Project.__tablename__,
             resource_attribute.project_id == models.Project.id,
             resource_attribute.key == policy.resource_attribute_key,
             resource_attribute.value == policy.resource_attribute_value,
@@ -30,7 +30,7 @@ def project_access_filter(
         .join(item, item.permission_set_id == policy.permission_set_id)
         .join(models.User, models.User.id == user_id)
         .where(
-            policy.resource_type == "project",
+            policy.resource_type == models.Project.__tablename__,
             item.permission == permission,
             or_(policy.user_id.is_(None), policy.user_id == models.User.id),
             or_(policy.user_role_id.is_(None), policy.user_role_id == models.User.user_role_id),
@@ -38,7 +38,7 @@ def project_access_filter(
             or_(policy.project_id.is_(None), policy.project_id == models.Project.id),
             # Dynamic filters must never fall through to a type-wide grant.
             policy.subject_type.is_(None),
-            or_(policy.resource_attribute_key.is_(None), fixed_match),
+            or_(policy.resource_attribute_key.is_(None), matches_resource_attribute_value),
         )
         .correlate(models.Project)
         .exists()

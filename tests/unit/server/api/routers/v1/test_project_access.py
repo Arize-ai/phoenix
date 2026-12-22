@@ -27,7 +27,9 @@ async def test_project_read_policy(db: DbSessionFactory) -> None:
             session.add(models.PermissionSetItem(permission_set_id=viewer, permission="read"))
             session.add(
                 models.AccessPolicy(
-                    user_id=other.id, resource_type="project", permission_set_id=viewer
+                    user_id=other.id,
+                    resource_type=models.Project.__tablename__,
+                    permission_set_id=viewer,
                 )
             )
         url = "v1/projects"
@@ -36,7 +38,7 @@ async def test_project_read_policy(db: DbSessionFactory) -> None:
             session.add(
                 models.AccessPolicy(
                     user_id=member.id,
-                    resource_type="project",
+                    resource_type=models.Project.__tablename__,
                     project_id=visible.id,
                     permission_set_id=viewer,
                 )
@@ -69,21 +71,29 @@ async def test_additive_project_policies(db: DbSessionFactory) -> None:
                     models.PermissionSetItem(permission_set_id=readers.id, permission="read"),
                     models.PermissionSetItem(permission_set_id=writers.id, permission="write"),
                     models.ResourceAttribute(
-                        resource_type="project", project_id=search.id, key="team", value="Search"
+                        resource_type=models.Project.__tablename__,
+                        project_id=search.id,
+                        key="team",
+                        value="Search",
                     ),
                     models.ResourceAttribute(
-                        resource_type="project", project_id=support.id, key="team", value="Support"
+                        resource_type=models.Project.__tablename__,
+                        project_id=support.id,
+                        key="team",
+                        value="Support",
                     ),
-                    models.AccessPolicy(resource_type="project", permission_set_id=writers.id),
                     models.AccessPolicy(
-                        resource_type="project",
+                        resource_type=models.Project.__tablename__, permission_set_id=writers.id
+                    ),
+                    models.AccessPolicy(
+                        resource_type=models.Project.__tablename__,
                         permission_set_id=readers.id,
                         user_group_id=group.id,
                         resource_attribute_key="team",
                         resource_attribute_value="Search",
                     ),
                     models.AccessPolicy(
-                        resource_type="project",
+                        resource_type=models.Project.__tablename__,
                         permission_set_id=readers.id,
                         resource_attribute_key="team",
                         subject_attribute_key="team",
@@ -105,7 +115,7 @@ async def test_additive_project_policies(db: DbSessionFactory) -> None:
         async with db() as session:
             session.add(
                 models.AccessPolicy(
-                    resource_type="project",
+                    resource_type=models.Project.__tablename__,
                     permission_set_id=readers.id,
                     user_role_id=member.user_role_id,
                     project_id=support.id,

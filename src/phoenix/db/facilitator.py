@@ -145,7 +145,11 @@ async def _ensure_project_read_policies(db: DbSessionFactory) -> None:
             insert(models.AccessPolicy)
             .values(
                 [
-                    dict(user_role_id=role_id, permission_set_id=viewer_id, resource_type="project")
+                    dict(
+                        user_role_id=role_id,
+                        permission_set_id=viewer_id,
+                        resource_type=models.Project.__tablename__,
+                    )
                     for role_id in role_ids
                 ]
             )

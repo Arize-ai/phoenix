@@ -804,7 +804,7 @@ async def test_default_project_read_policies(db: DbSessionFactory) -> None:
                 models.PermissionSetItem.permission_set_id == models.PermissionSet.id,
             )
             .where(
-                models.AccessPolicy.resource_type == "project",
+                models.AccessPolicy.resource_type == models.Project.__tablename__,
                 models.AccessPolicy.project_id.is_(None),
                 models.AccessPolicy.resource_attribute_key.is_(None),
             )
