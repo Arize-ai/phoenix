@@ -6,15 +6,16 @@ import {
   Alert,
   Button,
   Flex,
-  Icon,
-  Icons,
-  Menu,
-  MenuContainer,
-  MenuItem,
-  MenuTrigger,
+  ListBox,
+  Popover,
+  Select,
+  SelectChevronUpDownIcon,
+  SelectItem,
+  SelectValue,
   Token,
   View,
 } from "@phoenix/components";
+import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { useTimeRangeSelectionKey } from "@phoenix/components/datetime";
 import { ErrorBoundary } from "@phoenix/components/exception";
 import { TableSkeleton } from "@phoenix/components/table";
@@ -113,6 +114,17 @@ export function ProjectEvaluatorEvaluationsView({
   const filter =
     label == null ? null : { annotationName: resultAnnotation.name, label };
   const filterKey = JSON.stringify(filter);
+  const outputName =
+    resultAnnotations.length > 1
+      ? getEvaluatorOutputName({
+          evaluatorName: data.name,
+          annotationName: resultAnnotation.name,
+        })
+      : null;
+  const labelFilterText =
+    optimisticLabel == null
+      ? null
+      : `${outputName ?? "label"}: ${formatResultLabel(optimisticLabel)}`;
   return (
     <ProjectEvaluatorEvaluationChartsPanelGroup
       availableCharts={availableCharts}
@@ -122,39 +134,52 @@ export function ProjectEvaluatorEvaluationsView({
       evaluationTarget={data.evaluationTarget}
       isTracingEnabled={data.tracingEnabled}
       selection={selection}
+      outputName={outputName}
       timeRange={timeRange}
       onTimeRangeSelected={onTimeRangeSelected}
     >
       <div css={contentCSS}>
-        <View padding="size-100" flex="none">
+        <View
+          padding="size-100"
+          borderBottomWidth="thin"
+          borderBottomColor="default"
+          flex="none"
+        >
           <Flex
             direction="row"
             gap="size-100"
             alignItems="center"
             justifyContent="space-between"
           >
-            <Flex direction="row" gap="size-100" alignItems="center">
+            <Flex direction="row" alignItems="center" minWidth={0}>
+              {labelFilterText != null ? (
+                <Token
+                  maxWidth="var(--global-dimension-size-3600)"
+                  title={labelFilterText}
+                  onRemove={() => selectLabel(null)}
+                >
+                  {labelFilterText}
+                </Token>
+              ) : null}
+            </Flex>
+            <Flex
+              direction="row"
+              gap="size-100"
+              alignItems="center"
+              flex="none"
+            >
               {resultAnnotations.length > 1 ? (
-                <OutputPicker
+                <OutputSelect
                   evaluatorName={data.name}
                   resultAnnotations={resultAnnotations}
                   selectedAnnotationName={resultAnnotation.name}
                   onChange={selection.selectOutput}
                 />
               ) : null}
-              {optimisticLabel != null ? (
-                <Token
-                  maxWidth="var(--global-dimension-size-3600)"
-                  title={formatResultLabel(optimisticLabel)}
-                  onRemove={() => selectLabel(null)}
-                >
-                  {`label: ${formatResultLabel(optimisticLabel)}`}
-                </Token>
-              ) : null}
+              <ProjectEvaluatorEvaluationChartsSelector
+                availableCharts={availableCharts}
+              />
             </Flex>
-            <ProjectEvaluatorEvaluationChartsSelector
-              availableCharts={availableCharts}
-            />
           </Flex>
         </View>
         <div css={tableCSS} aria-busy={isPending}>
@@ -186,7 +211,7 @@ export function ProjectEvaluatorEvaluationsView({
 }
 
 /** Picks which of the evaluator's outputs the results and labels charts show. */
-function OutputPicker({
+function OutputSelect({
   evaluatorName,
   resultAnnotations,
   selectedAnnotationName,
@@ -197,28 +222,41 @@ function OutputPicker({
   selectedAnnotationName: string;
   onChange: (annotationName: string) => void;
 }) {
-  const getOutputName = (annotationName: string) =>
-    getEvaluatorOutputName({ evaluatorName, annotationName });
   return (
-    <MenuTrigger>
-      <Button trailingVisual={<Icon svg={<Icons.ChevronDown />} />}>
-        {`Output: ${getOutputName(selectedAnnotationName)}`}
+    <Select
+      aria-label="Output"
+      value={selectedAnnotationName}
+      onChange={(key) => {
+        if (key != null) {
+          onChange(String(key));
+        }
+      }}
+    >
+      <Button>
+        <SelectValue>
+          {({ selectedText }) => (
+            <Truncate maxWidth="var(--global-dimension-size-2400)">
+              {selectedText}
+            </Truncate>
+          )}
+        </SelectValue>
+        <SelectChevronUpDownIcon />
       </Button>
-      <MenuContainer placement="bottom start" minHeight="auto">
-        <Menu
-          aria-label="Output"
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[selectedAnnotationName]}
-          onAction={(key) => onChange(String(key))}
-        >
-          {resultAnnotations.map(({ name }) => (
-            <MenuItem key={name} id={name}>
-              {getOutputName(name)}
-            </MenuItem>
-          ))}
-        </Menu>
-      </MenuContainer>
-    </MenuTrigger>
+      <Popover placement="bottom end">
+        <ListBox>
+          {resultAnnotations.map(({ name }) => {
+            const outputName = getEvaluatorOutputName({
+              evaluatorName,
+              annotationName: name,
+            });
+            return (
+              <SelectItem key={name} id={name} textValue={outputName}>
+                {outputName}
+              </SelectItem>
+            );
+          })}
+        </ListBox>
+      </Popover>
+    </Select>
   );
 }

@@ -50,6 +50,8 @@ type EvaluationChartsProps = {
   evaluationTarget: ProjectEvaluatorTarget;
   isTracingEnabled: boolean;
   selection: EvaluationResultSelection;
+  /** The output on show, or null for an evaluator that has only one. */
+  outputName: string | null;
   timeRange: TimeRange;
   onTimeRangeSelected: (timeRange: TimeRange) => void;
 };
@@ -106,6 +108,7 @@ function EvaluationChartPanel({
   evaluationTarget,
   isTracingEnabled,
   selection,
+  outputName,
   timeRange,
   onTimeRangeSelected,
 }: EvaluationChartsProps & { chart: ProjectEvaluatorEvaluationChart }) {
@@ -113,6 +116,8 @@ function EvaluationChartPanel({
   const { resultAnnotation, optimisticLabel, selectLabel } = selection;
   const targetStart =
     evaluationTarget === "SESSION" ? "session start" : "trace start";
+  const outputChartTitle =
+    outputName == null ? chart.name : `${chart.name} · ${outputName}`;
   const timeRangeProps = { timeRange, onTimeRangeSelected };
   const tracedOnly = isTracingEnabled
     ? ""
@@ -125,7 +130,7 @@ function EvaluationChartPanel({
           evaluatedProjectId={evaluatedProjectId}
           annotationLevel={getAnnotationLevel(evaluationTarget)}
           annotation={resultAnnotation}
-          title={chart.name}
+          title={outputChartTitle}
           subtitle={
             optimisticLabel == null
               ? `Scores and labels by ${targetStart}`
@@ -139,7 +144,7 @@ function EvaluationChartPanel({
     case "labels":
       return (
         <ProjectEvaluatorTopLabelsPanel
-          title={chart.name}
+          title={outputChartTitle}
           subtitle={`Share of results by ${targetStart}`}
           projectEvaluatorId={projectEvaluatorId}
           resultAnnotation={resultAnnotation}

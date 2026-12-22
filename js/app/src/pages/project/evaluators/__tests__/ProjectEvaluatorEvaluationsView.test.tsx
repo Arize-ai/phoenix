@@ -302,18 +302,19 @@ async function clickLabel(label: string) {
   await waitForNavigation();
 }
 
+function getOutputSelectButton() {
+  return container.querySelector<HTMLButtonElement>(".select button");
+}
+
 async function chooseOutput(outputName: string) {
-  const menuButton = [...container.querySelectorAll("button")].find((element) =>
-    element.textContent?.startsWith("Output:")
-  );
-  await act(async () => menuButton?.click());
-  const menuItem = [
-    ...document.querySelectorAll<HTMLElement>("[role='menuitemradio']"),
+  await act(async () => getOutputSelectButton()?.click());
+  const option = [
+    ...document.querySelectorAll<HTMLElement>("[role='option']"),
   ].find((element) => element.textContent === outputName);
-  if (menuItem == null) {
-    throw new Error(`No menu item for ${outputName}`);
+  if (option == null) {
+    throw new Error(`No option for ${outputName}`);
   }
-  await act(async () => menuItem.click());
+  await act(async () => option.click());
   await waitForNavigation();
 }
 
@@ -326,6 +327,12 @@ function listFilters() {
   return requests
     .filter(({ name }) => name === EVALUATIONS_QUERY)
     .map(({ variables }) => variables.filter);
+}
+
+function listChartTitles() {
+  return [...container.querySelectorAll(".chart-panel__title")].map(
+    (title) => title.textContent
+  );
 }
 
 function listResultsChartSeries() {
@@ -358,6 +365,9 @@ describe("ProjectEvaluatorEvaluationsView", () => {
     expect(listFilters()).toEqual([{ annotationName: "judge", label: "rude" }]);
     expect(getLabelButton("rude").getAttribute("aria-pressed")).toBe("true");
     expect(listResultsChartSeries()).toEqual(["rude"]);
+    expect(getOutputSelectButton()).toBeNull();
+    expect(container.textContent).toContain("label: rude");
+    expect(listChartTitles()).toEqual(["Evaluation results", "Top labels"]);
     expect(getSearchParam("evaluationLabel")).toBe("rude");
 
     await clickLabel("rude");
@@ -448,7 +458,12 @@ describe("ProjectEvaluatorEvaluationsView", () => {
       requests.find(({ name }) => name === LABELS_QUERY)?.variables
         .annotationName
     ).toBe("judge.accuracy");
-    expect(container.textContent).toContain("Output: accuracy");
+    expect(getOutputSelectButton()?.textContent).toBe("accuracy");
+    expect(container.textContent).toContain("accuracy: polite");
+    expect(listChartTitles()).toEqual([
+      "Evaluation results · accuracy",
+      "Top labels · accuracy",
+    ]);
   });
 
   it("ignores the label of an output the evaluator no longer writes", async () => {
@@ -458,6 +473,6 @@ describe("ProjectEvaluatorEvaluationsView", () => {
     });
 
     expect(listFilters()).toEqual([null]);
-    expect(container.textContent).toContain("Output: tone");
+    expect(getOutputSelectButton()?.textContent).toBe("tone");
   });
 });
