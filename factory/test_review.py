@@ -190,6 +190,11 @@ SQLEAN_RELEASE = (  # #17817
         "packages/phoenix-sqlean/setup.py",
     ],
 )
+# sync-lockfile-release-pr.yml also locks the docs examples' workspace since #18966.
+CLIENT_RELEASE_WITH_DOCS_LOCK = (
+    CLIENT_RELEASE[0],
+    [*CLIENT_RELEASE[1], "examples/docs/uv.lock"],
+)
 GITOPS_BUMP = (  # #18549
     "update-phoenix-version-22.2.0",
     ["helm/Chart.yaml", "helm/README.md", "helm/values.yaml", "kustomize/base/phoenix.yaml"],
@@ -226,7 +231,14 @@ def assert_reviewed(calls: Mock) -> None:
 
 @pytest.mark.parametrize(
     "chore",
-    [CHANGESETS_RELEASE, PHOENIX_RELEASE, CLIENT_RELEASE, SQLEAN_RELEASE, GITOPS_BUMP],
+    [
+        CHANGESETS_RELEASE,
+        PHOENIX_RELEASE,
+        CLIENT_RELEASE,
+        CLIENT_RELEASE_WITH_DOCS_LOCK,
+        SQLEAN_RELEASE,
+        GITOPS_BUMP,
+    ],
 )
 def test_automatic_review_skips_generated_chores(
     factory_chore: Mock,
@@ -252,6 +264,7 @@ def test_automatic_review_skips_generated_chores(
         # One file outside the generator's list.
         (CHANGESETS_RELEASE[0], [*CHANGESETS_RELEASE[1], "js/packages/phoenix-cli/src/cli.ts"]),
         (PHOENIX_RELEASE[0], [*PHOENIX_RELEASE[1], "src/phoenix/server/app.py"]),
+        (CLIENT_RELEASE[0], [*CLIENT_RELEASE[1], "examples/docs/pyproject.toml"]),
         (GITOPS_BUMP[0], [*GITOPS_BUMP[1], "helm/templates/deployment.yaml"]),
         # Another generator's files.
         (CHANGESETS_RELEASE[0], GITOPS_BUMP[1]),
