@@ -1285,12 +1285,15 @@ class CerebrasClient(OpenAICompatibleClient):
         "accounts/fireworks/models/glm-5p3-flash",
         "accounts/fireworks/models/qwen4-max",
         "accounts/fireworks/models/qwen3p8-max",
+        "accounts/fireworks/models/minimax-m4",
+        "accounts/fireworks/models/minimax-m3p1-flash",
         "accounts/fireworks/models/minimax-m3",
         "accounts/fireworks/models/muse-spark-open",
         "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
         "accounts/fireworks/models/hy4-flash",
         "accounts/fireworks/models/inkling-2-small",
         "accounts/fireworks/models/inkling-2-mini",
+        "accounts/fireworks/models/ultramarine-1-flash",
         "accounts/fireworks/models/ultramarine-1-flash-us",
         "accounts/fireworks/models/ember-1",
     ],
@@ -1438,10 +1441,12 @@ class MetaClient(OpenAICompatibleClient):
         "anthropic.claude-fable-5-2",
         "anthropic.claude-fable-5-1",
         "anthropic.claude-fable-5",
+        "anthropic.claude-opus-5-6",
         "anthropic.claude-opus-5-5",
         "anthropic.claude-opus-5",
         "anthropic.claude-opus-4-8",
         "anthropic.claude-opus-4-7",
+        "anthropic.claude-sonnet-5-6",
         "anthropic.claude-sonnet-5-5",
         "anthropic.claude-sonnet-5",
         "anthropic.claude-haiku-5-5",
@@ -2053,6 +2058,7 @@ class OpenAIChatCompletionsClient(OpenAICompatibleClient):
 
 
 OPENAI_REASONING_MODELS = [
+    "gpt-6.3-astra",
     "gpt-6.2-astra",
     "gpt-6.2-sol",
     "gpt-6.1-terra",
@@ -2081,7 +2087,6 @@ OPENAI_REASONING_MODELS = [
     provider_key=GenerativeProviderKey.OPENAI,
     model_names=[
         PROVIDER_DEFAULT,
-        "gpt-6.3-astra",
         "chat-latest",
         *OPENAI_REASONING_MODELS,
     ],
@@ -2217,10 +2222,12 @@ ANTHROPIC_ADAPTIVE_THINKING_MODELS = [
     "claude-fable-5-2",
     "claude-fable-5-1",
     "claude-fable-5",
+    "claude-opus-5-6",
     "claude-opus-5-5",
     "claude-opus-5",
     "claude-opus-4-8",
     "claude-opus-4-7",
+    "claude-sonnet-5-6",
     "claude-sonnet-5-5",
     "claude-sonnet-5",
     "claude-haiku-5-5",
@@ -3110,6 +3117,7 @@ class GoogleClient(ChatClient["GoogleAsyncClient"]):
 
 
 GEMINI_4_MODELS = [
+    "gemini-helium",
     "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-4-carbon",

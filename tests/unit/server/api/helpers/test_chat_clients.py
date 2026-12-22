@@ -1608,6 +1608,7 @@ class TestDefaultApiTypeRouting:
                 AzureOpenAIResponsesClient,
             ),
             (GenerativeProviderKey.AZURE_OPENAI, "gpt-4o", AzureOpenAIChatCompletionsClient),
+            (GenerativeProviderKey.AZURE_OPENAI, "gpt-6.3-astra", AzureOpenAIResponsesClient),
         ],
     )
     def test_registry_entries_do_not_affect_routing(
@@ -1680,6 +1681,17 @@ class TestCurrentLineupIsOfferedInThePlayground:
             (GenerativeProviderKey.GOOGLE, "gemini-4-neon"),
             (GenerativeProviderKey.GOOGLE, "gemini-4-hydrogen"),
             (GenerativeProviderKey.GOOGLE, "gemini-4-carbon"),
+            # Claude Opus 5.6 and Sonnet 5.6, released 2026-12-21.
+            (GenerativeProviderKey.ANTHROPIC, "claude-opus-5-6"),
+            (GenerativeProviderKey.ANTHROPIC, "claude-sonnet-5-6"),
+            (GenerativeProviderKey.AWS, "anthropic.claude-opus-5-6"),
+            (GenerativeProviderKey.AWS, "anthropic.claude-sonnet-5-6"),
+            (GenerativeProviderKey.OPENAI, "gpt-6.3-astra"),
+            (GenerativeProviderKey.AZURE_OPENAI, "gpt-6.3-astra"),
+            (GenerativeProviderKey.GOOGLE, "gemini-helium"),
+            (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/minimax-m4"),
+            (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/minimax-m3p1-flash"),
+            (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/ultramarine-1-flash"),
         ],
     )
     def test_model_is_registered_for_its_provider(
