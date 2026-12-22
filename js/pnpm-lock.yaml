@@ -105,6 +105,24 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@arizeai/openinference-instrumentation-openai':
+      specifier: ^4.4.0
+      version: 4.4.6
+    '@types/node':
+      specifier: ^26.6.6
+      version: 26.6.6
+    openai:
+      specifier: ^7.30.1
+      version: 7.77.0
+    tsx:
+      specifier: ^4.23.15
+      version: 4.23.15
+    typescript:
+      specifier: ^7.0.2
+      version: 7.0.2
+
 overrides:
   hono: 4.13.20
   uuid@<11.1.1: '>=11.1.1'
@@ -115,7 +133,7 @@ overrides:
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
   typedoc>minimatch: 10.2.6
 
-packageExtensionsChecksum: sha256-lEi/Adlq7iuofsBacGgLyqbcgF4MN6zyZciufGakZSo=
+packageExtensionsChecksum: sha256-iAcXmGsx1gr7de/DdJDZjBu9+NWi2Ap1gHYpCNnwry8=
 
 pnpmfileChecksum: sha256-Im4xVjUxElZ7+f9ZRiE9v/jd+kvA9Hqf0LlVODWyjpA=
 
@@ -611,7 +629,7 @@ importers:
         version: 3.0.141(zod@4.6.7)
       '@arizeai/openinference-instrumentation-openai':
         specifier: ^4.4.6
-        version: 4.4.6(supports-color@10.2.2)
+        version: 4.4.6(openai@6.49.0(zod@4.6.7))(supports-color@10.2.2)
       '@arizeai/phoenix-client':
         specifier: workspace:*
         version: link:../../../packages/phoenix-client
@@ -839,7 +857,7 @@ importers:
     dependencies:
       '@arizeai/openinference-instrumentation-openai':
         specifier: ^4.4.6
-        version: 4.4.6(supports-color@10.2.2)
+        version: 4.4.6(openai@6.49.0(zod@4.6.7))(supports-color@10.2.2)
       '@arizeai/openinference-semantic-conventions':
         specifier: ^2.17.0
         version: 2.17.0
@@ -913,6 +931,40 @@ importers:
         version: 4.23.15
       typescript:
         specifier: ^7.0.2
+        version: 7.0.2
+
+  examples/docs/quickstarts:
+    dependencies:
+      '@ai-sdk/openai':
+        specifier: ^4.0.91
+        version: 4.0.108(zod@4.6.7)
+      '@arizeai/openinference-instrumentation-openai':
+        specifier: 'catalog:'
+        version: 4.4.6(openai@7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(supports-color@10.2.2)
+      '@arizeai/phoenix-client':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-client
+      '@arizeai/phoenix-evals':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-evals
+      '@arizeai/phoenix-otel':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-otel
+      ai:
+        specifier: ^7.0.135
+        version: 7.0.152(zod@4.6.7)
+      openai:
+        specifier: 'catalog:'
+        version: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
         version: 7.0.2
 
   packages/phoenix-cli:
@@ -1108,7 +1160,7 @@ importers:
         version: 3.0.38(zod@4.6.7)
       '@arizeai/openinference-instrumentation-openai':
         specifier: ^4.4.6
-        version: 4.4.6(supports-color@10.2.2)
+        version: 4.4.6(openai@6.49.0(zod@4.6.7))(supports-color@10.2.2)
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
@@ -1462,6 +1514,8 @@ packages:
 
   '@arizeai/openinference-instrumentation-openai@4.4.6':
     resolution: {integrity: sha512-wNeDQzFRbPwxXaEKvJIfRZCNxnhJ1GHHb5tqGcseZVMFx9yJ6tU6DRp1WP17hN5cBmL/7Z8QhXHDN+QfJTuqJA==}
+    peerDependencies:
+      openai: '*'
 
   '@arizeai/openinference-semantic-conventions@2.14.0':
     resolution: {integrity: sha512-j2YNZttUxqOG/yNixSRJNpFaeooUN5FuRv2/JDdIBPjvaFIkQEHL63mwXHuJmAV0tsNHkCkJ0egZbeHJ0DjQ2g==}
@@ -8044,6 +8098,33 @@ packages:
       zod:
         optional: true
 
+  openai@7.77.0:
+    resolution: {integrity: sha512-+AIX9mYIEaI8aFPf7F9CMKgPUuvMYz1GknTiNb37+gXYrXy7R1eKCCKzGayFoFNnpqYIqhmMW0t2X4qI1+DDTQ==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
+      '@smithy/hash-node': '>=4.3.0 <5'
+      '@smithy/signature-v4': '>=5.4.0 <6'
+      google-auth-library: '>=9.15.1 <12'
+      undici: '>=5 <9'
+      ws: ^8.21.0
+      zod: ^3.25 || ^4.0
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-node':
+        optional: true
+      '@smithy/hash-node':
+        optional: true
+      '@smithy/signature-v4':
+        optional: true
+      google-auth-library:
+        optional: true
+      undici:
+        optional: true
+      ws:
+        optional: true
+      zod:
+        optional: true
+
   openapi-fetch@0.17.0:
     resolution: {integrity: sha512-PsbZR1wAPcG91eEthKhN+Zn92FMHxv+/faECIwjXdxfTODGSGegYv0sc1Olz+HYPvKOuoXfp+0pA2XVt2cI0Ig==}
 
@@ -10156,13 +10237,25 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@arizeai/openinference-instrumentation-openai@4.4.6(supports-color@10.2.2)':
+  '@arizeai/openinference-instrumentation-openai@4.4.6(openai@6.49.0(zod@4.6.7))(supports-color@10.2.2)':
     dependencies:
       '@arizeai/openinference-core': 2.8.3
       '@arizeai/openinference-semantic-conventions': 2.17.0
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation': 0.46.0(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+      openai: 6.49.0(ws@8.22.2)(zod@4.6.7)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@arizeai/openinference-instrumentation-openai@4.4.6(openai@7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(supports-color@10.2.2)':
+    dependencies:
+      '@arizeai/openinference-core': 2.8.3
+      '@arizeai/openinference-semantic-conventions': 2.17.0
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/instrumentation': 0.46.0(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+      openai: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -17043,6 +17136,12 @@ snapshots:
 
   openai@6.49.0(ws@8.22.2)(zod@4.6.7):
     optionalDependencies:
+      ws: 8.22.2
+      zod: 4.6.7
+
+  openai@7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7):
+    optionalDependencies:
+      undici: 7.30.2
       ws: 8.22.2
       zod: 4.6.7
 

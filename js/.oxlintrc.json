@@ -15,7 +15,7 @@
 
   "overrides": [
     {
-      "files": ["examples/apps/**"],
+      "files": ["examples/apps/**", "examples/docs/**"],
       "rules": {
         "no-console": "off"
       }
