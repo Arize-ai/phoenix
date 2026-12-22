@@ -1244,6 +1244,22 @@ class TestAtifV2Roots:
         assert build(tmp_path) is None
         assert "invalid Harbor ATIF v2 root 'agent/trajectory.atif.jsonl'" in caplog.text
 
+    def test_v2_root_without_a_top_level_trajectory_is_skipped(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        write_records(
+            tmp_path / "task-a__1/agent/trajectory.atif.jsonl",
+            records=[
+                {
+                    "type": "meta",
+                    "meta": {"schema_version": "ATIF-v2.0", "document_type": "trajectories"},
+                }
+            ],
+        )
+
+        assert build(tmp_path) is None
+        assert "'agent/trajectory.atif.jsonl': it holds no top-level trajectory" in caplog.text
+
     def test_native_resume_uses_the_last_step_with_a_v2_snapshot(self, tmp_path: Path) -> None:
         write_v2(tmp_path / "task-a__1/steps/prepare/agent/trajectory.atif.jsonl", trajectory())
         (tmp_path / "task-a__1/steps/solve/agent").mkdir(parents=True)
