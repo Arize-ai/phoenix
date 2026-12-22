@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import pytest
 import strawberry.dataloader
+from fastapi import FastAPI
 from strawberry.dataloader import Batch, DataLoader
 
 # Cancelling a batch costs the loop time proportional to the futures it holds when the
@@ -113,11 +114,18 @@ async def test_cancelling_a_batch_reads_each_future_about_once() -> None:
     assert reads[0] <= _FUTURE_READS_PER_TASK * _READS_BATCH_SIZE
 
 
-def test_strawberry_batch_is_the_one_the_pin_installs() -> None:
-    """The tests above only mean something if the loaders start Strawberry's own batch; a
-    re-added subclass or install call would shadow it."""
-    assert not hasattr(strawberry.dataloader, "CancellationTrackingBatch")
+async def test_create_app_leaves_the_loaders_on_strawberrys_batch(app: FastAPI) -> None:
+    """The tests above only mean something if the loaders start Strawberry's batch. The
+    deleted `install_cancellation_tracking_batch` replaced `strawberry.dataloader.Batch`
+    from `create_app`, so a re-added install would shadow them without this.
+
+    Checked by module rather than by identity: `test_strawberry_batch_is_the_one_the_pin-
+    installs` compared against the imported `Batch`, which the install never rebinds, so it
+    passed on the tree that still installed the subclass.
+    """
+    assert app is not None
     assert strawberry.dataloader.Batch is Batch
+    assert strawberry.dataloader.Batch.__module__ == "strawberry.dataloader"
 
 
 @pytest.mark.parametrize("batch_size", [1, 2])
