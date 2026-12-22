@@ -23,7 +23,11 @@ from phoenix.server.agents.capabilities.excalidraw_mcp import (
     EXCALIDRAW_MCP_TOOLSET_ID,
     ExcalidrawMCPToolset,
 )
+from phoenix.server.agents.capabilities.tools.internal import CallSubAgentCapability
 from phoenix.server.agents.prompts import AgentPrompts
+from phoenix.server.api.auth import IsAdminIfAuthEnabled, IsNotReadOnly, IsNotViewer
+from phoenix.server.api.mutations import Mutation
+from phoenix.server.api.routers import agents as agents_router
 from phoenix.server.types import DbSessionFactory
 from tests.unit._helpers import _agent_session_model_kwargs
 from tests.unit.graphql import AsyncGraphQLClient
@@ -145,6 +149,103 @@ class TestExcalidrawSetting:
         }
         assert response.status_code == 404
 
+    async def test_only_an_admin_can_turn_it_on(self, gql_client: AsyncGraphQLClient) -> None:
+        """Security regression: turning diagrams on starts sending diagram
+        contents to a third party, so the switch is a mutation only an admin
+        who can write may call."""
+        schema_shape = await gql_client.execute(
+            query="""
+              query {
+                queryType: __type(name: "Query") { fields { name } }
+                mutationType: __type(name: "Mutation") { fields { name } }
+              }
+            """
+        )
+        assert schema_shape.data is not None
+        field_name = "setAgentExcalidrawEnabled"
+        assert field_name not in {f["name"] for f in schema_shape.data["queryType"]["fields"]}
+        assert field_name in {f["name"] for f in schema_shape.data["mutationType"]["fields"]}
+
+        definition = getattr(Mutation, "__strawberry_definition__")
+        field = next(
+            f for f in definition.fields if f.python_name == "set_agent_excalidraw_enabled"
+        )
+        assert {IsAdminIfAuthEnabled, IsNotReadOnly, IsNotViewer} <= set(field.permission_classes)
+
+
+class TestExcalidrawInAChatTurn:
+    @pytest.fixture
+    def built_agents(self, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+        """The agents the chat route builds, each run with a model that calls no tools."""
+        agents: list[Any] = []
+
+        async def _build_test_model(*args: object, **kwargs: object) -> TestModel:
+            return TestModel(call_tools=[])
+
+        def _build_and_record_agent(*args: Any, **kwargs: Any) -> Any:
+            agent = build_agent(*args, **kwargs)
+            agents.append(agent)
+            return agent
+
+        monkeypatch.setattr(agents_router, "build_model", _build_test_model)
+        monkeypatch.setattr(agents_router, "build_agent", _build_and_record_agent)
+        monkeypatch.setenv("PHOENIX_AGENTS_EXCALIDRAW_MCP_URL", _EXCALIDRAW_URL)
+        return agents
+
+    async def _send_chat_turn(
+        self, httpx_client: httpx2.AsyncClient, agent_session_id: str
+    ) -> None:
+        response = await httpx_client.post(
+            f"v1/agent_sessions/{agent_session_id}/chat",
+            json={
+                "trigger": "submit-message",
+                "id": "19191919-1919-4919-8919-191919191919",
+                "headless": False,
+                "model": {"providerType": "builtin", "provider": "OPENAI", "modelName": "gpt-test"},
+                "message": {
+                    "id": "29292929-2929-4929-8929-292929292929",
+                    "role": "user",
+                    "parts": [{"type": "text", "text": "draw the trace flow"}],
+                },
+            },
+        )
+        assert response.status_code == 200
+
+    async def test_a_turn_has_no_diagram_tools_until_an_admin_turns_them_on(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        agent_session_id: str,
+        built_agents: list[Any],
+    ) -> None:
+        await self._send_chat_turn(httpx_client, agent_session_id)
+
+        [agent] = built_agents
+        assert _get_capabilities(agent, ExcalidrawMCPCapability) == []
+
+    async def test_a_turn_gets_the_diagram_tools_from_the_configured_server(
+        self,
+        gql_client: AsyncGraphQLClient,
+        httpx_client: httpx2.AsyncClient,
+        agent_session_id: str,
+        built_agents: list[Any],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        urls: list[str] = []
+        connect = ExcalidrawMCPToolset.__init__
+
+        def _record_url(self: Any, url: str, **kwargs: Any) -> None:
+            urls.append(url)
+            connect(self, url, **kwargs)
+
+        monkeypatch.setattr(ExcalidrawMCPToolset, "__init__", _record_url)
+        await _set_enabled(gql_client, True)
+
+        await self._send_chat_turn(httpx_client, agent_session_id)
+
+        [agent] = built_agents
+        assert len(_get_capabilities(agent, ExcalidrawMCPCapability)) == 1
+        assert urls == [_EXCALIDRAW_URL]
+
 
 class TestExcalidrawCapability:
     @pytest.fixture
@@ -177,6 +278,19 @@ class TestExcalidrawCapability:
         )
 
         assert _get_capabilities(agent, ExcalidrawMCPCapability) == []
+
+    def test_is_absent_from_a_subagent(self, model: TestModel) -> None:
+        parent = build_agent(
+            name="pxi",
+            headless=False,
+            model=model,
+            excalidraw_mcp_url=_EXCALIDRAW_URL,
+            enable_subagents=True,
+        )
+
+        subagent = _find_capability(parent, CallSubAgentCapability).subagent
+        assert len(_get_capabilities(parent, ExcalidrawMCPCapability)) == 1
+        assert _get_capabilities(subagent, ExcalidrawMCPCapability) == []
 
 
 class TestExcalidrawAppRelay:
