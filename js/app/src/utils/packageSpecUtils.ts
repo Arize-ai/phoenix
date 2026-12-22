@@ -12,6 +12,9 @@
 /** The package ecosystems this module knows how to validate. */
 export type PackageEcosystem = "PYTHON" | "TYPESCRIPT";
 
+/** Maximum allowed length of a single trimmed package specifier. */
+export const MAX_PACKAGE_SPEC_LENGTH = 256;
+
 /** One identifier segment: starts/ends alphanumeric, allows `.`/`_`/`-`/`~` inside. */
 const IDENT = `[A-Za-z0-9](?:[A-Za-z0-9._~-]*[A-Za-z0-9])?`;
 
@@ -21,13 +24,13 @@ const NPM_REQUIREMENT_RE = new RegExp(
 );
 
 /** PEP 508 extras list, e.g. `[socks,brotli]`. */
-const PY_EXTRAS = `(?:\\[\\s*[A-Za-z0-9._-]+(?:\\s*,\\s*[A-Za-z0-9._-]+)*\\s*\\])?`;
+const PY_EXTRAS = `\\[\\s*[A-Za-z0-9._-]+(?:\\s*,\\s*[A-Za-z0-9._-]+)*\\s*\\]`;
 
 /** One PEP 440 version clause, e.g. `>=1.2`, `==1.*`, `~=2.0`. */
 const PY_VERSION_CLAUSE = `(?:===|==|!=|~=|<=|>=|<|>)\\s*[A-Za-z0-9*][A-Za-z0-9.*+!_-]*`;
 
 const PYTHON_REQUIREMENT_RE = new RegExp(
-  `^${IDENT}\\s*${PY_EXTRAS}\\s*(?:${PY_VERSION_CLAUSE}(?:\\s*,\\s*${PY_VERSION_CLAUSE})*)?\\s*$`
+  `^${IDENT}(?:\\s*${PY_EXTRAS})?(?:\\s*${PY_VERSION_CLAUSE}(?:\\s*,\\s*${PY_VERSION_CLAUSE})*)?$`
 );
 
 /**
@@ -60,13 +63,19 @@ export function validateDependencyPackages({
   const isPython = language === "PYTHON";
   for (const pkg of getDependencyPackages(packagesText)) {
     if (isPython) {
-      if (!PYTHON_REQUIREMENT_RE.test(pkg)) {
+      if (
+        pkg.length > MAX_PACKAGE_SPEC_LENGTH ||
+        !PYTHON_REQUIREMENT_RE.test(pkg)
+      ) {
         return {
           valid: false,
           message: `Invalid Python package spec: "${pkg}" (e.g. "requests", "numpy==1.26.0", "httpx[http2]>=0.27,<1")`,
         };
       }
-    } else if (!NPM_REQUIREMENT_RE.test(pkg)) {
+    } else if (
+      pkg.length > MAX_PACKAGE_SPEC_LENGTH ||
+      !NPM_REQUIREMENT_RE.test(pkg)
+    ) {
       return {
         valid: false,
         message: `Invalid npm package spec: "${pkg}" (e.g. "lodash", "lodash@^4.17", "@scope/pkg@1.2.3")`,
