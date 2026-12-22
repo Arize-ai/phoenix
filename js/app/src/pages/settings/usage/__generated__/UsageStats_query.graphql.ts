@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9fa8c0c050e700e882196bfc2d893ca3>>
+ * @generated SignedSource<<c3c27607fbc152e8259011d2f7bd419f>>
  * @lightSyntaxTransform
  */
 
@@ -205,6 +205,14 @@ return {
           "kind": "Literal",
           "name": "first",
           "value": 1000
+        },
+        {
+          "kind": "Literal",
+          "name": "sort",
+          "value": {
+            "col": "endTime",
+            "dir": "desc"
+          }
         }
       ],
       "concreteType": "ProjectConnection",
@@ -316,7 +324,7 @@ return {
           "storageKey": null
         }
       ],
-      "storageKey": "projects(filter:{\"kinds\":[\"STANDARD\",\"PLAYGROUND\",\"EXPERIMENT\",\"EVALUATOR\"]},first:1000)"
+      "storageKey": "projects(filter:{\"kinds\":[\"STANDARD\",\"PLAYGROUND\",\"EXPERIMENT\",\"EVALUATOR\"]},first:1000,sort:{\"col\":\"endTime\",\"dir\":\"desc\"})"
     }
   ],
   "type": "Query",
@@ -324,6 +332,6 @@ return {
 };
 })();
 
-(node as any).hash = "2b8d895d871f9866fc26f592a94a4bd5";
+(node as any).hash = "31cac1e98839d43b92d66045c4c9e6a3";
 
 export default node;

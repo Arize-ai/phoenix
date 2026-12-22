@@ -25,23 +25,26 @@ export const settingsGeneralPageLoaderGQL = graphql`
 `;
 
 /**
- * Loads the usage summary for viewers who may read usage. Other viewers get a
- * null query reference and no usage request.
+ * Starts loading the usage summary for viewers who may read usage. Nothing is
+ * awaited, so the router commits the navigation at once. The query reference
+ * is a promise for the page to suspend on. It resolves to null, with no usage
+ * request, for other viewers.
  */
-export async function settingsGeneralPageLoader() {
+export function settingsGeneralPageLoader() {
   const timeRanges = getUsageTimeRanges({ numDays: GENERAL_USAGE_NUM_DAYS });
   const { timeRange, timeBinConfig } = getUsageQueryVariables({ timeRanges });
-  const canViewUsage = await fetchCanViewUsage();
-  const queryRef = canViewUsage
-    ? loadQuery<settingsGeneralPageLoaderQuery>(
-        RelayEnvironment,
-        settingsGeneralPageLoaderGQL,
-        { spanCountTimeRange: timeRange, timeBinConfig }
-      )
-    : null;
-  return { queryRef, timeRanges };
+  const usageQueryRef = fetchCanViewUsage().then((canViewUsage) =>
+    canViewUsage
+      ? loadQuery<settingsGeneralPageLoaderQuery>(
+          RelayEnvironment,
+          settingsGeneralPageLoaderGQL,
+          { spanCountTimeRange: timeRange, timeBinConfig }
+        )
+      : null
+  );
+  return { usageQueryRef, timeRanges };
 }
 
-export type settingsGeneralPageLoaderType = Awaited<
-  ReturnType<typeof settingsGeneralPageLoader>
+export type settingsGeneralPageLoaderType = ReturnType<
+  typeof settingsGeneralPageLoader
 >;

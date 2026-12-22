@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6b24948ed66541d61409ca3520792947>>
+ * @generated SignedSource<<d4695b92c17ae9923ffced594f628554>>
  * @lightSyntaxTransform
  */
 
@@ -14,6 +14,35 @@ export type UsageSummaryCard_query$data = {
   readonly dbTableStats: ReadonlyArray<{
     readonly numBytes: number;
   }>;
+  readonly projects: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly id: string;
+        readonly traceRetentionPolicy: {
+          readonly id: string;
+          readonly name: string;
+          readonly rule: {
+            readonly __typename: "TraceRetentionRuleMaxCount";
+            readonly maxCount: number;
+          } | {
+            readonly __typename: "TraceRetentionRuleMaxDays";
+            readonly maxDays: number;
+          } | {
+            readonly __typename: "TraceRetentionRuleMaxDaysOrCount";
+            readonly maxCount: number;
+            readonly maxDays: number;
+          } | {
+            // This will never be '%other', but we need some
+            // value in case none of the concrete values match.
+            readonly __typename: "%other";
+          };
+        };
+      };
+    }>;
+    readonly pageInfo: {
+      readonly hasNextPage: boolean;
+    };
+  };
   readonly spanCountTimeSeries: {
     readonly data: ReadonlyArray<{
       readonly timestamp: string;
@@ -27,7 +56,29 @@ export type UsageSummaryCard_query$key = {
   readonly " $fragmentSpreads": FragmentRefs<"UsageSummaryCard_query">;
 };
 
-const node: ReaderFragment = {
+const node: ReaderFragment = (function(){
+var v0 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v1 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "maxCount",
+  "storageKey": null
+},
+v2 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "maxDays",
+  "storageKey": null
+};
+return {
   "argumentDefinitions": [
     {
       "defaultValue": null,
@@ -115,12 +166,153 @@ const node: ReaderFragment = {
         }
       ],
       "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": [
+        {
+          "kind": "Literal",
+          "name": "filter",
+          "value": {
+            "kinds": [
+              "STANDARD",
+              "PLAYGROUND",
+              "EXPERIMENT",
+              "EVALUATOR"
+            ]
+          }
+        },
+        {
+          "kind": "Literal",
+          "name": "first",
+          "value": 1000
+        },
+        {
+          "kind": "Literal",
+          "name": "sort",
+          "value": {
+            "col": "endTime",
+            "dir": "desc"
+          }
+        }
+      ],
+      "concreteType": "ProjectConnection",
+      "kind": "LinkedField",
+      "name": "projects",
+      "plural": false,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "PageInfo",
+          "kind": "LinkedField",
+          "name": "pageInfo",
+          "plural": false,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "hasNextPage",
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "ProjectEdge",
+          "kind": "LinkedField",
+          "name": "edges",
+          "plural": true,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "Project",
+              "kind": "LinkedField",
+              "name": "node",
+              "plural": false,
+              "selections": [
+                (v0/*:: as any*/),
+                {
+                  "alias": null,
+                  "args": null,
+                  "concreteType": "ProjectTraceRetentionPolicy",
+                  "kind": "LinkedField",
+                  "name": "traceRetentionPolicy",
+                  "plural": false,
+                  "selections": [
+                    (v0/*:: as any*/),
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
+                      "name": "name",
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "concreteType": null,
+                      "kind": "LinkedField",
+                      "name": "rule",
+                      "plural": false,
+                      "selections": [
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "__typename",
+                          "storageKey": null
+                        },
+                        {
+                          "kind": "InlineFragment",
+                          "selections": [
+                            (v1/*:: as any*/)
+                          ],
+                          "type": "TraceRetentionRuleMaxCount",
+                          "abstractKey": null
+                        },
+                        {
+                          "kind": "InlineFragment",
+                          "selections": [
+                            (v2/*:: as any*/)
+                          ],
+                          "type": "TraceRetentionRuleMaxDays",
+                          "abstractKey": null
+                        },
+                        {
+                          "kind": "InlineFragment",
+                          "selections": [
+                            (v2/*:: as any*/),
+                            (v1/*:: as any*/)
+                          ],
+                          "type": "TraceRetentionRuleMaxDaysOrCount",
+                          "abstractKey": null
+                        }
+                      ],
+                      "storageKey": null
+                    }
+                  ],
+                  "storageKey": null
+                }
+              ],
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": "projects(filter:{\"kinds\":[\"STANDARD\",\"PLAYGROUND\",\"EXPERIMENT\",\"EVALUATOR\"]},first:1000,sort:{\"col\":\"endTime\",\"dir\":\"desc\"})"
     }
   ],
   "type": "Query",
   "abstractKey": null
 };
+})();
 
-(node as any).hash = "b0534abdb40b8ab05879f60a28b24b25";
+(node as any).hash = "513d19aa4350867fe83944a4673f22c2";
 
 export default node;

@@ -102,7 +102,10 @@ describe("SettingsDataPage", () => {
 
     expect(pageOperation.request.variables.canViewUsage).toBe(true);
     expect(container.textContent).toContain("Span volume");
-    expect(container.textContent).toContain("By project");
+    expect(container.textContent).toContain("Spans ingested");
+    expect(container.textContent).toContain("Removed by retention");
+    expect(container.textContent).toContain("Kept forever");
+    expect(container.textContent).toContain("Spans in the last 30 days");
     expect(container.textContent).toContain("Retention Policies");
   });
 
@@ -115,6 +118,6 @@ describe("SettingsDataPage", () => {
     expect(pageOperation.request.variables.canViewUsage).toBe(false);
     expect(container.textContent).toContain("Retention Policies");
     expect(container.textContent).not.toContain("Span volume");
-    expect(container.textContent).not.toContain("By project");
+    expect(container.textContent).not.toContain("Kept forever");
   });
 });

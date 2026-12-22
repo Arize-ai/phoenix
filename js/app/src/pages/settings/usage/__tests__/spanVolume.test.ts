@@ -1,4 +1,10 @@
-import { getSpanVolumeChangeText, summarizeSpanVolume } from "../spanVolume";
+import { createDateFormatter } from "@phoenix/utils/timeFormatUtils";
+
+import {
+  getSpanVolumeBinMidpoint,
+  getSpanVolumeChangeText,
+  summarizeSpanVolume,
+} from "../spanVolume";
 
 describe("summarizeSpanVolume", () => {
   it("splits the series at the start of the current period", () => {
@@ -38,6 +44,23 @@ describe("summarizeSpanVolume", () => {
       20, 30,
     ]);
     expect(summary.numSpansBefore).toBe(10);
+  });
+});
+
+describe("getSpanVolumeBinMidpoint", () => {
+  it("falls on the day the bin reports across a daylight saving change", () => {
+    // The bins use the offset after the change, so the bin of March 3 starts
+    // at 04:00 UTC, which is 23:00 on March 2 in New York before the change.
+    const binStartTimestamp = Date.parse("2026-03-03T04:00:00Z");
+    const formatDate = createDateFormatter({
+      locale: "en-US",
+      timeZone: "America/New_York",
+    });
+
+    expect(formatDate(new Date(binStartTimestamp))).toBe("Mar 2, 2026");
+    expect(formatDate(getSpanVolumeBinMidpoint(binStartTimestamp))).toBe(
+      "Mar 3, 2026"
+    );
   });
 });
 

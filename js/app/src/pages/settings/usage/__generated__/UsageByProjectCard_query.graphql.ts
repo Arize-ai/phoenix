@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3626bd34a45dac0b19c838d937c71054>>
+ * @generated SignedSource<<e9bdbd0c2d3fcb407fe28606f173b896>>
  * @lightSyntaxTransform
  */
 
@@ -11,6 +11,29 @@ import { ReaderFragment } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type UsageByProjectCard_query$data = {
   readonly numProjects: number;
+  readonly projectTraceRetentionPolicies: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly id: string;
+        readonly name: string;
+        readonly rule: {
+          readonly __typename: "TraceRetentionRuleMaxCount";
+          readonly maxCount: number;
+        } | {
+          readonly __typename: "TraceRetentionRuleMaxDays";
+          readonly maxDays: number;
+        } | {
+          readonly __typename: "TraceRetentionRuleMaxDaysOrCount";
+          readonly maxCount: number;
+          readonly maxDays: number;
+        } | {
+          // This will never be '%other', but we need some
+          // value in case none of the concrete values match.
+          readonly __typename: "%other";
+        };
+      };
+    }>;
+  };
   readonly projects: {
     readonly edges: ReadonlyArray<{
       readonly node: {
@@ -36,33 +59,85 @@ export type UsageByProjectCard_query$key = {
 
 const node: ReaderFragment = (function(){
 var v0 = {
+  "kind": "Literal",
+  "name": "first",
+  "value": 1000
+},
+v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v1 = {
+v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v2 = {
+v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "maxCount",
   "storageKey": null
 },
-v3 = {
+v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "maxDays",
   "storageKey": null
-};
+},
+v5 = [
+  (v1/*:: as any*/),
+  (v2/*:: as any*/),
+  {
+    "alias": null,
+    "args": null,
+    "concreteType": null,
+    "kind": "LinkedField",
+    "name": "rule",
+    "plural": false,
+    "selections": [
+      {
+        "alias": null,
+        "args": null,
+        "kind": "ScalarField",
+        "name": "__typename",
+        "storageKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v3/*:: as any*/)
+        ],
+        "type": "TraceRetentionRuleMaxCount",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v4/*:: as any*/)
+        ],
+        "type": "TraceRetentionRuleMaxDays",
+        "abstractKey": null
+      },
+      {
+        "kind": "InlineFragment",
+        "selections": [
+          (v4/*:: as any*/),
+          (v3/*:: as any*/)
+        ],
+        "type": "TraceRetentionRuleMaxDaysOrCount",
+        "abstractKey": null
+      }
+    ],
+    "storageKey": null
+  }
+];
 return {
   "argumentDefinitions": [
     {
@@ -97,10 +172,14 @@ return {
             ]
           }
         },
+        (v0/*:: as any*/),
         {
           "kind": "Literal",
-          "name": "first",
-          "value": 1000
+          "name": "sort",
+          "value": {
+            "col": "endTime",
+            "dir": "desc"
+          }
         }
       ],
       "concreteType": "ProjectConnection",
@@ -142,8 +221,8 @@ return {
               "name": "node",
               "plural": false,
               "selections": [
-                (v0/*:: as any*/),
                 (v1/*:: as any*/),
+                (v2/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -189,53 +268,7 @@ return {
                       "kind": "LinkedField",
                       "name": "traceRetentionPolicy",
                       "plural": false,
-                      "selections": [
-                        (v0/*:: as any*/),
-                        (v1/*:: as any*/),
-                        {
-                          "alias": null,
-                          "args": null,
-                          "concreteType": null,
-                          "kind": "LinkedField",
-                          "name": "rule",
-                          "plural": false,
-                          "selections": [
-                            {
-                              "alias": null,
-                              "args": null,
-                              "kind": "ScalarField",
-                              "name": "__typename",
-                              "storageKey": null
-                            },
-                            {
-                              "kind": "InlineFragment",
-                              "selections": [
-                                (v2/*:: as any*/)
-                              ],
-                              "type": "TraceRetentionRuleMaxCount",
-                              "abstractKey": null
-                            },
-                            {
-                              "kind": "InlineFragment",
-                              "selections": [
-                                (v3/*:: as any*/)
-                              ],
-                              "type": "TraceRetentionRuleMaxDays",
-                              "abstractKey": null
-                            },
-                            {
-                              "kind": "InlineFragment",
-                              "selections": [
-                                (v3/*:: as any*/),
-                                (v2/*:: as any*/)
-                              ],
-                              "type": "TraceRetentionRuleMaxDaysOrCount",
-                              "abstractKey": null
-                            }
-                          ],
-                          "storageKey": null
-                        }
-                      ],
+                      "selections": (v5/*:: as any*/),
                       "storageKey": null
                     }
                   ],
@@ -249,7 +282,41 @@ return {
           "storageKey": null
         }
       ],
-      "storageKey": "projects(filter:{\"kinds\":[\"STANDARD\",\"PLAYGROUND\",\"EXPERIMENT\",\"EVALUATOR\"]},first:1000)"
+      "storageKey": "projects(filter:{\"kinds\":[\"STANDARD\",\"PLAYGROUND\",\"EXPERIMENT\",\"EVALUATOR\"]},first:1000,sort:{\"col\":\"endTime\",\"dir\":\"desc\"})"
+    },
+    {
+      "alias": null,
+      "args": [
+        (v0/*:: as any*/)
+      ],
+      "concreteType": "ProjectTraceRetentionPolicyConnection",
+      "kind": "LinkedField",
+      "name": "projectTraceRetentionPolicies",
+      "plural": false,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "ProjectTraceRetentionPolicyEdge",
+          "kind": "LinkedField",
+          "name": "edges",
+          "plural": true,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "ProjectTraceRetentionPolicy",
+              "kind": "LinkedField",
+              "name": "node",
+              "plural": false,
+              "selections": (v5/*:: as any*/),
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": "projectTraceRetentionPolicies(first:1000)"
     }
   ],
   "type": "Query",
@@ -257,6 +324,6 @@ return {
 };
 })();
 
-(node as any).hash = "9ddb3c452f669fdb4034b71c5b6712f5";
+(node as any).hash = "795d43d98c1479446ec2ae56225000af";
 
 export default node;

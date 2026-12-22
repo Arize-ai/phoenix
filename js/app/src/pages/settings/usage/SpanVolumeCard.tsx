@@ -1,49 +1,25 @@
-import { css } from "@emotion/react";
 import { useMemo } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import {
-  Card,
-  SegmentedControl,
-  SegmentedControlItem,
-  Text,
-  View,
-} from "@phoenix/components";
-import { formatIntCompact } from "@phoenix/utils/numberFormatUtils";
+import { Card, View } from "@phoenix/components";
 
 import type { SpanVolumeCard_query$key } from "./__generated__/SpanVolumeCard_query.graphql";
-import { getSpanVolumeChangeText, summarizeSpanVolume } from "./spanVolume";
+import { summarizeSpanVolume } from "./spanVolume";
 import { SpanVolumeChart } from "./SpanVolumeChart";
-import type { UsageTimeRangeKey } from "./usageTimeRange";
-import {
-  getUsageTimeRangeNumDays,
-  isUsageTimeRangeKey,
-  USAGE_TIME_RANGE_KEYS,
-} from "./usageTimeRange";
-
-const summaryCSS = css`
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--global-dimension-size-150);
-  margin-bottom: var(--global-dimension-size-200);
-`;
 
 /**
- * The number of spans the server received across all projects, per day, over
- * the selected time range.
+ * The spans ingested per day over the time range, across all projects.
  */
 export function SpanVolumeCard({
   query,
-  timeRangeKey,
+  numDays,
   currentStart,
-  onTimeRangeKeyChange,
 }: {
   query: SpanVolumeCard_query$key;
-  timeRangeKey: UsageTimeRangeKey;
-  /** The start of the selected time range; earlier bins are the period before. */
+  /** The number of days in the time range. */
+  numDays: number;
+  /** The start of the time range; earlier bins are left out. */
   currentStart: Date;
-  onTimeRangeKeyChange: (timeRangeKey: UsageTimeRangeKey) => void;
 }) {
   const data = useFragment<SpanVolumeCard_query$key>(
     graphql`
@@ -65,8 +41,7 @@ export function SpanVolumeCard({
     `,
     query
   );
-  const numDays = getUsageTimeRangeNumDays(timeRangeKey);
-  const { dailySpans, numSpans, numSpansBefore } = useMemo(
+  const { dailySpans } = useMemo(
     () =>
       summarizeSpanVolume({
         data: data.spanCountTimeSeries.data,
@@ -77,39 +52,9 @@ export function SpanVolumeCard({
   return (
     <Card
       title="Span volume"
-      subTitle="Spans received across all projects"
-      extra={
-        <SegmentedControl
-          size="S"
-          aria-label="Time range"
-          selectedKey={timeRangeKey}
-          onSelectionChange={(key) => {
-            if (isUsageTimeRangeKey(key)) {
-              onTimeRangeKeyChange(key);
-            }
-          }}
-        >
-          {USAGE_TIME_RANGE_KEYS.map((key) => (
-            <SegmentedControlItem key={key} id={key}>
-              {key}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-      }
+      subTitle={`Spans ingested per day in the last ${numDays} days`}
     >
       <View padding="size-200">
-        <div css={summaryCSS}>
-          <Text size="XL" fontFamily="mono">
-            {formatIntCompact(numSpans)}
-          </Text>
-          <Text color="text-700">
-            {`spans in the last ${numDays} days, ${getSpanVolumeChangeText({
-              numSpans,
-              numSpansBefore,
-              numDays,
-            })}`}
-          </Text>
-        </div>
         <SpanVolumeChart data={dailySpans} />
       </View>
     </Card>

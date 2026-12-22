@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { createMockEnvironment, MockPayloadGenerator } from "relay-test-utils";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
+import { DEFAULT_RETENTION_POLICY_NAME } from "@phoenix/constants";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
 
 import { SettingsGeneralPage } from "../SettingsGeneralPage";
@@ -30,8 +31,8 @@ let originalConfig: typeof window.Config;
 
 beforeEach(() => {
   originalConfig = { ...window.Config };
-  // With authentication on and no viewer in the viewer context, the default
-  // retention policy card, which has its own query, is hidden.
+  // With authentication on, the loader reads the viewer's role to decide
+  // whether to request usage.
   window.Config.authenticationEnabled = true;
   window.Config.allowExternalResources = false;
   container = document.createElement("div");
@@ -102,6 +103,37 @@ describe("SettingsGeneralPage", () => {
             dbTableStats: [{ numBytes: 2 * 1024 ** 3 }],
             dbStorageCapacityBytes: null,
             spanCountTimeSeries: { data: [] },
+            projects: {
+              pageInfo: { hasNextPage: false },
+              edges: [
+                {
+                  node: {
+                    id: "alpha",
+                    traceRetentionPolicy: {
+                      id: "policy-default",
+                      name: DEFAULT_RETENTION_POLICY_NAME,
+                      rule: {
+                        __typename: "TraceRetentionRuleMaxDays",
+                        maxDays: 0,
+                      },
+                    },
+                  },
+                },
+                {
+                  node: {
+                    id: "beta",
+                    traceRetentionPolicy: {
+                      id: "policy-weekly",
+                      name: "Weekly",
+                      rule: {
+                        __typename: "TraceRetentionRuleMaxDays",
+                        maxDays: 7,
+                      },
+                    },
+                  },
+                },
+              ],
+            },
           }),
         })
       );
@@ -109,6 +141,12 @@ describe("SettingsGeneralPage", () => {
 
     expect(container.querySelector('[aria-label="Loading usage"]')).toBeNull();
     expect(container.textContent).toContain("2.0 GiB");
+    expect(container.textContent).toContain("No capacity limit set");
+    expect(container.textContent).toContain("Kept forever1of 2 projects");
+    expect(
+      container.querySelector('a[href="/settings/data"]')?.textContent
+    ).toBeTruthy();
+    expect(container.textContent).not.toContain("Retention Policy");
     expect(container.textContent).toContain("Hostname");
   });
 

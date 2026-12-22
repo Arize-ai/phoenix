@@ -50,7 +50,17 @@ const NEW_POLICY = {
 
 type MockPolicy = typeof DEFAULT_POLICY;
 
-function makeProject({ id, policy }: { id: string; policy: MockPolicy }) {
+const OLD_TRACE_START_TIME = "2020-01-01T00:00:00Z";
+
+function makeProject({
+  id,
+  policy,
+  startTime = null,
+}: {
+  id: string;
+  policy: MockPolicy;
+  startTime?: string | null;
+}) {
   return {
     __typename: "Project",
     id,
@@ -58,7 +68,7 @@ function makeProject({ id, policy }: { id: string; policy: MockPolicy }) {
     gradientStartColor: "#000000",
     gradientEndColor: "#ffffff",
     recordCount: 10,
-    startTime: null,
+    startTime,
     traceRetentionPolicy: {
       id: policy.id,
       name: policy.name,
@@ -123,13 +133,17 @@ afterEach(() => {
   window.Config.authenticationEnabled = originalAuthenticationEnabled;
 });
 
-async function renderCard(
-  environment: MockEnvironment,
-  {
-    numProjects = 2,
-    hasMoreProjects = false,
-  }: { numProjects?: number; hasMoreProjects?: boolean } = {}
-) {
+async function renderCard({
+  environment,
+  numProjects = 2,
+  hasMoreProjects = false,
+  alphaStartTime = null,
+}: {
+  environment: MockEnvironment;
+  numProjects?: number;
+  hasMoreProjects?: boolean;
+  alphaStartTime?: string | null;
+}) {
   await act(async () => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
@@ -153,7 +167,13 @@ async function renderCard(
           projects: {
             pageInfo: { hasNextPage: hasMoreProjects },
             edges: [
-              { node: makeProject({ id: "alpha", policy: DEFAULT_POLICY }) },
+              {
+                node: makeProject({
+                  id: "alpha",
+                  policy: DEFAULT_POLICY,
+                  startTime: alphaStartTime,
+                }),
+              },
               { node: makeProject({ id: "beta", policy: WEEKLY_POLICY }) },
             ],
           },
@@ -169,59 +189,195 @@ async function renderCard(
 
 function getProjectRow(projectName: string): HTMLTableRowElement {
   const card = [...container.querySelectorAll("h3")]
-    .find((heading) => heading.textContent === "By project")
+    .find((heading) => heading.textContent === "Projects")
     ?.closest("section");
   const row = [...(card?.querySelectorAll("tbody tr") ?? [])].find(
     (candidate) =>
       candidate.querySelector("td")?.textContent?.includes(projectName)
   );
   if (!(row instanceof HTMLTableRowElement)) {
-    throw new Error(`Missing the By project row of ${projectName}`);
+    throw new Error(`Missing the Projects row of ${projectName}`);
   }
   return row;
 }
 
-function queryAddPolicyButton(projectName: string) {
+function queryPolicyMenuButton(projectName: string) {
   return getProjectRow(projectName).querySelector<HTMLButtonElement>(
-    `button[aria-label="Add a retention policy to ${projectName}"]`
+    `button[aria-label^="Retention policy for ${projectName}"]`
   );
 }
 
-describe("UsageByProjectCard", () => {
-  it("offers Add policy only to projects kept forever on the default policy", async () => {
-    const environment = createMockEnvironment();
-    await renderCard(environment);
+async function choosePolicyMenuItem({
+  user,
+  projectName,
+  itemText,
+}: {
+  user: ReturnType<typeof userEvent.setup>;
+  projectName: string;
+  itemText: string;
+}) {
+  const menuButton = queryPolicyMenuButton(projectName);
+  if (!menuButton) throw new Error(`Missing policy menu of ${projectName}`);
+  await act(() => user.click(menuButton));
+  const menuItem = [
+    ...document.querySelectorAll<HTMLElement>('[role^="menuitem"]'),
+  ].find((item) => item.textContent?.includes(itemText));
+  if (!menuItem) throw new Error(`Missing menu item ${itemText}`);
+  await act(() => user.click(menuItem));
+}
 
-    expect(queryAddPolicyButton("alpha")).not.toBeNull();
-    expect(queryAddPolicyButton("beta")).toBeNull();
+function queryDialog(title: string) {
+  return [...document.querySelectorAll('[role="dialog"]')].find((dialog) =>
+    dialog.textContent?.includes(title)
+  );
+}
+
+function resolveWithAlphaOnWeekly(environment: MockEnvironment) {
+  return act(async () => {
+    environment.mock.resolveMostRecentOperation((operation) =>
+      MockPayloadGenerator.generate(operation, {
+        Query: () => ({
+          projectTraceRetentionPolicies: makePolicies([
+            { policy: DEFAULT_POLICY, projectIds: [] },
+            { policy: WEEKLY_POLICY, projectIds: ["alpha", "beta"] },
+          ]),
+        }),
+      })
+    );
+  });
+}
+
+describe("UsageByProjectCard", () => {
+  it("marks projects kept forever on the default policy", async () => {
+    const environment = createMockEnvironment();
+    await renderCard({ environment });
+
+    expect(getProjectRow("alpha").textContent).toContain("Kept forever");
+    expect(getProjectRow("beta").textContent).not.toContain("Kept forever");
+    expect(getProjectRow("beta").textContent).toContain("7 days");
   });
 
   it("says when it lists only some of the projects", async () => {
     const environment = createMockEnvironment();
-    await renderCard(environment, { numProjects: 1500, hasMoreProjects: true });
+    await renderCard({ environment, numProjects: 1500, hasMoreProjects: true });
 
     expect(container.textContent).toContain(
       "Lists and ranks only the first 2 of 1,500 projects."
     );
   });
 
-  it("offers no Add policy to a viewer who cannot manage retention policies", async () => {
+  it("offers no policy menu to a viewer who cannot manage retention policies", async () => {
     window.Config.authenticationEnabled = true;
     const environment = createMockEnvironment();
-    await renderCard(environment);
+    await renderCard({ environment });
 
-    expect(queryAddPolicyButton("alpha")).toBeNull();
+    expect(queryPolicyMenuButton("alpha")).toBeNull();
+    expect(getProjectRow("alpha").textContent).toContain(
+      DEFAULT_RETENTION_POLICY_NAME
+    );
+  });
+
+  it("assigns an existing policy to a project without traces and updates its row", async () => {
+    const environment = createMockEnvironment();
+    const user = userEvent.setup();
+    await renderCard({ environment });
+
+    await choosePolicyMenuItem({
+      user,
+      projectName: "alpha",
+      itemText: "Weekly",
+    });
+
+    const operation = environment.mock.getMostRecentOperation();
+    expect(operation.request.node.params.name).toBe(
+      "UsageByProjectCardAssignPolicyMutation"
+    );
+    expect(operation.request.variables.input).toEqual({
+      id: WEEKLY_POLICY.id,
+      addProjects: ["alpha"],
+    });
+    await resolveWithAlphaOnWeekly(environment);
+
+    expect(getProjectRow("alpha").textContent).toContain("Weekly");
+    expect(getProjectRow("alpha").textContent).not.toContain("Kept forever");
+  });
+
+  it("shows a failed assignment in the card until the next attempt", async () => {
+    const environment = createMockEnvironment();
+    const user = userEvent.setup();
+    await renderCard({ environment });
+
+    await choosePolicyMenuItem({
+      user,
+      projectName: "alpha",
+      itemText: "Weekly",
+    });
+    await act(async () => {
+      environment.mock.rejectMostRecentOperation(
+        new Error(
+          `Error fetching GraphQL query 'UsageByProjectCardAssignPolicyMutation' with variables '{}': [{"message":"The policy no longer exists."}]`
+        )
+      );
+    });
+
+    expect(container.textContent).toContain("Failed to assign policy");
+    expect(container.textContent).toContain("The policy no longer exists.");
+    expect(getProjectRow("alpha").textContent).toContain(
+      DEFAULT_RETENTION_POLICY_NAME
+    );
+
+    await choosePolicyMenuItem({
+      user,
+      projectName: "alpha",
+      itemText: "Weekly",
+    });
+
+    expect(container.textContent).not.toContain("Failed to assign policy");
+  });
+
+  it("confirms before assigning a policy that can delete the project's traces", async () => {
+    const environment = createMockEnvironment();
+    const user = userEvent.setup();
+    await renderCard({ environment, alphaStartTime: OLD_TRACE_START_TIME });
+    const numOperationsBefore = environment.mock.getAllOperations().length;
+
+    await choosePolicyMenuItem({
+      user,
+      projectName: "alpha",
+      itemText: "Weekly",
+    });
+
+    const dialog = queryDialog("Assign Weekly to alpha");
+    expect(dialog?.textContent).toContain("Weekly keeps 7 days.");
+    expect(environment.mock.getAllOperations()).toHaveLength(
+      numOperationsBefore
+    );
+
+    const assignButton = [...(dialog?.querySelectorAll("button") ?? [])].find(
+      (button) => button.textContent === "Assign policy"
+    );
+    if (!assignButton) throw new Error("Missing Assign policy button");
+    await act(() => user.click(assignButton));
+
+    expect(
+      environment.mock.getMostRecentOperation().request.variables.input
+    ).toEqual({ id: WEEKLY_POLICY.id, addProjects: ["alpha"] });
+    await resolveWithAlphaOnWeekly(environment);
+    expect(queryDialog("Assign Weekly to alpha")).toBeUndefined();
+    expect(getProjectRow("alpha").textContent).toContain("Weekly");
   });
 
   it("creates a policy applied to the project and updates its row", async () => {
     const environment = createMockEnvironment();
     const user = userEvent.setup();
-    await renderCard(environment);
+    await renderCard({ environment });
 
-    const addPolicyButton = queryAddPolicyButton("alpha");
-    if (!addPolicyButton) throw new Error("Missing Add policy for alpha");
-    await act(() => user.click(addPolicyButton));
-    const dialog = document.querySelector('[role="dialog"]');
+    await choosePolicyMenuItem({
+      user,
+      projectName: "alpha",
+      itemText: "New policy",
+    });
+    const dialog = queryDialog("New Retention Policy");
     expect(dialog?.textContent).toContain("Applies to alpha");
     const createButton = [...(dialog?.querySelectorAll("button") ?? [])].find(
       (button) => button.textContent === "Create"
@@ -253,12 +409,12 @@ describe("UsageByProjectCard", () => {
     });
 
     expect(getProjectRow("alpha").textContent).toContain("New Policy");
-    expect(queryAddPolicyButton("alpha")).toBeNull();
+    expect(getProjectRow("alpha").textContent).not.toContain("Kept forever");
   });
 
   it("updates a row when a project leaves its policy for the default", async () => {
     const environment = createMockEnvironment();
-    await renderCard(environment);
+    await renderCard({ environment });
     expect(getProjectRow("beta").textContent).toContain("Weekly");
 
     act(() => {
@@ -285,6 +441,6 @@ describe("UsageByProjectCard", () => {
     expect(getProjectRow("beta").textContent).toContain(
       DEFAULT_RETENTION_POLICY_NAME
     );
-    expect(queryAddPolicyButton("beta")).not.toBeNull();
+    expect(getProjectRow("beta").textContent).toContain("Kept forever");
   });
 });

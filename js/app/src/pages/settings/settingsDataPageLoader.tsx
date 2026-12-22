@@ -13,11 +13,6 @@ import {
   USAGE_TIME_RANGE_SEARCH_PARAM,
 } from "./usage/usageTimeRange";
 
-/**
- * A project counts as active when it received a trace within this long.
- */
-const ACTIVE_PROJECT_WINDOW_MS = 60 * 60 * 1000;
-
 export const settingsDataPageLoaderGql = graphql`
   query settingsDataPageLoaderQuery(
     $timeRange: TimeRange!
@@ -31,33 +26,41 @@ export const settingsDataPageLoaderGql = graphql`
           timeRange: $spanCountTimeRange
           timeBinConfig: $timeBinConfig
         )
-      ...ProjectsStatCard_query
-      ...DatabaseStatCard_query
+      ...UsageStats_query
+        @arguments(
+          timeRange: $timeRange
+          spanCountTimeRange: $spanCountTimeRange
+          timeBinConfig: $timeBinConfig
+        )
       ...DatabaseTablesCard_query
-      ...RemovedByRetentionStatCard_query @arguments(timeRange: $timeRange)
       ...UsageByProjectCard_query @arguments(timeRange: $timeRange)
     }
     ...RetentionPoliciesTable_policies
   }
 `;
 
-export async function settingsDataPageLoader({ request }: LoaderFunctionArgs) {
+/**
+ * Starts loading the page's query. Nothing is awaited, so the router commits
+ * the navigation at once. The query depends on whether the viewer may read
+ * usage, so the page gets its query reference as a promise to suspend on.
+ */
+export function settingsDataPageLoader({ request }: LoaderFunctionArgs) {
   const timeRangeKey = parseUsageTimeRangeKey(
     new URL(request.url).searchParams.get(USAGE_TIME_RANGE_SEARCH_PARAM)
   );
   const timeRanges = getUsageTimeRanges({
     numDays: getUsageTimeRangeNumDays(timeRangeKey),
   });
-  const canViewUsage = await fetchCanViewUsage();
-  const queryRef = loadQuery<settingsDataPageLoaderQuery>(
-    RelayEnvironment,
-    settingsDataPageLoaderGql,
-    { ...getUsageQueryVariables({ timeRanges }), canViewUsage }
-  );
-  const activeSince = new Date(Date.now() - ACTIVE_PROJECT_WINDOW_MS);
-  return { queryRef, canViewUsage, timeRangeKey, timeRanges, activeSince };
+  const usageQueryVariables = getUsageQueryVariables({ timeRanges });
+  const pageQuery = fetchCanViewUsage().then((canViewUsage) => ({
+    canViewUsage,
+    queryRef: loadQuery<settingsDataPageLoaderQuery>(
+      RelayEnvironment,
+      settingsDataPageLoaderGql,
+      { ...usageQueryVariables, canViewUsage }
+    ),
+  }));
+  return { pageQuery, timeRangeKey, timeRanges };
 }
 
-export type SettingsDataLoaderType = Awaited<
-  ReturnType<typeof settingsDataPageLoader>
->;
+export type SettingsDataLoaderType = ReturnType<typeof settingsDataPageLoader>;

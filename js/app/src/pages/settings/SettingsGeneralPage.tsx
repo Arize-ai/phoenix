@@ -1,16 +1,14 @@
 import { css } from "@emotion/react";
-import { Suspense } from "react";
+import { Suspense, use } from "react";
 import type { PreloadedQuery } from "react-relay";
 import { usePreloadedQuery } from "react-relay";
 import { useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
 
 import { Card, CopyField, CopyInput, Label, Text } from "@phoenix/components";
-import { CanManageRetentionPolicy } from "@phoenix/components/auth";
 import { PlatformVersionStatus } from "@phoenix/components/nav";
 import { BASE_URL, VERSION } from "@phoenix/config";
 import type { settingsGeneralPageLoaderQuery } from "@phoenix/pages/settings/__generated__/settingsGeneralPageLoaderQuery.graphql";
-import { GlobalRetentionPolicyCard } from "@phoenix/pages/settings/GlobalRetentionPolicyCard";
 import type { settingsGeneralPageLoaderType } from "@phoenix/pages/settings/settingsGeneralPageLoader";
 import {
   GENERAL_USAGE_NUM_DAYS,
@@ -21,27 +19,32 @@ import {
   UsageSummaryCardSkeleton,
 } from "@phoenix/pages/settings/usage/UsageSummaryCard";
 
-const gridCSS = css`
-  display: grid;
-  // minmax(0, 1fr) lets the columns shrink below their content's min-content
-  // width so a wide card can't blow the layout out past the viewport.
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+const pageCSS = css`
+  display: flex;
+  flex-direction: column;
   gap: var(--global-dimension-size-200);
   width: 100%;
+`;
 
-  // Stack the side-by-side cards on narrow screens so they don't squeeze
-  // their contents.
+const platformFormCSS = css`
+  display: grid;
+  // minmax(0, 1fr) lets the columns shrink below their content's min-content
+  // width so a long hostname can't push the card past the viewport.
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--global-dimension-size-200);
+  padding: var(--global-dimension-size-200);
+
   @media (max-width: 700px) {
     grid-template-columns: minmax(0, 1fr);
   }
-`;
 
-const fullWidthCSS = css`
-  grid-column: 1 / -1;
-`;
+  .platform-form__status {
+    grid-column: 1 / -1;
+  }
 
-const formCSS = css`
-  padding: var(--global-dimension-size-200);
+  .platform-form__status:empty {
+    display: none;
+  }
 `;
 
 function GeneralUsageSummary({
@@ -64,13 +67,36 @@ function GeneralUsageSummary({
   );
 }
 
+/**
+ * The usage summary of a viewer who may read usage, with a skeleton while it
+ * loads. Suspends until the viewer's access is known and renders nothing for
+ * other viewers.
+ */
+function GeneralUsage({
+  usageQueryRef,
+  currentStart,
+}: {
+  usageQueryRef: Promise<PreloadedQuery<settingsGeneralPageLoaderQuery> | null>;
+  currentStart: Date;
+}) {
+  const queryRef = use(usageQueryRef);
+  if (queryRef == null) {
+    return null;
+  }
+  return (
+    <Suspense fallback={<UsageSummaryCardSkeleton />}>
+      <GeneralUsageSummary queryRef={queryRef} currentStart={currentStart} />
+    </Suspense>
+  );
+}
+
 export function SettingsGeneralPage() {
   const loaderData = useLoaderData<settingsGeneralPageLoaderType>();
   invariant(loaderData, "loaderData is required");
   return (
-    <div css={gridCSS}>
+    <div css={pageCSS}>
       <Card title="Platform">
-        <form css={formCSS}>
+        <form css={platformFormCSS}>
           <CopyField value={BASE_URL}>
             <Label>Hostname</Label>
             <CopyInput />
@@ -81,26 +107,17 @@ export function SettingsGeneralPage() {
             <CopyInput />
             <Text slot="description">The version of the Phoenix server</Text>
           </CopyField>
-          <PlatformVersionStatus />
+          <div className="platform-form__status">
+            <PlatformVersionStatus />
+          </div>
         </form>
       </Card>
-      {loaderData.queryRef ? (
-        <Suspense
-          fallback={
-            <UsageSummaryCardSkeleton numDays={GENERAL_USAGE_NUM_DAYS} />
-          }
-        >
-          <GeneralUsageSummary
-            queryRef={loaderData.queryRef}
-            currentStart={loaderData.timeRanges.current.start}
-          />
-        </Suspense>
-      ) : null}
-      <CanManageRetentionPolicy>
-        <div css={fullWidthCSS}>
-          <GlobalRetentionPolicyCard />
-        </div>
-      </CanManageRetentionPolicy>
+      <Suspense fallback={null}>
+        <GeneralUsage
+          usageQueryRef={loaderData.usageQueryRef}
+          currentStart={loaderData.timeRanges.current.start}
+        />
+      </Suspense>
     </div>
   );
 }

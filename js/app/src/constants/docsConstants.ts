@@ -66,10 +66,6 @@ export const DOCUMENTATION_TOPICS = {
     href: PHOENIX_DOCUMENTATION_LINKS.datasetLabels,
     label: "dataset labels",
   },
-  defaultRetentionPolicy: {
-    href: PHOENIX_DOCUMENTATION_LINKS.dataRetention,
-    label: "the default retention policy",
-  },
   modelPricing: {
     href: PHOENIX_DOCUMENTATION_LINKS.modelCostTracking,
     label: "model pricing",

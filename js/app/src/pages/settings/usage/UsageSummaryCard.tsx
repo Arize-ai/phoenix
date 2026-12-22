@@ -1,20 +1,34 @@
+import { css } from "@emotion/react";
 import { useMemo } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import { Card, Link } from "@phoenix/components";
+import { Card, Link, TextSkeleton } from "@phoenix/components";
 
 import type { UsageSummaryCard_query$key } from "./__generated__/UsageSummaryCard_query.graphql";
 import { sumTableBytes } from "./databaseSize";
+import { isProjectRetainedForever } from "./projectUsage";
 import { summarizeSpanVolume } from "./spanVolume";
 import { UsageOverview, UsageOverviewSkeleton } from "./UsageOverview";
 
+const USAGE_AND_RETENTION_PATH = "/settings/data";
+
+const usageSummaryCardSkeletonCSS = css`
+  .usage-summary-card-skeleton__header {
+    display: flex;
+    align-items: center;
+    height: var(--global-card-header-height);
+    padding: 0 var(--global-dimension-size-200);
+  }
+`;
+
 function UsageSummaryCardLink() {
-  return <Link to="/settings/data">View usage & retention</Link>;
+  return <Link to={USAGE_AND_RETENTION_PATH}>View usage & retention</Link>;
 }
 
 /**
- * A summary of the spans received over the last `numDays` days and the
- * database's size, linking to the Usage & Retention settings.
+ * A summary of the database's size, the spans ingested over the last
+ * `numDays` days and the projects that keep their traces forever, linking to
+ * the Usage & Retention settings.
  */
 export function UsageSummaryCard({
   query,
@@ -46,6 +60,37 @@ export function UsageSummaryCard({
             totalCount
           }
         }
+        projects(
+          first: 1000
+          sort: { col: endTime, dir: desc }
+          filter: { kinds: [STANDARD, PLAYGROUND, EXPERIMENT, EVALUATOR] }
+        ) {
+          pageInfo {
+            hasNextPage
+          }
+          edges {
+            node {
+              id
+              traceRetentionPolicy {
+                id
+                name
+                rule {
+                  __typename
+                  ... on TraceRetentionRuleMaxCount {
+                    maxCount
+                  }
+                  ... on TraceRetentionRuleMaxDays {
+                    maxDays
+                  }
+                  ... on TraceRetentionRuleMaxDaysOrCount {
+                    maxDays
+                    maxCount
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     `,
     query
@@ -58,34 +103,40 @@ export function UsageSummaryCard({
       }),
     [data.spanCountTimeSeries.data, currentStart]
   );
+  const numProjectsRetainedForever = data.projects.edges.filter(({ node }) =>
+    isProjectRetainedForever({
+      policyName: node.traceRetentionPolicy.name,
+      rule: node.traceRetentionPolicy.rule,
+    })
+  ).length;
   return (
-    <Card
-      title="Usage"
-      subTitle={`Last ${numDays} days`}
-      extra={<UsageSummaryCardLink />}
-    >
+    <Card title="Usage" extra={<UsageSummaryCardLink />}>
       <UsageOverview
         dailySpans={dailySpans}
         numSpans={numSpans}
         numDays={numDays}
         usedBytes={sumTableBytes(data.dbTableStats)}
         capacityBytes={data.dbStorageCapacityBytes ?? null}
+        numProjectsRetainedForever={numProjectsRetainedForever}
+        numProjects={data.projects.edges.length}
+        isCountingSomeProjects={data.projects.pageInfo.hasNextPage}
+        policiesHref={USAGE_AND_RETENTION_PATH}
       />
     </Card>
   );
 }
 
 /**
- * {@link UsageSummaryCard} while its figures load, at the loaded card's size.
+ * {@link UsageSummaryCard} while it loads: the header of the card above its
+ * figures, without the card's frame.
  */
-export function UsageSummaryCardSkeleton({ numDays }: { numDays: number }) {
+export function UsageSummaryCardSkeleton() {
   return (
-    <Card
-      title="Usage"
-      subTitle={`Last ${numDays} days`}
-      extra={<UsageSummaryCardLink />}
-    >
+    <div css={usageSummaryCardSkeletonCSS}>
+      <div className="usage-summary-card-skeleton__header" aria-hidden>
+        <TextSkeleton size="M" width="var(--global-dimension-size-1200)" />
+      </div>
       <UsageOverviewSkeleton />
-    </Card>
+    </div>
   );
 }

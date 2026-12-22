@@ -27,6 +27,7 @@ function createProject({
     id: name,
     name,
     numSpans,
+    retentionPolicyId: retentionPolicyName,
     retentionPolicyName,
     retentionRuleText,
     isRetainedForever:
@@ -73,16 +74,34 @@ const manyProjects = rankProjectsBySpans(
   )
 );
 
+const retentionPolicyActions = {
+  policies: [
+    { id: "Default", name: "Default", ruleText: "Infinite" },
+    {
+      id: "Production 30 days",
+      name: "Production 30 days",
+      ruleText: "30 days",
+    },
+    {
+      id: "Support RAG cap",
+      name: "Support RAG cap",
+      ruleText: "500000 traces",
+    },
+  ],
+  onAssignPolicy: fn(),
+  onNewPolicy: fn(),
+};
+
 const meta: Meta<typeof ProjectUsageTable> = {
   title: "Domains/Settings/Project Usage Table",
   tags: ["updated", "complete", "unreviewed"],
   component: ProjectUsageTable,
   parameters: { themeLayout: "column" },
-  args: { onAddPolicy: fn() },
+  args: { retentionPolicyActions },
   decorators: [
     (Story) => (
       <View width="800px">
-        <Card title="By project">
+        <Card title="Projects">
           <Story />
         </Card>
       </View>
@@ -94,17 +113,16 @@ export default meta;
 
 type Story = StoryObj<typeof ProjectUsageTable>;
 
-/** Projects on the default policy that keep traces forever offer "Add policy". */
 export const Default: Story = {
   tags: ["!dev"],
   args: { projects },
 };
 
-/** Viewers who cannot manage retention policies get no "Add policy". */
-export const WithoutAddPolicy: Story = {
-  name: "Without Add Policy",
+/** Viewers who cannot manage retention policies see each policy as text. */
+export const WithoutPolicyActions: Story = {
+  name: "Without Policy Actions",
   tags: ["!dev"],
-  args: { projects, onAddPolicy: undefined },
+  args: { projects, retentionPolicyActions: undefined },
 };
 
 export const ManyProjects: Story = {

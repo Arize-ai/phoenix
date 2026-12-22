@@ -1,4 +1,8 @@
-import { rankTableSizes, sumTableBytes } from "../databaseSize";
+import {
+  isDatabaseUsageHigh,
+  rankTableSizes,
+  sumTableBytes,
+} from "../databaseSize";
 
 describe("sumTableBytes", () => {
   it("adds the size of every table", () => {
@@ -57,5 +61,25 @@ describe("rankTableSizes", () => {
       { kind: "table", tableName: "traces", numBytes: 100 },
       { kind: "table", tableName: "users", numBytes: 5 },
     ]);
+  });
+});
+
+describe("isDatabaseUsageHigh", () => {
+  it("is high from 90% of the capacity", () => {
+    expect(isDatabaseUsageHigh({ usedBytes: 89, capacityBytes: 100 })).toBe(
+      false
+    );
+    expect(isDatabaseUsageHigh({ usedBytes: 90, capacityBytes: 100 })).toBe(
+      true
+    );
+  });
+
+  it("is never high without a capacity", () => {
+    expect(isDatabaseUsageHigh({ usedBytes: 90, capacityBytes: null })).toBe(
+      false
+    );
+    expect(isDatabaseUsageHigh({ usedBytes: 90, capacityBytes: 0 })).toBe(
+      false
+    );
   });
 });

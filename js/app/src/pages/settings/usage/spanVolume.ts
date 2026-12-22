@@ -13,6 +13,15 @@ export type SpanVolumeDatum = {
   numSpans: number;
 };
 
+/**
+ * The middle of a daily bin. The bins share one UTC offset, so across a
+ * daylight saving change a bin starts an hour before local midnight, on the
+ * day before the one it reports. The middle of the bin is always on that day.
+ */
+export function getSpanVolumeBinMidpoint(binStartTimestamp: number): Date {
+  return new Date(binStartTimestamp + HALF_DAY_MS);
+}
+
 export type SpanVolumeSummary = {
   /** One bin per day of the current period, in time order. */
   dailySpans: SpanVolumeDatum[];
@@ -44,7 +53,7 @@ export function summarizeSpanVolume({
   // an hour off from it across a daylight saving change, so a bin belongs to
   // the period that holds its midpoint.
   const isInCurrentPeriod = (point: SpanVolumeDatum) =>
-    point.timestamp + HALF_DAY_MS >= currentStartTime;
+    getSpanVolumeBinMidpoint(point.timestamp).getTime() >= currentStartTime;
   const dailySpans = points.filter(isInCurrentPeriod);
   const numSpans = sumSpans(dailySpans);
   const numSpansBefore = sumSpans(

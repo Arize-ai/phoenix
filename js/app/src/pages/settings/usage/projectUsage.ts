@@ -1,9 +1,14 @@
+import { DEFAULT_RETENTION_POLICY_NAME } from "@phoenix/constants";
+import type { RetentionPolicyRule } from "@phoenix/utils/retentionPolicyUtils";
+import { isRetentionRuleInfinite } from "@phoenix/utils/retentionPolicyUtils";
+
 export type ProjectUsage = {
   id: string;
   name: string;
   gradientStartColor: string;
   gradientEndColor: string;
   numSpans: number;
+  retentionPolicyId: string;
   retentionPolicyName: string;
   /** A summary of the policy's rule, e.g. "30 days" or "Infinite". */
   retentionRuleText: string;
@@ -38,4 +43,21 @@ export function rankProjectsBySpans(
       ...project,
       share: numSpans > 0 ? project.numSpans / numSpans : 0,
     }));
+}
+
+/**
+ * Whether a project is on the default policy and that policy keeps every
+ * trace.
+ */
+export function isProjectRetainedForever({
+  policyName,
+  rule,
+}: {
+  policyName: string;
+  rule: RetentionPolicyRule;
+}): boolean {
+  return (
+    policyName === DEFAULT_RETENTION_POLICY_NAME &&
+    isRetentionRuleInfinite(rule)
+  );
 }

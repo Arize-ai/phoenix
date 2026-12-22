@@ -36,10 +36,14 @@ const meta: Meta<typeof UsageOverview> = {
     numDays: 30,
     usedBytes: 17.4 * GIBIBYTE,
     capacityBytes: 50 * GIBIBYTE,
+    numProjectsRetainedForever: 3,
+    numProjects: 6,
+    isCountingSomeProjects: false,
+    policiesHref: "/settings/data",
   },
   decorators: [
     (Story) => (
-      <View width="560px">
+      <View width="960px">
         <Story />
       </View>
     ),
@@ -64,6 +68,12 @@ export const HighUsage: Story = {
   name: "High Usage",
   tags: ["!dev"],
   args: { usedBytes: 46 * GIBIBYTE },
+};
+
+export const NoProjectsKeptForever: Story = {
+  name: "No Projects Kept Forever",
+  tags: ["!dev"],
+  args: { numProjectsRetainedForever: 0 },
 };
 
 export const NoSpans: Story = {

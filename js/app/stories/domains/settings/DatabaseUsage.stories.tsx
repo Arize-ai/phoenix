@@ -27,7 +27,6 @@ type Story = StoryObj<typeof DatabaseUsage>;
 export const Default: Story = {
   tags: ["!dev"],
   args: {
-    label: "Database",
     usedBytes: 18.4 * GIBIBYTE,
     capacityBytes: 50 * GIBIBYTE,
   },

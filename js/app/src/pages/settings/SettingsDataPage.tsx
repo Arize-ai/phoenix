@@ -1,4 +1,5 @@
 import { css } from "@emotion/react";
+import { use } from "react";
 import { usePreloadedQuery } from "react-relay";
 import { Outlet, useLoaderData, useSearchParams } from "react-router";
 import invariant from "tiny-invariant";
@@ -10,6 +11,9 @@ import {
   DocumentationHelp,
   Icon,
   Icons,
+  SegmentedControl,
+  SegmentedControlItem,
+  Text,
   ViewportModal,
   ViewportModalOverlay,
 } from "@phoenix/components";
@@ -20,14 +24,14 @@ import { NewRetentionPolicyDialog } from "./NewRetentionPolicyDialog";
 import { RetentionPoliciesTable } from "./RetentionPoliciesTable";
 import type { SettingsDataLoaderType } from "./settingsDataPageLoader";
 import { settingsDataPageLoaderGql } from "./settingsDataPageLoader";
-import { DatabaseStatCard } from "./usage/DatabaseStatCard";
 import { DatabaseTablesCard } from "./usage/DatabaseTablesCard";
-import { ProjectsStatCard } from "./usage/ProjectsStatCard";
-import { RemovedByRetentionStatCard } from "./usage/RemovedByRetentionStatCard";
 import { SpanVolumeCard } from "./usage/SpanVolumeCard";
 import { UsageByProjectCard } from "./usage/UsageByProjectCard";
+import { UsageStats } from "./usage/UsageStats";
 import {
   getUsageTimeRangeNumDays,
+  isUsageTimeRangeKey,
+  USAGE_TIME_RANGE_KEYS,
   USAGE_TIME_RANGE_SEARCH_PARAM,
 } from "./usage/usageTimeRange";
 
@@ -37,12 +41,33 @@ const pageCSS = css`
   gap: var(--global-dimension-size-200);
 `;
 
-const statCardsCSS = css`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+const usageHeaderCSS = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--global-dimension-size-200);
-  @media (max-width: 900px) {
-    grid-template-columns: minmax(0, 1fr);
+`;
+
+const usageStatsCSS = css`
+  border: 1px solid var(--global-border-color-default);
+  border-radius: var(--global-rounding-medium);
+  overflow: hidden;
+`;
+
+const usageChartsCSS = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--global-dimension-size-200);
+
+  & > * {
+    flex: 1 1 var(--global-dimension-size-4000);
+    min-width: 0;
+  }
+
+  & > :first-child {
+    flex-grow: 2;
   }
 `;
 
@@ -53,32 +78,52 @@ function SettingsDataUsage({
   query: settingsDataPageLoaderQuery["response"];
   loaderData: SettingsDataLoaderType;
 }) {
-  const { timeRangeKey, timeRanges, activeSince } = loaderData;
+  const { timeRangeKey, timeRanges } = loaderData;
   const [, setSearchParams] = useSearchParams();
   const numDays = getUsageTimeRangeNumDays(timeRangeKey);
   return (
     <>
-      <SpanVolumeCard
-        query={query}
-        timeRangeKey={timeRangeKey}
-        currentStart={timeRanges.current.start}
-        onTimeRangeKeyChange={(key) => {
-          setSearchParams(
-            (searchParams) => {
-              searchParams.set(USAGE_TIME_RANGE_SEARCH_PARAM, key);
-              return searchParams;
-            },
-            { replace: true }
-          );
-        }}
-      />
-      <div css={statCardsCSS}>
-        <ProjectsStatCard query={query} activeSince={activeSince} />
-        <DatabaseStatCard query={query} />
-        <RemovedByRetentionStatCard query={query} numDays={numDays} />
+      <div css={usageHeaderCSS}>
+        <Text color="text-700">Usage across all projects</Text>
+        <SegmentedControl
+          size="S"
+          aria-label="Time range"
+          selectedKey={timeRangeKey}
+          onSelectionChange={(key) => {
+            if (isUsageTimeRangeKey(key)) {
+              setSearchParams(
+                (searchParams) => {
+                  searchParams.set(USAGE_TIME_RANGE_SEARCH_PARAM, key);
+                  return searchParams;
+                },
+                { replace: true }
+              );
+            }
+          }}
+        >
+          {USAGE_TIME_RANGE_KEYS.map((key) => (
+            <SegmentedControlItem key={key} id={key}>
+              {key}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+      </div>
+      <div css={usageStatsCSS}>
+        <UsageStats
+          query={query}
+          numDays={numDays}
+          currentStart={timeRanges.current.start}
+        />
+      </div>
+      <div css={usageChartsCSS}>
+        <SpanVolumeCard
+          query={query}
+          numDays={numDays}
+          currentStart={timeRanges.current.start}
+        />
+        <DatabaseTablesCard query={query} />
       </div>
       <UsageByProjectCard query={query} numDays={numDays} />
-      <DatabaseTablesCard query={query} />
     </>
   );
 }
@@ -86,13 +131,14 @@ function SettingsDataUsage({
 export function SettingsDataPage() {
   const loaderData = useLoaderData<SettingsDataLoaderType>();
   invariant(loaderData, "loaderData is required");
+  const { queryRef, canViewUsage } = use(loaderData.pageQuery);
   const data = usePreloadedQuery<settingsDataPageLoaderQuery>(
     settingsDataPageLoaderGql,
-    loaderData.queryRef
+    queryRef
   );
   return (
     <div css={pageCSS}>
-      {loaderData.canViewUsage ? (
+      {canViewUsage ? (
         <SettingsDataUsage query={data} loaderData={loaderData} />
       ) : null}
       <Card

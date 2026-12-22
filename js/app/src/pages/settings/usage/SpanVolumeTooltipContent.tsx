@@ -5,6 +5,8 @@ import { ChartTooltip, ChartTooltipItem } from "@phoenix/components/chart";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
 import { intFormatter } from "@phoenix/utils/numberFormatUtils";
 
+import { getSpanVolumeBinMidpoint } from "./spanVolume";
+
 /**
  * The tooltip of a daily span bar: the day and its span count.
  */
@@ -20,7 +22,7 @@ export function SpanVolumeTooltipContent({
   return (
     <ChartTooltip>
       <Text weight="heavy" size="S">
-        {dateFormatter(new Date(Number(label)))}
+        {dateFormatter(getSpanVolumeBinMidpoint(Number(label)))}
       </Text>
       <ChartTooltipItem
         color={payload[0].color ?? "transparent"}

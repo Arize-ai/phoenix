@@ -10,6 +10,8 @@ import {
   percentFormatter,
 } from "@phoenix/utils/numberFormatUtils";
 
+import type { RetentionPolicyOption } from "./ProjectRetentionPolicyMenu";
+import { ProjectRetentionPolicyMenu } from "./ProjectRetentionPolicyMenu";
 import type { RankedProjectUsage } from "./projectUsage";
 import { UsageMeter } from "./UsageMeter";
 
@@ -52,20 +54,29 @@ const footerCSS = css`
 `;
 
 /**
- * Projects ranked by the spans they received, with their share of the spans,
+ * Projects ranked by the spans they ingested, with their share of the spans,
  * retention policy and oldest trace.
  */
 export function ProjectUsageTable({
   projects,
-  onAddPolicy,
+  retentionPolicyActions,
 }: {
   /** Projects in the order to list them. */
   projects: readonly RankedProjectUsage[];
   /**
-   * Called to add a retention policy to a project that keeps its traces
-   * forever. Without it, no project offers to add a policy.
+   * What a viewer who manages retention policies can do from a project's
+   * row. Without it, each row shows its policy as text.
    */
-  onAddPolicy?: (project: RankedProjectUsage) => void;
+  retentionPolicyActions?: {
+    /** The policies a project can be assigned to. */
+    policies: readonly RetentionPolicyOption[];
+    onAssignPolicy: (params: {
+      project: RankedProjectUsage;
+      policyId: string;
+    }) => void;
+    /** Called to create a policy for a project. */
+    onNewPolicy: (project: RankedProjectUsage) => void;
+  };
 }) {
   const { dateFormatter } = useTimeFormatters();
   const [isShowingAll, setIsShowingAll] = useState(false);
@@ -120,18 +131,30 @@ export function ProjectUsageTable({
               </td>
               <td>
                 <Flex direction="row" alignItems="center" gap="size-100">
-                  <Text>{project.retentionPolicyName}</Text>
-                  <Text color="text-700">{project.retentionRuleText}</Text>
-                  {project.isRetainedForever && onAddPolicy && (
-                    <Button
-                      size="S"
-                      variant="quiet"
-                      onPress={() => onAddPolicy(project)}
-                      aria-label={`Add a retention policy to ${project.name}`}
-                    >
-                      Add policy
-                    </Button>
+                  {retentionPolicyActions ? (
+                    <ProjectRetentionPolicyMenu
+                      projectName={project.name}
+                      selectedPolicyId={project.retentionPolicyId}
+                      selectedPolicyName={project.retentionPolicyName}
+                      policies={retentionPolicyActions.policies}
+                      onSelectPolicy={(policyId) =>
+                        retentionPolicyActions.onAssignPolicy({
+                          project,
+                          policyId,
+                        })
+                      }
+                      onNewPolicy={() =>
+                        retentionPolicyActions.onNewPolicy(project)
+                      }
+                    />
+                  ) : (
+                    <Text>{project.retentionPolicyName}</Text>
                   )}
+                  <Text color="text-700">
+                    {project.isRetainedForever
+                      ? "Kept forever"
+                      : project.retentionRuleText}
+                  </Text>
                 </Flex>
               </td>
               <td>

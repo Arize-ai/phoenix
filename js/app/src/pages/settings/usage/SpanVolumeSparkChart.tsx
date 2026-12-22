@@ -1,4 +1,5 @@
 import { css } from "@emotion/react";
+import type { TooltipContentProps } from "recharts";
 import { Bar, BarChart, Tooltip, XAxis } from "recharts";
 
 import {
@@ -14,6 +15,27 @@ import { SpanVolumeTooltipContent } from "./SpanVolumeTooltipContent";
  * The height of the chart, in pixels.
  */
 export const SPAN_VOLUME_SPARK_CHART_HEIGHT = 32;
+
+/**
+ * The space between the chart and its tooltip, in pixels.
+ */
+const TOOLTIP_GAP = 8;
+
+/**
+ * Lifts the tooltip by its own height so that it sits above the chart, which
+ * is shorter than the tooltip and would be covered by it.
+ */
+const tooltipAboveChartCSS = css`
+  transform: translateY(-100%);
+`;
+
+function SpanVolumeSparkTooltipContent(props: TooltipContentProps) {
+  return (
+    <div css={tooltipAboveChartCSS}>
+      <SpanVolumeTooltipContent {...props} />
+    </div>
+  );
+}
 
 const sparkChartCSS = css`
   height: ${SPAN_VOLUME_SPARK_CHART_HEIGHT}px;
@@ -44,8 +66,10 @@ export function SpanVolumeSparkChart({
         >
           <XAxis dataKey="timestamp" hide />
           <Tooltip
-            content={SpanVolumeTooltipContent}
+            content={SpanVolumeSparkTooltipContent}
             {...defaultTooltipProps}
+            position={{ y: -TOOLTIP_GAP }}
+            allowEscapeViewBox={{ x: true, y: true }}
           />
           <Bar
             dataKey="numSpans"

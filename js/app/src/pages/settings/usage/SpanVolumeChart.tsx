@@ -24,7 +24,7 @@ const chartContainerCSS = css`
 `;
 
 /**
- * A bar chart of the number of spans received each day.
+ * A bar chart of the number of spans ingested each day.
  */
 export function SpanVolumeChart({
   data,

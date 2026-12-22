@@ -22,5 +22,4 @@ type Story = StoryObj<typeof UsageSummaryCardSkeleton>;
 
 export const Loading: Story = {
   tags: ["!dev"],
-  args: { numDays: 30 },
 };
