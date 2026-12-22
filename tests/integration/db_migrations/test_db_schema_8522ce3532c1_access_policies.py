@@ -193,7 +193,7 @@ async def test_access_policies_schema(
     await insert(
         "resource_attributes",
         {
-            "resource_type": "project",
+            "resource_type": "projects",
             "project_id": ids["project_id"],
             "key": "team",
             "value": "search",
@@ -201,18 +201,18 @@ async def test_access_policies_schema(
     )
     await assert_rejected(
         "resource_attributes",
-        {"resource_type": "project", "key": "team", "value": "search"},
+        {"resource_type": "projects", "key": "team", "value": "search"},
         "project_id_matches_resource_type",
     )
     await assert_rejected(
         "resource_attributes",
-        {"resource_type": "dataset", "key": "team", "value": "x"},
+        {"resource_type": "project", "key": "team", "value": "x"},
         "valid_resource_type",
     )
     await assert_rejected(
         "resource_attributes",
         {
-            "resource_type": "project",
+            "resource_type": "projects",
             "project_id": ids["project_id"],
             "key": "team",
             "value": "search",
@@ -256,20 +256,20 @@ async def test_access_policies_schema(
         },
     ]
     for policy in valid_policies:
-        await insert("access_policies", {"resource_type": "project", **policy})
+        await insert("access_policies", {"resource_type": "projects", **policy})
 
     # A duplicate grant is rejected, including one whose subject is everyone.
     for policy in valid_policies[:2]:
         await assert_rejected(
             "access_policies",
-            {"resource_type": "project", **policy},
+            {"resource_type": "projects", **policy},
             "(?i)unique|duplicate",
         )
 
     invalid_policies: list[tuple[dict[str, Any], str]] = [
         ({"user_id": ids["user_id"], "user_group_id": ids["group_id"]}, "at_most_one_subject"),
         ({"user_id": ids["user_id"], "user_role_id": ids["role_id"]}, "at_most_one_subject"),
-        ({"resource_type": "dataset"}, "valid_resource_type"),
+        ({"resource_type": "project"}, "valid_resource_type"),
         (
             {
                 "project_id": ids["project_id"],
@@ -307,7 +307,7 @@ async def test_access_policies_schema(
     for policy, match in invalid_policies:
         await assert_rejected(
             "access_policies",
-            {"resource_type": "project", "permission_set_id": ids["editor_id"], **policy},
+            {"resource_type": "projects", "permission_set_id": ids["editor_id"], **policy},
             match,
         )
 

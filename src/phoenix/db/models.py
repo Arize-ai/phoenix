@@ -241,7 +241,7 @@ DEFAULT_EVALUATION_DELAY_SECONDS = 300
 MINIMUM_EVALUATION_DELAY_SECONDS = 10
 ExperimentLogCategory: TypeAlias = Literal["TASK", "EVAL", "EXPERIMENT"]
 ExperimentLogLevel: TypeAlias = Literal["ERROR", "WARN", "INFO"]
-AccessResourceType: TypeAlias = Literal["project"]
+AccessResourceType: TypeAlias = Literal["projects"]
 AccessPermission: TypeAlias = Literal["read", "write", "manage_access"]
 AccessPolicySubjectType: TypeAlias = Literal["user", "group"]
 AccessPolicyOperator: TypeAlias = Literal["equals", "intersects"]
@@ -2756,9 +2756,11 @@ class ResourceAttribute(HasId):
             "key",
             "value",
         ),
-        CheckConstraint("resource_type IN ('project')", name="valid_resource_type"),
         CheckConstraint(
-            "(resource_type = 'project') = (project_id IS NOT NULL)",
+            f"resource_type IN ('{Project.__tablename__}')", name="valid_resource_type"
+        ),
+        CheckConstraint(
+            f"(resource_type = '{Project.__tablename__}') = (project_id IS NOT NULL)",
             name="project_id_matches_resource_type",
         ),
         CheckConstraint(_is_trimmed_and_non_empty("key"), name="valid_key"),
@@ -2809,9 +2811,11 @@ class AccessPolicy(HasId):
             " AND (user_id IS NULL OR user_role_id IS NULL)",
             name="at_most_one_subject",
         ),
-        CheckConstraint("resource_type IN ('project')", name="valid_resource_type"),
         CheckConstraint(
-            "resource_type = 'project' OR project_id IS NULL",
+            f"resource_type IN ('{Project.__tablename__}')", name="valid_resource_type"
+        ),
+        CheckConstraint(
+            f"resource_type = '{Project.__tablename__}' OR project_id IS NULL",
             name="project_id_matches_resource_type",
         ),
         CheckConstraint(

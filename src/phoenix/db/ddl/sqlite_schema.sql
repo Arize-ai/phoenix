@@ -596,7 +596,7 @@ CREATE TABLE access_policies (
             AND (user_id IS NULL OR user_role_id IS NULL)
         ),
     CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`"
-        CHECK (resource_type = 'project' OR project_id IS NULL),
+        CHECK (resource_type = 'projects' OR project_id IS NULL),
     CONSTRAINT "ck_access_policies_`resource_id_excludes_attribute_filter`"
         CHECK (project_id IS NULL OR resource_attribute_key IS NULL),
     CONSTRAINT "ck_access_policies_`valid_attribute_filter`"
@@ -636,7 +636,7 @@ CREATE TABLE access_policies (
             AND resource_attribute_value <> ''
         ),
     CONSTRAINT "ck_access_policies_`valid_resource_type`"
-        CHECK (resource_type IN ('project')),
+        CHECK (resource_type IN ('projects')),
     CONSTRAINT "ck_access_policies_`valid_subject_attribute_key`"
         CHECK (
             subject_attribute_key = trim(subject_attribute_key)
@@ -2225,11 +2225,11 @@ CREATE TABLE resource_attributes (
     CONSTRAINT uq_resource_attributes_project_id_key_value
         UNIQUE (project_id, "key", value),
     CONSTRAINT "ck_resource_attributes_`project_id_matches_resource_type`"
-        CHECK ((resource_type = 'project') = (project_id IS NOT NULL)),
+        CHECK ((resource_type = 'projects') = (project_id IS NOT NULL)),
     CONSTRAINT "ck_resource_attributes_`valid_key`"
         CHECK (key = trim(key) AND key <> ''),
     CONSTRAINT "ck_resource_attributes_`valid_resource_type`"
-        CHECK (resource_type IN ('project')),
+        CHECK (resource_type IN ('projects')),
     CONSTRAINT "ck_resource_attributes_`valid_value`"
         CHECK (value = trim(value) AND value <> ''),
     CONSTRAINT fk_resource_attributes_created_by_users

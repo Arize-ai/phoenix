@@ -151,9 +151,9 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
         sa.UniqueConstraint("project_id", "key", "value"),
-        sa.CheckConstraint("resource_type IN ('project')", name="valid_resource_type"),
+        sa.CheckConstraint("resource_type IN ('projects')", name="valid_resource_type"),
         sa.CheckConstraint(
-            "(resource_type = 'project') = (project_id IS NOT NULL)",
+            "(resource_type = 'projects') = (project_id IS NOT NULL)",
             name="project_id_matches_resource_type",
         ),
         sa.CheckConstraint(_is_trimmed_and_non_empty("key"), name="valid_key"),
@@ -214,9 +214,9 @@ def upgrade() -> None:
             " AND (user_id IS NULL OR user_role_id IS NULL)",
             name="at_most_one_subject",
         ),
-        sa.CheckConstraint("resource_type IN ('project')", name="valid_resource_type"),
+        sa.CheckConstraint("resource_type IN ('projects')", name="valid_resource_type"),
         sa.CheckConstraint(
-            "resource_type = 'project' OR project_id IS NULL",
+            "resource_type = 'projects' OR project_id IS NULL",
             name="project_id_matches_resource_type",
         ),
         sa.CheckConstraint(

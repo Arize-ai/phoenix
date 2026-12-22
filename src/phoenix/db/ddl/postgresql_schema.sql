@@ -617,7 +617,7 @@ CREATE TABLE public.access_policies (
     operator VARCHAR,
     CONSTRAINT pk_access_policies PRIMARY KEY (id),
     CONSTRAINT "ck_access_policies_`at_most_one_subject`" CHECK ((((user_group_id IS NULL) OR ((user_id IS NULL) AND (user_role_id IS NULL))) AND ((user_id IS NULL) OR (user_role_id IS NULL)))),
-    CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`" CHECK ((((resource_type)::text = 'project'::text) OR (project_id IS NULL))),
+    CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`" CHECK ((((resource_type)::text = 'projects'::text) OR (project_id IS NULL))),
     CONSTRAINT "ck_access_policies_`resource_id_excludes_attribute_filter`" CHECK (((project_id IS NULL) OR (resource_attribute_key IS NULL))),
     CONSTRAINT "ck_access_policies_`valid_attribute_filter`" CHECK ((((resource_attribute_key IS NULL) AND (resource_attribute_value IS NULL) AND (subject_type IS NULL) AND (subject_attribute_key IS NULL) AND (operator IS NULL)) OR ((resource_attribute_key IS NOT NULL) AND (resource_attribute_value IS NOT NULL) AND (subject_type IS NULL) AND (subject_attribute_key IS NULL) AND (operator IS NULL)) OR ((resource_attribute_key IS NOT NULL) AND (resource_attribute_value IS NULL) AND (subject_type IS NOT NULL) AND (subject_attribute_key IS NOT NULL) AND (operator IS NOT NULL)))),
     CONSTRAINT "ck_access_policies_`valid_operator`"
@@ -627,7 +627,7 @@ CREATE TABLE public.access_policies (
         ])::text[]))),
     CONSTRAINT "ck_access_policies_`valid_resource_attribute_key`" CHECK ((((resource_attribute_key)::text = TRIM(BOTH FROM resource_attribute_key)) AND ((resource_attribute_key)::text <> ''::text))),
     CONSTRAINT "ck_access_policies_`valid_resource_attribute_value`" CHECK ((((resource_attribute_value)::text = TRIM(BOTH FROM resource_attribute_value)) AND ((resource_attribute_value)::text <> ''::text))),
-    CONSTRAINT "ck_access_policies_`valid_resource_type`" CHECK (((resource_type)::text = 'project'::text)),
+    CONSTRAINT "ck_access_policies_`valid_resource_type`" CHECK (((resource_type)::text = 'projects'::text)),
     CONSTRAINT "ck_access_policies_`valid_subject_attribute_key`" CHECK ((((subject_attribute_key)::text = TRIM(BOTH FROM subject_attribute_key)) AND ((subject_attribute_key)::text <> ''::text))),
     CONSTRAINT "ck_access_policies_`valid_subject_type`"
         CHECK (((subject_type)::text = ANY ((ARRAY[
@@ -2331,9 +2331,9 @@ CREATE TABLE public.resource_attributes (
     CONSTRAINT pk_resource_attributes PRIMARY KEY (id),
     CONSTRAINT uq_resource_attributes_project_id_key_value
         UNIQUE (project_id, key, value),
-    CONSTRAINT "ck_resource_attributes_`project_id_matches_resource_type`" CHECK ((((resource_type)::text = 'project'::text) = (project_id IS NOT NULL))),
+    CONSTRAINT "ck_resource_attributes_`project_id_matches_resource_type`" CHECK ((((resource_type)::text = 'projects'::text) = (project_id IS NOT NULL))),
     CONSTRAINT "ck_resource_attributes_`valid_key`" CHECK ((((key)::text = TRIM(BOTH FROM key)) AND ((key)::text <> ''::text))),
-    CONSTRAINT "ck_resource_attributes_`valid_resource_type`" CHECK (((resource_type)::text = 'project'::text)),
+    CONSTRAINT "ck_resource_attributes_`valid_resource_type`" CHECK (((resource_type)::text = 'projects'::text)),
     CONSTRAINT "ck_resource_attributes_`valid_value`" CHECK ((((value)::text = TRIM(BOTH FROM value)) AND ((value)::text <> ''::text))),
     CONSTRAINT fk_resource_attributes_created_by_users
         FOREIGN KEY (created_by)
