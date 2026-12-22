@@ -8,7 +8,6 @@ from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore
 from starlette.requests import Request
 from strawberry.relay import GlobalID
 
-from phoenix.config import get_env_enable_project_rest_read_policies
 from phoenix.db import models
 from phoenix.db.constants import DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
 from phoenix.db.helpers import (
@@ -72,10 +71,7 @@ class UpdateProjectResponseBody(ResponseBody[Project]):
 
 
 def _project_read_filter(request: Request) -> ColumnElement[bool]:
-    if (
-        not request.app.state.authentication_enabled
-        or not get_env_enable_project_rest_read_policies()
-    ):
+    if not request.app.state.authentication_enabled:
         return true()
     if not isinstance(request.user, PhoenixUser):
         return false()

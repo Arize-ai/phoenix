@@ -1,4 +1,3 @@
-import pytest
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -7,7 +6,7 @@ from phoenix.server.types import DbSessionFactory
 from ._auth import _add_user, _api_key, _auth_app, _bearer
 
 
-async def test_project_read_policy(db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_project_read_policy(db: DbSessionFactory) -> None:
     async with _auth_app(db) as (app, client):
         member = await _add_user(db, "MEMBER")
         admin = await _add_user(db, "ADMIN")
@@ -31,9 +30,6 @@ async def test_project_read_policy(db: DbSessionFactory, monkeypatch: pytest.Mon
                 )
             )
         url = "v1/projects"
-        monkeypatch.delenv("PHOENIX_ENABLE_PROJECT_REST_READ_POLICIES", raising=False)
-        assert (await client.get(f"{url}/hidden", headers=headers)).status_code == 200
-        monkeypatch.setenv("PHOENIX_ENABLE_PROJECT_REST_READ_POLICIES", "true")
         assert (await client.get(url, headers=headers)).json()["data"] == []
         async with db() as session:
             session.add(
@@ -55,10 +51,7 @@ async def test_project_read_policy(db: DbSessionFactory, monkeypatch: pytest.Mon
         assert (await client.get(f"{url}/hidden", headers=admin_headers)).status_code == 200
 
 
-async def test_additive_project_policies(
-    db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("PHOENIX_ENABLE_PROJECT_REST_READ_POLICIES", "true")
+async def test_additive_project_policies(db: DbSessionFactory) -> None:
     async with _auth_app(db) as (app, client):
         member = await _add_user(db, "MEMBER")
         headers = _bearer(await _api_key(app.state.get_token_store(), member))
