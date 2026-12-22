@@ -8,11 +8,8 @@ import {
   useState,
 } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
-import type { PanelImperativeHandle } from "react-resizable-panels";
-import { Group, useDefaultLayout } from "react-resizable-panels";
 import type { BlockerFunction } from "react-router";
 import { useBlocker, useSearchParams } from "react-router";
-import { useShallow } from "zustand/react/shallow";
 
 import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAgentContext";
 import { createReadExperimentResultsClientAction } from "@phoenix/agent/tools/experimentResults";
@@ -104,9 +101,6 @@ import { ConfirmNavigationDialog } from "@phoenix/components/ConfirmNavigation";
 import { useModelMenuData } from "@phoenix/components/generative";
 import { NoInstalledProvider } from "@phoenix/components/playground/NoInstalledProvider";
 import { TemplateFormatRadioGroup } from "@phoenix/components/playground/TemplateFormatRadioGroup";
-import { TitledPanel } from "@phoenix/components/react-resizable-panels";
-import { TableSkeleton } from "@phoenix/components/table";
-import { TemplateFormats } from "@phoenix/components/templateEditor/constants";
 import { useAgentStore } from "@phoenix/contexts/AgentContext";
 import {
   PlaygroundProvider,
@@ -136,16 +130,11 @@ import {
   getEditableTableChangeCount,
   hasEditableTableUnsavedChanges,
 } from "@phoenix/store/editableTableStore";
-import type { PlaygroundInstance } from "@phoenix/store/playground";
-import {
-  getPlaygroundMode,
-  isDecisionInstance,
-} from "@phoenix/store/playground";
+import { getPlaygroundMode } from "@phoenix/store/playground";
 
 import type { PlaygroundQuery } from "./__generated__/PlaygroundQuery.graphql";
 import {
   createEvaluatorTaskAgentRegistry,
-  EvaluatorPlaygroundEmptySource,
   EvaluatorTaskAgentProvider,
 } from "./evaluators";
 import {
@@ -157,22 +146,10 @@ import {
 } from "./playgroundAgentContextUtils";
 import { PlaygroundConfigButton } from "./PlaygroundConfigButton";
 import { PlaygroundCredentialsDropdown } from "./PlaygroundCredentialsDropdown";
-import {
-  IO_PANEL_PROPS,
-  PlaygroundDatasetSection,
-} from "./PlaygroundDatasetSection";
-import { PlaygroundDatasetSelect } from "./PlaygroundDatasetSelect";
-import { PlaygroundDecisionOutput } from "./PlaygroundDecisionOutput";
-import { PlaygroundInput } from "./PlaygroundInput";
-import { PlaygroundOutput } from "./PlaygroundOutput";
-import {
-  getPlaygroundPanelIds,
-  PLAYGROUND_PANEL_LAYOUT_ID,
-} from "./playgroundPanelLayout";
 import { PlaygroundRunButton } from "./PlaygroundRunButton";
-import { PlaygroundTaskInstance } from "./PlaygroundTaskInstance";
 import { PlaygroundCompareMenu } from "./TaskMenu";
 import { useCancelPlaygroundRun } from "./useCancelPlaygroundRun";
+import { PlaygroundWorkspace } from "./workspace";
 
 const playgroundWrapCSS = css`
   display: flex;
@@ -236,24 +213,6 @@ export function Playground(
     >
       <PlaygroundExampleEditingProvider>
         <div css={playgroundWrapCSS}>
-          {/* The panels below shrink, not the header, so the header controls
-              stay put whatever kind of task the page holds. */}
-          <View
-            borderBottomColor="default"
-            borderBottomWidth="thin"
-            flex="none"
-          >
-            <PageHeader
-              title="Playground"
-              extra={
-                <Flex direction="row" gap="size-100" alignItems="center">
-                  <PlaygroundCredentialsDropdown />
-                  <PlaygroundConfigButton />
-                  <PlaygroundRunButton />
-                </Flex>
-              }
-            />
-          </View>
           <PlaygroundContent />
         </div>
       </PlaygroundExampleEditingProvider>
@@ -264,44 +223,10 @@ export function Playground(
   );
 }
 
-const promptsWrapCSS = css`
-  padding: var(--global-dimension-size-200);
-  scrollbar-gutter: stable;
-  height: 100%;
-  flex: 1 1 auto;
-  overflow: auto;
-  box-sizing: border-box;
-`;
-
-/**
- * This width accomodates the model config button min-width, as well as chat message accordion
- * header contents such as the chat message mode radio group for AI messages
- */
-const PLAYGROUND_PROMPT_PANEL_MIN_WIDTH = 632;
-
-/** What the task panel is titled: its members, since prompts and decisions can share it. */
-function getTaskPanelTitle(
-  instances: ReadonlyArray<Pick<PlaygroundInstance, "task">>
-): string {
-  if (getPlaygroundMode(instances) === "evaluator") {
-    return "Evaluators";
-  }
-
-  const hasPrompt = instances.some(({ task }) => task.type === "prompt");
-  const hasDecision = instances.some(isDecisionInstance);
-
-  if (hasDecision) {
-    return hasPrompt ? "Prompts and decisions" : "Decisions";
-  }
-
-  return "Prompts";
-}
-
 function PlaygroundContent() {
   const agentStore = useAgentStore();
   const playgroundStore = usePlaygroundStore();
   const cancelPlaygroundRun = useCancelPlaygroundRun();
-  const templateFormat = usePlaygroundContext((state) => state.templateFormat);
   const [searchParams, setSearchParams] = useSearchParams();
   const searchParamsRef = useRef(searchParams);
   // eslint-disable-next-line react/refs
@@ -321,20 +246,9 @@ function PlaygroundContent() {
     }
     return serializedSplitIds.split("\0");
   }, [serializedSplitIds]);
-  const isDatasetMode = datasetId != null;
 
   const mode = usePlaygroundContext((state) =>
     getPlaygroundMode(state.instances)
-  );
-
-  const panelTitle = usePlaygroundContext((state) =>
-    getTaskPanelTitle(state.instances)
-  );
-
-  const decisionInstanceIds = usePlaygroundContext(
-    useShallow((state) =>
-      state.instances.filter(isDecisionInstance).map((instance) => instance.id)
-    )
   );
   const [codeEvaluatorFormDatasetId, setCodeEvaluatorFormDatasetId] = useState<
     string | null
@@ -388,13 +302,6 @@ function PlaygroundContent() {
   // The PXI adapters of the mounted evaluator task editors, by instance id.
   const [evaluatorTaskAgents] = useState(createEvaluatorTaskAgentRegistry);
 
-  const instanceIds = usePlaygroundContext(
-    (state) => state.instances.map((instance) => instance.id),
-    // only re-render when the instance ids change, not when the array is re-created
-    (left, right) =>
-      left.length === right.length &&
-      left.every((id, index) => id === right[index])
-  );
   const modelConfigByProvider = usePreferencesContext(
     (state) => state.modelConfigByProvider
   );
@@ -820,186 +727,45 @@ function PlaygroundContent() {
     return undefined;
   }, [isRunning, hasUnsavedExampleChanges]);
 
-  const panelIds = useMemo(
-    () =>
-      getPlaygroundPanelIds({
-        isDatasetMode,
-        templateFormat,
-        mode,
-      }),
-    [isDatasetMode, templateFormat, mode]
-  );
-  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
-    id: PLAYGROUND_PANEL_LAYOUT_ID,
-    panelIds,
-    storage: localStorage,
-  });
-
-  const promptsPanelRef = useRef<PanelImperativeHandle | null>(null);
-  const inputsPanelRef = useRef<PanelImperativeHandle | null>(null);
-  const ioPanelRef = useRef<PanelImperativeHandle | null>(null);
-
-  // Never leave every section collapsed — expand the opposite section so the
-  // page always has a focused area
-  const handleSectionCollapse = (
-    collapsed: boolean,
-    section: "prompts" | "inputs" | "io"
-  ) => {
-    if (!collapsed) {
-      return;
-    }
-    const panels = [promptsPanelRef, inputsPanelRef, ioPanelRef]
-      .map((panelRef) => panelRef.current)
-      .filter((panel) => panel != null);
-    if (!panels.every((panel) => panel.isCollapsed())) {
-      return;
-    }
-    const fallbackPanelRef =
-      section === "prompts" ? ioPanelRef : promptsPanelRef;
-    fallbackPanelRef.current?.expand();
-  };
-
   return (
     <EvaluatorTaskAgentProvider registry={evaluatorTaskAgents}>
-      <Group
-        orientation="vertical"
-        defaultLayout={defaultLayout}
-        onLayoutChanged={onLayoutChanged}
-        style={{ flex: 1, minHeight: 0 }}
-      >
-        <TitledPanel
-          ref={promptsPanelRef}
-          headingLevel={2}
-          title={panelTitle}
-          extra={
-            <Flex direction="row" gap="size-100" alignItems="center">
-              {mode === "task" ? <TemplateFormatRadioGroup size="S" /> : null}
-              <PlaygroundCompareMenu />
-            </Flex>
-          }
-          panelProps={{ id: "prompts", minSize: "15%" }}
-          onCollapseChange={(collapsed) =>
-            handleSectionCollapse(collapsed, "prompts")
-          }
-        >
-          <div css={promptsWrapCSS}>
-            <Flex direction="row" gap="size-200" maxWidth="100%">
-              {instanceIds.map((instanceId) => (
-                <View
-                  flex="1 1 0px"
-                  key={`${instanceId}-task`}
-                  minWidth={PLAYGROUND_PROMPT_PANEL_MIN_WIDTH}
-                >
-                  <PlaygroundTaskInstance
-                    instanceId={instanceId}
-                    datasetId={datasetId}
-                    splitIds={splitIds}
-                    appendedMessagesPath={appendedMessagesPath}
-                    availablePaths={availablePaths}
-                  />
-                </View>
-              ))}
-            </Flex>
-          </div>
-        </TitledPanel>
-        {isDatasetMode ? (
-          <Suspense
-            fallback={
-              // Render the same TitledPanel the resolved section renders, so the
-              // layout doesn't jump and — critically — the io panel is registered
-              // as `collapsible`. A plain Panel would make a persisted collapsed
-              // (0%) layout illegal, clamping it to minSize and re-persisting it.
-              <TitledPanel
-                disabled
-                resizable
-                headingLevel={2}
-                title="Experiment"
-                panelProps={IO_PANEL_PROPS}
-              >
-                <TableSkeleton rowCount="fill" />
-              </TitledPanel>
-            }
+      <PlaygroundWorkspace
+        datasetId={datasetId}
+        splitIds={splitIds}
+        appendedMessagesPath={appendedMessagesPath}
+        availablePaths={availablePaths}
+        isCodeEvaluatorFormOpen={isCodeEvaluatorFormOpen}
+        onCodeEvaluatorFormOpenChange={(isOpen) =>
+          setCodeEvaluatorFormDatasetId(isOpen ? datasetId : null)
+        }
+        isLlmEvaluatorFormOpen={isLlmEvaluatorFormOpen}
+        onLlmEvaluatorFormOpenChange={(isOpen) =>
+          setLlmEvaluatorFormDatasetId(isOpen ? datasetId : null)
+        }
+        renderHeader={(layoutPresetMenu) => (
+          <View
+            borderBottomColor="default"
+            borderBottomWidth="thin"
+            flex="none"
           >
-            <PlaygroundDatasetSection
-              key={datasetId} // reset evaluator selection when dataset changes
-              datasetId={datasetId}
-              splitIds={splitIds}
-              panelRef={ioPanelRef}
-              onPanelCollapseChange={(collapsed) =>
-                handleSectionCollapse(collapsed, "io")
-              }
-              isCodeEvaluatorFormOpen={isCodeEvaluatorFormOpen}
-              onCodeEvaluatorFormOpenChange={(isOpen) =>
-                setCodeEvaluatorFormDatasetId(isOpen ? datasetId : null)
-              }
-              isLlmEvaluatorFormOpen={isLlmEvaluatorFormOpen}
-              onLlmEvaluatorFormOpenChange={(isOpen) =>
-                setLlmEvaluatorFormDatasetId(isOpen ? datasetId : null)
+            <PageHeader
+              title="Playground"
+              extra={
+                <Flex direction="row" gap="size-100" alignItems="center">
+                  {mode === "task" ? (
+                    <TemplateFormatRadioGroup size="S" />
+                  ) : null}
+                  <PlaygroundCompareMenu />
+                  {layoutPresetMenu}
+                  <PlaygroundCredentialsDropdown />
+                  <PlaygroundConfigButton />
+                  <PlaygroundRunButton />
+                </Flex>
               }
             />
-          </Suspense>
-        ) : mode === "evaluator" ? (
-          <TitledPanel
-            ref={ioPanelRef}
-            headingLevel={2}
-            resizable
-            title="Experiment"
-            extra={<PlaygroundDatasetSelect />}
-            panelProps={IO_PANEL_PROPS}
-            onCollapseChange={(collapsed) =>
-              handleSectionCollapse(collapsed, "io")
-            }
-          >
-            <EvaluatorPlaygroundEmptySource />
-          </TitledPanel>
-        ) : (
-          <>
-            {templateFormat !== TemplateFormats.NONE ? (
-              <TitledPanel
-                ref={inputsPanelRef}
-                headingLevel={2}
-                resizable
-                title="Inputs"
-                extra={<PlaygroundDatasetSelect />}
-                panelProps={{ id: "input", minSize: "10%" }}
-                onCollapseChange={(collapsed) =>
-                  handleSectionCollapse(collapsed, "inputs")
-                }
-              >
-                <View padding="size-200" height="100%" overflow="auto">
-                  <PlaygroundInput />
-                </View>
-              </TitledPanel>
-            ) : null}
-            <TitledPanel
-              ref={ioPanelRef}
-              headingLevel={2}
-              resizable
-              title="Output"
-              panelProps={{ id: "output", minSize: "15%" }}
-              onCollapseChange={(collapsed) =>
-                handleSectionCollapse(collapsed, "io")
-              }
-            >
-              <View padding="size-200" height="100%" overflow="auto">
-                <Flex direction="row" gap="size-200">
-                  {instanceIds.map((instanceId) => (
-                    <View key={`${instanceId}-output`} flex="1 1 0px">
-                      {decisionInstanceIds.includes(instanceId) ? (
-                        <PlaygroundDecisionOutput
-                          playgroundInstanceId={instanceId}
-                        />
-                      ) : (
-                        <PlaygroundOutput playgroundInstanceId={instanceId} />
-                      )}
-                    </View>
-                  ))}
-                </Flex>
-              </View>
-            </TitledPanel>
-          </>
+          </View>
         )}
-      </Group>
+      />
       {runningExperiment ? (
         <ConfirmExperimentNavigationDialog
           blocker={blocker}

@@ -1,6 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { getUnboundRequiredVariables } from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
+import {
+  type EvaluatorSubmitGate,
+  type EvaluatorSubmitGateInput,
+  getEvaluatorSubmitGate,
+} from "@phoenix/components/evaluators/evaluatorSubmitGate";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import {
   type ProjectEvaluatorTarget,
@@ -68,37 +72,19 @@ export function useProjectEvaluatorFilterValidity(): ProjectEvaluatorFilterValid
   );
 }
 
-/**
- * What a project evaluator form's save button depends on, apart from the
- * fields it validates on press. The button and PXI's submit read the same
- * gate, so PXI cannot save what the human could not.
- */
-export type ProjectEvaluatorSubmitGateInput = {
+/** A project evaluator form's gate input: the shared one, plus its filter. */
+export type ProjectEvaluatorSubmitGateInput = Omit<
+  EvaluatorSubmitGateInput,
+  "recordKind"
+> & {
   targetType: ProjectEvaluatorTarget;
   filterValidity: Pick<
     ProjectEvaluatorFilterValidity,
     "isFilterValid" | "waitForValidFilter"
   >;
-  variables: readonly string[];
-  /** The variables that must resolve; every variable when omitted. */
-  requiredVariables?: readonly string[];
-  /** The verb the button's hint uses, e.g. "create", "save", "attach". */
-  submitLabel: string;
-  /** How an agent maps an input on this form, named in its refusal. */
-  mapWith?: string;
-  /** Why the form cannot save yet for some other reason, e.g. still loading. */
-  pendingReason?: string | null;
 };
 
-export type ProjectEvaluatorSubmitGate = {
-  isSubmitDisabled: boolean;
-  /** Shown beside the disabled button. */
-  submitHint?: string;
-  /** Why a submit is refused, worded for an agent; null while it may save. */
-  blocker: string | null;
-};
-
-const DEFAULT_MAP_WITH = "a set_input_mapping edit";
+export type ProjectEvaluatorSubmitGate = EvaluatorSubmitGate;
 
 /** How an agent maps an input on an attach form. */
 export const ATTACH_MAP_WITH = "evaluators.project.attach.edit";
@@ -107,53 +93,25 @@ export const ATTACH_MAP_WITH = "evaluators.project.attach.edit";
 export function getProjectEvaluatorSubmitGate({
   targetType,
   isFilterValid,
-  variables,
-  requiredVariables,
-  submitLabel,
-  mapWith = DEFAULT_MAP_WITH,
-  pendingReason,
   inputMapping,
+  ...gate
 }: Omit<ProjectEvaluatorSubmitGateInput, "filterValidity"> & {
   isFilterValid: boolean;
   inputMapping: EvaluatorInputMapping;
 }): ProjectEvaluatorSubmitGate {
   const recordKind = toEvaluatorRecordKind(targetType);
-  if (pendingReason) {
+  if (!gate.pendingReason && !isFilterValid) {
     return {
       isSubmitDisabled: true,
-      blocker: `Not saved: ${pendingReason}`,
-    };
-  }
-  if (!isFilterValid) {
-    return {
-      isSubmitDisabled: true,
-      submitHint: `Fix the ${recordKind} filter to ${submitLabel}`,
+      submitHint: `Fix the ${recordKind} filter to ${gate.submitLabel}`,
       blocker:
         `Not saved: the ${recordKind} filter in the form is invalid, so ` +
-        `the form's ${submitLabel} button is disabled. Set a valid ` +
+        `the form's ${gate.submitLabel} button is disabled. Set a valid ` +
         "filterCondition with evaluators.project.scope.edit (or ask the " +
         "human to fix the filter field), then submit again.",
     };
   }
-  const unbound = getUnboundRequiredVariables({
-    variables,
-    requiredVariables,
-    inputMapping,
-    recordKind,
-  });
-  if (unbound.length > 0) {
-    const names = unbound.join(", ");
-    return {
-      isSubmitDisabled: true,
-      submitHint: `Map ${names} to ${submitLabel}`,
-      blocker:
-        `Not saved: the form's ${submitLabel} button is disabled because ` +
-        `${names} ${unbound.length === 1 ? "has" : "have"} no input mapping. ` +
-        `Map ${unbound.length === 1 ? "it" : "each"} to a path on the ` +
-        `${recordKind} (or a literal) with ${mapWith}, then submit again.`,
-    };
-  }
-  return { isSubmitDisabled: false, blocker: null };
+  return getEvaluatorSubmitGate({ ...gate, recordKind, inputMapping });
 }
 
 /** The refusal a blocked submit resolves with, or null when it may save. */
@@ -167,8 +125,6 @@ export async function getProjectEvaluatorSubmitRefusal({
   // A filter PXI just set is still being validated; the human would wait for
   // the button to enable, so the submit waits too.
   const isFilterValid = await filterValidity.waitForValidFilter();
-  // The mapping is read now rather than from the last render, so a mapping
-  // PXI set just before submitting counts.
   const { blocker } = getProjectEvaluatorSubmitGate({
     ...gate,
     isFilterValid,

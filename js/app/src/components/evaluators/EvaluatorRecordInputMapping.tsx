@@ -2,19 +2,18 @@ import { css } from "@emotion/react";
 import type { ReactNode } from "react";
 
 import { EvaluatorInputDescriptionEditor } from "@phoenix/components/evaluators/EvaluatorInputDescriptionEditor";
-import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/EvaluatorInputMapping";
 import { useEvaluatorInputVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useEvaluatorInputVariables";
 import { EvaluatorPathField } from "@phoenix/components/evaluators/EvaluatorPathField";
 import { getEvaluatorInputPlaceholder } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
 import { escapeFieldNameForReactHookForm } from "@phoenix/components/evaluators/fieldNameUtils";
 import { SwitchableEvaluatorInput } from "@phoenix/components/evaluators/SwitchableEvaluatorInput";
-import { dropPathsShadowedByLiterals } from "@phoenix/components/evaluators/utils";
+import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/useEvaluatorInputMappingControlsForm";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import type { EvaluatorRecordKind } from "@phoenix/types";
 
 /**
  * A mapping row for each declared variable: a path on the record, or fixed
- * text on a dataset evaluator. A variable named after a record field (`input`,
+ * text. A variable named after a record field (`input`,
  * `output`, `metadata`, or a dataset example's `reference`) reads that field
  * when left blank.
  */
@@ -36,22 +35,11 @@ export const EvaluatorRecordInputMapping = ({
   canDescribeInputs?: boolean;
 }) => {
   const variables = useEvaluatorInputVariables();
-  const allowsLiteral = recordKind === "dataset";
   const { control, getValues, setValue } = useEvaluatorInputMappingControlsForm(
-    {
-      pruneEmptyEntries: true,
-      filterInitialMapping: allowsLiteral
-        ? undefined
-        : dropPathsShadowedByLiterals,
-      declaredVariables: variables,
-      pathsReplaceLiterals: !allowsLiteral,
-    }
+    { declaredVariables: variables }
   );
   const evaluatorMappingSource = useEvaluatorStore(
     (state) => state.evaluatorMappingSource
-  );
-  const literalMapping = useEvaluatorStore(
-    (state) => state.evaluator.inputMapping.literalMapping
   );
   const inputDescriptions = useEvaluatorStore(
     (state) => state.evaluator.inputDescriptions
@@ -89,7 +77,6 @@ export const EvaluatorRecordInputMapping = ({
             getValues={getValues}
             setValue={setValue}
             pathOptions={[]}
-            allowsLiteral={allowsLiteral}
             literalPlaceholder="Enter a value"
             renderPathInput={({
               value,
@@ -113,10 +100,6 @@ export const EvaluatorRecordInputMapping = ({
                   variableName: variable,
                   recordKind,
                   isRequired: requiredVariables?.includes(variable) ?? true,
-                  literal:
-                    !allowsLiteral && Object.hasOwn(literalMapping, variable)
-                      ? literalMapping[variable]
-                      : undefined,
                 })}
               />
             )}

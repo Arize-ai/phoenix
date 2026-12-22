@@ -25,11 +25,9 @@ import type { AddDatasetEvaluatorMenu_llmEvaluatorTemplates$key } from "@phoenix
 import type { AddDatasetEvaluatorMenu_query$key } from "@phoenix/components/dataset/__generated__/AddDatasetEvaluatorMenu_query.graphql";
 import { CreateBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateBuiltInDatasetEvaluatorSlideover";
 import { CreateCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateCodeDatasetEvaluatorSlideover";
+import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateDatasetEvaluatorDialog";
 import { CreateDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateDecisionDatasetEvaluatorSlideover";
-import {
-  type CreateLLMDatasetEvaluatorInitialState,
-  CreateLLMDatasetEvaluatorSlideover,
-} from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
+import { CreateLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
 import {
   CREATE_CODE_EVALUATOR_PARAM,
   CREATE_LLM_EVALUATOR_PARAM,

@@ -8,20 +8,15 @@ import type { PlaygroundTaskType } from "@phoenix/store/playground";
 import { getPlaygroundMode } from "@phoenix/store/playground";
 
 import { NUM_MAX_PLAYGROUND_INSTANCES } from "../constants";
-import {
-  DUPLICATE_SECTION,
-  getTaskMenuTabs,
-  parseTaskMenuKey,
-} from "./taskMenuItems";
+import { getTaskMenuTabs, parseTaskMenuKey } from "./taskMenuItems";
 import { TaskMenuList } from "./TaskMenuList";
 import { useTaskMenuOptions } from "./useTaskMenuOptions";
 
 /**
- * Adds a task to compare against: a duplicate of the first task, a saved
- * prompt, decision or evaluator of the page's mode, or a new draft of one.
- * The mode is fixed here because the new task always joins an existing one;
- * a task page offers prompts and decisions, so either can be compared with
- * the other.
+ * Adds a task to compare against: a saved prompt, decision or evaluator of the
+ * page's mode, or a new draft of one. The mode is fixed here because the new
+ * task always joins an existing one; a task page offers prompts and decisions,
+ * so either can be compared with the other.
  */
 export function PlaygroundCompareMenu() {
   const addInstance = usePlaygroundContext((state) => state.addInstance);
@@ -63,8 +58,7 @@ export function PlaygroundCompareMenu() {
   });
 
   // Locked to the page's mode: a task page has a tab each for prompts and
-  // decisions, a evaluator page one list without a tab strip, the duplicate
-  // action ahead of either.
+  // decisions; an evaluator page shows one list without a tab strip.
   const tabs = getTaskMenuTabs({
     mode,
     isLocked: true,
@@ -75,9 +69,11 @@ export function PlaygroundCompareMenu() {
     matches: contains,
   });
 
+  const buttonLabel = mode === "evaluator" ? "Add evaluator" : "Add task";
+
   return (
     <Select
-      aria-label="Compare"
+      aria-label={buttonLabel}
       size="S"
       value={null}
       isDisabled={isFull || isRunning}
@@ -95,14 +91,13 @@ export function PlaygroundCompareMenu() {
       css={compareSelectCSS}
     >
       <Button size="S" leadingVisual={<Icon svg={<Icons.PlusCircle />} />}>
-        Compare
+        {buttonLabel}
       </Button>
       <Popover placement="bottom end">
         <TaskMenuList
           tabs={tabs}
           selectedTaskType={selectedTaskType}
           onSelectedTaskTypeChange={setSelectedTaskType}
-          leadingSections={[DUPLICATE_SECTION]}
           search={search}
           onSearchChange={setSearch}
           isLoading={isLoadingOptions}
@@ -112,17 +107,19 @@ export function PlaygroundCompareMenu() {
   );
 }
 
-// A Select styles its trigger as a field; Compare is a plain button.
+// A Select styles its trigger as a field (tighter right padding for a chevron
+// and an active field border on hover); Add task is a plain small button.
 const compareSelectCSS = css`
-  button {
+  button[data-size="S"][data-childless="false"] {
     width: auto;
     justify-content: center;
-    gap: var(--global-dimension-size-50);
+    gap: var(--global-dimension-size-100);
+    padding-right: var(--global-dimension-size-100);
 
     &:not([data-disabled="true"]) {
       &[data-pressed],
       &:hover {
-        --button-border-color: var(--button-border-color-hover, inherit);
+        --button-border-color: var(--global-input-field-border-color);
       }
     }
   }

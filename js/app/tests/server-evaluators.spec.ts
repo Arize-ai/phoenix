@@ -453,8 +453,8 @@ test.describe.serial("Server Evaluators", () => {
       page.getByRole("heading", { name: "Playground" })
     ).toBeVisible();
 
-    // Wait for the "Experiment" text to appear, which indicates
-    // the dataset section has loaded (this appears in PlaygroundExperimentToolbar)
+    // Wait for the "Experiment" tab label to appear, which indicates
+    // the dataset workspace has loaded
     await expect(page.getByText("Experiment", { exact: true })).toBeVisible();
 
     // Find and click the Evaluators button to open the evaluators menu

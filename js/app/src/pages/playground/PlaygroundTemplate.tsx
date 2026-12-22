@@ -61,7 +61,13 @@ export function PlaygroundTemplate({
 
   return (
     <>
-      <Flex direction="row" justifyContent="space-between">
+      <Flex
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        gap="size-100"
+        wrap="wrap"
+      >
         <Flex
           direction="row"
           gap="size-100"
@@ -122,8 +128,7 @@ export function PlaygroundTemplate({
 }
 
 /**
- * Add a task that starts as a copy of this one. The page's Add task button
- * copies the first task; this one copies the task it sits on.
+ * Add a task that starts as a copy of this task.
  */
 function DuplicateButton(props: PlaygroundInstanceProps) {
   const duplicateInstance = usePlaygroundContext(

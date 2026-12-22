@@ -1,5 +1,11 @@
 import { css } from "@emotion/react";
-import { Suspense, useMemo, useState } from "react";
+import {
+  startTransition,
+  Suspense,
+  useCallback,
+  useMemo,
+  useState,
+} from "react";
 import { useFragment } from "react-relay";
 import { useLoaderData, useParams } from "react-router";
 import { graphql } from "relay-runtime";
@@ -8,10 +14,8 @@ import z from "zod";
 
 import { AddDatasetEvaluatorMenu } from "@phoenix/components/dataset/AddDatasetEvaluatorMenu";
 import { CreateBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateBuiltInDatasetEvaluatorSlideover";
-import {
-  type CreateLLMDatasetEvaluatorInitialState,
-  CreateLLMDatasetEvaluatorSlideover,
-} from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
+import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateDatasetEvaluatorDialog";
+import { CreateLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
 import { TableSkeleton } from "@phoenix/components/table";
 import { useOwnedPreloadedQuery } from "@phoenix/hooks";
 import type { datasetEvaluatorsLoaderQuery } from "@phoenix/pages/dataset/evaluators/__generated__/datasetEvaluatorsLoaderQuery.graphql";
@@ -23,7 +27,10 @@ import {
   useDatasetEvaluatorsTable,
 } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorsTable";
 import { DatasetEvaluatorsFilterBar } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterBar";
-import { DatasetEvaluatorsFilterProvider } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
+import {
+  DatasetEvaluatorsFilterProvider,
+  useDatasetEvaluatorsFilterContext,
+} from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
 
 export function DatasetEvaluatorsPage() {
   return (
@@ -46,6 +53,13 @@ export function DatasetEvaluatorsPageContent() {
     queryRef: loaderData,
   });
   const evaluatorsTableProps = useDatasetEvaluatorsTable(data.dataset);
+  const { getRefetchVariables } = useDatasetEvaluatorsFilterContext();
+  const { refetch } = evaluatorsTableProps;
+  const refetchForSearch = useCallback(() => {
+    startTransition(() => {
+      refetch(getRefetchVariables());
+    });
+  }, [refetch, getRefetchVariables]);
   const evaluatorsTableData = evaluatorsTableProps.data;
 
   const builtInEvaluators =
@@ -133,6 +147,7 @@ export function DatasetEvaluatorsPageContent() {
       >
         <DatasetEvaluatorsFilterBar
           padding="size-100"
+          onFilterChange={refetchForSearch}
           extraActions={
             <AddDatasetEvaluatorMenu
               size="M"

@@ -91,7 +91,7 @@
     "@ai-sdk/google": "^4.0.118",
     "@ai-sdk/openai": "4.0.108",
     "@ai-sdk/typesafe-ai": "^3.0.38",
-    "@arizeai/openinference-instrumentation-openai": "^4.4.6",
+    "@arizeai/openinference-instrumentation-openai": "^4.7.3",
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@types/mustache": "^4.2.6",
     "@types/node": "^26.6.6",

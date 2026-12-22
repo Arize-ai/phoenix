@@ -2,6 +2,8 @@ import { randomUUID } from "crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { waitForGraphQLToSettle } from "./utils/waitForGraphQLToSettle";
+
 const EMPTY_INPUT_MAPPING = { literal_mapping: {}, path_mapping: {} };
 
 async function createDecisionEvaluator({
@@ -96,6 +98,48 @@ async function createProjectEvaluator({
   };
 }
 
+/**
+ * Creates a dataset with a decision evaluator bound under each name.
+ * @param params.datasetName - name of the new dataset
+ * @param params.evaluatorNames - one dataset evaluator is bound per name
+ * @returns the dataset's id
+ */
+async function createDatasetWithEvaluators({
+  request,
+  datasetName,
+  evaluatorNames,
+}: {
+  request: APIRequestContext;
+  datasetName: string;
+  evaluatorNames: string[];
+}): Promise<string> {
+  const datasetResponse = await request.post("/v1/datasets/upload?sync=true", {
+    data: {
+      action: "create",
+      name: datasetName,
+      inputs: [{ input: "What is 2+2?" }],
+      outputs: [{ output: "4" }],
+    },
+  });
+  expect(datasetResponse.ok()).toBeTruthy();
+  const datasetId: string = (await datasetResponse.json()).data.dataset_id;
+  for (const name of evaluatorNames) {
+    const evaluatorId = await createDecisionEvaluator({ request, name });
+    const bindingResponse = await request.post(
+      `/v1/datasets/${encodeURIComponent(datasetId)}/evaluators`,
+      {
+        data: {
+          name,
+          evaluator_id: evaluatorId,
+          input_mapping: EMPTY_INPUT_MAPPING,
+        },
+      }
+    );
+    expect(bindingResponse.ok()).toBeTruthy();
+  }
+  return datasetId;
+}
+
 async function createDatasetEvaluator({
   request,
   name,
@@ -103,28 +147,53 @@ async function createDatasetEvaluator({
   request: APIRequestContext;
   name: string;
 }): Promise<void> {
-  const datasetResponse = await request.post("/v1/datasets/upload?sync=true", {
-    data: {
-      action: "create",
-      name,
-      inputs: [{ input: "What is 2+2?" }],
-      outputs: [{ output: "4" }],
-    },
+  await createDatasetWithEvaluators({
+    request,
+    datasetName: name,
+    evaluatorNames: [name],
   });
-  expect(datasetResponse.ok()).toBeTruthy();
-  const datasetId = (await datasetResponse.json()).data.dataset_id;
-  const evaluatorId = await createDecisionEvaluator({ request, name });
-  const bindingResponse = await request.post(
-    `/v1/datasets/${encodeURIComponent(datasetId)}/evaluators`,
-    {
-      data: {
-        name,
-        evaluator_id: evaluatorId,
-        input_mapping: EMPTY_INPUT_MAPPING,
-      },
-    }
-  );
-  expect(bindingResponse.ok()).toBeTruthy();
+}
+
+/**
+ * Searches for the two evaluators, sorts them by name both ways, then
+ * narrows the search to the first one.
+ */
+async function expectSearchAndSortToRefetchRows({
+  page,
+  searchLabel,
+  alphaName,
+  betaName,
+  suffix,
+}: {
+  page: Page;
+  searchLabel: string;
+  alphaName: string;
+  betaName: string;
+  suffix: string;
+}) {
+  const evaluatorLinks = page.getByRole("link", {
+    name: new RegExp(`-evaluator-${suffix}$`),
+  });
+  const nameHeader = page.getByRole("columnheader", { name: "name" });
+  const sortByName = nameHeader.getByRole("button", {
+    name: "name",
+    exact: true,
+  });
+  const search = page.getByRole("searchbox", { name: searchLabel });
+
+  await search.fill(suffix);
+  await expect(evaluatorLinks).toHaveCount(2);
+
+  await sortByName.click();
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+  await expect(evaluatorLinks).toHaveText([alphaName, betaName]);
+
+  await sortByName.click();
+  await expect(nameHeader).toHaveAttribute("aria-sort", "descending");
+  await expect(evaluatorLinks).toHaveText([betaName, alphaName]);
+
+  await search.fill(alphaName);
+  await expect(evaluatorLinks).toHaveText([alphaName]);
 }
 
 async function openRowMenu({ page, name }: { page: Page; name: string }) {
@@ -186,6 +255,48 @@ test.describe("Evaluators page row actions", () => {
     await deleteFromRowMenu({ page, name });
   });
 
+  test("dataset evaluators tab keeps a deleted row out when a list request answers after the delete", async ({
+    page,
+  }) => {
+    const name = uniqueName("row-actions-dataset-late-list");
+    await createDatasetEvaluator({ request: page.request, name });
+    let releaseListResponses: () => void = () => {};
+    const listResponsesReleased = new Promise<void>((resolve) => {
+      releaseListResponses = resolve;
+    });
+    const listResponsesReadFromServer: Promise<unknown>[] = [];
+    const deliveredListResponses: Promise<void>[] = [];
+    await page.route("**/graphql", async (route) => {
+      const body = route.request().postDataJSON() as { query?: string };
+      if (!body.query?.startsWith("query DatasetEvaluatorsTabTableQuery(")) {
+        await route.continue();
+        return;
+      }
+      const responseRead = route.fetch();
+      listResponsesReadFromServer.push(responseRead);
+      const response = await responseRead;
+      const delivered = listResponsesReleased.then(() =>
+        route.fulfill({ response })
+      );
+      deliveredListResponses.push(delivered);
+      await delivered;
+    });
+
+    await page.goto("/evaluators/dataset-evaluators");
+    await expect(page.getByRole("row").filter({ hasText: name })).toBeVisible();
+    // A list request held here never finishes, so this settles only when none
+    // started after the page's own requests.
+    await waitForGraphQLToSettle(page);
+    await Promise.all(listResponsesReadFromServer);
+    await deleteFromRowMenu({ page, name });
+    releaseListResponses();
+    await Promise.all(deliveredListResponses);
+
+    await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(
+      0
+    );
+  });
+
   test("all evaluators tab deletes project and dataset evaluators from the row menu", async ({
     page,
   }) => {
@@ -204,4 +315,42 @@ test.describe("Evaluators page row actions", () => {
     await deleteFromRowMenu({ page, name: projectEvaluatorName });
     await deleteFromRowMenu({ page, name: datasetEvaluatorName });
   });
+});
+
+test.describe("Dataset evaluators search and sort", () => {
+  for (const { title, searchLabel, getPath } of [
+    {
+      title: "dataset evaluators tab",
+      searchLabel: "Search evaluators or datasets",
+      getPath: () => "/evaluators/dataset-evaluators",
+    },
+    {
+      title: "dataset's evaluators page",
+      searchLabel: "Search evaluators by name",
+      getPath: (datasetId: string) =>
+        `/datasets/${encodeURIComponent(datasetId)}/evaluators`,
+    },
+  ]) {
+    test(`${title} refetches rows when the search or sort changes`, async ({
+      page,
+    }) => {
+      const suffix = randomUUID().slice(0, 8);
+      const alphaName = `alpha-evaluator-${suffix}`;
+      const betaName = `beta-evaluator-${suffix}`;
+      const datasetId = await createDatasetWithEvaluators({
+        request: page.request,
+        datasetName: `search-sort-${suffix}`,
+        evaluatorNames: [betaName, alphaName],
+      });
+
+      await page.goto(getPath(datasetId));
+      await expectSearchAndSortToRefetchRows({
+        page,
+        searchLabel,
+        alphaName,
+        betaName,
+        suffix,
+      });
+    });
+  }
 });

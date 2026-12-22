@@ -60,9 +60,11 @@ import { ProjectEvaluatorDetailsPage } from "@phoenix/pages/project/evaluators/P
 import {
   ProjectEvaluatorMetricsTab,
   ProjectEvaluatorOverviewTab,
+  ProjectEvaluatorEvaluationsTab,
   ProjectEvaluatorTracesTab,
   ProjectEvaluatorVersionsTab,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorDetailsTabs";
+import { ProjectEvaluatorEvaluationTargetPage } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEvaluationTargetPage";
 import { projectEvaluatorTabRouteId } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import {
   PROJECT_EVALUATOR_DETAILS_ROUTE_ID,
@@ -108,6 +110,7 @@ import {
   authenticatedRootLoader,
   CopyCodeProjectEvaluatorPage,
   CopyDecisionProjectEvaluatorPage,
+  DuplicateProjectEvaluatorPage,
   CopyLlmProjectEvaluatorPage,
   dashboardsLoader,
   DashboardsEmptyPage,
@@ -116,8 +119,6 @@ import {
   DatasetMetricsPage,
   DatasetPage,
   DatasetsPage,
-  datasetVersionsLoader,
-  DatasetVersionsPage,
   EditProjectEvaluatorPage,
   ErrorElement,
   ExamplePage,
@@ -196,6 +197,7 @@ import { PromptVersionDetailsPage } from "./pages/prompt/PromptVersionDetailsPag
 import { promptVersionLoader } from "./pages/prompt/promptVersionLoader";
 import { promptVersionsLoader } from "./pages/prompt/promptVersionsLoader";
 import { PromptVersionsPage } from "./pages/prompt/PromptVersionsPage";
+import { datasetVersionsRedirectLoader } from "./pages/redirects/datasetVersionsRedirectLoader";
 import { exampleRedirectLoader } from "./pages/redirects/exampleRedirectLoader";
 import { projectRedirectLoader } from "./pages/redirects/projectRedirectLoader";
 import { promptTagRedirectLoader } from "./pages/redirects/promptTagRedirectLoader";
@@ -372,6 +374,17 @@ const projectEvaluatorCreationRoutes = (
           label: "Copy Decision Evaluator Into Project",
           description:
             "Create a new, independent project decision evaluator seeded from a copy of an existing decision evaluator's decision version and scoring. The evaluatorId route param uses the GraphQL Evaluator.id Relay node ID of the evaluator being copied.",
+        },
+      }}
+    />
+    <Route
+      path="new/duplicate/:projectEvaluatorId/:duplicateKind"
+      element={<DuplicateProjectEvaluatorPage />}
+      handle={{
+        agentRoute: {
+          label: "Duplicate Project Evaluator",
+          description:
+            "Create a new project evaluator from a copy of an existing LLM or decision project evaluator: its definition, input mapping and scope. The duplicateKind segment (llm or decision) names the kind the copy is created as; a copy of the other kind is converted from the source. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
         },
       }}
     />
@@ -796,7 +809,7 @@ export const appRouteObjects = createRoutesFromElements(
                   agentRoute: {
                     label: "Project Evaluator Details",
                     description:
-                      "Inspect a project evaluator's configuration and scope policy — model, prompt template, or source code and sandbox for code evaluators, annotation output configs, input mapping, evaluation target, filter condition, sampling rate, enabled state, and whether tracing is on (the Advanced card) — a stats overview for the selected time range (evaluation run volume by status, scores and labels produced, LLM cost, last run and queue activity), its metrics over time (scores and labels produced, evaluation run volume, latency percentiles, and LLM cost), a code evaluator's version history with diffs, and the traces its own runs produced. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
+                      "Inspect a project evaluator's configuration and scope policy — model, prompt template, or source code and sandbox for code evaluators, annotation output configs, input mapping, evaluation target, filter condition, sampling rate, enabled state, and whether tracing is on (the Advanced card) — a stats overview for the selected time range (evaluation run volume by status, scores and labels produced, LLM cost, last run and queue activity), its evaluations (each span, trace, or session it judged with the result it wrote), its metrics over time (scores and labels produced, evaluation run volume, latency percentiles, and LLM cost), a code evaluator's version history with diffs, and the traces its own runs produced. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
                   },
                 }}
               >
@@ -816,6 +829,42 @@ export const appRouteObjects = createRoutesFromElements(
                         label: "Edit Project Evaluator",
                         description:
                           "Edit a project evaluator's definition and scope, and its advanced settings such as turning tracing of each evaluation on or off to save storage. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
+                      },
+                    }}
+                  />
+                </Route>
+                <Route
+                  id={projectEvaluatorTabRouteId("evaluations")}
+                  path="evaluations"
+                  element={<ProjectEvaluatorEvaluationsTab />}
+                  handle={{
+                    agentRoute: {
+                      label: "Project Evaluator Evaluations",
+                      description:
+                        "Browse a project evaluator's evaluations in the selected time range, newest first: each span, trace, or session it judged with the label, score, and explanation it wrote, and a link to the evaluator's own trace. Open a row to inspect the evaluated trace or session. The projectEvaluatorId route param uses the GraphQL ProjectEvaluator.id Relay node ID, not the underlying Evaluator.id.",
+                    },
+                  }}
+                >
+                  <Route path="edit" element={<EditProjectEvaluatorPage />} />
+                  <Route
+                    path=":targetId"
+                    element={<ProjectEvaluatorEvaluationTargetPage />}
+                    handle={{
+                      agentRoute: {
+                        label: "Project Evaluator Evaluation Target",
+                        description:
+                          "Inspect the trace or session a project evaluator's evaluation judged. targetId is the trace ID for span and trace evaluators, with the evaluated span selected by selectedSpanNodeId, or the ProjectSession Relay node ID for session evaluators.",
+                      },
+                    }}
+                  />
+                  <Route
+                    path="evaluator-traces/:traceId"
+                    element={<ProjectEvaluatorTracePage />}
+                    handle={{
+                      agentRoute: {
+                        label: "Project Evaluator Evaluation Trace",
+                        description:
+                          "Inspect the trace a project evaluator wrote for one evaluation, over its Evaluations tab — its mapped inputs, model call or sandbox run, and parsed judgment. The traceId route param uses the GraphQL Trace.traceId OpenTelemetry trace ID, not Trace.id.",
                       },
                     }}
                   />
@@ -1012,24 +1061,13 @@ export const appRouteObjects = createRoutesFromElements(
                   agentRoute: {
                     label: "Dataset Examples",
                     description:
-                      "Browse and edit dataset examples, add or delete rows, and save changes as a new dataset version.",
+                      "Browse and edit dataset examples, add or delete rows, save changes as a new dataset version, and open the dataset's version history.",
                   },
                 }}
               >
                 <Route path=":exampleId" element={<ExamplePage />} />
               </Route>
-              <Route
-                path="versions"
-                element={<DatasetVersionsPage />}
-                loader={datasetVersionsLoader}
-                handle={{
-                  agentRoute: {
-                    label: "Dataset Versions",
-                    description:
-                      "View dataset versions, dataset history, and version records.",
-                  },
-                }}
-              />
+              <Route path="versions" loader={datasetVersionsRedirectLoader} />
               <Route
                 path="metrics"
                 element={<DatasetMetricsPage />}

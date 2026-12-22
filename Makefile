@@ -37,7 +37,7 @@ NC := \033[0m # No Color
 	test test-python test-factory test-frontend test-ts test-helm test-jcs doctest typecheck typecheck-python typecheck-python-ty typecheck-frontend typecheck-ts \
 	format format-python format-frontend format-ts lint lint-python lint-frontend lint-ts clean-notebooks \
 	build build-python build-frontend build-ts \
-	skills skills-check codegen-prompts sync-models test-sync-models schema-ddl check-graphql-permissions check-filter-dsl-snippets check-skill-graphql-examples check-skill-filter-examples check-skill-python-examples check-skill-typescript-examples check-skill-px-commands sync-docs-snippets check-docs-snippets check-evaluator-bound-variables check-evaluator-path-parity check-prompt-compilers gen-otel-models \
+	skills skills-check codegen-prompts sync-models test-sync-models schema-ddl check-graphql-permissions check-filter-dsl-snippets check-skill-graphql-examples check-skill-filter-examples check-skill-python-examples check-skill-typescript-examples check-skill-px-commands sync-docs-snippets check-docs-snippets typecheck-docs-examples run-docs-example check-evaluator-bound-variables check-evaluator-path-parity check-prompt-compilers gen-otel-models \
 	test-integration-docs \
 	gh-comment-watch \
 	harbor-stage harbor-plugin-e2e harbor-run harbor-view \
@@ -108,8 +108,10 @@ help: ## Show this help message
 	@echo -e "  check-skill-python-examples - Ensure Python examples in public skills type-check against the client packages"
 	@echo -e "  check-skill-typescript-examples - Ensure TypeScript examples in public skills type-check against the client packages"
 	@echo -e "  check-skill-px-commands - Ensure px commands in public skills match the CLI's commands and flags"
-	@echo -e "  sync-docs-snippets     - Copy examples/quickstarts code into the docs' fenced code blocks"
-	@echo -e "  check-docs-snippets    - Ensure docs' fenced code blocks match examples/quickstarts"
+	@echo -e "  sync-docs-snippets     - Copy the docs examples' code and install commands into the docs' fenced code blocks"
+	@echo -e "  check-docs-snippets    - Ensure the docs' fenced code blocks match the docs examples"
+	@echo -e "  typecheck-docs-examples - Type check the docs examples (pyright, tsc, go vet) against the Phoenix packages"
+	@echo -e "  run-docs-example       - Run one docs example against a running Phoenix (EXAMPLE=<path>)"
 	@echo -e "  check-evaluator-bound-variables - Ensure the evaluator editor's bound variables match the server"
 	@echo -e "  check-evaluator-path-parity - Ensure evaluator mapping path previews match what the server binds"
 	@echo -e "  check-prompt-compilers - Ensure the YAML prompt compilers accept and emit evaluator gallery metadata"
@@ -510,16 +512,27 @@ check-skill-px-commands: ## Ensure px commands in public skills match the CLI's 
 	@$(UV) run pytest -q $(CURDIR)/scripts/ci/test_skill_px_commands.py
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
-# These two call python3 directly: the script is stdlib-only and its CI job has no uv.
-sync-docs-snippets: ## Copy examples/quickstarts code into the docs' fenced code blocks
-	@echo -e "$(CYAN)Syncing docs code blocks from examples/quickstarts...$(NC)"
-	@python3 $(CURDIR)/scripts/sync_docs_snippets.py
+# The docs examples live in examples/docs (Python, Go) and js/examples/docs (TypeScript).
+sync-docs-snippets: ## Copy the docs examples' code and install commands into the docs' fenced code blocks
+	@echo -e "$(CYAN)Syncing docs code blocks from the docs examples...$(NC)"
+	@$(UV) run --script $(CURDIR)/scripts/sync_docs_snippets.py
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
-check-docs-snippets: ## Ensure docs' fenced code blocks match examples/quickstarts
-	@echo -e "$(CYAN)Checking docs code blocks against examples/quickstarts...$(NC)"
-	@python3 $(CURDIR)/scripts/sync_docs_snippets.py --check
+check-docs-snippets: ## Ensure the docs' fenced code blocks match the docs examples
+	@echo -e "$(CYAN)Checking docs code blocks against the docs examples...$(NC)"
+	@cd $(CURDIR)/scripts && $(UV) run --script test_sync_docs_snippets.py
+	@$(UV) run --script $(CURDIR)/scripts/sync_docs_snippets.py --check
 	@echo -e "$(GREEN)✓ Done$(NC)"
+
+typecheck-docs-examples: ## Type check the docs examples (pyright, tsc, go vet) against the Phoenix packages (needs pnpm install in js/)
+	@echo -e "$(CYAN)Type checking the docs examples...$(NC)"
+	@cd $(CURDIR)/scripts && $(UV) run --script test_docs_examples.py
+	@PNPM=$(PNPM) $(UV) run --script $(CURDIR)/scripts/docs_examples.py typecheck
+	@echo -e "$(GREEN)✓ Done$(NC)"
+
+run-docs-example: ## Run one docs example against a running Phoenix: make run-docs-example EXAMPLE=<path>
+	@test -n "$(EXAMPLE)" || { echo "Usage: make run-docs-example EXAMPLE=examples/docs/<page>/python/app.py"; exit 1; }
+	@PNPM=$(PNPM) $(UV) run --script $(CURDIR)/scripts/docs_examples.py run $(EXAMPLE)
 
 check-evaluator-bound-variables: ## Ensure the evaluator editor's bound variables match the server
 	@echo -e "$(CYAN)Checking the evaluator editor's bound variables against the server...$(NC)"

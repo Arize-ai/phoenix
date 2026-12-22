@@ -105,6 +105,24 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@arizeai/openinference-instrumentation-openai':
+      specifier: ^4.4.0
+      version: 4.4.6
+    '@types/node':
+      specifier: ^26.6.6
+      version: 26.6.6
+    openai:
+      specifier: ^7.30.1
+      version: 7.77.0
+    tsx:
+      specifier: ^4.23.15
+      version: 4.23.15
+    typescript:
+      specifier: ^7.0.2
+      version: 7.0.2
+
 overrides:
   hono: 4.13.20
   uuid@<11.1.1: '>=11.1.1'
@@ -115,7 +133,7 @@ overrides:
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
   typedoc>minimatch: 10.2.6
 
-packageExtensionsChecksum: sha256-lEi/Adlq7iuofsBacGgLyqbcgF4MN6zyZciufGakZSo=
+packageExtensionsChecksum: sha256-iAcXmGsx1gr7de/DdJDZjBu9+NWi2Ap1gHYpCNnwry8=
 
 pnpmfileChecksum: sha256-Im4xVjUxElZ7+f9ZRiE9v/jd+kvA9Hqf0LlVODWyjpA=
 
@@ -337,8 +355,8 @@ importers:
         specifier: ^4.0.2
         version: 4.0.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react-resizable-panels:
-        specifier: ^4.21.0
-        version: 4.21.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: 4.27.0
+        version: 4.27.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react-router:
         specifier: ^8.5.1
         version: 8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -610,8 +628,8 @@ importers:
         specifier: ^3.0.141
         version: 3.0.141(zod@4.6.7)
       '@arizeai/openinference-instrumentation-openai':
-        specifier: ^4.4.6
-        version: 4.4.6(supports-color@10.2.2)
+        specifier: ^4.7.3
+        version: 4.7.3(openai@7.77.0(zod@4.6.7))(supports-color@10.2.2)
       '@arizeai/phoenix-client':
         specifier: workspace:*
         version: link:../../../packages/phoenix-client
@@ -622,8 +640,8 @@ importers:
         specifier: ^17.4.2
         version: 17.4.2
       openai:
-        specifier: ^6.49.0
-        version: 6.49.0(ws@8.22.2)(zod@4.6.7)
+        specifier: ^7.74.1
+        version: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -838,8 +856,8 @@ importers:
   examples/apps/phoenix-experiment-runner:
     dependencies:
       '@arizeai/openinference-instrumentation-openai':
-        specifier: ^4.4.6
-        version: 4.4.6(supports-color@10.2.2)
+        specifier: ^4.7.3
+        version: 4.7.3(openai@7.77.0(zod@4.6.7))(supports-color@10.2.2)
       '@arizeai/openinference-semantic-conventions':
         specifier: ^2.17.0
         version: 2.17.0
@@ -862,8 +880,8 @@ importers:
         specifier: ^17.4.2
         version: 17.4.2
       openai:
-        specifier: ^6.49.0
-        version: 6.49.0(ws@8.22.2)(zod@4.6.7)
+        specifier: ^7.74.1
+        version: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -913,6 +931,40 @@ importers:
         version: 4.23.15
       typescript:
         specifier: ^7.0.2
+        version: 7.0.2
+
+  examples/docs/quickstarts:
+    dependencies:
+      '@ai-sdk/openai':
+        specifier: ^4.0.91
+        version: 4.0.108(zod@4.6.7)
+      '@arizeai/openinference-instrumentation-openai':
+        specifier: 'catalog:'
+        version: 4.4.6(openai@7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(supports-color@10.2.2)
+      '@arizeai/phoenix-client':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-client
+      '@arizeai/phoenix-evals':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-evals
+      '@arizeai/phoenix-otel':
+        specifier: workspace:*
+        version: link:../../../packages/phoenix-otel
+      ai:
+        specifier: ^7.0.135
+        version: 7.0.152(zod@4.6.7)
+      openai:
+        specifier: 'catalog:'
+        version: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
         version: 7.0.2
 
   packages/phoenix-cli:
@@ -999,6 +1051,9 @@ importers:
       async:
         specifier: ^3.2.6
         version: 3.2.6
+      mustache:
+        specifier: ^4.2.0
+        version: 4.2.0
       openapi-fetch:
         specifier: ^0.17.0
         version: 0.17.0
@@ -1033,6 +1088,9 @@ importers:
       '@types/async':
         specifier: ^3.2.26
         version: 3.2.26
+      '@types/mustache':
+        specifier: ^4.2.6
+        version: 4.2.6
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -1046,8 +1104,8 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2(@types/node@26.6.6)(babel-plugin-macros@3.1.0)
       openai:
-        specifier: ^6.49.0
-        version: 6.49.0(ws@8.22.2)(zod@4.6.7)
+        specifier: ^7.74.1
+        version: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
       openapi-typescript:
         specifier: ^7.13.0
         version: 7.13.0
@@ -1101,8 +1159,8 @@ importers:
         specifier: ^3.0.38
         version: 3.0.38(zod@4.6.7)
       '@arizeai/openinference-instrumentation-openai':
-        specifier: ^4.4.6
-        version: 4.4.6(supports-color@10.2.2)
+        specifier: ^4.7.3
+        version: 4.7.3(openai@7.77.0(zod@4.6.7))(supports-color@10.2.2)
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
@@ -1437,6 +1495,9 @@ packages:
   '@arizeai/openinference-core@2.8.3':
     resolution: {integrity: sha512-BiE2t47ESsPqt2AsBrWExM6VgfhQDUzcjvl+mZAGptTQqVZk4cKW3gvUEoO0vlYuP7ZwEWldylslHblsiVjt0Q==}
 
+  '@arizeai/openinference-core@2.9.3':
+    resolution: {integrity: sha512-7L++zK4B2oq3jknO9D7PBtY54eOACL8iHHdhvp9N2CznrPx1Da6xY3bYC4v9jMEmyIshdL7W+8MrH+E3TRnbJg==}
+
   '@arizeai/openinference-genai@0.4.0':
     resolution: {integrity: sha512-zBAm1N1znyFE1M0CTQOp47v1Ht3WNlBKOjHH5KbzFgCoNmnayv5lPORWSO3CQjq+bMgYp2n2+3t4EtijDyiNEQ==}
     peerDependencies:
@@ -1456,12 +1517,22 @@ packages:
 
   '@arizeai/openinference-instrumentation-openai@4.4.6':
     resolution: {integrity: sha512-wNeDQzFRbPwxXaEKvJIfRZCNxnhJ1GHHb5tqGcseZVMFx9yJ6tU6DRp1WP17hN5cBmL/7Z8QhXHDN+QfJTuqJA==}
+    peerDependencies:
+      openai: '*'
+
+  '@arizeai/openinference-instrumentation-openai@4.7.3':
+    resolution: {integrity: sha512-0nfAU2/ATjIFWyp3ruGH82iIg/OVvsEnYgpN+nWg7uaICXT+VuKJwUjsE1NMOUpsUdhX3BO5L5Dyig1hqVkBxA==}
+    peerDependencies:
+      openai: '*'
 
   '@arizeai/openinference-semantic-conventions@2.14.0':
     resolution: {integrity: sha512-j2YNZttUxqOG/yNixSRJNpFaeooUN5FuRv2/JDdIBPjvaFIkQEHL63mwXHuJmAV0tsNHkCkJ0egZbeHJ0DjQ2g==}
 
   '@arizeai/openinference-semantic-conventions@2.17.0':
     resolution: {integrity: sha512-W/0V8e1iFIqr6iK10BWhCzbAUZ5Rf9NY2bsfCfrH3vFk0W5HaeGHAj58frJZJ24bu7Y5aJOxq4+hF6hiRWtEbQ==}
+
+  '@arizeai/openinference-semantic-conventions@2.18.1':
+    resolution: {integrity: sha512-9c1G5JaRlOtniXxNvibDYBwmPqcGzNlagMi/cc5xBLYGSbigzVddU7tG9iIM+5mvVI6BuH6M18Wepp25HJuciA==}
 
   '@arizeai/openinference-vercel@3.3.3':
     resolution: {integrity: sha512-tGXOVOt+lrlqEGQpi7B5tEYR5P5Epg2XhK07babtkx3BT/mruRGDfFyMJjRTRmxnHj1XdnvCWnONXcMOhFaVaQ==}
@@ -8038,6 +8109,33 @@ packages:
       zod:
         optional: true
 
+  openai@7.77.0:
+    resolution: {integrity: sha512-+AIX9mYIEaI8aFPf7F9CMKgPUuvMYz1GknTiNb37+gXYrXy7R1eKCCKzGayFoFNnpqYIqhmMW0t2X4qI1+DDTQ==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
+      '@smithy/hash-node': '>=4.3.0 <5'
+      '@smithy/signature-v4': '>=5.4.0 <6'
+      google-auth-library: '>=9.15.1 <12'
+      undici: '>=5 <9'
+      ws: ^8.21.0
+      zod: ^3.25 || ^4.0
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-node':
+        optional: true
+      '@smithy/hash-node':
+        optional: true
+      '@smithy/signature-v4':
+        optional: true
+      google-auth-library:
+        optional: true
+      undici:
+        optional: true
+      ws:
+        optional: true
+      zod:
+        optional: true
+
   openapi-fetch@0.17.0:
     resolution: {integrity: sha512-PsbZR1wAPcG91eEthKhN+Zn92FMHxv+/faECIwjXdxfTODGSGegYv0sc1Olz+HYPvKOuoXfp+0pA2XVt2cI0Ig==}
 
@@ -8552,8 +8650,8 @@ packages:
     peerDependencies:
       react: ^16.9.0 || ^17 || ^18 || ^19
 
-  react-resizable-panels@4.21.0:
-    resolution: {integrity: sha512-SzNEQNH/xIn3aKKLSdv48h0eu1gF1bkvozIVStow2hRmh/d9jkyoZR7dF8GUx39Wc2TAJTmfSUr4y/wwtvMoRQ==}
+  react-resizable-panels@4.27.0:
+    resolution: {integrity: sha512-Vx1iV27gJ3P0yYTJPWMlrVw/k8DUGKGossvM+igzfr5Hia4zeVHoC9EalqU/v+BCmFYBxmIdDXbp6W84HX1q3w==}
     peerDependencies:
       '@types/react': ^18.2.6 || ^19.0.0
       react: ^18.0.0 || ^19.0.0
@@ -10127,6 +10225,12 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.10.0)
 
+  '@arizeai/openinference-core@2.9.3':
+    dependencies:
+      '@arizeai/openinference-semantic-conventions': 2.18.1
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.10.0)
+
   '@arizeai/openinference-genai@0.4.0(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)':
     dependencies:
       '@arizeai/openinference-semantic-conventions': 2.14.0
@@ -10150,19 +10254,34 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@arizeai/openinference-instrumentation-openai@4.4.6(supports-color@10.2.2)':
+  '@arizeai/openinference-instrumentation-openai@4.4.6(openai@7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7))(supports-color@10.2.2)':
     dependencies:
       '@arizeai/openinference-core': 2.8.3
       '@arizeai/openinference-semantic-conventions': 2.17.0
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation': 0.46.0(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+      openai: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@arizeai/openinference-instrumentation-openai@4.7.3(openai@7.77.0(zod@4.6.7))(supports-color@10.2.2)':
+    dependencies:
+      '@arizeai/openinference-core': 2.9.3
+      '@arizeai/openinference-semantic-conventions': 2.18.1
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/instrumentation': 0.46.0(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+      '@opentelemetry/semantic-conventions': 1.45.0
+      openai: 7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
   '@arizeai/openinference-semantic-conventions@2.14.0': {}
 
   '@arizeai/openinference-semantic-conventions@2.17.0': {}
+
+  '@arizeai/openinference-semantic-conventions@2.18.1': {}
 
   '@arizeai/openinference-vercel@3.3.3(@ai-sdk/otel@1.0.152(zod@4.6.7))(@opentelemetry/api@1.10.0)(@opentelemetry/semantic-conventions@1.45.0)(ai@7.0.152(zod@4.6.7))':
     dependencies:
@@ -17040,6 +17159,12 @@ snapshots:
       ws: 8.22.2
       zod: 4.6.7
 
+  openai@7.77.0(undici@7.30.2)(ws@8.22.2)(zod@4.6.7):
+    optionalDependencies:
+      undici: 7.30.2
+      ws: 8.22.2
+      zod: 4.6.7
+
   openapi-fetch@0.17.0:
     dependencies:
       openapi-typescript-helpers: 0.1.0
@@ -17661,7 +17786,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  react-resizable-panels@4.21.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+  react-resizable-panels@4.27.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
