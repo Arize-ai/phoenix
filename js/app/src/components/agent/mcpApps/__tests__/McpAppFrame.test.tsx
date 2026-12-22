@@ -1,3 +1,4 @@
+import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,8 +36,8 @@ const APP_HTML = "<p>the app's own markup</p>";
 const SESSION_ID = "session-1";
 const MCP_APP_DATA: McpAppData = {
   resourceUri: "ui://github/issue-write",
-  toolInput: {},
-  result: { content: [] },
+  toolInput: { title: "A bug" },
+  result: { content: [{ type: "text", text: "Issue #7 created" }] },
   serverId: "github",
 };
 const TOOL_RESULT = { content: [{ type: "text", text: "created" }] };
@@ -176,6 +177,39 @@ describe("McpAppFrame", () => {
     );
     expect(resourceReady?.params?.html).toContain(APP_HTML);
     expect(resourceReady?.params?.sandbox).toBe("allow-scripts allow-forms");
+  });
+
+  it("sends the app the tool call's input and result once the app has initialized", async () => {
+    await renderFrame();
+    const { messagesToProxy, sendFromApp } = connectAsProxy();
+
+    await sendFromApp({
+      id: 1,
+      method: "ui/initialize",
+      params: {
+        appInfo: { name: "issue-write", version: "1.0.0" },
+        appCapabilities: {},
+        protocolVersion: LATEST_PROTOCOL_VERSION,
+      },
+    });
+    expect(
+      messagesToProxy.some((message) =>
+        message.method?.startsWith("ui/notifications/tool-")
+      )
+    ).toBe(false);
+
+    await sendFromApp({ method: "ui/notifications/initialized" });
+
+    expect(
+      messagesToProxy.find(
+        (message) => message.method === "ui/notifications/tool-input"
+      )?.params
+    ).toEqual({ arguments: MCP_APP_DATA.toolInput });
+    expect(
+      messagesToProxy.find(
+        (message) => message.method === "ui/notifications/tool-result"
+      )?.params
+    ).toEqual(MCP_APP_DATA.result);
   });
 
   it("asks before a write the app makes even when edits bypass approval, and runs it once accepted", async () => {

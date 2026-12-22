@@ -20,6 +20,7 @@ import { Alert, Button, Text } from "@phoenix/components";
 import { Loading } from "@phoenix/components/core";
 import { useAgentContext } from "@phoenix/contexts/AgentContext";
 import { useTheme } from "@phoenix/contexts/ThemeContext";
+import { useSettled } from "@phoenix/hooks";
 import { useDeferredVisibility } from "@phoenix/hooks/useDeferredVisibility";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
@@ -97,11 +98,7 @@ function PendingRequestCard({
   request: McpAppPendingRequest;
   onSettle: (isAccepted: boolean) => void;
 }) {
-  const [isArmed, setIsArmed] = useState(false);
-  useEffect(() => {
-    const timeoutId = setTimeout(() => setIsArmed(true), APPROVAL_ARM_DELAY_MS);
-    return () => clearTimeout(timeoutId);
-  }, []);
+  const isArmed = useSettled(APPROVAL_ARM_DELAY_MS);
   return (
     <ApprovalCard
       preview={getApprovalPreview(request)}
