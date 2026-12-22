@@ -57,7 +57,9 @@ PAGE = textwrap.dedent(
 )
 
 
-def build_spec(*, document: Path, language: str, tab: str | None) -> IntegrationSpec:
+def build_spec(
+    *, document: Path, language: str, tab: str | None, section_tab: str | None = None
+) -> IntegrationSpec:
     return IntegrationSpec(
         id="demo",
         document=document,
@@ -73,6 +75,7 @@ def build_spec(*, document: Path, language: str, tab: str | None) -> Integration
         verification={"kind": "phoenix_spans"},
         additional_sections=(),
         tab=tab,
+        section_tab=section_tab,
     )
 
 
@@ -109,6 +112,62 @@ class TestTabbedPages(unittest.TestCase):
     def test_reports_a_missing_tab(self) -> None:
         with self.assertRaisesRegex(HarnessError, "Missing <Tab title='Go'>"):
             extract_example(build_spec(document=self.document, language="go", tab="Go"), "p")
+
+    def test_section_tab_reads_one_tab_inside_each_section(self) -> None:
+        document = self.document.with_name("evaluate.mdx")
+        document.write_text(
+            textwrap.dedent(
+                """
+                ## Install
+
+                <Tabs>
+                  <Tab title="Python" icon="python">
+                    ```bash
+                    pip install demo-evals
+                    ```
+                  </Tab>
+                  <Tab title="TypeScript" icon="js">
+                    ```bash
+                    npm install demo-evals
+                    ```
+                  </Tab>
+                </Tabs>
+
+                ## Connect to Phoenix
+
+                <Tabs>
+                  <Tab title="Python" icon="python">
+                    ```python
+                    judge = "python"
+                    ```
+                  </Tab>
+                  <Tab title="TypeScript" icon="js">
+                    ```typescript
+                    const judge = "typescript";
+                    ```
+                  </Tab>
+                </Tabs>
+
+                ## Run your app
+
+                <Tabs>
+                  <Tab title="Python" icon="python">
+                    ```python
+                    print(judge)
+                    ```
+                  </Tab>
+                </Tabs>
+                """
+            )
+        )
+
+        packages, program = extract_example(
+            build_spec(document=document, language="python", tab=None, section_tab="Python"),
+            "project",
+        )
+
+        self.assertIn("demo-evals", packages)
+        self.assertEqual(program["example.py"], 'judge = "python"\n\nprint(judge)')
 
     def test_headings_still_select_sections(self) -> None:
         text = "## Install\n\n```bash\npip install demo\n```\n\n## Run\n\nbody\n"

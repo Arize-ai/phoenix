@@ -66,7 +66,9 @@ declared model. Ollama checks do not require a provider API key.
 1. Confirm the page has clearly delimited install, setup, and run sections that
    the runner can extract. A section is a Markdown heading or a
    `<Step title="...">`. On a page with one `<Tab>` per language, set the
-   entry's `tab` to the tab's title; the sections are then looked up inside it. Add an adapter only when the existing extractors do
+   entry's `tab` to the tab's title; the sections are then looked up inside it.
+   When the language tabs sit inside each section instead, such as an Evaluate
+   section, set `section_tab`; each section is then narrowed to that tab. Add an adapter only when the existing extractors do
    not support the example structure.
 2. Add an entry to `integrations.json` with a stable id, document path,
    language, required environment variables, setup rules, output expectations,

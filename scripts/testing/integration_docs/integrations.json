@@ -1297,7 +1297,8 @@
       },
       "verification": {
         "kind": "phoenix_spans"
-      }
+      },
+      "section_tab": "Python"
     },
     {
       "id": "amazon-bedrock-agents-python-lint",

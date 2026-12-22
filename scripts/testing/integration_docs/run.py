@@ -81,6 +81,7 @@ class IntegrationSpec:
     verification: dict[str, Any]
     additional_sections: tuple[dict[str, str], ...]
     tab: str | None = None
+    section_tab: str | None = None
 
 
 def load_specs(config_path: Path = CONFIG_PATH) -> list[IntegrationSpec]:
@@ -162,6 +163,7 @@ def load_specs(config_path: Path = CONFIG_PATH) -> list[IntegrationSpec]:
                         for section in raw.get("additional_sections", [])
                     ),
                     tab=str(raw["tab"]) if "tab" in raw else None,
+                    section_tab=str(raw["section_tab"]) if "section_tab" in raw else None,
                 )
             )
             seen_ids.add(integration_id)
@@ -365,11 +367,19 @@ def combine_go_files(setup: str, run: str) -> str:
     return "package main\n\n" + imports_block + "\n\n" + "\n\n".join(bodies) + "\n"
 
 
+def read_section(spec: IntegrationSpec, text: str, heading: str) -> str:
+    """Return the section, narrowed to the spec's ``section_tab`` when it has one."""
+    section = section_body(text, heading)
+    if spec.section_tab is None:
+        return section
+    return tab_body(section, spec.section_tab)
+
+
 def extract_example(spec: IntegrationSpec, project: str) -> tuple[list[str], dict[str, str]]:
     text = spec.document.read_text()
     if spec.tab is not None:
         text = tab_body(text, spec.tab)
-    packages = package_names(section_body(text, spec.install_section), spec.language)
+    packages = package_names(read_section(spec, text, spec.install_section), spec.language)
     if spec.language == "python":
         packages = list(dict.fromkeys((*PYTHON_BASE_PACKAGES, *packages)))
     if spec.language == "java":
@@ -413,7 +423,7 @@ def extract_example(spec: IntegrationSpec, project: str) -> tuple[list[str], dic
         setup = component_setup(spec, text, project)
     else:
         setup = code_fence(
-            section_body(text, spec.setup_section),
+            read_section(spec, text, spec.setup_section),
             spec.language,
             f"## {spec.setup_section}",
             int(spec.setup.get("code_block_index", 0)),
@@ -422,7 +432,7 @@ def extract_example(spec: IntegrationSpec, project: str) -> tuple[list[str], dic
         ""
         if spec.language == "dotnet"
         else code_fence(
-            section_body(text, spec.run_section),
+            read_section(spec, text, spec.run_section),
             spec.language,
             f"## {spec.run_section}",
             int(spec.setup.get("run_code_block_index", 0)),
@@ -457,7 +467,7 @@ def extract_example(spec: IntegrationSpec, project: str) -> tuple[list[str], dic
             raise HarnessError(f"Setup filename must be a basename: {setup_filename!r}")
         program = {setup_filename: setup}
     for extra in spec.additional_sections:
-        section = section_body(text, extra["section"])
+        section = read_section(spec, text, extra["section"])
         filename = extra["filename"]
         if Path(filename).name != filename:
             raise HarnessError(f"Additional example filename must be a basename: {filename!r}")
