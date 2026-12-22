@@ -9,10 +9,10 @@ packages:
 # Versions of the third-party packages the docs examples (examples/docs/*)
 # share. Dependabot bumps these entries; see .github/dependabot.yml.
 catalog:
-  "@ai-sdk/anthropic": ^4.0.125
+  "@ai-sdk/anthropic": ^4.0.121
   "@ai-sdk/azure": ^4.0.149
   "@ai-sdk/openai": ^4.0.141
-  "@anthropic-ai/sdk": ^1.16.0
+  "@anthropic-ai/sdk": ^1.21.0
   "@arizeai/openinference-instrumentation-openai": ^4.4.0
   "@langchain/anthropic": ^1.6.0
   "@langchain/core": ^1.5.6
