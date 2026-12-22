@@ -14,6 +14,13 @@ def project_access_filter(
     item = models.PermissionSetItem
     resource_attribute = models.ResourceAttribute
     group_ids = select(membership.user_group_id).where(membership.user_id == user_id)
+
+    matches_user_id = or_(policy.user_id.is_(None), policy.user_id == models.User.id)
+    matches_user_role_id = or_(
+        policy.user_role_id.is_(None), policy.user_role_id == models.User.user_role_id
+    )
+    matches_user_group_id = or_(policy.user_group_id.is_(None), policy.user_group_id.in_(group_ids))
+    matches_project_id = or_(policy.project_id.is_(None), policy.project_id == models.Project.id)
     matches_resource_attribute_value = (
         select(resource_attribute.id)
         .where(
@@ -32,10 +39,10 @@ def project_access_filter(
         .where(
             policy.resource_type == models.Project.__tablename__,
             item.permission == permission,
-            or_(policy.user_id.is_(None), policy.user_id == models.User.id),
-            or_(policy.user_role_id.is_(None), policy.user_role_id == models.User.user_role_id),
-            or_(policy.user_group_id.is_(None), policy.user_group_id.in_(group_ids)),
-            or_(policy.project_id.is_(None), policy.project_id == models.Project.id),
+            matches_user_id,
+            matches_user_role_id,
+            matches_user_group_id,
+            matches_project_id,
             # Dynamic filters must never fall through to a type-wide grant.
             policy.subject_type.is_(None),
             or_(policy.resource_attribute_key.is_(None), matches_resource_attribute_value),
