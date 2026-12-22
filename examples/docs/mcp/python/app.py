@@ -18,16 +18,6 @@ from pathlib import Path
 from agents import Agent, Runner
 from agents.mcp import MCPServer, MCPServerStdio
 
-# The server process inherits only a few environment variables by default,
-# so pass the OpenAI key and the Phoenix settings on to it.
-SERVER_ENV_VARS = (
-    "OPENAI_API_KEY",
-    "PHOENIX_COLLECTOR_ENDPOINT",
-    "PHOENIX_API_KEY",
-    "PHOENIX_PROJECT_NAME",
-)
-
-
 # Start a span for the agent run, so its model calls and the server's spans
 # share one trace.
 tracer = tracer_provider.get_tracer(__name__)
@@ -53,7 +43,9 @@ async def main() -> None:
         params={
             "command": "fastmcp",
             "args": ["run", str(Path(__file__).with_name("server.py"))],
-            "env": {name: os.environ[name] for name in SERVER_ENV_VARS if name in os.environ},
+            # The server process inherits only a few environment variables by default,
+            # so pass the whole environment on to it: the OpenAI key and the Phoenix settings.
+            "env": dict(os.environ),
         },
         client_session_timeout_seconds=30,
     ) as server:

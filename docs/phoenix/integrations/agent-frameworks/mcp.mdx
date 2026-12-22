@@ -123,7 +123,7 @@ description: "Trace MCP clients and servers, with the client's request and the s
             mcp.run()
         ```
 
-        The client starts the server with `fastmcp run` and gives it the OpenAI key and the Phoenix settings, because a stdio server process inherits only a few environment variables. An AGENT span around the agent run puts its model calls and the server's spans in one trace. Set `OPENAI_API_KEY`, then run `python app.py`.
+        The client starts the server with `fastmcp run` and passes it the whole environment, because a stdio server process inherits only a few environment variables. That gives the server the OpenAI key and every Phoenix setting. An AGENT span around the agent run puts its model calls and the server's spans in one trace. Set `OPENAI_API_KEY`, then run `python app.py`.
 
         {/* snippet: examples/docs/mcp/python/app.py#run */}
         ```python app.py
@@ -132,16 +132,6 @@ description: "Trace MCP clients and servers, with the client's request and the s
 
         from agents import Agent, Runner
         from agents.mcp import MCPServer, MCPServerStdio
-
-        # The server process inherits only a few environment variables by default,
-        # so pass the OpenAI key and the Phoenix settings on to it.
-        SERVER_ENV_VARS = (
-            "OPENAI_API_KEY",
-            "PHOENIX_COLLECTOR_ENDPOINT",
-            "PHOENIX_API_KEY",
-            "PHOENIX_PROJECT_NAME",
-        )
-
 
         # Start a span for the agent run, so its model calls and the server's spans
         # share one trace.
@@ -168,7 +158,9 @@ description: "Trace MCP clients and servers, with the client's request and the s
                 params={
                     "command": "fastmcp",
                     "args": ["run", str(Path(__file__).with_name("server.py"))],
-                    "env": {name: os.environ[name] for name in SERVER_ENV_VARS if name in os.environ},
+                    # The server process inherits only a few environment variables by default,
+                    # so pass the whole environment on to it: the OpenAI key and the Phoenix settings.
+                    "env": dict(os.environ),
                 },
                 client_session_timeout_seconds=30,
             ) as server:
@@ -300,34 +292,25 @@ description: "Trace MCP clients and servers, with the client's request and the s
         await server.connect(new StdioServerTransport());
         ```
 
-        The client starts the server with the same Node.js runtime and flags it runs with, and gives it the Phoenix settings, because a stdio server process inherits only a few environment variables. The instrumentation propagates the context of the active span, so the client starts a CHAIN span around the tool call. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+        The client starts the server with the same Node.js runtime and flags it runs with, and passes it the whole environment, because a stdio server process inherits only a few environment variables. That gives the server every Phoenix setting. The instrumentation propagates the context of the active span, so the client starts a CHAIN span around the tool call. Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
 
         {/* snippet: js/examples/docs/mcp/app.ts */}
         ```typescript app.ts
         import { fileURLToPath } from "node:url";
 
         import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-        import {
-          getDefaultEnvironment,
-          StdioClientTransport,
-        } from "@modelcontextprotocol/sdk/client/stdio.js";
+        import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
         import { trace } from "@opentelemetry/api";
 
         import { provider } from "./instrumentation.js";
 
         // The server process inherits only a few environment variables by default,
-        // so pass the Phoenix settings on to it.
-        const serverEnvironment = getDefaultEnvironment();
-        for (const name of [
-          "PHOENIX_COLLECTOR_ENDPOINT",
-          "PHOENIX_API_KEY",
-          "PHOENIX_PROJECT_NAME",
-        ]) {
-          const value = process.env[name];
-          if (value !== undefined) {
-            serverEnvironment[name] = value;
-          }
-        }
+        // so pass the whole environment on to it, Phoenix settings included.
+        const serverEnvironment = Object.fromEntries(
+          Object.entries(process.env).filter(
+            (entry): entry is [string, string] => entry[1] !== undefined,
+          ),
+        );
 
         const transport = new StdioClientTransport({
           command: process.execPath,

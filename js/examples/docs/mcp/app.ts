@@ -1,27 +1,18 @@
 import { fileURLToPath } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import {
-  getDefaultEnvironment,
-  StdioClientTransport,
-} from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { trace } from "@opentelemetry/api";
 
 import { provider } from "./instrumentation.js";
 
 // The server process inherits only a few environment variables by default,
-// so pass the Phoenix settings on to it.
-const serverEnvironment = getDefaultEnvironment();
-for (const name of [
-  "PHOENIX_COLLECTOR_ENDPOINT",
-  "PHOENIX_API_KEY",
-  "PHOENIX_PROJECT_NAME",
-]) {
-  const value = process.env[name];
-  if (value !== undefined) {
-    serverEnvironment[name] = value;
-  }
-}
+// so pass the whole environment on to it, Phoenix settings included.
+const serverEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined,
+  ),
+);
 
 const transport = new StdioClientTransport({
   command: process.execPath,
