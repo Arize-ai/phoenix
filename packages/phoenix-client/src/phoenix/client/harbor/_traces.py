@@ -12,6 +12,7 @@ import logging
 from collections.abc import Iterator, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from itertools import chain
 from pathlib import Path
 from typing import Any, Literal, cast
 from urllib.parse import urlparse
@@ -662,21 +663,20 @@ def _load_v2_file(
     roots, subagent_groups = _read_v2_documents(loader, canonical_path)
     if not roots:
         return None
-    documents = [*roots, *(document for group in subagent_groups for document in group)]
+    documents = [*roots, *chain.from_iterable(subagent_groups)]
     producer_ids = [document.get("trajectory_id") for document in documents]
     relative_path = _display_path(canonical_path, loader.trial_root)
     for index, document in enumerate(documents):
-        loader.documents[
-            canonical_path
-            if index == 0
-            else canonical_path.with_name(f"{canonical_path.name}#{index}")
-        ] = document
+        # Every document comes from the one file, so all but the first get a
+        # "#<index>" suffix to keep their loader keys and source paths unique.
+        suffix = f"#{index}" if index else ""
+        loader.documents[canonical_path.with_name(canonical_path.name + suffix)] = document
         _normalize_document(
             loader,
             document,
             role=role,
             step_name=step_name,
-            relative_path=relative_path if index == 0 else f"{relative_path}#{index}",
+            relative_path=relative_path + suffix,
             index_path="root",
             fallback_timestamp=fallback_timestamp,
         )
@@ -760,39 +760,46 @@ def _read_v2_documents(
     try:
         consolidated = atif.load_trajectories(canonical_path)
         roots = to_documents(atif.downgrade_to_v1(consolidated))
-        subagent_groups: list[list[MutableMapping[str, Any]]] = []
         subagent_ids = {
             entry.trajectory_id
             for entry in consolidated.trajectories
             if entry.trajectory.parent_reason == "subagent"
         }
-        requested_ids: set[str] = set()
-        pending = [*roots]
+        subagent_groups: list[list[MutableMapping[str, Any]]] = []
+        seen_ids = _trajectory_ids(roots)
+        pending = roots
         while pending:
-            loaded_ids = {
-                document.get("trajectory_id")
-                for document in _documents_with_embedded_subagents(
-                    [*roots, *(document for group in subagent_groups for document in group)]
-                )
-            }
-            referenced_ids = {
-                ref_id
-                for document in _documents_with_embedded_subagents(pending)
-                for ref in _subagent_references(document)
-                if isinstance(ref_id := ref.get("trajectory_id"), str)
-            }
-            missing_ids = sorted((referenced_ids & subagent_ids) - loaded_ids - requested_ids)
-            requested_ids.update(missing_ids)
+            missing_ids = sorted((_referenced_trajectory_ids(pending) & subagent_ids) - seen_ids)
             new_groups = [
                 to_documents(atif.downgrade_to_v1(consolidated, trajectory_id=trajectory_id))
                 for trajectory_id in missing_ids
             ]
+            pending = list(chain.from_iterable(new_groups))
+            seen_ids |= set(missing_ids) | _trajectory_ids(pending)
             subagent_groups.extend(new_groups)
-            pending = [document for group in new_groups for document in group]
         return roots, subagent_groups
     except (OSError, ValueError, AtifError) as error:
         loader.warn(f"Skipped invalid Harbor ATIF v2 root {display_path!r}: {error}")
         return [], []
+
+
+def _trajectory_ids(documents: Sequence[MutableMapping[str, Any]]) -> set[str]:
+    """Return the IDs of these documents and of the subagents embedded in them."""
+    return {
+        trajectory_id
+        for document in _documents_with_embedded_subagents(documents)
+        if isinstance(trajectory_id := document.get("trajectory_id"), str)
+    }
+
+
+def _referenced_trajectory_ids(documents: Sequence[MutableMapping[str, Any]]) -> set[str]:
+    """Return the trajectory IDs that subagent refs in these documents point to."""
+    return {
+        trajectory_id
+        for document in _documents_with_embedded_subagents(documents)
+        for ref in _subagent_references(document)
+        if isinstance(trajectory_id := ref.get("trajectory_id"), str)
+    }
 
 
 def _accepted_path(
