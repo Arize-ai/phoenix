@@ -1,6 +1,6 @@
 name: Approve automation PR
 description: >-
-  Approves a pull request that the calling workflow just opened or updated so that
+  Approves a pull request that the calling workflow just opened so that
   auto-merge can proceed. The approval must come from an account other than
   the one that opened the PR, so callers pass a PAT belonging to a second
   maintainer rather than the token used by `gh pr create`.
@@ -30,5 +30,5 @@ runs:
           exit 0
         fi
         gh pr review "$PR" --repo "$GITHUB_REPOSITORY" --approve \
-          --body "Auto-approved by the \`$GITHUB_WORKFLOW\` workflow ([run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID))." \
+          --body "Auto-approved: opened by the \`$GITHUB_WORKFLOW\` workflow ([run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID))." \
           || echo "::warning::Could not approve $PR"

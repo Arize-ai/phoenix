@@ -46,7 +46,6 @@ jobs:
           permission-pull-requests: write
 
       - name: Merge main into the PR if main fixed its failing checks
-        id: refresh
         env:
           # A push made with the app token starts the PR's CI; one made with
           # GITHUB_TOKEN would not.
@@ -109,25 +108,11 @@ jobs:
           fi
 
           # expected_head_sha makes this a no-op if the scheduled rebuild
-          # force-pushed the branch in the meantime.
+          # force-pushed the branch in the meantime. The merge commit keeps the
+          # PR's approval and auto-merge.
           if gh api -X PUT "repos/$repo/pulls/$number/update-branch" -f expected_head_sha="$head_sha" > /dev/null; then
             echo "Merged main into #$number so its checks rerun."
-            echo "pr=$number" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Could not merge main into #$number (conflict or concurrent push); the next scheduled rebuild will refresh it."
           fi
 
-      # The approve action is local, so it needs a checkout. This workflow
-      # checks out main and runs no code from the PR branch.
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        if: steps.refresh.outputs.pr != ''
-        with:
-          persist-credentials: false
-
-      # The new commit can dismiss the approval auto-merge was waiting on.
-      - name: Approve pull request
-        if: steps.refresh.outputs.pr != ''
-        uses: ./.github/actions/approve-automation-pr
-        with:
-          pr: ${{ steps.refresh.outputs.pr }}
-          token: ${{ secrets.AUTOMATION_APPROVER_TOKEN }}
