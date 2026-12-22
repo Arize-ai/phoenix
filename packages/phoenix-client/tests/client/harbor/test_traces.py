@@ -139,11 +139,15 @@ def write_v2(
 ) -> None:
     """Write a v1 document, and the files it references, as one ATIF v2 file."""
     files = linked or {}
+
+    def resolve_linked(reference: str) -> "atif_v1.Trajectory | None":
+        if reference not in files:
+            return None
+        return atif_v1.Trajectory.model_validate(files[reference])
+
     upgraded = atif.upgrade_v1(
         atif_v1.Trajectory.model_validate(document),
-        resolver=lambda reference: (
-            atif_v1.Trajectory.model_validate(files[reference]) if reference in files else None
-        ),
+        resolver=resolve_linked,
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     atif.dump(upgraded, path)
