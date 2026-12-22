@@ -275,7 +275,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 ### LLM Providers
 
 - [OpenAI](https://arize.com/docs/phoenix/integrations/llm-providers/openai): Trace the OpenAI SDK, including the Decisions API, in Python, TypeScript and Go, and use OpenAI models as judge models
-- [OpenAI Agents SDK](https://arize.com/docs/phoenix/integrations/agent-frameworks/openai-agents): Trace agent runs, model calls, tool calls, handoffs and guardrails in OpenAI Agents SDK apps in Python and TypeScript with OpenInference
+- [OpenAI Agents](https://arize.com/docs/phoenix/integrations/agent-frameworks/openai-agents): Trace agent runs, model calls, tool calls, handoffs and guardrails in OpenAI Agents SDK apps in Python and TypeScript with OpenInference
 - [Anthropic](https://arize.com/docs/phoenix/integrations/llm-providers/anthropic): Trace the Anthropic SDK in Python, TypeScript and Go, and use Claude as a judge model
 - [Amazon Bedrock](https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock): Trace Bedrock model calls and Bedrock Agents through boto3 or the AWS SDK for JavaScript, and use a Bedrock model as a judge model
 - [Google](https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai): Trace Gemini calls through the Google Gen AI SDK in Python (OpenInference) or Go (manual spans with OpenTelemetry GenAI attributes), and use Gemini as the judge model for evaluators (provider="google", Developer API or Vertex AI)

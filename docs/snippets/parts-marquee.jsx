@@ -26,7 +26,7 @@ export const PartsMarquee = ({ set, rows }) => {
           parts: [
             { name: "LangGraph", href: "/docs/phoenix/integrations/agent-frameworks/langgraph", logo: "langgraph" },
             { name: "Claude Agent SDK", href: "/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk", logo: "claude" },
-            { name: "OpenAI Agents SDK", href: "/docs/phoenix/integrations/agent-frameworks/openai-agents", logo: "openai" },
+            { name: "OpenAI Agents", href: "/docs/phoenix/integrations/agent-frameworks/openai-agents", logo: "openai" },
             { name: "Vercel AI SDK", href: "/docs/phoenix/integrations/agent-frameworks/vercel", logo: "vercel" },
             { name: "Mastra", href: "/docs/phoenix/integrations/agent-frameworks/mastra", logo: "mastra" },
             { name: "LlamaIndex", href: "/docs/phoenix/integrations/agent-frameworks/llamaindex", logo: "llamaindex" },
