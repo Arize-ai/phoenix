@@ -39,9 +39,14 @@ updates:
     cooldown:
       default-days: 7
     allow:
+      - dependency-name: "@ai-sdk/amazon-bedrock"
       - dependency-name: "@ai-sdk/anthropic"
       - dependency-name: "@ai-sdk/azure"
+      - dependency-name: "@ai-sdk/google"
+      - dependency-name: "@ai-sdk/google-vertex"
+      - dependency-name: "@ai-sdk/mistral"
       - dependency-name: "@ai-sdk/openai"
+      - dependency-name: "@ai-sdk/openai-compatible"
       - dependency-name: "ai"
       - dependency-name: "openai"
       - dependency-name: "@arizeai/openinference-instrumentation-openai"
@@ -49,6 +54,10 @@ updates:
       - dependency-name: "langchain"
       - dependency-name: "@langchain/core"
       - dependency-name: "@langchain/anthropic"
+      - dependency-name: "@aws-sdk/client-bedrock-agent-runtime"
+      - dependency-name: "@aws-sdk/client-bedrock-runtime"
+      - dependency-name: "@aws-sdk/credential-providers"
+      - dependency-name: "@typesafe-ai/sdk"
     groups:
       docs-examples-typescript:
         patterns: ["*"]

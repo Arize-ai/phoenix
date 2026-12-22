@@ -9,14 +9,23 @@ packages:
 # Versions of the third-party packages the docs examples (examples/docs/*)
 # share. Dependabot bumps these entries; see .github/dependabot.yml.
 catalog:
+  "@ai-sdk/amazon-bedrock": ^5.0.168
   "@ai-sdk/anthropic": ^4.0.125
   "@ai-sdk/azure": ^4.0.149
+  "@ai-sdk/google": ^4.0.146
+  "@ai-sdk/google-vertex": ^5.0.169
+  "@ai-sdk/mistral": ^4.0.104
   "@ai-sdk/openai": ^4.0.141
+  "@ai-sdk/openai-compatible": ^3.0.109
   "@anthropic-ai/sdk": ^1.16.0
   "@arizeai/openinference-instrumentation-openai": ^4.4.0
+  "@aws-sdk/client-bedrock-agent-runtime": ^3.1189.0
+  "@aws-sdk/client-bedrock-runtime": ^3.1189.0
+  "@aws-sdk/credential-providers": ^3.1189.0
   "@langchain/anthropic": ^1.6.0
   "@langchain/core": ^1.5.6
   "@types/node": ^26.6.6
+  "@typesafe-ai/sdk": ^0.6.0
   ai: ^7.1.15
   langchain: ^1.6.0
   openai: ^7.30.1

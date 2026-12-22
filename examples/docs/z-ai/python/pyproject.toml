@@ -1,0 +1,13 @@
+[project]
+name = "docs-example-z-ai"
+version = "0.0.0"
+description = "Runnable code behind the Z.ai integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-openai",
+  "openai",
+]
+
+[tool.uv]
+package = false

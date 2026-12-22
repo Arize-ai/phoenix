@@ -209,7 +209,7 @@ Python represents an OpenAI refusal as a score with no label or numeric score, a
 
 ## Tracing and cost
 
-Python creates a [DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision) for the decision model call when tracing is configured. The span records the provider, model, request, and result. When the provider reports token usage, Python adds it to the span. If you also enable [TypeSafe AI instrumentation](/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python), you can see a separate span for the underlying SDK call.
+Python creates a [DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision) for the decision model call when tracing is configured. The span records the provider, model, request, and result. When the provider reports token usage, Python adds it to the span. If you also enable [TypeSafe AI instrumentation](/docs/phoenix/integrations/llm-providers/typesafe), you can see a separate span for the underlying SDK call.
 
 TypeScript passes telemetry to the AI SDK and enables it by default. Configure [AI SDK tracing](/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js) to export spans to Phoenix, or pass `telemetry: { isEnabled: false }` to disable telemetry for an evaluator.
 
