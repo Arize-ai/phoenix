@@ -22,11 +22,11 @@ const keyboardTokenCSS = css`
 // side navigation instead of competing with adjacent labels.
 const quietKeyboardTokenCSS = css`
   background-color: transparent;
-  color: var(--ac-global-text-color-500);
+  color: var(--global-text-color-500);
   padding: 0 var(--global-dimension-size-75);
   font-size: var(--global-dimension-font-size-50);
   border-radius: var(--global-rounding-small);
-  border: 1px solid var(--ac-global-border-color-default);
+  border: 1px solid var(--global-border-color-default);
   text-transform: uppercase;
 `;
 
