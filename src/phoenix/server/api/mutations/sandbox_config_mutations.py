@@ -258,7 +258,9 @@ def _reject_embedded_credentials(address: Optional[str]) -> None:
     """
     if not address:
         return
-    parsed_address = urlsplit(address if "://" in address else f"//{address}")
+    parsed_address = urlsplit(
+        address if "://" in address or address.startswith("//") else f"//{address}"
+    )
     if parsed_address.username is not None or parsed_address.password is not None:
         raise BadRequest(
             "A sandbox URL or domain cannot contain a username or password. "

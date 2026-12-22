@@ -662,6 +662,11 @@ class TestUpdateSandboxProviderDeployment:
             pytest.param(
                 "E2B", {"e2b": {"domain": "user:hunter2@tenant.e2b.dev"}}, id="e2b-domain"
             ),
+            pytest.param(
+                "E2B",
+                {"e2b": {"domain": "//user:hunter2@tenant.e2b.dev"}},
+                id="e2b-domain-scheme-relative",
+            ),
         ],
     )
     async def test_deployment_with_embedded_credentials_rejected(
