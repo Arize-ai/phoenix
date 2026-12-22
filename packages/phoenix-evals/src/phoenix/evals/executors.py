@@ -27,12 +27,6 @@ from tqdm.auto import tqdm  # pyright: ignore[reportMissingTypeStubs]
 from phoenix.evals.exceptions import PhoenixException
 from phoenix.evals.rate_limiters import RateLimitError
 
-__all__ = [
-    "AsyncExecutor",
-    "ExecutionDetails",
-    "ExecutionStatus",
-]
-
 logger = logging.getLogger(__name__)
 
 
@@ -190,7 +184,9 @@ class AsyncExecutor(Executor):
             Defaults to None.
 
         max_retries (int, optional): The maximum number of times to retry on exceptions or
-            timeouts. Defaults to 10.
+            timeouts. Must be at least 0; 0 means a single attempt with no retries.
+            Defaults to 10.
+
 
         exit_on_error (bool, optional): Whether to exit execution on the first encountered error.
             Defaults to True.
@@ -221,6 +217,8 @@ class AsyncExecutor(Executor):
     ):
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
+        if max_retries < 0:
+            raise ValueError("max_retries must be at least 0")
         self.generate = generation_fn
         self.fallback_return_value = fallback_return_value
         self.concurrency = concurrency
@@ -496,8 +494,8 @@ class SyncExecutor(Executor):
         tqdm_bar_format (Optional[str], optional): The format string for the progress bar. Defaults
             to None. If None, the progress bar is disabled.
 
-        max_retries (int, optional): The maximum number of times to retry on exceptions. Defaults to
-            10.
+        max_retries (int, optional): The maximum number of times to retry on exceptions. Must be
+            at least 0; 0 means a single attempt with no retries. Defaults to 10.
 
         exit_on_error (bool, optional): Whether to exit execution on the first encountered error.
             Defaults to True.
@@ -515,6 +513,8 @@ class SyncExecutor(Executor):
         fallback_return_value: Union[Unset, Any] = _unset,
         termination_signal: Optional[signal.Signals] = signal.SIGINT,
     ):
+        if max_retries < 0:
+            raise ValueError("max_retries must be at least 0")
         self.generate = generation_fn
         self.fallback_return_value = fallback_return_value
         self.tqdm_bar_format = tqdm_bar_format

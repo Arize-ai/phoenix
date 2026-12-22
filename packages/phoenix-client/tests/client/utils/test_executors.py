@@ -13,13 +13,13 @@ import nest_asyncio  # type: ignore[import-untyped]
 import pytest
 
 from phoenix.client.exceptions import PhoenixException
-from phoenix.client.utils._executors import (
+from phoenix.client.utils.executors import (
     AsyncExecutor,
     ExecutionStatus,
     SyncExecutor,
     get_executor_on_sync_context,
 )
-from phoenix.client.utils._rate_limiters import RateLimitError
+from phoenix.client.utils.rate_limiters import RateLimitError
 
 # AsyncExecutor tests
 
@@ -240,6 +240,28 @@ async def test_async_executor_rejects_nonpositive_concurrency(concurrency: int) 
     with pytest.raises(ValueError, match="concurrency must be at least 1"):
         executor = AsyncExecutor(dummy_fn, concurrency=concurrency)
         await asyncio.wait_for(executor.execute([1]), timeout=1)
+
+
+@pytest.mark.parametrize("max_retries", [-1, -5])
+def test_executors_reject_negative_max_retries(max_retries: int) -> None:
+    def dummy_fn(payload: int) -> int:
+        return payload
+
+    async def async_dummy_fn(payload: int) -> int:
+        return payload
+
+    with pytest.raises(ValueError, match="max_retries must be at least 0"):
+        SyncExecutor(dummy_fn, max_retries=max_retries)
+    with pytest.raises(ValueError, match="max_retries must be at least 0"):
+        AsyncExecutor(async_dummy_fn, max_retries=max_retries)
+
+
+def test_executors_accept_zero_max_retries() -> None:
+    async def async_dummy_fn(payload: int) -> int:
+        return payload
+
+    assert AsyncExecutor(async_dummy_fn, max_retries=0).max_retries == 0
+    assert SyncExecutor(lambda payload: payload, max_retries=0).max_retries == 0
 
 
 # SyncExecutor tests
