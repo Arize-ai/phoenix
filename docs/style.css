@@ -781,8 +781,9 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
 }
 
 /* The integrations index lists a hundred cards, so each one is a compact
-   tile. The logo art centres its mark in the middle two fifths of the canvas,
-   so a short band cropped from the centre keeps the whole mark. */
+   tile. The 16:9 logo art keeps its mark inside the middle two fifths of the
+   canvas height, so a 5:2 band cropped from the centre shows seven tenths of
+   it and keeps the whole mark at every card width. */
 .card-group:has(img[src*='/docs-cards/integrations/']) {
   gap: 0 12px;
 }
@@ -792,7 +793,7 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
 }
 
 .card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-image'] {
-  height: 56px;
+  aspect-ratio: 5 / 2;
 }
 
 .card-group:has(img[src*='/docs-cards/integrations/']) [data-component-part='card-content-container'] {
