@@ -99,10 +99,9 @@ class RetrievalMetrics:
 
     def hit(self) -> float:
         """
-        Return 1.0 if any finite score is truthy (i.e. is a hit), e.g. score=1.
-        Otherwise, return `NaN` if any score is non-finite (e.g. `NaN` or
-        `±inf`), or return 0.0 if all scores are finite and falsy, e.g. all
-        scores are 0.
+        Return 1.0 if any score is truthy (i.e. is a hit), e.g. score=1.
+        Otherwise, return `NaN` if any score is non-finite (e.g. `NaN`), or
+        return 0.0 if all scores are falsy, e.g. all scores are 0.
         """
         if self.eval_scores[np.isfinite(self.eval_scores)].any():
             return 1.0
