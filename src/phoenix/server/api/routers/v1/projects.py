@@ -15,6 +15,7 @@ from phoenix.db.helpers import (
     exclude_experiment_projects,
     exclude_project_evaluator_trace_projects,
 )
+from phoenix.server.access_policy_filters import project_access_filter
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
@@ -32,7 +33,6 @@ from phoenix.server.authorization import is_not_locked, require_admin
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cleanup.lifecycle import tombstone_project
 from phoenix.server.dml_event import ProjectDeleteEvent, SpanDeleteEvent
-from phoenix.server.project_access import project_access_filter
 
 router = APIRouter(tags=["projects"])
 
