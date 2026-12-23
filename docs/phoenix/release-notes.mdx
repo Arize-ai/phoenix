@@ -13,6 +13,18 @@ GitHub
 **We want to hear from you!** The DevRel team wants to hear from the Phoenix community. If you're building with Phoenix and want to tell us what's working, what's painful, or what you wish existed, [grab 25 minutes with us](https://cal.com/team/arize/user-interview).
 </Info>
 
+<ReleaseUpdate label="12.18.2026" href="/docs/phoenix/release-notes/12-2026/12-18-2026-python-gemini-decision-models" title="Python Gemini Decision Models">
+**Available in arize-phoenix 23.1.0+, arize-phoenix-evals 5.1.0+, and arize-phoenix-client 5.1.0+ (Python)**
+
+Python classification evaluators can judge with Google's `gemini-decision-1`, and the playground adds dozens of models.
+
+- **Gemini decision models in Python** with `DecisionModel(provider="google", model="gemini-decision-1")`
+- **More playground and PXI models** on Amazon Bedrock, Fireworks AI, Together AI, xAI, DeepSeek, MiniMax, and Google
+- **Safer template rendering**: f-string fields read data only, mustache partials render empty, and renders have size limits
+- **GraphQL connections require `first`**, at most 1000
+- **REST**: `include_cost` and `include_cost_details` on the project routes
+</ReleaseUpdate>
+
 <ReleaseUpdate label="12.12.2026" href="/docs/phoenix/release-notes/12-2026/12-12-2026-python-multi-criteria-evaluators" title="Python Multi-Criteria Evaluators">
 **Available in arize-phoenix 22.3.0+, arize-phoenix-evals 4.0.0+, and arize-phoenix-client 4.0.0+ (Python)**
 
