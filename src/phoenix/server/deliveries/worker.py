@@ -60,6 +60,7 @@ class DeliveryWorker(DaemonTask):
         self._sender = sender
         self._database_time = database_time
         self._num_in_flight_by_destination: Counter[int] = Counter()
+        self._unreadable_destination_ids: set[int] = set()
         self._sending: set[Task[None]] = set()
         self._slot_freed = Event()
 
@@ -155,27 +156,53 @@ class DeliveryWorker(DaemonTask):
                 .join(models.Destination, models.Destination.id == models.Delivery.destination_id)
                 .where(models.Delivery.id.in_(claimed_ids))
             )
-            return [
-                ClaimedDelivery(
-                    delivery_id=delivery_id,
-                    destination_id=destination_id,
-                    num_attempts=num_attempts,
-                    claimed_at=now,
-                    event_id=event_id,
-                    event_type=event_type,
-                    payload=payload,
-                    encrypted_destination_config=config,
+            deliveries: list[ClaimedDelivery] = []
+            unreadable_delivery_ids: list[int] = []
+            for (
+                delivery_id,
+                destination_id,
+                num_attempts,
+                event_id,
+                event_type,
+                payload,
+                encrypted_config,
+            ) in claimed:
+                try:
+                    destination_config = DestinationConfig.model_validate_json(
+                        self._decrypt(encrypted_config)
+                    ).root
+                except ValueError:
+                    # A validation error can quote the signing secret, so the error stays out of
+                    # the log.
+                    unreadable_delivery_ids.append(delivery_id)
+                    if destination_id not in self._unreadable_destination_ids:
+                        self._unreadable_destination_ids.add(destination_id)
+                        logger.error(
+                            "Failed to read the config of destination %s; its deliveries wait "
+                            "until it can be read",
+                            destination_id,
+                        )
+                    continue
+                deliveries.append(
+                    ClaimedDelivery(
+                        delivery_id=delivery_id,
+                        destination_id=destination_id,
+                        num_attempts=num_attempts,
+                        claimed_at=now,
+                        event_id=event_id,
+                        event_type=event_type,
+                        payload=payload,
+                        destination_config=destination_config,
+                    )
                 )
-                for (
-                    delivery_id,
-                    destination_id,
-                    num_attempts,
-                    event_id,
-                    event_type,
-                    payload,
-                    config,
-                ) in claimed
-            ]
+            if unreadable_delivery_ids:
+                # The claim keeps its lease, so these deliveries are read again once it lapses.
+                await session.execute(
+                    update(models.Delivery)
+                    .where(models.Delivery.id.in_(unreadable_delivery_ids))
+                    .values(num_attempts=models.Delivery.num_attempts - 1)
+                )
+            return deliveries
 
     def _start(self, delivery: ClaimedDelivery) -> Task[None]:
         self._num_in_flight_by_destination[delivery.destination_id] += 1
@@ -194,19 +221,7 @@ class DeliveryWorker(DaemonTask):
             logger.error("Failed to send a delivery", exc_info=error)
 
     async def _send(self, delivery: ClaimedDelivery) -> None:
-        try:
-            config = DestinationConfig.model_validate_json(
-                self._decrypt(delivery.encrypted_destination_config)
-            ).root
-        except ValueError:
-            # A validation error can quote the signing secret, so the error stays out of the log.
-            logger.error(
-                "Failed to read the config of destination %s; its deliveries wait until it "
-                "can be read",
-                delivery.destination_id,
-            )
-            return
-        request = self._sender.build_request(delivery=delivery, config=config)
+        request = self._sender.build_request(delivery=delivery)
         started_at = monotonic()
         response = await self._sender.send_request(request=request)
         duration_ms = round((monotonic() - started_at) * 1000)

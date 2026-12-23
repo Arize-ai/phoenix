@@ -9,7 +9,6 @@ from typing import Literal, Optional, Union
 
 import httpx2
 
-from phoenix.db.types.destinations import WebhookDestinationConfig
 from phoenix.server.deliveries.senders.base import ClaimedDelivery, DeliveryAttemptResult
 from phoenix.server.deliveries.signing import sign_webhook
 from phoenix.server.deliveries.url_guard import (
@@ -46,9 +45,8 @@ class WebhookSender:
         self._resolve_host = resolve_host
         self._ssl_context = httpx2.create_ssl_context()
 
-    def build_request(
-        self, *, delivery: ClaimedDelivery, config: WebhookDestinationConfig
-    ) -> WebhookRequest:
+    def build_request(self, *, delivery: ClaimedDelivery) -> WebhookRequest:
+        config = delivery.destination_config
         body = delivery.payload.encode()
         timestamp = str(int(delivery.claimed_at.timestamp()))
         return WebhookRequest(

@@ -22,7 +22,7 @@ class ClaimedDelivery:
     event_id: str
     event_type: str
     payload: str
-    encrypted_destination_config: bytes
+    destination_config: DestinationConfigType
 
 
 @dataclass(frozen=True)
@@ -34,9 +34,7 @@ class DeliveryAttemptResult:
 
 
 class DestinationSender(Protocol[RequestT, ResponseT]):
-    def build_request(
-        self, *, delivery: ClaimedDelivery, config: DestinationConfigType
-    ) -> RequestT: ...
+    def build_request(self, *, delivery: ClaimedDelivery) -> RequestT: ...
 
     async def send_request(self, *, request: RequestT) -> ResponseT: ...
 

@@ -32,6 +32,7 @@ from phoenix.server.deliveries.worker import (
     MAX_REQUESTS_IN_FLIGHT_PER_DESTINATION,
     DeliveryWorker,
 )
+from phoenix.server.encryption import EncryptionService
 from phoenix.server.types import DbSessionFactory
 from tests.unit.conftest import (
     TestBulkInserter,
@@ -42,7 +43,7 @@ from tests.unit.conftest import (
 
 _PUBLIC_ADDRESS = "93.184.215.14"
 _RECEIVER_URL = "https://receiver.example.com/webhooks"
-_FERNET = Fernet(Fernet.generate_key())
+_ENCRYPTION_SERVICE = EncryptionService()
 
 # The signing test vector of the Standard Webhooks reference libraries.
 _VECTOR_SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
@@ -144,7 +145,7 @@ def _worker(
 ) -> DeliveryWorker:
     return DeliveryWorker(
         db,
-        decrypt=_FERNET.decrypt,
+        decrypt=_ENCRYPTION_SERVICE.decrypt,
         sender=WebhookSender(
             allowed_hosts=allowed_hosts,
             transport=httpx2.MockTransport(receiver),
@@ -168,7 +169,7 @@ async def _add_destination(
         destination = models.Destination(
             name=f"receiver-{token_hex(4)}",
             type="webhook",
-            config=_FERNET.encrypt(config.model_dump_json().encode()),
+            config=_ENCRYPTION_SERVICE.encrypt(config.model_dump_json().encode()),
         )
         session.add(destination)
         await session.flush()
@@ -360,6 +361,54 @@ async def test_failed_test_event_is_not_retried(
     assert len(receiver.requests) == 1
     assert (await _get_delivery(db, delivery_id))[:2] == ("failed", 1)
     assert await _list_attempts(db, delivery_id) == [(status_code, error_type)]
+
+
+@pytest.mark.parametrize(
+    "unreadable_config",
+    [
+        pytest.param(Fernet(Fernet.generate_key()).encrypt(b"{}"), id="encrypted-with-another-key"),
+        pytest.param(_ENCRYPTION_SERVICE.encrypt(b'{"type": "webhook"}'), id="invalid-config"),
+    ],
+)
+async def test_unreadable_destination_uses_up_no_attempts_and_is_logged_once(
+    db: DbSessionFactory, unreadable_config: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db)
+    (delivery_id,) = await _add_deliveries(
+        db, destination_id=destination_id, next_attempt_at=clock.now
+    )
+    async with db() as session:
+        readable_config = await session.scalar(
+            sa.select(models.Destination.config).where(models.Destination.id == destination_id)
+        )
+        await session.execute(
+            sa.update(models.Destination)
+            .where(models.Destination.id == destination_id)
+            .values(config=unreadable_config)
+        )
+    receiver = _Receiver(_respond(200))
+    worker = _worker(db, clock=clock, receiver=receiver)
+    with caplog.at_level(logging.ERROR):
+        for _ in range(3):
+            await _send_due_deliveries(worker)
+            clock.now += LEASE
+    unreadable_state = await _get_delivery(db, delivery_id)
+    async with db() as session:
+        await session.execute(
+            sa.update(models.Destination)
+            .where(models.Destination.id == destination_id)
+            .values(config=readable_config)
+        )
+    await _send_due_deliveries(worker)
+
+    assert unreadable_state[:2] == ("pending", 0)
+    assert len(receiver.requests) == 1
+    assert (await _get_delivery(db, delivery_id))[:2] == ("delivered", 1)
+    assert await _list_attempts(db, delivery_id) == [(200, None)]
+    assert [
+        record.levelno for record in caplog.records if record.name == DeliveryWorker.__module__
+    ] == [logging.ERROR]
 
 
 async def test_delivery_fails_after_its_last_retry(db: DbSessionFactory) -> None:
