@@ -103,7 +103,6 @@ html:not(.dark) img[src*="/docs-cards/integrations/microsoft-dotnet.avif"] { con
 html:not(.dark) img[src*="/docs-cards/integrations/microsoft-python.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/microsoft-python.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/mistral.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mistral.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/mistral-evals.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mistral-evals.light.avif"); }
-html:not(.dark) img[src*="/docs-cards/integrations/mlflow.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mlflow.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/modal.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/modal.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/n8n.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/n8n.light.avif"); }
 html:not(.dark) img[src*="/docs-cards/integrations/novita.avif"] { content: url("https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/novita.light.avif"); }

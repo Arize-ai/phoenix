@@ -513,9 +513,6 @@ replaces = [
   { url = "https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/808d1f26-image.avif", href = "mistralai-evals$" },
 ]
 
-[integrations.mlflow]
-logo = "mlflow"
-
 [integrations.modal]
 logo = "modal"
 

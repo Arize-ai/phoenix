@@ -519,7 +519,6 @@
             "pages": [
               "docs/phoenix/integrations/evaluation-integrations/cleanlab",
               "docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation",
-              "docs/phoenix/integrations/evaluation-integrations/mlflow",
               "docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics",
               "docs/phoenix/integrations/evaluation-integrations/ragas",
               "docs/phoenix/integrations/evaluation-integrations/harbor",
@@ -1404,6 +1403,10 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/docs/phoenix/integrations/evaluation-integrations/mlflow",
+      "destination": "/docs/phoenix/integrations"
+    },
     {
       "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest",
       "destination": "/docs/phoenix/evaluation/integrations/pytest"
