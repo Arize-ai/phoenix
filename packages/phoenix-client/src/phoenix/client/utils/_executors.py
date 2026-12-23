@@ -195,9 +195,7 @@ class AsyncExecutor(Executor):
             Defaults to None.
 
         max_retries (int, optional): The maximum number of times to retry on exceptions or
-            timeouts. Must be at least 0; 0 means a single attempt with no retries.
-            Defaults to 10.
-
+            timeouts. Defaults to 10.
 
         exit_on_error (bool, optional): Whether to exit execution on the first encountered error.
             Defaults to True.
@@ -509,8 +507,8 @@ class SyncExecutor(Executor):
         tqdm_bar_format (Optional[str], optional): The format string for the progress bar. Defaults
             to None. If None, the progress bar is disabled.
 
-        max_retries (int, optional): The maximum number of times to retry on exceptions. Must be
-            at least 0; 0 means a single attempt with no retries. Defaults to 10.
+        max_retries (int, optional): The maximum number of times to retry on exceptions. Defaults to
+            10.
 
         exit_on_error (bool, optional): Whether to exit execution on the first encountered error.
             Defaults to True.
