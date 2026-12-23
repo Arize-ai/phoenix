@@ -20,6 +20,7 @@ from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.db.types.destinations import DestinationConfig
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.deliveries.backoff import compute_retry_delay
 from phoenix.server.deliveries.senders.base import (
     ClaimedDelivery,
@@ -146,6 +147,7 @@ class DeliveryWorker(DaemonTask):
                     models.Delivery.destination_id,
                     models.Delivery.num_attempts,
                     models.EventLog.event_id,
+                    models.EventLog.type,
                     models.EventLog.payload,
                     models.Destination.config,
                 )
@@ -160,10 +162,19 @@ class DeliveryWorker(DaemonTask):
                     num_attempts=num_attempts,
                     claimed_at=now,
                     event_id=event_id,
+                    event_type=event_type,
                     payload=payload,
                     encrypted_destination_config=config,
                 )
-                for delivery_id, destination_id, num_attempts, event_id, payload, config in claimed
+                for (
+                    delivery_id,
+                    destination_id,
+                    num_attempts,
+                    event_id,
+                    event_type,
+                    payload,
+                    config,
+                ) in claimed
             ]
 
     def _start(self, delivery: ClaimedDelivery) -> Task[None]:
@@ -222,7 +233,10 @@ class DeliveryWorker(DaemonTask):
             next_state: dict[str, Any]
             if result.status != "pending":
                 next_state = {"status": result.status}
-            elif (retry_delay := compute_retry_delay(num_attempts=delivery.num_attempts)) is None:
+            elif (
+                delivery.event_type == EventType.WEBHOOK_TEST
+                or (retry_delay := compute_retry_delay(num_attempts=delivery.num_attempts)) is None
+            ):
                 next_state = {"status": "failed"}
             else:
                 now = await self._database_time(session, self._db.dialect)

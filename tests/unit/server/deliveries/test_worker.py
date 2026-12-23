@@ -21,6 +21,7 @@ from phoenix.config import ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS, ENV_PHOENIX_WEBHO
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.types.destinations import DestinationConfig, WebhookDestinationConfig
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.app import create_app
 from phoenix.server.deliveries.senders.webhook import WebhookSender
 from phoenix.server.deliveries.signing import sign_webhook
@@ -180,6 +181,7 @@ async def _add_deliveries(
     destination_id: int,
     next_attempt_at: datetime,
     num_deliveries: int = 1,
+    event_type: str = EventType.PROMPT_VERSION_TAG_UPDATED,
 ) -> list[int]:
     delivery_ids: list[int] = []
     async with db() as session:
@@ -189,7 +191,7 @@ async def _add_deliveries(
                 sa.insert(models.EventLog)
                 .values(
                     event_id=event_id,
-                    type="prompt_version_tag.updated",
+                    type=event_type,
                     payload=f'{{"id": "{event_id}",  "data": {{"prompt": {{"name": "café"}}}}}}',
                 )
                 .returning(models.EventLog.id)
@@ -294,21 +296,21 @@ async def test_receiver_gets_the_stored_payload_with_a_standard_webhooks_signatu
     assert await _list_attempts(db, delivery_id) == [(204, None)]
 
 
-@pytest.mark.parametrize(
-    "failure, status_code, error_type",
-    [
-        pytest.param(_respond(500), 500, "http_error", id="500"),
-        pytest.param(_raise(httpx2.ReadTimeout), None, "timeout", id="timeout"),
-        pytest.param(
-            _respond(302, location="https://elsewhere.example.com/"),
-            302,
-            "http_error",
-            id="redirect-not-followed",
-        ),
-        pytest.param(_raise(httpx2.ConnectError), None, "connection_error", id="connection"),
-        pytest.param(_raise_tls_error, None, "tls_error", id="tls"),
-    ],
-)
+_RETRIED_FAILURES = [
+    pytest.param(_respond(500), 500, "http_error", id="500"),
+    pytest.param(_raise(httpx2.ReadTimeout), None, "timeout", id="timeout"),
+    pytest.param(
+        _respond(302, location="https://elsewhere.example.com/"),
+        302,
+        "http_error",
+        id="redirect-not-followed",
+    ),
+    pytest.param(_raise(httpx2.ConnectError), None, "connection_error", id="connection"),
+    pytest.param(_raise_tls_error, None, "tls_error", id="tls"),
+]
+
+
+@pytest.mark.parametrize("failure, status_code, error_type", _RETRIED_FAILURES)
 async def test_failed_attempt_is_retried_with_the_same_webhook_id(
     db: DbSessionFactory, failure: Respond, status_code: Optional[int], error_type: str
 ) -> None:
@@ -335,6 +337,29 @@ async def test_failed_attempt_is_retried_with_the_same_webhook_id(
     assert second.content == first.content
     assert (await _get_delivery(db, delivery_id))[:2] == ("delivered", 2)
     assert await _list_attempts(db, delivery_id) == [(status_code, error_type), (200, None)]
+
+
+@pytest.mark.parametrize("failure, status_code, error_type", _RETRIED_FAILURES)
+async def test_failed_test_event_is_not_retried(
+    db: DbSessionFactory, failure: Respond, status_code: Optional[int], error_type: str
+) -> None:
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db)
+    (delivery_id,) = await _add_deliveries(
+        db,
+        destination_id=destination_id,
+        next_attempt_at=clock.now,
+        event_type=EventType.WEBHOOK_TEST,
+    )
+    receiver = _Receiver(failure, _respond(200))
+    worker = _worker(db, clock=clock, receiver=receiver)
+    await _send_due_deliveries(worker)
+    clock.now += timedelta(days=1)
+    await _send_due_deliveries(worker)
+
+    assert len(receiver.requests) == 1
+    assert (await _get_delivery(db, delivery_id))[:2] == ("failed", 1)
+    assert await _list_attempts(db, delivery_id) == [(status_code, error_type)]
 
 
 async def test_delivery_fails_after_its_last_retry(db: DbSessionFactory) -> None:

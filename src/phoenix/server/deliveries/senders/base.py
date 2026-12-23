@@ -20,6 +20,7 @@ class ClaimedDelivery:
     delivery only while the delivery still has it, so a later claim's result wins."""
     claimed_at: datetime
     event_id: str
+    event_type: str
     payload: str
     encrypted_destination_config: bytes
 
