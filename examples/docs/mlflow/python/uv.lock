@@ -242,7 +242,7 @@ wheels = [
 
 [[package]]
 name = "arize-phoenix-evals"
-version = "2.13.0"
+version = "5.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonpath-ng" },
@@ -255,9 +255,9 @@ dependencies = [
     { name = "tqdm" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0d/1b/ad1a3906ab333ce5bf373639e51069ec3b47be7ad0f60528d522eabff7b7/arize_phoenix_evals-2.13.0.tar.gz", hash = "sha256:b0a87ab66aabd6e7bb0982f52476cd4487996ab9e17524b205bdb4e3881d3b16", size = 125204, upload-time = "2026-04-01T01:28:15.753Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a7/f5/7408dff2d82426b0fd00e4790a9420c94e6018db277d613a5269c731a578/arize_phoenix_evals-5.0.0.tar.gz", hash = "sha256:4d5f980b57069a1396192469cae2441856a8ae28f758e8b146e8034f717e2697", size = 147414, upload-time = "2026-12-12T10:49:33.355Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cd/5f/439696a5ee5b4ba40ddb77808b3eb919694631008114487ec696c9808e64/arize_phoenix_evals-2.13.0-py3-none-any.whl", hash = "sha256:db2aa81edc1d0226c3517ea55ed7fcb700c25865feb68e4c5536a9d259f5fbb2", size = 183712, upload-time = "2026-04-01T01:28:14.261Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/44/1ea735b8b8e822dfe7ac82f3c7311644f46383d9567ea2dc1e53db71313b/arize_phoenix_evals-5.0.0-py3-none-any.whl", hash = "sha256:683143d1a2898aaf414e5da0e96b2191d231afeee34de1e27ab12b19c8d0f2b0", size = 187893, upload-time = "2026-12-12T10:49:31.954Z" },
 ]
 
 [[package]]
@@ -862,7 +862,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "arize-phoenix-evals", specifier = "<3" },
+    { name = "arize-phoenix-evals", specifier = "<6" },
     { name = "mlflow", specifier = ">=3.18.2" },
 ]
 

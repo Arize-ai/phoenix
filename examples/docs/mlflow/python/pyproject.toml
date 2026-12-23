@@ -5,7 +5,7 @@ description = "Runnable code behind the MLflow integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "mlflow>=3.18.2",
-  "arize-phoenix-evals<3",
+  "arize-phoenix-evals<6",
 ]
 
 [tool.uv]
