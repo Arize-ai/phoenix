@@ -25,10 +25,10 @@ export const settingsGeneralPageLoaderGQL = graphql`
 `;
 
 /**
- * Starts loading the usage summary for viewers who may read usage. Nothing is
- * awaited, so the router commits the navigation at once. The query reference
- * is a promise for the page to suspend on. It resolves to null, with no usage
- * request, for other viewers.
+ * Loads the General tab's usage summary without delaying navigation.
+ * Returns a promise of the query reference, which the page suspends on. For a
+ * viewer who may not read usage, the promise resolves to null and no usage is
+ * requested.
  */
 export function settingsGeneralPageLoader() {
   const timeRanges = getUsageTimeRanges({ numDays: GENERAL_USAGE_NUM_DAYS });

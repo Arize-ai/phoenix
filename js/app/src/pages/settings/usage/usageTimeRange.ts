@@ -15,6 +15,9 @@ export const USAGE_TIME_RANGE_KEYS = Object.keys(
 
 const DEFAULT_USAGE_TIME_RANGE_KEY: UsageTimeRangeKey = "30d";
 
+/**
+ * The search param that holds the selected usage time range key.
+ */
 export const USAGE_TIME_RANGE_SEARCH_PARAM = "range";
 
 export function isUsageTimeRangeKey(
@@ -26,7 +29,7 @@ export function isUsageTimeRangeKey(
 }
 
 /**
- * Read the usage time range from a search param value, falling back to the
+ * Reads the usage time range key from a search param value, falling back to the
  * default range for a missing or unknown value.
  */
 export function parseUsageTimeRangeKey(
@@ -52,8 +55,9 @@ export type UsageTimeRanges = {
 };
 
 /**
- * The time range usage is reported for, as whole local days ending with
- * today, and the period of the same length before it for comparison.
+ * Computes the time range that usage is reported for, as whole local days
+ * ending with today, and the period of the same length before it, which the
+ * range is compared with.
  * @param params.numDays - the number of days in the range, today included
  * @param params.now - the current time
  */
@@ -73,9 +77,9 @@ export function getUsageTimeRanges({
 }
 
 /**
- * The query variables for daily usage over a range: the range itself, and a
- * span count series that also covers the period before it so the change can
- * be computed from one series.
+ * Builds the query variables for daily usage over a time range. The span
+ * count series also covers the period before the range, so one request
+ * returns the spans of both periods.
  */
 export function getUsageQueryVariables({
   timeRanges,

@@ -28,8 +28,8 @@ const pageCSS = css`
 
 const platformFormCSS = css`
   display: grid;
-  // minmax(0, 1fr) lets the columns shrink below their content's min-content
-  // width so a long hostname can't push the card past the viewport.
+  // The columns can shrink below the width of their content, which keeps a
+  // long hostname from widening the card past the viewport.
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--global-dimension-size-200);
   padding: var(--global-dimension-size-200);

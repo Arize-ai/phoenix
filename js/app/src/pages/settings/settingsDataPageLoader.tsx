@@ -39,9 +39,10 @@ export const settingsDataPageLoaderGql = graphql`
 `;
 
 /**
- * Starts loading the page's query. Nothing is awaited, so the router commits
- * the navigation at once. The query depends on whether the viewer may read
- * usage, so the page gets its query reference as a promise to suspend on.
+ * Loads the Usage & Retention page's query without delaying navigation.
+ * Returns a promise of the query reference and of whether the viewer may read
+ * usage, which the page suspends on. The query requests usage only for a
+ * viewer who may read it.
  */
 export function settingsDataPageLoader({ request }: LoaderFunctionArgs) {
   const timeRangeKey = parseUsageTimeRangeKey(

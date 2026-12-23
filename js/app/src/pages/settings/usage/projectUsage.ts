@@ -18,8 +18,8 @@ export type RankedProjectUsage = ProjectUsage & {
 };
 
 /**
- * Order projects by spans, most first, then by name, and compute each
- * project's share of the spans.
+ * Ranks projects by their spans, most first, with ties in name order, and
+ * adds each project's share of the spans.
  */
 export function rankProjectsBySpans(
   projects: readonly ProjectUsage[]
