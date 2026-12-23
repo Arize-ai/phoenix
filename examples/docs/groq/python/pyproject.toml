@@ -5,8 +5,8 @@ description = "Runnable code behind the Groq integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-groq",
-  "groq",
+  "openinference-instrumentation-groq>=0.1.47",
+  "groq>=1.7.0",
 ]
 
 [tool.uv]

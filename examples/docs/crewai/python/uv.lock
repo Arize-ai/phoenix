@@ -587,9 +587,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../../../packages/phoenix-otel" },
-    { name = "crewai", specifier = ">=1.10.1" },
-    { name = "openinference-instrumentation-crewai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "crewai", specifier = ">=1.15.54" },
+    { name = "openinference-instrumentation-crewai", specifier = ">=1.1.34" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]

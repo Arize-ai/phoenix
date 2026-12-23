@@ -5,8 +5,8 @@ description = "Runnable code behind the Amazon Bedrock integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-bedrock",
-  "boto3",
+  "openinference-instrumentation-bedrock>=0.1.75",
+  "boto3>=1.45.5",
 ]
 
 [dependency-groups]

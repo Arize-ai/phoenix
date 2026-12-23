@@ -842,10 +842,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-client", editable = "../../../../packages/phoenix-client" },
-    { name = "langchain-openai" },
-    { name = "openai" },
-    { name = "pandas" },
-    { name = "uqlm", specifier = ">=0.5" },
+    { name = "langchain-openai", specifier = ">=1.8.11" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "pandas", specifier = ">=2.3.3" },
+    { name = "uqlm", specifier = ">=0.6.9" },
 ]
 
 [[package]]

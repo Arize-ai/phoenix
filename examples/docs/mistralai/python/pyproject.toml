@@ -5,8 +5,8 @@ description = "Runnable code behind the MistralAI integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-mistralai",
-  "mistralai>=2.0.0",
+  "openinference-instrumentation-mistralai>=2.3.13",
+  "mistralai>=3.12.0",
 ]
 
 [dependency-groups]

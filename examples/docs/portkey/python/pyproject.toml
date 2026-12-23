@@ -5,10 +5,10 @@ description = "Runnable code behind the Portkey integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-portkey",
-  "openinference-instrumentation-openai",
-  "portkey-ai",
-  "openai",
+  "openinference-instrumentation-portkey>=0.1.38",
+  "openinference-instrumentation-openai>=0.1.81",
+  "portkey-ai>=2.3.4",
+  "openai>=3.74.1",
 ]
 
 [tool.uv]

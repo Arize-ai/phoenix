@@ -49,6 +49,16 @@ updates:
   # back brand-new releases.
   - package-ecosystem: "npm"
     directory: "/js"
+    # Only the docs examples use the catalog. The app and the published
+    # packages pin these SDKs by other means, and the BeeAI and Mastra examples
+    # hold older provider versions that their frameworks require.
+    exclude-paths:
+      - "app/**"
+      - "packages/**"
+      - "benchmarks/**"
+      - "examples/apps/**"
+      - "examples/docs/beeai/**"
+      - "examples/docs/mastra/**"
     schedule:
       interval: "weekly"
     cooldown:

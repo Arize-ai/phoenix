@@ -318,10 +318,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../../../packages/phoenix-otel" },
-    { name = "langchain-openai", specifier = ">=1.0" },
-    { name = "langgraph" },
-    { name = "openinference-instrumentation-openlit" },
-    { name = "openlit" },
+    { name = "langchain-openai", specifier = ">=1.8.11" },
+    { name = "langgraph", specifier = ">=1.3.5" },
+    { name = "openinference-instrumentation-openlit", specifier = ">=0.1.32" },
+    { name = "openlit", specifier = ">=1.45.0" },
 ]
 
 [[package]]
