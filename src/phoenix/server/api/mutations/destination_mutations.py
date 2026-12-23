@@ -33,6 +33,9 @@ from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.deliveries.signing import generate_signing_secret
 from phoenix.server.deliveries.url_guard import AllowedHost, BlockedUrlError, check_url
 
+_MAX_NAME_LENGTH = 255
+_MAX_URL_LENGTH = 2048
+
 
 @strawberry.input
 class CreateWebhookDestinationInput:
@@ -103,6 +106,7 @@ class DestinationMutationMixin:
     async def create_webhook_destination(
         self, info: Info[Context, None], input: CreateWebhookDestinationInput
     ) -> CreateWebhookDestinationMutationPayload:
+        _check_name(input.name)
         event_types = _parse_event_types(input.event_types)
         await _check_webhook_url(url=input.url, allowed_hosts=info.context.webhooks_allowed_hosts)
         signing_secret = generate_signing_secret()
@@ -125,7 +129,7 @@ class DestinationMutationMixin:
                     session, destination_id=destination.id, event_types=event_types
                 )
         except (PostgreSQLIntegrityError, SQLiteIntegrityError):
-            raise AlreadyExists(f"A destination named '{input.name}' already exists")
+            raise AlreadyExists(f"A destination named '{input.name}' already exists.")
         return CreateWebhookDestinationMutationPayload(
             destination=to_gql_destination(destination),
             signing_secret=signing_secret,
@@ -139,6 +143,9 @@ class DestinationMutationMixin:
         self, info: Info[Context, None], input: PatchWebhookDestinationInput
     ) -> DestinationMutationPayload:
         destination_id = _get_destination_id(input.destination_id)
+        name = input.name if input.name is not UNSET and input.name is not None else None
+        if name is not None:
+            _check_name(name)
         event_types = (
             _parse_event_types(input.event_types)
             if input.event_types is not UNSET and input.event_types is not None
@@ -152,8 +159,8 @@ class DestinationMutationMixin:
                 destination = await session.get(models.Destination, destination_id)
                 if destination is None:
                     raise NotFound(f"Destination not found: {input.destination_id}")
-                if input.name is not UNSET and input.name is not None:
-                    destination.name = input.name
+                if name is not None:
+                    destination.name = name
                 if url is not None:
                     config = decrypt_destination_config(
                         config=destination.config, decrypt=info.context.decrypt
@@ -184,7 +191,7 @@ class DestinationMutationMixin:
                 await session.flush()
                 await session.refresh(destination)
         except (PostgreSQLIntegrityError, SQLiteIntegrityError):
-            raise AlreadyExists(f"A destination named '{input.name}' already exists")
+            raise AlreadyExists(f"A destination named '{name}' already exists.")
         return DestinationMutationPayload(
             destination=to_gql_destination(destination), query=Query()
         )
@@ -236,7 +243,16 @@ def _get_destination_id(global_id: GlobalID) -> int:
         raise BadRequest(f"Invalid destination ID: {global_id}")
 
 
+def _check_name(name: str) -> None:
+    if not name.strip():
+        raise BadRequest("The name must not be empty.")
+    if len(name) > _MAX_NAME_LENGTH:
+        raise BadRequest(f"The name must be at most {_MAX_NAME_LENGTH} characters.")
+
+
 def _parse_event_types(event_types: list[str]) -> list[EventType]:
+    if not event_types:
+        raise BadRequest("Choose at least one event type.")
     if refused_event_types := [
         event_type for event_type in event_types if event_type not in ROUTABLE_EVENT_TYPES
     ]:
@@ -248,6 +264,8 @@ def _parse_event_types(event_types: list[str]) -> list[EventType]:
 
 
 async def _check_webhook_url(*, url: str, allowed_hosts: Sequence[AllowedHost]) -> None:
+    if len(url) > _MAX_URL_LENGTH:
+        raise BadRequest(f"The URL must be at most {_MAX_URL_LENGTH} characters.")
     try:
         checked_url = await check_url(url=url, allowed_hosts=allowed_hosts)
     except BlockedUrlError as error:

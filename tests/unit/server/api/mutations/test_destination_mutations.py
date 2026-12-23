@@ -240,7 +240,7 @@ async def test_admin_creates_reads_patches_and_deletes_a_webhook_destination(
     assert destination["config"] == {"__typename": "WebhookDestinationConfig", "url": _RECEIVER_URL}
     assert destination["eventTypes"] == ["prompt_version_tag.created", "prompt_version_tag.updated"]
     assert await _refused_message(gql_client, _CREATE, _create_variables()) == (
-        "A destination named 'receiver' already exists"
+        "A destination named 'receiver' already exists."
     )
     later_responses: list[dict[str, Any]] = []
 
@@ -549,7 +549,8 @@ async def test_every_destination_field_refuses_while_webhooks_are_not_enabled(
         pytest.param(
             "http://receiver.example.com/webhooks",
             None,
-            "The URL must start with https://.",
+            "The URL must start with https://. Plain http:// is allowed only for hosts the "
+            "server allows.",
             id="not-https",
         ),
         pytest.param(
@@ -597,6 +598,50 @@ async def test_url_that_webhooks_may_not_send_to_is_refused_on_save(
         )
         == message
     )
+
+
+@pytest.mark.usefixtures("webhooks_enabled")
+@pytest.mark.parametrize(
+    "field_name, value, message",
+    [
+        pytest.param("name", "", "The name must not be empty.", id="empty-name"),
+        pytest.param("name", " \t", "The name must not be empty.", id="blank-name"),
+        pytest.param("name", "n" * 256, "The name must be at most 255 characters.", id="long-name"),
+        pytest.param(
+            "name", "receiver", "A destination named 'receiver' already exists.", id="taken-name"
+        ),
+        pytest.param(
+            "url",
+            _RECEIVER_URL + "/" + "p" * (2048 - len(_RECEIVER_URL)),
+            "The URL must be at most 2048 characters.",
+            id="long-url",
+        ),
+        pytest.param("eventTypes", [], "Choose at least one event type.", id="no-event-types"),
+    ],
+)
+async def test_destination_input_out_of_bounds_is_refused_on_save(
+    field_name: str, value: Any, message: str, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+) -> None:
+    await _create_destination(gql_client)
+    destination_id = (await _create_destination(gql_client, name="other"))["destination"]["id"]
+    variables = _create_variables(name="new")
+    variables["input"][field_name] = value
+    assert await _refused_message(gql_client, _CREATE, variables) == message
+    assert (
+        await _refused_message(
+            gql_client, _PATCH, {"input": {"destinationId": destination_id, field_name: value}}
+        )
+        == message
+    )
+    assert await _count_rows(db, models.Destination) == 2
+
+
+@pytest.mark.usefixtures("webhooks_enabled")
+async def test_name_and_url_at_their_longest_are_accepted(gql_client: AsyncGraphQLClient) -> None:
+    url = _RECEIVER_URL + "/" + "p" * (2047 - len(_RECEIVER_URL))
+    created = await _create_destination(gql_client, name="n" * 255, url=url)
+    assert created["destination"]["name"] == "n" * 255
+    assert created["destination"]["config"]["url"] == url
 
 
 @pytest.mark.usefixtures("webhooks_enabled", "listed_receiver_host")

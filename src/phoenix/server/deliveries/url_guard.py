@@ -26,6 +26,9 @@ _IPV4_CARRYING_NETWORKS = tuple(
 """IPv4-mapped, NAT64 and IPv4-compatible addresses, which reach the IPv4 address in their last
 32 bits."""
 _DEFAULT_PORTS = {"https": 443, "http": 80}
+_SCHEME_MESSAGE = (
+    "The URL must start with https://. Plain http:// is allowed only for hosts the server allows."
+)
 
 
 class ResolveHost(Protocol):
@@ -65,7 +68,7 @@ async def check_url(
     except httpx2.InvalidURL as error:
         raise BlockedUrlError("The URL is not valid.") from error
     if parsed_url.scheme not in _DEFAULT_PORTS or not parsed_url.raw_host:
-        raise BlockedUrlError("The URL must start with https://.")
+        raise BlockedUrlError(_SCHEME_MESSAGE)
     host = parsed_url.raw_host.decode("ascii")
     port = parsed_url.port or _DEFAULT_PORTS[parsed_url.scheme]
     addresses = [ip_address(address) for address in await resolve_host(host=host, port=port)]
@@ -83,7 +86,7 @@ async def check_url(
     if parsed_url.scheme == "http" and not (
         host_is_listed or all(_is_listed(address, allowed_hosts) for address in addresses)
     ):
-        raise BlockedUrlError("The URL must start with https://.")
+        raise BlockedUrlError(_SCHEME_MESSAGE)
     return CheckedUrl(url=parsed_url, address=addresses[0])
 
 
