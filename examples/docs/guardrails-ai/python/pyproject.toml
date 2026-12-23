@@ -5,10 +5,10 @@ description = "Runnable code behind the Guardrails AI integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-openai",
-  "guardrails-ai>=0.5.1",
-  "guardrails-ai-two-words",
-  "openai",
+  "openinference-instrumentation-openai>=0.1.81",
+  "guardrails-ai>=0.11.0",
+  "guardrails-ai-two-words>=0.1.0",
+  "openai>=2.54.0",
 ]
 
 [tool.uv]

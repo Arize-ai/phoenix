@@ -215,7 +215,7 @@ def create_evaluator(
 
     Args:
         kind (str | AnnotatorKind): Broadly indicates how the evaluator scores an experiment run.
-            Valid kinds are: "CODE", "LLM". Defaults to "CODE".
+            Valid kinds are: "CODE", "LLM", "DECISION". Defaults to "CODE".
         name (str, optional): The name of the evaluator. If not provided, the name of the function
             will be used.
         scorer (callable, optional): An optional function that converts the output of the wrapped
@@ -303,6 +303,8 @@ def wrap_phoenix_evals_evaluator(evaluator: EvalsEvaluator) -> Evaluator:
             self._name = evaluator.name
             if evaluator.source == "llm":
                 self._kind = AnnotatorKind.LLM
+            elif evaluator.source == "decision":
+                self._kind = AnnotatorKind.DECISION
             else:
                 self._kind = AnnotatorKind.CODE
 

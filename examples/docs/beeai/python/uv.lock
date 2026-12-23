@@ -570,8 +570,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../../../packages/phoenix-otel" },
-    { name = "beeai-framework", extras = ["duckduckgo", "wikipedia"] },
-    { name = "openinference-instrumentation-beeai" },
+    { name = "beeai-framework", extras = ["duckduckgo", "wikipedia"], specifier = ">=0.1.87" },
+    { name = "openinference-instrumentation-beeai", specifier = ">=0.1.43" },
 ]
 
 [[package]]

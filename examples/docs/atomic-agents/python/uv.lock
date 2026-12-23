@@ -654,11 +654,11 @@ openai-instrumentor = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../../../packages/phoenix-otel" },
-    { name = "atomic-agents", extras = ["phoenix"], specifier = ">=2.15.0" },
+    { name = "atomic-agents", extras = ["phoenix"], specifier = ">=2.16.2" },
 ]
 
 [package.metadata.requires-dev]
-openai-instrumentor = [{ name = "openinference-instrumentation-openai" }]
+openai-instrumentor = [{ name = "openinference-instrumentation-openai", specifier = ">=0.1.81" }]
 
 [[package]]
 name = "docstring-parser"

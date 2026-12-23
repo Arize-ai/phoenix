@@ -52,7 +52,7 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.16",
-    "@ai-sdk/react": "4.0.156",
+    "@ai-sdk/react": "4.0.211",
     "@apollo/client": "^4.3.8",
     "@arizeai/openinference-semantic-conventions": "^2.17.0",
     "@browser-ai/core": "2.1.13",
@@ -89,7 +89,7 @@
     "@tanstack/react-virtual": "^3.14.26",
     "@uiw/codemirror-themes": "^4.25.12",
     "@uiw/react-codemirror": "^4.25.12",
-    "ai": "^7.0.152",
+    "ai": "^7.1.15",
     "clsx": "^2.1.1",
     "codemirror-json-schema": "^0.8.1",
     "copy-to-clipboard": "^4.0.2",

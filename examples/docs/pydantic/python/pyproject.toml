@@ -4,21 +4,21 @@ version = "0.0.0"
 description = "Runnable code behind the Pydantic AI integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
-  "openinference-instrumentation-pydantic-ai",
-  "pydantic-ai>=2",
-  "opentelemetry-sdk",
-  "opentelemetry-exporter-otlp",
-  "opentelemetry-api",
+  "openinference-instrumentation-pydantic-ai>=0.1.44",
+  "pydantic-ai>=2.31.1",
+  "opentelemetry-sdk>=1.45.2",
+  "opentelemetry-exporter-otlp>=1.45.2",
+  "opentelemetry-api>=1.45.2",
 ]
 
 [dependency-groups]
 evals = [
-  "pydantic-evals",
+  "pydantic-evals>=2.31.1",
   "arize-phoenix-otel",
   "arize-phoenix-client",
-  "openai",
-  "openinference-instrumentation-openai",
-  "pandas",
+  "openai>=3.74.1",
+  "openinference-instrumentation-openai>=0.1.81",
+  "pandas>=3.1.2",
 ]
 
 [tool.uv]

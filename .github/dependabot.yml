@@ -11,11 +11,15 @@ updates:
       - "/examples/docs"
       - "/examples/docs/agentspec/python"
       - "/examples/docs/atomic-agents/python"
+      - "/examples/docs/azure-ai-evaluation/python"
       - "/examples/docs/beeai/python"
+      - "/examples/docs/cleanlab/python"
       - "/examples/docs/crewai/python"
       - "/examples/docs/guardrails-ai/python"
       - "/examples/docs/openlit/python"
+      - "/examples/docs/prompt-flow/python"
       - "/examples/docs/semantic-kernel/python"
+      - "/examples/docs/uqlm/python"
     schedule:
       interval: "weekly"
     cooldown:
@@ -44,6 +48,14 @@ updates:
   # back brand-new releases.
   - package-ecosystem: "npm"
     directory: "/js"
+    # The app pins these SDKs exactly and is upgraded by other means, and the
+    # BeeAI and Mastra examples hold older provider versions that their
+    # frameworks require.
+    exclude-paths:
+      - "app/**"
+      - "examples/apps/mastra-agent/**"
+      - "examples/docs/beeai/**"
+      - "examples/docs/mastra/**"
     schedule:
       interval: "weekly"
     cooldown:
@@ -60,6 +72,7 @@ updates:
       - dependency-name: "ai"
       - dependency-name: "openai"
       - dependency-name: "@arizeai/openinference-instrumentation-openai"
+      - dependency-name: "@anthropic-ai/claude-agent-sdk"
       - dependency-name: "@anthropic-ai/sdk"
       - dependency-name: "langchain"
       - dependency-name: "@langchain/core"

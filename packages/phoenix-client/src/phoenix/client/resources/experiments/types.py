@@ -122,6 +122,7 @@ def is_experiment_evaluation(obj: Any) -> TypeGuard[ExperimentEvaluation]:
 class AnnotatorKind(Enum):
     CODE = "CODE"
     LLM = "LLM"
+    DECISION = "DECISION"
 
 
 def _dry_run_id() -> str:

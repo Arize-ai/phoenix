@@ -601,6 +601,46 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/antigravity</loc>
+    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/claude-code</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/codex</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/cursor</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/devin</loc>
+    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/gemini</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/copilot</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/kiro</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/oh-my-pi</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/opencode</loc>
+    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
@@ -615,6 +655,10 @@
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cerebras</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway</loc>
+    <lastmod>2026-09-22T23:33:20+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cohere</loc>
@@ -675,10 +719,6 @@
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/orcarouter</loc>
     <lastmod>2026-07-08T22:09:50+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway</loc>
-    <lastmod>2026-09-22T23:33:20+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/prismml</loc>
@@ -877,15 +917,7 @@
     <lastmod>2026-10-14T23:25:08+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing</loc>
-    <lastmod>2026-10-14T23:25:08+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/platforms/dify</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/dify/dify-tracing</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
@@ -893,15 +925,7 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/langflow/langflow-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/platforms/n8n</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/n8n/n8n-tracing</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -909,15 +933,11 @@
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/openwebui/openwebui-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/platforms/portkey</loc>
+    <lastmod>2026-12-22T23:14:42+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/platforms/prompt-flow</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
@@ -925,51 +945,7 @@
     <lastmod>2026-10-12T20:11:40+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/scalekit/scalekit-tracing</loc>
-    <lastmod>2026-10-12T20:11:40+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/integrations/platforms/truefoundry</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/portkey</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/python/portkey/portkey-tracing</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/qdrant</loc>
-    <lastmod>2026-10-02T18:30:25+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/e2b</loc>
-    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/daytona</loc>
-    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/vercel</loc>
-    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/modal</loc>
-    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/docker</loc>
-    <lastmod>2026-10-02T18:30:25+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
@@ -977,60 +953,44 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/mlflow</loc>
-    <lastmod>2026-02-15T00:07:42+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation</loc>
+    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics</loc>
     <lastmod>2026-10-27T17:54:58+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas</loc>
+    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/uqlm</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/antigravity</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/daytona</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/claude-code</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/docker</loc>
+    <lastmod>2026-10-02T18:30:25+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/codex</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/e2b</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/copilot</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/modal</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/cursor</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/vercel</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/devin</loc>
-    <lastmod>2026-10-27T17:54:58+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/gemini</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/kiro</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/oh-my-pi</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/coding-agents/opencode</loc>
-    <lastmod>2026-07-22T21:35:55+00:00</lastmod>
+    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/qdrant</loc>
+    <lastmod>2026-10-02T18:30:25+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/sdk-api-reference</loc>

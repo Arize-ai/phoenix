@@ -51,7 +51,7 @@ from .utils import (
 # --- Type Aliases ---
 EvalInput = Dict[str, Any]
 ToolSchema = Optional[Dict[str, Any]]
-KindType = Literal["human", "llm", "heuristic", "code"]
+KindType = Literal["human", "llm", "heuristic", "code", "decision"]
 DirectionType = Literal["maximize", "minimize", "neutral"]
 InputMappingType = Optional[Mapping[str, Union[str, Callable[[Mapping[str, Any]], Any]]]]
 
@@ -342,7 +342,7 @@ class EvaluatorDescription(TypedDict):
 
     Keys:
         name: The evaluator's name.
-        kind: The evaluator's kind (human/llm/heuristic/code), or ``None``.
+        kind: The evaluator's kind (human/llm/heuristic/code/decision), or ``None``.
         direction: The evaluator's default score direction.
         input_schema: A JSON Schema of the fields the evaluator consumes (the prompt-template
             variables), or a placeholder when none could be inferred. Typed ``Any`` for now.
@@ -424,7 +424,7 @@ class Evaluator(ABC):
 
     Args:
         name: The name of this evaluator, used for identification and Score naming.
-        kind: The kind of this evaluator (human, llm, or code).
+        kind: The kind of this evaluator (human, llm, code, or decision).
         input_schema: Optional Pydantic BaseModel for input typing and validation. If None,
             subclasses infer fields from prompts or function signatures and may construct a
             model dynamically.
@@ -697,7 +697,7 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
 
         super().__init__(
             name=name,
-            kind="llm",
+            kind="decision" if isinstance(llm, DecisionModel) else "llm",
             direction=direction,
             input_schema=input_schema,
         )
@@ -1030,7 +1030,7 @@ def create_evaluator(
 
     Args:
         name: Identifier for the evaluator and the name used in produced Scores.
-        kind: The kind of this evaluator ("human", "llm", or "code"). Defaults to
+        kind: The kind of this evaluator ("human", "llm", "code", or "decision"). Defaults to
             "code".
         direction: The score optimization direction ("maximize" or "minimize"). Defaults to
             "maximize".

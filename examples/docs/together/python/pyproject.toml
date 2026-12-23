@@ -5,8 +5,8 @@ description = "Runnable code behind the Together AI integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-together",
-  "together>=2.0.0",
+  "openinference-instrumentation-together>=0.1.28",
+  "together>=3.7.0",
 ]
 
 [tool.uv]

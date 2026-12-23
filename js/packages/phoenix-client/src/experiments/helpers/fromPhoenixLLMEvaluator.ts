@@ -13,7 +13,7 @@ export function fromPhoenixLLMEvaluator<
 >(phoenixLLMEvaluator: LLMEvaluator<RecordType>): Evaluator {
   return asExperimentEvaluator({
     name: phoenixLLMEvaluator.name,
-    kind: "LLM",
+    kind: phoenixLLMEvaluator.kind,
     evaluate: (example) => {
       // For now blindly coerce the types
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

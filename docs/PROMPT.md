@@ -72,7 +72,7 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 | Detection signal | Integration | Doc URL |
 |---|---|---|
 | `openai` | OpenAI | https://arize.com/docs/phoenix/integrations/llm-providers/openai |
-| `anthropic` or `@anthropic-ai/sdk` with Claude Managed Agents calls (`client.beta.agents`, `client.beta.sessions`) | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing |
+| `anthropic` or `@anthropic-ai/sdk` with Claude Managed Agents calls (`client.beta.agents`, `client.beta.sessions`) | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents |
 | `anthropic` | Anthropic | https://arize.com/docs/phoenix/integrations/llm-providers/anthropic |
 | `google.genai` or `@google/genai` | Google Gen AI | https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai |
 | `groq` | Groq | https://arize.com/docs/phoenix/integrations/llm-providers/groq |
@@ -101,7 +101,7 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 | `agno` | Agno | https://arize.com/docs/phoenix/integrations/agent-frameworks/agno |
 | `google.adk` or `google_adk` | Google ADK | https://arize.com/docs/phoenix/integrations/agent-frameworks/google-adk |
 | `mcp` or `modelcontextprotocol` | MCP | https://arize.com/docs/phoenix/integrations/agent-frameworks/mcp |
-| `portkey` | Portkey | https://arize.com/docs/phoenix/integrations/python/portkey |
+| `portkey` | Portkey | https://arize.com/docs/phoenix/integrations/platforms/portkey |
 | `beeai` | BeeAI | https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai |
 | `graphite` | Graphite | https://arize.com/docs/phoenix/integrations/agent-frameworks/graphite |
 | `nemo` or `nvidia` | NVIDIA NeMo | https://arize.com/docs/phoenix/integrations/agent-frameworks/nvidia |
@@ -124,13 +124,13 @@ This is the **canonical list** of supported integrations. Use these tables to ma
 | `langchain4j` (in `pom.xml` or `build.gradle`) | LangChain4j | https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain4j |
 | `spring-ai` (in `pom.xml` or `build.gradle`) | Spring AI | https://arize.com/docs/phoenix/integrations/agent-frameworks/springai |
 | `arconia` or `spring-ai` (in `pom.xml` or `build.gradle`) | Arconia for Spring AI | https://arize.com/docs/phoenix/integrations/agent-frameworks/arconia |
-| `com.anthropic:anthropic-java` (in `pom.xml` or `build.gradle`) with Claude Managed Agents calls (`client.beta().agents()`, `client.beta().sessions()`) | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing |
+| `com.anthropic:anthropic-java` (in `pom.xml` or `build.gradle`) with Claude Managed Agents calls (`client.beta().agents()`, `client.beta().sessions()`) | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents |
 
 ### Go
 
 | Detection signal | Integration | Doc URL |
 |---|---|---|
-| `github.com/anthropics/anthropic-sdk-go` in `go.mod` with Claude Managed Agents calls (`client.Beta.Agents`, `client.Beta.Sessions`) | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing |
+| `github.com/anthropics/anthropic-sdk-go` in `go.mod` with Claude Managed Agents calls (`client.Beta.Agents`, `client.Beta.Sessions`) | Claude Managed Agents | https://arize.com/docs/phoenix/integrations/platforms/claude-managed-agents |
 
 ### Platforms
 

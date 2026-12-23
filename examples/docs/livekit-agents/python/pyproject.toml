@@ -5,7 +5,7 @@ description = "Runnable code behind the LiveKit Agents integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "livekit-agents",
+  "livekit-agents>=1.9.6",
 ]
 
 [tool.uv]

@@ -9,6 +9,7 @@ import {
   createCriteriaEvaluator,
   SENTIMENT_ONLY_REPLY,
 } from "../criteriaEvaluatorFixture";
+import { createDecisionClassificationEvaluator } from "../decisionEvaluatorFixture";
 
 // Mock the fromPhoenixLLMEvaluator function
 const mockFromPhoenixEvaluator = vi.fn();
@@ -77,6 +78,22 @@ describe("getExperimentEvaluators", () => {
       expect(mockFromPhoenixEvaluator).toHaveBeenCalledWith(
         classificationEvaluator
       );
+      expect(result).toEqual([mockConvertedEvaluator]);
+    });
+
+    it("should route a decision-model ClassificationEvaluator through fromPhoenixLLMEvaluator", () => {
+      const decisionEvaluator = createDecisionClassificationEvaluator();
+
+      const mockConvertedEvaluator: Evaluator = {
+        name: "sentiment",
+        kind: "DECISION",
+        evaluate: vi.fn(),
+      };
+      mockFromPhoenixEvaluator.mockReturnValue(mockConvertedEvaluator);
+
+      const result = getExperimentEvaluators([decisionEvaluator]);
+
+      expect(mockFromPhoenixEvaluator).toHaveBeenCalledWith(decisionEvaluator);
       expect(result).toEqual([mockConvertedEvaluator]);
     });
 

@@ -94,6 +94,32 @@ class TestInstallPython(SyncTestCase):
 
         self.assertEqual(block, ["pip install arize-phoenix-client"])
 
+    def test_excluded_projects_get_no_workspace_sources(self) -> None:
+        self.write(
+            "examples/docs/pyproject.toml",
+            """
+            [tool.uv.workspace]
+            members = ["*/python"]
+            exclude = ["demo/python"]
+
+            [tool.uv.sources]
+            arize-phoenix-evals = { path = "../../packages/phoenix-evals", editable = true }
+            """,
+        )
+        self.write(
+            "examples/docs/demo/python/pyproject.toml",
+            """
+            [project]
+            name = "demo"
+            version = "0.0.0"
+            dependencies = ["arize-phoenix-evals<3"]
+            """,
+        )
+
+        block = self.sync_block("{/* install: examples/docs/demo/python/pyproject.toml */}")
+
+        self.assertEqual(block, ["pip install 'arize-phoenix-evals<3'"])
+
     def test_renders_a_dependency_group(self) -> None:
         self.write(
             "examples/docs/demo/python/pyproject.toml",

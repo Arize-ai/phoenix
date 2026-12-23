@@ -36,4 +36,6 @@ make run-docs-example EXAMPLE=js/examples/docs/quickstarts/app.ts
 
 If a Python example needs versions that the other examples cannot install with, such as `openai<3`, make it a uv project of its own: add its directory to `exclude` in `pyproject.toml`, give it the same `[tool.uv.sources]` with paths from its directory, and add it to the uv `directories` in `.github/dependabot.yml`. `python scripts/docs_examples.py lock` locks the workspace and each excluded example, and the type-check checks each excluded example in its own environment.
 
+Give each third-party dependency of a Python example a lower bound at its locked version, such as `promptflow>=1.18.5`. Without one, a dependency update can resolve by downgrading the package that the page documents, and the lock then checks a version that readers do not install. With one, such an update cannot resolve, and Dependabot does not open it. The pages still show bare package names. Use the lowest version in the lock: where the shared lock resolves a package at more than one version, one per Python version, the floor covers only the oldest, so a newer Python can still get a downgrade.
+
 `uv run --script scripts/sync_docs_snippets.py --help` explains the page markers. The phoenix-docs skill has the integration page template.

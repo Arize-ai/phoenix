@@ -4,11 +4,11 @@ version = "0.0.0"
 description = "Runnable code behind the OpenLLMetry & Traceloop integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
-  "traceloop-sdk",
-  "openinference-instrumentation-openllmetry",
+  "traceloop-sdk>=0.53.3",
+  "openinference-instrumentation-openllmetry>=0.1.38",
   "arize-phoenix-otel",
-  "openai",
-  "httpx",
+  "openai>=3.74.1",
+  "httpx>=0.29.0",
 ]
 
 [tool.uv]

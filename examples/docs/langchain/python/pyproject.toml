@@ -5,8 +5,8 @@ description = "Runnable code behind the LangChain integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-langchain",
-  "langchain_openai",
+  "openinference-instrumentation-langchain>=0.1.94",
+  "langchain_openai>=1.8.11",
 ]
 
 [tool.uv]
