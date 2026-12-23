@@ -123,6 +123,7 @@ def _matches_user_attributes(
     *, user_id: int, resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
+    is_user_subject = policy.subject_type == "user"
     user_attribute_values = (
         select(models.UserAttribute.value)
         .where(
@@ -132,7 +133,7 @@ def _matches_user_attributes(
         .correlate(policy)
     )
     return and_(
-        policy.subject_type == "user",
+        is_user_subject,
         _matches_attribute_values(
             subject_attribute_values=user_attribute_values,
             resource_attribute_values=resource_attribute_values,
