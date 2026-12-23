@@ -17,7 +17,10 @@ from phoenix.db.types.prompts import normalize_invocation_parameters_for_write
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
-from phoenix.server.api.helpers.prompt_version_tags import upsert_prompt_version_tag
+from phoenix.server.api.helpers.prompt_version_tags import (
+    record_deleted_prompt_version_tags,
+    upsert_prompt_version_tag,
+)
 from phoenix.server.api.helpers.prompts.delete_helpers import (
     format_prompt_in_use_by_llm_evaluators_message,
     get_prompt_referencing_llm_evaluator_names,
@@ -105,7 +108,13 @@ class PromptMutationMixin:
             if input.tags:
                 for tag in input.tags:
                     await upsert_prompt_version_tag(
-                        session, prompt.id, prompt_version.id, tag.name, tag.description
+                        session,
+                        prompt.id,
+                        prompt_version.id,
+                        tag.name,
+                        tag.description,
+                        event_recorder=info.context.event_recorder,
+                        principal=info.context.principal,
                     )
         return Prompt(id=prompt.id, db_record=prompt)
 
@@ -138,7 +147,13 @@ class PromptMutationMixin:
             if input.tags:
                 for tag in input.tags:
                     await upsert_prompt_version_tag(
-                        session, prompt_id, prompt_version.id, tag.name, tag.description
+                        session,
+                        prompt_id,
+                        prompt_version.id,
+                        tag.name,
+                        tag.description,
+                        event_recorder=info.context.event_recorder,
+                        principal=info.context.principal,
                     )
         return Prompt(id=prompt_id)
 
@@ -155,6 +170,12 @@ class PromptMutationMixin:
             )
             if evaluator_names:
                 raise Conflict(format_prompt_in_use_by_llm_evaluators_message(evaluator_names))
+            await record_deleted_prompt_version_tags(
+                session,
+                prompt_ids=[prompt_id],
+                event_recorder=info.context.event_recorder,
+                principal=info.context.principal,
+            )
             stmt = delete(models.Prompt).where(models.Prompt.id == prompt_id)
             try:
                 async with session.begin_nested():
