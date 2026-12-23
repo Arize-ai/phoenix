@@ -25,8 +25,6 @@ jobs:
     name: Filter Changes
     runs-on: ubuntu-latest
     outputs:
-      ipynb: ${{ steps.filter.outputs.ipynb }}
-      ipynb_files: ${{ steps.filter.outputs.ipynb_files }}
       proto: ${{ steps.filter.outputs.proto }}
       prompts: ${{ steps.filter.outputs.prompts }}
       phoenix: ${{ steps.filter.outputs.phoenix == 'true' && steps.bookkeeping.outputs.only != 'true' }}
@@ -58,8 +56,6 @@ jobs:
         with:
           list-files: shell
           filters: |
-            ipynb:
-              - "**/*.ipynb"
             prompts:
               - "prompts/**"
               - "scripts/prompts/compile_python_prompts.py"
@@ -67,7 +63,6 @@ jobs:
               - "evals/**"
               - "src/**"
               - "tests/**"
-              - "tutorials/**"
               - "pyproject.toml"
             phoenix_client:
               - "packages/phoenix-client/**"
@@ -91,8 +86,14 @@ jobs:
               - "uv.lock"
             docs_snippets:
               - "docs/**/*.mdx"
-              - "examples/quickstarts/**"
+              - "examples/docs/**"
+              - "js/examples/docs/**"
               - "scripts/sync_docs_snippets.py"
+              - "scripts/test_sync_docs_snippets.py"
+              - "scripts/sync_integration_cards.py"
+              - "scripts/test_sync_integration_cards.py"
+              - ".agents/skills/phoenix-docs/assets/cards/cards.toml"
+              - "docs.json"
             filter_dsl:
               - "js/app/src/pages/project/traceFilterDSL.ts"
               - "js/app/src/pages/project/sessionFilterDSL.ts"
@@ -150,6 +151,7 @@ jobs:
               - "js/app/schema.graphql"
               - "pyproject.toml"
             sync_models:
+              - ".github/workflows/cost-sync.yml"
               - "scripts/cost_tracking/**"
               - "src/phoenix/server/cost_tracking/**"
             evaluator_bound_variables:
@@ -187,8 +189,6 @@ jobs:
           PYTHON
       - name: Print Filters
         env:
-          IPYNB: ${{ steps.filter.outputs.ipynb }}
-          IPYNB_FILES: ${{ steps.filter.outputs.ipynb_files }}
           PROMPTS: ${{ steps.filter.outputs.prompts }}
           PHOENIX: ${{ steps.filter.outputs.phoenix }}
           PHOENIX_CLIENT: ${{ steps.filter.outputs.phoenix_client }}
@@ -208,8 +208,6 @@ jobs:
           EVALUATOR_PATH_PARITY: ${{ steps.filter.outputs.evaluator_path_parity }}
           PROMPT_COMPILERS: ${{ steps.filter.outputs.prompt_compilers }}
         run: |
-          echo "ipynb: $IPYNB"
-          echo "ipynb_files: $IPYNB_FILES"
           echo "prompts: $PROMPTS"
           echo "phoenix: $PHOENIX"
           echo "phoenix_client: $PHOENIX_CLIENT"
@@ -357,30 +355,6 @@ jobs:
         shell: bash
         run: make test-jcs
 
-  clean-jupyter-notebooks:
-    name: Clean Jupyter Notebooks
-    needs: changes
-    if: ${{ needs.changes.outputs.ipynb == 'true' }}
-    strategy:
-      matrix:
-        py: ["3.15"]
-        os: [ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - name: Set up `uv`
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version-file: "pyproject.toml"
-          resolution-strategy: "lowest"
-          python-version: ${{ matrix.py }}
-      - name: Clean Jupyter notebooks
-        run: make clean-notebooks
-      - run: git diff --exit-code
-
   build-graphql-schema:
     name: Build GraphQL Schema
     needs: changes
@@ -473,10 +447,23 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             Makefile
+            pyproject.toml
+            scripts/uv.sh
             scripts/sync_docs_snippets.py
+            scripts/test_sync_docs_snippets.py
+            scripts/sync_integration_cards.py
+            scripts/test_sync_integration_cards.py
+            .agents/skills/phoenix-docs/assets/cards/cards.toml
+            docs.json
             docs/
-            examples/quickstarts/
-      - name: Check docs code blocks against examples/quickstarts
+            examples/docs/
+            js/examples/docs/
+      - name: Set up `uv`
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+          resolution-strategy: "lowest"
+      - name: Check docs code blocks against the docs examples
         run: make check-docs-snippets
 
   check-skill-graphql-examples:
@@ -561,6 +548,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             Makefile
+            .github/workflows/
             scripts/cost_tracking/
             requirements/
             src/phoenix/
@@ -1102,7 +1090,6 @@ jobs:
       - phoenix-client
       - phoenix-evals
       - phoenix-otel
-      - clean-jupyter-notebooks
       - build-graphql-schema
       - codegen-harbor-graphql
       - check-filter-dsl-snippets

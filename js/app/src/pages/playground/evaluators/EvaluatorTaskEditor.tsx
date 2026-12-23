@@ -32,11 +32,14 @@ import {
   mapSandboxConfigOptions,
 } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import { CodeEvaluatorSourceEditor } from "@phoenix/components/evaluators/CodeEvaluatorSourceEditor";
-import { extractCodeEvaluatorVariables } from "@phoenix/components/evaluators/codeEvaluatorUtils";
-import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
+import {
+  extractCodeEvaluatorVariables,
+  extractRequiredCodeEvaluatorVariables,
+} from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { LLMEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/LLMEvaluatorInputVariablesProvider";
 import { EvaluatorNameInput } from "@phoenix/components/evaluators/EvaluatorNameInput";
+import { EvaluatorRecordInputMapping } from "@phoenix/components/evaluators/EvaluatorRecordInputMapping";
 import { PlaygroundInstanceModelControls } from "@phoenix/components/playground/model/PlaygroundInstanceModelControls";
 import {
   AddMessageButton,
@@ -251,6 +254,9 @@ function EvaluatorTaskEditorContent({
 }) {
   const playgroundStore = usePlaygroundStore();
   const store = useEvaluatorStoreInstance();
+  const inputMappingRevision = useEvaluatorStore(
+    (state) => state.inputMappingRevision
+  );
 
   const evaluator = usePlaygroundContext((state) =>
     getPlaygroundEvaluatorTask(selectPlaygroundInstance(instanceId)(state))
@@ -440,6 +446,7 @@ function EvaluatorTaskEditorContent({
         justifyContent="space-between"
         alignItems="center"
         gap="size-100"
+        wrap="wrap"
       >
         <Flex
           direction="row"
@@ -559,7 +566,21 @@ function EvaluatorTaskEditorContent({
               borderColor="default"
               padding="size-200"
             >
-              <EvaluatorInputMapping />
+              <EvaluatorRecordInputMapping
+                key={inputMappingRevision}
+                recordKind="dataset"
+                canDescribeInputs={false}
+                requiredVariables={
+                  kind === "CODE"
+                    ? extractRequiredCodeEvaluatorVariables(code)
+                    : undefined
+                }
+                emptyState={
+                  <Text color="text-500">
+                    Add variables to the prompt to map them here.
+                  </Text>
+                }
+              />
             </View>
           </Flex>
         </TabPanel>

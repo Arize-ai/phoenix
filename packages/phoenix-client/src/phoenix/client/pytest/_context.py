@@ -280,21 +280,27 @@ def _as_evaluator(evaluator: Any) -> Any:
 
 
 def _annotator_kind_for(evaluator: Any) -> str:
-    """Best-effort annotator kind (``"CODE"``/``"LLM"``) for an evaluator object.
+    """Best-effort annotator kind (``"CODE"``/``"LLM"``/``"DECISION"``) for an evaluator object.
 
     Reads a ``create_evaluator`` object's ``_kind``/``kind`` (an ``AnnotatorKind`` or str) or a
-    ``phoenix.evals`` evaluator's ``source`` (``"llm"`` -> LLM, else CODE). Plain callables and
-    unknown objects default to CODE: a hoisted Python function is code, not an LLM judge.
+    ``phoenix.evals`` evaluator's ``source`` (``"llm"`` -> LLM, ``"decision"`` -> DECISION, else
+    CODE). Plain callables and unknown objects default to CODE: a hoisted Python function is code,
+    not an LLM judge.
     """
     kind: Any = getattr(evaluator, "_kind", None)
     if kind is None:
         kind = getattr(evaluator, "kind", None)
     if kind is not None:
         text = str(getattr(kind, "value", kind)).upper()
+        if "DECISION" in text:
+            return "DECISION"
         return "LLM" if "LLM" in text else "CODE"
     source = getattr(evaluator, "source", None)
     if isinstance(source, str):
-        return "LLM" if source.lower() == "llm" else "CODE"
+        if source.lower() == "llm":
+            return "LLM"
+        if source.lower() == "decision":
+            return "DECISION"
     return "CODE"
 
 

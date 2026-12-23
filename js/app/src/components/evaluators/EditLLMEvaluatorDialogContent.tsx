@@ -130,7 +130,6 @@ export const EditLLMEvaluatorDialogContent = ({
           <EvaluatorRecordInputMappingDock
             recordKind="dataset"
             evaluatorKind="prompt"
-            canDescribeInputs={false}
           />
         ) : undefined)
       }

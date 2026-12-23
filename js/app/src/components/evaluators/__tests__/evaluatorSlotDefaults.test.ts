@@ -108,36 +108,6 @@ describe("evaluator slot defaults", () => {
 });
 
 describe("getEvaluatorInputPlaceholder", () => {
-  it("shows saved text, even on a default input, since the text is what it reads", () => {
-    expect(
-      getEvaluatorInputPlaceholder({
-        variableName: "output",
-        recordKind: "span",
-        isRequired: true,
-        literal: "pinned",
-      })
-    ).toBe('"pinned"');
-    expect(
-      getEvaluatorInputPlaceholder({
-        variableName: "threshold",
-        recordKind: "span",
-        isRequired: false,
-        literal: 0.5,
-      })
-    ).toBe("0.5");
-  });
-
-  it("keeps long text to one line", () => {
-    const placeholder = getEvaluatorInputPlaceholder({
-      variableName: "rubric",
-      recordKind: "span",
-      isRequired: true,
-      literal: "Grade the response. ".repeat(20),
-    });
-    expect(placeholder.length).toBe(60);
-    expect(placeholder.endsWith("…")).toBe(true);
-  });
-
   it("names the default field, or says whether the input can be left empty", () => {
     expect(
       getEvaluatorInputPlaceholder({

@@ -69,13 +69,16 @@ function toSourceSelection(
  *
  * `initialEvaluator` edits an existing evaluator. `sourceEvaluator` starts a
  * new one with that evaluator's decision version and scoring.
+ * `initialPolicy` starts a new one with that scoring.
  */
 export function useDecisionEvaluatorDraft({
   initialEvaluator,
   sourceEvaluator,
+  initialPolicy,
 }: {
   initialEvaluator?: DecisionEvaluatorData;
   sourceEvaluator?: DecisionEvaluatorData;
+  initialPolicy?: DecisionScoringConfigValue;
 }) {
   const playground = usePlaygroundStore();
   const instance = usePlaygroundContext((state) => state.instances[0]);
@@ -89,7 +92,9 @@ export function useDecisionEvaluatorDraft({
   const seedEvaluator = initialEvaluator ?? sourceEvaluator;
   const [policyDraft, setPolicyDraft] =
     useState<DecisionScoringConfigValue | null>(
-      seedEvaluator ? policyOutputToInput(seedEvaluator.scoringConfig) : null
+      seedEvaluator
+        ? policyOutputToInput(seedEvaluator.scoringConfig)
+        : (initialPolicy ?? null)
     );
   const [selectedTagName, setSelectedTagName] = useState<string | null>(null);
   const [loadedVersionId, setLoadedVersionId] = useState(
@@ -248,3 +253,12 @@ export function useDecisionEvaluatorDraft({
 export type DecisionEvaluatorDraft = ReturnType<
   typeof useDecisionEvaluatorDraft
 >;
+
+/** Why a form whose Decision version is still loading cannot save yet. */
+export function getDecisionPendingReason(
+  draft: DecisionEvaluatorDraft
+): string | null {
+  return draft.isLoading || !draft.isVersionReady
+    ? "the form is still loading its Decision version; try again in a moment."
+    : null;
+}

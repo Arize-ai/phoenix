@@ -1,0 +1,17 @@
+[project]
+name = "docs-example-ragas"
+version = "0.0.0"
+description = "Runnable code behind the Ragas integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-client",
+  "arize-phoenix-otel",
+  "openinference-instrumentation-openai-agents>=2.9.4",
+  "openai-agents>=0.28.0",
+  "openai>=3.74.1",
+  "ragas>=0.4.4",
+  "pandas>=3.1.2",
+]
+
+[tool.uv]
+package = false

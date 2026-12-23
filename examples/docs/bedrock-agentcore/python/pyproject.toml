@@ -1,0 +1,15 @@
+[project]
+name = "docs-example-bedrock-agentcore"
+version = "0.0.0"
+description = "Runnable code behind the Bedrock AgentCore integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "bedrock-agentcore>=1.30.0",
+  "bedrock-agentcore-starter-toolkit>=0.3.15",
+  "openinference-instrumentation-strands-agents>=0.1.27",
+  "strands-agents>=1.70.0",
+  "arize-phoenix-otel",
+]
+
+[tool.uv]
+package = false

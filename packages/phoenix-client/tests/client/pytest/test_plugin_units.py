@@ -217,7 +217,7 @@ class TestEnvBool:
 
 
 class TestAnnotatorKind:
-    """_annotator_kind_for derives CODE/LLM from the evaluator instead of defaulting to LLM."""
+    """_annotator_kind_for derives CODE/LLM/DECISION from the evaluator instead of defaulting."""
 
     def test_plain_callable_is_code(self) -> None:
         from phoenix.client.pytest._context import (
@@ -245,6 +245,31 @@ class TestAnnotatorKind:
 
         assert _annotator_kind_for(llm_ev) == "LLM"
         assert _annotator_kind_for(code_ev) == "CODE"
+
+    def test_decision_kind_is_honored(self) -> None:
+        from phoenix.client.pytest._context import (
+            _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
+        )
+        from phoenix.client.resources.experiments.evaluators import create_evaluator
+
+        @create_evaluator(kind="DECISION", name="decide")
+        def decision_ev(output: Any) -> float:
+            return 1.0
+
+        assert _annotator_kind_for(decision_ev) == "DECISION"
+
+    def test_evals_evaluator_source_maps_to_kind(self) -> None:
+        from phoenix.client.pytest._context import (
+            _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
+        )
+
+        class _FakeEvalsEvaluator:
+            def __init__(self, source: str) -> None:
+                self.source = source
+
+        assert _annotator_kind_for(_FakeEvalsEvaluator("llm")) == "LLM"
+        assert _annotator_kind_for(_FakeEvalsEvaluator("decision")) == "DECISION"
+        assert _annotator_kind_for(_FakeEvalsEvaluator("heuristic")) == "CODE"
 
 
 class TestInvokeEvaluator:

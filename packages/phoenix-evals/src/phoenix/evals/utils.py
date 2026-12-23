@@ -388,6 +388,8 @@ def _format_score_data(
                 annotator_kind = "LLM"
             elif source_or_kind == "human":
                 annotator_kind = "HUMAN"
+            elif source_or_kind == "decision":
+                annotator_kind = "DECISION"
 
     # Add annotation name and kind columns
     eval_df["annotation_name"] = score_display_name

@@ -14,6 +14,7 @@ import { DecisionMenu } from "@phoenix/components/evaluators/decision/DecisionMe
 import { DecisionScoringConfigEditor } from "@phoenix/components/evaluators/decision/DecisionScoringConfigEditor";
 import { DecisionVersionPicker } from "@phoenix/components/evaluators/decision/DecisionVersionPicker";
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
+import { useEvaluatorModelTypeSwitch } from "@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import {
   createDecisionDraft,
@@ -47,6 +48,7 @@ export function DecisionEvaluatorForm({
   const { initialEvaluator } = draft;
   const evaluatorStore = useEvaluatorStoreInstance();
   const playgroundStore = usePlaygroundStore();
+  const switchModelType = useEvaluatorModelTypeSwitch();
   const [showAllDecisionErrors, setShowAllDecisionErrors] = useState(false);
   const triggerDecisionValidation = useCallback(async () => {
     setShowAllDecisionErrors(true);
@@ -128,9 +130,10 @@ export function DecisionEvaluatorForm({
           <Suspense fallback={<Loading size="S" />}>
             <PlaygroundInstanceModelControls
               instanceId={DECISION_EVALUATOR_DRAFT_INSTANCE_ID}
-              modelTypes="DECISION"
+              modelTypes={switchModelType ? "CHAT_OR_DECISION" : "DECISION"}
               credentialSource="server"
               routing="configured"
+              onModelTypeChange={switchModelType ?? undefined}
             />
           </Suspense>
         </Flex>

@@ -8,8 +8,13 @@ import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
 import type { EvaluatorPlaygroundProviderQuery } from "@phoenix/components/evaluators/__generated__/EvaluatorPlaygroundProviderQuery.graphql";
 import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluators/CodeEvaluatorAnnotationSection";
 import { getSpanEvaluatorDefaultMessages } from "@phoenix/components/evaluators/EvaluatorChatTemplate/utils";
+import type { EvaluatorDraftSource } from "@phoenix/components/evaluators/evaluatorDuplicate";
+import type { SwitchEvaluatorModelType } from "@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext";
+import type { useModelMenuDataQuery } from "@phoenix/components/generative/__generated__/useModelMenuDataQuery.graphql";
+import { getDefaultInvocationConfig } from "@phoenix/components/playground/providerAdapters";
 import { TemplateFormats } from "@phoenix/components/templateEditor/constants";
 import { AgentContext, AgentProvider } from "@phoenix/contexts/AgentContext";
+import { CredentialsProvider } from "@phoenix/contexts/CredentialsContext";
 import { PreferencesProvider } from "@phoenix/contexts/PreferencesContext";
 import { ThemeContext } from "@phoenix/contexts/ThemeContext";
 import type { CreateProjectCodeEvaluatorDialogContentQuery } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentQuery.graphql";
@@ -21,6 +26,10 @@ import { ProjectEvaluatorSlideover } from "@phoenix/pages/project/evaluators/Pro
 import { createAgentStore } from "@phoenix/store/agentStore";
 import { DEFAULT_LLM_EVALUATOR_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 import type { PlaygroundStore } from "@phoenix/store/playground";
+import {
+  selectPlaygroundInstanceDecisionPrompt,
+  selectPlaygroundInstanceMessages,
+} from "@phoenix/store/playground/selectors";
 
 const {
   failure,
@@ -28,6 +37,8 @@ const {
   createLlmEvaluator,
   refetch,
   playgroundStoreRef,
+  decisionPlaygroundStoreRef,
+  modelTypeSwitchRef,
   filterEditor,
 } = vi.hoisted(() => ({
   /** The error every create or attach fails with; null lets them succeed. */
@@ -36,6 +47,10 @@ const {
   createLlmEvaluator: vi.fn(),
   refetch: vi.fn(() => Promise.resolve()),
   playgroundStoreRef: { current: null as PlaygroundStore | null },
+  decisionPlaygroundStoreRef: { current: null as PlaygroundStore | null },
+  modelTypeSwitchRef: {
+    current: null as SwitchEvaluatorModelType | null,
+  },
   filterEditor: {
     onFilterConditionChange: null as ((condition: string) => void) | null,
   },
@@ -61,8 +76,8 @@ vi.mock("react-relay", async (importOriginal) => ({
   useRelayEnvironment: () => ({ commitUpdate: vi.fn() }),
 }));
 vi.mock("@phoenix/pages/project/evaluators/createProjectLlmEvaluator", () => ({
-  createProjectLlmEvaluator: () => {
-    createLlmEvaluator();
+  createProjectLlmEvaluator: (args: unknown) => {
+    createLlmEvaluator(args);
     return failure.error
       ? Promise.reject(failure.error)
       : Promise.resolve({ id: "evaluator-1", name: "correctness" });
@@ -83,15 +98,38 @@ vi.mock(
   async (importOriginal) => {
     const { usePlaygroundStore } =
       await import("@phoenix/contexts/PlaygroundContext");
+    const { useEvaluatorModelTypeSwitch } =
+      await import("@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext");
     const { ProjectEvaluatorScopeFieldGroup } =
       await import("@phoenix/pages/project/evaluators/ProjectEvaluatorScopeFields");
+    const { EvaluatorNameInput } =
+      await import("@phoenix/components/evaluators/EvaluatorNameInput");
     type ScopeProps = ComponentProps<typeof ProjectEvaluatorScopeFieldGroup>;
     return {
       ...(await importOriginal<object>()),
       // Stands in for the prompt editor, which writes through this store.
       ProjectLlmEvaluatorFormSections: (scopeProps: ScopeProps) => {
         playgroundStoreRef.current = usePlaygroundStore();
+        modelTypeSwitchRef.current = useEvaluatorModelTypeSwitch();
         return <ProjectEvaluatorScopeFieldGroup {...scopeProps} />;
+      },
+      // Stands in for the decision editor, which writes through this store.
+      ProjectDecisionEvaluatorFormSections: ({
+        projectId,
+        scope,
+        onScopeChange,
+        onFilterValidityChange,
+      }: ScopeProps) => {
+        decisionPlaygroundStoreRef.current = usePlaygroundStore();
+        modelTypeSwitchRef.current = useEvaluatorModelTypeSwitch();
+        return (
+          <ProjectEvaluatorScopeFieldGroup
+            projectId={projectId}
+            scope={scope}
+            onScopeChange={onScopeChange}
+            onFilterValidityChange={onFilterValidityChange}
+          />
+        );
       },
       ProjectCodeEvaluatorFormSections: ({
         projectId,
@@ -99,12 +137,15 @@ vi.mock(
         onScopeChange,
         onFilterValidityChange,
       }: ScopeProps) => (
-        <ProjectEvaluatorScopeFieldGroup
-          projectId={projectId}
-          scope={scope}
-          onScopeChange={onScopeChange}
-          onFilterValidityChange={onFilterValidityChange}
-        />
+        <>
+          <EvaluatorNameInput />
+          <ProjectEvaluatorScopeFieldGroup
+            projectId={projectId}
+            scope={scope}
+            onScopeChange={onScopeChange}
+            onFilterValidityChange={onFilterValidityChange}
+          />
+        </>
       ),
     };
   }
@@ -168,6 +209,12 @@ const queryData: Record<string, unknown> = {
       },
     ],
   } satisfies CreateProjectCodeEvaluatorDialogContentQuery["response"],
+  useModelMenuDataQuery: {
+    generativeModelCustomProviders: { edges: [] },
+    modelProviders: [],
+    playgroundModels: [],
+    decisionModels: [],
+  } satisfies useModelMenuDataQuery["response"],
 };
 
 const SERVER_MESSAGE =
@@ -308,6 +355,19 @@ describe("Creating a project evaluator that fails", () => {
     failure.error = error;
     await submit(creationMode);
     expect(failureBannerText()).toBe(banner);
+  });
+
+  it("a code evaluator with no name is not sent and its errors are flagged", async () => {
+    failure.error = null;
+    commitMutation.mockClear();
+    await submit({
+      ...codeCopy,
+      initialState: { ...codeCopy.initialState, copyName: "" },
+    });
+    expect(commitMutation).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(
+      "Please fix the highlighted errors before submitting."
+    );
   });
 });
 
@@ -721,6 +781,286 @@ describe("Closing a project evaluator form", () => {
     );
     await pressButton("Saved");
     expect(isDiscardDialogOpen()).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("Switching a new project evaluator between an LLM and a decision model", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const onOpenChange = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    modelTypeSwitchRef.current = null;
+    decisionPlaygroundStoreRef.current = null;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+  const render = (creationMode: ProjectEvaluatorCreationMode) =>
+    act(async () =>
+      root.render(
+        <ThemeContext.Provider
+          value={{
+            theme: "light",
+            themeMode: "light",
+            systemTheme: "light",
+            setThemeMode: vi.fn(),
+          }}
+        >
+          <PreferencesProvider>
+            <CredentialsProvider>
+              <AgentProvider>
+                <MemoryRouter>
+                  <CreateProjectEvaluatorSlideover
+                    isOpen
+                    onOpenChange={onOpenChange}
+                    projectId="project-1"
+                    creationMode={creationMode}
+                    onCreated={vi.fn()}
+                  />
+                </MemoryRouter>
+              </AgentProvider>
+            </CredentialsProvider>
+          </PreferencesProvider>
+        </ThemeContext.Provider>
+      )
+    );
+  const switchModelType = (model: Parameters<SwitchEvaluatorModelType>[0]) => {
+    const switchToModel = modelTypeSwitchRef.current;
+    invariant(switchToModel, "the form offers the other kind's models");
+    return act(async () => switchToModel(model));
+  };
+  const correctnessTemplate: Extract<
+    ProjectEvaluatorCreationMode,
+    { kind: "template" }
+  > = {
+    ...llmTemplate,
+    initialState: {
+      ...llmTemplate.initialState,
+      defaultMessages: [
+        { id: 1, role: "user", content: "Is the answer correct?\n{{output}}" },
+      ],
+      outputConfigs: [
+        {
+          name: "correctness",
+          optimizationDirection: "MAXIMIZE",
+          values: [
+            { label: "correct", score: 1 },
+            { label: "incorrect", score: 0 },
+          ],
+        },
+      ],
+    },
+  };
+
+  it("turns a template's prompt and labels into a decision, and restores the prompt when switched back", async () => {
+    await render(correctnessTemplate);
+    await switchModelType({
+      provider: "TYPESAFE",
+      modelName: "jev-latest",
+      modelType: "DECISION",
+    });
+    const decisionState = decisionPlaygroundStoreRef.current?.getState();
+    invariant(decisionState, "the decision form is open");
+    const decisionPrompt = selectPlaygroundInstanceDecisionPrompt(
+      decisionState.instances[0].id
+    )(decisionState);
+    expect(decisionPrompt?.state.text).toBe(
+      "Is the answer correct?\n{{output}}"
+    );
+    expect(decisionPrompt?.questions[0]).toMatchObject({
+      type: "choice",
+      name: "correctness",
+    });
+    expect(
+      decisionPrompt?.questions[0].choices.map(({ value }) => value)
+    ).toEqual(["correct", "incorrect"]);
+    expect(decisionState.instances[0].model).toMatchObject({
+      provider: "TYPESAFE",
+      modelName: "jev-latest",
+    });
+
+    await switchModelType({
+      provider: "OPENAI",
+      modelName: "gpt-4o",
+      modelType: "CHAT",
+    });
+    const llmState = playgroundStoreRef.current?.getState();
+    invariant(llmState, "the LLM form is open");
+    expect(
+      selectPlaygroundInstanceMessages(llmState.instances[0].id)(llmState).map(
+        ({ role, content }) => ({ role, content })
+      )
+    ).toEqual([
+      { role: "user", content: "Is the answer correct?\n{{output}}" },
+    ]);
+  });
+
+  it("asks before discarding a form that switched kind", async () => {
+    await render(correctnessTemplate);
+    await switchModelType({
+      provider: "TYPESAFE",
+      modelName: "jev-latest",
+      modelType: "DECISION",
+    });
+    await act(() => {
+      document
+        .querySelector('[role="dialog"]')
+        ?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+        );
+    });
+    expect(
+      document.querySelector('[role="dialog"][aria-label="Discard changes"]')
+    ).not.toBeNull();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("Duplicating a project evaluator", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const onOpenChange = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    failure.error = null;
+    modelTypeSwitchRef.current = null;
+    playgroundStoreRef.current = null;
+    decisionPlaygroundStoreRef.current = null;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+  const source: Extract<EvaluatorDraftSource, { kind: "LLM" }> = {
+    kind: "LLM",
+    fields: {
+      globalName: "correctness_copy",
+      description: "Whether the answer is correct.",
+      inputMapping: {
+        pathMapping: { output: "attributes.output.value" },
+        literalMapping: {},
+      },
+      inputDescriptions: {},
+    },
+    draft: {
+      messages: getSpanEvaluatorDefaultMessages().map(({ role, content }) => ({
+        role,
+        content,
+      })),
+      templateFormat: TemplateFormats.Mustache,
+      outputConfigs: [
+        {
+          name: "correctness",
+          optimizationDirection: "MAXIMIZE",
+          values: [
+            { label: "correct", score: 1 },
+            { label: "incorrect", score: 0 },
+          ],
+        },
+      ],
+      includeExplanation: true,
+      model: {
+        provider: "OPENAI",
+        modelName: "gpt-4o",
+        customProvider: null,
+        invocationParameters: {
+          ...getDefaultInvocationConfig("OPENAI"),
+          temperature: 0.2,
+        },
+      },
+    },
+  };
+  const duplicate: ProjectEvaluatorCreationMode = {
+    kind: "duplicate",
+    initialState: {
+      sourceName: "correctness",
+      sourceKind: "LLM",
+      scope: {
+        targetType: "SPAN",
+        filterCondition: "",
+        samplingRate: 0.5,
+        evaluationDelaySeconds: 30,
+        tracingEnabled: false,
+      },
+      seed: { ...source, origin: null },
+    },
+  };
+  const render = (creationMode: ProjectEvaluatorCreationMode) =>
+    act(async () =>
+      root.render(
+        <ThemeContext.Provider
+          value={{
+            theme: "light",
+            themeMode: "light",
+            systemTheme: "light",
+            setThemeMode: vi.fn(),
+          }}
+        >
+          <PreferencesProvider>
+            <CredentialsProvider>
+              <AgentProvider>
+                <MemoryRouter>
+                  <CreateProjectEvaluatorSlideover
+                    isOpen
+                    onOpenChange={onOpenChange}
+                    projectId="project-1"
+                    creationMode={creationMode}
+                    onCreated={vi.fn()}
+                  />
+                </MemoryRouter>
+              </AgentProvider>
+            </CredentialsProvider>
+          </PreferencesProvider>
+        </ThemeContext.Provider>
+      )
+    );
+  const getDialogLabel = () =>
+    document.querySelector('[role="dialog"]')?.getAttribute("aria-label");
+
+  it("creates the duplicate with the source's input mapping and scope", async () => {
+    await render(duplicate);
+    expect(getDialogLabel()).toBe("Duplicate “correctness”");
+    const create = Array.from(document.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Create"
+    );
+    invariant(create, "the form can be submitted");
+    await act(async () => create.click());
+    expect(createLlmEvaluator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          name: "correctness_copy",
+          inputMapping: {
+            pathMapping: { output: "attributes.output.value" },
+            literalMapping: {},
+          },
+          samplingRate: 0.5,
+          tracingEnabled: false,
+        }),
+      })
+    );
+  });
+
+  it("closes a duplicate that wasn't edited without asking", async () => {
+    await render(duplicate);
+    await act(() => {
+      document
+        .querySelector('[role="dialog"]')
+        ?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+        );
+    });
+    expect(
+      document.querySelector('[role="dialog"][aria-label="Discard changes"]')
+    ).toBeNull();
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

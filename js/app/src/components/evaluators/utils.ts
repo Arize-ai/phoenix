@@ -8,7 +8,7 @@ import type { AnnotationConfig as TypedAnnotationConfig } from "@phoenix/compone
 import type {
   AnnotationConfigInput,
   CreateDatasetLLMEvaluatorInput,
-} from "@phoenix/components/dataset/__generated__/CreateLLMDatasetEvaluatorSlideover_createLLMEvaluatorMutation.graphql";
+} from "@phoenix/components/dataset/__generated__/CreateDatasetEvaluatorDialog_createLLMEvaluatorMutation.graphql";
 import type { UpdateDatasetLLMEvaluatorInput } from "@phoenix/components/dataset/__generated__/EditLLMDatasetEvaluatorSlideover_updateLLMEvaluatorMutation.graphql";
 import type { utils_datasetExampleToEvaluatorInput_example$key } from "@phoenix/components/evaluators/__generated__/utils_datasetExampleToEvaluatorInput_example.graphql";
 import { getInstancePromptParamsFromStore } from "@phoenix/components/playground/playgroundPromptUtils";
@@ -75,21 +75,6 @@ export function getInputDescriptionsFromSchema(
 // TODO: support opening a decision evaluator as a playground evaluator task.
 export function canOpenEvaluatorInPlayground(kind: EvaluatorKind): boolean {
   return kind !== "BUILTIN" && kind !== "DECISION";
-}
-
-/**
- * Drops the path of each variable that also has a literal. The server uses
- * the literal, so the path never applies.
- */
-export function dropPathsShadowedByLiterals(
-  inputMapping: EvaluatorInputMapping
-): EvaluatorInputMapping {
-  const pathMapping = Object.fromEntries(
-    Object.entries(inputMapping.pathMapping).filter(
-      ([variable]) => !Object.hasOwn(inputMapping.literalMapping, variable)
-    )
-  );
-  return { ...inputMapping, pathMapping };
 }
 
 /** Returns whether a mapping value survives persistence. */

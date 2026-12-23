@@ -9,6 +9,9 @@ import {
   Icon,
   Icons,
   Popover,
+  Tooltip,
+  TooltipArrow,
+  TooltipTrigger,
   View,
 } from "@phoenix/components";
 import { useNotifySuccess } from "@phoenix/contexts";
@@ -32,16 +35,22 @@ export function NewDatasetButton({
         setIsOpen(isOpen);
       }}
     >
-      <Button
-        variant="primary"
-        size="M"
-        leadingVisual={<Icon svg={<Icons.PlusCircle />} />}
-        aria-label="Create a new dataset"
-        onPress={() => {
-          setError(null);
-          setIsOpen(true);
-        }}
-      />
+      <TooltipTrigger>
+        <Button
+          variant="primary"
+          size="M"
+          leadingVisual={<Icon svg={<Icons.Plus />} />}
+          aria-label="Create a new dataset"
+          onPress={() => {
+            setError(null);
+            setIsOpen(true);
+          }}
+        />
+        <Tooltip>
+          <TooltipArrow />
+          Create a new dataset
+        </Tooltip>
+      </TooltipTrigger>
       <Popover
         placement="bottom right"
         css={css`

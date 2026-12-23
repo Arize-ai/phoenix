@@ -8,11 +8,10 @@
   no seam. The copy is hidden from assistive technology and the tab order.
 
   <PartsMarquee set="integrations" /> and <PartsMarquee set="deployments" />
-  show the lists that the home and integrations pages share. To show another
-  list, pass rows={[{ label, reverse, parts }]}, where each part is
-  { name, href, logo } and logo is a card in cards.toml. Mintlify does not
-  resolve one snippet export from inside another, so the lists live in the
-  component.
+  show the shared lists. To show another list, pass
+  rows={[{ label, reverse, parts }]}, where each part is { name, href, logo }
+  and logo is a card in cards.toml. Mintlify does not resolve one snippet
+  export from inside another, so the lists live in the component.
 */
 
 export const PartsMarquee = ({ set, rows }) => {
@@ -24,21 +23,21 @@ export const PartsMarquee = ({ set, rows }) => {
         {
           label: "Agent frameworks",
           parts: [
-            { name: "LangGraph", href: "/docs/phoenix/integrations/python/langgraph", logo: "langgraph" },
-            { name: "Claude Agent SDK", href: "/docs/phoenix/integrations/typescript/claude-agent-sdk", logo: "claude" },
-            { name: "OpenAI Agents SDK", href: "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing", logo: "openai" },
-            { name: "Vercel AI SDK", href: "/docs/phoenix/integrations/typescript/vercel", logo: "vercel" },
-            { name: "Mastra", href: "/docs/phoenix/integrations/typescript/mastra", logo: "mastra" },
-            { name: "LlamaIndex", href: "/docs/phoenix/integrations/python/llamaindex", logo: "llamaindex" },
-            { name: "LangChain", href: "/docs/phoenix/integrations/python/langchain", logo: "langchain" },
-            { name: "CrewAI", href: "/docs/phoenix/integrations/python/crewai", logo: "crewai" },
-            { name: "Google ADK", href: "/docs/phoenix/integrations/python/google-adk", logo: "adk" },
-            { name: "Pydantic AI", href: "/docs/phoenix/integrations/python/pydantic", logo: "pydantic" },
-            { name: "DSPy", href: "/docs/phoenix/integrations/python/dspy", logo: "dspy" },
-            { name: "Microsoft Agent Framework", href: "/docs/phoenix/integrations/python/microsoft-agent-framework", logo: "microsoft" },
-            { name: "Bedrock AgentCore", href: "/docs/phoenix/integrations/python/bedrock-agentcore", logo: "agentcore" },
-            { name: "LiveKit Agents", href: "/docs/phoenix/integrations/python/livekit-agents", logo: "livekit" },
-            { name: "Pipecat", href: "/docs/phoenix/integrations/python/pipecat", logo: "pipecat" },
+            { name: "LangGraph", href: "/docs/phoenix/integrations/agent-frameworks/langgraph", logo: "langgraph" },
+            { name: "Claude Agent SDK", href: "/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk", logo: "claude" },
+            { name: "OpenAI Agents", href: "/docs/phoenix/integrations/agent-frameworks/openai-agents", logo: "openai" },
+            { name: "Vercel AI SDK", href: "/docs/phoenix/integrations/agent-frameworks/vercel", logo: "vercel" },
+            { name: "Mastra", href: "/docs/phoenix/integrations/agent-frameworks/mastra", logo: "mastra" },
+            { name: "LlamaIndex", href: "/docs/phoenix/integrations/agent-frameworks/llamaindex", logo: "llamaindex" },
+            { name: "LangChain", href: "/docs/phoenix/integrations/agent-frameworks/langchain", logo: "langchain" },
+            { name: "CrewAI", href: "/docs/phoenix/integrations/agent-frameworks/crewai", logo: "crewai" },
+            { name: "Google ADK", href: "/docs/phoenix/integrations/agent-frameworks/google-adk", logo: "adk" },
+            { name: "Pydantic AI", href: "/docs/phoenix/integrations/agent-frameworks/pydantic", logo: "pydantic" },
+            { name: "DSPy", href: "/docs/phoenix/integrations/agent-frameworks/dspy", logo: "dspy" },
+            { name: "Microsoft Agent Framework", href: "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework", logo: "microsoft" },
+            { name: "Bedrock AgentCore", href: "/docs/phoenix/integrations/agent-frameworks/bedrock-agentcore", logo: "agentcore" },
+            { name: "LiveKit Agents", href: "/docs/phoenix/integrations/agent-frameworks/livekit-agents", logo: "livekit" },
+            { name: "Pipecat", href: "/docs/phoenix/integrations/agent-frameworks/pipecat", logo: "pipecat" },
           ],
         },
         {
@@ -55,8 +54,8 @@ export const PartsMarquee = ({ set, rows }) => {
             { name: "xAI", href: "/docs/phoenix/integrations/llm-providers/xai", logo: "xai" },
             { name: "Ollama", href: "/docs/phoenix/integrations/llm-providers/ollama", logo: "ollama" },
             { name: "vLLM", href: "/docs/phoenix/integrations/llm-providers/vllm", logo: "vllm" },
-            { name: "LiteLLM", href: "/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing", logo: "litellm" },
-            { name: "OpenRouter", href: "/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast", logo: "openrouter" },
+            { name: "LiteLLM", href: "/docs/phoenix/integrations/llm-providers/litellm", logo: "litellm" },
+            { name: "OpenRouter", href: "/docs/phoenix/integrations/llm-providers/openrouter", logo: "openrouter" },
           ],
         },
         {

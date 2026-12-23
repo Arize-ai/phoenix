@@ -684,8 +684,35 @@ class FStringFormatter(TemplateFormatter):
         return variable_types
 
 
+# Matches a `str.format` replacement field: a name, `.attr` and `[index]`
+# lookups, a conversion, and a standard format spec. Names accept anything
+# `str.format` accepts, such as `{user-name}`, except quotes and commas, which
+# keep JSON such as `{"key": "value"}` from matching.
+_DETECTABLE_F_STRING_FIELD_PATTERN = re.compile(
+    r"(?P<name>[^.\[\]!:'\",{}]+)"
+    r"(?:\.[^.\[\]!:'\",{}]+|\[[^\[\]{}]+\])*"
+    r"(?:![rsa])?"
+    r"(?::(?:.?[<>=^])?[-+ ]?z?#?0?\d*[,_]?(?:\.\d+)?[bcdeEfFgGnosxX%]?)?"
+)
+
+
+def _is_literal_field_name(name: str) -> bool:
+    """Checks whether a field name reads as a number or a Python constant."""
+    if name in ("True", "False", "None"):
+        return True
+    try:
+        float(name)
+    except ValueError:
+        return False
+    return True
+
+
 def detect_template_format(template: str) -> TemplateFormat:
     """Detect whether a template uses mustache ({{variable}}) or f-string ({variable}) format.
+
+    A single-brace field counts as an f-string variable when it's a valid
+    replacement field, such as `{user.name}`, `{items[0]}`, or `{score:.2f}`.
+    JSON objects such as `{"key": "value"}` don't count.
 
     **Note**: Escaped JSON in f-strings ({{...}}) looks identical to mustache variables.
     Use explicit template_format parameter for ambiguous cases.
@@ -716,16 +743,8 @@ def detect_template_format(template: str) -> TemplateFormat:
     for match in fstring_matches:
         content = match.strip()
 
-        if any(char in content for char in ['"', "'", ":", ",", "[", "]"]):
-            continue
-
-        try:
-            float(content)
-            continue
-        except ValueError:
-            pass
-
-        if content in ["True", "False", "None"]:
+        field_match = _DETECTABLE_F_STRING_FIELD_PATTERN.fullmatch(content)
+        if field_match is None or _is_literal_field_name(field_match.group("name")):
             continue
 
         clear_fstring_vars.append(content)

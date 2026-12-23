@@ -36,6 +36,7 @@ import type { AllEvaluatorsTableQuery } from "@phoenix/pages/evaluators/all/__ge
 import { DatasetEvaluatorStatusCell } from "@phoenix/pages/evaluators/all/DatasetEvaluatorStatusCell";
 import { DeleteAllEvaluatorsDialog } from "@phoenix/pages/evaluators/all/DeleteAllEvaluatorsDialog";
 import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
+import { duplicateProjectEvaluatorPath } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 
@@ -294,6 +295,15 @@ export function AllEvaluatorsTable({
           evaluatorKind={row.original.kind}
           evaluatorName={row.original.name}
           onEdit={() => navigate(`${row.original.detailsPath}/edit`)}
+          onDuplicate={({ projectEvaluatorId, kind }) =>
+            navigate(
+              duplicateProjectEvaluatorPath({
+                projectRootPath: `/projects/${encodeURIComponent(row.original.attachedTo.id)}`,
+                projectEvaluatorId,
+                kind,
+              })
+            )
+          }
           onDeleted={refetch}
         />
       ) : (
@@ -303,6 +313,7 @@ export function AllEvaluatorsTable({
           evaluatorKind={row.original.kind}
           evaluatorName={row.original.name}
           onDeleted={refetch}
+          onDuplicated={refetch}
         />
       ),
   };

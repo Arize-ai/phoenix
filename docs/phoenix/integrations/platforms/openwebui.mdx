@@ -1,13 +1,108 @@
 ---
 title: "Open WebUI"
-sidebarTitle: "Overview"
-description: Open WebUI is a self-hosted, extensible AI chat interface that works with Ollama and OpenAI-compatible model APIs
+description: "Send the backend spans of a self-hosted Open WebUI deployment to Phoenix, to inspect route latency, database calls and outbound model requests."
 ---
 
-<Card title="Open WebUI" href="https://openwebui.com/" icon="globe" horizontal>
-  [](https://openwebui.com/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| None: environment variables only | FastAPI route, database, Redis and outbound HTTP spans | Open WebUI's [built-in OpenTelemetry export](https://docs.openwebui.com/getting-started/advanced-topics/monitoring/otel) |
+
+<Tabs>
+  <Tab title="Self-hosted" icon="server">
+    <Steps>
+      <Step title="Install">
+        [Open WebUI](https://openwebui.com/) is a self-hosted, extensible AI chat interface that works with Ollama and OpenAI-compatible model APIs. It can export OpenTelemetry traces for its backend services. Point its OTLP exporter at Phoenix to see the backend spans for each request. You do not change any code.
+
+        <Note>
+        Open WebUI's built-in backend telemetry captures service spans such as FastAPI routes, database calls, Redis calls, and outbound HTTP requests. It is not a full LLM conversation tracing integration by itself. See [Add richer LLM traces](#add-richer-llm-traces).
+        </Note>
+
+        You need:
+
+        - A self-hosted Open WebUI deployment.
+        - A running Phoenix instance that Open WebUI can reach. To run Phoenix next to Open WebUI, [self-host Phoenix](/docs/phoenix/self-hosting).
+
+        Note your Phoenix **endpoint**, for example `http://localhost:6006` for a local instance or `https://phoenix.example.com` for a deployed instance. If authentication is enabled, also get an **API key** from the settings page.
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set these environment variables on the Open WebUI service. They switch the exporter to OTLP over HTTP and send spans to Phoenix's `/v1/traces` endpoint:
+
+        ```bash
+        ENABLE_OTEL=true
+        ENABLE_OTEL_TRACES=true
+        OTEL_OTLP_SPAN_EXPORTER=http
+        OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:6006/v1/traces
+        OTEL_SERVICE_NAME=open-webui
+        OTEL_RESOURCE_ATTRIBUTES=openinference.project.name=open-webui
+        ```
+
+        `OTEL_RESOURCE_ATTRIBUTES` sets the Phoenix project through the `openinference.project.name` resource attribute. Without it, Open WebUI traces land in the `default` project.
+
+        <Note>
+        Open WebUI may attach `client.user.email` to authenticated spans. This setup sends those spans to Phoenix. If you don't want email addresses stored, remove this attribute before export with an OpenTelemetry Collector.
+        </Note>
+
+        <Note>
+        With `OTEL_OTLP_SPAN_EXPORTER=http`, Open WebUI uses `OTEL_EXPORTER_OTLP_ENDPOINT` as-is, so include the `/v1/traces` path. Open WebUI defaults to OTLP over gRPC. A self-hosted Phoenix also accepts gRPC on port `4317`, but HTTP works for every Phoenix deployment.
+        </Note>
+
+        If your Phoenix instance has authentication enabled, point the endpoint at your instance and pass your API key with the standard OpenTelemetry headers variable:
+
+        ```bash
+        OTEL_EXPORTER_OTLP_ENDPOINT=https://phoenix.example.com/v1/traces
+        OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20<your-phoenix-api-key>
+        ```
+
+        Leave `OTEL_BASIC_AUTH_USERNAME` and `OTEL_BASIC_AUTH_PASSWORD` unset. Open WebUI only falls back to `OTEL_EXPORTER_OTLP_HEADERS` when basic auth isn't configured.
+      </Step>
+      <Step title="Run your app">
+        Start Open WebUI with the environment variables set. To run it in a container, with tracing pointed at a Phoenix instance on the host:
+
+        ```bash
+        docker run -d --name open-webui \
+          -p 3000:8080 \
+          -e ENABLE_OTEL=true \
+          -e ENABLE_OTEL_TRACES=true \
+          -e OTEL_OTLP_SPAN_EXPORTER=http \
+          -e OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:6006/v1/traces \
+          -e OTEL_SERVICE_NAME=open-webui \
+          -e OTEL_RESOURCE_ATTRIBUTES=openinference.project.name=open-webui \
+          -v open-webui:/app/backend/data \
+          ghcr.io/open-webui/open-webui:main
+        ```
+
+        Use Open WebUI to trigger backend requests, such as signing in or sending a chat message.
+      </Step>
+      <Step title="See the trace">
+        Open the **`open-webui`** project in Phoenix. Spans appear as requests complete. Open WebUI's built-in OpenTelemetry instrumentation includes spans for:
+
+        - FastAPI routes
+        - SQLAlchemy database queries
+        - Redis calls
+        - outgoing HTTP requests made with `requests`, `httpx`, and `aiohttp`
+        - errors and latency on backend operations
+      </Step>
+    </Steps>
+
+    ### Add richer LLM traces
+
+    Open WebUI's built-in telemetry is useful for backend operations, but it doesn't include the full prompt, response, token, tool, and model metadata you expect from LLM observability. For richer LLM traces, instrument the model-provider path that Open WebUI calls:
+
+    - If Open WebUI sends traffic through an OpenAI-compatible gateway or provider, instrument that gateway or provider path with the matching [OpenInference integration](/docs/phoenix/integrations).
+    - If you maintain a custom Open WebUI Pipeline or filter, emit OpenTelemetry spans that follow [OpenInference semantic conventions](https://openinf.dev/spec/) and export them to Phoenix.
+    - If Open WebUI calls a local model server such as vLLM, also set up [vLLM tracing](/docs/phoenix/integrations/llm-providers/vllm).
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+- **No traces in Phoenix.** Confirm `ENABLE_OTEL=true`, `ENABLE_OTEL_TRACES=true`, and `OTEL_OTLP_SPAN_EXPORTER=http`, and that the Open WebUI container can reach the endpoint. The endpoint must end in `/v1/traces`.
+- **Traces land in the `default` project.** Confirm `OTEL_RESOURCE_ATTRIBUTES` includes `openinference.project.name=open-webui`.
+- **Spans appear but LLM details are limited.** Open WebUI's built-in telemetry is backend telemetry. Add OpenInference instrumentation to the provider, gateway, or custom Pipeline path for richer LLM spans.
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="Open WebUI Tracing" href="/docs/phoenix/integrations/platforms/openwebui/openwebui-tracing" />
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama.avif" href="/docs/phoenix/integrations/llm-providers/ollama" title="Ollama"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vllm.avif" href="/docs/phoenix/integrations/llm-providers/vllm" title="vLLM"/>
 </Columns>

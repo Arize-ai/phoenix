@@ -22,7 +22,11 @@ export function PlaygroundInstanceModelControls({
   modelTypes,
   credentialSource,
   routing,
-}: Pick<PlaygroundModelMenuProps, "modelTypes" | "credentialSource"> & {
+  onModelTypeChange,
+}: Pick<
+  PlaygroundModelMenuProps,
+  "modelTypes" | "credentialSource" | "onModelTypeChange"
+> & {
   instanceId: number;
   /** Defaults to "editable". */
   routing?: InstanceModelRouting;
@@ -52,6 +56,7 @@ export function PlaygroundInstanceModelControls({
           playgroundInstanceId={instanceId}
           modelTypes={modelTypes}
           credentialSource={credentialSource}
+          onModelTypeChange={onModelTypeChange}
         />
         {/* A decision instance has no sampling parameters, but its model
             name and endpoint are set here too. */}

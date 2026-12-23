@@ -7,16 +7,41 @@ import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/llmEvaluatorDra
 import { useTimeRange } from "@phoenix/components/datetime";
 import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluators/CodeEvaluatorAnnotationSection";
 import type { DecisionEvaluatorData } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
-import { getSpanEvaluatorDefaultMessages } from "@phoenix/components/evaluators/EvaluatorChatTemplate/utils";
+import {
+  getSpanEvaluatorDefaultMessages,
+  type StartingLlmModel,
+} from "@phoenix/components/evaluators/EvaluatorChatTemplate/utils";
 import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
-import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
+import {
+  type EvaluatorDuplicateKind,
+  getDuplicateEvaluatorTitle,
+} from "@phoenix/components/evaluators/evaluatorDuplicate";
+import {
+  EvaluatorRecordInputMappingDock,
+  InputMappingDockExpansionProvider,
+} from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { useLLMEvaluatorVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useLLMEvaluatorVariables";
+import {
+  type EvaluatorKindSharedFields,
+  type EvaluatorKindSwitch,
+  type LlmEvaluatorDraftSnapshot,
+  pickEvaluatorKindSharedFields,
+  readLlmEvaluatorDraft,
+  switchToDecisionEvaluator,
+  switchToLlmEvaluator,
+} from "@phoenix/components/evaluators/evaluatorKindSwitch";
+import { EvaluatorModelTypeSwitchProvider } from "@phoenix/components/evaluators/EvaluatorModelTypeSwitchContext";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
+import {
+  useEvaluatorFormDirtyCheck,
+  type EvaluatorFormDirtyCheck,
+} from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import {
   buildInputSchemaInput,
   createLLMEvaluatorPayload,
   getOutputConfigValidationErrors,
 } from "@phoenix/components/evaluators/utils";
+import type { ModelMenuValue } from "@phoenix/components/generative";
 import type { TemplateFormat } from "@phoenix/components/templateEditor/types";
 import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import {
@@ -56,12 +81,8 @@ import {
 import { ProjectLlmEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/ProjectLlmEvaluatorDialogContent";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
 import { useAttachProjectEvaluator } from "@phoenix/pages/project/evaluators/useAttachProjectEvaluator";
-import {
-  useEvaluatorFormDirtyCheck,
-  type EvaluatorFormDirtyCheck,
-} from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { useProjectEvaluatorAttachRegistration } from "@phoenix/pages/project/evaluators/useProjectEvaluatorAttachRegistration";
-import type { PlaygroundChatTemplate } from "@phoenix/store";
+import { generateMessageId, type PlaygroundChatTemplate } from "@phoenix/store";
 import {
   DEFAULT_DECISION_EVALUATOR_STORE_VALUES,
   DEFAULT_LLM_EVALUATOR_STORE_VALUES,
@@ -73,6 +94,8 @@ import type {
   CodeEvaluatorLanguage,
   EvaluatorInputMapping,
 } from "@phoenix/types";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types/evaluators";
+import { assertUnreachable } from "@phoenix/typeUtils";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 type SeededLlmEvaluatorInitialState = {
@@ -110,6 +133,16 @@ type SeededCodeEvaluatorInitialState = {
   inputDescriptions: Record<string, string>;
 };
 
+type DuplicateEvaluatorInitialState = {
+  /** The name of the project evaluator duplicated. */
+  sourceName: string;
+  sourceKind: EvaluatorDuplicateKind;
+  /** The duplicated project evaluator's own scope. */
+  scope: ProjectEvaluatorScope;
+  /** The draft the duplicate starts from, as the kind it is created as. */
+  seed: EvaluatorKindSwitch;
+};
+
 type CopiedDecisionEvaluatorInitialState = {
   copyName: string;
   description: string;
@@ -138,6 +171,10 @@ export type ProjectEvaluatorCreationMode =
       initialState: TemplateLlmEvaluatorInitialState;
     }
   | {
+      kind: "duplicate";
+      initialState: DuplicateEvaluatorInitialState;
+    }
+  | {
       kind: "code";
       evaluatorId: string;
       name: string;
@@ -151,10 +188,65 @@ export type ProjectEvaluatorCreationMode =
       inputDescriptions: Record<string, string>;
     };
 
-/** The slideover heading: the flow, and the kind of evaluator it creates. */
-function getProjectEvaluatorCreationTitle(
+/** Whether an evaluator created this way can switch between LLM and decision. */
+function canSwitchEvaluatorKind(
   creationMode: ProjectEvaluatorCreationMode
-): string {
+): boolean {
+  switch (creationMode.kind) {
+    case "scratch":
+    case "newDecision":
+    case "copyLlm":
+    case "copyDecision":
+    case "duplicate":
+    case "template":
+      return true;
+    case "newCode":
+    case "copyCode":
+    case "code":
+      return false;
+    default:
+      return assertUnreachable(creationMode);
+  }
+}
+
+/** The heading of a creation flow whose evaluator switched to `kind`. */
+function getSwitchedEvaluatorCreationTitle({
+  creationMode,
+  kind,
+}: {
+  creationMode: ProjectEvaluatorCreationMode;
+  kind: EvaluatorKindSwitch["kind"];
+}): string {
+  const kindLabel = kind === "LLM" ? "LLM" : "decision";
+  if (creationMode.kind === "duplicate") {
+    return getDuplicateEvaluatorTitle({ ...creationMode.initialState, kind });
+  }
+  if (creationMode.kind === "copyLlm") {
+    return `Copy “${creationMode.initialState.name}” as a ${kindLabel} evaluator`;
+  }
+  if (creationMode.kind === "copyDecision") {
+    return `Copy “${creationMode.initialState.evaluator.name}” as a ${kindLabel} evaluator`;
+  }
+  if (creationMode.kind === "template") {
+    return `Create “${creationMode.initialState.name}” evaluator`;
+  }
+  return `Create new ${kindLabel} evaluator`;
+}
+
+/** The slideover heading: the flow, and the kind of evaluator it creates. */
+function getProjectEvaluatorCreationTitle({
+  creationMode,
+  kindSwitch,
+}: {
+  creationMode: ProjectEvaluatorCreationMode;
+  kindSwitch: EvaluatorKindSwitch | null;
+}): string {
+  if (kindSwitch) {
+    return getSwitchedEvaluatorCreationTitle({
+      creationMode,
+      kind: kindSwitch.kind,
+    });
+  }
   if (creationMode.kind === "scratch") {
     return getCreateEvaluatorTitle("LLM");
   }
@@ -176,6 +268,9 @@ function getProjectEvaluatorCreationTitle(
   if (creationMode.kind === "template") {
     return `Create “${creationMode.initialState.name}” evaluator`;
   }
+  if (creationMode.kind === "duplicate") {
+    return `Duplicate “${creationMode.initialState.sourceName}”`;
+  }
   return `Add code evaluator “${creationMode.name}”`;
 }
 
@@ -189,50 +284,122 @@ export const CreateProjectEvaluatorSlideover = ({
   creationMode: ProjectEvaluatorCreationMode;
   /** Called once the evaluator exists, in place of `onOpenChange(false)`. */
   onCreated: () => void;
-} & Omit<ModalOverlayProps, "children">) => (
-  <ProjectEvaluatorSlideover
-    {...props}
-    title={getProjectEvaluatorCreationTitle(creationMode)}
-  >
-    {(close, registerDirtyCheck) => (
-      <CreateProjectEvaluatorDialogForMode
-        onClose={close}
-        onCreated={onCreated}
-        projectId={projectId}
-        creationMode={creationMode}
-        registerDirtyCheck={registerDirtyCheck}
-      />
-    )}
-  </ProjectEvaluatorSlideover>
-);
+} & Omit<ModalOverlayProps, "children">) => {
+  const [kindSwitch, setKindSwitch] = useState<EvaluatorKindSwitch | null>(() =>
+    creationMode.kind === "duplicate" ? creationMode.initialState.seed : null
+  );
+  return (
+    <ProjectEvaluatorSlideover
+      {...props}
+      title={getProjectEvaluatorCreationTitle({ creationMode, kindSwitch })}
+    >
+      {(close, registerDirtyCheck) => (
+        <CreateProjectEvaluatorDialog
+          onClose={close}
+          onCreated={onCreated}
+          projectId={projectId}
+          creationMode={creationMode}
+          registerDirtyCheck={registerDirtyCheck}
+          kindSwitch={kindSwitch}
+          onKindSwitch={
+            canSwitchEvaluatorKind(creationMode) ? setKindSwitch : undefined
+          }
+        />
+      )}
+    </ProjectEvaluatorSlideover>
+  );
+};
 
-function CreateProjectEvaluatorDialogForMode(
-  props: Parameters<typeof CreateProjectEvaluatorDialog>[0]
-) {
-  const { creationMode } = props;
-  if (
-    creationMode.kind === "scratch" ||
-    creationMode.kind === "copyLlm" ||
-    creationMode.kind === "template"
-  ) {
-    const defaultMessages =
-      creationMode.kind === "scratch"
-        ? getSpanEvaluatorDefaultMessages()
-        : creationMode.initialState.defaultMessages;
-    const templateFormat =
-      creationMode.kind === "scratch"
-        ? undefined
-        : creationMode.initialState.templateFormat;
-    return (
-      <EvaluatorPlaygroundProvider
-        defaultMessages={defaultMessages}
-        templateFormat={templateFormat}
-      >
-        <CreateProjectEvaluatorDialog {...props} />
-      </EvaluatorPlaygroundProvider>
-    );
+/** The messages and format an LLM evaluator created this way starts with. */
+function getLlmEvaluatorStartingTemplate({
+  creationMode,
+  kindSwitch,
+}: {
+  creationMode: ProjectEvaluatorCreationMode;
+  kindSwitch: EvaluatorKindSwitch | null;
+}): {
+  defaultMessages?: PlaygroundChatTemplate["messages"];
+  templateFormat?: TemplateFormat;
+  defaultModel?: StartingLlmModel;
+} {
+  if (kindSwitch?.kind === "LLM") {
+    return {
+      defaultMessages: kindSwitch.draft.messages.map((message) => ({
+        ...message,
+        id: generateMessageId(),
+      })),
+      templateFormat: kindSwitch.draft.templateFormat,
+      defaultModel: kindSwitch.draft.model,
+    };
   }
-  return <CreateProjectEvaluatorDialog {...props} />;
+  if (creationMode.kind === "copyLlm" || creationMode.kind === "template") {
+    return {
+      defaultMessages: creationMode.initialState.defaultMessages,
+      templateFormat: creationMode.initialState.templateFormat,
+    };
+  }
+  return { defaultMessages: getSpanEvaluatorDefaultMessages() };
+}
+
+/** The store an evaluator that switched kind starts with. */
+function getSwitchedEvaluatorStoreValues({
+  kindSwitch,
+  recordKind,
+}: {
+  kindSwitch: EvaluatorKindSwitch;
+  recordKind: ProjectEvaluatorRecordKind;
+}): EvaluatorStoreProps {
+  const evaluatorMappingSource = defaultEvaluatorMappingSourceState(recordKind);
+  if (kindSwitch.kind === "DECISION") {
+    return {
+      ...DEFAULT_DECISION_EVALUATOR_STORE_VALUES,
+      evaluator: {
+        ...DEFAULT_DECISION_EVALUATOR_STORE_VALUES.evaluator,
+        ...kindSwitch.fields,
+      },
+      evaluatorMappingSource,
+    };
+  }
+  return {
+    ...DEFAULT_LLM_EVALUATOR_STORE_VALUES,
+    evaluator: {
+      ...DEFAULT_LLM_EVALUATOR_STORE_VALUES.evaluator,
+      ...kindSwitch.fields,
+      includeExplanation: kindSwitch.draft.includeExplanation,
+    },
+    outputConfigs: kindSwitch.draft.outputConfigs,
+    evaluatorMappingSource,
+  };
+}
+
+/** Which form the dialog shows: the switched kind's, else the creation mode's. */
+function getCreationFormKind({
+  creationMode,
+  kindSwitch,
+}: {
+  creationMode: ProjectEvaluatorCreationMode;
+  kindSwitch: EvaluatorKindSwitch | null;
+}): "LLM" | "DECISION" | "CODE" {
+  if (kindSwitch) {
+    return kindSwitch.kind;
+  }
+  switch (creationMode.kind) {
+    case "scratch":
+    case "copyLlm":
+    case "template":
+      return "LLM";
+    case "newDecision":
+    case "copyDecision":
+      return "DECISION";
+    case "duplicate":
+      return creationMode.initialState.seed.kind;
+    case "newCode":
+    case "copyCode":
+    case "code":
+      return "CODE";
+    default:
+      return assertUnreachable(creationMode);
+  }
 }
 
 const CreateProjectEvaluatorDialog = ({
@@ -241,29 +408,46 @@ const CreateProjectEvaluatorDialog = ({
   projectId,
   creationMode,
   registerDirtyCheck,
+  kindSwitch,
+  onKindSwitch,
 }: {
   onClose: () => void;
   onCreated: () => void;
   projectId: string;
   creationMode: ProjectEvaluatorCreationMode;
   registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
+  /** The kind the evaluator switched to, and the draft it starts from. */
+  kindSwitch: EvaluatorKindSwitch | null;
+  /** Switches the evaluator's kind; left out when it can't switch. */
+  onKindSwitch?: (kindSwitch: EvaluatorKindSwitch) => void;
 }) => {
   const notifySuccess = useNotifySuccess();
+  const [kindSwitchRevision, setKindSwitchRevision] = useState(0);
   const templateState =
     creationMode.kind === "template" ? creationMode.initialState : null;
   const initialTargetType = templateState?.targetType ?? "SPAN";
-  const [scope, setScope] = useState<ProjectEvaluatorScope>(() => ({
-    targetType: initialTargetType,
-    filterCondition:
-      templateState?.filterCondition ??
-      getDefaultProjectEvaluatorFilterCondition(initialTargetType),
-    samplingRate: 1,
-    evaluationDelaySeconds: DEFAULT_EVALUATION_DELAY_SECONDS,
-    tracingEnabled: true,
-  }));
+  const [scope, setScope] = useState<ProjectEvaluatorScope>(() =>
+    creationMode.kind === "duplicate"
+      ? creationMode.initialState.scope
+      : {
+          targetType: initialTargetType,
+          filterCondition:
+            templateState?.filterCondition ??
+            getDefaultProjectEvaluatorFilterCondition(initialTargetType),
+          samplingRate: 1,
+          evaluationDelaySeconds: DEFAULT_EVALUATION_DELAY_SECONDS,
+          tracingEnabled: true,
+        }
+  );
 
   // oxlint-disable-next-line complexity
   const initialState = (() => {
+    if (kindSwitch) {
+      return getSwitchedEvaluatorStoreValues({
+        kindSwitch,
+        recordKind: toEvaluatorRecordKind(scope.targetType),
+      });
+    }
     if (
       creationMode.kind === "newDecision" ||
       creationMode.kind === "copyDecision"
@@ -367,66 +551,119 @@ const CreateProjectEvaluatorDialog = ({
 
   // The same pure derivation the slideover used to name the dialog, so the
   // heading below and the accessible name are always the same string.
-  const title = getProjectEvaluatorCreationTitle(creationMode);
+  const title = getProjectEvaluatorCreationTitle({ creationMode, kindSwitch });
+
+  const switchKind = (nextKindSwitch: EvaluatorKindSwitch) => {
+    setKindSwitchRevision((revision) => revision + 1);
+    onKindSwitch?.(nextKindSwitch);
+  };
+  // A form remounts when the evaluator switches kind, so its own check starts
+  // clean; the switch itself is an edit to keep.
+  const registerFormDirtyCheck = (check: EvaluatorFormDirtyCheck) =>
+    registerDirtyCheck(kindSwitchRevision > 0 ? () => true : check);
+  const formKind = getCreationFormKind({ creationMode, kindSwitch });
 
   return (
-    <EvaluatorStoreProvider initialState={initialState}>
-      {creationMode.kind === "newDecision" ||
-      creationMode.kind === "copyDecision" ? (
-        <CreateProjectDecisionEvaluatorDialogContent
-          title={title}
-          projectId={projectId}
-          scope={scope}
-          onScopeChange={setScope}
-          onSuccess={finishCreation}
-          registerDirtyCheck={registerDirtyCheck}
-          sourceEvaluator={
-            creationMode.kind === "copyDecision"
-              ? creationMode.initialState.evaluator
-              : undefined
-          }
-        />
-      ) : creationMode.kind === "newCode" ||
-        creationMode.kind === "copyCode" ? (
-        <CreateProjectCodeEvaluatorDialogContent
-          title={title}
-          projectId={projectId}
-          scope={scope}
-          onScopeChange={setScope}
-          onSuccess={finishCreation}
-          registerDirtyCheck={registerDirtyCheck}
-          initialValues={
-            creationMode.kind === "copyCode"
-              ? {
-                  language: creationMode.initialState.language,
-                  sourceCode: creationMode.initialState.sourceCode,
-                  sandboxConfigId: creationMode.initialState.sandboxConfigId,
-                }
-              : undefined
-          }
-        />
-      ) : creationMode.kind === "code" ? (
-        <AttachCodeProjectEvaluatorDialog
-          title={title}
-          projectId={projectId}
-          creationMode={creationMode}
-          scope={scope}
-          onScopeChange={setScope}
-          onSuccess={finishCreation}
-          registerDirtyCheck={registerDirtyCheck}
-        />
-      ) : (
-        <CreateLlmProjectEvaluatorDialog
-          title={title}
-          projectId={projectId}
-          scope={scope}
-          onScopeChange={setScope}
-          onClose={onClose}
-          onSuccess={finishCreation}
-          registerDirtyCheck={registerDirtyCheck}
-        />
-      )}
-    </EvaluatorStoreProvider>
+    <InputMappingDockExpansionProvider>
+      <EvaluatorStoreProvider
+        key={kindSwitchRevision}
+        initialState={initialState}
+      >
+        {formKind === "DECISION" ? (
+          <CreateProjectDecisionEvaluatorDialogContent
+            title={title}
+            projectId={projectId}
+            scope={scope}
+            onScopeChange={setScope}
+            onSuccess={finishCreation}
+            registerDirtyCheck={registerFormDirtyCheck}
+            sourceEvaluator={
+              !kindSwitch && creationMode.kind === "copyDecision"
+                ? creationMode.initialState.evaluator
+                : undefined
+            }
+            initialDraft={
+              kindSwitch?.kind === "DECISION" ? kindSwitch.draft : undefined
+            }
+            onSwitchToLlm={
+              onKindSwitch
+                ? ({ draft, fields, model }) =>
+                    switchKind(
+                      switchToLlmEvaluator({
+                        draft,
+                        fields,
+                        model,
+                        origin:
+                          kindSwitch?.kind === "DECISION"
+                            ? kindSwitch.origin
+                            : null,
+                      })
+                    )
+                : undefined
+            }
+          />
+        ) : formKind === "LLM" ? (
+          <EvaluatorPlaygroundProvider
+            {...getLlmEvaluatorStartingTemplate({ creationMode, kindSwitch })}
+          >
+            <CreateLlmProjectEvaluatorDialog
+              title={title}
+              projectId={projectId}
+              scope={scope}
+              onScopeChange={setScope}
+              onClose={onClose}
+              onSuccess={finishCreation}
+              registerDirtyCheck={registerFormDirtyCheck}
+              onSwitchToDecision={
+                onKindSwitch
+                  ? ({ draft, fields, model }) =>
+                      switchKind(
+                        switchToDecisionEvaluator({
+                          draft,
+                          fields,
+                          model,
+                          origin:
+                            kindSwitch?.kind === "LLM"
+                              ? kindSwitch.origin
+                              : null,
+                        })
+                      )
+                  : undefined
+              }
+            />
+          </EvaluatorPlaygroundProvider>
+        ) : creationMode.kind === "newCode" ||
+          creationMode.kind === "copyCode" ? (
+          <CreateProjectCodeEvaluatorDialogContent
+            title={title}
+            projectId={projectId}
+            scope={scope}
+            onScopeChange={setScope}
+            onSuccess={finishCreation}
+            registerDirtyCheck={registerDirtyCheck}
+            initialValues={
+              creationMode.kind === "copyCode"
+                ? {
+                    language: creationMode.initialState.language,
+                    sourceCode: creationMode.initialState.sourceCode,
+                    sandboxConfigId: creationMode.initialState.sandboxConfigId,
+                  }
+                : undefined
+            }
+          />
+        ) : creationMode.kind === "code" ? (
+          <AttachCodeProjectEvaluatorDialog
+            title={title}
+            projectId={projectId}
+            creationMode={creationMode}
+            scope={scope}
+            onScopeChange={setScope}
+            onSuccess={finishCreation}
+            registerDirtyCheck={registerDirtyCheck}
+          />
+        ) : null}
+      </EvaluatorStoreProvider>
+    </InputMappingDockExpansionProvider>
   );
 };
 
@@ -572,6 +809,7 @@ function CreateLlmProjectEvaluatorDialog({
   onClose,
   onSuccess,
   registerDirtyCheck,
+  onSwitchToDecision,
 }: {
   title: string;
   projectId: string;
@@ -580,6 +818,15 @@ function CreateLlmProjectEvaluatorDialog({
   onClose: () => void;
   onSuccess: () => void;
   registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
+  /**
+   * Called when a decision model is picked for the draft. Without it, the
+   * model menu offers only LLMs.
+   */
+  onSwitchToDecision?: (args: {
+    draft: LlmEvaluatorDraftSnapshot;
+    fields: EvaluatorKindSharedFields;
+    model: ModelMenuValue;
+  }) => void;
 }) {
   const store = useEvaluatorStoreInstance();
   const environment = useRelayEnvironment();
@@ -660,18 +907,34 @@ function CreateLlmProjectEvaluatorDialog({
     }
   };
 
+  const switchToDecision = onSwitchToDecision
+    ? (model: ModelMenuValue) => {
+        const evaluatorState = store.getState();
+        onSwitchToDecision({
+          draft: readLlmEvaluatorDraft({
+            playgroundState: playgroundStore.getState(),
+            evaluatorState,
+          }),
+          fields: pickEvaluatorKindSharedFields(evaluatorState.evaluator),
+          model,
+        });
+      }
+    : null;
+
   return (
-    <ScratchLlmDialogContent
-      title={title}
-      projectId={projectId}
-      scope={scope}
-      onScopeChange={onScopeChange}
-      filterValidity={filterValidity}
-      onClose={onClose}
-      onSubmit={submit}
-      isSubmitting={isSubmitting}
-      error={error}
-    />
+    <EvaluatorModelTypeSwitchProvider value={switchToDecision}>
+      <ScratchLlmDialogContent
+        title={title}
+        projectId={projectId}
+        scope={scope}
+        onScopeChange={onScopeChange}
+        filterValidity={filterValidity}
+        onClose={onClose}
+        onSubmit={submit}
+        isSubmitting={isSubmitting}
+        error={error}
+      />
+    </EvaluatorModelTypeSwitchProvider>
   );
 }
 

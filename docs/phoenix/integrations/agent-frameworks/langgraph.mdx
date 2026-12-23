@@ -1,0 +1,74 @@
+---
+title: "LangGraph"
+description: "Trace every graph run, node, model call and tool call in your LangGraph app with the OpenInference LangChain instrumentor."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Chain, LLM and tool spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-langchain) |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The OpenInference LangChain instrumentor traces both LangChain apps and [LangGraph](https://www.langchain.com/langgraph) graphs. If you already set up the [LangChain integration](/docs/phoenix/integrations/agent-frameworks/langchain), your LangGraph runs are traced, and you can skip this setup.
+
+        {/* install: examples/docs/langgraph/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-langchain langgraph langchain-openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, LangChain here. Run it before your application code.
+
+        {/* snippet: examples/docs/langgraph/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "langgraph-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Build and invoke your graph as usual. `ChatOpenAI` reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/langgraph/python/app.py#run */}
+        ```python app.py
+        from langchain_core.messages import HumanMessage, SystemMessage
+        from langchain_openai import ChatOpenAI
+        from langgraph.graph import START, MessagesState, StateGraph
+
+        model = ChatOpenAI(model="gpt-4o-mini")
+
+
+        def call_model(state: MessagesState) -> MessagesState:
+            system_message = SystemMessage("You are a helpful assistant.")
+            return {"messages": [model.invoke([system_message, *state["messages"]])]}
+
+
+        builder = StateGraph(MessagesState)
+        builder.add_node("call_model", call_model)
+        builder.add_edge(START, "call_model")
+        graph = builder.compile()
+
+        result = graph.invoke({"messages": [HumanMessage("Say hello.")]})
+        print(result["messages"][-1].content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each graph invocation is a trace: a CHAIN span for the graph, a CHAIN span for each node that ran, and LLM spans for the model calls. For a walkthrough that traces and evaluates a LangGraph agent, read [Tracing and Evaluating LangGraph](https://arize.com/blog/langgraph/).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" href="/docs/phoenix/integrations/agent-frameworks/langchain" title="LangChain"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai-python.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

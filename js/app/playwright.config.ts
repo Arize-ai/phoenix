@@ -14,8 +14,6 @@ const skipWebKit = process.env.CI_PLAYWRIGHT_SKIP_WEBKIT === "true";
 const basePort = Number(process.env.PHOENIX_PORT ?? "6006");
 const baseURL =
   process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${basePort}`;
-const isPxiE2E = process.env.PXI_E2E === "true";
-const pxiTestIgnore = isPxiE2E ? [] : ["**/pxi/**"];
 
 /**
  * The app-frame overlay contract suites assert behavior that only exists when
@@ -55,40 +53,33 @@ const projects: Project[] = [
     },
     dependencies: ["setup"],
     // The test below runs last in the 'rate limit' project so that we don't lock ourselves out
-    testIgnore: [
-      "**/*.rate-limit.spec.ts",
-      "**/*.setup.ts",
-      ...appFrameSpecs,
-      ...pxiTestIgnore,
-    ],
+    testIgnore: ["**/*.rate-limit.spec.ts", "**/*.setup.ts", ...appFrameSpecs],
   })),
 ];
 
-if (!isPxiE2E) {
-  // The app-frame server has a fresh database and its own signing secret, so
-  // the shared storage states don't authenticate against it — the project
-  // runs auth.setup.ts a second time against its own baseURL, persisting to
-  // playwright/.auth/app-frame/. Chromium only: the suites assert geometry
-  // and stacking contracts that are engine-agnostic, so extra browsers add
-  // runtime without signal.
-  projects.push(
-    {
-      name: "app-frame-setup",
-      testMatch: "**/auth.setup.ts",
-      use: { baseURL: appFrameBaseURL },
+// The app-frame server has a fresh database and its own signing secret, so
+// the shared storage states don't authenticate against it — the project
+// runs auth.setup.ts a second time against its own baseURL, persisting to
+// playwright/.auth/app-frame/. Chromium only: the suites assert geometry
+// and stacking contracts that are engine-agnostic, so extra browsers add
+// runtime without signal.
+projects.push(
+  {
+    name: "app-frame-setup",
+    testMatch: "**/auth.setup.ts",
+    use: { baseURL: appFrameBaseURL },
+  },
+  {
+    name: "app-frame",
+    use: {
+      ...devices["Desktop Chrome"],
+      baseURL: appFrameBaseURL,
+      storageState: "playwright/.auth/app-frame/admin.json",
     },
-    {
-      name: "app-frame",
-      use: {
-        ...devices["Desktop Chrome"],
-        baseURL: appFrameBaseURL,
-        storageState: "playwright/.auth/app-frame/admin.json",
-      },
-      dependencies: ["app-frame-setup"],
-      testMatch: appFrameSpecs,
-    }
-  );
-}
+    dependencies: ["app-frame-setup"],
+    testMatch: appFrameSpecs,
+  }
+);
 
 projects.push({
   name: "rate limit",
@@ -106,9 +97,7 @@ export default defineConfig({
     /* CI runners are slower; use one centralized expect timeout policy */
     timeout: isCI ? 30_000 : 10_000,
   },
-  // PXI specs share one Phoenix server/database and mutate agent-visible setup.
-  workers: isPxiE2E ? 1 : undefined,
-  fullyParallel: !isPxiE2E,
+  fullyParallel: true,
   testDir: "./tests",
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
@@ -141,23 +130,18 @@ export default defineConfig({
     },
     // Second Phoenix server for the app-frame project (see appFrameSpecs
     // above): assistant enabled, ports offset by one, Prometheus off because
-    // its exporter binds a fixed :9090 that the main server owns. PXI runs
-    // bring their own single server and never select the app-frame project.
-    ...(isPxiE2E
-      ? []
-      : [
-          {
-            command: "pnpm run dev:server:test",
-            url: appFrameBaseURL,
-            reuseExistingServer: !isCI,
-            timeout: isCI ? 240_000 : 120_000,
-            env: {
-              PHOENIX_PORT: String(appFramePort),
-              PHOENIX_GRPC_PORT: String(appFrameGrpcPort),
-              PHOENIX_E2E_ENABLE_AGENT_ASSISTANT: "true",
-              PHOENIX_ENABLE_PROMETHEUS: "False",
-            },
-          },
-        ]),
+    // its exporter binds a fixed :9090 that the main server owns.
+    {
+      command: "pnpm run dev:server:test",
+      url: appFrameBaseURL,
+      reuseExistingServer: !isCI,
+      timeout: isCI ? 240_000 : 120_000,
+      env: {
+        PHOENIX_PORT: String(appFramePort),
+        PHOENIX_GRPC_PORT: String(appFrameGrpcPort),
+        PHOENIX_E2E_ENABLE_AGENT_ASSISTANT: "true",
+        PHOENIX_ENABLE_PROMETHEUS: "False",
+      },
+    },
   ],
 });

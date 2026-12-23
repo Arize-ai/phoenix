@@ -554,11 +554,32 @@ class TestTemplateFormatDetection:
             ("Numbers: {123} and {true}", TemplateFormat.F_STRING),
             ("Python literals: {True} and {False}", TemplateFormat.MUSTACHE),
             ("Mixed: {None} and {null}", TemplateFormat.F_STRING),
+            ("Score: {score:.2f}", TemplateFormat.F_STRING),
+            ("Turn {turn:03d} of {total:,}", TemplateFormat.F_STRING),
+            ("Label: {label:>10} ({ratio:.1%})", TemplateFormat.F_STRING),
+            ("First item: {items[0]}", TemplateFormat.F_STRING),
+            ("Answer: {answer!r}", TemplateFormat.F_STRING),
+            ("{user.name} rated {scores[0]:.1f}", TemplateFormat.F_STRING),
+            ('Score {score:.2f} for {"key": "value"}', TemplateFormat.F_STRING),
+            ('Pure JSON: {"key": "value"}', TemplateFormat.MUSTACHE),
+            ('Nested JSON: {"key": {"inner": [1, 2]}}', TemplateFormat.MUSTACHE),
+            ("List JSON: {[1, 2, 3]}", TemplateFormat.MUSTACHE),
+            ("Prose: {name: John Smith}", TemplateFormat.MUSTACHE),
+            ("Hi {user-name}", TemplateFormat.F_STRING),
+            ("Hi {first name}", TemplateFormat.F_STRING),
+            ("Hi {é}", TemplateFormat.F_STRING),
+            ("Pi: {3.14} and {1e5}", TemplateFormat.MUSTACHE),
         ],
     )
     def test_format_detection(self, template: str, expected: TemplateFormat) -> None:
         detected = detect_template_format(template)
         assert detected == expected, f"Failed for: {template}"
+
+    def test_detected_format_spec_template_renders(self) -> None:
+        rendered = PromptTemplate(template="Score: {score:.2f}, first: {items[0]}").render(
+            {"score": 0.87654, "items": ["a", "b"]}
+        )
+        assert rendered[0]["content"] == "Score: 0.88, first: a"
 
 
 class TestFormatters:

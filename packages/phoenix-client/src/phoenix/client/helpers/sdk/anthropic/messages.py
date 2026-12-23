@@ -169,7 +169,7 @@ def to_chat_messages_and_kwargs(
     obj: v1.PromptVersionData,
     /,
     *,
-    variables: Mapping[str, str] = MappingProxyType({}),
+    variables: Mapping[str, Any] = MappingProxyType({}),
     formatter: Optional[TemplateFormatter] = None,
 ) -> tuple[list[MessageParam], AnthropicMessageModelKwargs]:
     formatter = formatter or to_formatter(obj)
@@ -674,7 +674,7 @@ class _MessageConversion:
     @staticmethod
     def to_anthropic(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> Iterator[MessageParam]:
@@ -710,7 +710,7 @@ class _TextContentPartConversion:
     @staticmethod
     def to_anthropic(
         obj: v1.TextContentPart,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> TextBlockParam:
@@ -734,7 +734,7 @@ class _ToolCallContentPartConversion:
     @staticmethod
     def to_anthropic(
         obj: v1.ToolCallContentPart,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> ToolUseBlockParam:
@@ -797,7 +797,7 @@ class _ToolResultContentPartConversion:
     @staticmethod
     def to_anthropic(
         obj: v1.ToolResultContentPart,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> ToolResultBlockParam:
@@ -856,7 +856,7 @@ class _ContentConversion:
     @staticmethod
     def to_anthropic(
         parts: Sequence[_ContentPart],
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
         *,
@@ -867,7 +867,7 @@ class _ContentConversion:
     @staticmethod
     def to_anthropic(
         parts: Sequence[_ContentPart],
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
         *,
@@ -877,7 +877,7 @@ class _ContentConversion:
     @staticmethod
     def to_anthropic(
         parts: Sequence[_ContentPart],
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
         *,

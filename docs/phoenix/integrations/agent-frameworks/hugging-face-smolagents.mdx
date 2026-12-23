@@ -1,0 +1,66 @@
+---
+title: "Hugging Face Smolagents"
+description: "Trace every run, step, model call and tool call of your smolagents agents."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Agent, chain, LLM and tool spans | [OpenInference for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-smolagents) |
+
+[smolagents](https://huggingface.co/docs/smolagents/index) is a minimal agent framework from Hugging Face. It makes an agent from a model and a set of tools in a few lines of code. The instrumentation traces each run of an agent, and each step and call that the agent makes.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/hugging-face-smolagents/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-smolagents openinference-instrumentation-openai smolagents openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, smolagents and OpenAI here.
+
+        {/* snippet: examples/docs/hugging-face-smolagents/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "smolagents-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your OpenAI API key as an environment variable:
+
+        ```bash
+        export OPENAI_API_KEY=[your_key_here]
+        ```
+
+        Create a model and an agent, then run it:
+
+        {/* snippet: examples/docs/hugging-face-smolagents/python/app.py#run */}
+        ```python app.py
+        from smolagents import CodeAgent, OpenAIServerModel
+
+        model = OpenAIServerModel(model_id="gpt-4o-mini")
+        agent = CodeAgent(tools=[], model=model)
+        print(agent.run("Why is the ocean salty? Answer in two sentences."))
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each agent run is a trace, with an AGENT span for the run, CHAIN spans for its steps, LLM spans for the model calls and TOOL spans for the tool calls. For more examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-smolagents/examples) and the [smolagents guide to inspecting runs](https://huggingface.co/docs/smolagents/en/tutorials/inspect_runs).
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/huggingface.avif" href="/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers" title="Hugging Face Inference Providers"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

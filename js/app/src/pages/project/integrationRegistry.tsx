@@ -177,7 +177,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getLanggraphCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/langchain",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-langchain",
       },
@@ -213,7 +213,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getLangchainCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/langchain",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/langchain",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-langchain",
       },
@@ -261,7 +261,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenaiCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/openai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai",
       },
@@ -361,7 +361,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenaiAgentsCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/openai-agents",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/openai-agents",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai-agents",
       },
@@ -395,7 +395,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         ],
         getImplementationCode: getStrandsAgentsCodePython,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/strands-agents",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-strands-agents",
       },
@@ -513,7 +513,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getAnthropicCodeTypescript,
         envVars: ANTHROPIC_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/anthropic",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-anthropic",
       },
@@ -528,11 +528,11 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     configs: {
       Python: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/python/claude-agent-sdk",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk",
       },
       TypeScript: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/claude-agent-sdk",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk",
       },
     },
   },
@@ -545,13 +545,13 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     configs: {
       Python: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-bedrock",
       },
       TypeScript: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/amazon-bedrock",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-bedrock",
       },
@@ -610,7 +610,8 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <PortkeySVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/portkey",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/platforms/portkey",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-portkey",
       },
@@ -639,7 +640,8 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <PydanticAISVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/pydantic",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/pydantic",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pydantic-ai",
       },
@@ -653,13 +655,14 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <BeeAISVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/beeai",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-beeai",
       },
       TypeScript: {
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/beeai",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/beeai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-beeai",
       },
@@ -682,7 +685,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getMastraCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/mastra/mastra-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/mastra",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-mastra",
       },
@@ -705,7 +708,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getTanStackAiCodeTypescript,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/tanstack-ai",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-tanstack-ai",
       },
@@ -749,7 +752,8 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <AutogenSVG />,
     configs: {
       Python: {
-        docsHref: "https://arize.com/docs/phoenix/integrations/python/autogen",
+        docsHref:
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/autogen",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-autogen",
       },
@@ -771,7 +775,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenRouterCodePython,
         envVars: OPENROUTER_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai",
       },
@@ -784,7 +788,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenRouterCodeTypescript,
         envVars: OPENROUTER_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/openrouter",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai",
       },
@@ -981,7 +985,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getTypeSafeCodePython,
         envVars: TYPESAFE_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-typesafe",
       },
@@ -994,7 +998,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getTypeSafeCodeTypescript,
         envVars: TYPESAFE_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript",
+          "https://arize.com/docs/phoenix/integrations/llm-providers/typesafe",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-typesafe",
       },
@@ -1091,8 +1095,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
     icon: <DifySVG />,
     configs: {
       Platform: {
-        docsHref:
-          "https://arize.com/docs/phoenix/integrations/platforms/dify/dify-tracing",
+        docsHref: "https://arize.com/docs/phoenix/integrations/platforms/dify",
       },
     },
   },
@@ -1112,7 +1115,7 @@ export const ONBOARDING_INTEGRATIONS: OnboardingIntegration[] = [
         getImplementationCode: getOpenLLMetryCodePython,
         envVars: OPENAI_ENV,
         docsHref:
-          "https://arize.com/docs/phoenix/integrations/python/openllmetry/openllmetry-tracing",
+          "https://arize.com/docs/phoenix/integrations/agent-frameworks/openllmetry",
         githubHref:
           "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openllmetry",
       },

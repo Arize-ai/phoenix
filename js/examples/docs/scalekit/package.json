@@ -1,0 +1,19 @@
+{
+  "name": "docs-example-scalekit",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Scalekit integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arizeai/phoenix-otel": "workspace:*",
+    "@scalekit-sdk/node": "^2.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

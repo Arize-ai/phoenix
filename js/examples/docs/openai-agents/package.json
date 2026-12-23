@@ -1,0 +1,20 @@
+{
+  "name": "docs-example-openai-agents",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the OpenAI Agents SDK integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arizeai/openinference-instrumentation-openai-agents": "^0.4.4",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "@openai/agents": "^0.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

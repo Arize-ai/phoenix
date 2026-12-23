@@ -41,14 +41,14 @@ The output initially shows the recorded answer. You'll run a new comparison in S
 
 For this exercise, test whether an explicit budget instruction changes the response:
 
-- Select **Compare**, then **Duplicate this task**, to create prompt **B** beside **A**.
+- Select **Duplicate this task** in **A**'s header (or hold Option / Ctrl on Windows and Linux while dragging the **A** tab) to create prompt **B**, and switch the header layout menu to **Compare** to view **A** and **B** side by side.
 - Keep **A** unchanged.
 - Add the instruction below at the end of **B**'s system message.
 
-<Frame caption="Select Compare, then Duplicate this task to create B beside A. Then add the instruction at the end of B's System message.">
-  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Compare opens a menu, Duplicate this task creates prompt B beside A, and the budget instruction is typed at the end of B's System message" width="100%">
-    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/playground-compare.mp4" type="video/mp4" />
-    Compare creates prompt B beside A, then the budget instruction is added to B's System message
+<Frame caption="Duplicate prompt A, switch to the Compare layout, and add the budget instruction at the end of B's System message.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Clicking Duplicate this task on prompt A, switching the layout preset to Compare so A and B sit side by side, and typing the budget instruction at the end of B's System message" style={{ width: "100%", aspectRatio: "16 / 10" }}>
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/playground-compare-2026-12.mp4" type="video/mp4" />
+    Duplicating prompt A, switching to Compare layout, and adding the budget instruction to B's System message
   </video>
 </Frame>
 
@@ -67,7 +67,7 @@ Select **Run** to get a new response from both versions. **A** uses the original
 - Is it answering the shopper or requesting another tool call?
 
 <Frame caption="Playground shows the two variants side by side. A replay may return an answer or a request to call a tool.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/playground-comparison-2026-12.webp" alt="Playground outputs side by side: A recommends the 27.99 dollar Dinosaur Explorer Kit for a 25 dollar budget, and B recommends two products under 25 dollars and says it left out the kit" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/playground-comparison-2026-12-v2.webp" alt="Playground in Compare layout with prompts A and B side by side above the unified Output pane: A recommends the 27.99 dollar Dinosaur Explorer Kit for a 25 dollar budget, and B recommends two products under 25 dollars and notes it left out the kit" />
 </Frame>
 
 If an output requests a tool call, you haven't seen its final answer yet. Playground displays the request but doesn't execute Wonder Toys' application tools. You'll test that complete sequence when you [run a dataset experiment](/docs/phoenix/learn/run-experiment).

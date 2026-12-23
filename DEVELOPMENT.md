@@ -73,7 +73,7 @@ Open [http://localhost:6006](http://localhost:6006). If authentication is enable
 
 `pnpm dev` also starts a `datagen` process that continuously replays recorded OpenInference traces (one project per recorded application by default), so the dev server always has live traffic. See [Synthetic Trace Traffic](#synthetic-trace-traffic) to configure or disable it.
 
-To send your own traces to your dev server, point any OpenInference/OpenTelemetry instrumented app at `http://localhost:6006` (for example, `PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006`). See the [Vercel AI SDK tracing guide](https://arize.com/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js) or the runnable [AI SDK agent example](./js/examples/apps/ai-sdk-agent) for a minimal traced agent.
+To send your own traces to your dev server, point any OpenInference/OpenTelemetry instrumented app at `http://localhost:6006` (for example, `PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006`). See the [Vercel AI SDK tracing guide](https://arize.com/docs/phoenix/integrations/agent-frameworks/vercel) or the runnable [AI SDK agent example](./js/examples/apps/ai-sdk-agent) for a minimal traced agent.
 
 If a step fails, consult the detailed setup instructions below.
 
@@ -336,13 +336,6 @@ pre-commit install
 
 Once installed, the pre-commit hooks configured in `.pre-commit-config.yaml` will automatically run prior to each `git commit`. Pre-commit hooks can be skipped by passing the `-n`/ `--no-verify` flag to the `git commit` command.
 
-## Contributing Notebooks
-
-To add or modify a Jupyter notebook, the following commands are needed to pass CI.
-
-- `make format-python`: Runs formatters
-- `make clean-notebooks`: Removes cell output and notebook metadata to keep the diff as small as possible
-
 ## Contributing Documentation
 
 Phoenix documentation is built using [Mintlify](https://mintlify.com/). The documentation source files are located in the `docs/` directory.
@@ -413,13 +406,7 @@ pip install /path/to/wheel.whl
 
 (You should only install one of the source distribution or the `wheel` at a time.)
 
-To make sure everything works, install `jupyter` with
-
-```bash
-pip install jupyter
-```
-
-and run the notebooks in the `tutorials` directory.
+To make sure everything works, run `phoenix serve` and open `http://localhost:6006`.
 
 ## Installing a `git` Branch on Colab
 
