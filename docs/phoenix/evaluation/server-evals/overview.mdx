@@ -16,9 +16,8 @@ To run evaluations in your own code, use an [SDK evaluator](/docs/phoenix/evalua
 
 | Type | Description |
 | --- | --- |
-| [LLM evaluator](/docs/phoenix/evaluation/server-evals/llm-evaluators) | A model answers a prompt that you write or take from a template. |
+| [Model as a judge evaluator](/docs/phoenix/evaluation/server-evals/llm-evaluators) | A model answers a prompt or a typed question and selects a label. The judge is a language model or a decision model. |
 | [Code evaluator](/docs/phoenix/evaluation/server-evals/code-evaluators) | Python or TypeScript code that runs in a sandbox. |
-| [Decision evaluator](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision) | A decision model selects one of a fixed set of answers. |
 
 Dataset evaluators can also use built-in code evaluators, such as exact match and regular expressions.
 
@@ -34,4 +33,4 @@ An input mapping connects the inputs of an evaluator to fields of the data. See 
 ## Next steps
 
 - [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): evaluate new spans, traces, and sessions as they arrive in a project.
-- [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators): a model answers a prompt that you write and selects a label.
+- [Model as a judge evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators): a model answers a prompt that you write and selects a label.
