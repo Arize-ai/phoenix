@@ -6,12 +6,15 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING, Any, Callable, Optional, cast
 
 from pydantic import SecretStr
+from sqlalchemy import ColumnElement
+from starlette.requests import HTTPConnection
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import Response as StarletteResponse
 from strawberry.fastapi import BaseContext
 
 from phoenix.auth import compute_password_hash
 from phoenix.db import models
+from phoenix.server.access_policy_filters import authorized_project_filter
 from phoenix.server.api.dataloaders import CacheForDataLoaders, DataLoaders, build_data_loaders
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.types import UserId
@@ -114,6 +117,16 @@ class Context(BaseContext):
             return int(self.user.identity)
         except Exception:
             return None
+
+    def authorized_project_filter(
+        self, *, permission: models.AccessPermission
+    ) -> ColumnElement[bool]:
+        """Match projects the requester holds the permission on."""
+        return authorized_project_filter(
+            connection=cast(HTTPConnection, self.request),
+            authentication_enabled=self.auth_enabled,
+            permission=permission,
+        )
 
 
 def build_context(

@@ -785,7 +785,7 @@ class TestEnsureUserFeedbackAnnotationConfig:
         assert isinstance(annotation_configs[0].config, FreeformAnnotationConfig)
 
 
-async def test_default_project_read_policies(db: DbSessionFactory) -> None:
+async def test_default_project_editor_policies(db: DbSessionFactory) -> None:
     await Facilitator(db=db)()
     await Facilitator(db=db)()
     async with db() as session:
@@ -808,9 +808,11 @@ async def test_default_project_read_policies(db: DbSessionFactory) -> None:
                 models.AccessPolicy.project_id.is_(None),
                 models.AccessPolicy.resource_attribute_key.is_(None),
             )
-            .order_by(models.UserRole.name)
+            .order_by(models.UserRole.name, models.PermissionSetItem.permission)
         )
         assert grants.all() == [
-            ("ADMIN", "Resource Viewer", "read"),
-            ("SYSTEM", "Resource Viewer", "read"),
+            ("ADMIN", "Resource Editor", "read"),
+            ("ADMIN", "Resource Editor", "write"),
+            ("SYSTEM", "Resource Editor", "read"),
+            ("SYSTEM", "Resource Editor", "write"),
         ]

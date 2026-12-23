@@ -2,7 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import Field
-from sqlalchemy import ColumnElement, false, select, true
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
 from starlette.requests import Request
@@ -15,7 +15,7 @@ from phoenix.db.helpers import (
     exclude_experiment_projects,
     exclude_project_evaluator_trace_projects,
 )
-from phoenix.server.access_policy_filters import project_access_filter
+from phoenix.server.access_policy_filters import authorized_project_filter
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
@@ -30,7 +30,6 @@ from phoenix.server.api.types.ProjectTraceRetentionPolicy import (
     ProjectTraceRetentionPolicy as ProjectTraceRetentionPolicyNodeType,
 )
 from phoenix.server.authorization import is_not_locked, require_admin
-from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cleanup.lifecycle import tombstone_project
 from phoenix.server.dml_event import ProjectDeleteEvent, SpanDeleteEvent
 
@@ -71,11 +70,11 @@ class UpdateProjectResponseBody(ResponseBody[Project]):
 
 
 def _project_read_filter(request: Request) -> ColumnElement[bool]:
-    if not request.app.state.authentication_enabled:
-        return true()
-    if not isinstance(request.user, PhoenixUser):
-        return false()
-    return project_access_filter(user_id=int(request.user.identity), permission="read")
+    return authorized_project_filter(
+        connection=request,
+        authentication_enabled=request.app.state.authentication_enabled,
+        permission="read",
+    )
 
 
 @router.get(
