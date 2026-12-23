@@ -1692,6 +1692,11 @@ class TestCurrentLineupIsOfferedInThePlayground:
             (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/minimax-m4"),
             (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/minimax-m3p1-flash"),
             (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/ultramarine-1-flash"),
+            (GenerativeProviderKey.AWS, "openai.gpt-5.5"),
+            (GenerativeProviderKey.AWS, "openai.gpt-5.4"),
+            (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/nemotron-3-ultra-nvfp4"),
+            (GenerativeProviderKey.TOGETHER, "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast"),
+            (GenerativeProviderKey.TOGETHER, "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot"),
         ],
     )
     def test_model_is_registered_for_its_provider(
