@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from asyncio import get_running_loop
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property, partial
 from typing import TYPE_CHECKING, Any, Callable, Optional, cast
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
     from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
     from phoenix.server.daemons.experiment_runner import ExperimentRunner
     from phoenix.server.daemons.system_settings import SystemSettings
+    from phoenix.server.deliveries.url_guard import AllowedHost
     from phoenix.server.dml_event import DmlEvent
     from phoenix.server.email.types import EmailSender
     from phoenix.server.sandbox.session_manager import SandboxSessionManager
@@ -49,6 +51,7 @@ class Context(BaseContext):
     sandbox_session_manager: SandboxSessionManager
     sandbox_runtime: SandboxRuntimeContext
     event_recorder: EventRecorder
+    webhooks_allowed_hosts: Sequence[AllowedHost]
     encrypt: Callable[[bytes], bytes]
     decrypt: Callable[[bytes], bytes]
     last_updated_at: CanGetLastUpdatedAt = _NoOp()
@@ -132,6 +135,7 @@ def build_context(
     sandbox_session_manager: SandboxSessionManager,
     sandbox_runtime: SandboxRuntimeContext,
     event_recorder: EventRecorder,
+    webhooks_allowed_hosts: Sequence[AllowedHost],
     encrypt: Callable[[bytes], bytes],
     decrypt: Callable[[bytes], bytes],
     cache_for_dataloaders: Optional[CacheForDataLoaders] = None,
@@ -157,6 +161,7 @@ def build_context(
         sandbox_session_manager=sandbox_session_manager,
         sandbox_runtime=sandbox_runtime,
         event_recorder=event_recorder,
+        webhooks_allowed_hosts=webhooks_allowed_hosts,
         encrypt=encrypt,
         decrypt=decrypt,
         last_updated_at=last_updated_at,

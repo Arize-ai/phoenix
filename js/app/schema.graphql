@@ -1437,6 +1437,22 @@ input CreateUserInput {
   authMethod: AuthMethod = LOCAL
 }
 
+input CreateWebhookDestinationInput {
+  name: String!
+  url: String!
+  eventTypes: [String!]!
+}
+
+type CreateWebhookDestinationMutationPayload {
+  destination: Destination!
+
+  """
+  The secret that signs the webhook's requests. No other response has it.
+  """
+  signingSecret: String!
+  query: Query!
+}
+
 scalar CronExpression
 
 union CustomProviderConfig = OpenAICustomProviderConfig | AzureOpenAICustomProviderConfig | AnthropicCustomProviderConfig | AWSBedrockCustomProviderConfig | GoogleGenAICustomProviderConfig | TypeSafeCustomProviderConfig | UnparsableConfig
@@ -2507,6 +2523,15 @@ input DeleteDecisionVersionTagInput {
   decisionVersionTagId: ID!
 }
 
+input DeleteDestinationInput {
+  destinationId: ID!
+}
+
+type DeleteDestinationMutationPayload {
+  destinationId: ID!
+  query: Query!
+}
+
 input DeleteExperimentsInput {
   experimentIds: [ID!]!
 }
@@ -2600,12 +2625,105 @@ type DeleteUsersPayload {
   userIds: [ID!]!
 }
 
+type Delivery implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  status: DeliveryStatus!
+  numAttempts: Int!
+
+  """When the next attempt is due, while the delivery is pending."""
+  nextAttemptAt: DateTime
+  createdAt: DateTime!
+
+  """The ID of the event, sent as the webhook-id header of every attempt."""
+  eventId: String!
+  eventType: String!
+
+  """The attempts to send the delivery, oldest first."""
+  attempts: [DeliveryAttempt!]!
+}
+
+type DeliveryAttempt implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  startedAt: DateTime!
+  durationMs: Int!
+
+  """The status code of the response, when one arrived."""
+  statusCode: Int
+
+  """Why the attempt failed, when it did."""
+  errorType: DeliveryAttemptErrorType
+}
+
+enum DeliveryAttemptErrorType {
+  TIMEOUT
+  CONNECTION_ERROR
+  TLS_ERROR
+  BLOCKED_ADDRESS
+  HTTP_ERROR
+}
+
+"""A connection to a list of items."""
+type DeliveryConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [DeliveryEdge!]!
+}
+
+"""An edge in a connection."""
+type DeliveryEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: Delivery!
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
 input DenoConfigInput {
   language: Language!
 }
 
 input DependenciesInput {
   packages: [String!]! = []
+}
+
+type Destination implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String!
+  type: DestinationType!
+  enabled: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+
+  """Where the destination sends events. It has no secrets."""
+  config: DestinationConfig!
+
+  """The event types the destination receives."""
+  eventTypes: [String!]!
+
+  """The deliveries to the destination, newest first."""
+  deliveries(first: Int!, after: String): DeliveryConnection!
+}
+
+union DestinationConfig = WebhookDestinationConfig
+
+type DestinationMutationPayload {
+  destination: Destination!
+  query: Query!
+}
+
+enum DestinationType {
+  WEBHOOK
 }
 
 type DismissExperimentPayload {
@@ -4314,6 +4432,10 @@ type Mutation {
   Run a saved decision version as saved, with this call's variables, and record the call as a DECISION span in the playground project.
   """
   runDecisionVersion(input: RunDecisionVersionInput!): RunDecisionPayload!
+  createWebhookDestination(input: CreateWebhookDestinationInput!): CreateWebhookDestinationMutationPayload!
+  patchWebhookDestination(input: PatchWebhookDestinationInput!): DestinationMutationPayload!
+  deleteDestination(input: DeleteDestinationInput!): DeleteDestinationMutationPayload!
+  sendDestinationTestEvent(input: SendDestinationTestEventInput!): SendDestinationTestEventMutationPayload!
   createDocumentAnnotations(input: [CreateDocumentAnnotationInput!]!): DocumentAnnotationMutationPayload!
   patchDocumentAnnotations(input: [PatchAnnotationInput!]!): DocumentAnnotationMutationPayload!
   deleteDocumentAnnotations(input: DeleteAnnotationsInput!): DocumentAnnotationMutationPayload!
@@ -4764,6 +4886,20 @@ input PatchViewerInput {
   newUsername: String
   newPassword: String
   currentPassword: String
+}
+
+input PatchWebhookDestinationInput {
+  destinationId: ID!
+  name: String
+  url: String
+
+  """Replaces the event types the destination receives."""
+  eventTypes: [String!]
+
+  """
+  Turning a destination off drops its pending deliveries, and it receives no events while it is off.
+  """
+  enabled: Boolean
 }
 
 type PlaygroundConfig {
@@ -6149,6 +6285,7 @@ type Query {
   userApiKeys: [UserApiKey!]!
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
+  destinations: [Destination!]!
   projects(first: Int!, after: String, sort: ProjectSort, filter: ProjectFilter): ProjectConnection!
   projectsLastUpdatedAt: DateTime
   datasets(first: Int!, after: String, sort: DatasetSort, filter: DatasetFilter): DatasetConnection!
@@ -6590,6 +6727,15 @@ input SecretKeyValueInput {
 
 """A secret string value."""
 scalar SecretString
+
+input SendDestinationTestEventInput {
+  destinationId: ID!
+}
+
+type SendDestinationTestEventMutationPayload {
+  delivery: Delivery!
+  query: Query!
+}
 
 type ServerStatus {
   insufficientStorage: Boolean!
@@ -7840,4 +7986,8 @@ input VercelConfigInput {
 
 input WASMConfigInput {
   language: Language! = PYTHON
+}
+
+type WebhookDestinationConfig {
+  url: String!
 }

@@ -9,6 +9,7 @@ from phoenix.server.api.mutations.dataset_split_mutations import DatasetSplitMut
 from phoenix.server.api.mutations.decision_evaluator_mutations import DecisionEvaluatorMutationMixin
 from phoenix.server.api.mutations.decision_label_mutations import DecisionLabelMutationMixin
 from phoenix.server.api.mutations.decision_mutations import DecisionMutationMixin
+from phoenix.server.api.mutations.destination_mutations import DestinationMutationMixin
 from phoenix.server.api.mutations.document_annotations_mutations import (
     DocumentAnnotationMutationMixin,
 )
@@ -54,6 +55,7 @@ class Mutation(
     DatasetMutationMixin,
     DatasetSplitMutationMixin,
     DecisionMutationMixin,
+    DestinationMutationMixin,
     DocumentAnnotationMutationMixin,
     EvaluatorMutationMixin,
     EvaluatorPreviewMutationMixin,

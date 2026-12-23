@@ -139,6 +139,7 @@ from phoenix.server.daemons.generative_model_store import GenerativeModelStore
 from phoenix.server.daemons.model_cost_manifest_fetcher import ModelCostManifestFetcher
 from phoenix.server.daemons.system_settings import SystemSettings
 from phoenix.server.deliveries.senders.webhook import WebhookSender
+from phoenix.server.deliveries.url_guard import AllowedHost
 from phoenix.server.deliveries.worker import DeliveryWorker
 from phoenix.server.deployment_secret import (
     OAUTH2_LOGIN_CONTEXT_KEY_PURPOSE,
@@ -995,6 +996,7 @@ def create_graphql_router(
     cache_for_dataloaders: Optional[CacheForDataLoaders] = None,
     event_queue: CanPutItem[DmlEvent],
     event_recorder: EventRecorder,
+    webhooks_allowed_hosts: Sequence[AllowedHost],
     read_only: bool = False,
     secret: Optional[SecretStr] = None,
     token_store: Optional[TokenStore] = None,
@@ -1010,6 +1012,8 @@ def create_graphql_router(
         span_cost_calculator (SpanCostCalculator): The span cost calculator for calculating costs.
         event_queue (CanPutItem[DmlEvent]): The event queue for DML events.
         event_recorder (EventRecorder): Records events for destinations.
+        webhooks_allowed_hosts (Sequence[AllowedHost]): The hosts in
+            PHOENIX_WEBHOOKS_ALLOWED_HOSTS, which webhooks may send to though they are not public.
         cache_for_dataloaders (Optional[CacheForDataLoaders], optional): GraphQL data loaders.
         read_only (bool, optional): Marks the app as read-only. Defaults to False.
         secret (Optional[Secret], optional): The application secret for auth. Defaults to None.
@@ -1036,6 +1040,7 @@ def create_graphql_router(
             last_updated_at=last_updated_at,
             event_queue=event_queue,
             event_recorder=event_recorder,
+            webhooks_allowed_hosts=webhooks_allowed_hosts,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,
@@ -1235,7 +1240,9 @@ def create_app(
         cache_for_dataloaders=cache_for_dataloaders,
         last_updated_at=last_updated_at,
     )
-    event_recorder = EventRecorder(enabled=get_env_webhooks_enabled())
+    webhooks_enabled = get_env_webhooks_enabled()
+    webhooks_allowed_hosts = get_env_webhooks_allowed_hosts() if webhooks_enabled else []
+    event_recorder = EventRecorder(enabled=webhooks_enabled)
     trace_data_sweeper = TraceDataSweeper(
         db=db,
         dml_event_handler=dml_event_handler,
@@ -1326,8 +1333,7 @@ def create_app(
         online_eval_trace_producer = TraceEvaluationProducer(db)
     cleanup_worker: Optional[CleanupWorker] = None if read_only else CleanupWorker(db)
     delivery_worker: Optional[DeliveryWorker] = None
-    if get_env_webhooks_enabled() and not read_only:
-        webhooks_allowed_hosts = get_env_webhooks_allowed_hosts()
+    if webhooks_enabled and not read_only:
         if any(
             not isinstance(allowed_host, str) and allowed_host.prefixlen == 0
             for allowed_host in webhooks_allowed_hosts
@@ -1351,6 +1357,7 @@ def create_app(
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
         event_recorder=event_recorder,
+        webhooks_allowed_hosts=webhooks_allowed_hosts,
         cache_for_dataloaders=cache_for_dataloaders,
         read_only=read_only,
         secret=secret,
@@ -1669,6 +1676,7 @@ def create_app(
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
         event_recorder=event_recorder,
+        webhooks_allowed_hosts=webhooks_allowed_hosts,
         allowed_provider_names=allowed_provider_names,
         read_only=read_only,
         authentication_enabled=authentication_enabled,
@@ -1779,6 +1787,7 @@ def _get_build_graphql_context_function(
     last_updated_at: CanGetLastUpdatedAt,
     event_queue: CanPutItem[DmlEvent],
     event_recorder: EventRecorder,
+    webhooks_allowed_hosts: Sequence[AllowedHost],
     allowed_provider_names: Optional[frozenset[str]],
     read_only: bool,
     authentication_enabled: bool,
@@ -1809,6 +1818,7 @@ def _get_build_graphql_context_function(
             last_updated_at=last_updated_at,
             event_queue=event_queue,
             event_recorder=event_recorder,
+            webhooks_allowed_hosts=webhooks_allowed_hosts,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,

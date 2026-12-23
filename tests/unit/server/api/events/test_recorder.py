@@ -1,7 +1,6 @@
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
-from secrets import token_hex
 from typing import Any, Literal, Optional
 from uuid import UUID
 
@@ -14,16 +13,6 @@ from strawberry.relay import GlobalID
 
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect, current_database_time
-from phoenix.db.types.identifier import Identifier
-from phoenix.db.types.model_provider import ModelProvider
-from phoenix.db.types.prompts import (
-    PromptChatTemplate,
-    PromptMessage,
-    PromptOpenAIInvocationParameters,
-    PromptOpenAIInvocationParametersContent,
-    PromptTemplateFormat,
-    PromptTemplateType,
-)
 from phoenix.server.api.events import recorder as recorder_module
 from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.events.recorder import EventRecorder
@@ -34,6 +23,8 @@ from phoenix.server.bearer_auth import create_access_and_refresh_tokens
 from phoenix.server.types import ApiKeyAttributes, ApiKeyClaims, DbSessionFactory, UserId
 from tests.unit._helpers import (
     _add_destination,
+    _add_prompt,
+    _add_tag,
     _admin_secret_actor,
     _get_delivered_payloads,
     _get_user,
@@ -46,46 +37,6 @@ _SET_TAG = """
       setPromptVersionTag(input: $input) { promptVersionTag { id } }
     }
 """
-
-
-async def _add_prompt(db: DbSessionFactory) -> models.Prompt:
-    """A prompt with two versions."""
-    prompt = models.Prompt(
-        name=Identifier.model_validate(f"prompt-{token_hex(4)}"),
-        metadata_={},
-        prompt_versions=[
-            models.PromptVersion(
-                template_type=PromptTemplateType.CHAT,
-                template_format=PromptTemplateFormat.MUSTACHE,
-                template=PromptChatTemplate(
-                    type="chat", messages=[PromptMessage(role="user", content="{{question}}")]
-                ),
-                invocation_parameters=PromptOpenAIInvocationParameters(
-                    type="openai", openai=PromptOpenAIInvocationParametersContent()
-                ),
-                model_provider=ModelProvider.OPENAI,
-                model_name="gpt-4o-mini",
-                metadata_={},
-            )
-            for _ in range(2)
-        ],
-    )
-    async with db() as session:
-        session.add(prompt)
-    return prompt
-
-
-async def _add_tag(db: DbSessionFactory) -> models.PromptVersionTag:
-    """A tag on the first of a prompt's two versions."""
-    prompt = await _add_prompt(db)
-    async with db() as session:
-        tag = models.PromptVersionTag(
-            name=Identifier.model_validate("production"),
-            prompt=prompt,
-            prompt_version=prompt.prompt_versions[0],
-        )
-        session.add(tag)
-    return tag
 
 
 @pytest.fixture

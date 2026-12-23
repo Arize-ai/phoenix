@@ -19,6 +19,14 @@ from phoenix.db import models
 from phoenix.db.types.destinations import WebhookDestinationConfig
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.model_provider import ModelProvider
+from phoenix.db.types.prompts import (
+    PromptChatTemplate,
+    PromptMessage,
+    PromptOpenAIInvocationParameters,
+    PromptOpenAIInvocationParametersContent,
+    PromptTemplateFormat,
+    PromptTemplateType,
+)
 from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.types.node import from_global_id
 from phoenix.server.api.types.ProjectSession import ProjectSession
@@ -89,6 +97,46 @@ async def _add_destination(
             for event_type in event_types
         )
     return destination.id
+
+
+async def _add_prompt(db: DbSessionFactory) -> models.Prompt:
+    """A prompt with two versions."""
+    prompt = models.Prompt(
+        name=Identifier.model_validate(f"prompt-{token_hex(4)}"),
+        metadata_={},
+        prompt_versions=[
+            models.PromptVersion(
+                template_type=PromptTemplateType.CHAT,
+                template_format=PromptTemplateFormat.MUSTACHE,
+                template=PromptChatTemplate(
+                    type="chat", messages=[PromptMessage(role="user", content="{{question}}")]
+                ),
+                invocation_parameters=PromptOpenAIInvocationParameters(
+                    type="openai", openai=PromptOpenAIInvocationParametersContent()
+                ),
+                model_provider=ModelProvider.OPENAI,
+                model_name="gpt-4o-mini",
+                metadata_={},
+            )
+            for _ in range(2)
+        ],
+    )
+    async with db() as session:
+        session.add(prompt)
+    return prompt
+
+
+async def _add_tag(db: DbSessionFactory) -> models.PromptVersionTag:
+    """A tag on the first of a prompt's two versions."""
+    prompt = await _add_prompt(db)
+    async with db() as session:
+        tag = models.PromptVersionTag(
+            name=Identifier.model_validate("production"),
+            prompt=prompt,
+            prompt_version=prompt.prompt_versions[0],
+        )
+        session.add(tag)
+    return tag
 
 
 async def _get_delivered_payloads(

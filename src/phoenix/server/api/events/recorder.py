@@ -15,13 +15,15 @@ from phoenix.db.helpers import SupportedSQLDialect, current_database_time
 from phoenix.server.api.events.actor import get_actor
 from phoenix.server.api.events.event_payloads import (
     Actor,
+    DestinationTestEvent,
+    DestinationTestEventData,
     Event,
     NamedParentReference,
     ParentReference,
     PromptVersionTagEvent,
     PromptVersionTagEventData,
 )
-from phoenix.server.api.events.event_types import EventResource, EventType
+from phoenix.server.api.events.event_types import EventAction, EventResource, EventType
 from phoenix.server.api.routers.v1.prompt_models import PromptVersionTag
 from phoenix.server.bearer_auth import PhoenixUser
 
@@ -87,16 +89,7 @@ class EventRecorder:
             actor=await get_actor(session, principal=principal),
             row=row,
         )
-        event_log_id = await session.scalar(
-            insert(models.EventLog)
-            .values(
-                event_id=event.id,
-                type=event.type,
-                payload=event.model_dump_json(),
-                created_at=timestamp,
-            )
-            .returning(models.EventLog.id)
-        )
+        event_log_id = await _insert_event(session, event=event)
         await session.execute(
             insert(models.Delivery),
             [
@@ -110,6 +103,63 @@ class EventRecorder:
                 for destination_id in destination_ids
             ],
         )
+
+    async def record_test_event(
+        self,
+        session: AsyncSession,
+        *,
+        destination_id: int,
+        principal: Optional[PhoenixUser],
+    ) -> models.Delivery:
+        """Record a test event with one pending delivery to the destination, which is sent even
+        when the destination is off or has no event route for it.
+
+        Args:
+            session: The session that records the event.
+            destination_id: The destination that receives the test event.
+            principal: The request's principal, or None when authentication is disabled.
+
+        Returns:
+            The delivery of the test event.
+        """
+        dialect = SupportedSQLDialect(session.get_bind().dialect.name)
+        timestamp = await current_database_time(session, dialect)
+        event = DestinationTestEvent(
+            id=str(_generate_uuid7(timestamp=timestamp)),
+            type=EventType.DESTINATION_TEST,
+            resource_type=EventResource.DESTINATION,
+            action=EventAction.TEST,
+            timestamp=timestamp,
+            actor=await get_actor(session, principal=principal),
+            data=DestinationTestEventData(),
+        )
+        event_log_id = await _insert_event(session, event=event)
+        delivery: Optional[models.Delivery] = await session.scalar(
+            insert(models.Delivery)
+            .values(
+                event_log_id=event_log_id,
+                destination_id=destination_id,
+                status="pending",
+                num_attempts=0,
+                next_attempt_at=timestamp,
+            )
+            .returning(models.Delivery)
+        )
+        assert delivery is not None
+        return delivery
+
+
+async def _insert_event(session: AsyncSession, *, event: Event) -> Optional[int]:
+    return await session.scalar(
+        insert(models.EventLog)
+        .values(
+            event_id=event.id,
+            type=event.type,
+            payload=event.model_dump_json(),
+            created_at=event.timestamp,
+        )
+        .returning(models.EventLog.id)
+    )
 
 
 class _BuildPayload(Protocol):
@@ -157,6 +207,12 @@ async def _build_prompt_version_tag_payload(
 _PAYLOAD_BUILDERS: Mapping[EventResource, _BuildPayload] = {
     EventResource.PROMPT_VERSION_TAG: _build_prompt_version_tag_payload,
 }
+
+ROUTABLE_EVENT_TYPES: frozenset[EventType] = frozenset(
+    event_type for event_type in EventType if event_type.resource in _PAYLOAD_BUILDERS
+)
+"""The event types a destination may have an event route for: those of a resource the recorder
+builds payloads for."""
 
 
 def _generate_uuid7(*, timestamp: datetime) -> UUID:

@@ -41,7 +41,13 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
+from phoenix.server.api.auth import (
+    MSG_ADMIN_ONLY,
+    IsAdmin,
+    IsAdminIfAuthEnabled,
+    IsNotViewer,
+    IsWebhooksEnabled,
+)
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
@@ -91,6 +97,9 @@ from phoenix.server.api.types.Decision import (
     DecisionVersion,
     DecisionVersionTag,
 )
+from phoenix.server.api.types.Delivery import Delivery, to_gql_delivery
+from phoenix.server.api.types.DeliveryAttempt import DeliveryAttempt, to_gql_delivery_attempt
+from phoenix.server.api.types.Destination import Destination, to_gql_destination
 from phoenix.server.api.types.EvaluationActivity import (
     EVALUATION_ACTIVITY_RETENTION_NOTE,
     EvaluationActivity,
@@ -584,6 +593,14 @@ class Query:
         async with info.context.db.read() as session:
             api_keys = await session.scalars(stmt)
         return [SystemApiKey(id=api_key.id, db_record=api_key) for api_key in api_keys]
+
+    @strawberry.field(permission_classes=[IsAdminIfAuthEnabled, IsWebhooksEnabled])  # type: ignore
+    async def destinations(self, info: Info[Context, None]) -> list[Destination]:
+        async with info.context.db.read() as session:
+            destinations = await session.scalars(
+                select(models.Destination).order_by(models.Destination.id)
+            )
+        return [to_gql_destination(destination) for destination in destinations]
 
     @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def projects(
@@ -1297,6 +1314,24 @@ class Query:
             return SandboxConfig(id=node_id)
         if type_name == GenerativeModelCustomProvider.__name__:
             return GenerativeModelCustomProvider(id=node_id)
+        if type_name == Destination.__name__:
+            _check_webhooks_permissions(info)
+            async with info.context.db.read() as session:
+                if destination := await session.get(models.Destination, node_id):
+                    return to_gql_destination(destination)
+            raise NotFound(f"Unknown destination: {id}")
+        if type_name == Delivery.__name__:
+            _check_webhooks_permissions(info)
+            async with info.context.db.read() as session:
+                if delivery := await session.get(models.Delivery, node_id):
+                    return to_gql_delivery(delivery)
+            raise NotFound(f"Unknown delivery: {id}")
+        if type_name == DeliveryAttempt.__name__:
+            _check_webhooks_permissions(info)
+            async with info.context.db.read() as session:
+                if attempt := await session.get(models.DeliveryAttempt, node_id):
+                    return to_gql_delivery_attempt(attempt)
+            raise NotFound(f"Unknown delivery attempt: {id}")
         raise NotFound(f"Unknown node type: {type_name}")
 
     @strawberry.field
@@ -2408,6 +2443,14 @@ def _comparison_count_expression(
         ),
         0,
     )
+
+
+def _check_webhooks_permissions(info: Info[Context, None]) -> None:
+    """Applies the permission classes of the `destinations` field to a destination, delivery
+    or delivery attempt node."""
+    for permission in (IsAdminIfAuthEnabled(), IsWebhooksEnabled()):
+        if not permission.has_permission(None, info):
+            permission.on_unauthorized()
 
 
 async def _raise_if_in_deleted_project(

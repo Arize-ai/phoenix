@@ -3,8 +3,14 @@
 import hashlib
 import hmac
 from base64 import b64decode, b64encode
+from secrets import token_bytes
 
 _SECRET_PREFIX = "whsec_"
+
+
+def generate_signing_secret() -> str:
+    """Returns a new signing secret: 32 random bytes in base64, after the `whsec_` prefix."""
+    return _SECRET_PREFIX + b64encode(token_bytes(32)).decode("ascii")
 
 
 def sign_webhook(*, secret: str, event_id: str, timestamp: str, body: bytes) -> str:
