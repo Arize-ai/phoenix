@@ -8,7 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pandas as pd
 import pytest
-from opentelemetry.trace import NoOpTracer
+from opentelemetry import trace
+from opentelemetry.trace import NoOpTracerProvider
 from pydantic import BaseModel
 
 from phoenix.evals._criteria import ClassificationResponse, ClassificationResult
@@ -1604,7 +1605,7 @@ class TestScoreNames:
         """The check on score names doesn't enforce the return type of `_evaluate`."""
         # Adding a trace ID requires a list of scores, and other tests set a global tracer
         # provider.
-        monkeypatch.setattr("phoenix.evals._tracing.get_tracer", lambda *_: NoOpTracer())
+        monkeypatch.setattr(trace, "get_tracer_provider", NoOpTracerProvider)
 
         class CustomEvaluator(Evaluator):
             def _evaluate(self, eval_input: Dict[str, Any]) -> Any:
