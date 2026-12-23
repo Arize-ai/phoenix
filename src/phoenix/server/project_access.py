@@ -69,28 +69,48 @@ def _matches_attribute_filter(
     resource_model: type[models.HasId],
     attribute_resource_id: InstrumentedAttribute[Optional[int]],
 ) -> ColumnElement[bool]:
+    resource_values = _select_resource_attribute_values(
+        resource_model=resource_model, attribute_resource_id=attribute_resource_id
+    )
+    has_no_attribute_filter = models.AccessPolicy.resource_attribute_key.is_(None)
+    matches_fixed_value = _matches_fixed_value(resource_values=resource_values)
+    matches_user_attributes = _matches_user_attributes(
+        user_id=user_id, resource_values=resource_values
+    )
+    matches_group_attributes = _matches_group_attributes(
+        user_id=user_id, resource_model=resource_model, resource_values=resource_values
+    )
+    return or_(
+        has_no_attribute_filter,
+        matches_fixed_value,
+        matches_user_attributes,
+        matches_group_attributes,
+    )
+
+
+def _select_resource_attribute_values(
+    *,
+    resource_model: type[models.HasId],
+    attribute_resource_id: InstrumentedAttribute[Optional[int]],
+) -> Select[str]:
     policy = models.AccessPolicy
     resource_attribute = models.ResourceAttribute
-    resource_values = (
+    matches_resource_type = resource_attribute.resource_type == resource_model.__tablename__
+    matches_resource_id = attribute_resource_id == resource_model.id
+    matches_attribute_key = resource_attribute.key == policy.resource_attribute_key
+    return (
         select(resource_attribute.value)
-        .where(
-            resource_attribute.resource_type == resource_model.__tablename__,
-            attribute_resource_id == resource_model.id,
-            resource_attribute.key == policy.resource_attribute_key,
-        )
+        .where(matches_resource_type, matches_resource_id, matches_attribute_key)
         .correlate(resource_model, policy)
     )
+
+
+def _matches_fixed_value(*, resource_values: Select[str]) -> ColumnElement[bool]:
+    policy = models.AccessPolicy
     matches_resource_attribute_value = resource_values.where(
-        resource_attribute.value == policy.resource_attribute_value
+        models.ResourceAttribute.value == policy.resource_attribute_value
     ).exists()
-    return or_(
-        policy.resource_attribute_key.is_(None),
-        and_(policy.subject_type.is_(None), matches_resource_attribute_value),
-        _matches_user_attributes(user_id=user_id, resource_values=resource_values),
-        _matches_group_attributes(
-            user_id=user_id, resource_model=resource_model, resource_values=resource_values
-        ),
-    )
+    return and_(policy.subject_type.is_(None), matches_resource_attribute_value)
 
 
 def _matches_user_attributes(*, user_id: int, resource_values: Select[str]) -> ColumnElement[bool]:
