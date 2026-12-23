@@ -375,7 +375,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 - [Run experiments via Harbor](https://arize.com/docs/phoenix/integrations/evaluation-integrations/harbor): Record Harbor agent evaluation jobs as Phoenix datasets, experiments, reward evaluations and ATIF traces with the arize-phoenix Harbor plugin
 - [Cleanlab](https://arize.com/docs/phoenix/integrations/evaluation-integrations/cleanlab): Use Cleanlab TLM confidence scores to flag untrustworthy LLM outputs in Phoenix
-- [MLflow](https://arize.com/docs/phoenix/integrations/evaluation-integrations/mlflow): Use Phoenix evaluators as MLflow scorers for GenAI evaluation workflows
 - [Ragas](https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas): Evaluate an OpenAI Agents SDK agent with Ragas tool call accuracy and agent goal accuracy in a Phoenix experiment
 - [UQLM Confidence & Hallucination Risk](https://arize.com/docs/phoenix/integrations/evaluation-integrations/uqlm): Score LLM response uncertainty with UQLM black-box and white-box signals in Phoenix
 - [NVIDIA RAG Metrics via Ragas](https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics): Grade traces and experiments with Ragas Answer Accuracy, Context Relevance, and Response Groundedness
