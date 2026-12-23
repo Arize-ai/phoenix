@@ -30,7 +30,7 @@ catalog:
   "@types/node": ^26.6.6
   "@typesafe-ai/sdk": ^0.7.0
   ai: ^7.1.15
-  langchain: ^1.6.0
+  langchain: ^1.6.13
   openai: ^7.30.1
   tsx: ^4.23.15
   typescript: ^7.0.2
