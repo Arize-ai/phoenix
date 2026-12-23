@@ -1,6 +1,6 @@
 # Arize Phoenix plugin for Claude Code
 
-A [Claude Code plugin](https://code.claude.com/docs/en/plugins) that connects Claude Code to your Phoenix instance. It registers the Phoenix [remote MCP server](https://arize.com/docs/phoenix/integrations/mcp#remote-mcp-server) and installs all five public Phoenix skills, so Claude Code can explore traces, run evals, and instrument apps. This is the recommended way to connect Claude Code to Phoenix. See [Connect Your Coding Agent](https://arize.com/docs/phoenix/integrations/developer-tools/coding-agents).
+A [Claude Code plugin](https://code.claude.com/docs/en/plugins) that connects Claude Code to your Phoenix instance. It registers the Phoenix [remote MCP server](https://arize.com/docs/phoenix/integrations/mcp#remote-mcp-server) and installs every public Phoenix skill, so Claude Code can explore traces, run evals, and instrument apps. This is the recommended way to connect Claude Code to Phoenix. See [Connect Your Coding Agent](https://arize.com/docs/phoenix/integrations/developer-tools/coding-agents).
 
 ## What you get
 
@@ -10,7 +10,9 @@ A [Claude Code plugin](https://code.claude.com/docs/en/plugins) that connects Cl
 | `phoenix-cli` skill | Fetch traces, inspect datasets and experiments, query GraphQL with the `px` CLI. Needs `px` installed. |
 | `phoenix-error-analysis` skill | Read sampled traces and group failures into categories that pick eval targets. |
 | `phoenix-evals` skill | Build and run evaluators. |
+| `phoenix-experiments` skill | Build datasets, run and compare experiments, and gate CI on evals. |
 | `phoenix-harbor` skill | Configure and interpret Harbor agent evaluations in Phoenix. |
+| `phoenix-judge-alignment` skill | Check an LLM judge against human labels, improve it, and decide whether to trust it. |
 | `phoenix-tracing` skill | Instrument apps with OpenInference. |
 
 The skills are symlinks to the public skills in [`skills/`](../../../skills/), written by `make skills`. Claude Code copies the resolved files when it installs the plugin, so nothing is duplicated in the repository.
