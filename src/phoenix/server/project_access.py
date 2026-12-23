@@ -69,18 +69,20 @@ def _matches_attribute_filter(
     resource_model: type[models.HasId],
     attribute_resource_id: InstrumentedAttribute[Optional[int]],
 ) -> ColumnElement[bool]:
-    resource_values = _select_resource_attribute_values(
+    resource_attribute_values = _select_resource_attribute_values(
         resource_model=resource_model, attribute_resource_id=attribute_resource_id
     )
     has_no_attribute_filter = models.AccessPolicy.resource_attribute_key.is_(None)
     matches_fixed_resource_attribute_value = _matches_fixed_resource_attribute_value(
-        resource_values=resource_values
+        resource_attribute_values=resource_attribute_values
     )
     matches_user_attributes = _matches_user_attributes(
-        user_id=user_id, resource_values=resource_values
+        user_id=user_id, resource_attribute_values=resource_attribute_values
     )
     matches_user_group_attributes = _matches_user_group_attributes(
-        user_id=user_id, resource_model=resource_model, resource_values=resource_values
+        user_id=user_id,
+        resource_model=resource_model,
+        resource_attribute_values=resource_attribute_values,
     )
     return or_(
         has_no_attribute_filter,
@@ -107,15 +109,19 @@ def _select_resource_attribute_values(
     )
 
 
-def _matches_fixed_resource_attribute_value(*, resource_values: Select[str]) -> ColumnElement[bool]:
+def _matches_fixed_resource_attribute_value(
+    *, resource_attribute_values: Select[str]
+) -> ColumnElement[bool]:
     policy = models.AccessPolicy
-    matches_resource_attribute_value = resource_values.where(
+    matches_resource_attribute_value = resource_attribute_values.where(
         models.ResourceAttribute.value == policy.resource_attribute_value
     ).exists()
     return and_(policy.subject_type.is_(None), matches_resource_attribute_value)
 
 
-def _matches_user_attributes(*, user_id: int, resource_values: Select[str]) -> ColumnElement[bool]:
+def _matches_user_attributes(
+    *, user_id: int, resource_attribute_values: Select[str]
+) -> ColumnElement[bool]:
     policy = models.AccessPolicy
     user_values = (
         select(models.UserAttribute.value)
@@ -127,12 +133,14 @@ def _matches_user_attributes(*, user_id: int, resource_values: Select[str]) -> C
     )
     return and_(
         policy.subject_type == "user",
-        _matches_attribute_values(subject_values=user_values, resource_values=resource_values),
+        _matches_attribute_values(
+            subject_values=user_values, resource_attribute_values=resource_attribute_values
+        ),
     )
 
 
 def _matches_user_group_attributes(
-    *, user_id: int, resource_model: type[models.HasId], resource_values: Select[str]
+    *, user_id: int, resource_model: type[models.HasId], resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
     membership = models.UserGroupMembership
@@ -151,7 +159,9 @@ def _matches_user_group_attributes(
         .where(
             membership.user_id == user_id,
             or_(policy.user_group_id.is_(None), policy.user_group_id == membership.user_group_id),
-            _matches_attribute_values(subject_values=group_values, resource_values=resource_values),
+            _matches_attribute_values(
+                subject_values=group_values, resource_attribute_values=resource_attribute_values
+            ),
         )
         .correlate(policy, resource_model)
         .exists()
@@ -160,18 +170,18 @@ def _matches_user_group_attributes(
 
 
 def _matches_attribute_values(
-    *, subject_values: Select[str], resource_values: Select[str]
+    *, subject_values: Select[str], resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     """Require a shared value even for equality so two missing attributes never grant access."""
     operator = models.AccessPolicy.operator
     return and_(
-        subject_values.intersect(resource_values).exists(),
+        subject_values.intersect(resource_attribute_values).exists(),
         or_(
             operator == "intersects",
             and_(
                 operator == "equals",
-                ~subject_values.except_(resource_values).exists(),
-                ~resource_values.except_(subject_values).exists(),
+                ~subject_values.except_(resource_attribute_values).exists(),
+                ~resource_attribute_values.except_(subject_values).exists(),
             ),
         ),
     )
