@@ -433,6 +433,11 @@ CASES: tuple[AdmissionCase, ...] = (
         note="NATURAL JOIN leaves join keys implicit, so require ON",
     ),
     AdmissionCase(
+        sql="SELECT j.missing FROM jsonb_typeof('1') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="an allowed function with no declared outputs cannot supply a qualified field",
+    ),
+    AdmissionCase(
         sql="SELECT j.missing FROM ROWS FROM (jsonb_each('{}')) AS j",
         expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
         note="ROWS FROM wraps the function in a source whose outputs Phoenix cannot verify",
