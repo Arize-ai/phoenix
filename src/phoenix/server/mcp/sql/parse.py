@@ -18,6 +18,7 @@ from phoenix.db.helpers import SupportedSQLDialectName
 from phoenix.server.mcp.sql.allowlist import (
     ALLOWED_CAST_TYPES,
     EXCLUDED_FUNC_CLASSES,
+    PG_FUNCTION_OUTPUTS,
     Allowlist,
     allowed_func_classes,
     sqlglot_read_dialect,
@@ -1418,6 +1419,12 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
         message = _REFUSED_NODE_CLASSES.get(type(node))
         if message is not None:
             return AdmissionResult(AdmissionOutcome.UNSUPPORTED_SYNTAX, message)
+        if isinstance(node, exp.Table) and node.args.get("rows_from"):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                "Analytics SQL cannot verify the output columns of ROWS FROM. "
+                "For a single function, call it directly in FROM.",
+            )
         # SQLGlot emits a Var's text verbatim, even one parsed from a quoted identifier.
         if (
             isinstance(node, exp.Var)
@@ -2831,6 +2838,38 @@ def _json_each_column_failure(
     return None
 
 
+def _unknown_function_column(name: str) -> AdmissionResult:
+    return AdmissionResult(
+        AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        name,
+        message=f"Column {name} is not a known output of this function. Check its column aliases.",
+    )
+
+
+def _postgres_function_columns(scope: Any, qualifier: str) -> Optional[list[str]]:
+    """Returns None for other sources and an empty list for functions with unknown outputs."""
+    for current in _ancestor_scopes(scope):
+        for name, source in current.references:
+            if not isinstance(source, (exp.Table, exp.Lateral)) or not isinstance(
+                source.this, exp.Func
+            ):
+                if name == qualifier:
+                    return None
+                continue
+            function = source.this.name.lower() if isinstance(source.this, exp.Anonymous) else ""
+            if (name or function) != qualifier:
+                continue
+            outputs = PG_FUNCTION_OUTPUTS.get(function)
+            if outputs is None:
+                return []
+            columns = list(outputs) or [qualifier]
+            if source.args.get("ordinality"):
+                columns.append("ordinality")
+            aliases = source.alias_column_names
+            return aliases[: len(columns)] + columns[len(aliases) :]
+    return None
+
+
 def _check_column_references(
     root: exp.Expression, *, allowlist: Allowlist, dialect: SupportedSQLDialectName
 ) -> Optional[AdmissionResult]:
@@ -2873,6 +2912,10 @@ def _check_column_references(
                     AdmissionOutcome.UNSUPPORTED_SYNTAX,
                     f"`{qualifier}` does not name a relation in this query.",
                 )
+            if dialect == "postgresql":
+                outputs = _postgres_function_columns(scope, qualifier)
+                if outputs is not None and column.name not in outputs:
+                    return _unknown_function_column(column.sql())
         by_reference: dict[str, str] = {}
         for reference, source in scope.sources.items():
             table = _table_from_scope_source(source)
@@ -2902,6 +2945,26 @@ def _check_column_references(
         )
         if json_each_failure is not None:
             return json_each_failure
+        # PostgreSQL can resolve a missing field as a function call even without a FROM clause.
+        if by_reference or dialect == "postgresql":
+            for dot in scope.expression.find_all(exp.Dot):
+                if isinstance(dot.parent, exp.DataType):
+                    continue
+                inner = dot.this.unnest()
+                if dialect == "postgresql" and isinstance(inner, exp.Anonymous):
+                    fields = PG_FUNCTION_OUTPUTS.get(inner.name.lower(), ())
+                    returns_record = len(fields) > 1
+                    selects_all_fields = isinstance(dot.expression, exp.Star)
+                    if returns_record and (dot.name in fields or selects_all_fields):
+                        continue
+                    return _unknown_function_column(dot.name)
+                if dialect == "sqlite" and not isinstance(inner, (exp.Column, exp.Identifier)):
+                    continue
+                return AdmissionResult(
+                    AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                    f"Composite field access ({dot.sql()}) is not supported. "
+                    "Name the column, or expand the function in the FROM clause.",
+                )
         if not by_reference:
             continue
         columns = _scope_columns(scope.expression)
@@ -2934,43 +2997,6 @@ def _check_column_references(
                     "NATURAL JOIN joins on every shared column. Name the join columns with ON.",
                 )
 
-        # A bare reference to a relation is the whole row, and PostgreSQL will
-        # hand it over. It parses as an ordinary unqualified Column whose name
-        # happens to be the relation's, so the per-column rules below do not
-        # apply to it.
-        #
-        # `exp.Dot` is the same escape from the other side: `(d).field` reaches
-        # a field of that row without producing a normal Column node.
-        for dot in scope.expression.find_all(exp.Dot):
-            # Only when the left side is a *relation*, which is the row-valued
-            # escape: `(d).user_id` reaches a field of the whole row without
-            # producing a column node for it. A blanket refusal also removed
-            # `(jsonb_each(attributes)).key`, the idiomatic way to project one
-            # field of a set-returning function's result on PostgreSQL -- the
-            # very statement `allowlist.py` cites as the reason the plan gate's
-            # function set exists. An identifier on the left is a schema
-            # qualifier, which stays refused: it reaches a function by a path
-            # the function policy never inspected.
-            # Every layer of parens, not one. `((d)).user_id` left a Paren in
-            # `inner`, which matches neither branch, so this rule did not fire.
-            # It is refused today regardless, by the row-valued rule above --
-            # which scans columns at any depth -- but the two are described as
-            # covering the escape from both sides, and only one of them was
-            # depth-independent. Narrowing that rule later would reopen this
-            # silently.
-            inner = dot.this
-            while isinstance(inner, exp.Paren):
-                inner = inner.this
-            if isinstance(inner, (exp.Column, exp.Identifier)):
-                # `pg_catalog.varchar` is a schema-qualified type, not a row
-                # field. `_refused_cast_target` already decides those.
-                if isinstance(dot.parent, exp.DataType):
-                    continue
-                return AdmissionResult(
-                    AdmissionOutcome.UNSUPPORTED_SYNTAX,
-                    f"Composite field access ({dot.sql()}) is not supported. "
-                    "Name the column, or expand the function in the FROM clause.",
-                )
         for column in columns:
             if (
                 dialect == "postgresql"
