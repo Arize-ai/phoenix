@@ -1,4 +1,5 @@
 import asyncio
+from contextvars import ContextVar
 from secrets import token_hex
 from typing import Any, cast
 from unittest.mock import patch
@@ -699,19 +700,30 @@ async def _add_mixed_page(
     await session.flush()
 
 
+_counting_queries: ContextVar[bool] = ContextVar("_counting_queries", default=False)
+
+
 async def _count_queries(coro: Any) -> int:
-    """Run `coro`, counting every statement executed against the engine meanwhile."""
+    """Run `coro`, counting the statements it executes.
+
+    The app's daemons (the generative model store, system settings, ...) query the same
+    engine on their own schedule. Their tasks copied their context at startup, before
+    `_counting_queries` was set, so only the request and the tasks it spawns are counted.
+    """
     count = 0
 
     def _count(*_args: Any, **_kwargs: Any) -> None:
         nonlocal count
-        count += 1
+        if _counting_queries.get():
+            count += 1
 
+    token = _counting_queries.set(True)
     sqlalchemy.event.listen(sqlalchemy.engine.Engine, "before_cursor_execute", _count)
     try:
         await coro
     finally:
         sqlalchemy.event.remove(sqlalchemy.engine.Engine, "before_cursor_execute", _count)
+        _counting_queries.reset(token)
     return count
 
 
@@ -731,6 +743,7 @@ async def test_list_batches_queries_independent_of_page_size(
     async with db() as session:
         await _add_mixed_page(session, 26, sandbox_config)
     large = await _count_queries(httpx_client.get("v1/evaluators", params={"limit": 35}))
+    assert small > 0, "the counter saw none of the request's statements"
     assert small == large, (small, large)
 
 
