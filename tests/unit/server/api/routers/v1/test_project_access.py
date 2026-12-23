@@ -1,4 +1,5 @@
-from sqlalchemy import delete
+import pytest
+from sqlalchemy import delete, select
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -140,3 +141,130 @@ async def test_admin_project_reads_require_role_policy(db: DbSessionFactory) -> 
             )
         assert (await client.get(url, headers=headers)).status_code == 404
         assert (await client.get("v1/projects", headers=headers)).json()["data"] == []
+
+
+@pytest.mark.parametrize("subject_type", ["user", "group"])
+@pytest.mark.parametrize("operator", ["equals", "intersects"])
+async def test_dynamic_project_attributes(
+    db: DbSessionFactory,
+    subject_type: models.AccessPolicySubjectType,
+    operator: models.AccessPolicyOperator,
+) -> None:
+    async with _auth_app(db) as (app, client):
+        member = await _add_user(db, "MEMBER")
+        other = await _add_user(db, "MEMBER")
+        store = app.state.get_token_store()
+        headers = _bearer(await _api_key(store, member))
+        other_headers = _bearer(await _api_key(store, other))
+        async with db() as session:
+            viewer_id = (
+                await session.scalars(
+                    select(models.PermissionSet.id).filter_by(name="Resource Viewer")
+                )
+            ).one()
+            team = models.UserGroup(provider="local", group_key="research")
+            session.add(team)
+            await session.flush()
+            session.add(models.UserGroupMembership(user_id=member.id, user_group_id=team.id))
+            session.add(
+                models.AccessPolicy(
+                    resource_type=models.Project.__tablename__,
+                    permission_set_id=viewer_id,
+                    subject_type=subject_type,
+                    operator=operator,
+                    subject_attribute_key="regions",
+                    resource_attribute_key="locations",
+                )
+            )
+            for name, values in {
+                "exact": ["US", "EU"],
+                "subset": ["EU"],
+                "superset": ["EU", "US", "CA"],
+                "disjoint": ["CA"],
+                "missing": [],
+            }.items():
+                project = models.Project(name=name)
+                session.add(project)
+                await session.flush()
+                session.add_all(
+                    models.ResourceAttribute(
+                        resource_type=models.Project.__tablename__,
+                        project_id=project.id,
+                        key="locations",
+                        value=value,
+                    )
+                    for value in values
+                )
+        url = "v1/projects"
+        assert (await client.get(url, headers=headers)).json()["data"] == []
+        async with db() as session:
+            for value in ("EU", "US"):
+                if subject_type == "user":
+                    session.add(models.UserAttribute(user_id=member.id, key="regions", value=value))
+                else:
+                    session.add(
+                        models.UserGroupAttribute(user_group_id=team.id, key="regions", value=value)
+                    )
+        expected = {"exact"} if operator == "equals" else {"exact", "subset", "superset"}
+        response = await client.get(url, headers=headers)
+        assert {row["name"] for row in response.json()["data"]} == expected
+        assert (await client.get(f"{url}/exact", headers=headers)).status_code == 200
+        assert (await client.get(f"{url}/disjoint", headers=headers)).status_code == 404
+        assert (await client.get(url, headers=other_headers)).json()["data"] == []
+
+
+async def test_group_policy_only_uses_attributes_of_eligible_groups(db: DbSessionFactory) -> None:
+    async with _auth_app(db) as (app, client):
+        member = await _add_user(db, "MEMBER")
+        headers = _bearer(await _api_key(app.state.get_token_store(), member))
+        async with db() as session:
+            viewer_id = (
+                await session.scalars(
+                    select(models.PermissionSet.id).filter_by(name="Resource Viewer")
+                )
+            ).one()
+            search = models.UserGroup(provider="local", group_key="search")
+            support = models.UserGroup(provider="local", group_key="support")
+            project = models.Project(name="tickets")
+            session.add_all([search, support, project])
+            await session.flush()
+            for group in (search, support):
+                session.add(models.UserGroupMembership(user_id=member.id, user_group_id=group.id))
+                session.add(
+                    models.UserGroupAttribute(
+                        user_group_id=group.id, key="team", value=group.group_key
+                    )
+                )
+            session.add(
+                models.ResourceAttribute(
+                    resource_type=models.Project.__tablename__,
+                    project_id=project.id,
+                    key="team",
+                    value="support",
+                )
+            )
+            policy = models.AccessPolicy(
+                resource_type=models.Project.__tablename__,
+                permission_set_id=viewer_id,
+                user_group_id=search.id,
+                subject_type="group",
+                operator="equals",
+                resource_attribute_key="team",
+                subject_attribute_key="team",
+            )
+            session.add(policy)
+        url = "v1/projects/tickets"
+        assert (await client.get(url, headers=headers)).status_code == 404
+        async with db() as session:
+            stored = await session.get(models.AccessPolicy, policy.id)
+            assert stored is not None
+            stored.user_group_id = None
+        assert (await client.get(url, headers=headers)).status_code == 200
+        async with db() as session:
+            await session.execute(
+                delete(models.UserGroupMembership).where(
+                    models.UserGroupMembership.user_group_id == support.id,
+                    models.UserGroupMembership.user_id == member.id,
+                )
+            )
+        assert (await client.get(url, headers=headers)).status_code == 404

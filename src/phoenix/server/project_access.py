@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, Select, and_, or_, select
 from sqlalchemy.orm import InstrumentedAttribute
 
 from phoenix.db import models
@@ -32,7 +32,6 @@ def _access_filter(
     policy = models.AccessPolicy
     membership = models.UserGroupMembership
     item = models.PermissionSetItem
-    resource_attribute = models.ResourceAttribute
     group_ids = select(membership.user_group_id).where(membership.user_id == user_id)
 
     matches_user_id = or_(policy.user_id.is_(None), policy.user_id == models.User.id)
@@ -41,16 +40,8 @@ def _access_filter(
     )
     matches_user_group_id = or_(policy.user_group_id.is_(None), policy.user_group_id.in_(group_ids))
     matches_resource_id = or_(policy_resource_id.is_(None), policy_resource_id == resource_model.id)
-    matches_resource_attribute_value = (
-        select(resource_attribute.id)
-        .where(
-            resource_attribute.resource_type == resource_model.__tablename__,
-            attribute_resource_id == resource_model.id,
-            resource_attribute.key == policy.resource_attribute_key,
-            resource_attribute.value == policy.resource_attribute_value,
-        )
-        .correlate(resource_model, policy)
-        .exists()
+    matches_attribute_filter = _matches_attribute_filter(
+        user_id=user_id, resource_model=resource_model, attribute_resource_id=attribute_resource_id
     )
     return (
         select(policy.id)
@@ -63,10 +54,86 @@ def _access_filter(
             matches_user_role_id,
             matches_user_group_id,
             matches_resource_id,
-            # Dynamic filters must never fall through to a type-wide grant.
-            policy.subject_type.is_(None),
-            or_(policy.resource_attribute_key.is_(None), matches_resource_attribute_value),
+            matches_attribute_filter,
         )
         .correlate(resource_model)
         .exists()
+    )
+
+
+def _matches_attribute_filter(
+    *,
+    user_id: int,
+    resource_model: type[models.HasId],
+    attribute_resource_id: InstrumentedAttribute[Optional[int]],
+) -> ColumnElement[bool]:
+    policy = models.AccessPolicy
+    resource_attribute = models.ResourceAttribute
+    membership = models.UserGroupMembership
+    resource_values = (
+        select(resource_attribute.value)
+        .where(
+            resource_attribute.resource_type == resource_model.__tablename__,
+            attribute_resource_id == resource_model.id,
+            resource_attribute.key == policy.resource_attribute_key,
+        )
+        .correlate(resource_model, policy)
+    )
+    matches_resource_attribute_value = resource_values.where(
+        resource_attribute.value == policy.resource_attribute_value
+    ).exists()
+    user_values = (
+        select(models.UserAttribute.value)
+        .where(
+            models.UserAttribute.user_id == user_id,
+            models.UserAttribute.key == policy.subject_attribute_key,
+        )
+        .correlate(policy)
+    )
+    group_attribute = models.UserGroupAttribute
+    group_values = (
+        select(group_attribute.value)
+        .where(
+            group_attribute.user_group_id == membership.user_group_id,
+            group_attribute.key == policy.subject_attribute_key,
+        )
+        .correlate(policy, membership)
+    )
+    # A grant scoped to one group cannot borrow attributes from another membership.
+    matches_group_attributes = (
+        select(membership.user_group_id)
+        .where(
+            membership.user_id == user_id,
+            or_(policy.user_group_id.is_(None), policy.user_group_id == membership.user_group_id),
+            _matches_attribute_values(subject_values=group_values, resource_values=resource_values),
+        )
+        .correlate(policy, resource_model)
+        .exists()
+    )
+    return or_(
+        policy.resource_attribute_key.is_(None),
+        and_(policy.subject_type.is_(None), matches_resource_attribute_value),
+        and_(
+            policy.subject_type == "user",
+            _matches_attribute_values(subject_values=user_values, resource_values=resource_values),
+        ),
+        and_(policy.subject_type == "group", matches_group_attributes),
+    )
+
+
+def _matches_attribute_values(
+    *, subject_values: Select[str], resource_values: Select[str]
+) -> ColumnElement[bool]:
+    """Require a shared value even for equality so two missing attributes never grant access."""
+    operator = models.AccessPolicy.operator
+    return and_(
+        subject_values.intersect(resource_values).exists(),
+        or_(
+            operator == "intersects",
+            and_(
+                operator == "equals",
+                ~subject_values.except_(resource_values).exists(),
+                ~resource_values.except_(subject_values).exists(),
+            ),
+        ),
     )
