@@ -478,7 +478,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "openai" },
-    { name = "promptflow" },
+    { name = "promptflow", specifier = ">=1.18.5" },
 ]
 
 [[package]]
