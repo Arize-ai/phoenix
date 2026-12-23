@@ -22,6 +22,7 @@ from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.api.helpers.client_registry import CLIENT_REGISTRY
 from phoenix.server.api.helpers.decision_clients import (
     OPENAI_DECISION_MODELS,
+    OPENROUTER_DECISION_MODELS,
     AzureOpenAIDecisionClient,
     ChoiceAnswer,
     DecisionRateLimitError,
@@ -29,10 +30,12 @@ from phoenix.server.api.helpers.decision_clients import (
     DecisionTransientError,
     FireworksDecisionClient,
     GoogleDecisionClient,
+    OpenRouterDecisionClient,
     PredicateAnswer,
     RefusalAnswer,
     ScaleAnswer,
     TypeSafeDecisionClient,
+    _normalize_system_one_answer,
     get_decision_client,
 )
 from phoenix.server.api.input_types.GenerativeCredentialInput import GenerativeCredentialInput
@@ -74,6 +77,8 @@ def _clear_provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "GOOGLE_API_KEY",
         "OPENAI_ORG_ID",
         "OPENAI_PROJECT_ID",
+        "OPENROUTER_API_KEY",
+        "OPENROUTER_BASE_URL",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -776,3 +781,167 @@ class TestGoogleDecisions:
         attributes = _decision_span(tracer).attributes
         assert attributes["decision.system"] == "google"
         assert attributes["decision.provider"] == "my-gemini"
+
+
+OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/v1/decisions"
+
+OPENROUTER_DECISION_RESPONSE = {
+    "id": "dec_or_1",
+    "model": "google/gemini-decision-2",
+    "provider": "Google",
+    "answers": {
+        "refund": {"type": "noul", "noul": 0.97},
+        "team": {
+            "type": "choice",
+            "choice": "billing",
+            "confidence": 0.8,
+            "probabilities": {"billing": 0.9, "technical": 0.1},
+        },
+        "severity": {
+            "type": "score",
+            "score": 0.7,
+            "confidence": 0.6,
+            "legend": {"0": "Minor", "1": "high"},
+            "probabilities": {"0": 0.3, "1": 0.7},
+        },
+    },
+    "usage": {"input_tokens": 128, "output_tokens": 3},
+}
+
+
+def test_registry_includes_openrouter_decisions() -> None:
+    openrouter = GenerativeProviderKey.OPENROUTER
+    assert CLIENT_REGISTRY.get_client(openrouter, model_type="DECISION") is OpenRouterDecisionClient
+    assert CLIENT_REGISTRY.list_models(openrouter, model_type="DECISION") == list(
+        OPENROUTER_DECISION_MODELS
+    )
+    assert CLIENT_REGISTRY.model_types(openrouter) == ["CHAT", "DECISION"]
+    assert OpenRouterDecisionClient.provider == "openrouter"
+    assert OpenRouterDecisionClient.system == "typesafe"
+    assert OpenRouterDecisionClient.built_in_endpoint.api_key_env_vars == ("OPENROUTER_API_KEY",)
+    assert OpenRouterDecisionClient.dependencies_are_installed()
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        pytest.param({"type": "refusal"}, RefusalAnswer(), id="refusal"),
+        pytest.param(
+            {"type": "noul", "noul": 0.91},
+            PredicateAnswer(probability=0.91),
+            id="noul",
+        ),
+        pytest.param(
+            {
+                "type": "choice",
+                "choice": "billing",
+                "confidence": 0.8,
+                "probabilities": {"billing": 0.9, "technical": 0.1},
+            },
+            ChoiceAnswer(
+                choice="billing",
+                confidence=0.8,
+                probabilities={"billing": 0.9, "technical": 0.1},
+            ),
+            id="choice",
+        ),
+        pytest.param(
+            {
+                "type": "score",
+                "score": 0.7,
+                "confidence": 0.6,
+                "probabilities": {"0": 0.3, "1": 0.7},
+            },
+            ScaleAnswer(expected_level=0.7, confidence=0.6, probabilities=[0.3, 0.7]),
+            id="score",
+        ),
+    ],
+)
+def test_normalize_system_one_answer_maps_each_answer_type(
+    answer: dict[str, Any], expected: Any
+) -> None:
+    assert _normalize_system_one_answer(answer) == expected
+
+
+def test_normalize_system_one_answer_rejects_an_unknown_type() -> None:
+    with pytest.raises(ValueError, match="Unsupported decision answer type"):
+        _normalize_system_one_answer({"type": "box"})
+
+
+class TestOpenRouterDecisions:
+    async def _client(self, db: DbSessionFactory) -> Any:
+        async with db() as session:
+            return await get_decision_client(
+                provider=GenerativeProviderKey.OPENROUTER,
+                model_name="google/gemini-decision-2",
+                base_url=None,
+                credentials=_key("OPENROUTER_API_KEY"),
+                session=session,
+                decrypt=lambda value: value,
+            )
+
+    async def test_posts_system_one_to_the_openrouter_decisions_endpoint(
+        self, db: DbSessionFactory
+    ) -> None:
+        client = await self._client(db)
+        tracer = _tracer()
+        with respx.mock(assert_all_called=True) as router:
+            route = router.post(OPENROUTER_DECISIONS_URL).respond(
+                200, json=OPENROUTER_DECISION_RESPONSE
+            )
+            response = await client.create(request=REQUEST, tracer=tracer)
+        request = route.calls[0].request
+        assert request.headers["authorization"] == "Bearer test-key"
+        assert json.loads(request.content) == {
+            "model": "google/gemini-decision-2",
+            "state": {"complaint": "I was charged twice."},
+            "questions": {
+                "refund": {"type": "noul", "instructions": "Refund requested?"},
+                "team": {
+                    "type": "choice",
+                    "instructions": "Which team?",
+                    "criteria": {"billing": "Payments", "technical": None},
+                },
+                "severity": {
+                    "type": "score",
+                    "instructions": "How severe?",
+                    "criteria": ["Minor", "high"],
+                },
+            },
+        }
+        assert response.answers == EXPECTED_ANSWERS
+        # OpenRouter echoes the resolved model, so it is recorded over the request's.
+        assert (response.model, response.input_tokens, response.output_tokens) == (
+            "google/gemini-decision-2",
+            128,
+            3,
+        )
+        attributes = _decision_span(tracer).attributes
+        assert attributes["decision.system"] == "typesafe"
+        assert attributes["decision.provider"] == "openrouter"
+
+    async def test_the_base_url_variable_is_honored(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OPENROUTER_BASE_URL", "https://or-proxy.example/api/v1")
+        client = await self._client(db)
+        with respx.mock(assert_all_called=True) as router:
+            router.post("https://or-proxy.example/api/v1/decisions").respond(
+                200, json=OPENROUTER_DECISION_RESPONSE
+            )
+            await client.create(request=REQUEST, tracer=_tracer())
+
+    async def test_a_rate_limit_names_openrouter(self, db: DbSessionFactory) -> None:
+        client = await self._client(db)
+        with respx.mock:
+            respx.post(OPENROUTER_DECISIONS_URL).respond(429, json={"error": "slow down"})
+            with pytest.raises(DecisionRateLimitError) as raised:
+                await client.create(request=REQUEST, tracer=_tracer())
+        assert client.is_rate_limit_error(raised.value)
+
+    async def test_a_timeout_is_a_transient_error(self, db: DbSessionFactory) -> None:
+        client = await self._client(db)
+        with respx.mock:
+            respx.post(OPENROUTER_DECISIONS_URL).mock(side_effect=httpx.TimeoutException("slow"))
+            with pytest.raises(DecisionTransientError):
+                await client.create(request=REQUEST, tracer=_tracer())

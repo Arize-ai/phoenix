@@ -1722,6 +1722,7 @@ class BuiltInModelProvider(TypedDict):
         "TOGETHER",
         "ZAI",
         "META",
+        "OPENROUTER",
         "TYPESAFE",
     ]
     name: str
@@ -1747,6 +1748,7 @@ class BuiltInProviderModelSelection(TypedDict):
         "TOGETHER",
         "ZAI",
         "META",
+        "OPENROUTER",
         "TYPESAFE",
     ]
     modelName: str
@@ -2016,6 +2018,7 @@ class DecisionVersion(TypedDict):
         "TOGETHER",
         "ZAI",
         "META",
+        "OPENROUTER",
         "TYPESAFE",
     ]
     model_name: str
@@ -2049,6 +2052,7 @@ class DecisionVersionData(TypedDict):
         "TOGETHER",
         "ZAI",
         "META",
+        "OPENROUTER",
         "TYPESAFE",
     ]
     model_name: str
@@ -3281,6 +3285,7 @@ class PromptVersionData(TypedDict):
         "TOGETHER",
         "ZAI",
         "META",
+        "OPENROUTER",
         "TYPESAFE",
     ]
     model_name: str

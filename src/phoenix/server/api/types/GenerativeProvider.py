@@ -39,6 +39,7 @@ class GenerativeProviderKey(Enum):
     TOGETHER = "Together"
     ZAI = "Z.ai"
     META = "Meta"
+    OPENROUTER = "OpenRouter"
     TYPESAFE = "TypeSafe"
 
     @classmethod
@@ -79,6 +80,8 @@ class GenerativeProviderKey(Enum):
             return cls.ZAI
         elif model_provider is ModelProvider.META:
             return cls.META
+        elif model_provider is ModelProvider.OPENROUTER:
+            return cls.OPENROUTER
         elif model_provider is ModelProvider.TYPESAFE:
             return cls.TYPESAFE
         assert_never(model_provider)
@@ -118,6 +121,8 @@ class GenerativeProviderKey(Enum):
             return ModelProvider.ZAI
         if self is GenerativeProviderKey.META:
             return ModelProvider.META
+        if self is GenerativeProviderKey.OPENROUTER:
+            return ModelProvider.OPENROUTER
         if self is GenerativeProviderKey.TYPESAFE:
             return ModelProvider.TYPESAFE
         assert_never(self)
@@ -146,6 +151,9 @@ GENERATIVE_PROVIDER_KEY_TO_PROVIDER_STRING: Mapping[GenerativeProviderKey, str] 
         # OpenInference semconv has no `meta` provider value yet; ship a plain
         # string literal until an upstream semconv PR lands.
         GenerativeProviderKey.META: "meta",
+        # OpenInference semconv has no `openrouter` provider value yet; ship a
+        # plain string literal until an upstream semconv PR lands.
+        GenerativeProviderKey.OPENROUTER: "openrouter",
         GenerativeProviderKey.TYPESAFE: OpenInferenceLLMProviderValues.TYPESAFE.value,
     }
 )
@@ -197,6 +205,9 @@ class GenerativeProvider:
         GenerativeProviderKey.TOGETHER: [],
         GenerativeProviderKey.ZAI: ["glm"],
         GenerativeProviderKey.META: ["muse"],
+        # OpenRouter model ids are namespaced as ``vendor/model`` and span the
+        # whole catalog, so there is no distinctive prefix to match on.
+        GenerativeProviderKey.OPENROUTER: [],
         GenerativeProviderKey.TYPESAFE: ["jev"],
     }
 
@@ -269,6 +280,9 @@ class GenerativeProvider:
         ],
         GenerativeProviderKey.META: [
             GenerativeProviderCredentialConfig(env_var_name="META_API_KEY", is_required=True)
+        ],
+        GenerativeProviderKey.OPENROUTER: [
+            GenerativeProviderCredentialConfig(env_var_name="OPENROUTER_API_KEY", is_required=True)
         ],
         GenerativeProviderKey.TYPESAFE: [
             GenerativeProviderCredentialConfig(env_var_name="TYPESAFE_API_KEY", is_required=True)

@@ -202,6 +202,7 @@ class ModelProvider(Enum):
     TOGETHER = "TOGETHER"
     ZAI = "ZAI"
     META = "META"
+    OPENROUTER = "OPENROUTER"
     TYPESAFE = "TYPESAFE"
 
 

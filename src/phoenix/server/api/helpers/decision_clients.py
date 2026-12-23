@@ -419,6 +419,47 @@ class DecisionClient(ModelClient[ClientT]):
                 ) from error
 
 
+def build_system_one_request(request: DecisionRequest, model_name: str) -> "SystemOneRequest":
+    """Translate Phoenix questions into a System One request body: a predicate is a
+    ``noul``, a scale is a ``score`` whose criteria are the level descriptions.
+
+    Shared by every System One host (TypeSafe directly, and OpenRouter's
+    ``/decisions`` endpoint), which all accept the same request shape.
+    """
+    questions: dict[str, "TypeSafeQuestion"] = {}
+    for question in request.questions:
+        name = question.name
+        if isinstance(question, PredicateQuestion):
+            noul: NoulModel = {"type": "noul", "instructions": question.instructions}
+            if question.criteria is not None:
+                criteria: NoulCriteria = {}
+                if question.criteria.true is not None:
+                    criteria["true"] = question.criteria.true
+                if question.criteria.false is not None:
+                    criteria["false"] = question.criteria.false
+                if criteria:
+                    noul["criteria"] = criteria
+            questions[name] = noul
+        elif isinstance(question, ChoiceQuestion):
+            questions[name] = {
+                "type": "choice",
+                "instructions": question.instructions,
+                "criteria": {option.value: option.description for option in question.choices},
+            }
+        elif isinstance(question, ScaleQuestion):
+            questions[name] = {
+                "type": "score",
+                "instructions": question.instructions,
+                "criteria": [
+                    level.label if level.description is None else level.description
+                    for level in question.levels
+                ],
+            }
+        elif TYPE_CHECKING:
+            assert_never(question)
+    return {"model": model_name, "state": request.state, "questions": questions}
+
+
 TYPESAFE_DECISION_MODELS: tuple[str, ...] = (
     "jev-latest",
     "jev-1.14.0",
@@ -455,38 +496,7 @@ class TypeSafeDecisionClient(DecisionClient["AsyncTypeSafeClient"]):
     def _build_request(self, request: DecisionRequest) -> SystemOneRequest:
         """Translate Phoenix questions into System One's: a predicate is a ``noul``, a
         scale is a ``score`` whose criteria are the level descriptions."""
-        questions: dict[str, TypeSafeQuestion] = {}
-        for question in request.questions:
-            name = question.name
-            if isinstance(question, PredicateQuestion):
-                noul: NoulModel = {"type": "noul", "instructions": question.instructions}
-                if question.criteria is not None:
-                    criteria: NoulCriteria = {}
-                    if question.criteria.true is not None:
-                        criteria["true"] = question.criteria.true
-                    if question.criteria.false is not None:
-                        criteria["false"] = question.criteria.false
-                    if criteria:
-                        noul["criteria"] = criteria
-                questions[name] = noul
-            elif isinstance(question, ChoiceQuestion):
-                questions[name] = {
-                    "type": "choice",
-                    "instructions": question.instructions,
-                    "criteria": {option.value: option.description for option in question.choices},
-                }
-            elif isinstance(question, ScaleQuestion):
-                questions[name] = {
-                    "type": "score",
-                    "instructions": question.instructions,
-                    "criteria": [
-                        level.label if level.description is None else level.description
-                        for level in question.levels
-                    ],
-                }
-            elif TYPE_CHECKING:
-                assert_never(question)
-        return {"model": self.model_name, "state": request.state, "questions": questions}
+        return build_system_one_request(request, self.model_name)
 
     @override
     async def invoke(self, request: DecisionRequest, span: OtelSpan) -> DecisionResponse:
@@ -977,6 +987,134 @@ class OllamaDecisionClient(TypeSafeDecisionClient):
         base_url_required=True,
         base_url_drops_v1=True,
     )
+
+
+def _normalize_system_one_answer(answer: Mapping[str, Any]) -> DecisionAnswer:
+    """Map one System One JSON answer to a Phoenix ``DecisionAnswer``.
+
+    Phoenix only asks predicate, choice, and scale questions, so only ``noul``,
+    ``choice``, ``score``, and ``refusal`` answers can come back.
+    """
+    answer_type = answer.get("type")
+    if answer_type == "refusal":
+        return RefusalAnswer()
+    if answer_type == "noul":
+        return PredicateAnswer(probability=answer["noul"])
+    if answer_type == "choice":
+        return ChoiceAnswer.model_validate(
+            {
+                "choice": answer["choice"],
+                "confidence": answer.get("confidence"),
+                "probabilities": answer.get("probabilities") or {},
+            },
+            strict=True,
+        )
+    if answer_type == "score":
+        probabilities = answer.get("probabilities") or {}
+        return ScaleAnswer(
+            expected_level=answer["score"],
+            confidence=answer.get("confidence"),
+            probabilities=_order_level_probabilities(
+                (int(level), probability) for level, probability in probabilities.items()
+            ),
+        )
+    raise ValueError(f"Unsupported decision answer type {answer_type!r}")
+
+
+OPENROUTER_DECISION_MODELS: tuple[str, ...] = (
+    "typesafe/jev-1.16",
+    "google/gemini-decision-2",
+    "perplexity/guardian-1-decider",
+    "nvidia/nemotron-3.5-decision-8b",
+    "microsoft/microsoft-decision-1.1",
+    "cloudflare/clef-2",
+    "liquid/d1.3",
+    "celeris/celeris-1.1-decision",
+)
+"""A curated subset of OpenRouter's decision catalog
+(``GET /api/v1/models?output_modalities=decisions``). The full catalog changes
+often, so this is a starter menu; the free-text picker still accepts any decision
+model OpenRouter serves at ``/decisions``."""
+
+
+@register_client(
+    GenerativeProviderKey.OPENROUTER,
+    (PROVIDER_DEFAULT, *OPENROUTER_DECISION_MODELS),
+    model_type="DECISION",
+)
+class OpenRouterDecisionClient(DecisionClient["AsyncOpenAI"]):
+    """OpenRouter decision models over its System One ``/decisions`` endpoint.
+
+    OpenRouter is a gateway: every decision model, whatever the vendor, is reached
+    through one System One-shaped ``POST /api/v1/decisions``. The request and
+    response match TypeSafe's System One, so the request body is built the same way
+    and the answers are normalized the same way; only the transport differs. It
+    reuses the OpenAI-compatible client OpenRouter already uses for chat (the
+    ``openai`` SDK's low-level ``post`` posts the System One body to ``/decisions``),
+    so no extra dependency or base URL is introduced.
+    """
+
+    provider_key = GenerativeProviderKey.OPENROUTER
+    system = OpenInferenceDecisionSystemValues.TYPESAFE.value
+    provider = "openrouter"  # OpenInference has no OpenRouter decision provider value yet.
+    built_in_endpoint = CHAT_ENDPOINTS[GenerativeProviderKey.OPENROUTER]
+
+    @classmethod
+    @override
+    def dependencies(cls) -> list[Dependency]:
+        return [Dependency(name="openai")]
+
+    def _build_request(self, request: DecisionRequest) -> "SystemOneRequest":
+        return build_system_one_request(request, self.model_name)
+
+    @override
+    async def invoke(self, request: DecisionRequest, span: OtelSpan) -> DecisionResponse:
+        from openai import APIConnectionError, APIStatusError, APITimeoutError
+
+        parameters = self._build_request(request)
+        _record_input(span, parameters)
+        try:
+            async with self._client_factory() as client:
+                raw = await client.post(
+                    "/decisions",
+                    cast_to=object,
+                    body=dict(parameters),
+                    options={"timeout": 60},
+                )
+        except APITimeoutError as error:
+            raise _fail(
+                span,
+                "Decision request timed out. Retry or reduce the input.",
+                DecisionTransientError,
+            ) from error
+        except APIConnectionError as error:
+            raise _fail(
+                span, f"Could not connect to {self.provider_key.value}.", DecisionTransientError
+            ) from error
+        except APIStatusError as error:
+            raise _fail(
+                span,
+                describe_http_failure(self.provider_key.value, error.status_code),
+                _status_error_class(error.status_code),
+            ) from error
+        _record_output(span, raw)
+        if not isinstance(raw, Mapping):
+            raise ValueError("Decision response was not an object.")
+        answers_body = raw.get("answers")
+        if not isinstance(answers_body, Mapping):
+            raise ValueError("Decision response was missing its answers.")
+        answers = {
+            name: _normalize_system_one_answer(answer) for name, answer in answers_body.items()
+        }
+        usage = raw.get("usage")
+        usage_mapping = usage if isinstance(usage, Mapping) else {}
+        resolved_model = raw.get("model")
+        return DecisionResponse(
+            model=resolved_model if isinstance(resolved_model, str) else self.model_name,
+            answers=answers,
+            input_tokens=usage_mapping.get("input_tokens"),
+            output_tokens=usage_mapping.get("output_tokens"),
+        )
 
 
 def decision_client_class(

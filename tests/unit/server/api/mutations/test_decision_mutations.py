@@ -28,6 +28,7 @@ from phoenix.server.api.helpers.decision_clients import (
     GoogleDecisionClient,
     OllamaDecisionClient,
     OpenAIDecisionClient,
+    OpenRouterDecisionClient,
     TypeSafeDecisionClient,
 )
 from phoenix.server.api.types.GenerativeProvider import GenerativeProviderKey
@@ -610,6 +611,7 @@ async def test_catalog_keeps_same_name_types_distinct(gql_client: AsyncGraphQLCl
         "FIREWORKS",
         "OLLAMA",
         "GOOGLE",
+        "OPENROUTER",
     }
     # ``providerKey`` is optional, so omitting it and passing null both work.
     omitted = await gql_client.execute(
@@ -819,6 +821,7 @@ def test_decision_clients_declare_capability_credentials_and_endpoints() -> None
         GenerativeProviderKey.FIREWORKS: FireworksDecisionClient,
         GenerativeProviderKey.OLLAMA: OllamaDecisionClient,
         GenerativeProviderKey.GOOGLE: GoogleDecisionClient,
+        GenerativeProviderKey.OPENROUTER: OpenRouterDecisionClient,
     }
     assert CLIENT_REGISTRY.list_models(GenerativeProviderKey.TYPESAFE, model_type="DECISION") == [
         "jev-latest",
