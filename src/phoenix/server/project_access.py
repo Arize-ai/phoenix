@@ -123,7 +123,7 @@ def _matches_user_attributes(
     *, user_id: int, resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
-    user_values = (
+    user_attribute_values = (
         select(models.UserAttribute.value)
         .where(
             models.UserAttribute.user_id == user_id,
@@ -134,7 +134,8 @@ def _matches_user_attributes(
     return and_(
         policy.subject_type == "user",
         _matches_attribute_values(
-            subject_values=user_values, resource_attribute_values=resource_attribute_values
+            subject_attribute_values=user_attribute_values,
+            resource_attribute_values=resource_attribute_values,
         ),
     )
 
@@ -144,12 +145,12 @@ def _matches_user_group_attributes(
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
     membership = models.UserGroupMembership
-    group_attribute = models.UserGroupAttribute
-    group_values = (
-        select(group_attribute.value)
+    user_group_attribute = models.UserGroupAttribute
+    user_group_attribute_values = (
+        select(user_group_attribute.value)
         .where(
-            group_attribute.user_group_id == membership.user_group_id,
-            group_attribute.key == policy.subject_attribute_key,
+            user_group_attribute.user_group_id == membership.user_group_id,
+            user_group_attribute.key == policy.subject_attribute_key,
         )
         .correlate(policy, membership)
     )
@@ -160,7 +161,8 @@ def _matches_user_group_attributes(
             membership.user_id == user_id,
             or_(policy.user_group_id.is_(None), policy.user_group_id == membership.user_group_id),
             _matches_attribute_values(
-                subject_values=group_values, resource_attribute_values=resource_attribute_values
+                subject_attribute_values=user_group_attribute_values,
+                resource_attribute_values=resource_attribute_values,
             ),
         )
         .correlate(policy, resource_model)
@@ -170,18 +172,18 @@ def _matches_user_group_attributes(
 
 
 def _matches_attribute_values(
-    *, subject_values: Select[str], resource_attribute_values: Select[str]
+    *, subject_attribute_values: Select[str], resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     """Require a shared value even for equality so two missing attributes never grant access."""
     operator = models.AccessPolicy.operator
     return and_(
-        subject_values.intersect(resource_attribute_values).exists(),
+        subject_attribute_values.intersect(resource_attribute_values).exists(),
         or_(
             operator == "intersects",
             and_(
                 operator == "equals",
-                ~subject_values.except_(resource_attribute_values).exists(),
-                ~resource_attribute_values.except_(subject_values).exists(),
+                ~subject_attribute_values.except_(resource_attribute_values).exists(),
+                ~resource_attribute_values.except_(subject_attribute_values).exists(),
             ),
         ),
     )
