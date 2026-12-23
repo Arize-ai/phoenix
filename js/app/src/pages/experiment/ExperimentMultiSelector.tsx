@@ -74,7 +74,7 @@ export function ExperimentMultiSelector(props: {
           ... on Dataset {
             id
             name
-            allExperiments: experiments {
+            allExperiments: experiments(first: 50) {
               edges {
                 experiment: node {
                   id
@@ -152,6 +152,7 @@ export function ExperimentMultiSelector(props: {
               <ListBox
                 selectionMode="single"
                 selectionBehavior="replace"
+                disallowEmptySelection
                 selectedKeys={
                   new Set(
                     selectedBaseExperimentId ? [selectedBaseExperimentId] : []

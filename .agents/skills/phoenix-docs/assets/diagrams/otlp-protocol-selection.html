@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How register picks HTTP or gRPC from the collector endpoint</title>
+<meta name="description" content="register checks four rules from top to bottom, and the first rule that matches picks the OTLP transport: a protocol you pass, then a Phoenix Cloud endpoint, which uses HTTP, then a URL with a path, which uses HTTP, then a URL with no path, which uses gRPC. PHOENIX_COLLECTOR_ENDPOINT set to http://localhost:6006 has no path, so it passes the first three rules and uses gRPC on the same host at port 4317: http://localhost:4317. https://phoenix.example.com/phoenix has a path, so it uses HTTP and the SDK appends /v1/traces: https://phoenix.example.com/phoenix/v1/traces. http://localhost:6006 with protocol http/protobuf stops at the first rule and uses HTTP: http://localhost:6006/v1/traces.">
+<meta name="diagram-wide" content="680x410">
+<meta name="diagram-narrow" content="340x486">
+<meta name="diagram-stills" content="1.3,2.5,5.4,7.6,9.8">
+<link rel="stylesheet" href="base.css">
+<style>
+  .cursor { fill: var(--accent); }
+  svg .out { fill: var(--t1); }
+  .box.probing { stroke: var(--accent); stroke-width: 1.5; }
+  .box.matched { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp, marker } = Diagram;
+
+const RULES = [
+  { label: "protocol is passed", body: "Uses the protocol you pass", transport: "AS PASSED" },
+  { label: "Phoenix Cloud endpoint", body: "Uses HTTP", transport: "HTTP" },
+  { label: "URL has a path", body: "Appends /v1/traces if missing", transport: "HTTP" },
+  { label: "URL has no path", body: "Same host on PHOENIX_GRPC_PORT", transport: "gRPC" },
+];
+
+// Values of PHOENIX_COLLECTOR_ENDPOINT, the rule each one matches, and where spans go.
+const EXAMPLES = [
+  { endpoint: "http://localhost:6006", protocol: null, rule: 3, sendsTo: "http://localhost:4317", start: 0 },
+  { endpoint: "https://phoenix.example.com/phoenix", protocol: null, rule: 2, sendsTo: "https://phoenix.example.com/phoenix/v1/traces", start: 3.3 },
+  { endpoint: "http://localhost:6006", protocol: "http/protobuf", rule: 0, sendsTo: "http://localhost:6006/v1/traces", start: 6.6 },
+];
+const SCAN_DELAY = 0.5;
+const STEP = 0.42;
+const DWELL = 0.26;
+const SETTLE = 0.7;
+const DURATION = 9.8;
+
+const matchTime = (example) => example.start + SCAN_DELAY + example.rule * STEP;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    // Wide rows leave a left margin for the scan cursor; narrow rows use the full width and hold the cursor in their padding.
+    const left = narrow ? 0.5 : 16.5;
+    const right = narrow ? width - 0.5 : width - 16.5;
+    // Narrow rows keep a glyph column in their left padding for the cursor and the result markers.
+    const innerLeft = left + (narrow ? 24 : 16);
+    const innerRight = right - 16;
+    const kickerY = narrow ? 16 : 12;
+    const inputY = narrow ? 28 : 20;
+    const top = narrow ? 62.5 : 56.5;
+    const gutter = 24;
+    const holdsResult = (index) => EXAMPLES.some((example) => example.rule === index);
+    const rowHeights = RULES.map((rule, index) => (narrow ? (holdsResult(index) ? 100 : 50) : 70));
+    const rowTops = rowHeights.map((height, index) => top + rowHeights.slice(0, index).reduce((sum, value) => sum + value + gutter, 0));
+
+    const measure = ({ text, className }) => {
+      const probe = el("text", { class: className, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const chipWidth = (text) => measure({ text, className: "chip-text" }) + 16;
+
+    const chip = ({ text, x, y, parent }) => {
+      const rectWidth = chipWidth(text);
+      el("rect", { class: "chip", x, y, width: rectWidth, height: 18, rx: 4 }, parent);
+      el("text", { class: "chip-text", x: x + 8, y: y + 12.5, text }, parent);
+      return rectWidth;
+    };
+
+    // Wide columns are sized to their widest content: the rule with its transport chip, then the result.
+    const OUT_INDENT = narrow ? 0 : 16;
+    const resultWidth = Math.max(
+      ...EXAMPLES.map((example) => measure({ text: example.sendsTo, className: "chip-text" }) + OUT_INDENT),
+      ...EXAMPLES.map((example) => chipWidth(example.endpoint) + (example.protocol ? 6 + chipWidth(example.protocol) : 0)),
+    );
+    const TRANSPORT_GAP = 10;
+    const textEnd = innerLeft + Math.max(...RULES.flatMap((rule) => [
+      measure({ text: rule.label, className: "label" }) + TRANSPORT_GAP + chipWidth(rule.transport),
+      measure({ text: rule.body, className: "body" }),
+    ]));
+    const slotX = narrow ? innerLeft : textEnd + (innerRight - textEnd - resultWidth) / 2;
+    const slotY = (index) => rowTops[index] + (narrow ? 46 : 16);
+
+    // The input band: the current value of PHOENIX_COLLECTOR_ENDPOINT, and protocol when it is passed.
+    const inputs = EXAMPLES.map((example) => {
+      const group = el("g", { opacity: 0 }, svg);
+      const kickerText = "PHOENIX_COLLECTOR_ENDPOINT";
+      el("text", { class: "kicker", x: left, y: kickerY, text: kickerText }, group);
+      const endpointWidth = chip({ text: example.endpoint, x: left, y: inputY, parent: group });
+      if (example.protocol) {
+        const protocolX = left + Math.max(endpointWidth, measure({ text: kickerText, className: "kicker" })) + (narrow ? 12 : 24);
+        el("text", { class: "kicker", x: protocolX, y: kickerY, text: "PROTOCOL" }, group);
+        chip({ text: example.protocol, x: protocolX, y: inputY, parent: group });
+      }
+      return { group };
+    });
+
+    // A rule row recolors its own border while the cursor checks it, and its fill when it matches.
+    const rows = RULES.map((rule, index) => {
+      const y = rowTops[index];
+      const height = rowHeights[index];
+      const box = el("rect", { class: "box", x: left, y, width: right - left, height, rx: 6 }, svg);
+      const label = el("text", { class: "label", x: innerLeft, y: y + 29, text: rule.label }, svg);
+      if (!narrow) el("text", { class: "body", x: innerLeft, y: y + 49, text: rule.body }, svg);
+      const chipLeft = narrow ? innerRight - chipWidth(rule.transport) : innerLeft + label.getComputedTextLength() + TRANSPORT_GAP;
+      chip({ text: rule.transport, x: chipLeft, y: y + 15, parent: svg });
+      return { box, center: narrow ? y + 25 : y + height / 2 };
+    });
+
+    // What each example leaves in the row it matched: the endpoint as written, then where spans go.
+    const results = EXAMPLES.map((example) => {
+      const x = slotX;
+      const y = slotY(example.rule);
+      const endpointWidth = chipWidth(example.endpoint);
+      // The values fade in where they land: a flight from the input band would cross the rule labels.
+      const settled = el("g", { opacity: 0 }, svg);
+      chip({ text: example.endpoint, x, y, parent: settled });
+      if (example.protocol) chip({ text: example.protocol, x: x + endpointWidth + 6, y, parent: settled });
+      const outY = y + 35;
+      const out = el("g", { opacity: 0 }, svg);
+      el("text", { class: "chip-text out", x: x + OUT_INDENT, y: outY, text: example.sendsTo }, out);
+      const done = marker({ cx: narrow ? left + 11.5 : x + 5, cy: outY - 3.5, size: 4.5, parent: out });
+      done.setAttribute("opacity", 1);
+      return { settled, out };
+    });
+
+    const cursorX = narrow ? left + 8 : 4;
+    const cursor = el("path", { class: "cursor", d: "M0 -5 L7 0 L0 5 Z", opacity: 0 }, svg);
+
+    return (t) => {
+      let active = 0;
+      EXAMPLES.forEach((example, index) => {
+        if (t >= example.start) active = index;
+      });
+      const example = EXAMPLES[active];
+      const next = EXAMPLES[active + 1];
+      const handover = next ? next.start - 0.15 : Infinity;
+
+      inputs.forEach(({ group }, index) => {
+        const show = index === active ? ease(seg(t, example.start, example.start + 0.35)) : 0;
+        const leave = next && index === active ? 1 - seg(t, next.start - 0.3, next.start) : 1;
+        group.setAttribute("opacity", show * leave);
+      });
+
+      // The cursor steps down the rules and stops at the first one that matches.
+      const local = t - example.start - SCAN_DELAY;
+      const step = clamp(Math.floor(local / STEP), 0, example.rule);
+      const moving = step < example.rule ? ease(seg(local - step * STEP, DWELL, STEP)) : 0;
+      const position = step + moving;
+      const matchAt = matchTime(example);
+      const scanning = local >= -0.2 && t < matchAt + SETTLE + 0.4;
+      const from = rows[Math.floor(position)].center;
+      const to = rows[Math.min(Math.ceil(position), RULES.length - 1)].center;
+      cursor.setAttribute("transform", `translate(${cursorX} ${lerp(from, to, position - Math.floor(position))})`);
+      cursor.setAttribute("opacity", scanning ? clamp((local + 0.2) / 0.2) * (1 - seg(t, matchAt + SETTLE, matchAt + SETTLE + 0.4)) : 0);
+
+      rows.forEach((row, index) => {
+        const probing = scanning && local >= 0 && t < matchAt && index === Math.round(position);
+        const matched = index === example.rule && t >= matchAt && t < handover;
+        row.box.classList.toggle("probing", probing && !matched);
+        row.box.classList.toggle("matched", matched);
+      });
+
+      results.forEach((result, index) => {
+        const resultMatchAt = matchTime(EXAMPLES[index]);
+        result.settled.setAttribute("opacity", ease(seg(t, resultMatchAt + 0.25, resultMatchAt + 0.25 + SETTLE)));
+        result.out.setAttribute("opacity", ease(seg(t, resultMatchAt + 0.25 + SETTLE, resultMatchAt + 0.65 + SETTLE)));
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

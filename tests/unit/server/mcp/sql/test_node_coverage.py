@@ -56,7 +56,6 @@ REVIEWED_STRUCTURAL: frozenset[str] = frozenset(
         "Copy",
         "Credentials",
         "DataType",
-        "DataTypeParam",
         "Distinct",
         "Div",
         "Drop",
@@ -94,9 +93,9 @@ REVIEWED_STRUCTURAL: frozenset[str] = frozenset(
         "Tuple",
         "Union",
         "Values",
-        "Var",
         "Where",
         "Window",
+        "WindowSpec",
         "With",
         "WithinGroup",
     }
@@ -109,6 +108,8 @@ REVIEWED_STRUCTURAL: frozenset[str] = frozenset(
 # the claim honest -- something *has* reviewed them -- while recording where the
 # decision lives, so a reviewer can find it when the class next appears.
 GOVERNED_BY_CHECK: dict[str, str] = {
+    "DataTypeParam": "parse._check_node_classes",
+    "Var": "parse._check_node_classes",
     # Refused when the left side is a relation (the row-valued escape) or a
     # schema qualifier; a function result is left alone, because
     # `(jsonb_each(x)).key` is the idiomatic way to project one field of a

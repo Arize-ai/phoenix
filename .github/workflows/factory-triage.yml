@@ -1,0 +1,77 @@
+name: Factory Triage
+
+# The Factory app labels every new issue `factory-triage-issue`, because a label applied with
+# GITHUB_TOKEN starts no workflow. That label event starts triage, and the label stays on the
+# issue. A maintainer reapplies it to triage the issue again.
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    if: github.repository == 'Arize-ai/phoenix' && github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mint factory app token
+        id: factory-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Apply the triage label
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ steps.factory-token.outputs.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        # The labels API creates the label if the repository does not have it yet.
+        run: gh api --method POST "repos/$GH_REPO/issues/$ISSUE_NUMBER/labels" --raw-field 'labels[]=factory-triage-issue'
+
+  triage:
+    if: >-
+      github.repository == 'Arize-ai/phoenix' &&
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'factory-triage-issue'
+    concurrency:
+      group: factory-triage-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # The app token below lasts an hour and the last step comments with it.
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: pyproject.toml
+          resolution-strategy: lowest
+          python-version: "3.12"
+      - name: Load Factory's Managed Agents state
+        run: |
+          git fetch --quiet --depth=1 origin factory-state
+          git show FETCH_HEAD:claude-lock.json > factory/claude-lock.json
+      - name: Mint factory app token
+        id: factory-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Normalize and investigate
+        env:
+          GH_REPO: ${{ github.repository }}
+          # Labels, sub-issues and the comment come from the app, so its comment is the one a
+          # reply resumes from and its labels start the workflows that listen for them.
+          GH_TOKEN: ${{ steps.factory-token.outputs.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.FACTORY_ANTHROPIC_API_KEY }}
+          # triage.py mints a read-only token for the normalizer's GitHub tools.
+          FACTORY_APP_CLIENT_ID: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          FACTORY_GITHUB_LOGIN: ${{ vars.FACTORY_GITHUB_LOGIN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: uv run --script factory/triage.py

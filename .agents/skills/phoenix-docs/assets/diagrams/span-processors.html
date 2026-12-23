@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When span processors export spans, and what is lost when the process exits</title>
+<meta name="description" content="Seven spans end in the first 7.5 seconds, and the process exits at 8.5 seconds. A simple span processor, the Python default, exports each span as soon as it ends, so nothing is left at exit. A batch span processor, the TypeScript default, queues spans and exports them together when a 5 second timer fires, or sooner when 512 spans are queued. The timer starts when the first span is queued, so the first four spans are exported at once at 5.5 seconds. The next timer starts at 6.2 seconds and does not fire before exit. The last three spans are still queued when the process exits, so they are lost. If shutdown() is called before exit, it flushes the queue and the last three spans are exported too. In Python, the tracer provider calls shutdown() at a normal interpreter exit.">
+<meta name="diagram-wide" content="680x296">
+<meta name="diagram-narrow" content="340x270">
+<meta name="diagram-stills" content="3,6,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .track { stroke: var(--line-soft); stroke-width: 1; }
+  .grid { stroke: var(--line-soft); stroke-width: 1; }
+  .axis { stroke: var(--line); stroke-width: 1; }
+  .playhead { stroke: var(--accent-line); stroke-width: 1.2; }
+  .ended { fill: var(--accent); }
+  .queued { fill: var(--wait); }
+  .timer { fill: none; stroke: var(--wait-line); stroke-width: 1; }
+  .timer-fill { fill: var(--wait-soft); }
+  .timer-text { font-family: var(--mono); font-size: 10px; fill: var(--wait); letter-spacing: 0.04em; }
+  .lost { fill: none; stroke: var(--t3); stroke-width: 1; }
+  .exit-line { stroke: var(--t3); stroke-width: 1; stroke-dasharray: 4 3; }
+  .gone { fill: var(--chip); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, marker } = Diagram;
+
+// Real seconds. Spans end at these times; the process exits at EXIT.
+const FIRST = [0.5, 1.3, 2.2, 3.4];
+const SECOND = [6.2, 6.9, 7.5];
+const SPANS = [...FIRST, ...SECOND];
+// BatchSpanProcessor default schedule delay (OTel Python and JS): 5000 ms.
+const SCHEDULE_DELAY = 5;
+const FLUSH = FIRST[0] + SCHEDULE_DELAY;
+const EXIT = 8.5;
+const SECONDS = 10;
+const FLASH = 0.2;
+
+Diagram.start({
+  duration: 9.6,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const left = narrow ? 10 : 168;
+    const right = width - 12;
+    const pps = (right - left) / SECONDS;
+    const x = (second) => left + second * pps;
+    const r = narrow ? 3.5 : 4.5;
+    const bandHeight = narrow ? 18 : 22;
+
+    const lanes = narrow
+      ? [{ labelY: 16, trackY: 46 }, { labelY: 86, trackY: 116 }, { labelY: 156, trackY: 186 }]
+      : [{ labelY: 54, trackY: 58 }, { labelY: 126, trackY: 130 }, { labelY: 198, trackY: 202 }];
+    const names = [
+      { label: "Simple", kicker: "PYTHON DEFAULT", body: "Exports each span" },
+      { label: "Batch", kicker: "TYPESCRIPT DEFAULT", body: "Exits with spans queued" },
+      { label: "Batch + shutdown()", kicker: null, body: "Flushes the queue first" },
+    ];
+    const top = narrow ? lanes[0].trackY - 14 : lanes[0].trackY - 26;
+    const axisY = narrow ? 214 : 236;
+
+    // After the process exits: shaded, shown at exit.
+    const gone = el("rect", { class: "gone", x: x(EXIT), y: top, width: right - x(EXIT), height: axisY - top, opacity: 0 }, svg);
+
+    for (let second = 0; second <= SECONDS; second += 2) {
+      el("line", { class: "grid", x1: x(second), y1: top, x2: x(second), y2: axisY }, svg);
+    }
+    lanes.forEach((lane, i) => {
+      const name = names[i];
+      if (narrow) {
+        const label = el("text", { class: "label", x: 0, y: lane.labelY, text: name.label }, svg);
+        if (name.kicker) el("text", { class: "kicker", x: label.getComputedTextLength() + 10, y: lane.labelY, text: name.kicker }, svg);
+      } else {
+        if (name.kicker) el("text", { class: "kicker", x: 0, y: lane.labelY - 22, text: name.kicker }, svg);
+        el("text", { class: "label", x: 0, y: lane.labelY - 4, text: name.label }, svg);
+        el("text", { class: "body", x: 0, y: lane.labelY + 14, text: name.body }, svg);
+      }
+      el("line", { class: "track", x1: left, y1: lane.trackY, x2: right, y2: lane.trackY }, svg);
+    });
+
+    el("line", { class: "axis", x1: left, y1: axisY, x2: right, y2: axisY }, svg);
+    for (let second = 0; second <= SECONDS; second += 2) {
+      el("text", { class: "kicker", x: x(second), y: axisY + 18, "text-anchor": second === 0 ? "start" : second === SECONDS ? "end" : "middle", text: second === SECONDS ? "10 S" : String(second) }, svg);
+    }
+
+    // Batch lanes: a 5 s timer starts at the first queued span; the second timer never fires before exit.
+    const timers = [1, 2].map((laneIndex) => {
+      const y = lanes[laneIndex].trackY - bandHeight / 2;
+      return [FIRST[0], SECOND[0]].map((start, k) => {
+        const group = el("g", { opacity: 0 }, svg);
+        const end = Math.min(start + SCHEDULE_DELAY, SECONDS);
+        const fill = el("rect", { class: "timer-fill", x: x(start), y, height: bandHeight, width: 0, rx: 6 }, group);
+        const outline = el("rect", { class: "timer", x: x(start), y, height: bandHeight, width: (end - start) * pps, rx: 6 }, group);
+        if (k === 0) el("text", { class: "timer-text", x: x(end) - 10, y: y + bandHeight / 2 + 3.5, "text-anchor": "end", text: narrow ? "5 S" : "5 S TIMER" }, group);
+        return { start, end, group, fill, outline };
+      });
+    });
+
+    // The exit line, its label, and the shutdown() chip in the last lane.
+    const exitGroup = el("g", { opacity: 0 }, svg);
+    const exitLabelY = narrow ? lanes[0].labelY : top - 8;
+    el("line", { class: "exit-line", x1: x(EXIT), y1: exitLabelY - 10, x2: x(EXIT), y2: axisY }, exitGroup);
+    el("text", { class: "kicker", x: x(EXIT) - 8, y: exitLabelY, "text-anchor": "end", text: narrow ? "EXIT" : "PROCESS EXITS" }, exitGroup);
+    const chip = el("g", { opacity: 0 }, svg);
+    const chipText = el("text", { class: "chip-text", text: "shutdown()" }, chip);
+    const chipWidth = chipText.getComputedTextLength() + 16;
+    const chipY = lanes[2].trackY - bandHeight / 2 - 22;
+    const chipRect = el("rect", { class: "chip", x: x(EXIT) - 6 - chipWidth, y: chipY, width: chipWidth, height: 16, rx: 4 });
+    chip.insertBefore(chipRect, chipText);
+    chipText.setAttribute("x", x(EXIT) - 6 - chipWidth + 8);
+    chipText.setAttribute("y", chipY + 11.5);
+
+    // Spans in each lane.
+    const lanesSpans = lanes.map((lane, laneIndex) =>
+      SPANS.map((at) => {
+        const cx = x(at);
+        const cy = lane.trackY;
+        const ended = el("circle", { class: laneIndex === 0 ? "ended" : "queued", cx, cy, r, opacity: 0 }, svg);
+        let lost = null;
+        if (laneIndex === 1 && at > FLUSH) {
+          lost = el("g", { opacity: 0 }, svg);
+          el("circle", { class: "lost", cx, cy, r }, lost);
+          el("line", { class: "lost", x1: cx - r - 2.5, y1: cy + r + 2.5, x2: cx + r + 2.5, y2: cy - r - 2.5 }, lost);
+        }
+        const done = marker({ cx, cy, size: r * 1.3, parent: svg });
+        return { at, ended, lost, done };
+      })
+    );
+
+    // Legend.
+    const legendY = narrow ? axisY + 46 : axisY + 52;
+    const legend = [
+      ["queued", "Queued"],
+      ["done", "Exported"],
+      ["lost", "Lost at exit"],
+    ];
+    let legendX = narrow ? 0 : left;
+    legend.forEach(([kind, text]) => {
+      const cx = legendX + 7;
+      const cy = legendY - 4;
+      if (kind === "done") marker({ cx, cy, size: 6, parent: svg }).setAttribute("opacity", 1);
+      else if (kind === "queued") el("circle", { class: "queued", cx, cy, r: 4.5 }, svg);
+      else {
+        el("circle", { class: "lost", cx, cy, r: 4.5 }, svg);
+        el("line", { class: "lost", x1: cx - 7, y1: cy + 7, x2: cx + 7, y2: cy - 7 }, svg);
+      }
+      const label = el("text", { class: "body", x: legendX + 20, y: legendY, text }, svg);
+      legendX += 20 + label.getComputedTextLength() + 22;
+    });
+
+    const playhead = el("line", { class: "playhead", y1: top, y2: axisY }, svg);
+
+    return (t) => {
+      const now = Math.min(t, EXIT);
+      const exited = t >= EXIT;
+      playhead.setAttribute("x1", x(now));
+      playhead.setAttribute("x2", x(now));
+      playhead.setAttribute("opacity", exited ? 0 : 1);
+
+      const exitIn = seg(t, EXIT, EXIT + 0.3);
+      exitGroup.setAttribute("opacity", exitIn);
+      gone.setAttribute("opacity", exitIn);
+      chip.setAttribute("opacity", exitIn);
+
+      timers.forEach((laneTimers) => {
+        laneTimers.forEach(({ start, end, group, fill, outline }) => {
+          group.setAttribute("opacity", now >= start ? 1 : 0);
+          fill.setAttribute("width", Math.max(0, Math.min(now, end) - start) * pps);
+          outline.setAttribute("width", (Math.min(end, exited ? EXIT : end) - start) * pps);
+        });
+      });
+
+      // Simple: each span is exported as it ends.
+      lanesSpans[0].forEach(({ at, ended, done }) => {
+        ended.setAttribute("opacity", now >= at && now < at + FLASH ? 1 : 0);
+        done.setAttribute("opacity", now >= at + FLASH ? 1 : 0);
+      });
+
+      // Batch: queued until the timer fires; the second group is lost at exit.
+      lanesSpans[1].forEach(({ at, ended, lost, done }) => {
+        const exportedAt = at < FLUSH ? FLUSH : Infinity;
+        const lostIn = lost ? seg(t, EXIT, EXIT + 0.4) : 0;
+        ended.setAttribute("opacity", now >= at && now < exportedAt ? 1 - lostIn : 0);
+        if (lost) lost.setAttribute("opacity", lostIn);
+        done.setAttribute("opacity", now >= exportedAt ? 1 : 0);
+      });
+
+      // Batch + shutdown(): the same, but shutdown() flushes the queue at exit.
+      lanesSpans[2].forEach(({ at, ended, done }) => {
+        const exportedAt = at < FLUSH ? FLUSH : EXIT + 0.3;
+        ended.setAttribute("opacity", now >= at && t < exportedAt ? 1 : 0);
+        done.setAttribute("opacity", t >= exportedAt ? 1 : 0);
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

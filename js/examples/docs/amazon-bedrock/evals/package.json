@@ -1,0 +1,20 @@
+{
+  "name": "docs-example-amazon-bedrock-evals",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Evaluate with Amazon Bedrock section.",
+  "scripts": {
+    "start": "tsx evals.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/amazon-bedrock": "catalog:",
+    "@arizeai/phoenix-evals": "workspace:*",
+    "@aws-sdk/credential-providers": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

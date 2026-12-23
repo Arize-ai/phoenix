@@ -1,7 +1,13 @@
 # This file is generated. Do not edit by hand.
 # ruff: noqa: E501
 
-from ._models import ClassificationEvaluatorConfig, PromptMessage
+from ._models import (
+    ClassificationEvaluatorConfig,
+    EvaluatorCategory,
+    EvaluatorInput,
+    EvaluatorScope,
+    PromptMessage,
+)
 
 RETRIEVAL_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConfig(
     name="retrieval_relevance",
@@ -16,4 +22,17 @@ RETRIEVAL_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorCon
     choices={"relevant": 1.0, "irrelevant": 0.0},
     substitutions=None,
     labels=[],
+    scope=EvaluatorScope.SPAN,
+    category=EvaluatorCategory.GROUNDING_AND_RETRIEVAL,
+    details="Determines whether the information returned by a retrieval step contains content that helps answer the request it served. It treats vector search, tool calls, MCP servers, and web search the same way, and judges relevance rather than correctness.",
+    inputs={
+        "input": EvaluatorInput(
+            description="The request the retrieval served: the user's question or task, plus any earlier turns needed to interpret it."
+        ),
+        "context": EvaluatorInput(
+            description="The information returned by the retrieval step, such as documents, tool results, or search results."
+        ),
+    },
+    default_filter_condition="span_kind == 'RETRIEVER' and attributes['retrieval']['documents'] is not None",
+    default_path_mapping={"context": "output.documents[*].content"},
 )

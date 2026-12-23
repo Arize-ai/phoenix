@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<36758a7aba8f52b0c57721632142a783>>
+ * @generated SignedSource<<27ccbb2d4a6e78c9a553847a18409aa6>>
  * @lightSyntaxTransform
  */
 
@@ -45,6 +45,11 @@ var v0 = [
   }
 ],
 v1 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
+  },
   {
     "kind": "Variable",
     "name": "keys",
@@ -201,16 +206,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "7294d9dbf09c5416dcc44e8aecae1e66",
+    "cacheID": "ffbcd95c99a5b5bef82bd6333f77d8b9",
     "id": null,
     "metadata": {},
     "name": "SandboxProviderCredentialsDialogQuery",
     "operationKind": "query",
-    "text": "query SandboxProviderCredentialsDialogQuery(\n  $keys: [String!]!\n) {\n  secrets(keys: $keys) {\n    edges {\n      node {\n        key\n        value {\n          __typename\n          ... on DecryptedSecret {\n            value\n          }\n          ... on UnparsableSecret {\n            parseError\n          }\n        }\n        id\n      }\n    }\n  }\n}\n"
+    "text": "query SandboxProviderCredentialsDialogQuery(\n  $keys: [String!]!\n) {\n  secrets(first: 1000, keys: $keys) {\n    edges {\n      node {\n        key\n        value {\n          __typename\n          ... on DecryptedSecret {\n            value\n          }\n          ... on UnparsableSecret {\n            parseError\n          }\n        }\n        id\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "408ebbf47688845566ffb2610d98a5fd";
+(node as any).hash = "c80a82ee8514ab47d0728ad905e0c8c9";
 
 export default node;

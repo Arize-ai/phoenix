@@ -110,9 +110,12 @@ def upload_atif_trajectories_as_spans(
 
     **Continuations**
 
-    Load continuation files into the same batch. A ``session_id`` ending in
-    ``-cont-N`` joins the original session's trace. Its root is named
-    ``<agent> (continuation N)`` and carries ``metadata.is_continuation = True``.
+    Load continuation files into the same batch. Phoenix infers a continuation
+    from a session ID ending in ``-cont-N`` unless an explicit flag says otherwise.
+    A nested subagent that inherits this session ID does not automatically
+    become a continuation. Continuation roots carry ``metadata.is_continuation = True``
+    and are named ``<agent> (continuation)`` or ``<agent> (continuation N)`` when
+    a positive continuation index is supplied.
     The Harbor plugin follows local ``continued_trajectory_ref`` files itself.
 
     **Timing**

@@ -1,9 +1,9 @@
 import { context, propagation, trace } from "@opentelemetry/api";
 import {
   InMemorySpanExporter,
-  NodeTracerProvider,
+  TracerProvider,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-node";
+} from "@opentelemetry/sdk-trace";
 import { MockLanguageModelV3 } from "ai/test";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
@@ -172,10 +172,10 @@ describe("createClassificationEvaluator", () => {
 
   it("should follow the current global tracer provider across provider swaps", async () => {
     const firstExporter = new InMemorySpanExporter();
-    const firstProvider = new NodeTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(firstExporter)],
+    const firstProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: firstExporter })],
     });
-    firstProvider.register();
+    trace.setGlobalTracerProvider(firstProvider);
 
     const evaluator = createClassificationEvaluator<{ question: string }>({
       name: "isValid",
@@ -220,10 +220,10 @@ describe("createClassificationEvaluator", () => {
     propagation.disable();
 
     const secondExporter = new InMemorySpanExporter();
-    const secondProvider = new NodeTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(secondExporter)],
+    const secondProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: secondExporter })],
     });
-    secondProvider.register();
+    trace.setGlobalTracerProvider(secondProvider);
 
     await evaluator.evaluate({
       question: "Is this still a valid question?",
@@ -234,5 +234,37 @@ describe("createClassificationEvaluator", () => {
 
     await firstProvider.shutdown();
     await secondProvider.shutdown();
+  });
+
+  it("tags an LLM-backed evaluator with the LLM kind", () => {
+    const evaluator = createClassificationEvaluator<{ question: string }>({
+      name: "isValid",
+      model: new MockLanguageModelV3({
+        doGenerate: async () => {
+          throw new Error("not called");
+        },
+      }),
+      promptTemplate: "is the following question valid: {{question}}",
+      choices: { valid: 1, invalid: 0 },
+    });
+    expect(evaluator.kind).toBe("LLM");
+  });
+
+  it("tags a decision-model-backed evaluator with the DECISION kind", () => {
+    const evaluator = createClassificationEvaluator<{ question: string }>({
+      name: "isValid",
+      model: {
+        specificationVersion: "v4",
+        provider: "mock",
+        modelId: "mock-decision-model",
+        supportedQuestionTypes: ["choice"],
+        doDecide: async () => ({ answers: {}, warnings: [] }),
+      } as unknown as Parameters<
+        typeof createClassificationEvaluator<{ question: string }>
+      >[0]["model"],
+      promptTemplate: "is the following question valid: {{question}}",
+      choices: { valid: 1, invalid: 0 },
+    });
+    expect(evaluator.kind).toBe("DECISION");
   });
 });

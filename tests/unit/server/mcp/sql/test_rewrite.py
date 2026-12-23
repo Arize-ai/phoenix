@@ -1257,6 +1257,24 @@ def test_graphql_node_id_membership_predicates_reach_the_primary_key() -> None:
         assert expected in rendered, rendered
 
 
+def test_graphql_node_id_with_a_negative_row_id_reaches_the_primary_key() -> None:
+    node_ids = ", ".join(
+        f"'{base64.b64encode(f'Span:{row_id}'.encode()).decode()}'"
+        for row_id in (-2147483647, 0, 1)
+    )
+    _, rendered = _rewritten(
+        f"SELECT name FROM spans WHERE graphql_node_id IN ({node_ids})", dialect="postgresql"
+    )
+    assert "ENCODE" not in rendered.upper(), rendered
+    assert "id IN (-2147483647, 0, 1)" in rendered, rendered
+
+
+def test_graphql_node_id_with_a_non_canonical_row_id_is_not_decoded() -> None:
+    for payload in ("-0", "01", "-01", "+1", ""):
+        value = base64.b64encode(f"Span:{payload}".encode()).decode()
+        assert _decode_node_id(value, "Span") is None, payload
+
+
 def test_graphql_node_id_in_drops_members_that_are_not_this_type() -> None:
     """A Dataset id never equals a project row, so it is not a member of the list."""
     project = _project_node_id(1)
@@ -1935,6 +1953,46 @@ def test_sqlite_cast_datetime_becomes_datetime_function() -> None:
     assert "sqlite_casts" in ctx.applied
     assert "DATETIME(" in rendered.upper()
     assert "AS DATETIME" not in rendered.upper()
+
+
+def test_sqlite_cast_date_becomes_date_function() -> None:
+    ctx, rendered = _rewritten("SELECT CAST(start_time AS DATE) FROM spans", dialect="sqlite")
+    assert "sqlite_casts" in ctx.applied
+    assert "DATE(start_time)" in rendered
+
+
+@pytest.mark.parametrize(
+    "dialect,sql",
+    [
+        (
+            "postgresql",
+            "SELECT ROUND(AVG(EXTRACT(EPOCH FROM end_time - start_time)), 2) FROM spans",
+        ),
+        ("postgresql", "SELECT MIN(attributes -> '$.llm.token_count.total') FROM spans"),
+        ("sqlite", "SELECT attributes -> 'llm' ->> 'model_name' FROM spans"),
+        ("sqlite", "SELECT * FROM ((SELECT id FROM spans LIMIT 5) LIMIT 3)"),
+        ("sqlite", "SELECT * FROM (SELECT id FROM spans OFFSET 5) AS q"),
+    ],
+)
+def test_render_verification_accepts_syntax_the_generator_adds(
+    dialect: SupportedSQLDialectName, sql: str
+) -> None:
+    _rewritten(sql, dialect=dialect)
+
+
+@pytest.mark.parametrize(
+    "sql,call",
+    [
+        ("SELECT date(start_time, '+1 day') FROM spans", "DATE(start_time, '+1 day')"),
+        ("SELECT date('now')", "DATE('now')"),
+        ("SELECT strftime('%Y-%m-%d', 'now')", "STRFTIME('%Y-%m-%d', 'now')"),
+        ("SELECT max(id, 0) FROM spans", "MAX(id, 0)"),
+        ("SELECT min(id, 0) FROM spans", "MIN(id, 0)"),
+    ],
+)
+def test_sqlite_scalar_calls_render_as_written(sql: str, call: str) -> None:
+    _, rendered = _rewritten(sql, dialect="sqlite")
+    assert call in rendered
 
 
 def test_sqlite_timestamp_vs_unixepoch_wraps_the_column() -> None:

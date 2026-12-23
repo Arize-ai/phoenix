@@ -1,15 +1,294 @@
 ---
 title: "Ollama"
-sidebarTitle: "Overview"
-description: Ollama lets you run open-weight large language models such as Llama, Gemma, and Qwen locally with a simple API.
+description: "Trace calls to open-weight models that run locally in Ollama, through the Ollama Python client or the OpenAI SDK for Node.js and Go."
 ---
 
-<Card title="Ollama" href="https://ollama.com/" icon="globe" horizontal>
-  [](https://ollama.com/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python · TypeScript · Go | LLM spans | OpenInference for [Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-ollama), and the OpenAI instrumentation for [TypeScript](https://github.com/Arize-ai/openinference/tree/main/js/packages/openinference-instrumentation-openai) and [Go](https://github.com/Arize-ai/openinference/tree/main/go/openinference-instrumentation-openai-go) |
 
-<Columns cols={3}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama-python.avif" href="/docs/phoenix/integrations/llm-providers/ollama/ollama-tracing" title="Ollama Python Client"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama-nodejs.avif" href="/docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk" title="Ollama with Node.js"/>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama-go.avif" href="/docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk" title="Ollama with Go"/>
+[Ollama](https://ollama.com/) runs open-weight models such as Llama, Gemma and Qwen on your machine. In Python, the instrumentor traces the [Ollama Python client](https://github.com/ollama/ollama-python). In TypeScript and Go, your app calls Ollama's [OpenAI-compatible API](https://docs.ollama.com/api/openai-compatibility) with the OpenAI SDK, and the OpenAI instrumentation traces the calls.
+
+Before you run an example, start Ollama and pull the model it uses:
+
+```bash
+ollama pull llama3.2:1b
+```
+
+The 1B model keeps the examples small.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        Requires `ollama` 0.4.0 or newer.
+
+        {/* install: examples/docs/ollama/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-ollama ollama
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `OllamaInstrumentor` instruments the Ollama client.
+
+        Instrument the client before you import or call it. An alias captured before instrumentation is not traced. For example, `from ollama import chat` binds the unwrapped function at import time, so calls to `chat` produce no spans. Instrument first, or call `ollama.chat(...)` through the module.
+
+        {/* snippet: examples/docs/ollama/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from openinference.instrumentation.ollama import OllamaInstrumentor
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "ollama-app"),
+        )
+        OllamaInstrumentor().instrument(tracer_provider=tracer_provider)
+        ```
+      </Step>
+      <Step title="Run your app">
+        Call Ollama as usual. The client connects to `OLLAMA_HOST` (default `http://localhost:11434`).
+
+        {/* snippet: examples/docs/ollama/python/app.py#run */}
+        ```python app.py
+        import ollama
+
+        # The client reads OLLAMA_HOST from the environment (default http://localhost:11434).
+        response = ollama.chat(
+            model="llama3.2:1b",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Explain the importance of running LLMs locally.",
+                }
+            ],
+        )
+        print(response.message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each `chat` call is an LLM span with its input and output messages, token counts, model name and invocation parameters. Error spans also record the model name.
+
+        The instrumentor traces `ollama.chat`, `ollama.Client.chat` and `ollama.AsyncClient.chat`, with streaming responses (`stream=True`) and tool calls. When you pass plain Python functions as tools, their schemas are recorded under `llm.tools.N.tool.json_schema`. Other client methods, such as `generate`, `embed` and `embeddings`, are not traced.
+
+        For streaming, async and tool-call examples, see the [instrumentor's examples](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-ollama/examples).
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    <Steps>
+      <Step title="Install">
+        {/* install: js/examples/docs/ollama/package.json */}
+        ```bash
+        npm install @arizeai/openinference-instrumentation-openai @arizeai/phoenix-otel openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `instrumentation.ts`. `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`), with `PHOENIX_API_KEY` if your Phoenix has authentication on. The OpenAI SDK is instrumented by hand.
+
+        {/* snippet: js/examples/docs/ollama/instrumentation.ts */}
+        ```typescript instrumentation.ts
+        import { OpenAIInstrumentation } from "@arizeai/openinference-instrumentation-openai";
+        import { register, registerInstrumentations } from "@arizeai/phoenix-otel";
+        import OpenAI from "openai";
+
+        // Reads PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY from the environment.
+        export const provider = register({
+          projectName: process.env.PHOENIX_PROJECT_NAME ?? "ollama-node-app",
+        });
+
+        const instrumentation = new OpenAIInstrumentation();
+        instrumentation.manuallyInstrument(OpenAI);
+        registerInstrumentations({ instrumentations: [instrumentation] });
+        ```
+      </Step>
+      <Step title="Run your app">
+        Import `instrumentation.ts` first, then point the OpenAI SDK at Ollama's OpenAI-compatible endpoint, `OLLAMA_BASE_URL` (default `http://127.0.0.1:11434/v1/`). Shut down the provider before the process exits, so the last spans are sent. Run it with `npx tsx app.ts`.
+
+        {/* snippet: js/examples/docs/ollama/app.ts */}
+        ```typescript app.ts
+        import OpenAI from "openai";
+
+        import { provider } from "./instrumentation.js";
+
+        // The SDK requires an API key value, which a local Ollama server ignores.
+        const client = new OpenAI({
+          baseURL: process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434/v1/",
+          apiKey: "ollama",
+        });
+
+        try {
+          const response = await client.chat.completions.create({
+            model: "llama3.2:1b",
+            messages: [{ role: "user", content: "Explain why local language models are useful." }],
+          });
+          console.log(response.choices[0].message.content);
+        } finally {
+          await provider.shutdown();
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each chat completion is an LLM span with the model name and messages.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Go" icon="golang">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/ollama/go/go.mod */}
+        ```bash
+        go get github.com/Arize-ai/openinference/go/openinference-instrumentation
+        go get github.com/Arize-ai/openinference/go/openinference-instrumentation-openai-go
+        go get github.com/openai/openai-go/v3
+        go get go.opentelemetry.io/otel
+        go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+        go get go.opentelemetry.io/otel/sdk
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Save this as `tracing.go`. It sends spans over OTLP/HTTP to `PHOENIX_COLLECTOR_ENDPOINT` (default `localhost:6006`), with `PHOENIX_API_KEY` as a bearer token.
+
+        {/* snippet: examples/docs/ollama/go/tracing.go */}
+        ```go tracing.go
+        package main
+
+        import (
+        	"context"
+        	"os"
+        	"strings"
+
+        	"go.opentelemetry.io/otel"
+        	"go.opentelemetry.io/otel/attribute"
+        	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+        	"go.opentelemetry.io/otel/sdk/resource"
+        	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+        	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+        )
+
+        func phoenixTraceEndpoint(endpoint string) string {
+        	endpoint = strings.TrimRight(endpoint, "/")
+        	if strings.HasSuffix(endpoint, "/v1/traces") {
+        		return endpoint
+        	}
+        	return endpoint + "/v1/traces"
+        }
+
+        func initTracer(ctx context.Context) (*sdktrace.TracerProvider, error) {
+        	// Default: self-hosted Phoenix on localhost.
+        	// For a remote deployment, set PHOENIX_COLLECTOR_ENDPOINT and PHOENIX_API_KEY.
+        	opts := []otlptracehttp.Option{
+        		otlptracehttp.WithEndpoint("localhost:6006"),
+        		otlptracehttp.WithURLPath("/v1/traces"),
+        		otlptracehttp.WithInsecure(),
+        	}
+        	if endpoint := os.Getenv("PHOENIX_COLLECTOR_ENDPOINT"); endpoint != "" {
+        		opts = []otlptracehttp.Option{
+        			otlptracehttp.WithEndpointURL(phoenixTraceEndpoint(endpoint)),
+        			otlptracehttp.WithHeaders(map[string]string{
+        				"Authorization": "Bearer " + os.Getenv("PHOENIX_API_KEY"),
+        			}),
+        		}
+        	}
+
+        	exporter, err := otlptracehttp.New(ctx, opts...)
+        	if err != nil {
+        		return nil, err
+        	}
+        	projectName := os.Getenv("PHOENIX_PROJECT_NAME")
+        	if projectName == "" {
+        		projectName = "ollama-go-app"
+        	}
+        	res, err := resource.New(ctx, resource.WithAttributes(
+        		semconv.ServiceName(projectName),
+        		attribute.String("openinference.project.name", projectName),
+        	))
+        	if err != nil {
+        		return nil, err
+        	}
+        	tp := sdktrace.NewTracerProvider(
+        		sdktrace.WithBatcher(exporter),
+        		sdktrace.WithResource(res),
+        	)
+        	otel.SetTracerProvider(tp)
+        	return tp, nil
+        }
+        ```
+      </Step>
+      <Step title="Run your app">
+        Point the OpenAI client at Ollama's OpenAI-compatible endpoint, `OLLAMA_BASE_URL` (default `http://127.0.0.1:11434/v1/`), and pass `openaiotel.Middleware` with `option.WithMiddleware`. The session identifier on the Go context applies to every LLM span under it. `run` returns its errors to `main`, so the deferred `Shutdown` always sends the last spans.
+
+        {/* snippet: examples/docs/ollama/go/main.go */}
+        ```go main.go
+        package main
+
+        import (
+        	"context"
+        	"fmt"
+        	"log"
+        	"os"
+
+        	"github.com/openai/openai-go/v3"
+        	"github.com/openai/openai-go/v3/option"
+        	"github.com/openai/openai-go/v3/shared"
+        	"go.opentelemetry.io/otel"
+
+        	"github.com/Arize-ai/openinference/go/openinference-instrumentation"
+        	openaiotel "github.com/Arize-ai/openinference/go/openinference-instrumentation-openai-go"
+        )
+
+        func main() {
+        	if err := run(context.Background()); err != nil {
+        		log.Fatal(err)
+        	}
+        }
+
+        func run(ctx context.Context) error {
+        	tp, err := initTracer(ctx)
+        	if err != nil {
+        		return fmt.Errorf("initialize tracer: %w", err)
+        	}
+        	// Shutdown flushes the spans, so it runs before main exits, error or not.
+        	defer tp.Shutdown(ctx)
+
+        	baseURL := os.Getenv("OLLAMA_BASE_URL")
+        	if baseURL == "" {
+        		baseURL = "http://127.0.0.1:11434/v1/"
+        	}
+        	// The client requires an API key value, which a local Ollama server ignores.
+        	client := openai.NewClient(
+        		option.WithAPIKey("ollama"),
+        		option.WithBaseURL(baseURL),
+        		option.WithMiddleware(openaiotel.Middleware(otel.Tracer("ollama-go-app"))),
+        	)
+        	ctx = instrumentation.WithSession(ctx, "ollama-session")
+
+        	response, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+        		Model: shared.ChatModel("llama3.2:1b"),
+        		Messages: []openai.ChatCompletionMessageParamUnion{
+        			openai.UserMessage("Explain why local language models are useful."),
+        		},
+        	})
+        	if err != nil {
+        		return fmt.Errorf("ollama completion: %w", err)
+        	}
+        	fmt.Println(response.Choices[0].Message.Content)
+        	return nil
+        }
+        ```
+      </Step>
+      <Step title="See the trace">
+        Run `go run .` and open the project in Phoenix. Each chat completion is an LLM span with the model name and messages.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vllm.avif" href="/docs/phoenix/integrations/llm-providers/vllm" title="vLLM"/>
 </Columns>

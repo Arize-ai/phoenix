@@ -10,6 +10,7 @@ import { formatFloat } from "@phoenix/utils/numberFormatUtils";
 
 import { AnnotationColorSwatch } from "./AnnotationColorSwatch";
 import { AnnotationScoreText } from "./AnnotationScoreText";
+import { isRefusedDecisionAnnotation } from "./decisionAnnotation";
 import type { Annotation, AnnotationDisplayPreference } from "./types";
 
 const textCSS = (maxWidth: CSSProperties["maxWidth"]) => css`
@@ -25,10 +26,31 @@ const textCSS = (maxWidth: CSSProperties["maxWidth"]) => css`
   }
 `;
 
+/**
+ * When the name gives way first: the name shrinks to an ellipsis and the
+ * value keeps its full width, so a long name never clips the score.
+ */
+const nameGivesWayCSS = css`
+  flex: 0 1 auto;
+  min-width: 0;
+  .text {
+    max-width: 100%;
+  }
+`;
+
+const valueKeepsWidthCSS = css`
+  flex: none;
+`;
+
 const valuePartsCSS = css`
   display: inline-flex;
   align-items: center;
   gap: var(--global-dimension-size-100);
+`;
+
+const valueEndAlignedCSS = css`
+  margin-left: auto;
+  flex: none;
 `;
 
 /**
@@ -59,6 +81,7 @@ const getAnnotationValueParts = (
     ? { text: annotation.label, fontFamily: "default" }
     : null;
 
+  const isRefused = isRefusedDecisionAnnotation(annotation);
   const withFallback = (
     parts: (AnnotationValuePart | null)[]
   ): AnnotationValuePart[] => {
@@ -67,7 +90,7 @@ const getAnnotationValueParts = (
     );
     return present.length > 0
       ? present
-      : [{ text: "n/a", fontFamily: "default" }];
+      : [{ text: isRefused ? "Refused" : "n/a", fontFamily: "default" }];
   };
 
   switch (displayPreference) {
@@ -99,6 +122,22 @@ interface AnnotationNameAndValueProps {
    * Whether to show the color swatch next to the annotation name
    */
   showColorSwatch?: boolean;
+  /**
+   * Truncate the name before the value when space runs out, so the label and
+   * score always show in full. Off by default: both shrink together.
+   */
+  truncateNameFirst?: boolean;
+  /**
+   * The name to show in place of the annotation's own; null shows no name.
+   * The title tooltip keeps the annotation's full name either way.
+   */
+  displayName?: string | null;
+  /**
+   * Fills the available width and pushes the value to its end, so the values
+   * of stacked annotations line up in a column.
+   * @default false
+   */
+  isValueEndAligned?: boolean;
 }
 export function AnnotationNameAndValue({
   annotation,
@@ -108,8 +147,12 @@ export function AnnotationNameAndValue({
   maxWidth = "9rem",
   optimizationValue,
   showColorSwatch = true,
+  truncateNameFirst = false,
+  displayName,
+  isValueEndAligned = false,
 }: AnnotationNameAndValueProps) {
   const valueParts = getAnnotationValueParts(annotation, displayPreference);
+  const name = displayName === undefined ? annotation.name : displayName;
 
   return (
     <Flex
@@ -119,25 +162,40 @@ export function AnnotationNameAndValue({
       className="annotation-name-and-value"
       maxWidth={maxWidth}
       minWidth={minWidth}
+      flex={isValueEndAligned ? "1 1 auto" : undefined}
     >
       {showColorSwatch && (
         <AnnotationColorSwatch annotationName={annotation.name} />
       )}
-      <div css={css(textCSS(maxWidth), { minWidth })} title={annotation.name}>
-        <Text weight="heavy" size={size} color="inherit">
-          {annotation.name}
-        </Text>
-      </div>
+      {name ? (
+        <div
+          css={css(
+            textCSS(maxWidth),
+            { minWidth },
+            truncateNameFirst && nameGivesWayCSS
+          )}
+          title={annotation.name}
+        >
+          <Text weight="heavy" size={size} color="inherit">
+            {name}
+          </Text>
+        </div>
+      ) : null}
       {valueParts.length > 0 && (
         <div
           css={css(
             textCSS(maxWidth),
             css`
               margin-left: var(--global-dimension-100);
-            `
+            `,
+            truncateNameFirst && valueKeepsWidthCSS,
+            isValueEndAligned && valueEndAlignedCSS
           )}
         >
-          <AnnotationScoreText optimizationValue={optimizationValue}>
+          <AnnotationScoreText
+            optimizationValue={optimizationValue}
+            size={size}
+          >
             <span css={valuePartsCSS}>
               {valueParts.map((part, index) => (
                 <Fragment key={index}>

@@ -1,15 +1,79 @@
 ---
 title: "OrcaRouter"
-description: "OrcaRouter is an OpenAI-compatible AI gateway that routes requests across 200+ models. Use Phoenix tracing to observe which upstream model served each request."
-sidebarTitle: "Overview"
+description: "Trace every call your app makes through OrcaRouter, an OpenAI-compatible AI gateway that routes requests across more than 200 models, and see which upstream model served each request."
 ---
 
-![OrcaRouter](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-orcarouter.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
 
-<Card title="OrcaRouter" href="https://www.orcarouter.ai/" icon="globe" horizontal>
-**Website**: [](https://www.orcarouter.ai/)
-</Card>
+[OrcaRouter](https://www.orcarouter.ai/) has a fully OpenAI-compatible API endpoint. Point the OpenAI client at it, and the OpenAI instrumentation traces the calls.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/orcarouter/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here.
+
+        {/* snippet: examples/docs/orcarouter/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "orcarouter-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your OrcaRouter API key (`sk-orca-...`), not an OpenAI key:
+
+        ```bash
+        export ORCAROUTER_API_KEY="<your-orcarouter-api-key>"
+        ```
+
+        Create the OpenAI client with `https://api.orcarouter.ai/v1` as the base URL:
+
+        {/* snippet: examples/docs/orcarouter/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://api.orcarouter.ai/v1",
+            api_key=os.environ["ORCAROUTER_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="orcarouter/auto",
+            messages=[{"role": "user", "content": "Write a haiku about observability."}],
+        )
+        print(response.choices[0].message.content)
+        ```
+
+        `orcarouter/auto` selects an upstream provider for each request. To target a specific provider model, use the `<provider>/<model>` format, for example `openai/gpt-4.1-mini` or `anthropic/claude-haiku-4-5`. [OrcaRouter's documentation](https://docs.orcarouter.ai/introduction) lists the available models.
+
+        <Note>
+        `orcarouter/auto` routes to paid upstream models and needs a funded OrcaRouter wallet. To test without a balance, use a free model such as `deepseek/deepseek-v4-flash-free`.
+        </Note>
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is an LLM span with the request and response, timing, token usage and cost, and errors. The model name is the upstream model that served the request, such as `deepseek-v4-flash-202505`, not the virtual `orcarouter/auto` identifier.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/orcarouter.avif" title="OrcaRouter Tracing" href="/docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openrouter.avif" href="/docs/phoenix/integrations/llm-providers/openrouter" title="OpenRouter"/>
 </Columns>

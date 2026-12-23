@@ -61,3 +61,17 @@ export function isTypescriptPackageManager(
     (typescriptPackageManagers as readonly string[]).includes(value)
   );
 }
+
+export const operatingSystems = ["macos-linux", "windows"] as const;
+
+export type OperatingSystem = (typeof operatingSystems)[number];
+
+/**
+ * TypeGuard for the operating system
+ */
+export function isOperatingSystem(value: unknown): value is OperatingSystem {
+  return (
+    typeof value === "string" &&
+    (operatingSystems as readonly string[]).includes(value)
+  );
+}

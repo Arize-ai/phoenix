@@ -1,7 +1,9 @@
 import { css } from "@emotion/react";
+import type { Ref } from "react";
 import React from "react";
 import type {
   ComboBoxProps as AriaComboBoxProps,
+  InputProps,
   ListBoxItemProps as AriaListBoxItemProps,
   ListBoxProps,
   ValidationResult,
@@ -21,6 +23,7 @@ import { fieldBaseCSS } from "../field/styles";
 import { Icon, Icons, SelectChevronUpDownIcon } from "../icon";
 import { Popover } from "../overlay";
 import type { SizingProps } from "../types";
+import { insertWordBreakOpportunities } from "../utils/insertWordBreakOpportunities";
 import { comboBoxCSS, comboBoxItemCSS, comboBoxPopoverCSS } from "./styles";
 
 export interface ComboBoxProps<T extends object>
@@ -45,6 +48,13 @@ export interface ComboBoxProps<T extends object>
    * but should be used sparingly.
    */
   stopPropagation?: boolean;
+  /** Props forwarded to the native text input rendered by the combobox. */
+  inputProps?: Omit<
+    InputProps,
+    "defaultValue" | "onChange" | "placeholder" | "value"
+  > & {
+    ref?: Ref<HTMLInputElement>;
+  };
 }
 
 /**
@@ -65,6 +75,7 @@ export function ComboBox<T extends object>({
   size = "M",
   width,
   stopPropagation,
+  inputProps,
   renderEmptyState,
   isInvalid,
   menuTrigger = "focus",
@@ -91,7 +102,7 @@ export function ComboBox<T extends object>({
         onKeyDown={stopPropagation ? stopPropagationHandler : undefined}
         onKeyUp={stopPropagation ? stopPropagationHandler : undefined}
       >
-        <Input placeholder={placeholder} />
+        <Input placeholder={placeholder} {...inputProps} />
         <Button>
           <SelectChevronUpDownIcon />
         </Button>
@@ -121,11 +132,17 @@ export function ComboBoxItem(props: ListBoxItemProps) {
   const { children, ...rest } = props;
   return (
     <ListBoxItem {...rest} css={comboBoxItemCSS}>
-      {({ isSelected }) => {
+      {(renderProps) => {
+        const content =
+          typeof children === "function" ? children(renderProps) : children;
         return (
           <>
-            {children}
-            {isSelected && (
+            <div className="combobox-item__content">
+              {typeof content === "string"
+                ? insertWordBreakOpportunities(content)
+                : content}
+            </div>
+            {renderProps.isSelected && (
               <Icon
                 svg={<Icons.Checkmark />}
                 className="menu-item__selected-checkmark"

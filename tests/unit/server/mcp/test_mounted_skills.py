@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
+from fastmcp.skills import SkillsClientExtension
 
 from phoenix.db.types.data_stream_protocol import UIMessage
 from phoenix.server.agents.skill_requests import inject_requested_skills
@@ -37,7 +38,9 @@ async def test_mounted_skills_reach_mcp_pxi_picker_and_requested_loads(
     assert {"team-alpha", "team-beta"} <= names
     assert "datasets" in names
 
-    async with Client(app.state.pxi_mcp_server) as client:
+    async with Client(app.state.pxi_mcp_server, extensions=[SkillsClientExtension()]) as client:
+        assert client.server_capabilities is not None
+        assert "io.modelcontextprotocol/skills" not in (client.server_capabilities.extensions or {})
         assert "<name>team-alpha</name>" in (client.instructions or "")
         assert "<name>team-beta</name>" in (client.instructions or "")
         result = await client.call_tool("load_skill", {"skill_name": "team-alpha"})
@@ -65,10 +68,13 @@ async def test_mounted_skills_reach_mcp_pxi_picker_and_requested_loads(
         )
 
     transport = StreamableHttpTransport(url="http://testserver/", httpx_client_factory=factory)
-    async with Client(transport) as client:
+    async with Client(transport, extensions=[SkillsClientExtension()]) as client:
         assert "<name>team-alpha</name>" in (client.instructions or "")
         assert "<name>team-beta</name>" in (client.instructions or "")
         assert "<name>datasets</name>" not in (client.instructions or "")
+        served = {skill.frontmatter.name for skill in await client.list_skills()}
+        assert {"team-alpha", "team-beta"} <= served
+        assert "datasets" not in served
         result = await client.call_tool("load_skill", {"skill_name": "team-alpha"})
         assert "Team workflow" in str(result.content)
 

@@ -29,7 +29,7 @@ export function ProjectTraceRetentionPolicySelect({
   const data = useFragment(
     graphql`
       fragment ProjectTraceRetentionPolicySelectFragment on Query {
-        projectTraceRetentionPolicies {
+        projectTraceRetentionPolicies(first: 1000) {
           edges {
             node {
               id

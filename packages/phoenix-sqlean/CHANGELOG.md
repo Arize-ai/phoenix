@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.3](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-sqlean-v0.2.2...arize-phoenix-sqlean-v0.2.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **phoenix-sqlean:** bump bundled SQLite to 3.55.0 ([#18747](https://github.com/Arize-ai/phoenix/issues/18747)) ([b82b40b](https://github.com/Arize-ai/phoenix/commit/b82b40b0b1351be55463e0af373d6f8dc2db1057))
+
+## [0.2.2](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-sqlean-v0.2.1...arize-phoenix-sqlean-v0.2.2) (2026-11-09)
+
+
+### Bug Fixes
+
+* **phoenix-sqlean:** bump bundled sqlean to 0.29.0 ([#17798](https://github.com/Arize-ai/phoenix/issues/17798)) ([a0a8b49](https://github.com/Arize-ai/phoenix/commit/a0a8b492cf0fc27b6a6a7c66888b91beafd04463))
+
 ## [0.2.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-sqlean-v0.2.0...arize-phoenix-sqlean-v0.2.1) (2026-10-19)
 
 

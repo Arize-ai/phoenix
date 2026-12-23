@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 
 import { Drawer } from "@phoenix/components";
 import {
@@ -14,6 +14,7 @@ import { ExampleDetailsDialog } from "./ExampleDetailsDialog";
 export function ExamplePage() {
   const { exampleId, datasetId } = useParams();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { defaultSize, onSizeChange } = useDefaultDrawerSize({
     id: "example-details",
   });
@@ -21,7 +22,9 @@ export function ExamplePage() {
   return (
     <Drawer
       isOpen
-      onClose={() => navigate(`/datasets/${datasetId}/examples`)}
+      onClose={() =>
+        navigate({ pathname: `/datasets/${datasetId}/examples`, search })
+      }
       defaultSize={defaultSize}
       minSize={DRAWER_DEFAULT_MIN_SIZE}
       onResize={onSizeChange}

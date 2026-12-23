@@ -1,0 +1,112 @@
+---
+title: "11.25.2026: Two-Lane Experiment Compare"
+description: "Compare an experiment against a pinned baseline side by side, use new agent skills for experiments and judge alignment, and diagnose px connection problems with px setup doctor."
+---
+
+Phoenix 22.1 opens experiment comparisons in a side-by-side slideover, with your base experiment pinned on the left. New agent skills cover experiments and judge alignment, and `px setup doctor` finds why the CLI cannot reach your server.
+
+# Two-Lane Experiment Compare
+
+November 25, 2026
+
+**Available in arize-phoenix 22.1.0+**
+
+Click a row in the experiment compare grid or list to open that example in a resizable slideover. The base experiment stays on the left, and you pick the experiment to compare against on the right.
+
+- **Details mode** lines up Annotations, Output, Reference Output, Input, and Metadata across both lanes. Each annotation shows a delta, colored by whether the annotation config optimizes up or down.
+- **Traces mode** shows each run's trace in its own lane, with separate span selection.
+- **Keyboard navigation**: `j`/`k` or up/down change the example, left/right step through the active lane's repetitions, and `Esc` closes the slideover.
+- **Shareable URLs**: the open example, compared experiment, mode, and repetitions are in the URL, so a copied link restores the view.
+
+<CardGroup cols={2}>
+  <Card title="Evaluate a Prompt Change" icon="flask" href="/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change">
+    Run and compare experiments
+  </Card>
+</CardGroup>
+
+# Agent Skills for Experiments and Judge Alignment
+
+November 25, 2026
+
+The `phoenix-evals` agent skill now focuses on writing evaluators: code and LLM evaluators, pre-built metrics, judge prompts, and logging annotations. Two new skills cover the rest of the workflow:
+
+- **`phoenix-experiments`** builds datasets, runs and compares experiments, generates synthetic data, and gates CI with pytest, Vitest, or Jest.
+- **`phoenix-judge-alignment`** turns human labels into a golden dataset, measures how often a judge agrees with them, and helps you decide whether to trust it.
+
+<CardGroup cols={2}>
+  <Card title="Agent Skills" icon="wand-magic-sparkles" href="/docs/phoenix/integrations/developer-tools/skills">
+    Install Phoenix skills for your coding agent
+  </Card>
+</CardGroup>
+
+# px: Setup Doctor and Project Create
+
+November 24, 2026
+
+**Available in @arizeai/phoenix-cli 1.25.0+**
+
+`px setup doctor` checks your config, server connectivity, server version, and authentication in order, and prints pass, fail, or skip for each with a fix hint. The checks stop at the first failure, so that is the one to fix. `px project create` creates a project and prints its ID.
+
+```bash
+px setup doctor --profile staging
+px project create --name my-project
+```
+
+```
+✓ config        Using http://localhost:6006
+✗ connectivity  Could not reach http://localhost:6006: TypeError: fetch failed
+    fix: Start the Phoenix server, or point px at it with --endpoint or PHOENIX_ENDPOINT
+- version       Skipped: connectivity check failed
+- auth          Skipped: connectivity check failed
+```
+
+<CardGroup cols={2}>
+  <Card title="Phoenix CLI" icon="terminal" href="/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli">
+    Commands, output formats, and exit codes
+  </Card>
+</CardGroup>
+
+# Configurable Playground Timeout
+
+November 24, 2026
+
+**Available in arize-phoenix 22.1.0+**
+
+Set `PHOENIX_PLAYGROUND_TIMEOUT_SECONDS` to give high-reasoning models more time in the playground. It sets how long a playground run waits for the next streamed chunk before it fails, and defaults to 90 seconds. Playground runs over a dataset use the experiment runner's timeout instead.
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="gear" href="/docs/phoenix/self-hosting/configuration">
+    Server environment variables
+  </Card>
+</CardGroup>
+
+# REST API: Get a Span and Permanently Delete Examples
+
+November 24 to 25, 2026
+
+**Available in arize-phoenix 22.1.0+**
+
+- **`GET /v1/spans/{span_identifier}`** returns one span by Global ID or OpenTelemetry span ID, in the same shape as the list-spans endpoint.
+- **`DELETE /v1/datasets/{id}/examples`** permanently erases up to 100 examples per request from every version of a dataset, for example to honor a data-subject erasure request. Their experiment runs, evaluations, traces, and logs are deleted too, and the dataset and its experiments are kept.
+
+<CardGroup cols={2}>
+  <Card title="Get a Span" icon="code" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/get-a-single-span-by-span_identifier">
+    REST reference
+  </Card>
+  <Card title="Permanently Delete Dataset Examples" icon="trash" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/permanently-delete-dataset-examples">
+    REST reference
+  </Card>
+</CardGroup>
+
+# Additional Improvements
+
+November 23 to 25, 2026
+
+**Available in arize-phoenix 22.1.0, @arizeai/phoenix-client 8.0.4, and @arizeai/phoenix-cli 1.25.0**
+
+- **Name fields format as you type**, so prompt, tag, evaluator, project, and secret names start and end with a letter or digit, and accented letters fold to their base letter.
+- **AWS Bedrock in the playground** no longer sends a temperature by default, and replays tool calls as `toolUse` blocks.
+- **Deleting a dataset through the REST API** now also deletes its experiments' projects and evaluator traces, which were left behind before.
+- **REST conflicts return 409** when you create a project with an existing name or delete a prompt that an LLM evaluator uses.
+- **Accepting a filter completion** replaces the whole token you are typing.
+- **The TypeScript client sends prompt `extra_body` fields** as top-level SDK parameters.

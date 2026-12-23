@@ -684,6 +684,10 @@ gh api graphql -f query='
 
 ## Standard Issues
 
+### Active Feature-Branch Milestones
+
+- For any issue associated with Online Evals (`version-online-evals`), create it as a GitHub sub-issue of [Project Evaluators #11650](https://github.com/Arize-ai/phoenix/issues/11650).
+
 ### Bug Report
 
 ```bash
@@ -738,7 +742,5 @@ gh issue list --repo Arize-ai/phoenix --state open \
 project field values** (Sprint, Status, Points). Anything that depends on those
 needs the full board snapshot — use `scripts/snapshot.sh`.
 
-Epics group their child issues as a markdown checklist in the body (often
-bucketed by Phoenix surface — Datasets, Prompts, Playground, Experiments,
-Evals — with a `## ✅ Completed` section). When filing a sub-issue, link it back
-from the parent's checklist.
+Some epics also maintain a checklist grouped by Phoenix surface. Keep that
+checklist in sync with the GitHub sub-issues.

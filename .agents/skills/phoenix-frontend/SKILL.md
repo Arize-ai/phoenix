@@ -16,7 +16,7 @@ Read the relevant file(s) based on the task:
 | Reference | When to read |
 |-----------|-------------|
 | `references/components.md` | Creating, composing, or refactoring components |
-| `references/relay.md` | Using Relay |
+| `references/relay.md` | Using Relay, or adding or changing a route loader |
 | `references/accessibility.md` | Any interactive element, form, overlay, or semantic markup |
 | `references/testing.md` | Writing or reviewing Vitest unit tests in `js/app/` |
 | `references/test-ids.md` | Adding or changing `data-testid` attributes for E2E tests |
@@ -33,6 +33,8 @@ When a PXI write changes the membership or filters of a mounted Relay query, use
 ## Verification
 
 After visual changes, use the available browser tooling to verify the UI looks correct. When modifying a shared component, check its usages across the app.
+
+For render performance work, profile before and after the change with the `react_*` tools that Chrome DevTools MCP exposes on the dev server. Setup is under "MCP servers" in `js/app/README.md`. If the tools are missing, tell the user the setup is missing instead of working around it. The tools are experimental: rely on commit counts and `renderDuration`, and check per-component reports against the code.
 
 ## Route Metadata
 

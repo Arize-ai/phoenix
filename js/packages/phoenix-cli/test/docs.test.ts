@@ -52,7 +52,6 @@ describe("docs", () => {
       expect(sections).toContain("Integrations");
       expect(sections).toContain("SDK & API Reference");
       expect(sections).toContain("Self-Hosting");
-      expect(sections).toContain("Cookbooks");
     });
 
     it("should parse descriptions", () => {

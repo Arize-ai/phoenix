@@ -1,32 +1,25 @@
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/codeEvaluatorDraft";
-import { Dialog } from "@phoenix/components/core/dialog";
-import { Loading } from "@phoenix/components/core/loading";
 import type { ViewportModalOverlayProps } from "@phoenix/components/core/overlay";
-import {
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components/core/overlay";
-import type { CreateCodeDatasetEvaluatorSlideover_createCodeEvaluatorMutation } from "@phoenix/components/dataset/__generated__/CreateCodeDatasetEvaluatorSlideover_createCodeEvaluatorMutation.graphql";
 import type { CreateCodeDatasetEvaluatorSlideover_createDatasetCodeEvaluatorMutation } from "@phoenix/components/dataset/__generated__/CreateCodeDatasetEvaluatorSlideover_createDatasetCodeEvaluatorMutation.graphql";
 import type { CreateCodeDatasetEvaluatorSlideoverQuery } from "@phoenix/components/dataset/__generated__/CreateCodeDatasetEvaluatorSlideoverQuery.graphql";
+import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluators/CodeEvaluatorAnnotationSection";
 import { mapSandboxConfigOptions } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
-import { getDefaultCodeEvaluatorSource } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import {
-  createDefaultFreeformOutputConfig,
-  EditCodeEvaluatorDialogContent,
-} from "@phoenix/components/evaluators/EditCodeEvaluatorDialogContent";
+  extractCodeEvaluatorVariables,
+  getDefaultCodeEvaluatorSource,
+} from "@phoenix/components/evaluators/codeEvaluatorUtils";
+import { EditCodeEvaluatorDialogContent } from "@phoenix/components/evaluators/EditCodeEvaluatorDialogContent";
+import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
+import {
+  buildInputSchemaInput,
   buildOutputConfigsInput,
   normalizeInputMapping,
 } from "@phoenix/components/evaluators/utils";
@@ -43,73 +36,36 @@ export const CreateCodeDatasetEvaluatorSlideover = ({
   datasetId,
   updateConnectionIds,
   onEvaluatorCreated,
-  onOpenChange,
-  isOpen,
   ...props
 }: {
   datasetId: string;
   updateConnectionIds?: string[];
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
 } & Omit<ViewportModalOverlayProps, "children">) => {
-  const isDirtyRef = useRef(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      isDirtyRef.current = false;
-    }
-  }, [isOpen]);
-
-  const handleOpenChange = useCallback(
-    (nextIsOpen: boolean) => {
-      if (!nextIsOpen && isDirtyRef.current) {
-        const confirmed = window.confirm(
-          "You have unsaved changes. Are you sure you want to close?"
-        );
-        if (!confirmed) return;
-      }
-      onOpenChange?.(nextIsOpen);
-    },
-    [onOpenChange]
-  );
-
-  const handleDirtyChange = useCallback((isDirty: boolean) => {
-    isDirtyRef.current = isDirty;
-  }, []);
-
   return (
-    <ViewportModalOverlay
-      {...props}
-      isOpen={isOpen}
-      onOpenChange={handleOpenChange}
-    >
-      <ViewportModal size="fullscreen">
-        <Dialog>
-          {({ close }) => (
-            <Suspense fallback={<Loading />}>
-              <CreateCodeEvaluatorDialog
-                onClose={close}
-                onDirtyChange={handleDirtyChange}
-                datasetId={datasetId}
-                updateConnectionIds={updateConnectionIds}
-                onEvaluatorCreated={onEvaluatorCreated}
-              />
-            </Suspense>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title={getCreateEvaluatorTitle("code")} {...props}>
+      {(close, registerDirtyCheck) => (
+        <CreateCodeEvaluatorDialog
+          onClose={close}
+          registerDirtyCheck={registerDirtyCheck}
+          datasetId={datasetId}
+          updateConnectionIds={updateConnectionIds}
+          onEvaluatorCreated={onEvaluatorCreated}
+        />
+      )}
+    </EvaluatorSlideover>
   );
 };
 
 const CreateCodeEvaluatorDialog = ({
   onClose,
-  onDirtyChange,
+  registerDirtyCheck,
   datasetId,
   updateConnectionIds,
   onEvaluatorCreated,
 }: {
   onClose: () => void;
-  onDirtyChange?: (isDirty: boolean) => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   datasetId: string;
   updateConnectionIds?: string[];
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
@@ -158,21 +114,6 @@ const CreateCodeEvaluatorDialog = ({
     data.sandboxProviders,
     data.sandboxBackends
   );
-  const [createCodeEvaluator, isCreatingCodeEvaluator] =
-    useMutation<CreateCodeDatasetEvaluatorSlideover_createCodeEvaluatorMutation>(
-      graphql`
-        mutation CreateCodeDatasetEvaluatorSlideover_createCodeEvaluatorMutation(
-          $input: CreateCodeEvaluatorInput!
-        ) {
-          createCodeEvaluator(input: $input) {
-            evaluator {
-              id
-              name
-            }
-          }
-        }
-      `
-    );
   const [createDatasetCodeEvaluator, isCreatingDatasetCodeEvaluator] =
     useMutation<CreateCodeDatasetEvaluatorSlideover_createDatasetCodeEvaluatorMutation>(
       graphql`
@@ -187,6 +128,11 @@ const CreateCodeEvaluatorDialog = ({
                 edgeTypeName: "DatasetEvaluatorEdge"
               ) {
               id
+              # The dataset's Evaluators tab counts its evaluators.
+              dataset {
+                id
+                evaluatorCount
+              }
               ...PlaygroundDatasetSection_evaluator
               ...DatasetEvaluatorsTable_row
             }
@@ -207,6 +153,7 @@ const CreateCodeEvaluatorDialog = ({
         kind: "CODE",
         isBuiltin: false,
         includeExplanation: false,
+        inputDescriptions: {},
       },
       outputConfigs: [createDefaultFreeformOutputConfig("")],
       dataset: {
@@ -215,13 +162,16 @@ const CreateCodeEvaluatorDialog = ({
         selectedExampleId: null,
         selectedSplitIds: [],
       },
-      evaluatorMappingSource: EVALUATOR_MAPPING_SOURCE_DEFAULT,
+      evaluatorMappingSource: {
+        recordKind: "dataset",
+        source: EVALUATOR_MAPPING_SOURCE_DEFAULT,
+      },
       showPromptPreview: false,
     };
   }, [datasetId]);
 
   const initialLanguage = "PYTHON";
-  const initialSourceCode = getDefaultCodeEvaluatorSource("PYTHON");
+  const initialSourceCode = getDefaultCodeEvaluatorSource("PYTHON", "dataset");
   const initialSandboxConfigId: string | null = null;
 
   const onSubmit = (
@@ -234,7 +184,13 @@ const CreateCodeEvaluatorDialog = ({
   ): Promise<EvaluatorSubmitResult> => {
     setError(undefined);
     const {
-      evaluator: { globalName, name, description, inputMapping },
+      evaluator: {
+        globalName,
+        name,
+        description,
+        inputMapping,
+        inputDescriptions,
+      },
       outputConfigs,
     } = store.getState();
     const normalizedName = (globalName || name).trim();
@@ -255,49 +211,42 @@ const CreateCodeEvaluatorDialog = ({
         setError(flattened);
         resolve({ ok: false, error: flattened });
       };
-      createCodeEvaluator({
+      createDatasetCodeEvaluator({
         variables: {
           input: {
+            datasetId,
             name: normalizedName,
+            source: {
+              definition: {
+                sourceCode: payload.sourceCode,
+                language: payload.language,
+                sandboxConfigId,
+              },
+            },
             description: normalizedDescription,
-            sourceCode: payload.sourceCode,
-            language: payload.language,
-            sandboxConfigId,
             outputConfigs: buildOutputConfigsInput(outputConfigs),
             inputMapping: normalizedInputMapping,
+            inputSchema: buildInputSchemaInput({
+              variables: extractCodeEvaluatorVariables({
+                language: payload.language,
+                sourceCode: payload.sourceCode,
+              }),
+              inputDescriptions,
+            }),
           },
+          connectionIds: updateConnectionIds ?? [],
         },
         onCompleted: (response) => {
-          const createdEvaluator = response.createCodeEvaluator.evaluator;
-          createDatasetCodeEvaluator({
-            variables: {
-              input: {
-                datasetId,
-                evaluatorId: createdEvaluator.id,
-                name: normalizedName,
-                description: normalizedDescription,
-                outputConfigs: buildOutputConfigsInput(outputConfigs),
-                inputMapping: normalizedInputMapping,
-              },
-              connectionIds: updateConnectionIds ?? [],
-            },
-            onCompleted: (datasetResponse) => {
-              const createdId =
-                datasetResponse.createDatasetCodeEvaluator.evaluator.id;
-              onEvaluatorCreated?.(createdId);
-              notifySuccess({
-                title: "Evaluator created",
-                message: "The code evaluator has been added to the dataset.",
-              });
-              onDirtyChange?.(false);
-              onClose();
-              resolve({
-                ok: true,
-                acceptedBy: "user",
-                evaluator: { id: createdId, name: normalizedName },
-              });
-            },
-            onError: fail,
+          const createdId = response.createDatasetCodeEvaluator.evaluator.id;
+          onEvaluatorCreated?.(createdId);
+          notifySuccess({
+            title: "Evaluator created",
+          });
+          onClose();
+          resolve({
+            ok: true,
+            acceptedBy: "user",
+            evaluator: { id: createdId, name: normalizedName },
           });
         },
         onError: fail,
@@ -310,11 +259,8 @@ const CreateCodeEvaluatorDialog = ({
       {({ store }) => (
         <EditCodeEvaluatorDialogContent
           onSubmit={(payload) => onSubmit(store, payload)}
-          onCancel={onClose}
-          onDirtyChange={onDirtyChange}
-          isSubmitting={
-            isCreatingCodeEvaluator || isCreatingDatasetCodeEvaluator
-          }
+          registerDirtyCheck={registerDirtyCheck}
+          isSubmitting={isCreatingDatasetCodeEvaluator}
           mode="create"
           error={error}
           initialLanguage={initialLanguage}

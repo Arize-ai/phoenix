@@ -1,0 +1,87 @@
+---
+title: "Compare prompt changes in Playground"
+description: "Replay a model step, change one instruction, and decide what to test with the complete agent."
+---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
+In one recorded run, a shopper asked for toys under \$25, but the [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) shopping assistant agent recommended a \$27.99 kit. Could a clearer budget instruction help it follow the shopper's limit?
+
+In [Phoenix Playground](/docs/phoenix/prompt-engineering/overview-prompts/prompt-playground), you can edit a model's instructions and compare its responses. You'll try a clearer budget instruction on the same model input to see whether it's worth testing with the complete agent.
+
+<Diagram name="playground-ab-replay" title="How Playground compares two prompts on the same captured model call" wide="680x320" narrow="340x622" version="7cb5380cfa857d91" />
+
+## Before you start
+
+Open a Wonder Toys trace from [Read model, retrieval, and tool steps](/docs/phoenix/learn/read-agent-run). Use a run where the model has already received search results. Your answer may differ from the recorded example.
+
+## Step 1: Load a model call
+
+Start with the model call that received the search results:
+
+- In your trace, select the **ChatAnthropic** span after `search-products`.
+- Open **Input** and check that it includes the returned products.
+- At the top right of the selected span, use the play button labeled **Prompt Playground** to open that model call in Playground.
+
+<Frame caption="The pointer shows the Playground button on the selected model span, then the captured call opening in Playground.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="The pointer moves to the Prompt Playground button on the selected ChatAnthropic span, and the captured model call opens in Playground with its system message, model, and recorded output" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/playground-open.mp4" type="video/mp4" />
+    The Prompt Playground button on a selected model span opens the captured call in Playground
+  </video>
+</Frame>
+
+Once Playground opens:
+
+- Check that the system message, shopper request, tool result, model, and tools are present.
+- Use the **API Keys** menu to [configure your model provider](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers). The Wonder Toys app's key isn't automatically shared with Playground.
+
+The output initially shows the recorded answer. You'll run a new comparison in Step 3.
+
+## Step 2: Add one prompt change
+
+For this exercise, test whether an explicit budget instruction changes the response:
+
+- Select **Duplicate this task** in **A**'s header (or hold Option / Ctrl on Windows and Linux while dragging the **A** tab) to create prompt **B**, and switch the header layout menu to **Compare** to view **A** and **B** side by side.
+- Keep **A** unchanged.
+- Add the instruction below at the end of **B**'s system message.
+
+<Frame caption="Duplicate prompt A, switch to the Compare layout, and add the budget instruction at the end of B's System message.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Clicking Duplicate this task on prompt A, switching the layout preset to Compare so A and B sit side by side, and typing the budget instruction at the end of B's System message" style={{ width: "100%", aspectRatio: "16 / 10" }}>
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/playground-compare-2026-12.mp4" type="video/mp4" />
+    Duplicating prompt A, switching to Compare layout, and adding the budget instruction to B's System message
+  </video>
+</Frame>
+
+```text wrap
+Respect the shopper's stated budget. Recommend only products whose returned prices meet that limit. If no matching product fits, say so and ask whether the shopper wants to change the search. Do not recommend a more expensive product unless the shopper agrees to a new budget.
+```
+
+Leave the model, parameters, shopper request, and search results the same. This helps you assess the instruction without mixing it with other changes.
+
+## Step 3: Run and compare the responses
+
+Select **Run** to get a new response from both versions. **A** uses the original instructions; **B** includes your added budget rule. Compare their responses to the same shopper request and search results:
+
+- Does it recommend a product outside the limit?
+- If no product fits, does it explain that clearly?
+- Is it answering the shopper or requesting another tool call?
+
+<Frame caption="Playground shows the two variants side by side. A replay may return an answer or a request to call a tool.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/playground-comparison-2026-12-v2.webp" alt="Playground in Compare layout with prompts A and B side by side above the unified Output pane: A recommends the 27.99 dollar Dinosaur Explorer Kit for a 25 dollar budget, and B recommends two products under 25 dollars and notes it left out the kit" />
+</Frame>
+
+If an output requests a tool call, you haven't seen its final answer yet. Playground displays the request but doesn't execute Wonder Toys' application tools. You'll test that complete sequence when you [run a dataset experiment](/docs/phoenix/learn/run-experiment).
+
+## Step 4: Decide what to test next
+
+You've tested a possible change, so use the responses to decide what to do next:
+
+- **B follows the budget where A didn't:** Keep the instruction as a candidate for a full-agent test.
+- **B has the same problem or introduces another:** Revise the instruction and compare again before testing it further.
+- **B requests another tool call:** Test it with the complete agent to see whether that call leads to a suitable answer.
+
+For example, if A recommended an over-budget toy and B ruled it out, the new instruction helped on this request. If B requested another tool call, you still need to see the final answer before deciding whether it helped.
+
+A better response here is evidence for one model input. The replay hasn't updated the running Wonder Toys agent or established that the change helps other requests.
+
+If you want to test the instruction further, save it in [`academy/evaluations/prompts/budget-rule.txt`](https://github.com/Arize-ai/project-rosetta-stone/blob/main/academy/evaluations/prompts/budget-rule.txt) in your local checkout. Then continue to [Run a Phoenix dataset experiment](/docs/phoenix/learn/run-experiment), which reads that file and compares both agent versions across the same requests.

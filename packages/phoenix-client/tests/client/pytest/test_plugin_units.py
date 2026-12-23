@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Any, Optional, cast
 import pytest
 from openinference.semconv.resource import ResourceAttributes
 
-from phoenix.client.pytest.config import PhoenixTestConfig, PhoenixTestConfigError
-from phoenix.client.pytest.context import (
+from phoenix.client.pytest._config import PhoenixTestConfig, PhoenixTestConfigError
+from phoenix.client.pytest._context import (
     _iter_scores,  # pyright: ignore[reportPrivateUsage]
 )
-from phoenix.client.pytest.marker import resolve_dataset_name
-from phoenix.client.pytest.session import DatasetGroup, SuiteState
+from phoenix.client.pytest._marker import resolve_dataset_name
+from phoenix.client.pytest._session import DatasetGroup, SuiteState
 
 if TYPE_CHECKING:
     from _pytest.nodes import Item
@@ -149,6 +149,11 @@ class TestIterScores:
         assert score["score"] is None
         assert score["label"] == "positive"
 
+    def test_empty_str_return_records_empty_label(self) -> None:
+        (score,) = _iter_scores("", default_name="sentiment")
+        assert score["score"] is None
+        assert score["label"] == ""
+
     def test_tuple_is_one_score_not_two(self) -> None:
         # The old _iter_scores iterated a tuple element-wise, producing two all-None
         # annotations. Delegation to _default_eval_scorer collapses a 2-tuple to one score,
@@ -182,7 +187,7 @@ class TestEnvBool:
     """PHOENIX_TEST_TRACKING parsing is symmetric and fails loud on typos."""
 
     def test_none_and_empty_resolve_to_default(self) -> None:
-        from phoenix.client.pytest.config import _env_bool  # pyright: ignore[reportPrivateUsage]
+        from phoenix.client.pytest._config import _env_bool  # pyright: ignore[reportPrivateUsage]
 
         assert _env_bool(None, default=True) is True
         assert _env_bool(None, default=False) is False
@@ -190,7 +195,7 @@ class TestEnvBool:
         assert _env_bool("   ", default=False) is False
 
     def test_recognized_values(self) -> None:
-        from phoenix.client.pytest.config import _env_bool  # pyright: ignore[reportPrivateUsage]
+        from phoenix.client.pytest._config import _env_bool  # pyright: ignore[reportPrivateUsage]
 
         assert _env_bool("yes", default=False) is True
         assert _env_bool("1", default=False) is True
@@ -198,7 +203,7 @@ class TestEnvBool:
         assert _env_bool("false", default=True) is False
 
     def test_unrecognized_raises(self) -> None:
-        from phoenix.client.pytest.config import _env_bool  # pyright: ignore[reportPrivateUsage]
+        from phoenix.client.pytest._config import _env_bool  # pyright: ignore[reportPrivateUsage]
 
         with pytest.raises(PhoenixTestConfigError):
             _env_bool("flase", default=True)
@@ -212,10 +217,10 @@ class TestEnvBool:
 
 
 class TestAnnotatorKind:
-    """_annotator_kind_for derives CODE/LLM from the evaluator instead of defaulting to LLM."""
+    """_annotator_kind_for derives CODE/LLM/DECISION from the evaluator instead of defaulting."""
 
     def test_plain_callable_is_code(self) -> None:
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -225,7 +230,7 @@ class TestAnnotatorKind:
         assert _annotator_kind_for(ev) == "CODE"
 
     def test_create_evaluator_kind_is_honored(self) -> None:
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
         )
         from phoenix.client.resources.experiments.evaluators import create_evaluator
@@ -241,12 +246,37 @@ class TestAnnotatorKind:
         assert _annotator_kind_for(llm_ev) == "LLM"
         assert _annotator_kind_for(code_ev) == "CODE"
 
+    def test_decision_kind_is_honored(self) -> None:
+        from phoenix.client.pytest._context import (
+            _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
+        )
+        from phoenix.client.resources.experiments.evaluators import create_evaluator
+
+        @create_evaluator(kind="DECISION", name="decide")
+        def decision_ev(output: Any) -> float:
+            return 1.0
+
+        assert _annotator_kind_for(decision_ev) == "DECISION"
+
+    def test_evals_evaluator_source_maps_to_kind(self) -> None:
+        from phoenix.client.pytest._context import (
+            _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
+        )
+
+        class _FakeEvalsEvaluator:
+            def __init__(self, source: str) -> None:
+                self.source = source
+
+        assert _annotator_kind_for(_FakeEvalsEvaluator("llm")) == "LLM"
+        assert _annotator_kind_for(_FakeEvalsEvaluator("decision")) == "DECISION"
+        assert _annotator_kind_for(_FakeEvalsEvaluator("heuristic")) == "CODE"
+
 
 class TestInvokeEvaluator:
     """_invoke_evaluator dispatches by signature so create_evaluator objects work."""
 
     def test_create_evaluator_object_dispatches_by_keyword(self) -> None:
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
         from phoenix.client.resources.experiments.evaluators import create_evaluator
@@ -261,7 +291,7 @@ class TestInvokeEvaluator:
         assert result["score"] == 1.0
 
     def test_plain_callable_dispatches_by_keyword(self) -> None:
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -274,7 +304,7 @@ class TestInvokeEvaluator:
         # An async create_evaluator stubs out evaluate() (it raises NotImplementedError) and puts
         # the logic in async_evaluate(); the plugin must fall back to it and await the coroutine
         # instead of letting the NotImplementedError escape or dropping the score.
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
         from phoenix.client.resources.experiments.evaluators import create_evaluator
@@ -289,7 +319,7 @@ class TestInvokeEvaluator:
     def test_plain_async_callable_is_awaited(self) -> None:
         # A bare ``async def`` evaluator returns a coroutine; it must be driven to its value
         # rather than handed to the scorer as an (uninterpretable, never-awaited) coroutine.
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -301,7 +331,7 @@ class TestInvokeEvaluator:
     def test_async_evaluator_scores_record_through_iter_scores(self) -> None:
         # End-to-end: an async evaluator's resolved result flows through _iter_scores to a
         # concrete score (previously dropped as an uninterpretable coroutine).
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -319,7 +349,7 @@ class TestAsEvaluatorAdapter:
     evaluator's own name/kind preserved (parity findings P2/P4)."""
 
     def test_preserves_declared_kind_and_name(self) -> None:
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _as_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
         from phoenix.client.resources.experiments.evaluators import create_evaluator
@@ -335,7 +365,7 @@ class TestAsEvaluatorAdapter:
         assert wrapped.name == "judge"
 
     def test_plain_callable_kind_defaults_to_code(self) -> None:
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _as_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -349,7 +379,7 @@ class TestAsEvaluatorAdapter:
         # from whatever fields are present; non-standard pytest params (here "question") are
         # ignored rather than passed through as an unexpected keyword (which raised TypeError
         # before evaluators were routed through the adapter).
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _as_evaluator,  # pyright: ignore[reportPrivateUsage]
             _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
@@ -368,7 +398,7 @@ class TestAsEvaluatorAdapter:
         # parameters raises at wrap time. The hoisted path catches this and records it as an
         # errored evaluation rather than crashing the suite. (A single-arg function is always
         # valid — its lone parameter binds to ``output`` regardless of name.)
-        from phoenix.client.pytest.context import (
+        from phoenix.client.pytest._context import (
             _as_evaluator,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -385,8 +415,8 @@ class TestEvalInputFor:
     def test_input_exposes_full_param_mapping(self) -> None:
         from types import SimpleNamespace
 
-        from phoenix.client.pytest.marker import REPETITION_PARAM
-        from phoenix.client.pytest.session import (
+        from phoenix.client.pytest._marker import REPETITION_PARAM
+        from phoenix.client.pytest._session import (
             _eval_input_for,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -405,7 +435,7 @@ class TestEvalInputFor:
     def test_explicit_input_param_takes_precedence(self) -> None:
         from types import SimpleNamespace
 
-        from phoenix.client.pytest.session import (
+        from phoenix.client.pytest._session import (
             _eval_input_for,  # pyright: ignore[reportPrivateUsage]
         )
 

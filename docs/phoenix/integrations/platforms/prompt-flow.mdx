@@ -1,15 +1,88 @@
 ---
-title: "Prompt flow"
-sidebarTitle: "Overview"
-description: PromptFlow is a framework for designing, orchestrating, testing, and monitoring end-to-end LLM prompt workflows with built-in versioning and analytics
+title: "Prompt Flow"
+description: "Send the traces of your Microsoft Prompt Flow flows and their OpenAI calls to Phoenix."
 ---
 
-<Card title="Prompt flow" href="https://microsoft.github.io/promptflow/" icon="globe" horizontal>
-  [](https://microsoft.github.io/promptflow/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Flow function and OpenAI call spans | Prompt Flow's [built-in OpenTelemetry tracing](https://microsoft.github.io/promptflow/how-to-guides/tracing/index.html) |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        [Prompt Flow](https://microsoft.github.io/promptflow/) is a framework to design, orchestrate, test and monitor LLM prompt workflows. It traces flows and OpenAI calls with OpenTelemetry, so you send its spans to Phoenix with an OTLP exporter and no OpenInference instrumentor.
+
+        {/* install: examples/docs/prompt-flow/python/pyproject.toml */}
+        ```bash
+        pip install promptflow openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Prompt Flow's `setup_exporter_from_environ` adds an OTLP exporter for the endpoint in the OpenTelemetry environment variables. It exports to that endpoint as given, so the code adds the `/v1/traces` path to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If you set `PHOENIX_API_KEY`, the code sends it in the `authorization` header. The `openinference.project.name` resource attribute sets the Phoenix project.
+
+        {/* snippet: examples/docs/prompt-flow/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from opentelemetry.sdk.environment_variables import (
+            OTEL_EXPORTER_OTLP_HEADERS,
+            OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
+        )
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.trace import set_tracer_provider
+        from promptflow.tracing._start_trace import setup_exporter_from_environ
+
+        # Prompt Flow exports to the URL as given, so add the OTLP traces path.
+        phoenix_endpoint = os.environ.get("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006")
+        os.environ[OTEL_EXPORTER_OTLP_TRACES_ENDPOINT] = phoenix_endpoint.rstrip("/") + "/v1/traces"
+        if api_key := os.environ.get("PHOENIX_API_KEY"):
+            os.environ[OTEL_EXPORTER_OTLP_HEADERS] = f"authorization=Bearer {api_key}"
+
+        # Prompt Flow adds its exporter to this provider. The resource sets the Phoenix project.
+        tracer_provider = TracerProvider(
+            resource=Resource(
+                {"openinference.project.name": os.environ.get("PHOENIX_PROJECT_NAME", "prompt-flow-app")}
+            )
+        )
+        set_tracer_provider(tracer_provider)
+        setup_exporter_from_environ()
+        ```
+      </Step>
+      <Step title="Run your app">
+        Create flows as usual. Decorate each function that you want to see in the trace with `@trace`. Prompt Flow traces the OpenAI calls in the flow for you. The OpenAI client reads `OPENAI_API_KEY` from the environment.
+
+        {/* snippet: examples/docs/prompt-flow/python/app.py#run */}
+        ```python app.py
+        from openai import OpenAI
+        from promptflow.tracing import trace
+
+
+        @trace
+        def answer(question: str) -> str:
+            # The client reads OPENAI_API_KEY from the environment.
+            client = OpenAI()
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": question}],
+            )
+            return response.choices[0].message.content or ""
+
+
+        print(answer("Why is the ocean salty?"))
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call of a `@trace` function is a span with its inputs and output. Its OpenAI calls are child spans with the messages, model and token counts.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/promptflow.avif" horizontal title="Prompt Flow Tracing" href="/docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing" />
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/microsoft.avif" href="/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework" title="Microsoft Agent Framework"/>
 </Columns>
-
-

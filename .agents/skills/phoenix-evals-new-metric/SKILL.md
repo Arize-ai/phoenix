@@ -24,7 +24,7 @@ Before writing anything, clarify with the user:
 1. **What does this evaluator measure?** Get a one-sentence description of the quality dimension.
 2. **What input data is available?** This determines the template placeholders (e.g., `{{input}}`, `{{output}}`, `{{reference}}`, `{{tool_definitions}}`). If the user is vague, ask follow-up questions — the placeholders are the contract between the evaluator and the caller.
 3. **What labels make sense?** Binary is most common (e.g., correct/incorrect, faithful/unfaithful), but some metrics use more. Labels map to scores.
-4. **Should it be a promoted dataset evaluator?** See [Promoted dataset evaluators](#promoted-dataset-evaluators) below. Decide this up front, because it changes the YAML (`labels`, possibly `substitutions`) and which docs you write in Step 8.
+4. **Should it be a promoted dataset evaluator?** See [Promoted dataset evaluators](#promoted-dataset-evaluators) below. Decide this up front, because it changes the YAML (`labels`, possibly `substitutions`).
 
 ## Promoted dataset evaluators
 
@@ -65,6 +65,8 @@ Read an existing config to match the current schema. Start with `CORRECTNESS_CLA
 
 **`labels`** — Optional list. Add `promoted_dataset_evaluator` only if you decided in Step 0 to promote it (see above).
 
+**Project gallery fields** — The project evaluator gallery silently omits a config unless it sets `scope`, `category`, `details`, and `inputs`. Copy the defaults (`recommended`, `default_filter_condition`, `default_path_mapping`) from `RETRIEVAL_RELEVANCE` (span) or `USER_FRICTION` (session). To keep a complete config out of the gallery, add the `hidden_from_project_gallery` label.
+
 **`substitutions`** — Only used by the server, so only relevant for promoted evaluators. Each maps a template placeholder to a formatter in `prompts/formatters/server.yaml` that renders structured experiment data (tool definitions, tool calls, message arrays) into text. Read that file to see which formatters exist, and copy the pattern from `TOOL_SELECTION` or `HALLUCINATION`. Evaluators whose placeholders are plain text fields (input, output, reference) don't need substitutions.
 
 ### Prompt Writing Tips
@@ -87,7 +89,7 @@ This generates code in three places:
 - `src/phoenix/__generated__/classification_evaluator_configs/` (Python, server copy)
 - `js/packages/phoenix-evals/src/__generated__/default_templates/` (TypeScript)
 
-It also copies `prompts/formatters/server.yaml` into `src/phoenix/server/api/helpers/substitutions/`. The server reads that copy for promoted evaluators.
+It also copies `prompts/formatters/server.yaml` into `src/phoenix/server/evaluators/substitutions/`. The server reads that copy for promoted evaluators.
 
 Verify the generated files look correct before moving on.
 
@@ -161,32 +163,14 @@ Target **>80% accuracy**. If accuracy is low, look at the failed examples output
 
 ## Step 8: Create Documentation
 
-There are two **Pre-Built Metrics** sections in the docs, and `docs.json` has a nav group named "Pre-Built Metrics" under each:
-
-| Section | Directory | Nav group in `docs.json` | Who needs a page |
-|---|---|---|---|
-| Client-Side Evals (SDK) | `docs/phoenix/evaluation/pre-built-metrics/` | Evaluation > Client-Side Evals (SDK) > Pre-Built Metrics | **Every** new evaluator |
-| Server-Side Evals (UI) | `docs/phoenix/evaluation/server-evals/pre-built-metrics/` | Evaluation > Server-Side Evals (UI) > Pre-Built Metrics > LLM Evaluators | **Only** promoted dataset evaluators |
-
-### 8a. Client-side page (always)
+Every new evaluator needs a page in the **Pre-built evaluators** section: `docs/phoenix/evaluation/pre-built-metrics/`. In `docs.json`, the section is the "Pre-built evaluators" group under the "Evaluate" section.
 
 Create `docs/phoenix/evaluation/pre-built-metrics/{name}.mdx`. **Read `faithfulness.mdx`** in that directory and follow its section structure: Overview (When to Use), Supported Levels, Input Requirements (Formatting Tips), Output Interpretation, Usage Examples (Python and TypeScript tabs, Using Input Mapping), Configuration (Viewing and Modifying the Prompt), Using with Phoenix, API Reference, Related.
 
 Then update:
 
-1. **`docs.json`**: add the page to the Client-Side Evals (SDK) > Pre-Built Metrics group.
+1. **`docs.json`**: add the page to the "Pre-built evaluators" group.
 2. **`docs/phoenix/evaluation/pre-built-metrics.mdx`**: add a card to the landing page grid.
-
-### 8b. Server-side page (promoted evaluators only)
-
-Create `docs/phoenix/evaluation/server-evals/pre-built-metrics/{name}.mdx`. **Read `server-evals/pre-built-metrics/correctness.mdx`** and follow it. This page is about the UI, not code. It has an Overview (When to Use, and Input Mapping showing which dataset column fills each template field and what the server formats automatically), Output Labels, Using in Phoenix (the Add Evaluator → LLM Evaluator Template steps), and See Also.
-
-Cross-link the two pages: the server page links to the client page and the client page links to the server page.
-
-Then update:
-
-1. **`docs.json`**: add the page to the Server-Side Evals (UI) > Pre-Built Metrics > LLM Evaluators group.
-2. **`docs/phoenix/evaluation/server-evals/pre-built-metrics.mdx`**: add a card under "LLM Evaluators".
 
 Read each file to see the existing pattern before editing.
 
@@ -208,8 +192,8 @@ Before calling it done, verify:
 - [ ] Benchmark with 30-50 examples, category breakdown, failed examples printer
 - [ ] Benchmark accuracy >80%
 - [ ] Promotion decided; `promoted_dataset_evaluator` label (and any `substitutions`) set only if promoted
-- [ ] Client-side docs page, `docs.json` (Client-Side Evals group), and landing card
-- [ ] If promoted: server-side docs page, `docs.json` (Server-Side Evals > LLM Evaluators), server landing card and cross-links between the two pages
+- [ ] Project gallery fields set, or `hidden_from_project_gallery` label added
+- [ ] Docs page, `docs.json` (Evaluate > Pre-built evaluators group), and landing card
 - [ ] If promoted: added from the dataset Evaluators tab in a running Phoenix and run on an experiment
 
 ## Retrospection
@@ -220,6 +204,6 @@ After completing the workflow, verify these instructions matched reality:
 - Did the YAML config schema gain or lose fields since this was written?
 - Did the benchmark or docs patterns evolve from the referenced examples?
 - Did `make codegen-prompts` generate to different locations?
-- Did the promotion mechanism (the label, the UI query) or either docs section move?
+- Did the promotion mechanism (the label, the UI query) or the docs section move?
 
 If anything drifted, **update this SKILL.md before finishing** so the next person (or agent) doesn't hit the same surprises.

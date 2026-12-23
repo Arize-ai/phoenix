@@ -1,13 +1,30 @@
+import type { LanguageModel } from "ai";
+
 import { EvaluatorBase } from "../core/EvaluatorBase";
-import type { CreateLLMEvaluatorArgs } from "../types";
+import type {
+  CreateLLMEvaluatorArgs,
+  EvaluationKind,
+  EvaluationResult,
+} from "../types";
+import type { DecisionModel } from "../utils/isDecisionModel";
+import { isDecisionModel } from "../utils/isDecisionModel";
 
 /**
  * Base class for llm evaluation metrics / scores
  */
 export abstract class LLMEvaluator<
   RecordType extends Record<string, unknown>,
-> extends EvaluatorBase<RecordType> {
-  constructor({ ...args }: CreateLLMEvaluatorArgs<RecordType>) {
-    super({ kind: "LLM", ...args });
+  ResultType = EvaluationResult,
+> extends EvaluatorBase<RecordType, ResultType> {
+  constructor({
+    ...args
+  }: CreateLLMEvaluatorArgs<RecordType> & {
+    model?: LanguageModel | DecisionModel;
+  }) {
+    const kind: EvaluationKind =
+      args.model !== undefined && isDecisionModel(args.model)
+        ? "DECISION"
+        : "LLM";
+    super({ kind, ...args });
   }
 }

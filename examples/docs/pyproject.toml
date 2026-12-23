@@ -1,0 +1,41 @@
+# The docs examples' own uv workspace. It is separate from the repository's
+# main workspace so that the server's dependency pins stay out of the examples
+# and the examples' frameworks stay out of the main uv.lock.
+#
+# Members depend on the Phoenix packages by name; the sources below resolve
+# those names to this checkout, so the examples type-check against the current
+# code. Readers install the latest release of each.
+[tool.uv.workspace]
+members = ["*/python"]
+# These examples need versions that the other examples cannot install with,
+# such as openai below 3. Each is its own uv project, with its own uv.lock and
+# the same Phoenix sources, so that the shared lock keeps the versions that the
+# other pages document.
+exclude = [
+  "agentspec/python",
+  "atomic-agents/python",
+  "azure-ai-evaluation/python",
+  "beeai/python",
+  "cleanlab/python",
+  "crewai/python",
+  "guardrails-ai/python",
+  "openlit/python",
+  "prompt-flow/python",
+  "semantic-kernel/python",
+  "uqlm/python",
+]
+
+[tool.uv.sources]
+arize-phoenix-client = { path = "../../packages/phoenix-client", editable = true }
+arize-phoenix-evals = { path = "../../packages/phoenix-evals", editable = true }
+arize-phoenix-otel = { path = "../../packages/phoenix-otel", editable = true }
+
+[dependency-groups]
+dev = ["pyright"]
+
+[tool.uv]
+required-version = ">=0.13.7,<0.14"
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "basic"

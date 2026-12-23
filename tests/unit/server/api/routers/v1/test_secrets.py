@@ -14,7 +14,7 @@ from tests.unit.graphql import AsyncGraphQLClient
 
 SECRETS_QUERY = """
 query SecretsQuery($keys: [String!]) {
-    secrets(keys: $keys) {
+    secrets(first: 50, keys: $keys) {
         edges {
             node {
                 key

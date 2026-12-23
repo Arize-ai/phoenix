@@ -42,134 +42,106 @@
       "reason": "Requires an interactive OpenCode session; no deterministic, self-contained run for CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway.mdx",
       "reason": "Requires a Cloudflare AI Gateway account and configured gateway endpoint that CI cannot provision."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast.mdx",
-      "reason": "Documents dashboard-side OpenRouter broadcast configuration without a runnable app example."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/vllm/vllm-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/vllm.mdx",
       "reason": "Requires a locally hosted vLLM server and model runtime that CI cannot provision reliably."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/dify/dify-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/dify.mdx",
       "reason": "Configuration is performed in the Dify UI; the page has no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/flowise/flowise-tracing.mdx",
-      "reason": "Configuration is performed in the Flowise UI; the page has no self-contained CI runnable example."
-    },
-    {
-      "doc": "docs/phoenix/integrations/platforms/langflow/langflow-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/langflow.mdx",
       "reason": "Configuration is performed in the Langflow UI; the page has no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/n8n/n8n-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/n8n.mdx",
       "reason": "Requires a configured n8n server and workflow; CI cannot run the documented UI workflow deterministically."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/openwebui/openwebui-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/openwebui.mdx",
       "reason": "Requires a running Open WebUI deployment and collector; CI cannot provision the documented platform setup."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing.mdx",
-      "reason": "The page documents Prompt Flow configuration rather than a self-contained runnable CI example."
+      "doc": "docs/phoenix/integrations/platforms/prompt-flow.mdx",
+      "reason": "Prompt Flow needs a different openai major version than the shared harness environment installs."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/truefoundry.mdx",
       "reason": "Requires TrueFoundry dashboard configuration; no self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing.mdx",
-      "reason": "The original guardrails-ai framework has been quarantined on PyPI and replaced by the guardrails-ai-sdk hosted-service client. This doc and openinference-instrumentation-guardrails target the original framework internals; rewrite the doc and add a matching instrumentor before enabling end-to-end checks."
+      "doc": "docs/phoenix/integrations/agent-frameworks/guardrails-ai.mdx",
+      "reason": "The example installs its validator from PyPI and needs only OPENAI_API_KEY, but has not run in CI since the move to the merged page. Move it to skip_if_missing_env once a run passes."
     },
     {
-      "doc": "docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/livekit-agents.mdx",
       "reason": "Requires a live LiveKit agent session and media traffic; CI cannot provision an interactive session."
     },
     {
-      "doc": "docs/phoenix/integrations/python/nvidia/nemo-agent-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/nvidia.mdx",
       "reason": "The page relies on external configuration and workflow setup rather than a self-contained CI runnable example."
     },
     {
-      "doc": "docs/phoenix/integrations/python/openlit/openlit-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/openlit.mdx",
       "reason": "AX-aligned policy: keep OpenLIT out of automated integration runs pending a separate compatibility review."
     },
     {
-      "doc": "docs/phoenix/integrations/python/temporal/temporal-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/temporal.mdx",
       "reason": "Requires a running Temporal server and worker that CI does not provision."
     }
   ],
   "lint_only": [
     {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing.mdx",
-      "reason": "AWS credentials are short-lived in CI; validate the example without making a Bedrock request."
+      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock.mdx",
+      "reason": "AWS credentials are short-lived in CI, and CI cannot provision a Bedrock Agent for each run; validate the examples without making a Bedrock request."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-evals.mdx",
-      "reason": "AWS credentials are short-lived in CI; validate the example without making a Bedrock request."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing.mdx",
-      "reason": "Requires a provisioned Bedrock Agent that CI cannot create for each run."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js.mdx",
-      "reason": "Requires a deployed Bedrock Agent Runtime that CI cannot create for each run."
-    },
-    {
-      "doc": "docs/phoenix/integrations/python/strands-agents/strands-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/strands-agents.mdx",
       "reason": "Routes through Bedrock and inherits its short-lived CI credential constraint."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/cohere/cohere-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/cohere.mdx",
       "reason": "No Cohere API key is provisioned for docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/together/together-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/together.mdx",
       "reason": "Provider credits are unavailable for stable end-to-end CI runs."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/openrouter/openai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/openrouter.mdx",
       "reason": "Provider credits are unavailable for stable end-to-end CI runs."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/orcarouter.mdx",
       "reason": "No OrcaRouter API key is provisioned for docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/claude-managed-agents.mdx",
       "reason": "Requires an Anthropic-managed OTEL destination that CI cannot provision."
     },
     {
-      "doc": "docs/phoenix/integrations/platforms/scalekit/scalekit-tracing.mdx",
+      "doc": "docs/phoenix/integrations/platforms/scalekit.mdx",
       "reason": "Live execution requires a Scalekit development environment; validate the documented code without calling the service."
     },
     {
-      "doc": "docs/phoenix/integrations/python/restate/restate-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/restate.mdx",
       "reason": "Requires a running Restate service; validate the documented example without making a service request."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/prismml/prismml-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/prismml.mdx",
       "reason": "Requires a locally hosted PrismML server and model; validate the documented example without provisioning the model."
     },
     {
-      "doc": "docs/phoenix/integrations/python/pipecat/pipecat-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/pipecat.mdx",
       "reason": "The example defines a voice pipeline but requires a connected transport and client audio session; CI validates the code without starting an interactive session."
     },
     {
-      "doc": "docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/bedrock-agentcore.mdx",
       "reason": "Requires AWS Bedrock model access and an AgentCore deployment; CI validates the documented example without provisioning cloud resources."
-    },
-    {
-      "doc": "docs/phoenix/integrations/typescript/vercel/eve-tracing.mdx",
-      "reason": "Eve requires a Vercel runtime and provider gateway credentials; CI validates the tracing setup syntax without deploying it."
-    },
-    {
-      "doc": "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js.mdx",
-      "reason": "AWS credentials are short-lived in CI; validate the example without making a Bedrock request."
     },
     {
       "doc": "docs/phoenix/integrations/vector-databases/qdrant.mdx",
@@ -178,7 +150,7 @@
   ],
   "skip_if_missing_env": [
     {
-      "doc": "docs/phoenix/integrations/llm-providers/baseten/baseten-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/baseten.mdx",
       "env_vars": [
         "BASETEN_API_KEY",
         "BASETEN_MODEL"
@@ -186,7 +158,7 @@
       "reason": "Baseten credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/cerebras.mdx",
       "env_vars": [
         "CEREBRAS_API_KEY",
         "CEREBRAS_MODEL"
@@ -194,14 +166,14 @@
       "reason": "Cerebras credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/deepseek.mdx",
       "env_vars": [
         "DEEPSEEK_API_KEY"
       ],
       "reason": "A DeepSeek API key is not provisioned in docs CI. The live example runs when the key is configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/fireworks-ai.mdx",
       "env_vars": [
         "FIREWORKS_API_KEY",
         "FIREWORKS_MODEL"
@@ -209,7 +181,7 @@
       "reason": "Fireworks credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/novita-ai.mdx",
       "env_vars": [
         "NOVITA_API_KEY",
         "NOVITA_MODEL"
@@ -217,57 +189,58 @@
       "reason": "Novita credentials and a model identifier are not provisioned in docs CI. The live example runs when both are configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/xai/xai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/xai.mdx",
       "env_vars": [
         "XAI_API_KEY"
       ],
       "reason": "An xAI API key is not provisioned in docs CI. The live example runs when the key is configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/z-ai.mdx",
       "env_vars": [
         "ZAI_API_KEY"
       ],
       "reason": "A Z.ai API key is not provisioned in docs CI. The live example runs when the key is configured."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/vertexai.mdx",
       "env_vars": [
         "GOOGLE_CLOUD_PROJECT"
       ],
       "reason": "Vertex AI tracing needs a configured Google Cloud project and Application Default Credentials."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/vertexai/vertexai-evals.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/vertexai.mdx",
       "env_vars": [
         "GOOGLE_CLOUD_PROJECT"
       ],
       "reason": "Vertex AI evaluations need a configured Google Cloud project and Application Default Credentials."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/doubleword.mdx",
       "env_vars": [
         "DOUBLEWORD_API_KEY"
       ],
       "reason": "A Doubleword API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers.mdx",
       "env_vars": [
         "HF_TOKEN"
       ],
       "reason": "A Hugging Face token with Inference Providers access is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/gravitee.mdx",
       "env_vars": [
         "GRAVITEE_BASE_URL",
-        "GRAVITEE_API_KEY"
+        "GRAVITEE_API_KEY",
+        "GRAVITEE_MODEL"
       ],
-      "reason": "A deployed Gravitee LLM Proxy and subscription key are not provisioned in docs CI."
+      "reason": "A deployed Gravitee LLM Proxy, subscription key and model ID are not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/qwen/qwen-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/qwen.mdx",
       "env_vars": [
         "DASHSCOPE_API_KEY",
         "QWEN_BASE_URL"
@@ -275,60 +248,53 @@
       "reason": "A Model Studio API key and endpoint are not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/truefoundry.mdx",
       "env_vars": [
         "TRUEFOUNDRY_API_KEY"
       ],
       "reason": "A TrueFoundry gateway token is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/agentspec/agentspec-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/agentspec.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/openllmetry/openllmetry-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/openllmetry.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/semantic-kernel.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/tanstack-ai.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
       "reason": "An OpenAI API key is not provisioned in docs CI."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/typesafe/typesafe-python.mdx",
+      "doc": "docs/phoenix/integrations/llm-providers/typesafe.mdx",
       "env_vars": [
         "TYPESAFE_API_KEY"
       ],
       "reason": "The TYPESAFE_API_KEY secret is not provisioned for docs CI. Add it to run this live check."
     },
     {
-      "doc": "docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript.mdx",
-      "env_vars": [
-        "TYPESAFE_API_KEY"
-      ],
-      "reason": "The TYPESAFE_API_KEY secret is not provisioned for docs CI. Add it to run this live check."
-    },
-    {
-      "doc": "docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing.mdx",
+      "doc": "docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework.mdx",
       "env_vars": [
         "OPENAI_API_KEY"
       ],
-      "reason": "The Microsoft Agent Framework C# example requires an OpenAI API key."
+      "reason": "The Microsoft Agent Framework Python and C# examples require an OpenAI API key."
     }
   ]
 }

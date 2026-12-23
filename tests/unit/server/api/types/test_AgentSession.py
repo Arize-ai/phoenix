@@ -48,7 +48,7 @@ async def _seed_agent_session(
 
 
 _LIST_QUERY = """
-  query ($first: Int, $after: String) {
+  query ($first: Int!, $after: String) {
     agentSessions(first: $first, after: $after) {
       edges {
         cursor
@@ -222,7 +222,7 @@ async def test_agent_sessions_excludes_temporary_sessions(
         is_ephemeral=True,
     )
 
-    response = await gql_client.execute(query=_LIST_QUERY)
+    response = await gql_client.execute(query=_LIST_QUERY, variables={"first": 20})
 
     assert not response.errors
     assert response.data is not None

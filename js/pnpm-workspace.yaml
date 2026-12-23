@@ -2,7 +2,39 @@ packages:
   - app
   - packages/*
   - examples/apps/*
+  - examples/docs/*
+  - examples/docs/*/evals
   - benchmarks/*
+
+# Versions of the third-party packages the docs examples (examples/docs/*)
+# share. Dependabot bumps these entries; see .github/dependabot.yml.
+catalog:
+  "@ai-sdk/amazon-bedrock": ^5.0.168
+  "@ai-sdk/anthropic": ^4.0.125
+  "@ai-sdk/azure": ^4.0.149
+  "@ai-sdk/google": ^4.0.146
+  "@ai-sdk/google-vertex": ^5.0.169
+  "@ai-sdk/mistral": ^4.0.104
+  "@ai-sdk/openai": ^4.0.141
+  "@ai-sdk/openai-compatible": ^3.0.109
+  "@ai-sdk/otel": ^1.0.152
+  "@anthropic-ai/claude-agent-sdk": ^0.3.351
+  "@anthropic-ai/sdk": ^1.16.0
+  "@arizeai/openinference-instrumentation-openai": ^4.4.0
+  "@arizeai/openinference-vercel": ^3.3.3
+  "@aws-sdk/client-bedrock-agent-runtime": ^3.1189.0
+  "@aws-sdk/client-bedrock-runtime": ^3.1189.0
+  "@aws-sdk/credential-providers": ^3.1189.0
+  "@langchain/anthropic": ^1.6.0
+  "@langchain/core": ^1.5.6
+  "@types/node": ^26.6.6
+  "@typesafe-ai/sdk": ^0.6.0
+  ai: ^7.1.15
+  langchain: ^1.6.0
+  openai: ^7.30.1
+  tsx: ^4.23.15
+  typescript: ^7.0.2
+  zod: ^4.6.7
 
 minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
@@ -27,16 +59,6 @@ minimumReleaseAgeExclude:
   - "@oxlint/binding-win32-arm64-msvc@1.79.0"
   - "@oxlint/binding-win32-ia32-msvc@1.79.0"
   - "@oxlint/binding-win32-x64-msvc@1.79.0"
-  # The @vitest/* packages that vitest 5.x version-locks were all published
-  # together on September 3, 2026.
-  - "@vitest/browser@5.0.0"
-  - "@vitest/browser-playwright@5.0.0"
-  - "@vitest/coverage-v8@5.0.0"
-  - "@vitest/mocker@5.0.0"
-  - "@vitest/pretty-format@5.0.0"
-  - "@vitest/spy@5.0.0"
-  - "@vitest/ui@5.0.0"
-  - "@vitest/utils@5.0.0"
   # React 19.3.0 and the packages released alongside it were all published
   # together on September 9, 2026.
   - "react@19.3.0"
@@ -53,6 +75,15 @@ packageExtensions:
   "@browser-ai/core":
     dependencies:
       "@ai-sdk/provider": "*"
+  # The OpenInference instrumentations import the SDK they patch for its types
+  # without declaring it, so each docs example would type-check against
+  # whichever SDK version pnpm hoists. As a peer, it resolves to the example's.
+  "@arizeai/openinference-instrumentation-anthropic":
+    peerDependencies:
+      "@anthropic-ai/sdk": "*"
+  "@arizeai/openinference-instrumentation-openai":
+    peerDependencies:
+      openai: "*"
 
 allowBuilds:
   "@mongodb-js/zstd": false
@@ -70,10 +101,24 @@ allowBuilds:
 
 overrides:
   # Pre-existing exact pin: forces peer-dep alignment across @mastra/* packages
-  # that each declare narrow hono ranges. Pinned to latest to pick up the fix
-  # for CVE-2026-54290 (hono <4.12.25).
-  "hono": "4.12.31"
+  # that each declare narrow hono ranges. Pinned to pick up the fixes for the
+  # advisories patched in hono 4.13.16 (mount/RegExpRouter middleware bypass,
+  # validator('form') bypass, csrf text/ping, css helper injection).
+  "hono": "4.13.20"
   # Still load-bearing: @langchain/core and @braintrust/core pin uuid 9.x/10.x.
   "uuid@<11.1.1": ">=11.1.1"
-  # Still load-bearing: some transitive still pulls in vulnerable ip-address.
-  "ip-address@<10.1.1": ">=10.1.1"
+  # oxfmt pins tinypool 2.1.0 exactly (GHSA prototype-pollution RCE, fixed in 2.1.2).
+  "tinypool@<2.1.2": "^2.2.0"
+  # @yellow-ticket/seed-json-schema (via @mswjs/source) declares faker ^8.4.1
+  # (helpers.fake code execution, fixed in 10.5.0).
+  "@faker-js/faker@<10.5.0": "^10.5.0"
+  # @mastra/deployer pulls @hono/node-ws 1.3.1, which peers on
+  # @hono/node-server 1.x (serveStatic double-decode, fixed in 2.1.3).
+  "@hono/node-ws@<1.3.2": "^1.3.2"
+  # jest 30, test-exclude and storybook's docgen plugin pin glob 10/13 and
+  # minimatch 9/10 (AbortSignal traversal bypass, globparts amplification DoS).
+  "glob@>=9.0.0 <14.0.2": "^14.0.2"
+  "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+  # typedoc calls Minimatch#matchOne, which minimatch 11 removed, and no typedoc
+  # release supports 11 yet. typedoc only matches globs from our own config.
+  "typedoc>minimatch": "10.2.6"

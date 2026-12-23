@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<15dccd423890117f3f85ccc3b984c123>>
+ * @generated SignedSource<<3c3f77a32748955cabf0ed2ab19e7945>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type EvaluatorKind = "BUILTIN" | "CODE" | "LLM";
+export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
 export type InternetAccessChoice = "ALLOW" | "DENY";
 export type InternetAccessMode = "BOOLEAN" | "NONE";
 export type Language = "PYTHON" | "TYPESCRIPT";
@@ -24,6 +24,7 @@ export type EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery$data = {
     readonly datasetEvaluator?: {
       readonly description: string | null;
       readonly evaluator: {
+        readonly codeInputSchema?: any | null;
         readonly currentVersion?: {
           readonly sourceCode: string;
         } | null;
@@ -34,6 +35,7 @@ export type EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery$data = {
         readonly name?: string;
         readonly outputConfigs?: ReadonlyArray<{
           readonly __typename: "CategoricalAnnotationConfig";
+          readonly description: string | null;
           readonly name: string;
           readonly optimizationDirection: OptimizationDirection;
           readonly values: ReadonlyArray<{
@@ -42,12 +44,14 @@ export type EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery$data = {
           }>;
         } | {
           readonly __typename: "ContinuousAnnotationConfig";
+          readonly description: string | null;
           readonly lowerBound: number | null;
           readonly name: string;
           readonly optimizationDirection: OptimizationDirection;
           readonly upperBound: number | null;
         } | {
           readonly __typename: "FreeformAnnotationConfig";
+          readonly description: string | null;
           readonly lowerBound: number | null;
           readonly name: string;
           readonly optimizationDirection: OptimizationDirection;
@@ -70,6 +74,7 @@ export type EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery$data = {
       readonly name: string;
       readonly outputConfigs: ReadonlyArray<{
         readonly __typename: "CategoricalAnnotationConfig";
+        readonly description: string | null;
         readonly name: string;
         readonly optimizationDirection: OptimizationDirection;
         readonly values: ReadonlyArray<{
@@ -78,12 +83,14 @@ export type EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery$data = {
         }>;
       } | {
         readonly __typename: "ContinuousAnnotationConfig";
+        readonly description: string | null;
         readonly lowerBound: number | null;
         readonly name: string;
         readonly optimizationDirection: OptimizationDirection;
         readonly upperBound: number | null;
       } | {
         readonly __typename: "FreeformAnnotationConfig";
+        readonly description: string | null;
         readonly lowerBound: number | null;
         readonly name: string;
         readonly optimizationDirection: OptimizationDirection;
@@ -225,6 +232,7 @@ v9 = {
   "kind": "InlineFragment",
   "selections": [
     (v4/*:: as any*/),
+    (v5/*:: as any*/),
     (v8/*:: as any*/),
     {
       "alias": null,
@@ -273,6 +281,7 @@ v12 = {
   "kind": "InlineFragment",
   "selections": [
     (v4/*:: as any*/),
+    (v5/*:: as any*/),
     (v8/*:: as any*/),
     (v10/*:: as any*/),
     (v11/*:: as any*/)
@@ -284,6 +293,7 @@ v13 = {
   "kind": "InlineFragment",
   "selections": [
     (v4/*:: as any*/),
+    (v5/*:: as any*/),
     (v8/*:: as any*/),
     {
       "alias": null,
@@ -321,54 +331,61 @@ v15 = {
   "storageKey": null
 },
 v16 = {
+  "alias": "codeInputSchema",
+  "args": null,
+  "kind": "ScalarField",
+  "name": "inputSchema",
+  "storageKey": null
+},
+v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "language",
   "storageKey": null
 },
-v17 = [
+v18 = [
   (v2/*:: as any*/)
 ],
-v18 = {
+v19 = {
   "alias": null,
   "args": null,
   "concreteType": "SandboxConfig",
   "kind": "LinkedField",
   "name": "sandboxConfig",
   "plural": false,
-  "selections": (v17/*:: as any*/),
-  "storageKey": null
-},
-v19 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
-  "name": "sourceCode",
+  "selections": (v18/*:: as any*/),
   "storageKey": null
 },
 v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "backendType",
+  "name": "sourceCode",
   "storageKey": null
 },
 v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "supportedLanguages",
+  "name": "backendType",
   "storageKey": null
 },
 v22 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "enabled",
+  "name": "supportedLanguages",
   "storageKey": null
 },
 v23 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "enabled",
+  "storageKey": null
+},
+v24 = {
   "alias": null,
   "args": null,
   "concreteType": "SandboxConfig",
@@ -379,7 +396,7 @@ v23 = {
     (v2/*:: as any*/),
     (v4/*:: as any*/),
     (v5/*:: as any*/),
-    (v16/*:: as any*/),
+    (v17/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -456,7 +473,7 @@ v23 = {
   ],
   "storageKey": null
 },
-v24 = {
+v25 = {
   "alias": null,
   "args": null,
   "concreteType": "SandboxBackendInfo",
@@ -464,7 +481,7 @@ v24 = {
   "name": "sandboxBackends",
   "plural": true,
   "selections": [
-    (v20/*:: as any*/),
+    (v21/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -496,7 +513,7 @@ v24 = {
   ],
   "storageKey": null
 },
-v25 = {
+v26 = {
   "alias": null,
   "args": null,
   "concreteType": null,
@@ -510,7 +527,7 @@ v25 = {
     (v13/*:: as any*/),
     {
       "kind": "InlineFragment",
-      "selections": (v17/*:: as any*/),
+      "selections": (v18/*:: as any*/),
       "type": "Node",
       "abstractKey": "__isNode"
     }
@@ -565,7 +582,8 @@ return {
                           (v4/*:: as any*/),
                           (v5/*:: as any*/),
                           (v16/*:: as any*/),
-                          (v18/*:: as any*/),
+                          (v17/*:: as any*/),
+                          (v19/*:: as any*/),
                           (v14/*:: as any*/),
                           {
                             "alias": null,
@@ -575,7 +593,7 @@ return {
                             "name": "currentVersion",
                             "plural": false,
                             "selections": [
-                              (v19/*:: as any*/)
+                              (v20/*:: as any*/)
                             ],
                             "storageKey": null
                           }
@@ -604,14 +622,14 @@ return {
         "name": "sandboxProviders",
         "plural": true,
         "selections": [
-          (v20/*:: as any*/),
           (v21/*:: as any*/),
           (v22/*:: as any*/),
-          (v23/*:: as any*/)
+          (v23/*:: as any*/),
+          (v24/*:: as any*/)
         ],
         "storageKey": null
       },
-      (v24/*:: as any*/)
+      (v25/*:: as any*/)
     ],
     "type": "Query",
     "abstractKey": null
@@ -647,7 +665,7 @@ return {
                   (v4/*:: as any*/),
                   (v5/*:: as any*/),
                   (v6/*:: as any*/),
-                  (v25/*:: as any*/),
+                  (v26/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -665,8 +683,9 @@ return {
                           (v4/*:: as any*/),
                           (v5/*:: as any*/),
                           (v16/*:: as any*/),
-                          (v18/*:: as any*/),
-                          (v25/*:: as any*/),
+                          (v17/*:: as any*/),
+                          (v19/*:: as any*/),
+                          (v26/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -675,7 +694,7 @@ return {
                             "name": "currentVersion",
                             "plural": false,
                             "selections": [
-                              (v19/*:: as any*/),
+                              (v20/*:: as any*/),
                               (v2/*:: as any*/)
                             ],
                             "storageKey": null
@@ -705,28 +724,28 @@ return {
         "name": "sandboxProviders",
         "plural": true,
         "selections": [
-          (v20/*:: as any*/),
           (v21/*:: as any*/),
           (v22/*:: as any*/),
           (v23/*:: as any*/),
+          (v24/*:: as any*/),
           (v2/*:: as any*/)
         ],
         "storageKey": null
       },
-      (v24/*:: as any*/)
+      (v25/*:: as any*/)
     ]
   },
   "params": {
-    "cacheID": "395da128a7d38385677a36b361567041",
+    "cacheID": "79a2bf52f93daff58501aa73e273992f",
     "id": null,
     "metadata": {},
     "name": "EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery",
     "operationKind": "query",
-    "text": "query EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery(\n  $datasetEvaluatorId: ID!\n  $datasetId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    id\n    ... on Dataset {\n      datasetEvaluator(datasetEvaluatorId: $datasetEvaluatorId) {\n        id\n        name\n        description\n        inputMapping {\n          literalMapping\n          pathMapping\n        }\n        outputConfigs {\n          __typename\n          ... on CategoricalAnnotationConfig {\n            name\n            optimizationDirection\n            values {\n              label\n              score\n            }\n          }\n          ... on ContinuousAnnotationConfig {\n            name\n            optimizationDirection\n            lowerBound\n            upperBound\n          }\n          ... on FreeformAnnotationConfig {\n            name\n            optimizationDirection\n            threshold\n            lowerBound\n            upperBound\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        evaluator {\n          __typename\n          id\n          kind\n          ... on CodeEvaluator {\n            name\n            description\n            language\n            sandboxConfig {\n              id\n            }\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on ContinuousAnnotationConfig {\n                name\n                optimizationDirection\n                lowerBound\n                upperBound\n              }\n              ... on FreeformAnnotationConfig {\n                name\n                optimizationDirection\n                threshold\n                lowerBound\n                upperBound\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            currentVersion {\n              sourceCode\n              id\n            }\n          }\n        }\n      }\n    }\n  }\n  sandboxProviders {\n    backendType\n    supportedLanguages\n    enabled\n    configs {\n      id\n      name\n      description\n      language\n      timeout\n      config {\n        envVars {\n          name\n          secretKey\n        }\n        internetAccess {\n          mode\n        }\n        dependencies {\n          packages\n        }\n      }\n    }\n    id\n  }\n  sandboxBackends {\n    backendType\n    status\n    supportsEnvVars\n    internetAccess\n    supportsDependencies\n  }\n}\n"
+    "text": "query EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery(\n  $datasetEvaluatorId: ID!\n  $datasetId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    id\n    ... on Dataset {\n      datasetEvaluator(datasetEvaluatorId: $datasetEvaluatorId) {\n        id\n        name\n        description\n        inputMapping {\n          literalMapping\n          pathMapping\n        }\n        outputConfigs {\n          __typename\n          ... on CategoricalAnnotationConfig {\n            name\n            description\n            optimizationDirection\n            values {\n              label\n              score\n            }\n          }\n          ... on ContinuousAnnotationConfig {\n            name\n            description\n            optimizationDirection\n            lowerBound\n            upperBound\n          }\n          ... on FreeformAnnotationConfig {\n            name\n            description\n            optimizationDirection\n            threshold\n            lowerBound\n            upperBound\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        evaluator {\n          __typename\n          id\n          kind\n          ... on CodeEvaluator {\n            name\n            description\n            codeInputSchema: inputSchema\n            language\n            sandboxConfig {\n              id\n            }\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                description\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on ContinuousAnnotationConfig {\n                name\n                description\n                optimizationDirection\n                lowerBound\n                upperBound\n              }\n              ... on FreeformAnnotationConfig {\n                name\n                description\n                optimizationDirection\n                threshold\n                lowerBound\n                upperBound\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            currentVersion {\n              sourceCode\n              id\n            }\n          }\n        }\n      }\n    }\n  }\n  sandboxProviders {\n    backendType\n    supportedLanguages\n    enabled\n    configs {\n      id\n      name\n      description\n      language\n      timeout\n      config {\n        envVars {\n          name\n          secretKey\n        }\n        internetAccess {\n          mode\n        }\n        dependencies {\n          packages\n        }\n      }\n    }\n    id\n  }\n  sandboxBackends {\n    backendType\n    status\n    supportsEnvVars\n    internetAccess\n    supportsDependencies\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e29a5391fc87c178b46e1a713b5be376";
+(node as any).hash = "90893849c7dbf25cbea9abdce4cc279d";
 
 export default node;
