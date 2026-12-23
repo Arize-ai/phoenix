@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<de575a2d49afc06bcdaf676fb9a93e27>>
+ * @generated SignedSource<<eec72502d5688707e1ac20a1f8f1310b>>
  * @lightSyntaxTransform
  */
 
@@ -90,7 +90,13 @@ return {
     "selections": [
       {
         "alias": null,
-        "args": null,
+        "args": [
+          {
+            "kind": "Literal",
+            "name": "first",
+            "value": 1000
+          }
+        ],
         "concreteType": "AnnotationConfigConnection",
         "kind": "LinkedField",
         "name": "annotationConfigs",
@@ -216,12 +222,12 @@ return {
             "storageKey": null
           }
         ],
-        "storageKey": null
+        "storageKey": "annotationConfigs(first:1000)"
       }
     ]
   },
   "params": {
-    "cacheID": "ca4387657824a1f4b7118a6f685704e7",
+    "cacheID": "e5f5e06bde24f50f5949ef552582b1b9",
     "id": null,
     "metadata": {
       "relayTestingSelectionTypeInfo": {
@@ -293,7 +299,7 @@ return {
     },
     "name": "AnnotationConfigTableTestQuery",
     "operationKind": "query",
-    "text": "query AnnotationConfigTableTestQuery {\n  ...AnnotationConfigTableFragment\n}\n\nfragment AnnotationConfigTableFragment on Query {\n  annotationConfigs {\n    edges {\n      annotationConfig: node {\n        __typename\n        ... on CategoricalAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          values {\n            label\n            score\n          }\n        }\n        ... on ContinuousAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          upperBound\n          lowerBound\n        }\n        ... on FreeformAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          threshold\n        }\n        ... on Node {\n          __isNode: __typename\n          id\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query AnnotationConfigTableTestQuery {\n  ...AnnotationConfigTableFragment\n}\n\nfragment AnnotationConfigTableFragment on Query {\n  annotationConfigs(first: 1000) {\n    edges {\n      annotationConfig: node {\n        __typename\n        ... on CategoricalAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          values {\n            label\n            score\n          }\n        }\n        ... on ContinuousAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          upperBound\n          lowerBound\n        }\n        ... on FreeformAnnotationConfig {\n          id\n          name\n          description\n          annotationType\n          optimizationDirection\n          threshold\n        }\n        ... on Node {\n          __isNode: __typename\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
