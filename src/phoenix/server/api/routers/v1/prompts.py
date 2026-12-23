@@ -17,8 +17,6 @@ from strawberry.relay import GlobalID
 from typing_extensions import Self, TypeAlias, assert_never
 
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect
-from phoenix.db.insertion.helpers import OnConflict, insert_on_conflict
 from phoenix.db.types.db_helper_types import UNDEFINED
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.prompts import (
@@ -28,6 +26,7 @@ from phoenix.db.types.prompts import (
 from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.helpers.prompt_version_tags import (
+    insert_or_lock_prompt_version_tag,
     record_deleted_prompt_version_tags,
     upsert_prompt_version_tag,
 )
@@ -756,43 +755,19 @@ async def create_prompt_version_tag(
         prompt_id = await session.scalar(select(models.PromptVersion.prompt_id).filter_by(id=id_))
         if prompt_id is None:
             raise HTTPException(404, f"Prompt version not found: {prompt_version_id}")
-        previous_tag = (
-            await session.execute(
-                select(
-                    models.PromptVersionTag.prompt_version_id,
-                    models.PromptVersionTag.description,
-                ).where(
-                    models.PromptVersionTag.prompt_id == prompt_id,
-                    models.PromptVersionTag.name == request_body.name,
-                )
-            )
-        ).one_or_none()
-        created = previous_tag is None
-        dialect = SupportedSQLDialect(session.get_bind().dialect.name)
-        values = dict(
-            name=request_body.name,
-            description=request_body.description,
+        tag, created = await insert_or_lock_prompt_version_tag(
+            session,
             prompt_id=prompt_id,
             prompt_version_id=id_,
+            name=request_body.name,
+            description=request_body.description,
             user_id=user_id,
         )
-        await session.execute(
-            insert_on_conflict(
-                values,
-                dialect=dialect,
-                table=models.PromptVersionTag,
-                unique_by=("name", "prompt_id"),
-                on_conflict=OnConflict.DO_UPDATE,
-            )
-        )
-        tag = await session.scalar(
-            select(models.PromptVersionTag).where(
-                models.PromptVersionTag.prompt_id == prompt_id,
-                models.PromptVersionTag.name == request_body.name,
-            )
-        )
-        assert tag is not None
-        if previous_tag != (tag.prompt_version_id, tag.description):
+        changed = (tag.prompt_version_id, tag.description) != (id_, request_body.description)
+        tag.prompt_version_id = id_
+        tag.description = request_body.description
+        tag.user_id = user_id
+        if created or changed:
             await request.state.event_recorder.record_event(
                 session,
                 event_type=(

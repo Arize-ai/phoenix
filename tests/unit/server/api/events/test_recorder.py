@@ -27,6 +27,8 @@ from phoenix.db.types.prompts import (
 from phoenix.server.api.events import recorder as recorder_module
 from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.events.recorder import EventRecorder
+from phoenix.server.api.helpers import prompt_version_tags as prompt_version_tags_module
+from phoenix.server.api.routers.v1 import prompts as prompts_router_module
 from phoenix.server.app import _db
 from phoenix.server.bearer_auth import create_access_and_refresh_tokens
 from phoenix.server.types import ApiKeyAttributes, ApiKeyClaims, DbSessionFactory, UserId
@@ -46,8 +48,8 @@ _SET_TAG = """
 """
 
 
-async def _add_tag(db: DbSessionFactory) -> models.PromptVersionTag:
-    """A tag on the first of a prompt's two versions."""
+async def _add_prompt(db: DbSessionFactory) -> models.Prompt:
+    """A prompt with two versions."""
     prompt = models.Prompt(
         name=Identifier.model_validate(f"prompt-{token_hex(4)}"),
         metadata_={},
@@ -70,7 +72,13 @@ async def _add_tag(db: DbSessionFactory) -> models.PromptVersionTag:
     )
     async with db() as session:
         session.add(prompt)
-        await session.flush()
+    return prompt
+
+
+async def _add_tag(db: DbSessionFactory) -> models.PromptVersionTag:
+    """A tag on the first of a prompt's two versions."""
+    prompt = await _add_prompt(db)
+    async with db() as session:
         tag = models.PromptVersionTag(
             name=Identifier.model_validate("production"),
             prompt=prompt,
@@ -312,7 +320,7 @@ async def test_nothing_is_written_while_webhooks_are_not_enabled(
 
 
 async def _wait_until_waiting_on_a_lock_or_done(
-    db: DbSessionFactory, *, task: "asyncio.Task[None]"
+    db: DbSessionFactory, *, task: "asyncio.Task[Any]", query_pattern: str
 ) -> None:
     while not task.done():
         async with db() as session:
@@ -322,9 +330,10 @@ async def _wait_until_waiting_on_a_lock_or_done(
                     "  SELECT 1 FROM pg_stat_activity"
                     "  WHERE datname = current_database()"
                     "    AND wait_event_type = 'Lock'"
-                    "    AND query LIKE 'DELETE FROM destinations%'"
+                    "    AND query LIKE :query_pattern"
                     ")"
-                )
+                ),
+                {"query_pattern": query_pattern},
             ):
                 return
 
@@ -350,7 +359,9 @@ async def test_destination_deleted_while_a_tag_change_is_open_does_not_fail_the_
     ) -> datetime:
         nonlocal deletion
         deletion = asyncio.create_task(delete_destination())
-        await _wait_until_waiting_on_a_lock_or_done(db, task=deletion)
+        await _wait_until_waiting_on_a_lock_or_done(
+            db, task=deletion, query_pattern="DELETE FROM destinations%"
+        )
         return await current_database_time(session, dialect)
 
     monkeypatch.setattr(
@@ -364,3 +375,114 @@ async def test_destination_deleted_while_a_tag_change_is_open_does_not_fail_the_
         row = await session.get_one(models.PromptVersionTag, tag.id)
         assert row.description == "live"
         assert await session.get(models.Destination, destination_id) is None
+
+
+@pytest.mark.postgres_only
+@pytest.mark.usefixtures("webhooks_enabled")
+@pytest.mark.parametrize("second_write_starts_after", ["read", "write"])
+@pytest.mark.parametrize("api", ["rest", "graphql"])
+@pytest.mark.parametrize(
+    "tagged, first_version_index, second_version_index, expected_events",
+    [
+        pytest.param(False, 0, 1, [("created", 0), ("updated", 1)], id="both-create-the-tag"),
+        pytest.param(
+            True, 1, 1, [("created", 0), ("updated", 1)], id="both-move-it-to-one-version"
+        ),
+        pytest.param(
+            True, 1, 0, [("created", 0), ("updated", 1), ("updated", 0)], id="second-moves-it-back"
+        ),
+    ],
+)
+async def test_a_tag_write_that_waits_on_another_records_the_change_it_makes(
+    second_write_starts_after: Literal["read", "write"],
+    api: Literal["rest", "graphql"],
+    tagged: bool,
+    first_version_index: int,
+    second_version_index: int,
+    expected_events: list[tuple[Literal["created", "updated"], int]],
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompt = await _add_prompt(db)
+    prompt_version_ids = [
+        str(GlobalID("PromptVersion", str(prompt_version.id)))
+        for prompt_version in prompt.prompt_versions
+    ]
+    await _add_destination(db)
+
+    async def set_tag(version_index: int) -> Optional[int]:
+        """Point the tag at a version, and return the status code of a REST response."""
+        if api == "rest":
+            response = await httpx_client.post(
+                f"v1/prompt_versions/{prompt_version_ids[version_index]}/tags",
+                json={"name": "production"},
+            )
+            assert response.is_success, response.text
+            return response.status_code
+        result = await AsyncGraphQLClient(httpx_client).execute(
+            _SET_TAG,
+            {"input": {"promptVersionId": prompt_version_ids[version_index], "name": "production"}},
+        )
+        assert not result.errors, result.errors
+        return None
+
+    if tagged:
+        await set_tag(0)
+    second_write: Optional["asyncio.Task[Optional[int]]"] = None
+
+    async def start_the_second_write() -> None:
+        nonlocal second_write
+        if second_write is None:
+            second_write = asyncio.create_task(set_tag(second_version_index))
+            await _wait_until_waiting_on_a_lock_or_done(
+                db, task=second_write, query_pattern="%prompt_version_tags%"
+            )
+
+    if second_write_starts_after == "read":
+        insert_or_lock = prompt_version_tags_module.insert_or_lock_prompt_version_tag
+
+        async def read_the_tag_then_start_the_second_write(
+            session: AsyncSession, **kwargs: Any
+        ) -> tuple[models.PromptVersionTag, bool]:
+            tag_and_created = await insert_or_lock(session, **kwargs)
+            await start_the_second_write()
+            return tag_and_created
+
+        for module in (prompt_version_tags_module, prompts_router_module):
+            monkeypatch.setattr(
+                module,
+                "insert_or_lock_prompt_version_tag",
+                read_the_tag_then_start_the_second_write,
+            )
+    else:
+
+        async def start_the_second_write_then_read_the_time(
+            session: AsyncSession, dialect: SupportedSQLDialect
+        ) -> datetime:
+            await start_the_second_write()
+            return await current_database_time(session, dialect)
+
+        monkeypatch.setattr(
+            recorder_module, "current_database_time", start_the_second_write_then_read_the_time
+        )
+    first_status_code = await set_tag(first_version_index)
+    assert second_write is not None
+    second_status_code = await second_write
+    async with db() as session:
+        events = [
+            (payload["action"], prompt_version_ids.index(payload["data"]["prompt_version"]["id"]))
+            for payload in map(
+                json.loads,
+                await session.scalars(select(models.EventLog.payload).order_by(models.EventLog.id)),
+            )
+        ]
+        final_prompt_version_id = await session.scalar(
+            select(models.PromptVersionTag.prompt_version_id).where(
+                models.PromptVersionTag.prompt_id == prompt.id
+            )
+        )
+    assert events == expected_events
+    assert final_prompt_version_id == prompt.prompt_versions[second_version_index].id
+    if api == "rest":
+        assert (first_status_code, second_status_code) == (200 if tagged else 201, 200)
