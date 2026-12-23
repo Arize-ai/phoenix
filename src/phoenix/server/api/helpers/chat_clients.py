@@ -1438,6 +1438,25 @@ class MetaClient(OpenAICompatibleClient):
 
 @register_client(
     model_type="CHAT",
+    provider_key=GenerativeProviderKey.OPENROUTER,
+    model_names=[
+        PROVIDER_DEFAULT,
+        "openai/gpt-4o",
+        "openai/gpt-4o-mini",
+        "anthropic/claude-sonnet-4.5",
+        "anthropic/claude-3.5-sonnet",
+        "google/gemini-2.5-pro",
+        "google/gemini-2.5-flash",
+        "meta-llama/llama-3.3-70b-instruct",
+        "deepseek/deepseek-chat",
+    ],
+)
+class OpenRouterClient(OpenAICompatibleClient):
+    pass
+
+
+@register_client(
+    model_type="CHAT",
     provider_key=GenerativeProviderKey.AWS,
     model_names=[
         PROVIDER_DEFAULT,
@@ -3453,6 +3472,7 @@ CHAT_ENDPOINTS: Mapping[GenerativeProviderKey, BuiltInEndpoint] = dict(
         _openai_compatible(GenerativeProviderKey.TOGETHER, "https://api.together.xyz/v1"),
         _openai_compatible(GenerativeProviderKey.ZAI, "https://api.z.ai/api/paas/v4"),
         _openai_compatible(GenerativeProviderKey.META, "https://api.meta.ai/v1"),
+        _openai_compatible(GenerativeProviderKey.OPENROUTER, "https://openrouter.ai/api/v1"),
     ]
 )
 
