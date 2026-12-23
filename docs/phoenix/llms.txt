@@ -842,6 +842,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [12.08.2026: Multi-Criteria Classification Evaluators](https://arize.com/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators): Judge several criteria in one TypeScript evaluator call, detect sentiment and language, and upload datasets with px
 - [Phoenix 23: Project Evaluators and Decisions](https://arize.com/docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions): Run evaluators on new spans, traces, and sessions; save decisions; compare evaluators in the playground
 - [12.12.2026: Python Multi-Criteria Evaluators](https://arize.com/docs/phoenix/release-notes/12-2026/12-12-2026-python-multi-criteria-evaluators): Judge several criteria in one Python evaluator call, detect sentiment and language in Python, and filter a dataset's experiments
+- [12.18.2026: Python Gemini Decision Models](https://arize.com/docs/phoenix/release-notes/12-2026/12-18-2026-python-gemini-decision-models): Judge Python classification evaluators with gemini-decision-1 and request project costs from the REST API
 
 ### 2025
 
