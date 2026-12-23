@@ -2639,6 +2639,9 @@ type Delivery implements Node {
   eventId: String!
   eventType: String!
 
+  """The event as JSON, exactly the request body of every attempt."""
+  payload: String!
+
   """The attempts to send the delivery, oldest first."""
   attempts: [DeliveryAttempt!]!
 }

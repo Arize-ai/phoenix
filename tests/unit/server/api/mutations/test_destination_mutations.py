@@ -57,7 +57,7 @@ _DESTINATION_FIELDS = """
     }
 """
 _DELIVERY_FIELDS = """
-    id eventId eventType status numAttempts nextAttemptAt createdAt
+    id eventId eventType payload status numAttempts nextAttemptAt createdAt
     attempts { id startedAt durationMs statusCode errorType }
 """
 _CREATE = f"""
@@ -433,6 +433,7 @@ async def test_signing_secret_signs_the_requests_of_a_tag_change_end_to_end(
     delivery = edge["node"]
     assert delivery["eventId"] == request.headers["webhook-id"]
     assert delivery["eventType"] == "prompt_version_tag.updated"
+    assert delivery["payload"] == body.decode()
     assert delivery["status"] == "DELIVERED"
     assert delivery["numAttempts"] == 1
     assert delivery["nextAttemptAt"] is None

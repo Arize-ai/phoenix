@@ -45,6 +45,13 @@ class Delivery(Node):
         )
         return event_type
 
+    @strawberry.field(description="The event as JSON, exactly the request body of every attempt.")  # type: ignore
+    async def payload(self, info: Info[Context, None]) -> str:
+        payload: str = await info.context.data_loaders.event_log_fields.load(
+            (self.event_log_id, models.EventLog.payload)
+        )
+        return payload
+
     @strawberry.field(description="The attempts to send the delivery, oldest first.")  # type: ignore
     async def attempts(self, info: Info[Context, None]) -> list[DeliveryAttempt]:
         return [
