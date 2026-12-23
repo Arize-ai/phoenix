@@ -72,6 +72,7 @@ _SEND_TEST_EVENT = f"""
     }}
 """
 _LIST = f"query {{ destinations {{ {_DESTINATION_FIELDS} }} }}"
+_EVENT_TYPES = "query { destinationEventTypes }"
 _NODE = f"""
     query($id: ID!) {{
       node(id: $id) {{
@@ -478,9 +479,10 @@ def test_destination_mutation_is_for_admins_on_a_writable_server_with_webhooks_e
     }
 
 
-def test_destinations_query_is_for_admins_with_webhooks_enabled() -> None:
+@pytest.mark.parametrize("field_name", ["destinations", "destination_event_types"])
+def test_destination_query_is_for_admins_with_webhooks_enabled(field_name: str) -> None:
     definition = getattr(Query, "__strawberry_definition__")
-    field = next(field for field in definition.fields if field.python_name == "destinations")
+    field = next(field for field in definition.fields if field.python_name == field_name)
     assert set(field.permission_classes) == {IsAdminIfAuthEnabled, IsWebhooksEnabled}
 
 
@@ -517,6 +519,7 @@ async def test_member_or_viewer_cannot_create_read_or_test_a_destination(
         (_DELETE, {"input": {"destinationId": destination_id}}, write_message),
         (_SEND_TEST_EVENT, {"input": {"destinationId": destination_id}}, write_message),
         (_LIST, None, MSG_ADMIN_ONLY),
+        (_EVENT_TYPES, None, MSG_ADMIN_ONLY),
         (_NODE, {"id": destination_id}, MSG_ADMIN_ONLY),
         (_NODE, {"id": delivery_id}, MSG_ADMIN_ONLY),
     ]:
@@ -535,6 +538,7 @@ async def test_every_destination_field_refuses_while_webhooks_are_not_enabled(
         (_DELETE, {"input": {"destinationId": destination_id}}),
         (_SEND_TEST_EVENT, {"input": {"destinationId": destination_id}}),
         (_LIST, None),
+        (_EVENT_TYPES, None),
         (_NODE, {"id": destination_id}),
         (_NODE, {"id": str(GlobalID("Delivery", "1"))}),
         (_NODE, {"id": str(GlobalID("DeliveryAttempt", "1"))}),
@@ -650,6 +654,20 @@ async def test_listed_host_is_accepted_on_a_private_address(
 ) -> None:
     created = await _create_destination(gql_client, url="http://receiver.internal:8080/webhooks")
     assert created["destination"]["config"]["url"] == "http://receiver.internal:8080/webhooks"
+
+
+@pytest.mark.usefixtures("webhooks_enabled")
+async def test_destination_event_types_are_the_types_a_destination_can_receive(
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    event_types = (await _execute(gql_client, _EVENT_TYPES))["destinationEventTypes"]
+    assert event_types == [
+        "prompt_version_tag.created",
+        "prompt_version_tag.deleted",
+        "prompt_version_tag.updated",
+    ]
+    created = await _create_destination(gql_client, event_types=event_types)
+    assert created["destination"]["eventTypes"] == event_types
 
 
 @pytest.mark.usefixtures("webhooks_enabled")

@@ -49,6 +49,7 @@ from phoenix.server.api.auth import (
     IsWebhooksEnabled,
 )
 from phoenix.server.api.context import Context
+from phoenix.server.api.events.recorder import ROUTABLE_EVENT_TYPES
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.helpers.chat_clients import (
@@ -601,6 +602,13 @@ class Query:
                 select(models.Destination).order_by(models.Destination.id)
             )
         return [to_gql_destination(destination) for destination in destinations]
+
+    @strawberry.field(
+        description="The event types a destination can receive.",
+        permission_classes=[IsAdminIfAuthEnabled, IsWebhooksEnabled],
+    )  # type: ignore
+    def destination_event_types(self) -> list[str]:
+        return sorted(ROUTABLE_EVENT_TYPES)
 
     @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def projects(

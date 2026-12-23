@@ -6286,6 +6286,9 @@ type Query {
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
   destinations: [Destination!]!
+
+  """The event types a destination can receive."""
+  destinationEventTypes: [String!]!
   projects(first: Int!, after: String, sort: ProjectSort, filter: ProjectFilter): ProjectConnection!
   projectsLastUpdatedAt: DateTime
   datasets(first: Int!, after: String, sort: DatasetSort, filter: DatasetFilter): DatasetConnection!
