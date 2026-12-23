@@ -1441,14 +1441,14 @@ class MetaClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.OPENROUTER,
     model_names=[
         PROVIDER_DEFAULT,
-        "openai/gpt-4o",
-        "openai/gpt-4o-mini",
-        "anthropic/claude-sonnet-4.5",
-        "anthropic/claude-3.5-sonnet",
-        "google/gemini-2.5-pro",
-        "google/gemini-2.5-flash",
-        "meta-llama/llama-3.3-70b-instruct",
-        "deepseek/deepseek-chat",
+        "openai/gpt-5.2",
+        "openai/gpt-5.6-sol",
+        "anthropic/claude-sonnet-5.6",
+        "anthropic/claude-opus-5.6",
+        "google/gemini-3.1-pro-preview",
+        "google/gemini-3.5-flash",
+        "meta-llama/llama-4-maverick",
+        "deepseek/deepseek-v3.2",
     ],
 )
 class OpenRouterClient(OpenAICompatibleClient):

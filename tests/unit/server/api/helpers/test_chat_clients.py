@@ -1697,8 +1697,8 @@ class TestCurrentLineupIsOfferedInThePlayground:
             (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/nemotron-3-ultra-nvfp4"),
             (GenerativeProviderKey.TOGETHER, "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast"),
             (GenerativeProviderKey.TOGETHER, "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot"),
-            (GenerativeProviderKey.OPENROUTER, "openai/gpt-4o"),
-            (GenerativeProviderKey.OPENROUTER, "anthropic/claude-sonnet-4.5"),
+            (GenerativeProviderKey.OPENROUTER, "openai/gpt-5.2"),
+            (GenerativeProviderKey.OPENROUTER, "anthropic/claude-sonnet-5.6"),
         ],
     )
     def test_model_is_registered_for_its_provider(
@@ -2796,7 +2796,7 @@ def test_openrouter_is_a_builtin_openai_compatible_chat_provider() -> None:
     assert CLIENT_REGISTRY.model_types(GenerativeProviderKey.OPENROUTER) == ["CHAT"]
     client_class = CLIENT_REGISTRY.get_client(
         GenerativeProviderKey.OPENROUTER,
-        "openai/gpt-4o",
+        "openai/gpt-5.2",
         model_type="CHAT",
     )
     assert client_class is not None and issubclass(client_class, OpenAICompatibleClient)
