@@ -5,9 +5,9 @@ description = "Runnable code behind the Strands Agents integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-strands-agents",
-  "strands-agents>=1.0.0",
-  "openai",
+  "openinference-instrumentation-strands-agents>=0.1.27",
+  "strands-agents>=1.70.0",
+  "openai>=3.74.1",
 ]
 
 [tool.uv]

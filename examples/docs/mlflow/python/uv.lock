@@ -863,7 +863,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-evals", specifier = "<3" },
-    { name = "mlflow", specifier = ">=3.9.0" },
+    { name = "mlflow", specifier = ">=3.18.2" },
 ]
 
 [[package]]

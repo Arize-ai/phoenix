@@ -5,10 +5,10 @@ description = "Runnable code behind the Semantic Kernel integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-openlit",
-  "openlit",
-  "semantic-kernel",
-  "openai",
+  "openinference-instrumentation-openlit>=0.1.32",
+  "openlit>=1.45.0",
+  "semantic-kernel>=1.48.0",
+  "openai>=2.54.0",
 ]
 
 [tool.uv]

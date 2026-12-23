@@ -1670,10 +1670,10 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "agno" },
+    { name = "agno", specifier = ">=3.3.5" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-agno" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-agno", specifier = ">=1.2.9" },
 ]
 
 [[package]]
@@ -1697,15 +1697,15 @@ evals = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "boto3" },
-    { name = "openinference-instrumentation-bedrock" },
+    { name = "boto3", specifier = ">=1.45.5" },
+    { name = "openinference-instrumentation-bedrock", specifier = ">=0.1.75" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "boto3" },
-    { name = "litellm" },
+    { name = "boto3", specifier = ">=1.45.5" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]
@@ -1727,14 +1727,14 @@ evals = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anthropic", specifier = ">=1.14.0" },
+    { name = "anthropic", specifier = ">=2.23.0" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openinference-instrumentation-anthropic" },
+    { name = "openinference-instrumentation-anthropic", specifier = ">=3.4.3" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
-    { name = "anthropic", specifier = ">=1.14.0" },
+    { name = "anthropic", specifier = ">=2.23.0" },
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
 ]
 
@@ -1755,12 +1755,12 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "autogen-agentchat" },
-    { name = "autogen-ext" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-autogen-agentchat" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "tiktoken" },
+    { name = "autogen-agentchat", specifier = ">=0.7.5" },
+    { name = "autogen-ext", specifier = ">=0.7.5" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-autogen-agentchat", specifier = ">=0.1.36" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "tiktoken", specifier = ">=0.14.0" },
 ]
 
 [[package]]
@@ -1776,8 +1776,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -1795,10 +1795,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "bedrock-agentcore" },
-    { name = "bedrock-agentcore-starter-toolkit", specifier = ">=0.3.0" },
-    { name = "openinference-instrumentation-strands-agents" },
-    { name = "strands-agents", specifier = ">=1.0.0" },
+    { name = "bedrock-agentcore", specifier = ">=1.30.0" },
+    { name = "bedrock-agentcore-starter-toolkit", specifier = ">=0.3.15" },
+    { name = "openinference-instrumentation-strands-agents", specifier = ">=0.1.27" },
+    { name = "strands-agents", specifier = ">=1.70.0" },
 ]
 
 [[package]]
@@ -1814,8 +1814,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -1831,8 +1831,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "claude-agent-sdk" },
-    { name = "openinference-instrumentation-claude-agent-sdk" },
+    { name = "claude-agent-sdk", specifier = ">=0.2.200" },
+    { name = "openinference-instrumentation-claude-agent-sdk", specifier = ">=0.1.36" },
 ]
 
 [[package]]
@@ -1844,7 +1844,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "claude-agent-sdk" }]
+requires-dist = [{ name = "claude-agent-sdk", specifier = ">=0.2.200" }]
 
 [[package]]
 name = "docs-example-claude-managed-agents"
@@ -1857,7 +1857,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anthropic", specifier = ">=1.14.0" },
+    { name = "anthropic", specifier = ">=2.23.0" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
 ]
 
@@ -1874,8 +1874,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -1891,8 +1891,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "cohere", specifier = ">=5.13.0" },
-    { name = "openinference-instrumentation-cohere" },
+    { name = "cohere", specifier = ">=7.4.0" },
+    { name = "openinference-instrumentation-cohere", specifier = ">=0.1.29" },
 ]
 
 [[package]]
@@ -1908,8 +1908,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -1925,8 +1925,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -1944,10 +1944,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "dspy" },
-    { name = "litellm" },
-    { name = "openinference-instrumentation-dspy" },
-    { name = "openinference-instrumentation-litellm" },
+    { name = "dspy", specifier = ">=3.5.1" },
+    { name = "litellm", specifier = ">=1.114.2" },
+    { name = "openinference-instrumentation-dspy", specifier = ">=0.1.62" },
+    { name = "openinference-instrumentation-litellm", specifier = ">=0.1.65" },
 ]
 
 [[package]]
@@ -1963,8 +1963,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -1988,12 +1988,12 @@ agent-engine = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "google-adk" },
-    { name = "openinference-instrumentation-google-adk" },
+    { name = "google-adk", specifier = ">=1.10.0" },
+    { name = "openinference-instrumentation-google-adk", specifier = ">=1.1.13" },
 ]
 
 [package.metadata.requires-dev]
-agent-engine = [{ name = "google-cloud-aiplatform", extras = ["agent-engines", "adk"] }]
+agent-engine = [{ name = "google-cloud-aiplatform", extras = ["agent-engines", "adk"], specifier = ">=1.148.1" }]
 
 [[package]]
 name = "docs-example-google-gen-ai"
@@ -2017,14 +2017,14 @@ evals = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "google-genai" },
-    { name = "openinference-instrumentation-google-genai" },
+    { name = "google-genai", specifier = ">=1.75.0" },
+    { name = "openinference-instrumentation-google-genai", specifier = ">=1.7.3" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "google-genai", specifier = ">=1.75.0" },
 ]
 
 [[package]]
@@ -2040,8 +2040,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "grafi" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "grafi", specifier = ">=0.0.36" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2057,8 +2057,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2074,8 +2074,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "groq" },
-    { name = "openinference-instrumentation-groq" },
+    { name = "groq", specifier = ">=1.7.0" },
+    { name = "openinference-instrumentation-groq", specifier = ">=0.1.47" },
 ]
 
 [[package]]
@@ -2093,10 +2093,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "haystack-ai" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-haystack" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "haystack-ai", specifier = ">=3.6.0" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-haystack", specifier = ">=0.1.60" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2112,8 +2112,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2131,10 +2131,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "openinference-instrumentation-smolagents" },
-    { name = "smolagents" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "openinference-instrumentation-smolagents", specifier = ">=0.1.57" },
+    { name = "smolagents", specifier = ">=1.26.1" },
 ]
 
 [[package]]
@@ -2152,10 +2152,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "instructor" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-instructor" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "instructor", specifier = ">=1.18.0" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-instructor", specifier = ">=0.1.42" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2171,8 +2171,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "langchain-openai" },
-    { name = "openinference-instrumentation-langchain" },
+    { name = "langchain-openai", specifier = ">=1.8.11" },
+    { name = "openinference-instrumentation-langchain", specifier = ">=0.1.94" },
 ]
 
 [[package]]
@@ -2189,9 +2189,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "langchain-openai" },
-    { name = "langgraph" },
-    { name = "openinference-instrumentation-langchain" },
+    { name = "langchain-openai", specifier = ">=1.8.11" },
+    { name = "langgraph", specifier = ">=1.3.5" },
+    { name = "openinference-instrumentation-langchain", specifier = ">=0.1.94" },
 ]
 
 [[package]]
@@ -2214,14 +2214,14 @@ evals = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "litellm" },
-    { name = "openinference-instrumentation-litellm" },
+    { name = "litellm", specifier = ">=1.114.2" },
+    { name = "openinference-instrumentation-litellm", specifier = ">=0.1.65" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "litellm", specifier = ">=1.0.3" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]
@@ -2236,7 +2236,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "livekit-agents" },
+    { name = "livekit-agents", specifier = ">=1.9.6" },
 ]
 
 [[package]]
@@ -2253,9 +2253,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "llama-index", specifier = ">=0.11.0" },
-    { name = "llama-index-llms-openai" },
-    { name = "openinference-instrumentation-llama-index" },
+    { name = "llama-index", specifier = ">=0.14.26" },
+    { name = "llama-index-llms-openai", specifier = ">=0.9.1" },
+    { name = "openinference-instrumentation-llama-index", specifier = ">=4.7.15" },
 ]
 
 [[package]]
@@ -2274,11 +2274,11 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "fastmcp" },
-    { name = "openai" },
-    { name = "openai-agents" },
-    { name = "openinference-instrumentation-mcp" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "fastmcp", specifier = ">=4.2.10" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openai-agents", specifier = ">=0.28.0" },
+    { name = "openinference-instrumentation-mcp", specifier = ">=2.1.12" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2293,9 +2293,9 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "agent-framework-openai" },
+    { name = "agent-framework-openai", specifier = ">=1.19.1" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openinference-instrumentation-agent-framework" },
+    { name = "openinference-instrumentation-agent-framework", specifier = ">=0.1.20" },
 ]
 
 [[package]]
@@ -2318,14 +2318,14 @@ evals = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "mistralai", specifier = ">=2.0.0" },
-    { name = "openinference-instrumentation-mistralai" },
+    { name = "mistralai", specifier = ">=3.12.0" },
+    { name = "openinference-instrumentation-mistralai", specifier = ">=2.3.13" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "litellm" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]
@@ -2341,8 +2341,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2358,8 +2358,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "ollama", specifier = ">=0.4.0" },
-    { name = "openinference-instrumentation-ollama" },
+    { name = "ollama", specifier = ">=0.6.5" },
+    { name = "openinference-instrumentation-ollama", specifier = ">=0.1.27" },
 ]
 
 [[package]]
@@ -2382,14 +2382,14 @@ evals = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai", specifier = ">=3.26.0" },
-    { name = "openinference-instrumentation-openai", specifier = ">=0.1.64" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "openai", specifier = ">=1.0.0" },
+    { name = "openai", specifier = ">=3.74.1" },
 ]
 
 [[package]]
@@ -2405,8 +2405,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai-agents" },
-    { name = "openinference-instrumentation-openai-agents" },
+    { name = "openai-agents", specifier = ">=0.28.0" },
+    { name = "openinference-instrumentation-openai-agents", specifier = ">=2.9.4" },
 ]
 
 [[package]]
@@ -2424,10 +2424,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "httpx" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openllmetry" },
-    { name = "traceloop-sdk" },
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openllmetry", specifier = ">=0.1.38" },
+    { name = "traceloop-sdk", specifier = ">=0.53.3" },
 ]
 
 [[package]]
@@ -2443,8 +2443,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2460,8 +2460,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2477,8 +2477,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openinference-instrumentation-pipecat", specifier = ">=2.0" },
-    { name = "pipecat-ai", extras = ["openai", "runner", "webrtc"], specifier = ">=1.3" },
+    { name = "openinference-instrumentation-pipecat", specifier = ">=2.0.20" },
+    { name = "pipecat-ai", extras = ["openai", "runner", "webrtc"], specifier = ">=1.19.0" },
 ]
 
 [[package]]
@@ -2496,10 +2496,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "openinference-instrumentation-portkey" },
-    { name = "portkey-ai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "openinference-instrumentation-portkey", specifier = ">=0.1.38" },
+    { name = "portkey-ai", specifier = ">=2.3.4" },
 ]
 
 [[package]]
@@ -2515,8 +2515,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2547,21 +2547,21 @@ evals = [
 
 [package.metadata]
 requires-dist = [
-    { name = "openinference-instrumentation-pydantic-ai" },
-    { name = "opentelemetry-api" },
-    { name = "opentelemetry-exporter-otlp" },
-    { name = "opentelemetry-sdk" },
-    { name = "pydantic-ai", specifier = ">=2" },
+    { name = "openinference-instrumentation-pydantic-ai", specifier = ">=0.1.44" },
+    { name = "opentelemetry-api", specifier = ">=1.45.2" },
+    { name = "opentelemetry-exporter-otlp", specifier = ">=1.45.2" },
+    { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
+    { name = "pydantic-ai", specifier = ">=2.31.1" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-client", editable = "../../packages/phoenix-client" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "pandas" },
-    { name = "pydantic-evals" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "pandas", specifier = ">=3.1.2" },
+    { name = "pydantic-evals", specifier = ">=2.31.1" },
 ]
 
 [[package]]
@@ -2577,8 +2577,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "datasets" },
-    { name = "qdrant-client" },
+    { name = "datasets", specifier = ">=5.2.0" },
+    { name = "qdrant-client", specifier = ">=1.20.1" },
 ]
 
 [[package]]
@@ -2598,8 +2598,8 @@ requires-dist = [
     { name = "arize-phoenix-client", editable = "../../packages/phoenix-client" },
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2615,8 +2615,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2637,10 +2637,10 @@ dependencies = [
 requires-dist = [
     { name = "arize-phoenix-client", editable = "../../packages/phoenix-client" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openai-agents" },
-    { name = "openinference-instrumentation-openai-agents" },
-    { name = "pandas" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openai-agents", specifier = ">=0.28.0" },
+    { name = "openinference-instrumentation-openai-agents", specifier = ">=2.9.4" },
+    { name = "pandas", specifier = ">=3.1.2" },
     { name = "ragas", specifier = ">=0.4.4" },
 ]
 
@@ -2661,9 +2661,9 @@ dependencies = [
 requires-dist = [
     { name = "arize-phoenix-client", editable = "../../packages/phoenix-client" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "pandas" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "pandas", specifier = ">=3.1.2" },
     { name = "ragas", specifier = ">=0.4.4" },
 ]
 
@@ -2681,9 +2681,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai-agents" },
-    { name = "openinference-instrumentation-openai-agents" },
-    { name = "restate-sdk", extras = ["serve"] },
+    { name = "openai-agents", specifier = ">=0.28.0" },
+    { name = "openinference-instrumentation-openai-agents", specifier = ">=2.9.4" },
+    { name = "restate-sdk", extras = ["serve"], specifier = ">=1.6.0" },
 ]
 
 [[package]]
@@ -2700,9 +2700,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-strands-agents" },
-    { name = "strands-agents", specifier = ">=1.0.0" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-strands-agents", specifier = ">=0.1.27" },
+    { name = "strands-agents", specifier = ">=1.70.0" },
 ]
 
 [[package]]
@@ -2721,10 +2721,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "opentelemetry-sdk" },
-    { name = "temporalio", specifier = ">=1.23.0" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
+    { name = "temporalio", specifier = ">=1.38.0" },
 ]
 
 [[package]]
@@ -2740,8 +2740,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openinference-instrumentation-together" },
-    { name = "together", specifier = ">=2.0.0" },
+    { name = "openinference-instrumentation-together", specifier = ">=0.1.28" },
+    { name = "together", specifier = ">=3.7.0" },
 ]
 
 [[package]]
@@ -2757,8 +2757,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2774,8 +2774,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openinference-instrumentation-typesafe", specifier = ">=0.1.4" },
-    { name = "typesafe-sdk", specifier = ">=0.6.0" },
+    { name = "openinference-instrumentation-typesafe", specifier = ">=0.1.20" },
+    { name = "typesafe-sdk", specifier = ">=0.7.6" },
 ]
 
 [[package]]
@@ -2801,15 +2801,15 @@ evals = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "google-cloud-aiplatform" },
-    { name = "openinference-instrumentation-vertexai" },
+    { name = "google-cloud-aiplatform", specifier = ">=1.148.1" },
+    { name = "openinference-instrumentation-vertexai", specifier = ">=0.1.44" },
 ]
 
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "google-cloud-aiplatform" },
-    { name = "litellm" },
+    { name = "google-cloud-aiplatform", specifier = ">=1.148.1" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]
@@ -2825,8 +2825,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2842,8 +2842,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]
@@ -2859,8 +2859,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
 ]
 
 [[package]]

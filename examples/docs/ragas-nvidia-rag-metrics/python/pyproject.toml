@@ -7,9 +7,9 @@ dependencies = [
   "ragas>=0.4.4",
   "arize-phoenix-otel",
   "arize-phoenix-client",
-  "openai",
-  "openinference-instrumentation-openai",
-  "pandas",
+  "openai>=3.74.1",
+  "openinference-instrumentation-openai>=0.1.81",
+  "pandas>=3.1.2",
 ]
 
 [tool.uv]

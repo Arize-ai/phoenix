@@ -5,9 +5,9 @@ description = "Runnable code behind the Agno integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-agno",
-  "agno",
-  "openai",
+  "openinference-instrumentation-agno>=1.2.9",
+  "agno>=3.3.5",
+  "openai>=3.74.1",
 ]
 
 [tool.uv]

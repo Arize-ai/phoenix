@@ -463,8 +463,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-client", editable = "../../../../packages/phoenix-client" },
-    { name = "cleanlab-tlm" },
-    { name = "pandas" },
+    { name = "cleanlab-tlm", specifier = ">=1.1.39" },
+    { name = "pandas", specifier = ">=2.3.3" },
 ]
 
 [[package]]

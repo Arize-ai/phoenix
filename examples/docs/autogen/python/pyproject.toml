@@ -5,12 +5,12 @@ description = "Runnable code behind the AutoGen integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-autogen-agentchat",
-  "openinference-instrumentation-openai",
-  "autogen-agentchat",
-  "autogen-ext",
-  "openai",
-  "tiktoken",
+  "openinference-instrumentation-autogen-agentchat>=0.1.36",
+  "openinference-instrumentation-openai>=0.1.81",
+  "autogen-agentchat>=0.7.5",
+  "autogen-ext>=0.7.5",
+  "openai>=3.74.1",
+  "tiktoken>=0.14.0",
 ]
 
 [tool.uv]

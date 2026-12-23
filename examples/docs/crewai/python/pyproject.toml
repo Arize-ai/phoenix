@@ -5,9 +5,9 @@ description = "Runnable code behind the CrewAI integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-crewai",
-  "openinference-instrumentation-openai",
-  "crewai>=1.10.1",
+  "openinference-instrumentation-crewai>=1.1.34",
+  "openinference-instrumentation-openai>=0.1.81",
+  "crewai>=1.15.54",
 ]
 
 [tool.uv]

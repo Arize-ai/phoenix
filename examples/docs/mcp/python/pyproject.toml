@@ -5,11 +5,11 @@ description = "Runnable code behind the MCP integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-mcp",
-  "openinference-instrumentation-openai",
-  "openai",
-  "openai-agents",
-  "fastmcp",
+  "openinference-instrumentation-mcp>=2.1.12",
+  "openinference-instrumentation-openai>=0.1.81",
+  "openai>=3.74.1",
+  "openai-agents>=0.28.0",
+  "fastmcp>=4.2.10",
 ]
 
 [tool.uv]

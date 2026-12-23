@@ -5,12 +5,12 @@ description = "Runnable code behind the VertexAI integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-vertexai",
-  "google-cloud-aiplatform",
+  "openinference-instrumentation-vertexai>=0.1.44",
+  "google-cloud-aiplatform>=1.148.1",
 ]
 
 [dependency-groups]
-evals = ["arize-phoenix-evals", "litellm", "google-cloud-aiplatform"]
+evals = ["arize-phoenix-evals", "litellm>=1.114.2", "google-cloud-aiplatform>=1.148.1"]
 
 [tool.uv]
 package = false

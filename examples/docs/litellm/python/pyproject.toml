@@ -5,12 +5,12 @@ description = "Runnable code behind the LiteLLM integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-litellm",
-  "litellm",
+  "openinference-instrumentation-litellm>=0.1.65",
+  "litellm>=1.114.2",
 ]
 
 [dependency-groups]
-evals = ["arize-phoenix-evals", "litellm>=1.0.3"]
+evals = ["arize-phoenix-evals", "litellm>=1.114.2"]
 
 [tool.uv]
 package = false

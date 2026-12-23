@@ -7,8 +7,8 @@ dependencies = [
   "arize-phoenix-otel",
   "arize-phoenix-client",
   "arize-phoenix-evals",
-  "openai",
-  "openinference-instrumentation-openai",
+  "openai>=3.74.1",
+  "openinference-instrumentation-openai>=0.1.81",
 ]
 
 [tool.uv]

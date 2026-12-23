@@ -270,8 +270,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix-otel", editable = "../../../../packages/phoenix-otel" },
-    { name = "openinference-instrumentation-agentspec" },
-    { name = "pyagentspec", extras = ["langgraph"], specifier = ">=26.1.0" },
+    { name = "openinference-instrumentation-agentspec", specifier = ">=0.1.29" },
+    { name = "pyagentspec", extras = ["langgraph"], specifier = ">=26.3.1" },
 ]
 
 [[package]]

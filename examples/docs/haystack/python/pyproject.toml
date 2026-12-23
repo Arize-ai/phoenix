@@ -5,10 +5,10 @@ description = "Runnable code behind the Haystack integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-haystack",
-  "openinference-instrumentation-openai",
-  "haystack-ai",
-  "openai",
+  "openinference-instrumentation-haystack>=0.1.60",
+  "openinference-instrumentation-openai>=0.1.81",
+  "haystack-ai>=3.6.0",
+  "openai>=3.74.1",
 ]
 
 [tool.uv]

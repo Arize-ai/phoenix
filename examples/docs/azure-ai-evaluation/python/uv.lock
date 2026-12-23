@@ -765,10 +765,10 @@ dependencies = [
 requires-dist = [
     { name = "arize-phoenix-client", editable = "../../../../packages/phoenix-client" },
     { name = "arize-phoenix-otel", editable = "../../../../packages/phoenix-otel" },
-    { name = "azure-ai-evaluation" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "pandas" },
+    { name = "azure-ai-evaluation", specifier = ">=1.18.12" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "pandas", specifier = ">=2.3.3" },
 ]
 
 [[package]]

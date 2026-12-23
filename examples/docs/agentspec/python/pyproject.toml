@@ -5,8 +5,8 @@ description = "Runnable code behind the Agent Spec integration page."
 requires-python = ">=3.11, <3.16"
 dependencies = [
   "arize-phoenix-otel",
-  "openinference-instrumentation-agentspec",
-  "pyagentspec[langgraph]>=26.1.0",
+  "openinference-instrumentation-agentspec>=0.1.29",
+  "pyagentspec[langgraph]>=26.3.1",
 ]
 
 [tool.uv]
