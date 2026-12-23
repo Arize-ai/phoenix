@@ -73,7 +73,9 @@ def _matches_attribute_filter(
         resource_model=resource_model, attribute_resource_id=attribute_resource_id
     )
     has_no_attribute_filter = models.AccessPolicy.resource_attribute_key.is_(None)
-    matches_fixed_value = _matches_fixed_value(resource_values=resource_values)
+    matches_fixed_resource_attribute_value = _matches_fixed_resource_attribute_value(
+        resource_values=resource_values
+    )
     matches_user_attributes = _matches_user_attributes(
         user_id=user_id, resource_values=resource_values
     )
@@ -82,7 +84,7 @@ def _matches_attribute_filter(
     )
     return or_(
         has_no_attribute_filter,
-        matches_fixed_value,
+        matches_fixed_resource_attribute_value,
         matches_user_attributes,
         matches_user_group_attributes,
     )
@@ -105,7 +107,7 @@ def _select_resource_attribute_values(
     )
 
 
-def _matches_fixed_value(*, resource_values: Select[str]) -> ColumnElement[bool]:
+def _matches_fixed_resource_attribute_value(*, resource_values: Select[str]) -> ColumnElement[bool]:
     policy = models.AccessPolicy
     matches_resource_attribute_value = resource_values.where(
         models.ResourceAttribute.value == policy.resource_attribute_value
