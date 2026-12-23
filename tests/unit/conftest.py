@@ -51,10 +51,13 @@ from starlette.types import ASGIApp
 from strawberry.extensions import SchemaExtension
 
 from phoenix.config import (
+    ENV_PHOENIX_ADMIN_SECRET,
+    ENV_PHOENIX_SECRET,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_LOG_COLLECTOR_GRPC_ENDPOINT,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_LOG_COLLECTOR_HTTP_ENDPOINT,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_GRPC_ENDPOINT,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_HTTP_ENDPOINT,
+    ENV_PHOENIX_WEBHOOKS_ENABLED,
 )
 from phoenix.db import models
 from phoenix.db.bulk_inserter import BulkInserter
@@ -94,6 +97,7 @@ from phoenix.server import app as server_app
 from phoenix.server.agents.capabilities import MintlifyDocsMCPServer
 from phoenix.server.api.schema import build_graphql_schema
 from phoenix.server.app import _db, create_app
+from phoenix.server.daemons.webhook_sender import WebhookSender
 from phoenix.server.dml_event import DmlEvent
 from phoenix.server.dml_event_handler import DmlEventHandler
 from phoenix.server.encryption import EncryptionService
@@ -1107,6 +1111,47 @@ def httpx_client(
 ) -> httpx2.AsyncClient:
     asgi_transport = httpx2.ASGITransport(app=asgi_app)
     return httpx2.AsyncClient(transport=asgi_transport, base_url="http://test")
+
+
+@pytest.fixture
+def webhooks_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Turns webhooks on in an app built after it, so request it with `usefixtures`.
+
+    The app's sender does not start: it would resolve and dial the receivers' hosts, so tests
+    of the sender drive it directly with a fake network."""
+    monkeypatch.setenv(ENV_PHOENIX_WEBHOOKS_ENABLED, "true")
+    for name in ("__aenter__", "__aexit__"):
+        monkeypatch.setattr(WebhookSender, name, _no_op)
+
+
+@pytest.fixture
+async def auth_app(db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
+    """An app with authentication enabled and an admin secret set; `admin_secret_client` runs it."""
+    secret = token_hex(32)
+    monkeypatch.setenv(ENV_PHOENIX_SECRET, secret)
+    monkeypatch.setenv(ENV_PHOENIX_ADMIN_SECRET, token_hex(32))
+    async with contextlib.AsyncExitStack() as stack:
+        await stack.enter_async_context(patch_dml_event_handler())
+        await stack.enter_async_context(patch_online_eval_daemons())
+        await stack.enter_async_context(patch_grpc_server())
+        yield create_app(
+            db=db,
+            authentication_enabled=True,
+            serve_ui=False,
+            bulk_inserter_factory=TestBulkInserter,
+            secret=SecretStr(secret),
+        )
+
+
+@pytest.fixture
+async def admin_secret_client(auth_app: FastAPI) -> AsyncIterator[httpx2.AsyncClient]:
+    """A client of the running `auth_app` that authenticates with the admin secret."""
+    async with LifespanManager(auth_app) as manager:
+        yield httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=manager.app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {os.environ[ENV_PHOENIX_ADMIN_SECRET]}"},
+        )
 
 
 @pytest.fixture

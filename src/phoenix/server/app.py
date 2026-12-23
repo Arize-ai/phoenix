@@ -86,6 +86,7 @@ from phoenix.config import (
     get_env_phoenix_agents_disable_bash,
     get_env_port,
     get_env_support_email,
+    get_env_webhooks_enabled,
     verify_server_environment_variables,
 )
 from phoenix.db import models
@@ -98,6 +99,7 @@ from phoenix.server.api.auth_messages import AUTH_ERROR_MESSAGES, AuthErrorCode
 from phoenix.server.api.context import Context, build_context
 from phoenix.server.api.dataloaders import CacheForDataLoaders
 from phoenix.server.api.dataloaders.batch import install_cancellation_tracking_batch
+from phoenix.server.api.events.event_bus import EventBus
 from phoenix.server.api.extensions.node_limit import GraphQLNodeLimitExtension
 from phoenix.server.api.redaction import RedactingOpenTelemetryExtension
 from phoenix.server.api.routers import (
@@ -134,6 +136,7 @@ from phoenix.server.daemons.experiment_sweeper import ExperimentSweeper
 from phoenix.server.daemons.generative_model_store import GenerativeModelStore
 from phoenix.server.daemons.model_cost_manifest_fetcher import ModelCostManifestFetcher
 from phoenix.server.daemons.system_settings import SystemSettings
+from phoenix.server.daemons.webhook_sender import WebhookSender
 from phoenix.server.deployment_secret import (
     OAUTH2_LOGIN_CONTEXT_KEY_PURPOSE,
     REDACTION_KEY_PURPOSE,
@@ -704,6 +707,7 @@ def _lifespan(
     db: DbSessionFactory,
     bulk_inserter: BulkInserter,
     dml_event_handler: DmlEventHandler,
+    event_bus: EventBus,
     trace_data_sweeper: Optional[TraceDataSweeper],
     agent_session_sweeper: AgentSessionSweeper,
     experiment_sweeper: ExperimentSweeper,
@@ -721,6 +725,7 @@ def _lifespan(
     online_eval_session_producer: Optional[SessionEvaluationProducer] = None,
     online_eval_trace_producer: Optional[TraceEvaluationProducer] = None,
     cleanup_worker: Optional[CleanupWorker] = None,
+    webhook_sender: Optional[WebhookSender] = None,
     token_store: Optional[TokenStore] = None,
     tracer_provider: Optional["TracerProvider"] = None,
     lifespan_telemetry: Optional[LifespanServerTelemetry] = None,
@@ -813,6 +818,8 @@ def _lifespan(
                 )
                 await stack.enter_async_context(grpc_server)
                 await stack.enter_async_context(dml_event_handler)
+                if webhook_sender is not None:
+                    await stack.enter_async_context(webhook_sender)
                 for precursor in initial_annotation_precursors:
                     await enqueue_annotations(precursor)
                 if trace_data_sweeper:
@@ -896,6 +903,7 @@ def _lifespan(
                         logger.exception("Failed to render the startup banner")
                 lifespan_state: dict[str, Any] = {
                     "event_queue": dml_event_handler,
+                    "event_bus": event_bus,
                     "enqueue_annotations": enqueue_annotations,
                     "enqueue_span": enqueue_span,
                     "enqueue_operation": enqueue_operation,
@@ -983,6 +991,7 @@ def create_graphql_router(
     decrypt: Callable[[bytes], bytes],
     cache_for_dataloaders: Optional[CacheForDataLoaders] = None,
     event_queue: CanPutItem[DmlEvent],
+    event_bus: EventBus,
     read_only: bool = False,
     secret: Optional[SecretStr] = None,
     token_store: Optional[TokenStore] = None,
@@ -997,6 +1006,7 @@ def create_graphql_router(
         authentication_enabled (bool): Whether authentication is enabled.
         span_cost_calculator (SpanCostCalculator): The span cost calculator for calculating costs.
         event_queue (CanPutItem[DmlEvent]): The event queue for DML events.
+        event_bus (EventBus): The bus that records events for webhooks.
         cache_for_dataloaders (Optional[CacheForDataLoaders], optional): GraphQL data loaders.
         read_only (bool, optional): Marks the app as read-only. Defaults to False.
         secret (Optional[Secret], optional): The application secret for auth. Defaults to None.
@@ -1022,6 +1032,7 @@ def create_graphql_router(
             cache_for_dataloaders=cache_for_dataloaders,
             last_updated_at=last_updated_at,
             event_queue=event_queue,
+            event_bus=event_bus,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,
@@ -1221,6 +1232,10 @@ def create_app(
         cache_for_dataloaders=cache_for_dataloaders,
         last_updated_at=last_updated_at,
     )
+    event_bus = EventBus(enabled=get_env_webhooks_enabled())
+    webhook_sender = (
+        WebhookSender(event_bus=event_bus) if event_bus.enabled and not read_only else None
+    )
     trace_data_sweeper = TraceDataSweeper(
         db=db,
         dml_event_handler=dml_event_handler,
@@ -1319,6 +1334,7 @@ def create_app(
         authentication_enabled=authentication_enabled,
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
+        event_bus=event_bus,
         cache_for_dataloaders=cache_for_dataloaders,
         read_only=read_only,
         secret=secret,
@@ -1355,6 +1371,7 @@ def create_app(
             initial_annotation_precursors=startup_annotation_precursors,
             bulk_inserter=bulk_inserter,
             dml_event_handler=dml_event_handler,
+            event_bus=event_bus,
             trace_data_sweeper=trace_data_sweeper,
             agent_session_sweeper=agent_session_sweeper,
             experiment_sweeper=experiment_sweeper,
@@ -1372,6 +1389,7 @@ def create_app(
             online_eval_session_producer=online_eval_session_producer,
             online_eval_trace_producer=online_eval_trace_producer,
             cleanup_worker=cleanup_worker,
+            webhook_sender=webhook_sender,
             grpc_interceptors=grpc_interceptors,
             token_store=token_store,
             tracer_provider=tracer_provider,
@@ -1634,6 +1652,7 @@ def create_app(
         cache_for_dataloaders=cache_for_dataloaders,
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
+        event_bus=event_bus,
         allowed_provider_names=allowed_provider_names,
         read_only=read_only,
         authentication_enabled=authentication_enabled,
@@ -1743,6 +1762,7 @@ def _get_build_graphql_context_function(
     cache_for_dataloaders: Optional[CacheForDataLoaders],
     last_updated_at: CanGetLastUpdatedAt,
     event_queue: CanPutItem[DmlEvent],
+    event_bus: EventBus,
     allowed_provider_names: Optional[frozenset[str]],
     read_only: bool,
     authentication_enabled: bool,
@@ -1772,6 +1792,7 @@ def _get_build_graphql_context_function(
             cache_for_dataloaders=cache_for_dataloaders,
             last_updated_at=last_updated_at,
             event_queue=event_queue,
+            event_bus=event_bus,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,

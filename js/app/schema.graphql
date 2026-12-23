@@ -1437,6 +1437,21 @@ input CreateUserInput {
   authMethod: AuthMethod = LOCAL
 }
 
+input CreateWebhookInput {
+  name: String!
+  description: String = null
+  url: String!
+  eventTypes: [String!]!
+}
+
+type CreateWebhookMutationPayload {
+  webhook: Webhook!
+
+  """The signing secret. It is returned only when the webhook is created."""
+  secret: String!
+  query: Query!
+}
+
 scalar CronExpression
 
 union CustomProviderConfig = OpenAICustomProviderConfig | AzureOpenAICustomProviderConfig | AnthropicCustomProviderConfig | AWSBedrockCustomProviderConfig | GoogleGenAICustomProviderConfig | TypeSafeCustomProviderConfig | UnparsableConfig
@@ -2598,6 +2613,15 @@ input DeleteUsersInput {
 
 type DeleteUsersPayload {
   userIds: [ID!]!
+}
+
+input DeleteWebhookInput {
+  webhookId: ID!
+}
+
+type DeleteWebhookMutationPayload {
+  webhookId: ID!
+  query: Query!
 }
 
 input DenoConfigInput {
@@ -4505,6 +4529,10 @@ type Mutation {
   patchUser(input: PatchUserInput!): UserMutationPayload!
   patchViewer(input: PatchViewerInput!): UserMutationPayload!
   deleteUsers(input: DeleteUsersInput!): DeleteUsersPayload!
+  createWebhook(input: CreateWebhookInput!): CreateWebhookMutationPayload!
+  patchWebhook(input: PatchWebhookInput!): WebhookMutationPayload!
+  deleteWebhook(input: DeleteWebhookInput!): DeleteWebhookMutationPayload!
+  sendWebhookTestEvent(input: SendWebhookTestEventInput!): SendWebhookTestEventMutationPayload!
 }
 
 """An object with a Globally Unique ID"""
@@ -4764,6 +4792,15 @@ input PatchViewerInput {
   newUsername: String
   newPassword: String
   currentPassword: String
+}
+
+input PatchWebhookInput {
+  webhookId: ID!
+  name: String
+  description: String
+  url: String
+  eventTypes: [String!]
+  enabled: Boolean
 }
 
 type PlaygroundConfig {
@@ -6149,6 +6186,8 @@ type Query {
   userApiKeys: [UserApiKey!]!
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
+  webhooks: [Webhook!]!
+  webhook(id: ID!): Webhook!
   projects(first: Int!, after: String, sort: ProjectSort, filter: ProjectFilter): ProjectConnection!
   projectsLastUpdatedAt: DateTime
   datasets(first: Int!, after: String, sort: DatasetSort, filter: DatasetFilter): DatasetConnection!
@@ -6590,6 +6629,15 @@ input SecretKeyValueInput {
 
 """A secret string value."""
 scalar SecretString
+
+input SendWebhookTestEventInput {
+  webhookId: ID!
+}
+
+type SendWebhookTestEventMutationPayload {
+  delivery: WebhookDelivery!
+  query: Query!
+}
 
 type ServerStatus {
   insufficientStorage: Boolean!
@@ -7840,4 +7888,70 @@ input VercelConfigInput {
 
 input WASMConfigInput {
   language: Language! = PYTHON
+}
+
+type Webhook implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: String!
+  description: String
+  url: String!
+  eventTypes: [String!]!
+  enabled: Boolean!
+
+  """Why Phoenix turned the webhook off."""
+  disabledReason: String
+  disabledAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  deliveries: [WebhookDelivery!]!
+}
+
+type WebhookDelivery implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+
+  """The ID of the event, sent as the webhook-id header of every attempt."""
+  eventId: String!
+  eventType: String!
+
+  """The JSON body of every attempt."""
+  payload: String!
+  status: WebhookDeliveryStatus!
+  lastStatusCode: Int
+  error: String
+
+  """When the next retry is due."""
+  cooldownUntil: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  attempts: [WebhookDeliveryAttempt!]!
+}
+
+type WebhookDeliveryAttempt implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  attemptNumber: Int!
+  startedAt: DateTime!
+  durationMs: Float!
+  statusCode: Int
+  requestHeaders: JSON!
+  requestBody: String!
+
+  """The start of the response body, up to 4 KB."""
+  responseBody: String
+  error: String
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  RUNNING
+  DONE
+  ERROR
+  FAILED
+}
+
+type WebhookMutationPayload {
+  webhook: Webhook!
+  query: Query!
 }

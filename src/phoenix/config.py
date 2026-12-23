@@ -143,6 +143,11 @@ available function. Set to False to present the group-gated progressive-
 disclosure tool list instead. Has no effect unless PHOENIX_ENABLE_MCP_SERVER is
 also set.
 """
+ENV_PHOENIX_WEBHOOKS_ENABLED = "PHOENIX_WEBHOOKS_ENABLED"
+"""
+Whether Phoenix sends webhooks. Defaults to False. While it is off, Phoenix records no events
+for webhooks, sends none, and refuses requests that read or change webhooks.
+"""
 ENV_PHOENIX_WORKING_DIR = "PHOENIX_WORKING_DIR"
 """
 The directory in which to save, load, and export datasets. This directory must
@@ -3842,6 +3847,10 @@ def get_env_disable_agent_assistant() -> bool:
 
 def get_env_enable_mcp_server() -> bool:
     return _bool_val(ENV_PHOENIX_ENABLE_MCP_SERVER, True)
+
+
+def get_env_webhooks_enabled() -> bool:
+    return _bool_val(ENV_PHOENIX_WEBHOOKS_ENABLED, False)
 
 
 def get_env_mcp_code_mode() -> bool:

@@ -41,7 +41,13 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
+from phoenix.server.api.auth import (
+    MSG_ADMIN_ONLY,
+    IsAdmin,
+    IsAdminIfAuthEnabled,
+    IsNotViewer,
+    IsWebhooksEnabled,
+)
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
@@ -188,6 +194,7 @@ from phoenix.server.api.types.User import User
 from phoenix.server.api.types.UserApiKey import UserApiKey
 from phoenix.server.api.types.UserRole import UserRole
 from phoenix.server.api.types.ValidationResult import ValidationResult
+from phoenix.server.api.types.Webhook import Webhook, to_gql_webhook
 from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cost_tracking.apply_manifest import get_applied_manifest_version
 from phoenix.server.evaluators.catalog import (
@@ -584,6 +591,20 @@ class Query:
         async with info.context.db.read() as session:
             api_keys = await session.scalars(stmt)
         return [SystemApiKey(id=api_key.id, db_record=api_key) for api_key in api_keys]
+
+    @strawberry.field(permission_classes=[IsAdminIfAuthEnabled, IsWebhooksEnabled])  # type: ignore
+    async def webhooks(self, info: Info[Context, None]) -> list[Webhook]:
+        return [to_gql_webhook(webhook) for webhook in info.context.event_bus.list_webhooks()]
+
+    @strawberry.field(permission_classes=[IsAdminIfAuthEnabled, IsWebhooksEnabled])  # type: ignore
+    async def webhook(self, info: Info[Context, None], id: GlobalID) -> Webhook:
+        try:
+            webhook_id = from_global_id_with_expected_type(id, Webhook.__name__)
+        except ValueError:
+            raise NotFound(f"Webhook not found: {id}")
+        if (webhook := info.context.event_bus.get_webhook(webhook_id=webhook_id)) is None:
+            raise NotFound(f"Webhook not found: {id}")
+        return to_gql_webhook(webhook)
 
     @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def projects(

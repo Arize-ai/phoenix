@@ -200,3 +200,16 @@ class PromptVersionTag(PromptVersionTagData):
         description="The GlobalID of the version the tag points to. Always sent; optional "
         "in the schema for compatibility with types generated before it existed.",
     )
+
+    @classmethod
+    def from_orm_prompt_version_tag(
+        cls, prompt_version_tag: models.PromptVersionTag
+    ) -> "PromptVersionTag":
+        return cls(
+            id=str(GlobalID("PromptVersionTag", str(prompt_version_tag.id))),
+            name=prompt_version_tag.name,
+            description=prompt_version_tag.description,
+            prompt_version_id=str(
+                GlobalID("PromptVersion", str(prompt_version_tag.prompt_version_id))
+            ),
+        )
