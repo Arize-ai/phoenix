@@ -158,8 +158,8 @@ ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS = "PHOENIX_WEBHOOKS_ALLOWED_HOSTS"
 A comma-separated list of host names, IP addresses and CIDR ranges that webhooks may send to
 even though they are not public, such as `receiver.internal,10.0.0.0/8`. A webhook may send to
 a private address when its URL's host is listed or the address is listed, and may use a plain
-http URL only for a listed host or address. Cloud metadata addresses stay blocked even when
-listed. Without this setting, webhooks send only to https URLs on public addresses.
+http URL only for a listed host or address. Link-local and cloud metadata addresses stay blocked
+even when listed. Without this setting, webhooks send only to https URLs on public addresses.
 """
 ENV_PHOENIX_PROJECT_NAME = "PHOENIX_PROJECT_NAME"
 """

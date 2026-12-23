@@ -11,6 +11,7 @@ from phoenix.server.deliveries.url_guard import (
 )
 
 _PUBLIC_ADDRESS = "93.184.215.14"
+_EVERY_ADDRESS: list[AllowedHost] = [ip_network("0.0.0.0/0"), ip_network("::/0")]
 
 
 def _resolve_to(addresses: Sequence[str]) -> ResolveHost:
@@ -208,10 +209,52 @@ async def test_unlisted_private_hosts_and_http_are_blocked(
             ["receiver.internal"],
             id="metadata-address-among-others",
         ),
+        pytest.param(
+            "http://169.254.170.2/v2/credentials",
+            ["169.254.170.2"],
+            _EVERY_ADDRESS,
+            id="ecs-task-credentials-address",
+        ),
+        pytest.param(
+            "http://169.254.170.23/v1/credentials",
+            ["169.254.170.23"],
+            _EVERY_ADDRESS,
+            id="eks-pod-identity-address",
+        ),
+        pytest.param(
+            "http://[fd00:ec2::23]/",
+            ["fd00:ec2::23"],
+            _EVERY_ADDRESS,
+            id="eks-pod-identity-ipv6-address",
+        ),
+        pytest.param(
+            "http://169.254.169.253/",
+            ["169.254.169.253"],
+            _EVERY_ADDRESS,
+            id="aws-dns-address",
+        ),
+        pytest.param(
+            "http://169.254.169.123/",
+            ["169.254.169.123"],
+            _EVERY_ADDRESS,
+            id="aws-time-sync-address",
+        ),
+        pytest.param(
+            "http://[fe80::1]/",
+            ["fe80::1"],
+            _EVERY_ADDRESS,
+            id="ipv6-link-local-address",
+        ),
+        pytest.param(
+            "http://receiver.internal/",
+            ["169.254.170.2"],
+            ["receiver.internal"],
+            id="listed-name-of-credentials-address",
+        ),
     ],
 )
-async def test_metadata_addresses_stay_blocked_when_listed(
+async def test_link_local_and_metadata_addresses_stay_blocked_when_listed(
     url: str, addresses: list[str], allowed_hosts: list[AllowedHost]
 ) -> None:
-    with pytest.raises(BlockedUrlError):
+    with pytest.raises(BlockedUrlError, match="never allowed"):
         await check_url(url=url, allowed_hosts=allowed_hosts, resolve_host=_resolve_to(addresses))

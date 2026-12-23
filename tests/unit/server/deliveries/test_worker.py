@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import hmac
+import logging
 import ssl
 from base64 import b64decode, b64encode
 from collections.abc import Callable, Coroutine, Sequence
@@ -16,7 +17,7 @@ from asgi_lifespan import LifespanManager
 from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from phoenix.config import ENV_PHOENIX_WEBHOOKS_ENABLED
+from phoenix.config import ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS, ENV_PHOENIX_WEBHOOKS_ENABLED
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.types.destinations import DestinationConfig, WebhookDestinationConfig
@@ -601,3 +602,37 @@ async def test_worker_starts_only_on_a_writable_server_with_webhooks_enabled(
         async with LifespanManager(app):
             pass
     assert bool(started) is starts
+
+
+@pytest.mark.parametrize(
+    "allowed_hosts, num_warnings",
+    [
+        pytest.param("0.0.0.0/0", 1, id="every-ipv4-address"),
+        pytest.param("::/0", 1, id="every-ipv6-address"),
+        pytest.param("0.0.0.0/0,::/0", 1, id="every-address"),
+        pytest.param("10.0.0.0/8,receiver.internal", 0, id="private-range-and-host-name"),
+    ],
+)
+async def test_allowing_every_address_logs_one_warning_at_startup(
+    allowed_hosts: str,
+    num_warnings: int,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv(ENV_PHOENIX_WEBHOOKS_ENABLED, "true")
+    monkeypatch.setenv(ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS, allowed_hosts)
+    async with patch_dml_event_handler(), patch_online_eval_daemons(), patch_grpc_server():
+        with caplog.at_level(logging.WARNING):
+            create_app(
+                db=db,
+                authentication_enabled=False,
+                serve_ui=False,
+                bulk_inserter_factory=TestBulkInserter,
+            )
+
+    assert [
+        record.levelno
+        for record in caplog.records
+        if ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS in record.getMessage()
+    ] == [logging.WARNING] * num_warnings

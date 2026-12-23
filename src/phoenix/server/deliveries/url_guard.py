@@ -4,7 +4,7 @@ import socket
 from asyncio import get_running_loop
 from collections.abc import Sequence
 from dataclasses import dataclass
-from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 from typing import Protocol, Union
 
 import httpx2
@@ -14,9 +14,12 @@ AllowedHost = Union[str, IPv4Network, IPv6Network]
 """A host name, or the network of an IP address or CIDR range, from
 PHOENIX_WEBHOOKS_ALLOWED_HOSTS."""
 
-_METADATA_ADDRESSES = frozenset(
-    ip_address(address) for address in ("169.254.169.254", "fd00:ec2::254", "100.100.100.200")
+_NEVER_ALLOWED_NETWORKS = tuple(
+    ip_network(network)
+    for network in ("169.254.0.0/16", "fe80::/10", "fd00:ec2::/32", "100.100.100.200/32")
 )
+"""Link-local and cloud metadata addresses, where cloud providers serve instance credentials.
+Webhooks never send to them, even when they are listed."""
 _IPV4_CARRYING_NETWORKS = tuple(
     IPv6Network(network) for network in ("::ffff:0:0/96", "64:ff9b::/96", "64:ff9b:1::/48", "::/96")
 )
@@ -66,6 +69,11 @@ async def check_url(
     host = parsed_url.raw_host.decode("ascii")
     port = parsed_url.port or _DEFAULT_PORTS[parsed_url.scheme]
     addresses = [ip_address(address) for address in await resolve_host(host=host, port=port)]
+    if any(_is_never_allowed(address) for address in addresses):
+        raise BlockedUrlError(
+            "The URL's host resolves to a link-local or cloud metadata address. These addresses "
+            "are never allowed."
+        )
     host_is_listed = host.lower().rstrip(".") in allowed_hosts
     if not addresses or not all(
         _may_send_to(address, host_is_listed=host_is_listed, allowed_hosts=allowed_hosts)
@@ -82,13 +90,19 @@ async def check_url(
 def _may_send_to(
     address: _IPAddress, *, host_is_listed: bool, allowed_hosts: Sequence[AllowedHost]
 ) -> bool:
-    address_forms = _list_address_forms(address)
-    if any(address_form in _METADATA_ADDRESSES for address_form in address_forms):
-        return False
     is_public = all(
-        address_form.is_global and not address_form.is_multicast for address_form in address_forms
+        address_form.is_global and not address_form.is_multicast
+        for address_form in _list_address_forms(address)
     )
     return is_public or host_is_listed or _is_listed(address, allowed_hosts)
+
+
+def _is_never_allowed(address: _IPAddress) -> bool:
+    return any(
+        address_form in network
+        for address_form in _list_address_forms(address)
+        for network in _NEVER_ALLOWED_NETWORKS
+    )
 
 
 def _is_listed(address: _IPAddress, allowed_hosts: Sequence[AllowedHost]) -> bool:

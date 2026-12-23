@@ -61,6 +61,7 @@ from typing_extensions import TypeAlias, override
 from phoenix.config import (
     DEFAULT_PROJECT_NAME,
     ENV_PHOENIX_CSRF_TRUSTED_ORIGINS,
+    ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS,
     SERVER_DIR,
     OAuth2ClientConfig,
     get_env_agents_mcp_code_mode,
@@ -1326,10 +1327,19 @@ def create_app(
     cleanup_worker: Optional[CleanupWorker] = None if read_only else CleanupWorker(db)
     delivery_worker: Optional[DeliveryWorker] = None
     if get_env_webhooks_enabled() and not read_only:
+        webhooks_allowed_hosts = get_env_webhooks_allowed_hosts()
+        if any(
+            not isinstance(allowed_host, str) and allowed_host.prefixlen == 0
+            for allowed_host in webhooks_allowed_hosts
+        ):
+            logger.warning(
+                f"`{ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS}` allows every address, so webhooks can "
+                "send to any private address this server can reach."
+            )
         delivery_worker = DeliveryWorker(
             db,
             decrypt=encryption_service.decrypt,
-            sender=WebhookSender(allowed_hosts=get_env_webhooks_allowed_hosts()),
+            sender=WebhookSender(allowed_hosts=webhooks_allowed_hosts),
         )
     experiment_sweeper = ExperimentSweeper(db, event_queue=dml_event_handler)
     graphql_schema = build_graphql_schema(graphql_schema_extensions)
