@@ -7,11 +7,11 @@ from pydantic import ValidationError
 
 from phoenix.server.api.events.event_payloads import (
     EVENT_PAYLOAD_MODELS,
+    DestinationTestEvent,
     Event,
     ProjectEvent,
     UserEvent,
     UserEventData,
-    WebhookTestEvent,
 )
 from phoenix.server.api.events.event_types import EventAction, EventResource, EventType
 from phoenix.server.api.openapi.schema import get_openapi_schema
@@ -19,7 +19,9 @@ from phoenix.server.api.openapi.webhook_definitions import list_event_types
 from phoenix.server.api.routers.v1.users import LocalUser, OAuth2User
 
 _RESOURCE_PAYLOAD_MODELS = tuple(
-    payload_model for payload_model in EVENT_PAYLOAD_MODELS if payload_model is not WebhookTestEvent
+    payload_model
+    for payload_model in EVENT_PAYLOAD_MODELS
+    if payload_model is not DestinationTestEvent
 )
 
 # The REST operation that returns the same resource as the object in each event's `data`.
@@ -358,20 +360,20 @@ def test_no_rest_response_or_webhook_payload_has_a_password(
     assert schema_names_with_a_password == []
 
 
-def test_webhook_test_event_has_an_empty_data(openapi_schema: dict[str, Any]) -> None:
-    assert list_event_types(WebhookTestEvent) == (EventType.WEBHOOK_TEST,)
-    assert EventType.WEBHOOK_TEST.resource is EventResource.WEBHOOK
-    assert EventType.WEBHOOK_TEST.action is EventAction.TEST
+def test_destination_test_event_has_an_empty_data(openapi_schema: dict[str, Any]) -> None:
+    assert list_event_types(DestinationTestEvent) == (EventType.DESTINATION_TEST,)
+    assert EventType.DESTINATION_TEST.resource is EventResource.DESTINATION
+    assert EventType.DESTINATION_TEST.action is EventAction.TEST
     data_schema = _get_payload_data_schema(
-        openapi_schema=openapi_schema, payload_model_name=WebhookTestEvent.__name__
+        openapi_schema=openapi_schema, payload_model_name=DestinationTestEvent.__name__
     )
     assert data_schema["properties"] == {}
     assert "required" not in data_schema
-    event = WebhookTestEvent.model_validate(
+    event = DestinationTestEvent.model_validate(
         {
             "id": "msg_test",
-            "type": "webhook.test",
-            "resource_type": "webhook",
+            "type": "destination.test",
+            "resource_type": "destination",
             "action": "test",
             "timestamp": datetime(2026, 12, 15, tzinfo=timezone.utc),
             "data": {},
