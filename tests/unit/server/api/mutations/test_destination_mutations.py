@@ -622,7 +622,8 @@ async def test_every_destination_field_refuses_while_webhooks_are_not_enabled(
         pytest.param(
             "https://metadata.example.com/latest",
             ["169.254.169.254"],
-            "The URL's host resolves to a private or reserved address.",
+            "The URL's host resolves to a link-local or cloud metadata address. These addresses "
+            "are never allowed.",
             id="metadata-address",
         ),
         pytest.param(
