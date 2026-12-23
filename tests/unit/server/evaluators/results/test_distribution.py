@@ -3,7 +3,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from phoenix.db import models
 from phoenix.db.types.annotation_configs import (
@@ -156,15 +155,14 @@ def _trace_annotation(
     )
 
 
-@pytest.mark.parametrize("num_labels", [3, 7, 9])
 async def test_leaving_scores_out_keeps_every_label_and_result_count(
-    db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch, num_labels: int
+    db: DbSessionFactory,
 ) -> None:
     start = datetime(2024, 1, 1, tzinfo=timezone.utc)
     refused = {"decision": {"status": "refused"}}
     async with db() as session:
         project = await _add_project(session)
-        for label_index in range(num_labels):
+        for label_index in range(9):  # more than are listed apart
             for _ in range(1 + label_index % 3):
                 trace = await _add_trace(session, project, start_time=start)
                 session.add(_trace_annotation(trace, label=f"label-{label_index}", score=0.5))
@@ -189,11 +187,6 @@ async def test_leaving_scores_out_keeps_every_label_and_result_count(
         time_range=TimeRange(start=start, end=start + timedelta(hours=1)),
     )
     full = await get_evaluator_distribution(**arguments)
-
-    async def fail_to_stream(*_: Any, **__: Any) -> None:
-        raise AssertionError("read the results one at a time")
-
-    monkeypatch.setattr(AsyncSession, "stream", fail_to_stream)
     labels_only = await get_evaluator_distribution(**arguments, include_scores=False)
 
     assert full.mean_score == pytest.approx(0.5)

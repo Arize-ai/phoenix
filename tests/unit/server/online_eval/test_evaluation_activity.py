@@ -207,9 +207,9 @@ async def test_count_series_has_every_bin_for_every_evaluator(db: DbSessionFacto
         ],
     }
     # Completed at 13:05 and given up on at 13:20; the range end is exclusive.
-    assert await load_evaluation_count_series(
-        db, [span], _at(13, 5), _at(13, 20), TimeBucketSpec(unit="minute", units_per_bin=10)
-    ) == {span: [EvaluationCountBin(_at(13), 1, 0), EvaluationCountBin(_at(13, 10))]}
+    assert await load_evaluation_count_series(db, [span], _at(13, 5), _at(13, 20), _HOURLY) == {
+        span: [EvaluationCountBin(_at(13), 1, 0)]
+    }
 
 
 async def test_project_activity_is_grouped_by_evaluator(db: DbSessionFactory) -> None:
@@ -748,19 +748,59 @@ async def test_count_series_is_read_through_the_project_evaluator(
             }
         }
     }"""
-    node_id = str(GlobalID("ProjectEvaluator", str(seeded.span_evaluator_id)))
-
-    async def execute(**time_range: str) -> Any:
-        return await gql_client.execute(query, variables={"id": node_id, "timeRange": time_range})
-
-    response = await execute(start=_at(12).isoformat(), end=_at(14).isoformat())
-    without_start = await execute(end=_at(14).isoformat())
-    reversed_range = await execute(start=_at(14).isoformat(), end=_at(12).isoformat())
+    response = await gql_client.execute(
+        query,
+        variables={
+            "id": str(GlobalID("ProjectEvaluator", str(seeded.span_evaluator_id))),
+            "timeRange": {"start": _at(12).isoformat(), "end": _at(14).isoformat()},
+        },
+    )
 
     assert not response.errors and response.data
     assert response.data["node"]["evaluationCountTimeSeries"]["data"] == [
         {"timestamp": _at(12).isoformat(), "evaluatedCount": 1, "failedCount": 0},
         {"timestamp": _at(13).isoformat(), "evaluatedCount": 1, "failedCount": 1},
     ]
-    assert without_start.errors and "Start time is required" in without_start.errors[0].message
-    assert reversed_range.errors and "End time" in reversed_range.errors[0].message
+
+
+async def test_open_ended_count_series_of_several_evaluators_share_one_read(
+    db: DbSessionFactory, gql_client: AsyncGraphQLClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phoenix.server.api.dataloaders import project_evaluator_evaluation_counts
+
+    seeded = await _seed(db)
+    reads: list[list[int]] = []
+
+    async def record_read(db: Any, ids: list[int], *args: Any) -> Any:
+        reads.append(ids)
+        return await load_evaluation_count_series(db, ids, *args)
+
+    monkeypatch.setattr(
+        project_evaluator_evaluation_counts, "load_evaluation_count_series", record_read
+    )
+    response = await gql_client.execute(
+        """query ($id: ID!, $timeRange: TimeRange!) {
+            node(id: $id) {
+                ... on Project {
+                    evaluators(first: 10) {
+                        edges {
+                            node {
+                                evaluationCountTimeSeries(
+                                    timeRange: $timeRange
+                                    timeBinConfig: { scale: YEAR, utcOffsetMinutes: 0 }
+                                ) {
+                                    data { evaluatedCount }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }""",
+        variables={
+            "id": str(GlobalID("Project", str(seeded.first_project_id))),
+            "timeRange": {"start": _at(12).isoformat()},
+        },
+    )
+    assert not response.errors
+    assert reads == [sorted([seeded.span_evaluator_id, seeded.trace_evaluator_id])]

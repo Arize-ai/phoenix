@@ -19,27 +19,11 @@ export type EvaluationResultSelection = {
   selectLabel: (label: string | null) => void;
 };
 
-function setOrDeleteParam({
-  searchParams,
-  name,
-  value,
-}: {
-  searchParams: URLSearchParams;
-  name: string;
-  value: string | null;
-}) {
-  if (value == null) {
-    searchParams.delete(name);
-  } else {
-    searchParams.set(name, value);
-  }
-}
-
 /**
  * The output and the label chosen on a project evaluator's Evaluations tab,
- * kept in the URL. A label belongs to the output it was picked from, so
- * choosing another output clears it, and a URL that names an output the
- * evaluator no longer writes selects the first output with no label.
+ * kept in the URL. A label belongs to the output it was picked from, so the URL
+ * names both, choosing another output clears the label, and a URL that names an
+ * output the evaluator no longer writes selects the first output with no label.
  */
 export function useEvaluationResultSelection(
   resultAnnotations: ReadonlyArray<ProjectEvaluatorResultAnnotation>
@@ -55,6 +39,7 @@ export function useEvaluationResultSelection(
     outputParam == null
       ? primaryAnnotation
       : resultAnnotations.find(({ name }) => name === outputParam);
+  const shownAnnotation = resultAnnotation ?? primaryAnnotation;
   const label =
     resultAnnotation == null
       ? null
@@ -66,20 +51,16 @@ export function useEvaluationResultSelection(
     outputName,
     label: nextLabel,
   }: {
-    outputName: string | null;
+    outputName: string;
     label: string | null;
   }) => {
     const nextSearchParams = new URLSearchParams(searchParams);
-    setOrDeleteParam({
-      searchParams: nextSearchParams,
-      name: PROJECT_EVALUATOR_OUTPUT_PARAM,
-      value: outputName,
-    });
-    setOrDeleteParam({
-      searchParams: nextSearchParams,
-      name: PROJECT_EVALUATOR_LABEL_PARAM,
-      value: nextLabel,
-    });
+    nextSearchParams.set(PROJECT_EVALUATOR_OUTPUT_PARAM, outputName);
+    if (nextLabel == null) {
+      nextSearchParams.delete(PROJECT_EVALUATOR_LABEL_PARAM);
+    } else {
+      nextSearchParams.set(PROJECT_EVALUATOR_LABEL_PARAM, nextLabel);
+    }
     startTransition(async () => {
       setOptimisticLabel(nextLabel);
       // Awaited so that the transition, and with it the optimistic label,
@@ -89,7 +70,7 @@ export function useEvaluationResultSelection(
     });
   };
   return {
-    resultAnnotation: resultAnnotation ?? primaryAnnotation,
+    resultAnnotation: shownAnnotation,
     label,
     optimisticLabel,
     isPending,
@@ -99,9 +80,6 @@ export function useEvaluationResultSelection(
       }
     },
     selectLabel: (nextLabel) =>
-      selectResults({
-        outputName: resultAnnotation == null ? null : outputParam,
-        label: nextLabel,
-      }),
+      selectResults({ outputName: shownAnnotation.name, label: nextLabel }),
   };
 }

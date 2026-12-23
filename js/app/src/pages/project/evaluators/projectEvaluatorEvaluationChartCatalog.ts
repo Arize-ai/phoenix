@@ -1,4 +1,6 @@
 import type { ChartSelectorOption } from "@phoenix/components/chart";
+import type { ProjectEvaluatorResultAnnotation } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
+import type { EvaluatorKind } from "@phoenix/types";
 
 /** The charts a project evaluator's Evaluations tab can show above its table. */
 export type ProjectEvaluatorEvaluationChartKey =
@@ -51,16 +53,25 @@ export const DEFAULT_PROJECT_EVALUATOR_EVALUATION_CHART_KEYS: ProjectEvaluatorEv
 /**
  * The charts that can have data for an evaluator, in picker order.
  * @param params
- * @param params.hasLabels - whether the output on show can produce labels
- * @param params.hasCost - whether the evaluator calls a model
+ * @param params.evaluatorKind - code evaluators call no model, so have no cost
+ * @param params.outputConfig - the config of the output on show
+ * @param params.decisionScoring - how a decision evaluator scores that output;
+ * its yes/no answers are configured as scores but carry labels
  */
 export function listAvailableEvaluationCharts({
-  hasLabels,
-  hasCost,
+  evaluatorKind,
+  outputConfig,
+  decisionScoring,
 }: {
-  hasLabels: boolean;
-  hasCost: boolean;
+  evaluatorKind: EvaluatorKind;
+  outputConfig: ProjectEvaluatorResultAnnotation["config"];
+  decisionScoring?: { readonly includeLabel?: boolean };
 }): ProjectEvaluatorEvaluationChart[] {
+  const hasLabels =
+    decisionScoring == null
+      ? outputConfig?.annotationType !== "CONTINUOUS"
+      : decisionScoring.includeLabel !== false;
+  const hasCost = evaluatorKind === "DECISION" || evaluatorKind === "LLM";
   return EVALUATION_CHARTS.filter(
     ({ key }) => (key !== "labels" || hasLabels) && (key !== "cost" || hasCost)
   );

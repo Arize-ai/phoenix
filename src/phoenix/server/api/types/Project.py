@@ -2640,7 +2640,9 @@ class Project(Node):
             )
         )
         if isinstance(annotation_name, str):
-            stmt = stmt.where(models.SpanAnnotation.name == annotation_name)
+            # With the traces between the project and the spans, SQLite would read every
+            # annotation ever written under the name to find the ones in the time range.
+            stmt = stmt.where(models.NotIndexed(models.SpanAnnotation.name) == annotation_name)
         return await _annotation_metrics_time_series(
             db=info.context.db,
             stmt=stmt,

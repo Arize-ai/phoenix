@@ -15,10 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from phoenix.db import models
+from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.evaluators.results.annotations import (
     EVALUATOR_RESULT_LEVELS,
     TimeWindow,
-    evaluator_annotation_rows,
     project_annotation_rows,
 )
 
@@ -71,21 +71,20 @@ async def list_evaluated_targets(
     Returns:
         The targets, ordered by start time and then row id, both descending.
     """
+    if time_range.start is None:
+        raise BadRequest("Start time is required")
     level = EVALUATOR_RESULT_LEVELS[evaluation_target]
-    stmt = evaluator_annotation_rows(
-        level.entity_id.label("target_rowid"),
-        level.time_col.label("start_time"),
-        project_rowid=project_rowid,
-        evaluation_target=evaluation_target,
-        annotation_names=annotation_names
-        if result_label is None
-        else [result_label.annotation_name],
-        time_range=time_range,
-    )
-    if result_label is not None:
-        annotation = level.annotation
+    annotation = level.annotation
+    target_rowid = level.entity.id
+    if result_label is None:
+        has_result = exists().where(
+            level.annotation_onclause, annotation.name.in_(annotation_names)
+        )
+    else:
         newer = aliased(annotation)
-        stmt = stmt.where(
+        has_result = exists().where(
+            level.annotation_onclause,
+            annotation.name == result_label.annotation_name,
             annotation.label == result_label.label,
             ~exists().where(
                 getattr(newer, level.entity_id.key) == level.entity_id,
@@ -96,18 +95,26 @@ async def list_evaluated_targets(
                 ),
             ),
         )
+    # Looking for a result on each target, newest target first, stops at the limit. Joining the
+    # annotations instead would read and sort every result in the range for each page.
+    stmt = select(target_rowid.label("target_rowid"), level.time_col.label("start_time"))
+    if level.joins_trace:
+        stmt = stmt.join_from(
+            level.entity, models.Trace, onclause=models.Span.trace_rowid == models.Trace.id
+        )
+    stmt = stmt.where(
+        level.project_col == project_rowid,
+        time_range.start <= level.time_col,
+        has_result.correlate(level.entity),
+    )
+    if time_range.end:
+        stmt = stmt.where(level.time_col < time_range.end)
     if after is not None:
         stmt = stmt.where(
-            or_(
-                level.time_col < after.start_time,
-                and_(level.time_col == after.start_time, level.entity_id < after.target_rowid),
-            )
+            level.time_col <= after.start_time,
+            or_(level.time_col < after.start_time, target_rowid < after.target_rowid),
         )
-    stmt = (
-        stmt.group_by(level.entity_id, level.time_col)
-        .order_by(level.time_col.desc(), level.entity_id.desc())
-        .limit(limit)
-    )
+    stmt = stmt.order_by(level.time_col.desc(), target_rowid.desc()).limit(limit)
     return [
         EvaluatedTarget(target_rowid=row.target_rowid, start_time=row.start_time)
         for row in await session.execute(stmt)

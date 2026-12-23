@@ -1,12 +1,9 @@
-import { useState } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
 import { useConfigLabelColors } from "@phoenix/components/annotation/annotationLabelColors";
 import {
   ChartEmptyStateOverlay,
   ChartPanel,
-  ChartViewMenu,
-  ChartViewMenuField,
   DeferredChartPanel,
 } from "@phoenix/components/chart";
 import { useTimeRangeSelectionKey } from "@phoenix/components/datetime";
@@ -19,14 +16,8 @@ import type {
 import {
   LabelBreakdownChart,
   type LabelBreakdownSegment,
-  type LabelBreakdownView,
 } from "@phoenix/pages/project/evaluators/LabelBreakdownChart";
 import { formatResultLabel } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
-
-const VIEWS: ReadonlyArray<{ id: LabelBreakdownView; label: string }> = [
-  { id: "donut", label: "Donut" },
-  { id: "bar", label: "Bar" },
-];
 
 type TopLabelsProps = {
   projectEvaluatorId: string;
@@ -45,7 +36,6 @@ export function ProjectEvaluatorTopLabelsPanel({
   subtitle,
   ...props
 }: TopLabelsProps & { title: string; subtitle: string }) {
-  const [view, setView] = useState<LabelBreakdownView>("donut");
   const timeRangeSelectionKey = useTimeRangeSelectionKey();
   return (
     <DeferredChartPanel title={title} subtitle={subtitle} fillHeight>
@@ -55,18 +45,8 @@ export function ProjectEvaluatorTopLabelsPanel({
         title={title}
         subtitle={subtitle}
         fillHeight
-        actions={
-          <ChartViewMenu aria-label="Choose label chart view">
-            <ChartViewMenuField
-              label="View"
-              options={VIEWS}
-              selectedKey={view}
-              onSelectionChange={setView}
-            />
-          </ChartViewMenu>
-        }
       >
-        <TopLabels {...props} view={view} />
+        <TopLabels {...props} />
       </ChartPanel>
     </DeferredChartPanel>
   );
@@ -78,8 +58,7 @@ function TopLabels({
   timeRange,
   selectedLabel,
   onSelectedLabelChange,
-  view,
-}: TopLabelsProps & { view: LabelBreakdownView }) {
+}: TopLabelsProps) {
   const visibleTimeRange = useFrozenWhileHidden(timeRange);
   const data = useLazyLoadQuery<ProjectEvaluatorTopLabelsPanelQuery>(
     graphql`
@@ -129,7 +108,6 @@ function TopLabels({
       {segments.length === 0 ? null : (
         <LabelBreakdownChart
           segments={segments}
-          view={view}
           selectedLabel={selectedLabel}
           onSelectedLabelChange={onSelectedLabelChange}
         />
@@ -146,7 +124,7 @@ function TopLabels({
  * @param params.distribution - the output's results in the time range
  * @param params.getLabelColors - one color per label, in order
  */
-function getLabelSegments({
+export function getLabelSegments({
   distribution,
   getLabelColors,
 }: {

@@ -153,18 +153,14 @@ describe("revalidateUnlessOnlyEvaluationSelectionChanges", () => {
 
   it.each([
     {
-      change: "a new label",
-      nextSearch: "?timeRangeKey=7d&evaluationLabel=rude",
+      change: "a new output and label",
+      nextSearch:
+        "?timeRangeKey=7d&evaluationOutput=judge.tone&evaluationLabel=rude",
       expected: false,
     },
     {
       change: "a new time range",
       nextSearch: "?timeRangeKey=1h",
-      expected: true,
-    },
-    {
-      change: "a new label and time range",
-      nextSearch: "?timeRangeKey=1h&evaluationLabel=rude",
       expected: true,
     },
     {

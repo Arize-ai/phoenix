@@ -1712,9 +1712,9 @@ class ProjectEvaluator(Node):
         time_range: TimeRange,
         time_bin_config: Optional[TimeBinConfig] = UNSET,
     ) -> EvaluationCountTimeSeries:
-        start, end = closed_time_range(time_range)
+        start, _ = closed_time_range(time_range)
         counts = await info.context.data_loaders.project_evaluator_evaluation_counts.load(
-            (self.id, start, end, TimeBucketSpec.from_config(time_bin_config))
+            (self.id, start, time_range.end or None, TimeBucketSpec.from_config(time_bin_config))
         )
         return EvaluationCountTimeSeries(
             data=[

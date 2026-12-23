@@ -1,5 +1,4 @@
 import contextlib
-import re
 from datetime import datetime, timedelta, timezone
 from secrets import token_hex
 from typing import Any, AsyncIterator, Optional, Sequence, Union
@@ -7,7 +6,6 @@ from unittest.mock import patch
 
 import httpx2
 import pytest
-import sqlalchemy
 from asgi_lifespan import LifespanManager
 from sqlalchemy import select, update
 from strawberry.relay import GlobalID
@@ -57,7 +55,14 @@ from phoenix.server.evaluators.services.project_bindings import (
     apply_project_evaluator_patch,
 )
 from phoenix.server.types import DbSessionFactory, LastUpdatedAt
-from tests.unit._helpers import _add_project, _add_span, _add_trace, _user_role_id
+from tests.unit._helpers import (
+    _add_project,
+    _add_span,
+    _add_trace,
+    _count_reads_of,
+    _explain_reads_of,
+    _user_role_id,
+)
 from tests.unit.conftest import (
     TestBulkInserter,
     patch_dml_event_handler,
@@ -3535,37 +3540,8 @@ class TestProjectEvaluatorAnnotationScoreMetrics:
         window's summary from another, and each reads span_annotations once in its query
         plan. Re-reading the scoped annotation join in each aggregate made the page take
         minutes on large projects."""
-        reads_by_statement: list[int] = []
-
-        def count_annotation_reads(
-            conn: Any,
-            cursor: Any,
-            statement: str,
-            parameters: Any,
-            context: Any,
-            executemany: bool,
-        ) -> None:
-            if "span_annotations" not in statement:
-                return
-            explain_cursor = conn.connection.cursor()
-            try:
-                if conn.dialect.name == "sqlite":
-                    explain_cursor.execute("EXPLAIN QUERY PLAN " + statement, parameters)
-                    steps = [row[3] for row in explain_cursor.fetchall()]
-                    pattern = r"(SCAN|SEARCH) span_annotations\b"
-                else:
-                    explain_cursor.execute("EXPLAIN " + statement, parameters)
-                    steps = [row[0] for row in explain_cursor.fetchall()]
-                    pattern = r".*\bon span_annotations\b"
-            finally:
-                explain_cursor.close()
-            reads_by_statement.append(sum(bool(re.match(pattern, step)) for step in steps))
-
         window_start = _test_data["window_start"]
-        sqlalchemy.event.listen(
-            sqlalchemy.engine.Engine, "before_cursor_execute", count_annotation_reads
-        )
-        try:
+        with _explain_reads_of("span_annotations") as plans:
             resp = await gql_client.execute(
                 """query ($id: ID!, $timeRange: TimeRange!, $timeBinConfig: TimeBinConfig!) {
                     node(id: $id) {
@@ -3590,12 +3566,8 @@ class TestProjectEvaluatorAnnotationScoreMetrics:
                     "timeBinConfig": {"scale": "DAY", "utcOffsetMinutes": 0},
                 },
             )
-        finally:
-            sqlalchemy.event.remove(
-                sqlalchemy.engine.Engine, "before_cursor_execute", count_annotation_reads
-            )
         assert not resp.errors
-        assert reads_by_statement == [1, 1]
+        assert [_count_reads_of("span_annotations", plan) for plan in plans] == [1, 1]
 
     async def test_open_end_requires_an_explicit_previous_window(
         self, _test_data: dict[str, Any], gql_client: AsyncGraphQLClient
@@ -3975,14 +3947,25 @@ class TestProjectEvaluatorEvaluations:
             outside_trace = await _add_trace(
                 session, project, start_time=self._START - timedelta(hours=1)
             )
+            end_trace = await _add_trace(
+                session, project, start_time=self._START + timedelta(days=1)
+            )
+            other_project_trace = await _add_trace(
+                session, await _add_project(session), start_time=self._START
+            )
             early_span = await _add_span(session, early_trace)
             late_spans = [await _add_span(session, late_trace) for _ in range(2)]
-            outside_span = await _add_span(session, outside_trace)
+            outside_spans = [
+                await _add_span(session, trace)
+                for trace in (outside_trace, end_trace, other_project_trace)
+            ]
+            other_name_span = await _add_span(session, early_trace)
             session.add_all(
                 [
                     self._span_annotation(early_span, label="pass"),
                     *(self._span_annotation(span, label="fail") for span in late_spans),
-                    self._span_annotation(outside_span, label="pass"),
+                    *(self._span_annotation(span, label="pass") for span in outside_spans),
+                    self._span_annotation(other_name_span, name="other", label="pass"),
                 ]
             )
             await session.flush()
@@ -4006,6 +3989,25 @@ class TestProjectEvaluatorEvaluations:
         ]
         assert [node["results"][0]["label"] for node in nodes] == ["fail", "fail", "pass"]
         assert datetime.fromisoformat(nodes[-1]["startTime"]) == self._START
+
+    async def test_reads_the_newest_traces_first(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        """A page stops at its limit instead of reading every result in the time range."""
+        if db.dialect is not SupportedSQLDialect.SQLITE:
+            pytest.skip("PostgreSQL plans depend on table statistics")
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(session, evaluation_target="SPAN")
+
+        for filter in (None, {"annotationName": "quality", "label": "pass"}):
+            with _explain_reads_of("span_annotations") as plans:
+                await self._query(gql_client, project_evaluator.id, filter=filter)
+
+            [plan] = plans
+            assert "ix_traces_project_rowid_start_time" in plan[0]
+            assert "USE TEMP B-TREE FOR ORDER BY" not in plan
 
     async def test_returns_the_latest_result_per_name_with_the_primary_first(
         self,
@@ -4056,13 +4058,14 @@ class TestProjectEvaluatorEvaluations:
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
     ) -> None:
-        # (depth results oldest first, clarity result)
+        # (depth results by row id, clarity result)
         targets: list[tuple[tuple[str, ...], str]] = [
             (("fail",), "pass"),
             (("fail", "pass"), "fail"),  # corrected since
             (("pass", "fail"), "pass"),
             (("pass",), "fail"),
             (("fail", "fail"), "fail"),
+            (("pass", "fail"), "pass"),  # the first row was updated last
         ]
         async with db() as session:
             project_evaluator = await self._add_project_evaluator(
@@ -4082,7 +4085,9 @@ class TestProjectEvaluatorEvaluations:
                 session.add(
                     self._span_annotation(span, name="quality.clarity", label=clarity_label)
                 )
-                # The same update time, so the row id decides which one is the latest.
+                # Up to the last target the update times are the same, so the row id decides
+                # which result is the latest.
+                is_last = hour == len(targets) - 1
                 for index, label in enumerate(depth_labels):
                     session.add(
                         self._span_annotation(
@@ -4090,7 +4095,7 @@ class TestProjectEvaluatorEvaluations:
                             name="quality.depth",
                             label=label,
                             identifier=str(index),
-                            updated_at=self._START,
+                            updated_at=self._START - timedelta(hours=index if is_last else 0),
                         )
                     )
                     await session.flush()
@@ -4115,7 +4120,7 @@ class TestProjectEvaluatorEvaluations:
             return [str(GlobalID("Span", str(spans[index].id))) for index in indexes]
 
         assert await list_target_ids("quality.depth", "fail") == ids(4, 2, 0)
-        assert await list_target_ids("quality.depth", "pass") == ids(3, 1)
+        assert await list_target_ids("quality.depth", "pass") == ids(5, 3, 1)
         assert await list_target_ids("quality.clarity", "fail") == ids(4, 3, 1)
         assert await list_target_ids("quality.depth", "absent") == []
 

@@ -8,7 +8,6 @@ import {
   ChartTooltip,
   ChartTooltipItem,
   defaultTooltipProps,
-  SegmentChart,
 } from "@phoenix/components/chart";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import {
@@ -16,8 +15,6 @@ import {
   intFormatter,
   intShortFormatter,
 } from "@phoenix/utils/numberFormatUtils";
-
-export type LabelBreakdownView = "donut" | "bar";
 
 export type LabelBreakdownSegment = {
   /** The label to select; null for a group of results that can't be selected. */
@@ -34,12 +31,6 @@ const breakdownCSS = css`
   width: 100%;
   height: 100%;
   min-height: 0;
-
-  &[data-view="bar"] {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--global-dimension-size-100);
-  }
 
   .label-breakdown__donut {
     position: relative;
@@ -65,7 +56,6 @@ const breakdownCSS = css`
     display: flex;
     flex-direction: column;
     min-width: 0;
-    min-height: 0;
     max-height: 100%;
     margin: 0;
     padding: 0;
@@ -128,18 +118,16 @@ function BreakdownTooltip({ active, payload }: TooltipContentProps) {
 }
 
 /**
- * How results divide between labels, as a donut or one segmented bar, over a
- * legend with each label's count and share. Choosing a label in the donut or
- * the legend selects it, and choosing it again clears the selection.
+ * How results divide between labels, as a donut beside a legend with each
+ * label's count and share. Choosing a label in the donut or the legend selects
+ * it, and choosing it again clears the selection.
  */
 export function LabelBreakdownChart({
   segments,
-  view,
   selectedLabel,
   onSelectedLabelChange,
 }: {
   segments: ReadonlyArray<LabelBreakdownSegment>;
-  view: LabelBreakdownView;
   selectedLabel: string | null;
   onSelectedLabelChange: (label: string | null) => void;
 }) {
@@ -154,55 +142,43 @@ export function LabelBreakdownChart({
     }
   };
   return (
-    <div css={breakdownCSS} data-view={view}>
-      {view === "donut" ? (
-        <div className="label-breakdown__donut">
-          <ChartResponsiveContainer>
-            <PieChart accessibilityLayer={false}>
-              <Pie
-                data={[...segments]}
-                dataKey="count"
-                nameKey="name"
-                innerRadius="64%"
-                outerRadius="100%"
-                startAngle={90}
-                endAngle={-270}
-                stroke="var(--chart-panel-background-color)"
-                strokeWidth={2}
-                rootTabIndex={-1}
-                isAnimationActive={false}
-                onClick={(_, index) => toggleSegment(segments[index])}
-              >
-                {segments.map((segment) => (
-                  <Cell
-                    key={segment.name}
-                    className="label-breakdown__segment"
-                    data-selectable={segment.label != null}
-                    fill={getSegmentColor(segment)}
-                  />
-                ))}
-              </Pie>
-              <Tooltip {...defaultTooltipProps} content={BreakdownTooltip} />
-            </PieChart>
-          </ChartResponsiveContainer>
-          <div className="label-breakdown__total">
-            <Text weight="heavy">{intShortFormatter(total)}</Text>
-            <Text size="XS" color="text-700">
-              results
-            </Text>
-          </div>
+    <div css={breakdownCSS}>
+      <div className="label-breakdown__donut">
+        <ChartResponsiveContainer>
+          <PieChart accessibilityLayer={false}>
+            <Pie
+              data={[...segments]}
+              dataKey="count"
+              nameKey="name"
+              innerRadius="64%"
+              outerRadius="100%"
+              startAngle={90}
+              endAngle={-270}
+              stroke="var(--chart-panel-background-color)"
+              strokeWidth={2}
+              rootTabIndex={-1}
+              isAnimationActive={false}
+              onClick={(_, index) => toggleSegment(segments[index])}
+            >
+              {segments.map((segment) => (
+                <Cell
+                  key={segment.name}
+                  className="label-breakdown__segment"
+                  data-selectable={segment.label != null}
+                  fill={getSegmentColor(segment)}
+                />
+              ))}
+            </Pie>
+            <Tooltip {...defaultTooltipProps} content={BreakdownTooltip} />
+          </PieChart>
+        </ChartResponsiveContainer>
+        <div className="label-breakdown__total">
+          <Text weight="heavy">{intShortFormatter(total)}</Text>
+          <Text size="XS" color="text-700">
+            results
+          </Text>
         </div>
-      ) : (
-        <SegmentChart
-          height={12}
-          minimumSegmentPercentage={1}
-          segments={segments.map((segment) => ({
-            name: segment.name,
-            value: segment.count,
-            color: getSegmentColor(segment),
-          }))}
-        />
-      )}
+      </div>
       <ul className="label-breakdown__legend">
         {segments.map((segment) => (
           <li key={`${segment.label == null} ${segment.name}`}>

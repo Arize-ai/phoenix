@@ -191,6 +191,11 @@ function ProjectAnnotationMetricsPanel({
             }
             labelColors={getLabelColors(series.labels)}
             selectedLabel={selectedLabel}
+            emptyStateMessage={
+              selectedLabel == null
+                ? undefined
+                : "No results with this label in this time range"
+            }
             renderTooltipHeader={(point) => (
               <Text weight="heavy" size="S">
                 {fullTimeFormatter(new Date(point.x))}
@@ -280,7 +285,7 @@ export function ProjectAnnotationMetricPanel({
   const header = getAnnotationPanelHeader(props);
   const timeRangeSelectionKey = useTimeRangeSelectionKey();
   return (
-    <ErrorBoundary>
+    <ErrorBoundary resetKey={timeRangeSelectionKey}>
       <Suspense
         key={timeRangeSelectionKey}
         fallback={

@@ -101,15 +101,11 @@ export function ProjectEvaluatorEvaluationsView({
   const timeRangeSelectionKey = useTimeRangeSelectionKey();
   const { kind, scoringConfig } = data.evaluator;
   // A decision's outputs and scoring settings both follow its questions' order.
-  const decisionScoring =
-    scoringConfig?.questions[resultAnnotations.indexOf(resultAnnotation)];
   const availableCharts = listAvailableEvaluationCharts({
-    // A decision's yes/no answers are configured as scores but carry labels.
-    hasLabels:
-      decisionScoring == null
-        ? resultAnnotation.config?.annotationType !== "CONTINUOUS"
-        : decisionScoring.includeLabel !== false,
-    hasCost: kind === "DECISION" || kind === "LLM",
+    evaluatorKind: kind,
+    outputConfig: resultAnnotation.config,
+    decisionScoring:
+      scoringConfig?.questions[resultAnnotations.indexOf(resultAnnotation)],
   });
   const filter =
     label == null ? null : { annotationName: resultAnnotation.name, label };

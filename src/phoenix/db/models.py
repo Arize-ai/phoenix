@@ -1261,6 +1261,33 @@ class Span(HasId):
     )
 
 
+class NotIndexed(expression.FunctionElement[Any]):
+    """A column's value, which SQLite can't look up in an index on the column.
+
+    SQLite has no table statistics to choose between indexes, so a filter on this instead of
+    the column leaves it the other conditions to start from. On PostgreSQL this is the column.
+    """
+
+    # See https://docs.sqlalchemy.org/en/20/core/compiler.html
+    inherit_cache = True
+    name = "not_indexed"
+
+    def __init__(self, column: Any) -> None:
+        super().__init__(column)
+        self.type = column.type
+
+
+@compiles(NotIndexed)
+def _(element: Any, compiler: SQLCompiler, **kw: Any) -> str:
+    return compiler.process(list(element.clauses)[0], **kw)
+
+
+@compiles(NotIndexed, "sqlite")
+def _(element: Any, compiler: SQLCompiler, **kw: Any) -> str:
+    # See https://www.sqlite.org/optoverview.html#disqualifying_where_clause_terms_using_unary_
+    return f"+{compiler.process(list(element.clauses)[0], **kw)}"
+
+
 class LatencyMs(expression.FunctionElement[float]):
     # See https://docs.sqlalchemy.org/en/20/core/compiler.html
     inherit_cache = True

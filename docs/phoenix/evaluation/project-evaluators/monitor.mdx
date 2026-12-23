@@ -68,12 +68,14 @@ Each row of the **Evaluations** tab is a span, trace, or session and its results
 | Chart | Content | Time axis |
 | --- | --- | --- |
 | **Evaluation results** | Scores or labels over time. | The start of the evaluated trace or session. |
-| **Top labels** | The count and share of the most frequent labels, as a donut or a bar. If there are more than seven labels, **Other labels (grouped)** contains the less frequent labels. Outputs that are configured as a score do not have this chart, unless a decision evaluator adds a label to them. | |
+| **Top labels** | The count and share of the most frequent labels. If there are more than seven labels, **Other labels (grouped)** contains the less frequent labels. Outputs that are configured as a score do not have this chart, unless a decision evaluator adds a label to them. | |
 | **Evaluations by status** | Evaluated and failed evaluations over time. | The time that the evaluation ran. |
 | **Evaluation cost** | The model cost over time. Code evaluators do not have this chart. | The time that the evaluation ran. |
 | **Evaluation latency** | The latency percentiles over time. This chart is off by default. | The time that the evaluation ran. |
 
 The cost and latency charts use the traces of the evaluator. Evaluations that run with tracing off are not included.
+
+If a span, trace, or session has more than one annotation with the name of the evaluator, **Evaluation results** uses their average. **Top labels** and the table use the most recent annotation.
 
 - To filter the table by a label, select the label in **Top labels**. **Evaluation results** then shows only the share of that label. To clear the filter, select the label again. You cannot select **Other labels (grouped)**.
 - To see a shorter time range, drag across a chart. The time range of the page changes.
