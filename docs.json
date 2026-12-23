@@ -43,8 +43,9 @@
     }
   },
   "integrations": {
-    "gtm": {
-      "tagId": "GTM-W96XM35"
+    "onetrust": {
+      "domainScript": "01a1a788-071d-72cc-bd08-e4bf7b369dfb",
+      "categoryId": "C0002"
     }
   },
   "favicon": "/docs/favicon.png",
