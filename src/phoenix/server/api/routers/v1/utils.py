@@ -2,7 +2,7 @@ from typing import Annotated, Any, Collection, Generic, Optional, TypedDict, Typ
 
 from fastapi import HTTPException, Request
 from pydantic import Field
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 from strawberry.relay import GlobalID
@@ -157,6 +157,8 @@ def add_text_csv_content_to_responses(
 async def get_project_by_identifier(
     session: AsyncSession,
     project_identifier: str,
+    *,
+    access_filter: ColumnElement[bool] = true(),
 ) -> models.Project:
     """
     Get a project by its ID or name.
@@ -164,6 +166,7 @@ async def get_project_by_identifier(
     Args:
         session: The database session.
         project_identifier: The project ID or name.
+        access_filter: Restrict the lookup to visible projects.
 
     Returns:
         The project object.
@@ -188,6 +191,7 @@ async def get_project_by_identifier(
         stmt = select(models.Project).where(
             models.Project.name == name,
             models.Project.deleted_at.is_(None),
+            access_filter,
         )
         project = await session.scalar(stmt)
         if project is None:
@@ -200,6 +204,7 @@ async def get_project_by_identifier(
             select(models.Project).where(
                 models.Project.id == id_,
                 models.Project.deleted_at.is_(None),
+                access_filter,
             )
         )
         if project is None:

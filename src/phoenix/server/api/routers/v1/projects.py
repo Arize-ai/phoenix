@@ -2,7 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, false, select, true
 from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
 from starlette.requests import Request
@@ -15,6 +15,7 @@ from phoenix.db.helpers import (
     exclude_experiment_projects,
     exclude_project_evaluator_trace_projects,
 )
+from phoenix.server.access_policy_filters import project_access_filter
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
@@ -29,6 +30,7 @@ from phoenix.server.api.types.ProjectTraceRetentionPolicy import (
     ProjectTraceRetentionPolicy as ProjectTraceRetentionPolicyNodeType,
 )
 from phoenix.server.authorization import is_not_locked, require_admin
+from phoenix.server.bearer_auth import PhoenixUser
 from phoenix.server.cleanup.lifecycle import tombstone_project
 from phoenix.server.dml_event import ProjectDeleteEvent, SpanDeleteEvent
 
@@ -66,6 +68,14 @@ class UpdateProjectRequestBody(V1RoutesBaseModel):
 
 class UpdateProjectResponseBody(ResponseBody[Project]):
     pass
+
+
+def _project_read_filter(request: Request) -> ColumnElement[bool]:
+    if not request.app.state.authentication_enabled:
+        return true()
+    if not isinstance(request.user, PhoenixUser):
+        return false()
+    return project_access_filter(user_id=int(request.user.identity), permission="read")
 
 
 @router.get(
@@ -129,7 +139,7 @@ async def get_projects(
     """  # noqa: E501
     stmt = (
         select(models.Project)
-        .where(models.Project.deleted_at.is_(None))
+        .where(models.Project.deleted_at.is_(None), _project_read_filter(request))
         .order_by(models.Project.id.desc())
     )
     if not include_experiment_projects:
@@ -201,7 +211,9 @@ async def get_project(
         HTTPException: If the project identifier format is invalid or the project is not found.
     """  # noqa: E501
     async with request.app.state.db() as session:
-        project = await get_project_by_identifier(session, project_identifier)
+        project = await get_project_by_identifier(
+            session, project_identifier, access_filter=_project_read_filter(request)
+        )
     data = _to_project_response(project)
     return GetProjectResponseBody(data=data)
 
