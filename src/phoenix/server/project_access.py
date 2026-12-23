@@ -146,6 +146,8 @@ def _matches_user_group_attributes(
     policy = models.AccessPolicy
     membership = models.UserGroupMembership
     user_group_attribute = models.UserGroupAttribute
+    is_user_group_subject = policy.subject_type == "group"
+
     matches_user_group_id = user_group_attribute.user_group_id == membership.user_group_id
     matches_subject_attribute_key = user_group_attribute.key == policy.subject_attribute_key
     user_group_attribute_values = (
@@ -153,21 +155,23 @@ def _matches_user_group_attributes(
         .where(matches_user_group_id, matches_subject_attribute_key)
         .correlate(policy, membership)
     )
+
+    matches_user_id = membership.user_id == user_id
     # A grant scoped to one group cannot borrow attributes from another membership.
+    matches_policy_user_group = or_(
+        policy.user_group_id.is_(None), policy.user_group_id == membership.user_group_id
+    )
+    matches_attribute_values = _matches_attribute_values(
+        subject_attribute_values=user_group_attribute_values,
+        resource_attribute_values=resource_attribute_values,
+    )
     has_matching_membership = (
         select(membership.user_group_id)
-        .where(
-            membership.user_id == user_id,
-            or_(policy.user_group_id.is_(None), policy.user_group_id == membership.user_group_id),
-            _matches_attribute_values(
-                subject_attribute_values=user_group_attribute_values,
-                resource_attribute_values=resource_attribute_values,
-            ),
-        )
+        .where(matches_user_id, matches_policy_user_group, matches_attribute_values)
         .correlate(policy, resource_model)
         .exists()
     )
-    return and_(policy.subject_type == "group", has_matching_membership)
+    return and_(is_user_group_subject, has_matching_membership)
 
 
 def _matches_attribute_values(
