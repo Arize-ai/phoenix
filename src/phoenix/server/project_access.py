@@ -124,12 +124,11 @@ def _matches_user_attributes(
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
     is_user_subject = policy.subject_type == "user"
+    matches_user_id = models.UserAttribute.user_id == user_id
+    matches_subject_attribute_key = models.UserAttribute.key == policy.subject_attribute_key
     user_attribute_values = (
         select(models.UserAttribute.value)
-        .where(
-            models.UserAttribute.user_id == user_id,
-            models.UserAttribute.key == policy.subject_attribute_key,
-        )
+        .where(matches_user_id, matches_subject_attribute_key)
         .correlate(policy)
     )
     return and_(
