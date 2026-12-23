@@ -178,14 +178,13 @@ def _matches_attribute_values(
 ) -> ColumnElement[bool]:
     """Require a shared value even for equality so two missing attributes never grant access."""
     operator = models.AccessPolicy.operator
+    has_shared_value = subject_attribute_values.intersect(resource_attribute_values).exists()
+    has_subject_only_values = subject_attribute_values.except_(resource_attribute_values).exists()
+    has_resource_only_values = resource_attribute_values.except_(subject_attribute_values).exists()
+    matches_exactly = and_(~has_subject_only_values, ~has_resource_only_values)
+    allows_partial_match = operator == "intersects"
+    requires_exact_match = operator == "equals"
     return and_(
-        subject_attribute_values.intersect(resource_attribute_values).exists(),
-        or_(
-            operator == "intersects",
-            and_(
-                operator == "equals",
-                ~subject_attribute_values.except_(resource_attribute_values).exists(),
-                ~resource_attribute_values.except_(subject_attribute_values).exists(),
-            ),
-        ),
+        has_shared_value,
+        or_(allows_partial_match, and_(requires_exact_match, matches_exactly)),
     )
