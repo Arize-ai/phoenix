@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T13:03:48Z",
-  "models_sha256": "fba949b03c608a2dc7fd38528781c0c5876ad7761cda43dbbe535cf6dad7fe47",
+  "generated_at": "2026-12-23T13:04:03Z",
+  "models_sha256": "1369a7179c196923e773f6a26969bea485ce405214dbaef996728a8ad45ed9e6",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -15118,6 +15118,29 @@
     {
       "name": "mistral/deepseek-v4-1-flash-1017",
       "name_pattern": "deepseek-v4-1-flash-1017",
+      "source": "litellm",
+      "provider": "mistralai",
+      "token_prices": [
+        {
+          "base_rate": 3e-7,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 1.2e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 7e-9,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "mistral/deepseek-v4-1-flash-1214",
+      "name_pattern": "deepseek-v4-1-flash-1214",
       "source": "litellm",
       "provider": "mistralai",
       "token_prices": [
