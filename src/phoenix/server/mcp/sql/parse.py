@@ -1419,6 +1419,12 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
         message = _REFUSED_NODE_CLASSES.get(type(node))
         if message is not None:
             return AdmissionResult(AdmissionOutcome.UNSUPPORTED_SYNTAX, message)
+        if isinstance(node, exp.Table) and node.args.get("rows_from"):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                "Analytics SQL cannot verify the output columns of ROWS FROM. "
+                "For a single function, call it directly in FROM.",
+            )
         # SQLGlot emits a Var's text verbatim, even one parsed from a quoted identifier.
         if (
             isinstance(node, exp.Var)
