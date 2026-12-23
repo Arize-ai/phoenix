@@ -19,6 +19,7 @@ export const ModelProviders: Record<ModelProvider, string> = {
   TOGETHER: "Together",
   ZAI: "Z.ai",
   META: "Meta",
+  OPENROUTER: "OpenRouter",
   TYPESAFE: "TypeSafe",
 };
 
@@ -85,6 +86,7 @@ export const ProviderToCredentialsConfigMap: Record<
   TOGETHER: [{ envVarName: "TOGETHER_API_KEY", isRequired: true }],
   ZAI: [{ envVarName: "ZAI_API_KEY", isRequired: true }],
   META: [{ envVarName: "META_API_KEY", isRequired: true }],
+  OPENROUTER: [{ envVarName: "OPENROUTER_API_KEY", isRequired: true }],
   TYPESAFE: [{ envVarName: "TYPESAFE_API_KEY", isRequired: true }],
   AWS: [
     { envVarName: "AWS_ACCESS_KEY_ID", isRequired: true },
@@ -176,6 +178,7 @@ export const STRING_TO_PROVIDER_MAP: Readonly<Record<string, ModelProvider>> = {
   together: "TOGETHER",
   zai: "ZAI",
   meta: "META",
+  openrouter: "OPENROUTER",
   typesafe: "TYPESAFE",
 } as const;
 

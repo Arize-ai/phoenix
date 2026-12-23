@@ -42,6 +42,9 @@ export const modelProviderToModelPrefixMap: Record<ModelProvider, string[]> = {
   TOGETHER: [],
   ZAI: ["glm"],
   META: ["muse"],
+  // OpenRouter ids are namespaced as vendor/model across the whole catalog, so
+  // there is no distinctive prefix to infer it from.
+  OPENROUTER: [],
   // Decision-only: a chat span must never infer it, as it has no chat invocation parameters
   TYPESAFE: [],
 };
