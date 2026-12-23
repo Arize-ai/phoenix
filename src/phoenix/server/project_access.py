@@ -69,7 +69,6 @@ def _matches_attribute_filter(
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
     resource_attribute = models.ResourceAttribute
-    membership = models.UserGroupMembership
     resource_values = (
         select(resource_attribute.value)
         .where(
@@ -82,6 +81,18 @@ def _matches_attribute_filter(
     matches_resource_attribute_value = resource_values.where(
         resource_attribute.value == policy.resource_attribute_value
     ).exists()
+    return or_(
+        policy.resource_attribute_key.is_(None),
+        and_(policy.subject_type.is_(None), matches_resource_attribute_value),
+        _matches_user_attributes(user_id=user_id, resource_values=resource_values),
+        _matches_group_attributes(
+            user_id=user_id, resource_model=resource_model, resource_values=resource_values
+        ),
+    )
+
+
+def _matches_user_attributes(*, user_id: int, resource_values: Select[str]) -> ColumnElement[bool]:
+    policy = models.AccessPolicy
     user_values = (
         select(models.UserAttribute.value)
         .where(
@@ -90,6 +101,17 @@ def _matches_attribute_filter(
         )
         .correlate(policy)
     )
+    return and_(
+        policy.subject_type == "user",
+        _matches_attribute_values(subject_values=user_values, resource_values=resource_values),
+    )
+
+
+def _matches_group_attributes(
+    *, user_id: int, resource_model: type[models.HasId], resource_values: Select[str]
+) -> ColumnElement[bool]:
+    policy = models.AccessPolicy
+    membership = models.UserGroupMembership
     group_attribute = models.UserGroupAttribute
     group_values = (
         select(group_attribute.value)
@@ -100,7 +122,7 @@ def _matches_attribute_filter(
         .correlate(policy, membership)
     )
     # A grant scoped to one group cannot borrow attributes from another membership.
-    matches_group_attributes = (
+    has_matching_membership = (
         select(membership.user_group_id)
         .where(
             membership.user_id == user_id,
@@ -110,15 +132,7 @@ def _matches_attribute_filter(
         .correlate(policy, resource_model)
         .exists()
     )
-    return or_(
-        policy.resource_attribute_key.is_(None),
-        and_(policy.subject_type.is_(None), matches_resource_attribute_value),
-        and_(
-            policy.subject_type == "user",
-            _matches_attribute_values(subject_values=user_values, resource_values=resource_values),
-        ),
-        and_(policy.subject_type == "group", matches_group_attributes),
-    )
+    return and_(policy.subject_type == "group", has_matching_membership)
 
 
 def _matches_attribute_values(
