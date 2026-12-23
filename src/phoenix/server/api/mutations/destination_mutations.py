@@ -65,7 +65,7 @@ class PatchWebhookDestinationInput:
         default=UNSET,
         description=(
             "Turning a destination off drops its pending deliveries, and it receives no events "
-            "while it is off."
+            "while it is off. A test event is still sent to it, once, with no retry."
         ),
     )
 
@@ -214,7 +214,11 @@ class DestinationMutationMixin:
         return DeleteDestinationMutationPayload(destination_id=input.destination_id, query=Query())
 
     @strawberry.mutation(
-        permission_classes=[IsNotReadOnly, IsNotViewer, IsAdminIfAuthEnabled, IsWebhooksEnabled]
+        description=(
+            "Sends a destination.test event to the destination, even while it is off. It is "
+            "tried once, with no retry."
+        ),
+        permission_classes=[IsNotReadOnly, IsNotViewer, IsAdminIfAuthEnabled, IsWebhooksEnabled],
     )  # type: ignore
     async def send_destination_test_event(
         self, info: Info[Context, None], input: SendDestinationTestEventInput

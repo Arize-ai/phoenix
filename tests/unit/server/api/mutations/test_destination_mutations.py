@@ -212,6 +212,24 @@ async def _count_rows(db: DbSessionFactory, table: type[models.Base]) -> int:
     return num_rows
 
 
+async def _send_due_deliveries(
+    db: DbSessionFactory,
+    *,
+    decrypt: Callable[[bytes], bytes],
+    dns: _FakeDns,
+    receive: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    worker = DeliveryWorker(
+        db,
+        decrypt=decrypt,
+        sender=WebhookSender(
+            allowed_hosts=(), transport=httpx2.MockTransport(receive), resolve_host=dns
+        ),
+    )
+    for task in await worker.claim_due_deliveries():
+        await task
+
+
 def _sign(*, secret: str, event_id: str, timestamp: str, body: bytes) -> str:
     """The signature a receiver computes as the Standard Webhooks specification describes."""
     key = b64decode(secret.removeprefix("whsec_"))
@@ -409,15 +427,7 @@ async def test_signing_secret_signs_the_requests_of_a_tag_change_end_to_end(
         requests.append(request)
         return httpx2.Response(200)
 
-    worker = DeliveryWorker(
-        db,
-        decrypt=EncryptionService().decrypt,
-        sender=WebhookSender(
-            allowed_hosts=(), transport=httpx2.MockTransport(receive), resolve_host=dns
-        ),
-    )
-    for task in await worker.claim_due_deliveries():
-        await task
+    await _send_due_deliveries(db, decrypt=EncryptionService().decrypt, dns=dns, receive=receive)
 
     (request,) = requests
     body = request.read()
@@ -768,8 +778,8 @@ async def test_turning_a_destination_off_deletes_its_pending_deliveries(
 
 
 @pytest.mark.usefixtures("webhooks_enabled")
-async def test_test_event_makes_one_delivery_to_that_destination_only(
-    db: DbSessionFactory, admin_secret_client: httpx2.AsyncClient
+async def test_test_event_is_sent_once_to_that_destination_only_even_while_it_is_off(
+    db: DbSessionFactory, auth_app: FastAPI, admin_secret_client: httpx2.AsyncClient, dns: _FakeDns
 ) -> None:
     gql_client = AsyncGraphQLClient(admin_secret_client)
     destination_ids = [
@@ -811,3 +821,18 @@ async def test_test_event_makes_one_delivery_to_that_destination_only(
         "actor": _admin_secret_actor(),
         "data": {},
     }
+    requests: list[httpx2.Request] = []
+
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(503)
+
+    await _send_due_deliveries(db, decrypt=auth_app.state.decrypt, dns=dns, receive=fail)
+
+    (request,) = requests
+    assert request.headers["webhook-id"] == event_id
+    sent = (await _execute(gql_client, _NODE, {"id": delivery["id"]}))["node"]
+    assert (sent["status"], sent["numAttempts"], sent["nextAttemptAt"]) == ("FAILED", 1, None)
+    assert [(attempt["statusCode"], attempt["errorType"]) for attempt in sent["attempts"]] == [
+        (503, "HTTP_ERROR")
+    ]

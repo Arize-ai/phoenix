@@ -4438,6 +4438,10 @@ type Mutation {
   createWebhookDestination(input: CreateWebhookDestinationInput!): CreateWebhookDestinationMutationPayload!
   patchWebhookDestination(input: PatchWebhookDestinationInput!): DestinationMutationPayload!
   deleteDestination(input: DeleteDestinationInput!): DeleteDestinationMutationPayload!
+
+  """
+  Sends a destination.test event to the destination, even while it is off. It is tried once, with no retry.
+  """
   sendDestinationTestEvent(input: SendDestinationTestEventInput!): SendDestinationTestEventMutationPayload!
   createDocumentAnnotations(input: [CreateDocumentAnnotationInput!]!): DocumentAnnotationMutationPayload!
   patchDocumentAnnotations(input: [PatchAnnotationInput!]!): DocumentAnnotationMutationPayload!
@@ -4900,7 +4904,7 @@ input PatchWebhookDestinationInput {
   eventTypes: [String!]
 
   """
-  Turning a destination off drops its pending deliveries, and it receives no events while it is off.
+  Turning a destination off drops its pending deliveries, and it receives no events while it is off. A test event is still sent to it, once, with no retry.
   """
   enabled: Boolean
 }
