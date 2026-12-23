@@ -84,16 +84,13 @@ if (!fs.existsSync(wasmCachedBinary)) {
   );
 }
 
-if (
-  process.env["PXI_E2E"] === "true" ||
-  process.env["PHOENIX_E2E_ENABLE_AGENT_ASSISTANT"] === "true"
-) {
+if (process.env["PHOENIX_E2E_ENABLE_AGENT_ASSISTANT"] === "true") {
   process.env["PHOENIX_ALLOW_EXTERNAL_RESOURCES"] = "True";
 } else {
   // The PXI assistant is enabled by default, which renders a floating action
   // button that overlaps and intercepts clicks in unrelated specs. Disable it
-  // for the standard e2e suite; PXI specs run with PXI_E2E=true and rely on the
-  // assistant being enabled.
+  // for the standard e2e suite; the app-frame project opts back in with
+  // PHOENIX_E2E_ENABLE_AGENT_ASSISTANT=true.
   process.env["PHOENIX_DISABLE_AGENT_ASSISTANT"] = "True";
   process.env["PHOENIX_ALLOW_EXTERNAL_RESOURCES"] = "False";
 }

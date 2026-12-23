@@ -35,7 +35,6 @@
     "lint:storybook": "tsx scripts/lint-storybook.ts",
     "preinstall": "npx only-allow pnpm",
     "pretest:e2e": "pnpm run build:deps && pnpm build",
-    "pretest:e2e:pxi": "pnpm run build:deps && pnpm build",
     "pretest:e2e:ui": "pnpm run build:deps && pnpm build",
     "prod": "pnpm run build:static && pnpm run build && pnpm run prod:server",
     "prod:server": "set -a && source ./.env && set +a && ../../scripts/uv.sh run phoenix serve",
@@ -44,7 +43,6 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:app-frame": "playwright test --project=app-frame --reporter=list",
-    "test:e2e:pxi": "PXI_E2E=true PHOENIX_PORT=16006 PHOENIX_GRPC_PORT=14317 playwright test tests/pxi --project=chromium --reporter=list",
     "test:e2e:ui": "playwright test --ui",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
@@ -125,10 +123,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "4.0.96",
     "@ai-sdk/google": "4.0.27",
     "@ai-sdk/mcp": "2.0.10",
-    "@ai-sdk/openai": "4.0.11",
     "@ai-sdk/otel": "^1.0.152",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
