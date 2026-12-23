@@ -17,6 +17,11 @@ PHOENIX_WEBHOOKS_ALLOWED_HOSTS."""
 _METADATA_ADDRESSES = frozenset(
     ip_address(address) for address in ("169.254.169.254", "fd00:ec2::254", "100.100.100.200")
 )
+_IPV4_CARRYING_NETWORKS = tuple(
+    IPv6Network(network) for network in ("::ffff:0:0/96", "64:ff9b::/96", "64:ff9b:1::/48", "::/96")
+)
+"""IPv4-mapped, NAT64 and IPv4-compatible addresses, which reach the IPv4 address in their last
+32 bits."""
 _DEFAULT_PORTS = {"https": 443, "http": 80}
 
 
@@ -77,21 +82,29 @@ async def check_url(
 def _may_send_to(
     address: _IPAddress, *, host_is_listed: bool, allowed_hosts: Sequence[AllowedHost]
 ) -> bool:
-    if _unmapped(address) in _METADATA_ADDRESSES:
+    address_forms = _list_address_forms(address)
+    if any(address_form in _METADATA_ADDRESSES for address_form in address_forms):
         return False
-    is_public = address.is_global and not address.is_multicast
+    is_public = all(
+        address_form.is_global and not address_form.is_multicast for address_form in address_forms
+    )
     return is_public or host_is_listed or _is_listed(address, allowed_hosts)
 
 
 def _is_listed(address: _IPAddress, allowed_hosts: Sequence[AllowedHost]) -> bool:
     return any(
-        _unmapped(address) in allowed_host
+        address_form in allowed_host
+        for address_form in _list_address_forms(address)
         for allowed_host in allowed_hosts
         if not isinstance(allowed_host, str)
     )
 
 
-def _unmapped(address: _IPAddress) -> _IPAddress:
-    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
-        return address.ipv4_mapped
-    return address
+def _list_address_forms(address: _IPAddress) -> tuple[_IPAddress, ...]:
+    """Returns the address, and the IPv4 address it reaches when it is an IPv6 address that
+    carries one."""
+    if isinstance(address, IPv6Address) and any(
+        address in network for network in _IPV4_CARRYING_NETWORKS
+    ):
+        return address, IPv4Address(int(address) & 0xFFFFFFFF)
+    return (address,)

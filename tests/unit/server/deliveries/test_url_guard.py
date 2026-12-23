@@ -56,6 +56,18 @@ def _resolve_to(addresses: Sequence[str]) -> ResolveHost:
             [ip_network("10.0.0.0/8")],
             id="http-for-listed-range",
         ),
+        pytest.param(
+            "https://[64:ff9b::5db8:d70e]/webhooks",
+            ["64:ff9b::5db8:d70e"],
+            [],
+            id="nat64-address-of-public-ipv4-address",
+        ),
+        pytest.param(
+            "http://[::1]:8080/webhooks",
+            ["::1"],
+            [ip_network("::1")],
+            id="listed-ipv6-loopback-address",
+        ),
     ],
 )
 async def test_public_and_listed_hosts_are_allowed(
@@ -99,6 +111,30 @@ async def test_public_and_listed_hosts_are_allowed(
             [_PUBLIC_ADDRESS],
             ["receiver.example.com"],
             id="other-scheme",
+        ),
+        pytest.param(
+            "https://[64:ff9b::a00:1]/",
+            ["64:ff9b::a00:1"],
+            [],
+            id="nat64-address-of-private-ipv4-address",
+        ),
+        pytest.param(
+            "https://[64:ff9b::c0a8:101]/",
+            ["64:ff9b::c0a8:101"],
+            [],
+            id="nat64-address-of-other-private-ipv4-address",
+        ),
+        pytest.param(
+            "https://[64:ff9b::a9fe:a9fe]/latest/meta-data/",
+            ["64:ff9b::a9fe:a9fe"],
+            [],
+            id="nat64-address-of-metadata-address",
+        ),
+        pytest.param(
+            "https://[::a9fe:a9fe]/",
+            ["::a9fe:a9fe"],
+            [],
+            id="ipv4-compatible-address-of-metadata-address",
         ),
     ],
 )
@@ -147,6 +183,24 @@ async def test_unlisted_private_hosts_and_http_are_blocked(
             ["::ffff:169.254.169.254"],
             [ip_network("169.254.0.0/16")],
             id="ipv4-mapped-metadata-address",
+        ),
+        pytest.param(
+            "http://receiver.internal/",
+            ["64:ff9b::a9fe:a9fe"],
+            [ip_network("::/0")],
+            id="nat64-metadata-address",
+        ),
+        pytest.param(
+            "http://receiver.internal/",
+            ["64:ff9b:1::a9fe:a9fe"],
+            [ip_network("::/0")],
+            id="local-use-nat64-metadata-address",
+        ),
+        pytest.param(
+            "http://receiver.internal/",
+            ["::a9fe:a9fe"],
+            [ip_network("::/0")],
+            id="ipv4-compatible-metadata-address",
         ),
         pytest.param(
             "http://receiver.internal/",
