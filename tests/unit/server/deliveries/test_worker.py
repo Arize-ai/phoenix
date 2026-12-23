@@ -34,6 +34,7 @@ from phoenix.server.deliveries.worker import (
 )
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.types import DbSessionFactory
+from phoenix.version import __version__ as phoenix_version
 from tests.unit.conftest import (
     TestBulkInserter,
     patch_dml_event_handler,
@@ -285,6 +286,7 @@ async def test_receiver_gets_the_stored_payload_with_a_standard_webhooks_signatu
     assert request.method == "POST"
     assert request.content == payload.encode()
     assert request.headers["content-type"] == "application/json"
+    assert request.headers["user-agent"] == f"Phoenix-Webhooks/{phoenix_version}"
     assert request.headers["webhook-id"] == event_id
     assert request.headers["webhook-timestamp"] == str(int(clock.now.timestamp()))
     assert request.headers["webhook-signature"] == _standard_webhooks_signature(

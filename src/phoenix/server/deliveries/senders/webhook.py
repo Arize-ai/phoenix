@@ -18,6 +18,7 @@ from phoenix.server.deliveries.url_guard import (
     check_url,
     resolve_host,
 )
+from phoenix.version import __version__ as phoenix_version
 
 REQUEST_TIMEOUT_SECONDS = 15.0
 """The longest a request may take, from resolving the host to receiving the status line."""
@@ -53,6 +54,7 @@ class WebhookSender:
             url=config.url,
             headers={
                 "content-type": "application/json",
+                "user-agent": f"Phoenix-Webhooks/{phoenix_version}",
                 "webhook-id": delivery.event_id,
                 "webhook-timestamp": timestamp,
                 "webhook-signature": sign_webhook(
