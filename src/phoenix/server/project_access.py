@@ -146,12 +146,11 @@ def _matches_user_group_attributes(
     policy = models.AccessPolicy
     membership = models.UserGroupMembership
     user_group_attribute = models.UserGroupAttribute
+    matches_user_group_id = user_group_attribute.user_group_id == membership.user_group_id
+    matches_subject_attribute_key = user_group_attribute.key == policy.subject_attribute_key
     user_group_attribute_values = (
         select(user_group_attribute.value)
-        .where(
-            user_group_attribute.user_group_id == membership.user_group_id,
-            user_group_attribute.key == policy.subject_attribute_key,
-        )
+        .where(matches_user_group_id, matches_subject_attribute_key)
         .correlate(policy, membership)
     )
     # A grant scoped to one group cannot borrow attributes from another membership.
