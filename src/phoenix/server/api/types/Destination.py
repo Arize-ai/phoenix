@@ -12,6 +12,7 @@ from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.types.Delivery import Delivery, to_gql_delivery
+from phoenix.server.api.types.GenerativeModelCustomProvider import UnparsableConfig
 from phoenix.server.api.types.pagination import (
     Cursor,
     CursorString,
@@ -30,9 +31,14 @@ class WebhookDestinationConfig:
 
 
 DestinationConfig = Annotated[
-    Union[WebhookDestinationConfig],
+    Union[WebhookDestinationConfig, UnparsableConfig],
     strawberry.union("DestinationConfig"),
 ]
+
+_UNREADABLE_CONFIG_MESSAGE = (
+    "The destination's settings cannot be read because the server's secret changed. Delete "
+    "the destination and create it again."
+)
 
 
 def decrypt_destination_config(
@@ -42,7 +48,7 @@ def decrypt_destination_config(
         return destination_types.DestinationConfig.model_validate_json(decrypt(config)).root
     except ValueError:
         # A validation error can quote the signing secret, so it is not chained.
-        raise BadRequest("The destination's settings cannot be read") from None
+        raise BadRequest(_UNREADABLE_CONFIG_MESSAGE) from None
 
 
 @strawberry.type
@@ -57,9 +63,12 @@ class Destination(Node):
 
     @strawberry.field(description="Where the destination sends events. It has no secrets.")  # type: ignore
     def config(self, info: Info[Context, None]) -> DestinationConfig:
-        config = decrypt_destination_config(
-            config=self.encrypted_config, decrypt=info.context.decrypt
-        )
+        try:
+            config = decrypt_destination_config(
+                config=self.encrypted_config, decrypt=info.context.decrypt
+            )
+        except BadRequest:
+            return UnparsableConfig(parse_error=_UNREADABLE_CONFIG_MESSAGE)
         return WebhookDestinationConfig(url=config.url)
 
     @strawberry.field(description="The event types the destination receives.")  # type: ignore

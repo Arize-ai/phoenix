@@ -3,7 +3,7 @@ import hmac
 import json
 import socket
 from base64 import b64decode, b64encode
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
 from functools import partial
 from typing import Any, Optional
@@ -12,6 +12,7 @@ from uuid import uuid4
 import httpx2
 import pytest
 from fastapi import FastAPI
+from pydantic import SecretStr
 from sqlalchemy import func, insert, select, update
 from strawberry.relay import GlobalID
 
@@ -39,13 +40,21 @@ _PUBLIC_ADDRESS = "93.184.215.14"
 _RECEIVER_URL = "https://receiver.example.com/webhooks"
 _WEBHOOKS_NOT_ENABLED = "Webhooks are not enabled on this server"
 _VIEWERS_CANNOT = "Viewers cannot perform this action"
+_UNREADABLE_CONFIG = (
+    "The destination's settings cannot be read because the server's secret changed. Delete "
+    "the destination and create it again."
+)
 _ROUTABLE_EVENT_TYPES = (
     "prompt_version_tag.created, prompt_version_tag.deleted, prompt_version_tag.updated"
 )
 
 _DESTINATION_FIELDS = """
     id name type enabled eventTypes createdAt updatedAt
-    config { __typename ... on WebhookDestinationConfig { url } }
+    config {
+      __typename
+      ... on WebhookDestinationConfig { url }
+      ... on UnparsableConfig { parseError }
+    }
 """
 _DELIVERY_FIELDS = """
     id eventId eventType status numAttempts nextAttemptAt createdAt
@@ -325,24 +334,54 @@ async def test_admin_creates_reads_patches_and_deletes_a_webhook_destination(
 
 
 @pytest.mark.usefixtures("webhooks_enabled")
-async def test_config_that_cannot_be_read_is_refused_without_quoting_it(
-    db: DbSessionFactory, gql_client: AsyncGraphQLClient, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    "encrypt, config",
+    [
+        pytest.param(
+            EncryptionService(secret=SecretStr("another-server-secret-0123456789")).encrypt,
+            {"type": "webhook", "url": _RECEIVER_URL, "signing_secret": "whsec_c2VjcmV0"},
+            id="other-server-secret",
+        ),
+        pytest.param(
+            EncryptionService().encrypt,
+            {"type": "webhook", "signing_secret": "whsec_c2VjcmV0"},
+            id="invalid-config",
+        ),
+    ],
+)
+async def test_destination_whose_config_cannot_be_read_says_so_without_quoting_it(
+    encrypt: Callable[[bytes], bytes],
+    config: dict[str, str],
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    signing_secret = "whsec_c2VjcmV0"
-    unreadable_config = json.dumps({"type": "webhook", "signing_secret": signing_secret})
+    readable = (await _create_destination(gql_client))["destination"]
     async with db() as session:
         session.add(
             models.Destination(
-                name="unreadable",
-                type="webhook",
-                config=EncryptionService().encrypt(unreadable_config.encode()),
+                name="unreadable", type="webhook", config=encrypt(json.dumps(config).encode())
             )
         )
     result = await gql_client.execute(_LIST)
-    assert result.errors and result.errors[0].message == (
-        "The destination's settings cannot be read"
+    assert result.data and not result.errors, result.errors
+    listed_readable, listed_unreadable = result.data["destinations"]
+    assert listed_readable == readable
+    assert listed_unreadable["name"] == "unreadable"
+    assert listed_unreadable["config"] == {
+        "__typename": "UnparsableConfig",
+        "parseError": _UNREADABLE_CONFIG,
+    }
+    assert (
+        await _refused_message(
+            gql_client,
+            _PATCH,
+            {"input": {"destinationId": listed_unreadable["id"], "url": _RECEIVER_URL}},
+        )
+        == _UNREADABLE_CONFIG
     )
-    assert signing_secret not in caplog.text
+    assert config["signing_secret"] not in json.dumps(result.data)
+    assert config["signing_secret"] not in caplog.text
 
 
 @pytest.mark.usefixtures("webhooks_enabled")
