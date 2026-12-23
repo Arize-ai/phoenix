@@ -24,6 +24,29 @@ Check which version the code or project targets before you write or change it.
 1. **Existing code:** use the version the code already targets. Check the installed SDK version (`pip show daytona`, `package.json`, the Go module path in `go.mod`), the SDK calls (`daytona.v2` or not), and the API host.
 2. **New code:** if the request does not name a version, ask the user which one their organization uses. Java and Ruby are v0 only.
 
+## Credentials in Sandboxes
+
+Sandbox code can read raw keys in `env`, `env_vars`, or `envVars`. For outbound HTTPS, prefer a named Secret. Keep `DAYTONA_API_KEY` on the host and ordinary settings like `LOG_LEVEL` in the sandbox environment.
+
+- **Check fit:** v0 substitutes placeholders in HTTPS headers only. v2 also covers the request line and body. Send placeholders unchanged. Secrets cannot sign requests or authenticate non-HTTP protocols.
+- **Before migrating**, warn that attaching a v2 Secret routes all sandbox traffic on ports 80 and 443 through the proxy. This breaks HTTP/2-only clients (such as gRPC) and clients that pin the server certificate.
+- **New code:** assume the Secret has the variable's name and say so. If missing, direct the user to the Dashboard or, on v2, `daytona secret set`. Allow only the required host, such as `api.example.com`. Never ask for the value in chat. Never create or overwrite a Secret, or broaden its allowlist, without permission.
+- **Existing code:** flag a raw key once by variable name at the call site without reading its value. Suggest a compatible Secret only if it exists in the selected v2 project or v0 organization. Continue the task without assuming the key caused the failure or rewriting authentication unasked.
+- **v2 aliases:** a hyphenated Secret name requires `{ name, env }`. Use this form only when both the SDK and deployment support aliases.
+
+```typescript
+// v2: project Secret by name, or an alias for a different variable name
+await daytona.v2.create({ env: { LOG_LEVEL: 'info' }, secrets: ['MY_API_KEY'] })
+await daytona.v2.create({ secrets: [{ name: 'my-api-key', env: 'MY_API_KEY' }] })
+
+// v0: map the environment variable to an organization Secret
+await daytona.v0.create({ envVars: { LOG_LEVEL: 'info' }, secrets: { MY_API_KEY: 'my-api-key' } })
+```
+
+Setup, allowlists, and limits:
+- **v2:** [Python](./references/daytona-v2/python-sdk/secrets.md), [TypeScript](./references/daytona-v2/typescript-sdk/secrets.md), [Go](./references/daytona-v2/go-sdk/secrets.md).
+- **v0:** [Python](./references/daytona-v0/python-sdk/secrets.md), [TypeScript](./references/daytona-v0/typescript-sdk/secrets.md), [Java](./references/daytona-v0/java-sdk/secrets.md), [Go](./references/daytona-v0/go-sdk/secrets.md), [Ruby](./references/daytona-v0/ruby-sdk/secrets.md).
+
 ## Guides
 
 | Version | Guide | References |
