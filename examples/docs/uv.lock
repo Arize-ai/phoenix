@@ -1704,8 +1704,8 @@ requires-dist = [
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "boto3" },
-    { name = "litellm" },
+    { name = "boto3", specifier = ">=1.45.5" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]
@@ -1734,7 +1734,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 evals = [
-    { name = "anthropic", specifier = ">=1.14.0" },
+    { name = "anthropic", specifier = ">=2.23.0" },
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
 ]
 
@@ -1993,7 +1993,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-agent-engine = [{ name = "google-cloud-aiplatform", extras = ["agent-engines", "adk"] }]
+agent-engine = [{ name = "google-cloud-aiplatform", extras = ["agent-engines", "adk"], specifier = ">=1.148.1" }]
 
 [[package]]
 name = "docs-example-google-gen-ai"
@@ -2024,7 +2024,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "google-genai", specifier = ">=1.75.0" },
 ]
 
 [[package]]
@@ -2221,7 +2221,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "litellm", specifier = ">=1.0.3" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]
@@ -2325,7 +2325,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "litellm" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]
@@ -2389,7 +2389,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "openai", specifier = ">=1.0.0" },
+    { name = "openai", specifier = ">=3.74.1" },
 ]
 
 [[package]]
@@ -2558,10 +2558,10 @@ requires-dist = [
 evals = [
     { name = "arize-phoenix-client", editable = "../../packages/phoenix-client" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
-    { name = "openai" },
-    { name = "openinference-instrumentation-openai" },
-    { name = "pandas" },
-    { name = "pydantic-evals" },
+    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openinference-instrumentation-openai", specifier = ">=0.1.81" },
+    { name = "pandas", specifier = ">=3.1.2" },
+    { name = "pydantic-evals", specifier = ">=2.31.1" },
 ]
 
 [[package]]
@@ -2808,8 +2808,8 @@ requires-dist = [
 [package.metadata.requires-dev]
 evals = [
     { name = "arize-phoenix-evals", editable = "../../packages/phoenix-evals" },
-    { name = "google-cloud-aiplatform" },
-    { name = "litellm" },
+    { name = "google-cloud-aiplatform", specifier = ">=1.148.1" },
+    { name = "litellm", specifier = ">=1.114.2" },
 ]
 
 [[package]]

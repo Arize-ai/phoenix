@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-agent-engine = ["google-cloud-aiplatform[agent_engines,adk]"]
+agent-engine = ["google-cloud-aiplatform[agent_engines,adk]>=1.148.1"]
 
 [tool.uv]
 package = false

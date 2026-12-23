@@ -658,7 +658,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-openai-instrumentor = [{ name = "openinference-instrumentation-openai" }]
+openai-instrumentor = [{ name = "openinference-instrumentation-openai", specifier = ">=0.1.81" }]
 
 [[package]]
 name = "docstring-parser"

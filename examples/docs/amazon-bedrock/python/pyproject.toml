@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-evals = ["arize-phoenix-evals", "litellm", "boto3"]
+evals = ["arize-phoenix-evals", "litellm>=1.114.2", "boto3>=1.45.5"]
 
 [tool.uv]
 package = false

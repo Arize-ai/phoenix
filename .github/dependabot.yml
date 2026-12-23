@@ -54,8 +54,7 @@ updates:
     # frameworks require.
     exclude-paths:
       - "app/**"
-      - "benchmarks/**"
-      - "examples/apps/**"
+      - "examples/apps/mastra-agent/**"
       - "examples/docs/beeai/**"
       - "examples/docs/mastra/**"
     schedule:

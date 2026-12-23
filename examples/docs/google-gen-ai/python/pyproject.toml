@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-evals = ["arize-phoenix-evals", "google-genai>=1.0.0"]
+evals = ["arize-phoenix-evals", "google-genai>=1.75.0"]
 
 [tool.uv]
 package = false
