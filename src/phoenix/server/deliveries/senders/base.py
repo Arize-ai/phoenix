@@ -19,6 +19,7 @@ class ClaimedDelivery:
     """The delivery's attempt count after this claim. The attempt's result is written to the
     delivery only while the delivery still has it, so a later claim's result wins."""
     claimed_at: datetime
+    destination_name: str
     event_id: str
     event_type: str
     payload: str

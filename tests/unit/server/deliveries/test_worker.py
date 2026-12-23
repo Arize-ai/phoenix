@@ -413,6 +413,65 @@ async def test_unreadable_destination_uses_up_no_attempts_and_is_logged_once(
     ] == [logging.ERROR]
 
 
+@pytest.mark.parametrize(
+    "responses, addresses, last_error",
+    [
+        pytest.param(
+            [_respond(500), _respond(410)], [_PUBLIC_ADDRESS], "status code 410", id="status-code"
+        ),
+        pytest.param([_respond(200)], ["10.0.0.5"], "blocked_address", id="error-type"),
+        pytest.param(
+            [_respond(503)] * (len(_RETRY_SCHEDULE) + 1),
+            [_PUBLIC_ADDRESS],
+            "status code 503",
+            id="last-retry",
+        ),
+    ],
+)
+async def test_failed_delivery_logs_one_warning_without_its_url_or_secret(
+    db: DbSessionFactory,
+    responses: list[Respond],
+    addresses: list[str],
+    last_error: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    clock = _DatabaseClock()
+    destination_id = await _add_destination(db)
+    (delivery_id,) = await _add_deliveries(
+        db, destination_id=destination_id, next_attempt_at=clock.now
+    )
+    worker = _worker(
+        db, clock=clock, receiver=_Receiver(*responses), resolve_host=_resolve_to(addresses)
+    )
+    with caplog.at_level(logging.WARNING):
+        for _ in responses:
+            await _send_due_deliveries(worker)
+            clock.now += timedelta(days=1)
+    async with db() as session:
+        destination_name, event_id = (
+            await session.execute(
+                sa.select(models.Destination.name, models.EventLog.event_id)
+                .join(models.Delivery, models.Delivery.destination_id == models.Destination.id)
+                .join(models.EventLog, models.EventLog.id == models.Delivery.event_log_id)
+                .where(models.Delivery.id == delivery_id)
+            )
+        ).one()
+
+    assert (await _get_delivery(db, delivery_id))[0] == "failed"
+    assert [
+        (record.levelno, record.getMessage())
+        for record in caplog.records
+        if record.name == DeliveryWorker.__module__
+    ] == [
+        (
+            logging.WARNING,
+            f"Failed to deliver event {event_id} ({EventType.PROMPT_VERSION_TAG_UPDATED}) to "
+            f"destination {destination_id} ({destination_name!r}), and it will not be retried. "
+            f"Last attempt: {last_error}",
+        )
+    ]
+
+
 async def test_delivery_fails_after_its_last_retry(db: DbSessionFactory) -> None:
     clock = _DatabaseClock()
     destination_id = await _add_destination(db)

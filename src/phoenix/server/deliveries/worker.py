@@ -146,6 +146,7 @@ class DeliveryWorker(DaemonTask):
                 select(
                     models.Delivery.id,
                     models.Delivery.destination_id,
+                    models.Destination.name,
                     models.Delivery.num_attempts,
                     models.EventLog.event_id,
                     models.EventLog.type,
@@ -161,6 +162,7 @@ class DeliveryWorker(DaemonTask):
             for (
                 delivery_id,
                 destination_id,
+                destination_name,
                 num_attempts,
                 event_id,
                 event_type,
@@ -187,6 +189,7 @@ class DeliveryWorker(DaemonTask):
                     ClaimedDelivery(
                         delivery_id=delivery_id,
                         destination_id=destination_id,
+                        destination_name=destination_name,
                         num_attempts=num_attempts,
                         claimed_at=now,
                         event_id=event_id,
@@ -256,11 +259,24 @@ class DeliveryWorker(DaemonTask):
             else:
                 now = await self._database_time(session, self._db.dialect)
                 next_state = {"next_attempt_at": now + retry_delay}
-            await session.execute(
+            updated_delivery_id = await session.scalar(
                 update(models.Delivery)
                 .where(
                     models.Delivery.id == delivery.delivery_id,
                     models.Delivery.num_attempts == delivery.num_attempts,
                 )
                 .values(**next_state)
+                .returning(models.Delivery.id)
+            )
+        if updated_delivery_id is not None and next_state.get("status") == "failed":
+            logger.warning(
+                "Failed to deliver event %s (%s) to destination %s (%r), and it will not be "
+                "retried. Last attempt: %s",
+                delivery.event_id,
+                delivery.event_type,
+                delivery.destination_id,
+                delivery.destination_name,
+                f"status code {result.status_code}"
+                if result.status_code is not None
+                else result.error_type,
             )
