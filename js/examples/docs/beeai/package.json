@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai": "1.x",
+    "@ai-sdk/openai": "4.x",
     "@arizeai/openinference-instrumentation-beeai": "^1.6.10",
     "@arizeai/phoenix-otel": "workspace:*",
     "beeai-framework": "0.1.13"
