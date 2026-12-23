@@ -151,6 +151,21 @@ class PrecisionRecallFScore(Evaluator):
         self.zero_division = float(zero_division)
         self.positive_label = positive_label
 
+    @property
+    def score_names(self) -> List[str]:
+        """The precision, recall, and F-beta score names, in order.
+
+        Micro and weighted averages add a suffix, such as ``precision_micro``, unless
+        ``positive_label`` is set.
+        """
+        return list(self._get_metric_names())
+
+    def _get_metric_names(self) -> Tuple[str, str, str]:
+        has_average_suffix = self.positive_label is None and self.average != "macro"
+        suffix = f"_{self.average}" if has_average_suffix else ""
+        f_score_name = _format_beta_for_name(self.beta)
+        return f"precision{suffix}", f"recall{suffix}", f"{f_score_name}{suffix}"
+
     def _evaluate(self, eval_input: Mapping[str, Any]) -> List[Score]:
         expected_raw = eval_input["expected"]
         output_raw = eval_input["output"]
@@ -191,18 +206,16 @@ class PrecisionRecallFScore(Evaluator):
             recall = self._safe_div(
                 class_counts.true_positive, class_counts.true_positive + class_counts.false_negative
             )
-            suffix = ""
             # Binary one-vs-rest: F is computed from this class's precision/recall.
             f_score = self._compute_f_score(precision, recall, self.beta)
         else:
             precision, recall, f_score = self._aggregate_precision_recall(counts_by_label)
-            suffix = "" if self.average == "macro" else f"_{self.average}"
 
-        beta_name = _format_beta_for_name(self.beta)
+        precision_name, recall_name, f_score_name = self._get_metric_names()
 
         return [
             Score(
-                name=f"precision{suffix}",
+                name=precision_name,
                 score=precision,
                 kind=self.kind,
                 direction=self.direction,
@@ -214,7 +227,7 @@ class PrecisionRecallFScore(Evaluator):
                 },
             ),
             Score(
-                name=f"recall{suffix}",
+                name=recall_name,
                 score=recall,
                 kind=self.kind,
                 direction=self.direction,
@@ -226,7 +239,7 @@ class PrecisionRecallFScore(Evaluator):
                 },
             ),
             Score(
-                name=f"{beta_name}{suffix}",
+                name=f_score_name,
                 score=f_score,
                 kind=self.kind,
                 direction=self.direction,

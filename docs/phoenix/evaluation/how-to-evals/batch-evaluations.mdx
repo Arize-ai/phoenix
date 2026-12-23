@@ -17,6 +17,7 @@ Both methods run multiple evaluators over a pandas dataframe. The output is an a
 
 * Bind `input_mappings` to your evaluators beforehand so they match your dataframe columns.
 * Failed evaluations: If an evaluation fails, the failure details will be recorded in the execution\_details column and the score will be None.
+* Repeated evaluations: If the dataframe has scores from an earlier run, the new run replaces the scores that each evaluator lists in its `score_names` property. Rows that fail in the new run don't keep their old scores. If a custom evaluator returns several scores, [override `score_names`](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators#return-several-scores).
 
 #### Examples
 
