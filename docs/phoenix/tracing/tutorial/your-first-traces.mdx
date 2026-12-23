@@ -303,7 +303,7 @@ When your LLM calls tools, those executions are automatically traced as child sp
 <Frame caption="The tool call trace: the first LLM call asks for lookupOrderStatus, the tool span returns the order, and the second LLM call writes the answer.">
   <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the tool call trace in Phoenix and step through the LLM span, the tool span and the second LLM span" width="100%">
     <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/tool-call.mp4" type="video/mp4" />
-    Open the trace, then select the first LLM span, the ai.toolCall span and the second LLM span.
+    Open the trace, then select the first LLM span, the execute_tool lookupOrderStatus span and the second LLM span.
   </video>
 </Frame>
 
@@ -478,7 +478,7 @@ Open Phoenix at [http://localhost:6006](http://localhost:6006). You'll see 7 `su
 <Frame caption="The support agent traces: a FAQ query with its classification and retrieved context, then the ORD-99999 query where the tool returns an error.">
   <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Browse the support agent traces in Phoenix and inspect the classification, the retrieved context and a failed order lookup" width="100%">
     <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/final-first.mp4" type="video/mp4" />
-    Open a FAQ trace to see its classification and context, then open the ORD-99999 trace and select the ai.toolCall span.
+    Open a FAQ trace to see its classification and context, then open the ORD-99999 trace and select the execute_tool lookupOrderStatus span.
   </video>
 </Frame>
 
