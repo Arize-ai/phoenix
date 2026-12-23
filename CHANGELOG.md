@@ -1,5 +1,41 @@
 # Changelog
 
+## [23.3.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.2.0...arize-phoenix-v23.3.0) (2026-12-23)
+
+
+### Features
+
+* **evaluators:** add an Evaluations tab to project evaluator details ([#18707](https://github.com/Arize-ai/phoenix/issues/18707)) ([265213d](https://github.com/Arize-ai/phoenix/commit/265213de181ce4c164203953f9215a365805b9e6))
+* **evaluators:** guard, gate and describe inputs on dataset evaluator forms ([#18694](https://github.com/Arize-ai/phoenix/issues/18694)) ([b4facfd](https://github.com/Arize-ai/phoenix/commit/b4facfd9f85c3697dda9c480534b0776445f33cd))
+* **evaluators:** let PXI edit dataset decision and built-in evaluators ([#18696](https://github.com/Arize-ai/phoenix/issues/18696)) ([7ffed4d](https://github.com/Arize-ai/phoenix/commit/7ffed4d8b07b070d375c658db7f852f195552dbb))
+* **evaluators:** list a project evaluator's evaluations in GraphQL ([#18801](https://github.com/Arize-ai/phoenix/issues/18801)) ([3589cc8](https://github.com/Arize-ai/phoenix/commit/3589cc83f591ea2bd01c892aa716b89c54ba5474))
+* **settings:** usage & retention settings ([#18969](https://github.com/Arize-ai/phoenix/issues/18969)) ([55595b7](https://github.com/Arize-ai/phoenix/commit/55595b75b53105faa05e938dbeb7628bd7d21c4f))
+
+
+### Bug Fixes
+
+* **client:** render Mustache prompts with Mustache libraries to match the server ([#18947](https://github.com/Arize-ai/phoenix/issues/18947)) ([9e6eb96](https://github.com/Arize-ai/phoenix/commit/9e6eb96fd8740310beb002e42e9f0c7739df9243))
+* **mcp:** validate PostgreSQL function output columns in executeSql ([#19122](https://github.com/Arize-ai/phoenix/issues/19122)) ([b1c2ad6](https://github.com/Arize-ai/phoenix/commit/b1c2ad6128e54cea708fccf56ceec08b904e6076))
+* **playground:** sync built-in model prices and model lists ([#19017](https://github.com/Arize-ai/phoenix/issues/19017)) ([ab69d29](https://github.com/Arize-ai/phoenix/commit/ab69d292440ad398423ad401d337291a1364b191))
+* **playground:** sync built-in model prices and model lists ([#19055](https://github.com/Arize-ai/phoenix/issues/19055)) ([3e607da](https://github.com/Arize-ai/phoenix/commit/3e607da83ca08996794faa4191e452065e4122fa))
+* **playground:** sync built-in model prices and model lists ([#19110](https://github.com/Arize-ai/phoenix/issues/19110)) ([da35543](https://github.com/Arize-ai/phoenix/commit/da355432a9446be69d7965273f4936bc6041f880))
+* **sandboxes:** reject sandbox URLs that contain a username or password ([#19034](https://github.com/Arize-ai/phoenix/issues/19034)) ([22a4528](https://github.com/Arize-ai/phoenix/commit/22a4528f77cb83f8390469662953eb8095bc4662))
+* **server:** reclaim uvicorn loggers in setup_logging after prior uvicorn.Config ([#18848](https://github.com/Arize-ai/phoenix/issues/18848)) ([92984c2](https://github.com/Arize-ai/phoenix/commit/92984c2c86c62aceb5a2b1c1a3bd6be720fc1e9c))
+
+
+### Documentation
+
+* add Phoenix release notes ([#19111](https://github.com/Arize-ai/phoenix/issues/19111)) ([9ea7b6f](https://github.com/Arize-ai/phoenix/commit/9ea7b6faa5c913af81b9a8033281c1b9e95cd01e))
+* gate docs tracking behind OneTrust cookie consent ([#19096](https://github.com/Arize-ai/phoenix/issues/19096)) ([b9ea940](https://github.com/Arize-ai/phoenix/commit/b9ea9403407b9161f67c7f6ffc6a9484a14e9e19))
+* merge the agent framework pages into code-backed pages ([#18975](https://github.com/Arize-ai/phoenix/issues/18975)) ([3e4636a](https://github.com/Arize-ai/phoenix/commit/3e4636adc8fb3c5ca7ea5032e6fcbd8ed81eaa10))
+* merge the Anthropic, OpenAI and LangChain pages into code-backed pages ([#18967](https://github.com/Arize-ai/phoenix/issues/18967)) ([8b8aa97](https://github.com/Arize-ai/phoenix/commit/8b8aa97f4ca437d6023711421642fbf19f7fb9ed))
+* merge the LLM provider pages into code-backed pages ([#18974](https://github.com/Arize-ai/phoenix/issues/18974)) ([28e6841](https://github.com/Arize-ai/phoenix/commit/28e6841a123c8d451790c4e722393e505f60e5ba))
+* merge the platform, evaluation and vector database pages into code-backed pages ([#18976](https://github.com/Arize-ai/phoenix/issues/18976)) ([298da5f](https://github.com/Arize-ai/phoenix/commit/298da5fa2c98ba2a0dd98da79c14e60701e6a31c))
+* point security reports to GitHub advisories only ([#19061](https://github.com/Arize-ai/phoenix/issues/19061)) ([bdfc96c](https://github.com/Arize-ai/phoenix/commit/bdfc96cedbacfb9c162dabd2731e3d5ffd0b2a12))
+* remove every notebook from the repo ([#18968](https://github.com/Arize-ai/phoenix/issues/18968)) ([9587283](https://github.com/Arize-ai/phoenix/commit/9587283843451d4ff469e582b2c054d0e0c8d72d))
+* remove the MLflow integration page ([#19104](https://github.com/Arize-ai/phoenix/issues/19104)) ([129543b](https://github.com/Arize-ai/phoenix/commit/129543b031b3959b98627df24b503c83ed127ee3))
+* **skills:** weekly audit — 2026-12-23 ([#19115](https://github.com/Arize-ai/phoenix/issues/19115)) ([66915cb](https://github.com/Arize-ai/phoenix/commit/66915cb288daa5d238163840db14c51b6139f7f2))
+
 ## [23.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.1.0...arize-phoenix-v23.2.0) (2026-12-18)
 
 
