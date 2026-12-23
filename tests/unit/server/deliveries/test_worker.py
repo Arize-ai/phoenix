@@ -352,7 +352,7 @@ async def test_failed_test_event_is_not_retried(
         db,
         destination_id=destination_id,
         next_attempt_at=clock.now,
-        event_type=EventType.WEBHOOK_TEST,
+        event_type=EventType.DESTINATION_TEST,
     )
     receiver = _Receiver(failure, _respond(200))
     worker = _worker(db, clock=clock, receiver=receiver)

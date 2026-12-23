@@ -252,7 +252,7 @@ class DeliveryWorker(DaemonTask):
             if result.status != "pending":
                 next_state = {"status": result.status}
             elif (
-                delivery.event_type == EventType.WEBHOOK_TEST
+                delivery.event_type == EventType.DESTINATION_TEST
                 or (retry_delay := compute_retry_delay(num_attempts=delivery.num_attempts)) is None
             ):
                 next_state = {"status": "failed"}
