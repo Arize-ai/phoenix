@@ -13,6 +13,7 @@ from sqlglot.optimizer.scope import build_scope
 from phoenix.db.helpers import SupportedSQLDialectName
 from phoenix.server.mcp.sql.allowlist import (
     GRAPHQL_NODE_ID_COLUMN,
+    PG_FUNCTION_OUTPUTS,
     TABLE_GRAPHQL_TYPES,
     Allowlist,
     sqlglot_read_dialect,
@@ -903,8 +904,8 @@ def _star_sources(
 
 _TVF_STAR_COLUMNS: dict[str, tuple[str, ...]] = {
     "json_each": _JSON_EACH_COLUMNS,
-    "jsonb_each": ("key", "value"),
-    "jsonb_each_text": ("key", "value"),
+    "jsonb_each": PG_FUNCTION_OUTPUTS["jsonb_each"],
+    "jsonb_each_text": PG_FUNCTION_OUTPUTS["jsonb_each_text"],
 }
 
 

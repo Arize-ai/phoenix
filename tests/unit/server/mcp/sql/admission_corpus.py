@@ -468,6 +468,24 @@ CASES: tuple[AdmissionCase, ...] = (
         note="a correlated reference must name an output of the outer function",
     ),
     AdmissionCase(
+        sql="SELECT (SELECT j.value) FROM jsonb_array_elements('[1]') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="a correlated subquery can read an output of the outer function",
+    ),
+    AdmissionCase(
+        sql="SELECT (SELECT j.id FROM spans AS j LIMIT 1) FROM jsonb_array_elements('[1]') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="a local table alias shadows the outer function alias",
+    ),
+    AdmissionCase(
+        sql=(
+            "SELECT j.v, j.n FROM spans AS s CROSS JOIN LATERAL "
+            "jsonb_array_elements(jsonb_build_array(s.id)) WITH ORDINALITY AS j(v, n)"
+        ),
+        expect=AdmissionOutcome.ADMIT,
+        note="a lateral function can rename both its value and ordinality columns",
+    ),
+    AdmissionCase(
         sql="SELECT j.value FROM jsonb_array_elements_text('[]') AS j",
         expect=AdmissionOutcome.ADMIT,
         note="array expansion exposes its named value output",
