@@ -77,14 +77,14 @@ def _matches_attribute_filter(
     matches_user_attributes = _matches_user_attributes(
         user_id=user_id, resource_values=resource_values
     )
-    matches_group_attributes = _matches_group_attributes(
+    matches_user_group_attributes = _matches_user_group_attributes(
         user_id=user_id, resource_model=resource_model, resource_values=resource_values
     )
     return or_(
         has_no_attribute_filter,
         matches_fixed_value,
         matches_user_attributes,
-        matches_group_attributes,
+        matches_user_group_attributes,
     )
 
 
@@ -129,7 +129,7 @@ def _matches_user_attributes(*, user_id: int, resource_values: Select[str]) -> C
     )
 
 
-def _matches_group_attributes(
+def _matches_user_group_attributes(
     *, user_id: int, resource_model: type[models.HasId], resource_values: Select[str]
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
