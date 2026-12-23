@@ -113,10 +113,9 @@ def _matches_fixed_resource_attribute_value(
     *, resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
-    matches_resource_attribute_value = resource_attribute_values.where(
+    return resource_attribute_values.where(
         models.ResourceAttribute.value == policy.resource_attribute_value
     ).exists()
-    return and_(policy.subject_type.is_(None), matches_resource_attribute_value)
 
 
 def _matches_user_attributes(
