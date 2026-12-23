@@ -39,6 +39,7 @@ def _access_filter(
         policy.user_role_id.is_(None), policy.user_role_id == models.User.user_role_id
     )
     matches_user_group_id = or_(policy.user_group_id.is_(None), policy.user_group_id.in_(group_ids))
+    matches_resource_type = policy.resource_type == resource_model.__tablename__
     matches_resource_id = or_(policy_resource_id.is_(None), policy_resource_id == resource_model.id)
     matches_attribute_filter = _matches_attribute_filter(
         user_id=user_id, resource_model=resource_model, attribute_resource_id=attribute_resource_id
@@ -48,7 +49,7 @@ def _access_filter(
         .join(item, item.permission_set_id == policy.permission_set_id)
         .join(models.User, models.User.id == user_id)
         .where(
-            policy.resource_type == resource_model.__tablename__,
+            matches_resource_type,
             item.permission == permission,
             matches_user_id,
             matches_user_role_id,
