@@ -1478,8 +1478,6 @@ class TestScoreNames:
     """Covers the score names an evaluator declares and the check on the scores it returns."""
 
     class DeclaredScoresEvaluator(Evaluator):
-        """Declares `score_names` and returns scores named `returned_names`."""
-
         def __init__(self, *, declared_names: Sequence[str], returned_names: List[str]):
             super().__init__(name="custom", kind="code")
             self._declared_names = declared_names
@@ -1599,10 +1597,9 @@ class TestScoreNames:
             pytest.param([Score(name="custom", score=1.0), None], id="score-and-none"),
         ],
     )
-    async def test_check_returns_other_results_unchanged(
+    async def test_does_not_enforce_the_return_type_of_evaluate(
         self, result: Any, run_async: bool, monkeypatch: pytest.MonkeyPatch
     ):
-        """The check on score names doesn't enforce the return type of `_evaluate`."""
         # Adding a trace ID requires a list of scores, and other tests set a global tracer
         # provider.
         monkeypatch.setattr(trace, "get_tracer_provider", NoOpTracerProvider)
@@ -2305,8 +2302,6 @@ class TestEvaluateDataframe:
         assert result["review_score"].tolist() == [4.5, 3.0]
 
     class MultiScoreEvaluator(Evaluator):
-        """Returns scores that aren't named after the evaluator."""
-
         class InputSchema(BaseModel):
             expected: List[str]
             output: List[str]
@@ -2352,8 +2347,6 @@ class TestEvaluateDataframe:
     async def test_rerun_clears_every_declared_score_when_every_row_fails(
         self, evaluator: Evaluator, score_columns: List[str], run_async: bool
     ):
-        """Score columns named differently from the evaluator are reset on re-evaluation."""
-
         async def evaluate(dataframe: pd.DataFrame) -> pd.DataFrame:
             options: Dict[str, Any] = dict(
                 dataframe=dataframe,

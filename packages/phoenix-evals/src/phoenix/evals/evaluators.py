@@ -583,11 +583,10 @@ class Evaluator(ABC):
 
     def _warn_on_score_name_mismatch(self, result: Any) -> None:
         returned_scores = [result] if isinstance(result, Score) else result
-        # Nothing enforces the return type of a custom _evaluate, and this check must not turn
-        # an unexpected result into an error.
-        if not isinstance(returned_scores, (list, tuple)) or not returned_scores:
-            return
-        if not all(isinstance(score, Score) for score in returned_scores):
+        is_list_of_scores = isinstance(returned_scores, (list, tuple)) and all(
+            isinstance(score, Score) for score in returned_scores
+        )
+        if not is_list_of_scores or not returned_scores:
             return
         returned_names = [score.name for score in returned_scores]
         declared_names = list(self.score_names)
