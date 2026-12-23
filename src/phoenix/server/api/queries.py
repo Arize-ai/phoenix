@@ -41,7 +41,7 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
+from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsAdminIfAuthEnabled, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
@@ -145,7 +145,12 @@ from phoenix.server.api.types.pagination import (
     connection_from_list,
 )
 from phoenix.server.api.types.PlaygroundModel import PlaygroundModel
-from phoenix.server.api.types.Project import Project, project_evaluator_connection
+from phoenix.server.api.types.Project import (
+    Project,
+    SpanCountTimeSeries,
+    get_span_count_time_series,
+    project_evaluator_connection,
+)
 from phoenix.server.api.types.ProjectEvaluatorEvaluation import (
     ProjectEvaluatorEvaluation,
     load_project_evaluator_evaluation,
@@ -1845,15 +1850,52 @@ class Query:
         return connection_from_list(data=data, args=args)
 
     @strawberry.field(
+        description="Span counts by status in each time bin, across every project that is "
+        "not deleted. Empty bins have a zero count. Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
+    )  # type: ignore
+    async def span_count_time_series(
+        self,
+        info: Info[Context, None],
+        time_range: TimeRange,
+        time_bin_config: Optional[TimeBinConfig] = UNSET,
+    ) -> SpanCountTimeSeries:
+        return await get_span_count_time_series(
+            db=info.context.db,
+            time_range=time_range,
+            time_bin_config=time_bin_config or None,
+            project_rowid=None,
+        )
+
+    @strawberry.field(
+        description="The number of projects of every kind that are not deleted. "
+        "Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
+    )  # type: ignore
+    async def num_projects(
+        self,
+        info: Info[Context, None],
+    ) -> int:
+        stmt = select(func.count(models.Project.id)).where(models.Project.deleted_at.is_(None))
+        async with info.context.db.read() as session:
+            return int(await session.scalar(stmt) or 0)
+
+    @strawberry.field(
         description="The allocated storage capacity of the database in bytes. "
-        "Return None if this information is unavailable.",
+        "Return None if this information is unavailable. "
+        "Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
     )  # type: ignore
     async def db_storage_capacity_bytes(self) -> Optional[float]:
         if gibibytes := get_env_database_allocated_storage_capacity_gibibytes():
             return gibibytes * 2**30
         return None
 
-    @strawberry.field
+    @strawberry.field(
+        description="The size of each database table in bytes. "
+        "Admin only when authentication is enabled.",
+        permission_classes=[IsAdminIfAuthEnabled],
+    )  # type: ignore
     async def db_table_stats(
         self,
         info: Info[Context, None],

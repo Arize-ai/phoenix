@@ -1,7 +1,7 @@
 import { flexRender, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { graphql, readInlineData, usePaginationFragment } from "react-relay";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { Flex, Text } from "@phoenix/components";
 import { ProjectToken } from "@phoenix/components/project";
@@ -55,6 +55,7 @@ const RETENTION_POLICY_FRAGMENT = graphql`
           id
           gradientStartColor
           gradientEndColor
+          ...UsageByProjectCard_projectRetentionPolicy
         }
       }
     }
@@ -66,6 +67,7 @@ export const RetentionPoliciesTable = ({
   query: RetentionPoliciesTable_policies$key;
 }) => {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { policyId: selectedPolicyId } = useParams();
   const canManageRetentionPolicy = useViewerCanManageRetentionPolicy();
   const { data } = usePaginationFragment<
@@ -229,7 +231,10 @@ export const RetentionPoliciesTable = ({
               key={row.id}
               data-selected={row.original.id === selectedPolicyId}
               onClick={() =>
-                navigate(`/settings/data/policies/${row.original.id}`)
+                navigate({
+                  pathname: `/settings/data/policies/${row.original.id}`,
+                  search,
+                })
               }
             >
               {row.getVisibleCells().map((cell) => {

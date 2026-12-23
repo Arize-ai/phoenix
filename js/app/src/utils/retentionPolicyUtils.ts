@@ -41,7 +41,7 @@ export const createPolicyDeletionSummaryText = ({
  * A retention policy rule as selected by Relay queries: the concrete rule
  * variants plus the "%other" fallback Relay generates for unions.
  */
-type RetentionPolicyRule =
+export type RetentionPolicyRule =
   | {
       readonly __typename: "TraceRetentionRuleMaxCount";
       readonly maxCount: number;
@@ -101,3 +101,10 @@ export const createPolicyScheduleSummaryText = ({
   }
   return `${scheduleString} (UTC)`;
 };
+
+/**
+ * Whether a rule keeps every trace, so it never deletes one.
+ */
+export function isRetentionRuleInfinite(rule: RetentionPolicyRule): boolean {
+  return rule.__typename === "TraceRetentionRuleMaxDays" && rule.maxDays === 0;
+}

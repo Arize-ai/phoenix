@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<8e4c98b71eece0376a7b6681a1b2b839>>
+ * @generated SignedSource<<9b3610d58242ff57a5127af6a96bff3f>>
  * @lightSyntaxTransform
  */
 
@@ -9,24 +9,24 @@
 
 import { ReaderFragment } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type DBUsagePieChart_data$data = {
+export type DatabaseTablesCard_query$data = {
   readonly dbStorageCapacityBytes: number | null;
   readonly dbTableStats: ReadonlyArray<{
     readonly numBytes: number;
     readonly tableName: string;
   }>;
-  readonly " $fragmentType": "DBUsagePieChart_data";
+  readonly " $fragmentType": "DatabaseTablesCard_query";
 };
-export type DBUsagePieChart_data$key = {
-  readonly " $data"?: DBUsagePieChart_data$data;
-  readonly " $fragmentSpreads": FragmentRefs<"DBUsagePieChart_data">;
+export type DatabaseTablesCard_query$key = {
+  readonly " $data"?: DatabaseTablesCard_query$data;
+  readonly " $fragmentSpreads": FragmentRefs<"DatabaseTablesCard_query">;
 };
 
 const node: ReaderFragment = {
   "argumentDefinitions": [],
   "kind": "Fragment",
   "metadata": null,
-  "name": "DBUsagePieChart_data",
+  "name": "DatabaseTablesCard_query",
   "selections": [
     {
       "alias": null,
@@ -65,6 +65,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "922bf6de312a4be0c38025ffbb868d6d";
+(node as any).hash = "651d3ec7077fb81689a76854b5fe219c";
 
 export default node;
