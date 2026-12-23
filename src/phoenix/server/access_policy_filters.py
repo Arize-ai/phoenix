@@ -2,10 +2,26 @@
 
 from typing import Optional
 
-from sqlalchemy import ColumnElement, Select, and_, or_, select
+from sqlalchemy import ColumnElement, Select, and_, false, or_, select, true
 from sqlalchemy.orm import InstrumentedAttribute
+from starlette.requests import HTTPConnection
 
 from phoenix.db import models
+from phoenix.server.bearer_auth import PhoenixUser
+
+
+def authorized_project_filter(
+    *,
+    connection: HTTPConnection,
+    authentication_enabled: bool,
+    permission: models.AccessPermission,
+) -> ColumnElement[bool]:
+    """Match projects the requester holds the permission on, or all projects without auth."""
+    if not authentication_enabled:
+        return true()
+    if not isinstance(user := connection.user, PhoenixUser):
+        return false()
+    return project_access_filter(user_id=int(user.identity), permission=permission)
 
 
 def project_access_filter(

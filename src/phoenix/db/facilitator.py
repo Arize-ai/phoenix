@@ -82,7 +82,7 @@ class Facilitator:
         for fn in (
             _ensure_enums,
             _ensure_user_roles,
-            _ensure_project_read_policies,
+            _ensure_project_editor_policies,
             _get_system_user_id,
             partial(_ensure_admins, email_sender=self._email_sender),
             _ensure_default_project_trace_retention_policy,
@@ -116,28 +116,42 @@ async def _ensure_enums(db: DbSessionFactory) -> None:
             await session.execute(sa.insert(table), [{column.key: v} for v in missing])
 
 
-async def _ensure_project_read_policies(db: DbSessionFactory) -> None:
-    """Restore project-wide read grants for admins and the admin-secret system account."""
+_BUILT_IN_PERMISSION_SETS: dict[
+    models.BuiltInPermissionSetName, tuple[models.AccessPermission, ...]
+] = {
+    "Resource Viewer": ("read",),
+    "Resource Editor": ("read", "write"),
+}
+
+
+async def _ensure_project_editor_policies(db: DbSessionFactory) -> None:
+    """Restore project-wide read and write grants for admins and the admin-secret system account."""
     insert = insert_postgresql if db.dialect is SupportedSQLDialect.POSTGRESQL else insert_sqlite
+    permission_set_ids: dict[models.BuiltInPermissionSetName, int] = {}
     async with db() as session:
         # Databases created directly from ORM metadata lack the migration's built-in sets.
-        await session.execute(
-            insert(models.PermissionSet)
-            .values(name="Resource Viewer", is_built_in=True)
-            .on_conflict_do_nothing()
-        )
-        viewer_id = (
-            await session.scalars(
-                sa.select(models.PermissionSet.id).filter_by(
-                    name="Resource Viewer", is_built_in=True
-                )
+        for name, permissions in _BUILT_IN_PERMISSION_SETS.items():
+            await session.execute(
+                insert(models.PermissionSet)
+                .values(name=name, is_built_in=True)
+                .on_conflict_do_nothing()
             )
-        ).one()
-        await session.execute(
-            insert(models.PermissionSetItem)
-            .values(permission_set_id=viewer_id, permission="read")
-            .on_conflict_do_nothing()
-        )
+            permission_set_id = (
+                await session.scalars(
+                    sa.select(models.PermissionSet.id).filter_by(name=name, is_built_in=True)
+                )
+            ).one()
+            permission_set_ids[name] = permission_set_id
+            await session.execute(
+                insert(models.PermissionSetItem)
+                .values(
+                    [
+                        dict(permission_set_id=permission_set_id, permission=permission)
+                        for permission in permissions
+                    ]
+                )
+                .on_conflict_do_nothing()
+            )
         role_ids = await session.scalars(
             sa.select(models.UserRole.id).where(models.UserRole.name.in_(("ADMIN", "SYSTEM")))
         )
@@ -147,7 +161,7 @@ async def _ensure_project_read_policies(db: DbSessionFactory) -> None:
                 [
                     dict(
                         user_role_id=role_id,
-                        permission_set_id=viewer_id,
+                        permission_set_id=permission_set_ids["Resource Editor"],
                         resource_type=models.Project.__tablename__,
                     )
                     for role_id in role_ids

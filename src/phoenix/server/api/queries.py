@@ -630,6 +630,7 @@ class Query:
         projects_query = projects_query.where(
             models.Project.deleted_at.is_(None),
             project_kind_expression().in_([kind.value for kind in kinds]),
+            info.context.authorized_project_filter(permission="read"),
         )
         async with info.context.db.read() as session:
             projects = await session.stream_scalars(projects_query)
@@ -1197,6 +1198,7 @@ class Query:
                     select(models.Project).where(
                         models.Project.id == node_id,
                         models.Project.deleted_at.is_(None),
+                        info.context.authorized_project_filter(permission="read"),
                     )
                 ):
                     return Project(id=node_id, db_record=project_record)
@@ -1444,6 +1446,7 @@ class Query:
             .where(
                 models.Project.deleted_at.is_(None),
                 project_kind_expression().in_(DEFAULT_LISTED_PROJECT_KINDS),
+                info.context.authorized_project_filter(permission="read"),
                 or_(
                     models.Project.name.icontains(search_term, autoescape=True),
                     models.Project.description.icontains(search_term, autoescape=True),
@@ -2098,6 +2101,7 @@ class Query:
         stmt = select(models.Project).where(
             models.Project.name == name,
             models.Project.deleted_at.is_(None),
+            info.context.authorized_project_filter(permission="read"),
         )
         async with info.context.db.read() as session:
             project_row = await session.scalar(stmt)
@@ -2254,6 +2258,7 @@ class Query:
         stmt = select(func.count(models.Project.id)).where(
             models.Project.deleted_at.is_(None),
             project_kind_expression().in_(DEFAULT_LISTED_PROJECT_KINDS),
+            info.context.authorized_project_filter(permission="read"),
         )
         async with info.context.db.read() as session:
             return await session.scalar(stmt) or 0
