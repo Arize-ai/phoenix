@@ -3,9 +3,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Optional, cast
 
 import strawberry
-from sqlalchemy import Text, and_, func, or_, select
+from sqlalchemy import ColumnElement, Text, and_, func, or_, select
 from sqlalchemy import cast as sqlalchemy_cast
-from sqlalchemy.orm import with_polymorphic
 from sqlalchemy.sql.functions import count
 from sqlalchemy.sql.sqltypes import String
 from strawberry import UNSET
@@ -15,8 +14,10 @@ from strawberry.types import Info
 
 from phoenix.db import models
 from phoenix.server.api.context import Context
+from phoenix.server.api.dataloaders.evaluator_by_id import PolymorphicEvaluator
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.experiment_tags import BASELINE_EXPERIMENT_TAG_NAME
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.input_types.DatasetEvaluatorFilter import DatasetEvaluatorFilter
 from phoenix.server.api.input_types.DatasetEvaluatorSort import DatasetEvaluatorSort
 from phoenix.server.api.input_types.DatasetVersionSort import DatasetVersionSort
@@ -151,21 +152,17 @@ class Dataset(Node):
             )
         return val
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def versions(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[DatasetVersionSort] = UNSET,
     ) -> Connection[DatasetVersion]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             stmt = select(models.DatasetVersion).filter_by(dataset_id=self.id)
@@ -223,16 +220,14 @@ class Dataset(Node):
             )
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def examples(
         self,
         info: Info[Context, None],
+        first: int,
         dataset_version_id: Optional[GlobalID] = UNSET,
         split_ids: Optional[list[GlobalID]] = UNSET,
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         filter: Optional[str] = UNSET,
         # filter_ids is a stopgap until a query DSL is implemented
         filter_ids: Annotated[
@@ -246,8 +241,6 @@ class Dataset(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         dataset_id = self.id
         version_id = (
@@ -393,14 +386,12 @@ class Dataset(Node):
         async with info.context.db.read() as session:
             return (await session.scalar(stmt)) or 0
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def experiments(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         include_ephemeral: Optional[bool] = False,
         filter_condition: Optional[str] = UNSET,
         filter_ids: Optional[
@@ -425,8 +416,6 @@ class Dataset(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         dataset_id = self.id
         sequence_stmt = select(
@@ -510,22 +499,18 @@ class Dataset(Node):
         experiment, sequence_number = result
         return to_gql_experiment(experiment, sequence_number, is_baseline=True)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def experiment_jobs(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[Annotated["ExperimentJob", strawberry.lazy(".ExperimentJob")]]:
         from .ExperimentJob import ExperimentJob
 
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             stmt = (
@@ -589,7 +574,8 @@ class Dataset(Node):
         info: Info[Context, None],
     ) -> int:
         stmt = select(count(models.DatasetEvaluators.id)).where(
-            models.DatasetEvaluators.dataset_id == self.id
+            models.DatasetEvaluators.dataset_id == self.id,
+            models.DatasetEvaluators.deleted_at.is_(None),
         )
         async with info.context.db.read() as session:
             return (await session.scalar(stmt)) or 0
@@ -608,6 +594,7 @@ class Dataset(Node):
         stmt = select(models.DatasetEvaluators).where(
             models.DatasetEvaluators.id == dataset_evaluator_rowid,
             models.DatasetEvaluators.dataset_id == self.id,
+            models.DatasetEvaluators.deleted_at.is_(None),
         )
 
         async with info.context.db.read() as session:
@@ -616,14 +603,12 @@ class Dataset(Node):
                 raise NotFound(f"Dataset evaluator not found: {dataset_evaluator_id}")
             return DatasetEvaluator(id=dataset_evaluator.id, db_record=dataset_evaluator)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def dataset_evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[DatasetEvaluatorSort] = UNSET,
         filter: Optional[DatasetEvaluatorFilter] = UNSET,
     ) -> Connection[DatasetEvaluator]:
@@ -631,43 +616,14 @@ class Dataset(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
-
-        PolymorphicEvaluator = with_polymorphic(
-            models.Evaluator, [models.LLMEvaluator, models.CodeEvaluator]
+        return await dataset_evaluator_connection(
+            info,
+            dataset_id=self.id,
+            sort=sort if isinstance(sort, DatasetEvaluatorSort) else None,
+            filter=filter if isinstance(filter, DatasetEvaluatorFilter) else None,
+            args=args,
         )
-        stmt = (
-            select(models.DatasetEvaluators)
-            .outerjoin(
-                PolymorphicEvaluator,
-                models.DatasetEvaluators.evaluator_id == PolymorphicEvaluator.id,
-            )
-            .where(models.DatasetEvaluators.dataset_id == self.id)
-        )
-        if filter:
-            column = getattr(models.DatasetEvaluators, filter.col.value)
-            if filter.col.value == "name":
-                column = sqlalchemy_cast(column, String)
-            stmt = stmt.where(column.ilike(f"%{filter.value}%"))
-        if sort:
-            if sort.col.value == "kind":
-                sort_col = PolymorphicEvaluator.kind
-            else:
-                sort_col = getattr(models.DatasetEvaluators, sort.col.value)
-            stmt = stmt.order_by(sort_col.desc() if sort.dir is SortDir.desc else sort_col.asc())
-        else:
-            stmt = stmt.order_by(models.DatasetEvaluators.name.asc())
-
-        async with info.context.db.read() as session:
-            result = await session.scalars(stmt)
-            data: list[DatasetEvaluator] = [DatasetEvaluator(id=record.id) for record in result]
-        # TODO: we need to handle sorting for builtin evaluators as their "kind"
-        # (and other evaluator fields) are not part of the polymorphic table
-        # re-sort the final results by kind, this is necessary because builtin evaluators are not
-        #  part of the polymorphic table
-        return connection_from_list(data=data, args=args)
 
     @strawberry.field(
         description="Validate an experiment filter condition for SQLite and PostgreSQL."
@@ -682,3 +638,62 @@ class Dataset(Node):
     @strawberry.field
     def last_updated_at(self, info: Info[Context, None]) -> Optional[datetime]:
         return info.context.last_updated_at.get(models.Dataset, self.id)
+
+
+async def dataset_evaluator_connection(
+    info: Info[Context, None],
+    *,
+    dataset_id: Optional[int],
+    sort: Optional[DatasetEvaluatorSort],
+    filter: Optional[DatasetEvaluatorFilter],
+    args: ConnectionArgs,
+) -> Connection[DatasetEvaluator]:
+    """
+    Dataset evaluators of one dataset, or of every dataset when dataset_id is None. Across
+    datasets the name filter also matches the dataset's name.
+    """
+    stmt = (
+        select(models.DatasetEvaluators, PolymorphicEvaluator)
+        .join(
+            PolymorphicEvaluator,
+            models.DatasetEvaluators.evaluator_id == PolymorphicEvaluator.id,
+        )
+        .where(
+            models.DatasetEvaluators.deleted_at.is_(None),
+            models.DatasetEvaluators.dataset_id.is_not(None),
+        )
+    )
+    if dataset_id is not None:
+        stmt = stmt.where(models.DatasetEvaluators.dataset_id == dataset_id)
+    if filter:
+        pattern = f"%{filter.value}%"
+        name_matches: ColumnElement[bool] = sqlalchemy_cast(
+            models.DatasetEvaluators.name, String
+        ).ilike(pattern)
+        if dataset_id is None:
+            stmt = stmt.join(
+                models.Dataset,
+                models.DatasetEvaluators.dataset_id == models.Dataset.id,
+            )
+            name_matches = or_(name_matches, models.Dataset.name.ilike(pattern))
+        stmt = stmt.where(name_matches)
+    if sort:
+        if sort.col.value == "kind":
+            sort_col = PolymorphicEvaluator.kind
+        else:
+            sort_col = getattr(models.DatasetEvaluators, sort.col.value)
+        stmt = stmt.order_by(sort_col.desc() if sort.dir is SortDir.desc else sort_col.asc())
+    else:
+        stmt = stmt.order_by(models.DatasetEvaluators.name.asc())
+    # Names repeat across datasets and pages are sliced from this ordered list.
+    stmt = stmt.order_by(models.DatasetEvaluators.id.asc())
+
+    async with info.context.db.read() as session:
+        rows = (await session.execute(stmt)).tuples().all()
+    # Primed so row fields don't re-read an evaluator that a concurrent delete may remove.
+    evaluator_by_id = info.context.data_loaders.evaluator_by_id
+    data: list[DatasetEvaluator] = []
+    for dataset_evaluator, evaluator in rows:
+        evaluator_by_id.prime(evaluator.id, evaluator)
+        data.append(DatasetEvaluator(id=dataset_evaluator.id, db_record=dataset_evaluator))
+    return connection_from_list(data=data, args=args)

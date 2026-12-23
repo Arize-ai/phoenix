@@ -8,7 +8,13 @@
     "dark": "#009DD2"
   },
   "contextual": {
-    "options": ["copy", "view", "chatgpt", "claude", "perplexity"]
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity"
+    ]
   },
   "background": {
     "color": {
@@ -37,8 +43,9 @@
     }
   },
   "integrations": {
-    "gtm": {
-      "tagId": "GTM-W96XM35"
+    "onetrust": {
+      "domainScript": "01a1a788-071d-72cc-bd08-e4bf7b369dfb",
+      "categoryId": "C0002"
     }
   },
   "favicon": "/docs/favicon.png",
@@ -53,310 +60,295 @@
       {
         "tab": "Documentation",
         "pages": [
-          "docs/phoenix",
           {
-            "group": "Quickstart",
-            "root": "docs/phoenix/get-started",
+            "group": "Start",
+            "icon": "rocket",
             "pages": [
-              "docs/phoenix/get-started",
-              "docs/phoenix/get-started/get-started-tracing",
-              "docs/phoenix/get-started/get-started-evaluations"
-            ]
-          },
-          {
-            "group": "Coding Agents",
-            "root": "docs/phoenix/integrations/developer-tools/coding-agents",
-            "pages": [
-              "docs/phoenix/integrations/developer-tools/coding-agents",
-              "docs/phoenix/integrations/developer-tools/cli",
-              "docs/phoenix/integrations/mcp",
-              "docs/phoenix/integrations/developer-tools/skills"
-            ]
-          },
-          {
-            "group": "PXI Agent",
-            "tag": "BETA",
-            "root": "docs/phoenix/pxi",
-            "pages": [
-              "docs/phoenix/pxi",
-              "docs/phoenix/pxi-advanced"
-            ]
-          },
-          {
-            "group": "Tracing",
-            "pages": [
+              "docs/phoenix",
               {
-                "group": "Tutorial",
+                "group": "Quickstart",
+                "root": "docs/phoenix/get-started",
                 "pages": [
-                  "docs/phoenix/tracing/tutorial",
-                  "docs/phoenix/tracing/tutorial/your-first-traces",
-                  "docs/phoenix/tracing/tutorial/annotations-and-evaluations",
-                  "docs/phoenix/tracing/tutorial/sessions"
+                  "docs/phoenix/get-started",
+                  "docs/phoenix/get-started/get-started-tracing",
+                  "docs/phoenix/get-started/get-started-project-evaluators",
+                  "docs/phoenix/get-started/get-started-experiments"
                 ]
               },
               {
-                "group": "Overview: Tracing",
+                "group": "Connect your coding agent",
+                "root": "docs/phoenix/integrations/developer-tools/coding-agents",
                 "pages": [
-                  "docs/phoenix/tracing/llm-traces",
+                  "docs/phoenix/integrations/developer-tools/coding-agents",
+                  "docs/phoenix/integrations/developer-tools/cli",
+                  "docs/phoenix/integrations/mcp",
+                  "docs/phoenix/integrations/developer-tools/skills"
+                ]
+              },
+              {
+                "group": "PXI agent",
+                "root": "docs/phoenix/pxi",
+                "pages": [
+                  "docs/phoenix/pxi",
+                  "docs/phoenix/pxi-advanced"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Instrument",
+            "pages": [
+              "docs/phoenix/tracing/how-to-tracing/setup-tracing",
+              {
+                "group": "Tracing",
+                "pages": [
+                  "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel",
+                  "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions",
+                  "docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument",
+                  "docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+                ]
+              },
+              "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback",
+              {
+                "group": "Advanced",
+                "root": "docs/phoenix/tracing/how-to-tracing/advanced",
+                "pages": [
+                  "docs/phoenix/tracing/how-to-tracing/advanced",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-existing-traces",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/masking-span-attributes",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/suppress-tracing",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/modifying-spans",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/multimodal-tracing"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/tracing/concepts-tracing/how-tracing-works",
+                  "docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds",
+                  "docs/phoenix/tracing/concepts-tracing/faqs-tracing"
+                ]
+              }
+            ],
+            "icon": "telescope"
+          },
+          {
+            "group": "Observe",
+            "pages": [
+              "docs/phoenix/tracing/llm-traces",
+              {
+                "group": "Traces",
+                "pages": [
                   "docs/phoenix/tracing/llm-traces/projects",
                   "docs/phoenix/tracing/llm-traces/sessions",
-                  "docs/phoenix/tracing/llm-traces/how-to-annotate-traces",
-                  "docs/phoenix/tracing/llm-traces/metrics"
+                  "docs/phoenix/tracing/how-to-tracing/filter-expressions"
                 ]
               },
               {
-                "group": "How-to: Tracing",
+                "group": "Annotations",
+                "root": "docs/phoenix/tracing/llm-traces/how-to-annotate-traces",
                 "pages": [
-                  "docs/phoenix/tracing/how-to-tracing",
-                  {
-                    "group": "Setup Tracing",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-projects",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions"
-                    ]
-                  },
-                  {
-                    "group": "Add Metadata",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/add-metadata",
-                      "docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans",
-                      "docs/phoenix/tracing/how-to-tracing/add-metadata/instrumenting-prompt-templates-and-prompt-variables"
-                    ]
-                  },
-                  {
-                    "group": "Annotate Traces",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-auto-instrumented-spans",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/llm-evaluations"
-                    ]
-                  },
-                  {
-                    "group": "Importing & Exporting Traces",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-existing-traces",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/exporting-annotated-spans",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/retrieve-traces-via-cli"
-                    ]
-                  },
-                  "docs/phoenix/tracing/how-to-tracing/cost-tracking",
-                  "docs/phoenix/tracing/how-to-tracing/filter-expressions",
-                  {
-                    "group": "Advanced",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/advanced",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/masking-span-attributes",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/suppress-tracing",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/modifying-spans",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/multimodal-tracing"
-                    ]
-                  }
+                  "docs/phoenix/tracing/llm-traces/how-to-annotate-traces",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-auto-instrumented-spans"
+                ]
+              },
+              "docs/phoenix/tracing/llm-traces/metrics",
+              "docs/phoenix/tracing/how-to-tracing/cost-tracking",
+              {
+                "group": "Advanced",
+                "pages": [
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/exporting-annotated-spans",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/constructing-urls"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/tracing/concepts-tracing/what-are-traces",
+                  "docs/phoenix/tracing/concepts-tracing/annotations-concepts"
                 ]
               }
-            ]
+            ],
+            "icon": "wave-pulse"
           },
           {
-            "group": "Evaluation",
+            "group": "Evaluate",
             "pages": [
-              {
-                "group": "Tutorial",
-                "pages": [
-                  "docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals",
-                  "docs/phoenix/evaluation/tutorials/customize-your-llm-endpoint",
-                  "docs/phoenix/evaluation/tutorials/customize-eval-template"
-                ]
-              },
               "docs/phoenix/evaluation/llm-evals",
-              "docs/phoenix/evaluation/concepts-evals/llm-as-a-judge",
-              "docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge",
               {
-                "group": "Client-Side Evals (SDK)",
-                "pages": [
-                  "docs/phoenix/evaluation/how-to-evals",
-                  {
-                    "group": "LLM Evaluators",
-                    "pages": [
-                      "docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators",
-                      "docs/phoenix/evaluation/how-to-evals/configuring-the-llm",
-                      "docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model",
-                      "docs/phoenix/evaluation/how-to-evals/prompt-formats"
-                    ]
-                  },
-                  "docs/phoenix/evaluation/how-to-evals/code-evaluators",
-                  "docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes",
-                  "docs/phoenix/evaluation/how-to-evals/batch-evaluations",
-                  "docs/phoenix/evaluation/how-to-evals/using-evals-with-phoenix",
-                  {
-                    "group": "Pre-Built Metrics",
-                    "pages": [
-                      "docs/phoenix/evaluation/pre-built-metrics",
-                      "docs/phoenix/evaluation/pre-built-metrics/faithfulness",
-                      "docs/phoenix/evaluation/pre-built-metrics/hallucination",
-                      "docs/phoenix/evaluation/pre-built-metrics/completeness",
-                      "docs/phoenix/evaluation/pre-built-metrics/conciseness",
-                      "docs/phoenix/evaluation/pre-built-metrics/correctness",
-                      "docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance",
-                      "docs/phoenix/evaluation/pre-built-metrics/tool-selection",
-                      "docs/phoenix/evaluation/pre-built-metrics/tool-invocation",
-                      "docs/phoenix/evaluation/pre-built-metrics/tool-response-handling",
-                      "docs/phoenix/evaluation/pre-built-metrics/refusal",
-                      "docs/phoenix/evaluation/pre-built-metrics/toxicity",
-                      "docs/phoenix/evaluation/pre-built-metrics/user-friction",
-                      "docs/phoenix/evaluation/pre-built-metrics/language-detection",
-                      "docs/phoenix/evaluation/pre-built-metrics/sentiment",
-                      "docs/phoenix/evaluation/pre-built-metrics/pii-detection",
-                      "docs/phoenix/evaluation/pre-built-metrics/exact-match",
-                      "docs/phoenix/evaluation/pre-built-metrics/matches-regex",
-                      "docs/phoenix/evaluation/pre-built-metrics/precision-recall-fscore"
-                    ]
-                  }
-                ]
-              },
-              {
-                "group": "Server-Side Evals (UI)",
+                "group": "Server evaluators",
+                "root": "docs/phoenix/evaluation/server-evals/overview",
                 "pages": [
                   "docs/phoenix/evaluation/server-evals/overview",
-                  "docs/phoenix/evaluation/server-evals/llm-evaluators",
                   {
-                    "group": "Code Evaluators",
+                    "group": "Project evaluators",
+                    "root": "docs/phoenix/evaluation/project-evaluators/overview",
                     "pages": [
-                      "docs/phoenix/evaluation/server-evals/code-evaluators",
-                      {
-                        "group": "Examples",
-                        "pages": [
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/json-distance",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/regex-match",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/embedding-distance",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/pairwise",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/composite",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/llm-jury"
-                        ]
-                      }
+                      "docs/phoenix/evaluation/project-evaluators/overview",
+                      "docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator",
+                      "docs/phoenix/evaluation/project-evaluators/monitor",
+                      "docs/phoenix/evaluation/project-evaluators/reference"
                     ]
                   },
-                  "docs/phoenix/evaluation/server-evals/input-mapping",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators",
+                  "docs/phoenix/evaluation/server-evals/llm-evaluators",
+                  "docs/phoenix/evaluation/server-evals/code-evaluators",
+                  "docs/phoenix/evaluation/server-evals/input-mapping"
+                ]
+              },
+              {
+                "group": "SDK evaluators",
+                "pages": [
+                  "docs/phoenix/evaluation/how-to-evals",
+                  "docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators",
+                  "docs/phoenix/evaluation/how-to-evals/configuring-the-llm",
+                  "docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model",
+                  "docs/phoenix/evaluation/how-to-evals/code-evaluators",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/llm-evaluations",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators",
+                  "docs/phoenix/evaluation/how-to-evals/batch-evaluations"
+                ],
+                "root": "docs/phoenix/evaluation/how-to-evals"
+              },
+              {
+                "group": "Evaluate in CI",
+                "root": "docs/phoenix/evaluation/integrations/overview",
+                "pages": [
+                  "docs/phoenix/evaluation/integrations/overview",
+                  "docs/phoenix/evaluation/integrations/pytest",
+                  "docs/phoenix/evaluation/integrations/vitest-jest",
+                  "docs/phoenix/evaluation/integrations/harbor-ci"
+                ]
+              },
+              {
+                "group": "Pre-built evaluators",
+                "root": "docs/phoenix/evaluation/pre-built-metrics",
+                "pages": [
+                  "docs/phoenix/evaluation/pre-built-metrics",
+                  "docs/phoenix/evaluation/pre-built-metrics/faithfulness",
+                  "docs/phoenix/evaluation/pre-built-metrics/hallucination",
+                  "docs/phoenix/evaluation/pre-built-metrics/completeness",
+                  "docs/phoenix/evaluation/pre-built-metrics/conciseness",
+                  "docs/phoenix/evaluation/pre-built-metrics/correctness",
+                  "docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance",
+                  "docs/phoenix/evaluation/pre-built-metrics/tool-selection",
+                  "docs/phoenix/evaluation/pre-built-metrics/tool-invocation",
+                  "docs/phoenix/evaluation/pre-built-metrics/tool-response-handling",
+                  "docs/phoenix/evaluation/pre-built-metrics/refusal",
+                  "docs/phoenix/evaluation/pre-built-metrics/toxicity",
+                  "docs/phoenix/evaluation/pre-built-metrics/user-friction",
+                  "docs/phoenix/evaluation/pre-built-metrics/language-detection",
+                  "docs/phoenix/evaluation/pre-built-metrics/sentiment",
+                  "docs/phoenix/evaluation/pre-built-metrics/pii-detection",
+                  "docs/phoenix/evaluation/pre-built-metrics/exact-match",
+                  "docs/phoenix/evaluation/pre-built-metrics/matches-regex",
+                  "docs/phoenix/evaluation/pre-built-metrics/precision-recall-fscore"
+                ]
+              },
+              {
+                "group": "Advanced",
+                "pages": [
+                  "docs/phoenix/evaluation/how-to-evals/multiple-criteria",
+                  "docs/phoenix/evaluation/how-to-evals/prompt-formats",
+                  "docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/evaluation/concepts-evals/evaluators",
+                  "docs/phoenix/evaluation/concepts-evals/llm-as-a-judge",
+                  "docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge",
                   {
-                    "group": "Pre-Built Metrics",
+                    "group": "Code evaluators",
+                    "root": "docs/phoenix/evaluation/concepts-evals/code-evaluators",
                     "pages": [
-                      "docs/phoenix/evaluation/server-evals/pre-built-metrics",
-                      {
-                        "group": "Pre-built Code Evaluators",
-                        "pages": [
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/contains",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/exact-match",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/regex",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/levenshtein-distance",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/json-distance"
-                        ]
-                      },
-                      {
-                        "group": "LLM Evaluators",
-                        "pages": [
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/correctness",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-selection",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-invocation"
-                        ]
-                      }
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/json-distance",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/regex-match",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/embedding-distance",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/pairwise",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/composite",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/llm-jury"
                     ]
                   }
                 ]
-              },
-              {
-                "group": "Integrations",
-                "pages": [
-                  "docs/phoenix/integrations/evaluation-integrations/harbor",
-                  "docs/phoenix/evaluation/integrations/pytest",
-                  "docs/phoenix/evaluation/integrations/vitest-jest"
-                ]
               }
-            ]
+            ],
+            "icon": "scale-balanced"
           },
           {
-            "group": "Datasets & Experiments",
+            "group": "Experiment",
             "pages": [
-              {
-                "group": "Tutorial",
-                "pages": [
-                  "docs/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
-                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-code-evals",
-                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-llm-judge",
-                  "docs/phoenix/datasets-and-experiments/tutorial/iteration-workflow-experiments"
-                ]
-              },
               "docs/phoenix/datasets-and-experiments/overview-datasets",
+              "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui",
+              "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments",
+              "docs/phoenix/integrations/evaluation-integrations/harbor",
               {
-                "group": "How-to: Datasets",
+                "group": "Datasets",
+                "root": "docs/phoenix/datasets-and-experiments/how-to-datasets",
                 "pages": [
                   "docs/phoenix/datasets-and-experiments/how-to-datasets",
                   "docs/phoenix/datasets-and-experiments/how-to-datasets/creating-datasets",
-                  "docs/phoenix/datasets-and-experiments/how-to-datasets/updating-datasets",
+                  "docs/phoenix/datasets-and-experiments/how-to-datasets/updating-datasets"
+                ]
+              },
+              {
+                "group": "Advanced",
+                "pages": [
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/repetitions",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/splits",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background",
                   "docs/phoenix/datasets-and-experiments/how-to-datasets/exporting-datasets",
                   "docs/phoenix/datasets-and-experiments/how-to-datasets/linking-examples-to-spans"
                 ]
               },
               {
-                "group": "How-to: Experiments",
+                "group": "Concepts",
                 "pages": [
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/repetitions",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/splits",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest"
+                  "docs/phoenix/datasets-and-experiments/concepts-datasets"
                 ]
               }
-            ]
+            ],
+            "icon": "flask"
           },
           {
             "group": "Prompts",
             "pages": [
+              "docs/phoenix/prompt-engineering/overview-prompts",
+              "docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt",
+              "docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision",
+              "docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt",
+              "docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code",
+              "docs/phoenix/prompt-engineering/how-to-prompts/using-a-prompt",
               {
-                "group": "Tutorial",
+                "group": "Playground",
+                "root": "docs/phoenix/prompt-engineering/overview-prompts/prompt-playground",
                 "pages": [
-                  "docs/phoenix/prompt-engineering/tutorial",
-                  "docs/phoenix/prompt-engineering/tutorial/identify-and-edit-prompts",
-                  "docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale",
-                  "docs/phoenix/prompt-engineering/tutorial/compare-prompt-versions",
-                  "docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
-                ]
-              },
-              {
-                "group": "Overview: Prompts",
-                "pages": [
-                  "docs/phoenix/prompt-engineering/overview-prompts",
-                  "docs/phoenix/prompt-engineering/overview-prompts/prompt-management",
                   "docs/phoenix/prompt-engineering/overview-prompts/prompt-playground",
-                  "docs/phoenix/prompt-engineering/overview-prompts/span-replay",
-                  "docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code"
-                ]
-              },
-              {
-                "group": "How to: Prompts",
-                "pages": [
-                  "docs/phoenix/prompt-engineering/how-to-prompts",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers",
                   "docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt",
                   "docs/phoenix/prompt-engineering/how-to-prompts/test-a-prompt",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/using-a-prompt",
+                  "docs/phoenix/prompt-engineering/overview-prompts/span-replay",
+                  "docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers",
                   "docs/phoenix/prompt-engineering/how-to-prompts/use-provider-tools"
                 ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts",
+                  "docs/phoenix/prompt-engineering/overview-prompts/prompt-management",
+                  "docs/phoenix/prompt-engineering/concepts-prompts/context-engineering-basics"
+                ]
               }
-            ]
+            ],
+            "icon": "message-code"
           },
           {
             "group": "Settings",
@@ -368,6 +360,7 @@
               "docs/phoenix/settings/custom-ai-providers",
               {
                 "group": "Sandboxes",
+                "root": "docs/phoenix/settings/sandboxes",
                 "pages": [
                   "docs/phoenix/settings/sandboxes",
                   "docs/phoenix/settings/sandboxes/wasm",
@@ -378,55 +371,8 @@
                   "docs/phoenix/settings/sandboxes/modal"
                 ]
               }
-            ]
-          },
-          {
-            "group": "Concepts",
-            "pages": [
-              "docs/phoenix/production-guide",
-              {
-                "group": "Tracing",
-                "pages": [
-                  "docs/phoenix/tracing/concepts-tracing/what-are-traces",
-                  "docs/phoenix/tracing/concepts-tracing/how-tracing-works",
-                  "docs/phoenix/tracing/concepts-tracing/annotations-concepts",
-                  "docs/phoenix/tracing/concepts-tracing/translating-conventions",
-                  {
-                    "group": "OpenTelemetry and OpenInference",
-                    "pages": [
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/overview",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/signals",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/resource",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/exporter",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/span-processor",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/tracer-provider",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/phoenix-otel-helpers",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/instrumentation-approaches",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/context-managers",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/context-propagation",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/sampling",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/otel-collector"
-                    ]
-                  },
-                  "docs/phoenix/tracing/concepts-tracing/faqs-tracing"
-                ]
-              },
-              {
-                "group": "Prompts",
-                "pages": [
-                  "docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts",
-                  "docs/phoenix/prompt-engineering/concepts-prompts/context-engineering-basics"
-                ]
-              },
-              {
-                "group": "Datasets & Experiments",
-                "pages": [
-                  "docs/phoenix/datasets-and-experiments/concepts-datasets"
-                ]
-              }
-            ]
+            ],
+            "icon": "gear"
           },
           {
             "group": "Resources",
@@ -452,60 +398,8 @@
               "docs/phoenix/resources/python-api",
               "docs/phoenix/resources/github",
               "docs/phoenix/resources/openinference"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "Learn",
-        "pages": [
-          {
-            "group": "Start here",
-            "pages": [
-              "docs/phoenix/learn"
-            ]
-          },
-          {
-            "group": "Understand behavior",
-            "pages": [
-              "docs/phoenix/learn/capture-first-run",
-              "docs/phoenix/learn/add-context-to-traces",
-              "docs/phoenix/learn/read-agent-run",
-              "docs/phoenix/learn/sessions"
-            ]
-          },
-          {
-            "group": "Find failures",
-            "pages": [
-              "docs/phoenix/learn/find-failures",
-              "docs/phoenix/learn/investigate-failure",
-              "docs/phoenix/learn/build-test-cases"
-            ]
-          },
-          {
-            "group": "Design evaluations",
-            "pages": [
-              "docs/phoenix/learn/choose-evals",
-              "docs/phoenix/learn/code-checks",
-              "docs/phoenix/learn/llm-judge"
-            ]
-          },
-          {
-            "group": "Test a change",
-            "pages": [
-              "docs/phoenix/learn/playground-evals",
-              "docs/phoenix/learn/run-experiment",
-              "docs/phoenix/learn/compare-experiments",
-              "docs/phoenix/learn/harbor-agent-tests"
-            ]
-          },
-          {
-            "group": "Ship and repeat",
-            "pages": [
-              "docs/phoenix/learn/ship-decision",
-              "docs/phoenix/learn/ci-checks",
-              "docs/phoenix/learn/production-evals"
-            ]
+            ],
+            "icon": "book"
           }
         ]
       },
@@ -514,667 +408,137 @@
         "pages": [
           "docs/phoenix/integrations",
           {
-            "group": "Developer Tools",
-            "pages": [
-              "docs/phoenix/integrations/developer-tools/coding-agents",
-              "docs/phoenix/integrations/developer-tools/cli",
-              "docs/phoenix/integrations/mcp",
-              "docs/phoenix/integrations/developer-tools/skills"
-            ]
-          },
-          {
-            "group": "LLM Providers",
-            "pages": [
-              {
-                "group": "Amazon Bedrock",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing",
-                  "docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js"
-                ]
-              },
-              {
-                "group": "Anthropic",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/anthropic",
-                  "docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing",
-                  "docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript",
-                  "docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go"
-                ]
-              },
-              {
-                "group": "Baseten",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/baseten",
-                  "docs/phoenix/integrations/llm-providers/baseten/baseten-tracing"
-                ]
-              },
-              {
-                "group": "Cerebras",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/cerebras",
-                  "docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing"
-                ]
-              },
-              {
-                "group": "Cohere",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/cohere",
-                  "docs/phoenix/integrations/llm-providers/cohere/cohere-tracing"
-                ]
-              },
-              {
-                "group": "DeepSeek",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/deepseek",
-                  "docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing"
-                ]
-              },
-              {
-                "group": "Doubleword",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/doubleword",
-                  "docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing"
-                ]
-              },
-              {
-                "group": "Fireworks AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/fireworks-ai",
-                  "docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing"
-                ]
-              },
-              {
-                "group": "Google",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/google-gen-ai",
-                  "docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing",
-                  "docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk"
-                ]
-              },
-              {
-                "group": "Gravitee",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/gravitee",
-                  "docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing"
-                ]
-              },
-              {
-                "group": "Groq",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/groq",
-                  "docs/phoenix/integrations/llm-providers/groq/groq-tracing"
-                ]
-              },
-              {
-                "group": "Hugging Face Inference Providers",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers",
-                  "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing"
-                ]
-              },
-              {
-                "group": "LiteLLM",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/litellm",
-                  "docs/phoenix/integrations/llm-providers/litellm/litellm-tracing"
-                ]
-              },
-              {
-                "group": "MistralAI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/mistralai",
-                  "docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing"
-                ]
-              },
-              {
-                "group": "Novita AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/novita-ai",
-                  "docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing"
-                ]
-              },
-              {
-                "group": "Ollama",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/ollama",
-                  "docs/phoenix/integrations/llm-providers/ollama/ollama-tracing",
-                  "docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk",
-                  "docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk"
-                ]
-              },
-              {
-                "group": "OpenAI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/openai",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-tracing",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk",
-                  "docs/phoenix/integrations/llm-providers/openai/openai-go-sdk"
-                ]
-              },
-              {
-                "group": "OpenRouter",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/openrouter",
-                  "docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
-                  "docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast"
-                ]
-              },
-              {
-                "group": "OrcaRouter",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/orcarouter",
-                  "docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing"
-                ]
-              },
-              {
-                "group": "Cloudflare AI Gateway",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway",
-                  "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing"
-                ]
-              },
-              {
-                "group": "PrismML",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/prismml",
-                  "docs/phoenix/integrations/llm-providers/prismml/prismml-tracing"
-                ]
-              },
-              {
-                "group": "Qwen",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/qwen",
-                  "docs/phoenix/integrations/llm-providers/qwen/qwen-tracing"
-                ]
-              },
-              {
-                "group": "Together AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/together",
-                  "docs/phoenix/integrations/llm-providers/together/together-tracing"
-                ]
-              },
-              {
-                "group": "TrueFoundry",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/truefoundry",
-                  "docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing"
-                ]
-              },
-              {
-                "group": "TypeSafe AI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/typesafe",
-                  "docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
-                  "docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript"
-                ]
-              },
-              {
-                "group": "VertexAI",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/vertexai",
-                  "docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing"
-                ]
-              },
-              {
-                "group": "vLLM",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/vllm",
-                  "docs/phoenix/integrations/llm-providers/vllm/vllm-tracing"
-                ]
-              },
-              {
-                "group": "xAI Grok",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/xai",
-                  "docs/phoenix/integrations/llm-providers/xai/xai-tracing"
-                ]
-              },
-              {
-                "group": "Z.ai",
-                "pages": [
-                  "docs/phoenix/integrations/llm-providers/z-ai",
-                  "docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing"
-                ]
-              }
-            ]
-          },
-          {
-            "group": "TypeScript",
-            "pages": [
-              {
-                "group": "BeeAI",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/beeai",
-                  "docs/phoenix/integrations/typescript/beeai/beeai-tracing-js"
-                ]
-              },
-              "docs/phoenix/integrations/typescript/claude-agent-sdk",
-              {
-                "group": "LangChain",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/langchain",
-                  "docs/phoenix/integrations/typescript/langchain/langchain-js"
-                ]
-              },
-              {
-                "group": "Mastra",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/mastra",
-                  "docs/phoenix/integrations/typescript/mastra/mastra-tracing"
-                ]
-              },
-              {
-                "group": "MCP",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/mcp",
-                  "docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript"
-                ]
-              },
-              "docs/phoenix/integrations/typescript/openai-agents",
-              {
-                "group": "TanStack AI",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/tanstack-ai",
-                  "docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing"
-                ]
-              },
-              {
-                "group": "Vercel",
-                "pages": [
-                  "docs/phoenix/integrations/typescript/vercel",
-                  "docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js",
-                  "docs/phoenix/integrations/typescript/vercel/eve-tracing"
-                ]
-              }
-            ]
-          },
-          {
-            "group": "Python",
-            "pages": [
-              {
-                "group": "AG2",
-                "pages": [
-                  "docs/phoenix/integrations/python/ag2",
-                  "docs/phoenix/integrations/python/ag2/ag2-tracing"
-                ]
-              },
-              {
-                "group": "Agent Spec",
-                "pages": [
-                  "docs/phoenix/integrations/python/agentspec",
-                  "docs/phoenix/integrations/python/agentspec/agentspec-tracing"
-                ]
-              },
-              {
-                "group": "Agno",
-                "pages": [
-                  "docs/phoenix/integrations/python/agno",
-                  "docs/phoenix/integrations/python/agno/agno-tracing"
-                ]
-              },
-              {
-                "group": "Atomic Agents",
-                "pages": [
-                  "docs/phoenix/integrations/python/atomic-agents",
-                  "docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing"
-                ]
-              },
-              {
-                "group": "AutoGen",
-                "pages": [
-                  "docs/phoenix/integrations/python/autogen",
-                  "docs/phoenix/integrations/python/autogen/autogen-tracing",
-                  "docs/phoenix/integrations/python/autogen/autogen-agentchat-tracing"
-                ]
-              },
-              {
-                "group": "Bedrock AgentCore",
-                "pages": [
-                  "docs/phoenix/integrations/python/bedrock-agentcore",
-                  "docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing"
-                ]
-              },
-              {
-                "group": "BeeAI",
-                "pages": [
-                  "docs/phoenix/integrations/python/beeai",
-                  "docs/phoenix/integrations/python/beeai/beeai-tracing-python"
-                ]
-              },
-              "docs/phoenix/integrations/python/claude-agent-sdk",
-              {
-                "group": "CrewAI",
-                "pages": [
-                  "docs/phoenix/integrations/python/crewai",
-                  "docs/phoenix/integrations/python/crewai/crewai-tracing"
-                ]
-              },
-              {
-                "group": "DSPy",
-                "pages": [
-                  "docs/phoenix/integrations/python/dspy",
-                  "docs/phoenix/integrations/python/dspy/dspy-tracing"
-                ]
-              },
-              {
-                "group": "Google ADK",
-                "pages": [
-                  "docs/phoenix/integrations/python/google-adk",
-                  "docs/phoenix/integrations/python/google-adk/google-adk-tracing"
-                ]
-              },
-              {
-                "group": "Graphite",
-                "pages": [
-                  "docs/phoenix/integrations/python/graphite",
-                  "docs/phoenix/integrations/python/graphite/graphite-integration-guide"
-                ]
-              },
-              {
-                "group": "Guardrails AI",
-                "pages": [
-                  "docs/phoenix/integrations/python/guardrails-ai",
-                  "docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing"
-                ]
-              },
-              {
-                "group": "Haystack",
-                "pages": [
-                  "docs/phoenix/integrations/python/haystack",
-                  "docs/phoenix/integrations/python/haystack/haystack-tracing"
-                ]
-              },
-              {
-                "group": "Hugging Face smolagents",
-                "pages": [
-                  "docs/phoenix/integrations/python/hugging-face-smolagents",
-                  "docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing"
-                ]
-              },
-              {
-                "group": "Instructor",
-                "pages": [
-                  "docs/phoenix/integrations/python/instructor",
-                  "docs/phoenix/integrations/python/instructor/instructor-tracing"
-                ]
-              },
-              {
-                "group": "LiveKit Agents",
-                "pages": [
-                  "docs/phoenix/integrations/python/livekit-agents",
-                  "docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing"
-                ]
-              },
-              {
-                "group": "LlamaIndex",
-                "pages": [
-                  "docs/phoenix/integrations/python/llamaindex",
-                  "docs/phoenix/integrations/python/llamaindex/llamaindex-tracing",
-                  "docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing"
-                ]
-              },
-              {
-                "group": "LangChain",
-                "pages": [
-                  "docs/phoenix/integrations/python/langchain",
-                  "docs/phoenix/integrations/python/langchain/langchain-tracing"
-                ]
-              },
-              {
-                "group": "LangGraph",
-                "pages": [
-                  "docs/phoenix/integrations/python/langgraph",
-                  "docs/phoenix/integrations/python/langgraph/langgraph-tracing"
-                ]
-              },
-              "docs/phoenix/integrations/python/mcp-tracing",
-              {
-                "group": "Microsoft Agent Framework",
-                "pages": [
-                  "docs/phoenix/integrations/python/microsoft-agent-framework",
-                  "docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing"
-                ]
-              },
-              {
-                "group": "NVIDIA",
-                "pages": [
-                  "docs/phoenix/integrations/python/nvidia",
-                  "docs/phoenix/integrations/python/nvidia/nemo-agent-tracing"
-                ]
-              },
-              {
-                "group": "OpenLIT",
-                "pages": [
-                  "docs/phoenix/integrations/python/openlit",
-                  "docs/phoenix/integrations/python/openlit/openlit-tracing"
-                ]
-              },
-              {
-                "group": "OpenLLMetry & Traceloop",
-                "pages": [
-                  "docs/phoenix/integrations/python/openllmetry",
-                  "docs/phoenix/integrations/python/openllmetry/openllmetry-tracing"
-                ]
-              },
-              {
-                "group": "Pipecat",
-                "pages": [
-                  "docs/phoenix/integrations/python/pipecat",
-                  "docs/phoenix/integrations/python/pipecat/pipecat-tracing"
-                ]
-              },
-              {
-                "group": "Portkey",
-                "pages": [
-                  "docs/phoenix/integrations/python/portkey",
-                  "docs/phoenix/integrations/python/portkey/portkey-tracing"
-                ]
-              },
-              {
-                "group": "Pydantic AI",
-                "pages": [
-                  "docs/phoenix/integrations/python/pydantic",
-                  "docs/phoenix/integrations/python/pydantic/pydantic-tracing",
-                  "docs/phoenix/integrations/python/pydantic/pydantic-evals"
-                ]
-              },
-              {
-                "group": "Restate",
-                "pages": [
-                  "docs/phoenix/integrations/python/restate",
-                  "docs/phoenix/integrations/python/restate/restate-tracing"
-                ]
-              },
-              {
-                "group": "Semantic Kernel",
-                "pages": [
-                  "docs/phoenix/integrations/python/semantic-kernel",
-                  "docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing"
-                ]
-              },
-              {
-                "group": "Strands Agents",
-                "pages": [
-                  "docs/phoenix/integrations/python/strands-agents",
-                  "docs/phoenix/integrations/python/strands-agents/strands-agents-tracing"
-                ]
-              },
-              {
-                "group": "Temporal",
-                "pages": [
-                  "docs/phoenix/integrations/python/temporal",
-                  "docs/phoenix/integrations/python/temporal/temporal-tracing"
-                ]
-              }
-            ]
-          },
-          {
-            "group": "Java",
-            "pages": [
-              {
-                "group": "Annotations",
-                "pages": [
-                  "docs/phoenix/integrations/java/annotation",
-                  "docs/phoenix/integrations/java/annotation/annotation-tracing"
-                ]
-              },
-              {
-                "group": "Google ADK",
-                "pages": [
-                  "docs/phoenix/integrations/java/google-adk",
-                  "docs/phoenix/integrations/java/google-adk/google-adk-tracing"
-                ]
-              },
-              {
-                "group": "LangChain4j",
-                "pages": [
-                  "docs/phoenix/integrations/java/langchain4j",
-                  "docs/phoenix/integrations/java/langchain4j/langchain4j-tracing"
-                ]
-              },
-              {
-                "group": "Spring AI",
-                "pages": [
-                  "docs/phoenix/integrations/java/springai",
-                  "docs/phoenix/integrations/java/springai/springai-tracing"
-                ]
-              },
-              {
-                "group": "Arconia",
-                "pages": [
-                  "docs/phoenix/integrations/java/arconia",
-                  "docs/phoenix/integrations/java/arconia/arconia-tracing"
-                ]
-              }
-            ]
-          },
-          {
-            "group": ".NET",
-            "pages": [
-              {
-                "group": "Microsoft Agent Framework",
-                "pages": [
-                  "docs/phoenix/integrations/dotnet/microsoft-agent-framework",
-                  "docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing"
-                ]
-              }
-            ]
-          },
-          {
-            "group": "Platform",
-            "pages": [
-              {
-                "group": "Claude Managed Agents",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/claude-managed-agents",
-                  "docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing"
-                ]
-              },
-              {
-                "group": "Dify",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/dify",
-                  "docs/phoenix/integrations/platforms/dify/dify-tracing"
-                ]
-              },
-              {
-                "group": "Flowise",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/flowise",
-                  "docs/phoenix/integrations/platforms/flowise/flowise-tracing"
-                ]
-              },
-              {
-                "group": "LangFlow",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/langflow",
-                  "docs/phoenix/integrations/platforms/langflow/langflow-tracing"
-                ]
-              },
-              {
-                "group": "n8n",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/n8n",
-                  "docs/phoenix/integrations/platforms/n8n/n8n-tracing"
-                ]
-              },
-              {
-                "group": "Open WebUI",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/openwebui",
-                  "docs/phoenix/integrations/platforms/openwebui/openwebui-tracing"
-                ]
-              },
-              {
-                "group": "Prompt Flow",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/prompt-flow",
-                  "docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing"
-                ]
-              },
-              {
-                "group": "Scalekit",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/scalekit",
-                  "docs/phoenix/integrations/platforms/scalekit/scalekit-tracing"
-                ]
-              },
-              {
-                "group": "TrueFoundry AI Gateway",
-                "pages": [
-                  "docs/phoenix/integrations/platforms/truefoundry",
-                  "docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing"
-                ]
-              }
-            ]
-          },
-          {
-            "group": "Vector Databases",
-            "icon": "database",
-            "pages": [
-              "docs/phoenix/integrations/vector-databases/qdrant"
-            ]
-          },
-          {
-            "group": "Sandboxes",
-            "pages": [
-              "docs/phoenix/integrations/sandboxes/e2b",
-              "docs/phoenix/integrations/sandboxes/daytona",
-              "docs/phoenix/integrations/sandboxes/vercel",
-              "docs/phoenix/integrations/sandboxes/modal",
-              "docs/phoenix/integrations/sandboxes/docker"
-            ]
-          },
-          {
-            "group": "Evaluation Integrations",
-            "pages": [
-              "docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation",
-              "docs/phoenix/integrations/evaluation-integrations/harbor",
-              "docs/phoenix/integrations/evaluation-integrations/cleanlab",
-              "docs/phoenix/integrations/evaluation-integrations/mlflow",
-              "docs/phoenix/integrations/evaluation-integrations/ragas",
-              "docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics",
-              "docs/phoenix/integrations/evaluation-integrations/uqlm"
-            ]
-          },
-          {
             "group": "Coding Agents",
             "pages": [
               "docs/phoenix/integrations/coding-agents/antigravity",
               "docs/phoenix/integrations/coding-agents/claude-code",
               "docs/phoenix/integrations/coding-agents/codex",
-              "docs/phoenix/integrations/coding-agents/copilot",
               "docs/phoenix/integrations/coding-agents/cursor",
               "docs/phoenix/integrations/coding-agents/devin",
               "docs/phoenix/integrations/coding-agents/gemini",
+              "docs/phoenix/integrations/coding-agents/copilot",
               "docs/phoenix/integrations/coding-agents/kiro",
               "docs/phoenix/integrations/coding-agents/oh-my-pi",
               "docs/phoenix/integrations/coding-agents/opencode"
+            ]
+          },
+          {
+            "group": "LLM Providers",
+            "pages": [
+              "docs/phoenix/integrations/llm-providers/amazon-bedrock",
+              "docs/phoenix/integrations/llm-providers/anthropic",
+              "docs/phoenix/integrations/llm-providers/baseten",
+              "docs/phoenix/integrations/llm-providers/cerebras",
+              "docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway",
+              "docs/phoenix/integrations/llm-providers/cohere",
+              "docs/phoenix/integrations/llm-providers/deepseek",
+              "docs/phoenix/integrations/llm-providers/doubleword",
+              "docs/phoenix/integrations/llm-providers/fireworks-ai",
+              "docs/phoenix/integrations/llm-providers/google-gen-ai",
+              "docs/phoenix/integrations/llm-providers/gravitee",
+              "docs/phoenix/integrations/llm-providers/groq",
+              "docs/phoenix/integrations/llm-providers/hugging-face-inference-providers",
+              "docs/phoenix/integrations/llm-providers/litellm",
+              "docs/phoenix/integrations/llm-providers/mistralai",
+              "docs/phoenix/integrations/llm-providers/novita-ai",
+              "docs/phoenix/integrations/llm-providers/ollama",
+              "docs/phoenix/integrations/llm-providers/openai",
+              "docs/phoenix/integrations/llm-providers/openrouter",
+              "docs/phoenix/integrations/llm-providers/orcarouter",
+              "docs/phoenix/integrations/llm-providers/prismml",
+              "docs/phoenix/integrations/llm-providers/qwen",
+              "docs/phoenix/integrations/llm-providers/together",
+              "docs/phoenix/integrations/llm-providers/truefoundry",
+              "docs/phoenix/integrations/llm-providers/typesafe",
+              "docs/phoenix/integrations/llm-providers/vertexai",
+              "docs/phoenix/integrations/llm-providers/vllm",
+              "docs/phoenix/integrations/llm-providers/xai",
+              "docs/phoenix/integrations/llm-providers/z-ai"
+            ]
+          },
+          {
+            "group": "Agent Frameworks",
+            "pages": [
+              "docs/phoenix/integrations/agent-frameworks/ag2",
+              "docs/phoenix/integrations/agent-frameworks/agentspec",
+              "docs/phoenix/integrations/agent-frameworks/agno",
+              "docs/phoenix/integrations/agent-frameworks/arconia",
+              "docs/phoenix/integrations/agent-frameworks/atomic-agents",
+              "docs/phoenix/integrations/agent-frameworks/autogen",
+              "docs/phoenix/integrations/agent-frameworks/bedrock-agentcore",
+              "docs/phoenix/integrations/agent-frameworks/beeai",
+              "docs/phoenix/integrations/agent-frameworks/claude-agent-sdk",
+              "docs/phoenix/integrations/agent-frameworks/crewai",
+              "docs/phoenix/integrations/agent-frameworks/dspy",
+              "docs/phoenix/integrations/agent-frameworks/google-adk",
+              "docs/phoenix/integrations/agent-frameworks/graphite",
+              "docs/phoenix/integrations/agent-frameworks/guardrails-ai",
+              "docs/phoenix/integrations/agent-frameworks/haystack",
+              "docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents",
+              "docs/phoenix/integrations/agent-frameworks/instructor",
+              "docs/phoenix/integrations/agent-frameworks/annotation",
+              "docs/phoenix/integrations/agent-frameworks/langchain",
+              "docs/phoenix/integrations/agent-frameworks/langchain4j",
+              "docs/phoenix/integrations/agent-frameworks/langgraph",
+              "docs/phoenix/integrations/agent-frameworks/livekit-agents",
+              "docs/phoenix/integrations/agent-frameworks/llamaindex",
+              "docs/phoenix/integrations/agent-frameworks/mastra",
+              "docs/phoenix/integrations/agent-frameworks/mcp",
+              "docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework",
+              "docs/phoenix/integrations/agent-frameworks/nvidia",
+              "docs/phoenix/integrations/agent-frameworks/openai-agents",
+              "docs/phoenix/integrations/agent-frameworks/openlit",
+              "docs/phoenix/integrations/agent-frameworks/openllmetry",
+              "docs/phoenix/integrations/agent-frameworks/pipecat",
+              "docs/phoenix/integrations/agent-frameworks/pydantic",
+              "docs/phoenix/integrations/agent-frameworks/restate",
+              "docs/phoenix/integrations/agent-frameworks/semantic-kernel",
+              "docs/phoenix/integrations/agent-frameworks/springai",
+              "docs/phoenix/integrations/agent-frameworks/strands-agents",
+              "docs/phoenix/integrations/agent-frameworks/tanstack-ai",
+              "docs/phoenix/integrations/agent-frameworks/temporal",
+              "docs/phoenix/integrations/agent-frameworks/vercel"
+            ]
+          },
+          {
+            "group": "Platforms & Gateways",
+            "pages": [
+              "docs/phoenix/integrations/platforms/claude-managed-agents",
+              "docs/phoenix/integrations/platforms/dify",
+              "docs/phoenix/integrations/platforms/langflow",
+              "docs/phoenix/integrations/platforms/n8n",
+              "docs/phoenix/integrations/platforms/openwebui",
+              "docs/phoenix/integrations/platforms/portkey",
+              "docs/phoenix/integrations/platforms/prompt-flow",
+              "docs/phoenix/integrations/platforms/scalekit",
+              "docs/phoenix/integrations/platforms/truefoundry"
+            ]
+          },
+          {
+            "group": "Evaluation",
+            "pages": [
+              "docs/phoenix/integrations/evaluation-integrations/cleanlab",
+              "docs/phoenix/integrations/evaluation-integrations/azure-ai-evaluation",
+              "docs/phoenix/integrations/evaluation-integrations/ragas-nvidia-rag-metrics",
+              "docs/phoenix/integrations/evaluation-integrations/ragas",
+              "docs/phoenix/integrations/evaluation-integrations/harbor",
+              "docs/phoenix/integrations/evaluation-integrations/uqlm"
+            ]
+          },
+          {
+            "group": "Sandboxes",
+            "pages": [
+              "docs/phoenix/integrations/sandboxes/daytona",
+              "docs/phoenix/integrations/sandboxes/docker",
+              "docs/phoenix/integrations/sandboxes/e2b",
+              "docs/phoenix/integrations/sandboxes/modal",
+              "docs/phoenix/integrations/sandboxes/vercel"
+            ]
+          },
+          {
+            "group": "Vector Databases",
+            "pages": [
+              "docs/phoenix/integrations/vector-databases/qdrant"
             ]
           }
         ]
@@ -1214,6 +578,7 @@
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/model-providers",
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/datasets",
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments",
+                  "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators",
                   {
                     "group": "CI eval tests",
                     "pages": [
@@ -1316,6 +681,34 @@
                     ]
                   },
                   {
+                    "group": "Decisions",
+                    "pages": [
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decisions",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-or-add-a-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/clone-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-versions",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-the-latest-decision-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-tag",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-id",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-version-tags",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/tag-a-decision-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-version-tag",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-labels",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-a-decisions-labels",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/replace-a-decisions-labels",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/apply-a-label-to-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/remove-a-label-from-a-decision"
+                    ]
+                  },
+                  {
                     "group": "Datasets",
                     "pages": [
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/list-datasets",
@@ -1366,6 +759,30 @@
                     ]
                   },
                   {
+                    "group": "Evaluators",
+                    "pages": [
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/list-code-evaluator-versions",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-code-evaluator-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-dataset-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-dataset-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluator"
+                    ]
+                  },
+                  {
                     "group": "Traces",
                     "pages": [
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/traces/list-traces-for-a-project",
@@ -1394,6 +811,7 @@
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/list-all-prompts",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/create-a-new-prompt",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/delete-a-prompt",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/clone-a-prompt",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/list-prompt-versions",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/create-prompt-version",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/get-prompt-version-by-id",
@@ -1460,6 +878,7 @@
         "pages": [
           "docs/phoenix/self-hosting",
           "docs/phoenix/self-hosting/architecture",
+          "docs/phoenix/production-guide",
           "docs/phoenix/self-hosting/license",
           {
             "group": "Configuration",
@@ -1523,92 +942,98 @@
         ]
       },
       {
-        "tab": "Cookbooks",
+        "tab": "Learn",
         "pages": [
-          "docs/phoenix/cookbook",
           {
-            "group": "Agent Workflow Patterns",
+            "group": "Start here",
             "pages": [
-              "docs/phoenix/cookbook/agent-workflow-patterns",
-              "docs/phoenix/cookbook/agent-workflow-patterns/autogen",
-              "docs/phoenix/cookbook/agent-workflow-patterns/crewai",
-              "docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration",
-              "docs/phoenix/cookbook/agent-workflow-patterns/openai-agents",
-              "docs/phoenix/cookbook/agent-workflow-patterns/langgraph",
-              "docs/phoenix/cookbook/agent-workflow-patterns/smolagents"
+              "docs/phoenix/learn"
             ]
           },
           {
-            "group": "AI Engineering Workflows",
+            "group": "Understand behavior",
             "pages": [
-              "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-python",
-              "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-typescript",
-              "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
-              "docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments"
+              "docs/phoenix/learn/capture-first-run",
+              "docs/phoenix/learn/add-context-to-traces",
+              "docs/phoenix/learn/read-agent-run",
+              "docs/phoenix/learn/sessions"
             ]
           },
           {
-            "group": "Tracing",
+            "group": "Find failures",
             "pages": [
-              "docs/phoenix/cookbook/tracing/identify-high-signal-traces",
-              "docs/phoenix/cookbook/tracing/agentic-rag-tracing",
-              "docs/phoenix/cookbook/tracing/claude-managed-agents-guide",
-              "docs/phoenix/cookbook/tracing/generating-synthetic-datasets-for-llm-evaluators-and-agents",
-              "docs/phoenix/cookbook/tracing/structured-data-extraction",
-              "docs/phoenix/cookbook/tracing/product-recommendation-agent-google-agent-engine-and-langgraph",
-              "docs/phoenix/cookbook/tracing/openinference-best-practices",
-              "docs/phoenix/cookbook/tracing/cookbooks"
+              "docs/phoenix/learn/find-failures",
+              "docs/phoenix/learn/investigate-failure",
+              "docs/phoenix/learn/build-test-cases"
             ]
           },
           {
-            "group": "Human-in-the-Loop Workflows (Annotations)",
+            "group": "Design evaluations",
             "pages": [
-              "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/using-human-annotations-for-eval-driven-development",
-              "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
+              "docs/phoenix/learn/choose-evals",
+              "docs/phoenix/learn/code-checks",
+              "docs/phoenix/learn/llm-judge"
             ]
           },
           {
-            "group": "Prompts",
+            "group": "Test a change",
             "pages": [
-              "docs/phoenix/cookbook/prompt-engineering/optimizing-coding-agent-prompts-prompt-learning",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-learning-optimizing-prompts-for-classification",
-              "docs/phoenix/cookbook/prompt-engineering/few-shot-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/react-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
-              "docs/phoenix/cookbook/prompt-engineering/llm-as-a-judge-prompt-optimization"
+              "docs/phoenix/learn/playground-evals",
+              "docs/phoenix/learn/run-experiment",
+              "docs/phoenix/learn/compare-experiments",
+              "docs/phoenix/learn/harbor-agent-tests"
             ]
           },
           {
-            "group": "Evaluation",
+            "group": "Ship and repeat",
             "pages": [
-              "docs/phoenix/cookbook/evaluation/creating-a-custom-llm-evaluator-with-a-benchmark-dataset",
-              "docs/phoenix/cookbook/evaluation/openai-agents-sdk-cookbook",
-              "docs/phoenix/cookbook/evaluation/evaluate-an-agent",
-              "docs/phoenix/cookbook/evaluation/trace-level-evaluation",
-              "docs/phoenix/cookbook/evaluation/session-level-evaluation",
-              "docs/phoenix/cookbook/evaluation/evaluate-rag",
-              "docs/phoenix/cookbook/evaluation/code-readability-evaluation"
+              "docs/phoenix/learn/ship-decision",
+              "docs/phoenix/learn/ci-checks",
+              "docs/phoenix/learn/production-evals"
             ]
           },
           {
-            "group": "Guardrails & Safety",
+            "group": "Tutorials",
             "pages": [
-              "docs/phoenix/cookbook/guardrails/jailbreak-and-prompt-injection-defense",
-              "docs/phoenix/cookbook/guardrails/designing-realtime-guardrails"
-            ]
-          },
-          {
-            "group": "Datasets & Experiments",
-            "pages": [
-              "docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments",
-              "docs/phoenix/cookbook/datasets-and-experiments/experiment-with-a-customer-support-agent",
-              "docs/phoenix/cookbook/datasets-and-experiments/comparing-llamaindex-query-engines-with-a-pairwise-evaluator",
-              "docs/phoenix/cookbook/datasets-and-experiments/summarization",
-              "docs/phoenix/cookbook/datasets-and-experiments/text2sql",
-              "docs/phoenix/cookbook/datasets-and-experiments/building-your-own-eval-harness",
-              "docs/phoenix/cookbook/datasets-and-experiments/cookbooks"
+              {
+                "group": "Tracing",
+                "root": "docs/phoenix/tracing/tutorial",
+                "pages": [
+                  "docs/phoenix/tracing/tutorial",
+                  "docs/phoenix/tracing/tutorial/your-first-traces",
+                  "docs/phoenix/tracing/tutorial/annotations-and-evaluations",
+                  "docs/phoenix/tracing/tutorial/sessions"
+                ]
+              },
+              {
+                "group": "Evaluation",
+                "pages": [
+                  "docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals",
+                  "docs/phoenix/evaluation/tutorials/customize-your-llm-endpoint",
+                  "docs/phoenix/evaluation/tutorials/customize-eval-template"
+                ]
+              },
+              {
+                "group": "Experiments",
+                "pages": [
+                  "docs/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
+                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-code-evals",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change",
+                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-llm-judge",
+                  "docs/phoenix/datasets-and-experiments/tutorial/iteration-workflow-experiments"
+                ]
+              },
+              {
+                "group": "Prompts",
+                "root": "docs/phoenix/prompt-engineering/tutorial",
+                "pages": [
+                  "docs/phoenix/prompt-engineering/tutorial",
+                  "docs/phoenix/prompt-engineering/tutorial/identify-and-edit-prompts",
+                  "docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale",
+                  "docs/phoenix/prompt-engineering/tutorial/compare-prompt-versions",
+                  "docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+                ]
+              }
             ]
           }
         ]
@@ -1617,6 +1042,14 @@
         "tab": "Release Notes",
         "pages": [
           "docs/phoenix/release-notes",
+          {
+            "group": "12.2026",
+            "pages": [
+              "docs/phoenix/release-notes/12-2026/12-12-2026-python-multi-criteria-evaluators",
+              "docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions",
+              "docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators"
+            ]
+          },
           {
             "group": "11.2026",
             "pages": [
@@ -1926,7 +1359,11 @@
     "dark": "/docs/logo/dark.png"
   },
   "navbar": {
-    "links": []
+    "links": [],
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/Arize-ai/phoenix"
+    }
   },
   "footer": {
     "socials": {
@@ -1967,6 +1404,174 @@
   },
   "redirects": [
     {
+      "source": "/docs/phoenix/integrations/evaluation-integrations/mlflow",
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest",
+      "destination": "/docs/phoenix/evaluation/integrations/pytest"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing",
+      "destination": "/docs/phoenix/tracing/llm-traces"
+    },
+    {
+      "source": "/docs/phoenix/prompt-engineering/how-to-prompts",
+      "destination": "/docs/phoenix/prompt-engineering/overview-prompts"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/how-to-evals/using-evals-with-phoenix",
+      "destination": "/docs/phoenix/evaluation/how-to-evals"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/retrieve-traces-via-cli",
+      "destination": "/docs/phoenix/integrations/developer-tools/cli"
+    },
+    {
+      "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments",
+      "destination": "/docs/phoenix/datasets-and-experiments/overview-datasets"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics",
+      "destination": "/docs/phoenix/evaluation/server-evals/overview"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/contains",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/exact-match",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/regex",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/levenshtein-distance",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/json-distance",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/correctness",
+      "destination": "/docs/phoenix/evaluation/server-evals/llm-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-selection",
+      "destination": "/docs/phoenix/evaluation/server-evals/llm-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-invocation",
+      "destination": "/docs/phoenix/evaluation/server-evals/llm-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-projects",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel#send-traces-to-a-project"
+    },
+    {
+      "source": "/docs/phoenix/get-started/get-started-evaluations",
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/add-metadata/instrumenting-prompt-templates-and-prompt-variables",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/add-metadata",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/translating-conventions",
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/overview",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/signals",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/what-are-traces"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/resource",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/exporter",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-processor",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/tracer-provider",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/phoenix-otel-helpers",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions",
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/instrumentation-approaches",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/setup-tracing"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-managers",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-propagation",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/sampling",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/otel-collector",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/few-shot-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/react-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/llm-as-a-judge-prompt-optimization",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/optimizing-coding-agent-prompts-prompt-learning",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/prompt-learning-optimizing-prompts-for-classification",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
       "source": "/docs/phoenix/learn/improvement-loop",
       "destination": "/docs/phoenix/learn"
     },
@@ -1979,12 +1584,8 @@
       "destination": "/docs/phoenix/get-started"
     },
     {
-      "source": "/docs/phoenix/cookbook/evaluation/cookbooks",
-      "destination": "/docs/phoenix/cookbook"
-    },
-    {
       "source": "/docs/phoenix/cookbook/evaluation/relevance-classification-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/cookbook/evaluation/using-ragas-to-evaluate-a-math-problem-solving-agent",
@@ -1992,15 +1593,15 @@
     },
     {
       "source": "/docs/phoenix/integrations/platforms/cloudflare-ai-gateway",
-      "destination": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway"
     },
     {
       "source": "/docs/phoenix/integrations/typescript/typesafe",
-      "destination": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript"
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
     },
     {
       "source": "/docs/phoenix/integrations/python/typesafe",
-      "destination": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python"
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
     },
     {
       "source": "/docs/phoenix/agent-assisted-setup",
@@ -2012,7 +1613,7 @@
     },
     {
       "source": "/docs/phoenix/end-to-end-features-notebook",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/integrations/remote-mcp",
@@ -2032,15 +1633,15 @@
     },
     {
       "source": "/docs/phoenix/get-started/get-started-improve-your-agent",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/get-started-prompt-playground",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/get-started-datasets-and-experiments",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-tracing",
@@ -2048,15 +1649,15 @@
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-evaluations",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-prompt-playground",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-datasets-and-experiments",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/release-notes/06-2025/06-25-2025-new-phoenix-cloud",
@@ -2081,10 +1682,6 @@
     {
       "source": "/docs/phoenix/phoenix-cloud",
       "destination": "/docs/phoenix/self-hosting"
-    },
-    {
-      "source": "/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/creating-a-custom-llm-evaluator-with-a-benchmark-dataset",
-      "destination": "/docs/phoenix/cookbook/evaluation/creating-a-custom-llm-evaluator-with-a-benchmark-dataset"
     },
     {
       "source": "/docs/phoenix/phoenix-deployment-options",
@@ -2168,7 +1765,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/customize-traces",
-      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata"
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/setup-tracing-python",
@@ -2188,7 +1785,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-interact-with-traces",
-      "destination": "/docs/phoenix/tracing/how-to-tracing"
+      "destination": "/docs/phoenix/tracing/llm-traces"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/save-and-load-traces",
@@ -2196,7 +1793,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/instrumentation",
-      "destination": "/docs/phoenix/tracing/how-to-tracing"
+      "destination": "/docs/phoenix/tracing/llm-traces"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/customize-spans/filtering-spans",
@@ -2204,35 +1801,39 @@
     },
     {
       "source": "/docs/phoenix/notebooks",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/evaluation/evaluate-rag",
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/tracing/use-cases-tracing/structured-extraction",
-      "destination": "/docs/phoenix/cookbook/tracing/structured-data-extraction"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/prompt-optimization",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/prompt-optimization"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/react-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/react-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/chain-of-thought-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/few-shot-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/few-shot-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/use-cases-evals/rag-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/inferences/use-cases-inferences/embeddings-analysis",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/self-hosting/environments",
@@ -2264,7 +1865,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/beeai",
-      "destination": "/docs/phoenix/integrations/python/beeai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/openai",
@@ -2296,47 +1897,47 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/agno",
-      "destination": "/docs/phoenix/integrations/python/agno"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agno"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/autogen-support",
-      "destination": "/docs/phoenix/integrations/python/autogen"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/crewai",
-      "destination": "/docs/phoenix/integrations/python/crewai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/dspy",
-      "destination": "/docs/phoenix/integrations/python/dspy"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/dspy"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/guardrails-ai",
-      "destination": "/docs/phoenix/integrations/python/guardrails-ai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/haystack",
-      "destination": "/docs/phoenix/integrations/python/haystack"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/hfsmolagents",
-      "destination": "/docs/phoenix/integrations/python/hugging-face-smolagents"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/instructor",
-      "destination": "/docs/phoenix/integrations/python/instructor"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/instructor"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/llamaindex",
-      "destination": "/docs/phoenix/integrations/python/llamaindex"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/langchain",
-      "destination": "/docs/phoenix/integrations/python/langchain"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/langgraph",
-      "destination": "/docs/phoenix/integrations/python/langgraph"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langgraph"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/langflow",
@@ -2348,7 +1949,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/vercel-ai-sdk",
-      "destination": "/docs/phoenix/integrations/typescript/vercel"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/vercel"
     },
     {
       "source": "/docs/phoenix/self-hosting/docker",
@@ -2360,15 +1961,15 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/manual-instrumentation",
-      "destination": "/docs/phoenix/tracing/how-to-tracing"
+      "destination": "/docs/phoenix/tracing/llm-traces"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/openai-agents-sdk",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/google-genai",
-      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/bedrock-1",
@@ -2376,11 +1977,19 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/openai-node-sdk",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk"
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/flowise",
-      "destination": "/docs/phoenix/integrations/platforms/flowise"
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/flowise",
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/flowise/flowise-tracing",
+      "destination": "/docs/phoenix/integrations"
     },
     {
       "source": "/docs/phoenix/api/evaluation-models",
@@ -2388,27 +1997,27 @@
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/autogen",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/autogen"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/crewai",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/crewai"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/google-genai-sdk",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration"
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/openai-agents",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/openai-agents"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/langgraph",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/langgraph"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langgraph"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/smolagents",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/smolagents"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents"
     },
     {
       "source": "/docs/phoenix/learn/prompt-engineering/prompts-concepts",
@@ -2576,7 +2185,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-adk-tracing",
-      "destination": "/docs/phoenix/integrations/python/google-adk"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/google-adk"
     },
     {
       "source": "/docs/phoenix/learn/faqs/what-is-my-phoenix-endpoint",
@@ -2588,7 +2197,7 @@
     },
     {
       "source": "/docs/phoenix/datasets-and-experiments/quickstart-datasets",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/evaluation/evals",
@@ -2596,7 +2205,7 @@
     },
     {
       "source": "/docs/phoenix/prompt-engineering/quickstart-prompts",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/tracing/llm-traces-1/quickstart-tracing-python",
@@ -2612,7 +2221,7 @@
     },
     {
       "source": "/docs/phoenix/prompt-engineering/quickstart-prompts/quickstart-prompts-ui",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/deployment",
@@ -2727,10 +2336,6 @@
       "destination": "/docs/phoenix/evaluation/llm-evals"
     },
     {
-      "source": "/docs/phoenix/evaluation/concepts-evals/evaluators",
-      "destination": "/docs/phoenix/evaluation/how-to-evals"
-    },
-    {
       "source": "/docs/phoenix/evaluation/concepts-evals/input-mapping",
       "destination": "/docs/phoenix/evaluation/how-to-evals"
     },
@@ -2740,27 +2345,27 @@
     },
     {
       "source": "/docs/phoenix/evaluation/server-evals/builtin-evaluators",
-      "destination": "/docs/phoenix/evaluation/server-evals/pre-built-metrics"
+      "destination": "/docs/phoenix/evaluation/server-evals/overview"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/google-gen-ai",
-      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
     },
     {
       "source": "/docs/phoenix/integrations/llm-providers/openai/openai-node.js-sdk",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk"
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/guardrails",
-      "destination": "/docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
     },
     {
       "source": "/docs/phoenix/integrations/portkey",
-      "destination": "/docs/phoenix/integrations/python/portkey/portkey-tracing"
+      "destination": "/docs/phoenix/integrations/platforms/portkey"
     },
     {
       "source": "/docs/phoenix/integrations/frameworks/autogen/autogen-tracing",
-      "destination": "/docs/phoenix/integrations/python/autogen/autogen-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/model-context-protocol-mcp",
@@ -2768,7 +2373,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/python/openrouter",
-      "destination": "/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/openrouter"
     },
     {
       "source": "/docs/phoenix/quickstart/llm-traces",
@@ -2776,7 +2381,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/agentspec",
-      "destination": "/docs/phoenix/integrations/python/agentspec/agentspec-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agentspec"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/running-pre-tested-evals/tool-calling-eval",
@@ -2784,7 +2389,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/pydantic",
-      "destination": "/docs/phoenix/integrations/python/pydantic/pydantic-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pydantic"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/running-pre-tested-evals/agent-reflection",
@@ -2816,7 +2421,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/mastra",
-      "destination": "/docs/phoenix/integrations/typescript/mastra"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mastra"
     },
     {
       "source": "/docs/phoenix/deployment/environments",
@@ -2840,7 +2445,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/frameworks/dify/dify-tracing",
-      "destination": "/docs/phoenix/integrations/platforms/dify/dify-tracing"
+      "destination": "/docs/phoenix/integrations/platforms/dify"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/bring-your-own-evaluator",
@@ -2864,15 +2469,15 @@
     },
     {
       "source": "/docs/phoenix/retrieval/overview-retrieval",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/retrieval/quickstart-retrieval",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/evaluation/concepts-evals/drift",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/llm-evals/running-pre-tested-evals/q-and-a-on-retrieved-data",
@@ -2880,7 +2485,7 @@
     },
     {
       "source": "/docs/phoenix/learn/agents/agent-workflow-patterns/autogen",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/autogen"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
     },
     {
       "source": "/docs/phoenix/evaluation/legacy/archived-evals/agent-path-convergence",
@@ -2888,7 +2493,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/instrumentation/auto-instrument-python/llamaindex",
-      "destination": "/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/running-pre-tested-evals/q-and-a-on-retrieved-data",
@@ -2904,7 +2509,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/langflow/langflow-tracing",
-      "destination": "/docs/phoenix/integrations/platforms/langflow/langflow-tracing"
+      "destination": "/docs/phoenix/integrations/platforms/langflow"
     },
     {
       "source": "/docs/phoenix/evaluation/evaluation",
@@ -2912,11 +2517,11 @@
     },
     {
       "source": "/docs/phoenix/learn/retrieval-and-infrences/benchmarking-retrieval",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/inferences/phoenix-inferences",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/evaluation/concepts-evals/evals-with-explanations",
@@ -2928,51 +2533,47 @@
     },
     {
       "source": "/docs/phoenix/tracing/use-cases-tracing/rag-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/dspy",
-      "destination": "/docs/phoenix/integrations/python/dspy/dspy-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/dspy"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/instrumentation/dspy",
-      "destination": "/docs/phoenix/integrations/python/dspy/dspy-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/dspy"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/vertexai",
-      "destination": "/docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/vertexai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/openai",
-      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/mistralai",
-      "destination": "/docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/mistralai"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/llamaindex",
-      "destination": "/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/litellm",
-      "destination": "/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/litellm"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/haystack",
-      "destination": "/docs/phoenix/integrations/python/haystack/haystack-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/bedrock",
-      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing"
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/langchain",
-      "destination": "/docs/phoenix/integrations/python/langchain/langchain-tracing"
-    },
-    {
-      "source": "/docs/phoenix/cookbook/retrieval-and-inferences/embeddings-analysis",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
     },
     {
       "source": "/docs/phoenix/deploying-phoenix",
@@ -2984,19 +2585,23 @@
     },
     {
       "source": "/docs/phoenix/integrations/frameworks/langchain",
-      "destination": "/docs/phoenix/integrations/python/langchain/langchain-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
     },
     {
       "source": "/docs/phoenix/integrations/llamaindex",
-      "destination": "/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
     },
     {
       "source": "/docs/phoenix/quickstart/llm-traces/autogen-support",
-      "destination": "/docs/phoenix/integrations/python/autogen/autogen-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
     },
     {
       "source": "/docs/phoenix/sdk-api-reference/python-pacakges/arize-phoenix-otel",
       "destination": "/docs/phoenix/sdk-api-reference/python/arize-phoenix-otel"
+    },
+    {
+      "source": "/docs/phoenix/tracing/features-tracing",
+      "destination": "/docs/phoenix/tracing/llm-traces"
     },
     {
       "source": "/docs/phoenix/tracing/features-tracing/how-to-annotate-traces",
@@ -3008,11 +2613,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/vercel/vercel-ai-sdk-tracing-js",
-      "destination": "/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js"
-    },
-    {
-      "source": "/docs/phoenix/cookbook/ai-engineering-workflows/aligning-llm-evals-with-human-annotations-typescript",
-      "destination": "/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/vercel"
     },
     {
       "source": "/docs/phoenix/experiments",
@@ -3028,7 +2629,7 @@
     },
     {
       "source": "/docs/phoenix/integrations/frameworks/llamaindex/llamaindex-workflows-tracing",
-      "destination": "/docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing"
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
     },
     {
       "source": "/docs/phoenix/learn/openinference",
@@ -3044,7 +2645,7 @@
     },
     {
       "source": "/docs/phoenix/umap-visualizations",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument-python",
@@ -3076,11 +2677,11 @@
     },
     {
       "source": "/docs/phoenix/evaluation/evaluating-rag",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/online-evals",
-      "destination": "/docs/phoenix/evaluation/how-to-evals/code-evaluators"
+      "destination": "/docs/phoenix/evaluation/project-evaluators/overview"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/running-pre-tested-evals/relevance",
@@ -3088,11 +2689,11 @@
     },
     {
       "source": "/docs/phoenix/inferences/how-to-inferences",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/learn/retrieval-and-infrences/retrieval-with-embeddings",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/learn/tracing",
@@ -3100,7 +2701,7 @@
     },
     {
       "source": "/docs/phoenix/llm-evals/benchmarking-retrieval-rag",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/llm-evals/building-your-own-evals",
@@ -3113,6 +2714,650 @@
     {
       "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments/run-experiments-in-background",
       "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/tracing/claude-managed-agents-guide",
+      "destination": "/docs/phoenix/integrations/platforms/claude-managed-agents"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/autogen",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/crewai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/langgraph",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langgraph"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/smolagents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/openai-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/cookbook",
+      "destination": "/docs/phoenix"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/:slug*",
+      "destination": "/docs/phoenix"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-typescript",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/anthropic/anthropic-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/anthropic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/langchain",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/langchain/langchain-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/langchain",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/langchain/langchain-js",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agent-runtime-js",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-agents-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-sdk-js",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/amazon-bedrock/amazon-bedrock-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/amazon-bedrock"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/baseten/baseten-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/baseten"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/cerebras/cerebras-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/cerebras"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway/cloudflare-ai-gateway-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/cloudflare-ai-gateway"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/cohere/cohere-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/cohere"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/deepseek"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/doubleword/doubleword-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/doubleword"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/fireworks-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-gen-ai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-gen-ai-evals-1",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/gravitee/gravitee-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/gravitee"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/groq/groq-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/groq"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers/hugging-face-inference-providers-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/hugging-face-inference-providers"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/litellm/litellm-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/litellm"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/litellm"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/mistralai/mistralai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/mistralai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/mistralai/mistralai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/mistralai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/novita-ai/novita-ai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/novita-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/ollama/ollama-go-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/ollama"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/ollama/ollama-node-js-sdk",
+      "destination": "/docs/phoenix/integrations/llm-providers/ollama"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/ollama/ollama-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/ollama"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/openrouter"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast",
+      "destination": "/docs/phoenix/integrations/llm-providers/openrouter"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/orcarouter/openai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/orcarouter"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/prismml/prismml-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/prismml"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/qwen/qwen-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/qwen"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/together/together-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/together"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/truefoundry/truefoundry-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/truefoundry"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python",
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/typesafe/typesafe-typescript",
+      "destination": "/docs/phoenix/integrations/llm-providers/typesafe"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/vertexai/vertexai-evals",
+      "destination": "/docs/phoenix/integrations/llm-providers/vertexai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/vertexai/vertexai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/vertexai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/vllm"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/xai/xai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/xai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/z-ai/z-ai-tracing",
+      "destination": "/docs/phoenix/integrations/llm-providers/z-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/arconia",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/arconia"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/arconia/arconia-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/arconia"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/google-adk",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/google-adk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/google-adk/google-adk-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/google-adk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/google-adk/google-adk-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/google-adk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/autogen",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/autogen/autogen-agentchat-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/autogen/autogen-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/autogen"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/bedrock-agentcore",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/bedrock-agentcore"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/bedrock-agentcore/bedrock-agentcore-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/bedrock-agentcore"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/dspy",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/dspy"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/dspy/dspy-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/dspy"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/google-adk",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/google-adk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/google-adk/google-adk-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/google-adk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/graphite",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/graphite"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/graphite/graphite-integration-guide",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/graphite"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/hugging-face-smolagents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/hugging-face-smolagents/smolagents-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/hugging-face-smolagents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/langgraph",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langgraph"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/langgraph/langgraph-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langgraph"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/llamaindex",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/llamaindex"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/nvidia",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/nvidia"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/nvidia/nemo-agent-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/nvidia"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/openllmetry",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openllmetry"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/openllmetry/openllmetry-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openllmetry"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/pydantic",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pydantic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/pydantic/pydantic-evals",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pydantic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/pydantic/pydantic-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pydantic"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/semantic-kernel",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/semantic-kernel"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/semantic-kernel/semantic-kernel-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/semantic-kernel"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/strands-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/strands-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/strands-agents/strands-agents-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/strands-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/temporal",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/temporal"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/temporal/temporal-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/temporal"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/mastra",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mastra"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/mastra/mastra-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mastra"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/tanstack-ai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/tanstack-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/tanstack-ai/tanstack-ai-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/tanstack-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/vercel",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/vercel"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/vercel/eve-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/vercel"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/vercel"
+    },
+    {
+      "source": "/docs/phoenix/integrations/dotnet/microsoft-agent-framework",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/dotnet/microsoft-agent-framework/microsoft-agent-framework-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/annotation",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/annotation"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/annotation/annotation-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/annotation"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/langchain4j",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain4j"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/langchain4j/langchain4j-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/langchain4j"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/springai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/springai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/java/springai/springai-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/springai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/ag2",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/ag2"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/ag2/ag2-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/ag2"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agentspec",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agentspec"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agentspec/agentspec-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agentspec"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agno",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agno"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/agno/agno-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/agno"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/atomic-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/atomic-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/atomic-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/beeai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/beeai/beeai-tracing-python",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/claude-agent-sdk",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/crewai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/crewai/crewai-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/crewai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/guardrails-ai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/guardrails-ai/guardrails-ai-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/guardrails-ai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/haystack",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/haystack/haystack-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/haystack"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/instructor",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/instructor"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/instructor/instructor-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/instructor"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/livekit-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/livekit-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/livekit-agents/livekit-agents-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/livekit-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/mcp-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mcp"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/microsoft-agent-framework",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/microsoft-agent-framework"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/openlit",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openlit"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/openlit/openlit-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openlit"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/pipecat",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pipecat"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/pipecat/pipecat-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/pipecat"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/restate",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/restate"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/restate/restate-tracing",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/restate"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/beeai",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/beeai/beeai-tracing-js",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/beeai"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/claude-agent-sdk",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/claude-agent-sdk"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/mcp",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mcp"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/mcp"
+    },
+    {
+      "source": "/docs/phoenix/integrations/typescript/openai-agents",
+      "destination": "/docs/phoenix/integrations/agent-frameworks/openai-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/claude-managed-agents"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/dify/dify-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/dify"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/langflow/langflow-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/langflow"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/n8n/n8n-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/n8n"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/openwebui/openwebui-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/openwebui"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/prompt-flow/prompt-flow-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/prompt-flow"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/scalekit/scalekit-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/scalekit"
+    },
+    {
+      "source": "/docs/phoenix/integrations/platforms/truefoundry/truefoundry-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/truefoundry"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/portkey",
+      "destination": "/docs/phoenix/integrations/platforms/portkey"
+    },
+    {
+      "source": "/docs/phoenix/integrations/python/portkey/portkey-tracing",
+      "destination": "/docs/phoenix/integrations/platforms/portkey"
     }
   ]
 }

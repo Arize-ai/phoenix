@@ -15,6 +15,8 @@ Build and manage images.
 - [Get an image's build logs URL](#get-an-images-build-logs-url)
 - [List an image's builds](#list-an-images-builds)
 - [Change an image format](#change-an-image-format)
+- [Create a one-time image copy in another project](#create-a-one-time-image-copy-in-another-project)
+- [Get an image copy](#get-an-image-copy)
 - [Create an image from a sandbox](#create-an-image-from-a-sandbox)
 
 ## Create a build-context upload
@@ -92,7 +94,7 @@ Assembles the uploaded parts and verifies the stored archive: its size and SHA-2
 
 `GET /images`
 
-Images are returned newest first.
+Images are returned newest first. Deprecated: use `GET /images/search` to list the project's images.
 
 **Auth:** `api_key` (`read:images`), `platform_token` (`read:images`)
 
@@ -181,7 +183,7 @@ Searches the project's images using the supplied filters. Results may be briefly
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `q` | query | string | No | Free text over the image name. A value that is an image ID matches that image exactly. |
+| `q` | query | string | No | Free text over the image name, including any case-insensitive substring of it. A value that is an image ID matches that image exactly. |
 | `name` | query | string | No | Match this exact image name. |
 | `name_prefix` | query | string | No | `name` starts with this string (case-sensitive). |
 | `status` | query | array of [ImageStatus](./schemas.md#imagestatus) | No | Comma-separated build statuses. An unrecognized value answers 400. |
@@ -218,7 +220,7 @@ Searches the project's images using the supplied filters. Results may be briefly
 
 `GET /images/{id}`
 
-Optionally waits for the image to reach a requested status.
+Optionally waits for the image to reach a requested status. A platform image is returned by its ID; a name resolves the project's own images only.
 
 **Auth:** `api_key` (`read:images`), `platform_token` (`read:images`)
 
@@ -396,6 +398,81 @@ Converts the image to the format the platform currently boots. Repeating the req
 
 ---
 
+## Create a one-time image copy in another project
+
+`POST /orgs/{org_id}/image-copies`
+
+Creates a one-time copy of a named Linux image in another project in this organization, including its files and environment values. The copy has its own ID and storage charges, and later changes or deletions in either project never affect the other image. An Admin can grant an organization key access to copy between eligible projects including restricted projects, while a user needs permission to read the source and write to the destination.
+
+**Auth:** `user_jwt` (`copy:images`), `org_key` (`copy:images`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `org_id` | path | string (uuid) | Yes | The organization ID |
+| `Idempotency-Key` | header | string (uuid) | Yes | A UUID scoped to this organization and region. Reuse it for exact retries. It stays reserved for the lifetime of the destination image and for 24 hours after deletion. |
+
+### Request Body
+
+`application/json`: [CreateImageCopyRequest](./schemas.md#createimagecopyrequest)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `destination_project_id` | string (uuid) | Yes | The project that will own the new image. |
+| `name` | string | Yes | A permanent image name in the destination project. |
+| `region_id` | string | Yes | The source image's home region ID. |
+| `source_image_id` | string | Yes | The source image ID. Image names are not accepted. |
+| `source_project_id` | string (uuid) | Yes | The project that owns the source image. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 202 | Accepted: the destination image ID and current status | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
+| 400 | The request is invalid or the image is unsupported (`BAD_REQUEST`), or the name has a reserved prefix (`IMAGE_NAME_RESERVED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Image not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The name is taken (`IMAGE_NAME_TAKEN`), the key identifies another request or a deleted copy (`IDEMPOTENCY_KEY_REUSED`), the image exceeds its size limit (`IMAGE_TOO_LARGE`), or the source is unavailable (`CONFLICT`, retry a pending source after Retry-After) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | Image copies are temporarily unavailable (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Get an image copy
+
+`GET /orgs/{org_id}/image-copies/{image_id}`
+
+Returns the destination image ID and copy status. Optionally waits for a requested status or for the copy to become ready or failed. If the wait expires, the response contains the latest status and the copy continues.
+
+**Auth:** `user_jwt` (`copy:images`), `org_key` (`copy:images`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `org_id` | path | string (uuid) | Yes | The organization ID |
+| `image_id` | path | string | Yes | The destination image ID |
+| `destination_project_id` | query | string (uuid) | Yes | The destination project ID. |
+| `region_id` | query | string | Yes | The home region ID supplied when creating the copy. |
+| `wait` | query | string | No | Block until the resource reaches this status or a terminal status. Omit to return immediately. |
+| `timeout_ms` | query | integer (int64) | No | Maximum time to block, in milliseconds. Default 30000, maximum 60000. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The image copy | [ImageCopy](./schemas.md#imagecopy) (`application/json`) |
+| 400 | The image ID or query is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Image copy not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | Image copies are temporarily unavailable (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
 ## Create an image from a sandbox
 
 `POST /sandboxes/{sandbox_id}/images`
@@ -428,7 +505,8 @@ Captures the sandbox disk as an image. A persistent, stopped macOS sandbox produ
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The sandbox class does not support image capture (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not running (`CONFLICT`), or the image name already exists (`IMAGE_NAME_TAKEN`). A macOS sandbox is not persistent or not stopped (`CONFLICT`). The sandbox is still starting (Linux, Windows) or stopping (macOS); retry after the delay in the Retry-After header (`SANDBOX_TRANSITION_IN_PROGRESS`). The sandbox's disk is not ready yet; retry the capture later (`DISK_NOT_READY`). The macOS image is larger than the organization's image size limit (`IMAGE_TOO_LARGE`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox class does not support image capture (`NOT_SUPPORTED_FOR_CLASS`). The sandbox is not running (`CONFLICT`), the sandbox was booted from an image this project does not own (`CONFLICT`), or the image name already exists (`IMAGE_NAME_TAKEN`). A macOS sandbox is not persistent or not stopped (`CONFLICT`). The sandbox is still starting (Linux, Windows) or stopping (macOS); retry after the delay in the Retry-After header (`SANDBOX_TRANSITION_IN_PROGRESS`). The sandbox's disk is not ready yet; retry the capture later (`DISK_NOT_READY`). The macOS image is larger than the organization's image size limit (`IMAGE_TOO_LARGE`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | The image capture cannot be accepted now, for example while the job queue or the region is unavailable; retry later (`SERVICE_UNAVAILABLE`). The same code answers a sandbox whose image has conflicting owners, which a retry does not fix; contact support. | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---

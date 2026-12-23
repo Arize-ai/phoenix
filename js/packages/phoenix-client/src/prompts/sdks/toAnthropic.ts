@@ -8,7 +8,10 @@ import {
   safelyConvertToolDefinitionToProvider,
 } from "../../schemas/llm/converters";
 import { isPromptToolRaw } from "../../types/prompts";
-import { formatPromptMessages } from "../../utils/formatPromptMessages";
+import {
+  PromptTemplateFormatError,
+  formatPromptMessages,
+} from "../../utils/formatPromptMessages";
 import type { toSDKParamsBase, Variables } from "./types";
 
 // We must re-export these types so that they are included in the phoenix-client distribution
@@ -127,6 +130,9 @@ export const toAnthropic = <PromptVariables extends Variables = Variables>({
 
     return completionParams;
   } catch (e) {
+    if (e instanceof PromptTemplateFormatError) {
+      throw e;
+    }
     // eslint-disable-next-line no-console
     console.warn(`Failed to convert prompt to Anthropic params`);
     // eslint-disable-next-line no-console

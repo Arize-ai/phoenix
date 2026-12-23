@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<dccfa3acbd332804f61079303746e0a9>>
+ * @generated SignedSource<<994cb21e8dd703101de38d425bb6567f>>
  * @lightSyntaxTransform
  */
 
@@ -11,18 +11,20 @@ import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type ProjectColumn = "endTime" | "name";
 export type ProjectFilterColumn = "name";
+export type ProjectKind = "EVALUATOR" | "EXPERIMENT" | "PLAYGROUND" | "STANDARD";
 export type SortDir = "asc" | "desc";
 export type ProjectSort = {
   col: ProjectColumn;
   dir: SortDir;
 };
 export type ProjectFilter = {
-  col: ProjectFilterColumn;
-  value: string;
+  col?: ProjectFilterColumn | null;
+  kinds?: ReadonlyArray<ProjectKind> | null;
+  value?: string | null;
 };
 export type ProjectsPageQuery$variables = {
   filter?: ProjectFilter | null;
-  first?: number | null;
+  first: number;
   sort?: ProjectSort | null;
 };
 export type ProjectsPageQuery$data = {
@@ -238,16 +240,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ca0df034be070fca2025c4f8922b9932",
+    "cacheID": "1120b0ac90ab308669b957da333301cf",
     "id": null,
     "metadata": {},
     "name": "ProjectsPageQuery",
     "operationKind": "query",
-    "text": "query ProjectsPageQuery(\n  $first: Int\n  $sort: ProjectSort\n  $filter: ProjectFilter\n) {\n  ...ProjectsPageProjectsFragment_1bvy9D\n}\n\nfragment ProjectsPageProjectsFragment_1bvy9D on Query {\n  projects(first: $first, sort: $sort, filter: $filter) {\n    edges {\n      project: node {\n        id\n        name\n        gradientStartColor\n        gradientEndColor\n        endTime\n        startTime\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
+    "text": "query ProjectsPageQuery(\n  $first: Int!\n  $sort: ProjectSort\n  $filter: ProjectFilter\n) {\n  ...ProjectsPageProjectsFragment_1bvy9D\n}\n\nfragment ProjectsPageProjectsFragment_1bvy9D on Query {\n  projects(first: $first, sort: $sort, filter: $filter) {\n    edges {\n      project: node {\n        id\n        name\n        gradientStartColor\n        gradientEndColor\n        endTime\n        startTime\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "c85f2b2ff3b9697931cca71426ea0b59";
+(node as any).hash = "c80e6ea0b8c8039ef5fd51ec69e1e3fc";
 
 export default node;

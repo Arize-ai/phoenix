@@ -4,7 +4,17 @@ from abc import ABC, abstractmethod
 from argparse import Namespace
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 from string import Formatter
+from types import (
+    AsyncGeneratorType,
+    CodeType,
+    CoroutineType,
+    FrameType,
+    GeneratorType,
+    ModuleType,
+    TracebackType,
+)
 from typing import Any, Literal, cast
 
 import pystache
@@ -13,11 +23,45 @@ from pystache.parser import (  # type: ignore[import-untyped]
     _EscapeNode,
     _InvertedNode,
     _LiteralNode,
+    _PartialNode,
     _SectionNode,
 )
 from typing_extensions import assert_never
 
 from phoenix.db.types.prompts import PromptTemplateFormat
+
+MAX_FORMAT_SPEC_WIDTH_AND_PRECISION = 1_000
+"""
+The largest width or precision an f-string format spec can set. A value padded or
+extended past this is never part of a real prompt.
+"""
+
+MAX_RENDERED_TEMPLATE_LENGTH = 10_000_000
+"""
+The most characters one formatter renders, across every template it formats. That is
+about 2.5 million tokens, more than the context window of widely used models, so a real
+prompt doesn't reach it.
+"""
+
+VariableType = Literal["string", "traversed", "section"]
+
+# A root named by more than one kind of token takes the widest of them: a section
+# and a traversal both read the value's structure, so neither can be a string.
+_VARIABLE_TYPE_PRECEDENCE: dict[VariableType, int] = {
+    "string": 0,
+    "traversed": 1,
+    "section": 2,
+}
+
+
+def _widen_variable_type(
+    variables: dict[str, VariableType], name: str, variable_type: VariableType
+) -> None:
+    current = variables.get(name)
+    if current is None or (
+        _VARIABLE_TYPE_PRECEDENCE[variable_type] > _VARIABLE_TYPE_PRECEDENCE[current]
+    ):
+        variables[name] = variable_type
 
 
 @dataclass(frozen=True)
@@ -25,7 +69,7 @@ class ParsedVariable:
     """Represents a parsed template variable with type information."""
 
     name: str
-    variable_type: Literal["string", "section"]
+    variable_type: VariableType
 
 
 @dataclass
@@ -41,6 +85,10 @@ class ParsedVariables:
     def section_variables(self) -> set[str]:
         """Return names of variables expecting structured data."""
         return {v.name for v in self.variables if v.variable_type == "section"}
+
+    def traversed_variables(self) -> set[str]:
+        """Return names of variables a dotted token reads into, e.g. ``{{input.input}}``."""
+        return {v.name for v in self.variables if v.variable_type == "traversed"}
 
     def string_variables(self) -> set[str]:
         """Return names of variables expecting string data."""
@@ -179,7 +227,197 @@ def _extract_root_variable(path: str) -> str:
     return match.group(1) if match else path
 
 
+class TemplateRenderBudget:
+    """
+    A count of the characters rendered for one prompt, which stops the render at the limit.
+
+    Share one budget across every template of a prompt, so that splitting a template
+    into many messages or fields doesn't multiply the limit.
+    """
+
+    def __init__(self) -> None:
+        self._remaining_length = MAX_RENDERED_TEMPLATE_LENGTH
+
+    def charge(self, length: int) -> None:
+        """
+        Count `length` more characters.
+
+        Raises:
+            TemplateFormatterError: If the prompt has rendered more than
+                MAX_RENDERED_TEMPLATE_LENGTH characters.
+        """
+        self._remaining_length -= length
+        if self._remaining_length < 0:
+            raise TemplateFormatterError(
+                "Rendered template exceeds the maximum length of "
+                f"{MAX_RENDERED_TEMPLATE_LENGTH:,} characters"
+            )
+
+
+_DIGITS_RE = re.compile(r"\d+")
+
+
+def format_spec_exceeds_limit(format_spec: str) -> bool:
+    """
+    Checks whether a format spec sets a width or precision above the limit.
+
+    Each run of digits in a format spec is a width, a precision, or a one-character fill,
+    so checking every run covers both without parsing the spec. Python reads any Unicode
+    decimal digit as a digit here, and so does `\\d`.
+    """
+    max_significant_digits = len(str(MAX_FORMAT_SPEC_WIDTH_AND_PRECISION))
+    for digits in _DIGITS_RE.findall(format_spec):
+        significant_digits = digits.lstrip("0")
+        if len(significant_digits) > max_significant_digits:
+            return True
+        if int(significant_digits or "0") > MAX_FORMAT_SPEC_WIDTH_AND_PRECISION:
+            return True
+    return False
+
+
+class _ChargedSectionBody:
+    """A section body that charges the section's template text on every pass."""
+
+    def __init__(self, *, body: Any, body_length: int, budget: TemplateRenderBudget) -> None:
+        self._body = body
+        self._body_length = body_length
+        self._budget = budget
+
+    def render(self, engine: Any, context: Any) -> str:
+        self._budget.charge(self._body_length)
+        return cast(str, self._body.render(engine, context))
+
+
+class _ChargedInterpolation:
+    """A variable tag that charges its value's length, or a lookup's cost, each time it renders."""
+
+    def __init__(self, *, node: Any, lookup_charge: int, budget: TemplateRenderBudget) -> None:
+        self._node = node
+        self._lookup_charge = lookup_charge
+        self._budget = budget
+
+    def render(self, engine: Any, context: Any) -> str:
+        self._budget.charge(self._lookup_charge)
+        text = cast(str, self._node.render(engine, context))
+        self._budget.charge(max(0, len(text) - self._lookup_charge))
+        return text
+
+
+class _ChargedLookup:
+    """A section, inverted section, or partial tag that charges a lookup's cost each time
+    it renders."""
+
+    def __init__(self, *, node: Any, lookup_charge: int, budget: TemplateRenderBudget) -> None:
+        self._node = node
+        self._lookup_charge = lookup_charge
+        self._budget = budget
+
+    def render(self, engine: Any, context: Any) -> str:
+        self._budget.charge(self._lookup_charge)
+        return cast(str, self._node.render(engine, context))
+
+
+# A lookup or a pass through a section takes up to about a microsecond for each context
+# it searches, even when it renders nothing, far longer than its output takes to copy.
+# Charging at least this much per context searched stops a render that does nothing but
+# search in well under a second. Lookups that render more are charged their length.
+_CHARGE_PER_CONTEXT_SEARCHED = 20
+
+# Each section adds a context that every lookup inside it searches. Real prompts nest a
+# few levels deep.
+_MAX_SECTION_DEPTH = 100
+
+
+def _charge_parse_tree(
+    *, parse_tree: list[Any], budget: TemplateRenderBudget, section_depth: int = 0
+) -> None:
+    """Wraps nodes so they charge the budget as they render.
+
+    This edits pystache's private parse tree, so the render-limit tests break if a
+    pystache release changes it.
+
+    Raises:
+        TemplateFormatterError: If sections are nested more than `_MAX_SECTION_DEPTH`
+            levels deep.
+    """
+    lookup_charge = _CHARGE_PER_CONTEXT_SEARCHED * (section_depth + 1)
+    for index, node in enumerate(parse_tree):
+        if isinstance(node, (_SectionNode, _InvertedNode)) and section_depth >= _MAX_SECTION_DEPTH:
+            raise TemplateFormatterError(
+                f"Template sections are nested too deeply: at most {_MAX_SECTION_DEPTH} "
+                "levels are allowed"
+            )
+        if isinstance(node, _SectionNode):
+            _charge_parse_tree(
+                parse_tree=node.parsed._parse_tree, budget=budget, section_depth=section_depth + 1
+            )
+            node.parsed = _ChargedSectionBody(
+                body=node.parsed,
+                body_length=max(lookup_charge, node.index_end - node.index_begin),
+                budget=budget,
+            )
+            parse_tree[index] = _ChargedLookup(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
+        elif isinstance(node, _InvertedNode):
+            _charge_parse_tree(
+                parse_tree=node.parsed_section._parse_tree,
+                budget=budget,
+                section_depth=section_depth + 1,
+            )
+            parse_tree[index] = _ChargedLookup(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
+        elif isinstance(node, _PartialNode):
+            parse_tree[index] = _ChargedLookup(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
+        elif isinstance(node, (_EscapeNode, _LiteralNode)):
+            parse_tree[index] = _ChargedInterpolation(
+                node=node, lookup_charge=lookup_charge, budget=budget
+            )
+
+
+def render_mustache(
+    *,
+    renderer: pystache.Renderer,
+    template: str,
+    variables: Mapping[str, Any],
+    budget: TemplateRenderBudget,
+) -> str:
+    """
+    Render a Mustache template, stopping as soon as the render passes the budget.
+
+    The budget is charged as the render runs: the template's text once, each variable
+    tag, section tag, and partial tag each time it renders, and a section's text on every pass
+    through the section. Each charge is at least the output it adds and at least the cost
+    of the lookup behind it, so a render stops at the limit even when it renders nothing.
+
+    Raises:
+        TemplateFormatterError: If the render passes the budget, or if sections are
+            nested more than `_MAX_SECTION_DEPTH` levels deep.
+    """
+    budget.charge(len(template))
+    try:
+        parsed_template = pystache.parse(template)
+        _charge_parse_tree(parse_tree=parsed_template._parse_tree, budget=budget)
+        return cast(str, renderer.render(parsed_template, variables))
+    except RecursionError as error:
+        raise TemplateFormatterError("Template sections are nested too deeply") from error
+
+
 class TemplateFormatter(ABC):
+    """
+    A renderer for templates of one format.
+
+    A formatter renders at most MAX_RENDERED_TEMPLATE_LENGTH characters across all of
+    its `format` calls, so use a new formatter for each prompt.
+    """
+
+    @cached_property
+    def _render_budget(self) -> TemplateRenderBudget:
+        return TemplateRenderBudget()
+
     @abstractmethod
     def parse(self, template: str) -> set[str]:
         """
@@ -239,31 +477,55 @@ _FIELD_NAME_PART_RE = re.compile(r"\.([^.\[\]]+)|\[([^\[\]]+)\]")
 
 _LITERAL_BRACE_HINT = "To include a literal brace, double it: '{{' or '}}'."
 
+_CODE_AND_INTERPRETER_TYPES = (
+    type,
+    ModuleType,
+    CodeType,
+    FrameType,
+    TracebackType,
+    GeneratorType,
+    CoroutineType,
+    AsyncGeneratorType,
+)
+
+
+def _is_code_or_interpreter_state(value: Any) -> bool:
+    return callable(value) or isinstance(value, _CODE_AND_INTERPRETER_TYPES)
+
+
+def _build_code_access_error(field_name: str) -> "TemplateFormatterError":
+    return TemplateFormatterError(
+        f"Template variable '{field_name}' can only read data, "
+        "not functions, classes, modules, or interpreter state"
+    )
+
 
 class _SafeFieldFormatter(Formatter):
     """
-    A :class:`string.Formatter` that forbids access to "private" attributes.
+    A :class:`string.Formatter` whose fields can only read data out of the variables.
 
-    Python's ``str.format`` resolves ``{x.attr}`` and ``{x[key]}`` expressions.
-    Without restrictions, a malicious template can walk from a user-supplied
-    value to ``__class__`` / ``__globals__`` / ``__builtins__`` and read process
-    state (environment variables, secrets, etc.). This subclass blocks any
-    attribute access whose name starts with an underscore, which is sufficient
-    to break the traversal chain while preserving normal usage like
-    ``{user.name}`` and ``{items[0].value}``.
+    Python's ``str.format`` resolves ``{x.attr}`` and ``{x[key]}`` on any object, so
+    a template could walk from a variable to module globals and read process state
+    such as environment variables. Not every path needs a ``_`` name: a generator's
+    ``gi_frame.f_globals`` reaches the same place. So a field can't name anything
+    that starts with ``_``, and an attribute or index lookup can't start from or land
+    on code or interpreter state. ``{user.name}`` and ``{items[0].value}`` still work.
     """
 
     def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
         first = re.match(r"^[^.\[\]]*", field_name).group(0)  # type: ignore[union-attr]
         rest = field_name[len(first) :]
-        if not first or first.isdigit():
+        if not first or (first.isdigit() and first not in kwargs):
             raise TemplateFormatterError(
                 f"Positional field '{{{field_name}}}' is not supported in templates; "
                 f"use a named variable. {_LITERAL_BRACE_HINT}"
             )
         try:
             obj = self.get_value(first, args, kwargs)
-            for attr, index in _FIELD_NAME_PART_RE.findall(rest):
+            steps = _FIELD_NAME_PART_RE.findall(rest)
+            if steps and _is_code_or_interpreter_state(obj):
+                raise _build_code_access_error(field_name)
+            for attr, index in steps:
                 if attr:
                     if attr.startswith("_"):
                         raise TemplateFormatterError(
@@ -272,6 +534,8 @@ class _SafeFieldFormatter(Formatter):
                     obj = getattr(obj, attr)
                 else:
                     obj = obj[int(index) if index.lstrip("-").isdigit() else index]
+                if _is_code_or_interpreter_state(obj):
+                    raise _build_code_access_error(field_name)
         except (AttributeError, IndexError, KeyError, TypeError) as exc:
             # The exception text names wrapper classes such as DotDict, so it is not reused.
             raise TemplateFormatterError(
@@ -279,14 +543,23 @@ class _SafeFieldFormatter(Formatter):
             ) from exc
         return obj, first
 
-    def render(self, *, template: str, variables: Mapping[str, Any], nesting_depth: int = 0) -> str:
+    def render(
+        self,
+        *,
+        template: str,
+        variables: Mapping[str, Any],
+        budget: TemplateRenderBudget,
+        nesting_depth: int = 0,
+    ) -> str:
         """
         Render the template the way ``str.format`` does, raising TemplateFormatterError
         that names the offending field for unresolved paths, positional fields, and
-        unsupported conversions or format specs.
+        unsupported conversions or format specs, and stopping once the output passes
+        the budget.
         """
         rendered_parts: list[str] = []
         for literal_text, field_name, format_spec, conversion in _parse_f_string(template):
+            budget.charge(len(literal_text))
             rendered_parts.append(literal_text)
             if field_name is None:
                 continue
@@ -305,19 +578,29 @@ class _SafeFieldFormatter(Formatter):
                 ) from exc
             rendered_format_spec = (
                 self.render(
-                    template=format_spec, variables=variables, nesting_depth=nesting_depth + 1
+                    template=format_spec,
+                    variables=variables,
+                    budget=budget,
+                    nesting_depth=nesting_depth + 1,
                 )
                 if format_spec
                 else ""
             )
+            # Name the spec as written in the template, not as substituted.
+            if format_spec_exceeds_limit(rendered_format_spec):
+                raise TemplateFormatterError(
+                    f"Format spec ':{format_spec}' on template variable '{field_name}' sets a "
+                    f"width or precision above {MAX_FORMAT_SPEC_WIDTH_AND_PRECISION:,}"
+                )
             try:
-                rendered_parts.append(self.format_field(value, rendered_format_spec))
+                formatted_value = self.format_field(value, rendered_format_spec)
             except (TypeError, ValueError) as exc:
-                # Name the spec as written in the template, not as substituted.
                 raise TemplateFormatterError(
                     f"Format spec ':{format_spec}' is not supported for the value of "
                     f"template variable '{field_name}'"
                 ) from exc
+            budget.charge(len(formatted_value))
+            rendered_parts.append(formatted_value)
         return "".join(rendered_parts)
 
 
@@ -361,6 +644,27 @@ class FStringTemplateFormatter(TemplateFormatter):
     def parse(self, template: str) -> set[str]:
         return set(field_name for _, field_name, _, _ in _parse_f_string(template) if field_name)
 
+    def parse_with_types(self, template: str) -> ParsedVariables:
+        """
+        Extract root variable names with type info from an f-string template.
+
+        A path variable like ``{reference.label}`` or ``{items[0]}`` names the
+        root (``reference``, ``items``) and types it as "traversed", since the
+        rest of the path is read off the root's structure.
+        """
+        variables: dict[str, VariableType] = {}
+        for field_name in self.parse(template):
+            root_name = _extract_root_variable(field_name)
+            _widen_variable_type(
+                variables, root_name, "string" if root_name == field_name else "traversed"
+            )
+        return ParsedVariables(
+            variables=frozenset(
+                ParsedVariable(name=name, variable_type=variable_type)
+                for name, variable_type in variables.items()
+            )
+        )
+
     # Shared formatter that blocks traversal into "private"/dunder attributes,
     # preventing format-string injection (e.g. {x.__class__.__init__.__globals__}).
     _formatter = _SafeFieldFormatter()
@@ -368,7 +672,9 @@ class FStringTemplateFormatter(TemplateFormatter):
     def _format(self, template: str, variable_names: Iterable[str], **variables: Any) -> str:
         # Wrap dict and list variables to support attribute access (e.g., {user.name})
         wrapped_variables = {key: _wrap_value(value) for key, value in variables.items()}
-        return self._formatter.render(template=template, variables=wrapped_variables)
+        return self._formatter.render(
+            template=template, variables=wrapped_variables, budget=self._render_budget
+        )
 
 
 class MustacheTemplateFormatter(TemplateFormatter):
@@ -391,8 +697,9 @@ class MustacheTemplateFormatter(TemplateFormatter):
     """
 
     def __init__(self) -> None:
-        # Create renderer with no HTML escaping
-        self._renderer = pystache.Renderer(escape=lambda x: x)
+        # Without a partials mapping, pystache loads `{{> name}}` from the filesystem.
+        # An empty mapping renders every partial as an empty string.
+        self._renderer = pystache.Renderer(escape=lambda x: x, partials={})
 
     @staticmethod
     def _get_root_variable_name(variable_path: str) -> str:
@@ -421,29 +728,32 @@ class MustacheTemplateFormatter(TemplateFormatter):
 
     def _extract_variables_from_parse_tree_with_types(
         self, parse_tree: list[Any]
-    ) -> dict[str, Literal["string", "section"]]:
+    ) -> dict[str, VariableType]:
         """
         Extract top-level variable names with type info from a pystache parse tree.
 
         Section variables ({{#name}} or {{^name}}) are typed as "section".
+        A dotted token ({{name.member}}) types its root as "traversed", since
+        Mustache reaches the member by walking the root's structure.
         Regular variables are typed as "string", including:
           - Escaped variables: {{name}}
           - Unescaped triple-brace: {{{name}}}
           - Unescaped ampersand: {{& name}}
         """
-        variables: dict[str, Literal["string", "section"]] = {}
+        variables: dict[str, VariableType] = {}
         for node in parse_tree:
             if isinstance(node, (_SectionNode, _InvertedNode)):
                 key = self._extract_key(node)
                 if key:
-                    root_name = self._get_root_variable_name(key)
-                    variables[root_name] = "section"
+                    _widen_variable_type(variables, self._get_root_variable_name(key), "section")
                 continue
             if isinstance(node, (_EscapeNode, _LiteralNode)):
                 key = self._extract_key(node)
                 if key:
                     root_name = self._get_root_variable_name(key)
-                    variables.setdefault(root_name, "string")
+                    _widen_variable_type(
+                        variables, root_name, "string" if root_name == key else "traversed"
+                    )
         return variables
 
     def parse(self, template: str) -> set[str]:
@@ -495,9 +805,12 @@ class MustacheTemplateFormatter(TemplateFormatter):
         return ParsedVariables(variables=frozenset(parsed))
 
     def _format(self, template: str, variable_names: Iterable[str], **variables: Any) -> str:
-        # Render with pystache (no HTML escaping)
-        result = self._renderer.render(template, variables)
-        return cast(str, result)
+        return render_mustache(
+            renderer=self._renderer,
+            template=template,
+            variables=variables,
+            budget=self._render_budget,
+        )
 
 
 class TemplateFormatterError(Exception):

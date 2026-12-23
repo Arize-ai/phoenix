@@ -1,13 +1,15 @@
 import { randomUUID } from "crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { waitForGraphQLToSettle } from "./utils/waitForGraphQLToSettle";
+
 async function createProject(
   page: Page,
   projectName: string,
   description: string
 ) {
   await page.goto("/projects");
-  await page.waitForURL("**/projects");
+  await page.waitForURL(/\/projects(\?|$)/);
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(
     page.getByRole("heading", { name: "New project" })
@@ -23,8 +25,17 @@ async function createProject(
  * covered by the onboarding guide until it has a trace, so tests that work
  * with the tabs of a fresh project seed one first.
  */
-async function sendSpan(page: Page, projectName: string) {
-  const now = new Date();
+async function sendSpan({
+  page,
+  projectName,
+  endTime = new Date(),
+  durationMs = 50,
+}: {
+  page: Page;
+  projectName: string;
+  endTime?: Date;
+  durationMs?: number;
+}): Promise<void> {
   const response = await page.request.post(
     `/v1/projects/${encodeURIComponent(projectName)}/spans`,
     {
@@ -38,10 +49,10 @@ async function sendSpan(page: Page, projectName: string) {
             },
             span_kind: "CHAIN",
             parent_id: null,
-            start_time: new Date(now.getTime() - 50).toISOString(),
-            end_time: now.toISOString(),
+            start_time: new Date(endTime.getTime() - durationMs).toISOString(),
+            end_time: endTime.toISOString(),
             status_code: "OK",
-            attributes: { "input.value": "hello" },
+            attributes: { "input.value": "hello", "session.id": randomUUID() },
           },
         ],
       },
@@ -53,6 +64,47 @@ async function sendSpan(page: Page, projectName: string) {
 function onboardingGuide(page: Page) {
   return page.getByRole("region", { name: "Set up tracing for this project" });
 }
+
+/**
+ * Gives each prompt variable beyond input, output and metadata a path. The
+ * record has no field of the same name for those, so Create waits on them.
+ * Fields that already hold a path (a template default, a copied mapping) are
+ * left alone. Returns how many arrived filled in.
+ */
+async function fillDeclaredVariablePaths(
+  page: Page,
+  dialog: Locator
+): Promise<number> {
+  const declaredVariablePaths = dialog.getByRole("textbox", {
+    name: /^(?!(input|output|metadata) ).+ path mapping$/,
+  });
+  await expect(declaredVariablePaths.first()).toBeVisible();
+  let prefilled = 0;
+  for (const pathField of await declaredVariablePaths.all()) {
+    // The field is a CodeMirror editor: its placeholder is rendered as text,
+    // so an empty field is recognized by the placeholder being shown.
+    const isEmpty = (await pathField.locator(".cm-placeholder").count()) > 0;
+    if (!isEmpty) {
+      prefilled += 1;
+      continue;
+    }
+    await pathField.click();
+    await page.keyboard.insertText("input");
+  }
+  return prefilled;
+}
+
+// The evaluator slideovers are routes, so the test asserts on them. Each ends
+// in `(\?|$)` because project pages always carry a time-range search param.
+const EVALUATORS_URL = /\/projects\/[^/]+\/evaluators(\?|$)/;
+const NEW_LLM_EVALUATOR_URL = /\/projects\/[^/]+\/evaluators\/new\/llm(\?|$)/;
+const EVALUATOR_GALLERY_URL = /\/projects\/[^/]+\/evaluators\/gallery(\?|$)/;
+const GALLERY_AGENTS_CATEGORY_URL =
+  /\/projects\/[^/]+\/evaluators\/gallery\?.*\bcategory=AGENTS\b/;
+const GALLERY_TEMPLATE_EVALUATOR_URL =
+  /\/projects\/[^/]+\/evaluators\/gallery\/new\/template\/[^/?]+(\?|$)/;
+const EDIT_EVALUATOR_URL = /\/projects\/[^/]+\/evaluators\/[^/]+\/edit(\?|$)/;
+const EVALUATOR_DETAILS_URL = /\/projects\/[^/]+\/evaluators\/[^/]+(\?|$)/;
 
 async function clickSortableHeaderAndExpect(
   header: Locator,
@@ -66,7 +118,7 @@ test.describe.serial("Projects", () => {
   const projectName = `test-project-${randomUUID()}`;
   test("can create a project", async ({ page }) => {
     await page.goto("/projects");
-    await page.waitForURL("**/projects");
+    await page.waitForURL(/\/projects(\?|$)/);
 
     await page.getByRole("button", { name: "New Project" }).click();
     await expect(
@@ -94,7 +146,7 @@ test.describe.serial("Projects", () => {
     page,
   }) => {
     await page.goto("/projects");
-    await page.waitForURL("**/projects");
+    await page.waitForURL(/\/projects(\?|$)/);
 
     const search = page.getByRole("searchbox", {
       name: "Search projects by name",
@@ -136,7 +188,7 @@ test.describe.serial("Projects", () => {
     await createProject(page, projectNameZ, "Compiler sort test project Z");
 
     await page.goto("/projects");
-    await page.waitForURL("**/projects");
+    await page.waitForURL(/\/projects(\?|$)/);
 
     await page.getByRole("radio", { name: "Table view" }).click();
 
@@ -193,7 +245,7 @@ test.describe.serial("Projects", () => {
 
     // The first span dismisses the guide without a reload, and the table
     // underneath already shows it.
-    await sendSpan(page, newProjectName);
+    await sendSpan({ page, projectName: newProjectName });
     await expect(guide).not.toBeVisible({ timeout: 20_000 });
     await expect(panels).not.toHaveAttribute("inert", "");
     await expect(page.getByText("seed-span").first()).toBeVisible();
@@ -259,6 +311,254 @@ test.describe.serial("Projects", () => {
     );
   });
 
+  test("can create, edit, and delete a span LLM evaluator", async ({
+    page,
+  }) => {
+    const evaluatorProjectName = `evaluator-project-${randomUUID().slice(0, 8)}`;
+    const evaluatorName = `span-evaluator-${randomUUID().slice(0, 8)}`;
+    const updatedEvaluatorName = `${evaluatorName}-updated`;
+    await createProject(
+      page,
+      evaluatorProjectName,
+      "Project evaluator lifecycle test"
+    );
+
+    const evaluatorsTab = page.getByRole("tab", { name: "Evaluators" });
+    await evaluatorsTab.click();
+    await expect(page).toHaveURL(EVALUATORS_URL);
+
+    await expect(
+      page.getByText("Evaluators read span inputs", { exact: false })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Browse eval gallery" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Build from scratch" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("searchbox", { name: "Search evaluators by name" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("table", { name: "Project evaluators" })
+    ).toHaveCount(0);
+    await expect(evaluatorsTab).toContainText("0");
+
+    await page.getByRole("button", { name: "Build from scratch" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Browse eval gallery" })
+    ).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "New LLM evaluator" }).click();
+
+    // The slideover is a route of its own, so it is linkable and closable with
+    // the browser's back button.
+    await expect(page).toHaveURL(NEW_LLM_EVALUATOR_URL);
+    const createDialog = page.getByRole("dialog", {
+      name: "New LLM evaluator",
+    });
+    await expect(createDialog).toBeVisible();
+    // The test bench's inspector reads the evaluator's inputs off a record:
+    // the sample span, in a project with no spans yet.
+    await expect(
+      createDialog.getByRole("heading", { name: "Evaluator inputs" })
+    ).toBeVisible();
+    await page.goBack();
+    await expect(createDialog).not.toBeVisible();
+    await expect(page).toHaveURL(EVALUATORS_URL);
+    await page.goForward();
+    await expect(createDialog).toBeVisible();
+    // The annotation output has a "Name" field too; the evaluator's own name is
+    // the first one.
+    await createDialog.getByLabel("Name").first().fill(evaluatorName);
+    await createDialog
+      .getByRole("button", { name: "Create", exact: true })
+      .click();
+    await expect(createDialog).not.toBeVisible();
+
+    const table = page.getByRole("table", { name: "Project evaluators" });
+    await expect(
+      page.getByRole("searchbox", { name: "Search evaluators by name" })
+    ).toBeVisible();
+    const evaluatorRow = table
+      .getByRole("row")
+      .filter({ hasText: evaluatorName });
+    await expect(evaluatorRow).toBeVisible();
+    await expect(evaluatorsTab).toContainText("1");
+    // Exact, because the generated evaluator name contains "span" as a
+    // substring.
+    await expect(
+      evaluatorRow.getByRole("cell", { name: "Span", exact: true })
+    ).toBeVisible();
+    await expect(
+      evaluatorRow.getByRole("cell", { name: "100%" })
+    ).toBeVisible();
+
+    // The evaluator's name links to its read-only details page.
+    await evaluatorRow
+      .getByRole("link", { name: evaluatorName, exact: true })
+      .click();
+    await expect(page).toHaveURL(EVALUATOR_DETAILS_URL);
+    await expect(
+      page.getByRole("heading", { name: `Evaluator: ${evaluatorName}` })
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Scope" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Prompt" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(EVALUATORS_URL);
+
+    await evaluatorRow
+      .getByRole("button", { name: "Evaluator actions" })
+      .click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await expect(page).toHaveURL(EDIT_EVALUATOR_URL);
+    const editDialog = page.getByRole("dialog", {
+      name: `Edit LLM evaluator “${evaluatorName}”`,
+    });
+    await expect(editDialog).toBeVisible();
+    await editDialog.getByLabel("Name").first().fill(updatedEvaluatorName);
+    await editDialog.getByRole("button", { name: "Update" }).click();
+    await expect(editDialog).not.toBeVisible();
+
+    // The edit slideover is nested under the details page, so saving lands on
+    // the details view showing the fresh name.
+    await expect(page).toHaveURL(EVALUATOR_DETAILS_URL);
+    await expect(
+      page.getByRole("heading", { name: `Evaluator: ${updatedEvaluatorName}` })
+    ).toBeVisible();
+
+    // Deletion lives on the list's row action menu, not the details page.
+    const listSettled = waitForGraphQLToSettle(page);
+    await page.goBack();
+    await expect(page).toHaveURL(EVALUATORS_URL);
+    // The list renders from the Relay store and refreshes over the network
+    // in the background; nothing visible marks that refresh landing. Deleting
+    // while it is in flight makes the refresh resolve the deleted row's
+    // evaluator after the commit, which errors the query and unmounts the
+    // page, so let the refresh land first — a user would not beat a request.
+    await listSettled;
+    const updatedRow = table
+      .getByRole("row")
+      .filter({ hasText: updatedEvaluatorName });
+    await expect(updatedRow).toBeVisible();
+    await updatedRow.getByRole("button", { name: "Evaluator actions" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    const deleteDialog = page.getByRole("dialog").filter({
+      has: page.getByRole("heading", { name: "Delete evaluator" }),
+    });
+    await expect(deleteDialog).toBeVisible();
+    await deleteDialog
+      .getByRole("button", { name: "Delete evaluator" })
+      .click();
+    await expect(deleteDialog).not.toBeVisible();
+    await expect(updatedRow).not.toBeVisible();
+    await expect(evaluatorsTab).toContainText("0");
+    await expect(
+      page.getByRole("button", { name: "Build from scratch" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("searchbox", { name: "Search evaluators by name" })
+    ).toHaveCount(0);
+  });
+
+  test("creating an evaluator from the gallery lands on the evaluator list", async ({
+    page,
+  }) => {
+    const galleryProjectName = `gallery-project-${randomUUID().slice(0, 8)}`;
+    const evaluatorName = `gallery-evaluator-${randomUUID().slice(0, 8)}`;
+    await createProject(
+      page,
+      galleryProjectName,
+      "Project evaluator gallery creation test"
+    );
+
+    await page.getByRole("tab", { name: "Evaluators" }).click();
+    await expect(page).toHaveURL(EVALUATORS_URL);
+
+    // The gallery is a route of its own, so it is linkable and closable with
+    // the browser's back button.
+    const gallery = page.getByRole("dialog", { name: "Evaluator gallery" });
+    await page.getByRole("link", { name: "Browse eval gallery" }).click();
+    await expect(page).toHaveURL(EVALUATOR_GALLERY_URL);
+    await expect(gallery).toBeVisible();
+    await page.goBack();
+    await expect(gallery).not.toBeVisible();
+    await expect(page).toHaveURL(EVALUATORS_URL);
+
+    // A category card opens the gallery on that category, with no card
+    // selected until one is chosen.
+    await page.getByRole("link", { name: /^Agents/ }).click();
+    await expect(page).toHaveURL(GALLERY_AGENTS_CATEGORY_URL);
+    await expect(gallery).toBeVisible();
+    await expect(
+      gallery.getByText("Select an evaluator or template to see details.")
+    ).toBeVisible();
+    await gallery
+      .getByRole("listbox", { name: "Evaluators and templates" })
+      .getByRole("group", { name: "Agents", exact: true })
+      .getByRole("option")
+      .first()
+      .click();
+
+    // Dismissing the creation slideover returns to the gallery it was
+    // launched from, still on its category: the slideover nests under the
+    // gallery route and keeps its search.
+    await gallery
+      .getByRole("button", { name: "Customize this evaluator" })
+      .click();
+    await expect(page).toHaveURL(GALLERY_TEMPLATE_EVALUATOR_URL);
+    const createDialog = page.getByRole("dialog", {
+      name: /^Create “.+” evaluator$/,
+    });
+    await expect(createDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(createDialog).not.toBeVisible();
+    await expect(page).toHaveURL(GALLERY_AGENTS_CATEGORY_URL);
+    await expect(gallery).toBeVisible();
+
+    // Creating one ends the journey on the list, showing the new evaluator.
+    await gallery
+      .getByRole("button", { name: "Customize this evaluator" })
+      .click();
+    await expect(createDialog).toBeVisible();
+    await createDialog.getByLabel("Name").first().fill(evaluatorName);
+    // Every template here declares such a variable, and ships a default path
+    // for it, so at least one field arrives filled in.
+    expect(await fillDeclaredVariablePaths(page, createDialog)).toBeGreaterThan(
+      0
+    );
+    await createDialog
+      .getByRole("button", { name: "Create", exact: true })
+      .click();
+    await expect(createDialog).not.toBeVisible();
+    await expect(gallery).not.toBeVisible();
+    await expect(page).toHaveURL(EVALUATORS_URL);
+    const evaluatorRows = page
+      .getByRole("table", { name: "Project evaluators" })
+      .getByRole("row");
+    await expect(
+      evaluatorRows.filter({ hasText: evaluatorName })
+    ).toBeVisible();
+
+    // A duplicate's default name is valid and unused, so it saves as is.
+    const copyName = `${evaluatorName}_copy`;
+    await page.getByRole("button", { name: "Add evaluator" }).click();
+    await page
+      .getByRole("menuitem", { name: "Copy existing LLM evaluator" })
+      .click();
+    await page.getByRole("menuitem", { name: evaluatorName }).click();
+    const copyDialog = page.getByRole("dialog", {
+      name: /^Copy LLM evaluator/,
+    });
+    await expect(copyDialog).toBeVisible();
+    await expect(copyDialog.getByLabel("Name").first()).toHaveValue(copyName);
+    await fillDeclaredVariablePaths(page, copyDialog);
+    await copyDialog
+      .getByRole("button", { name: "Create", exact: true })
+      .click();
+    await expect(copyDialog).not.toBeVisible();
+    await expect(evaluatorRows.filter({ hasText: copyName })).toBeVisible();
+  });
+
   test("project table remains usable after mutation workflows", async ({
     page,
   }) => {
@@ -270,7 +570,7 @@ test.describe.serial("Projects", () => {
     );
 
     await page.goto("/projects");
-    await page.waitForURL("**/projects");
+    await page.waitForURL(/\/projects(\?|$)/);
 
     const search = page.getByRole("searchbox", {
       name: "Search projects by name",
@@ -282,3 +582,116 @@ test.describe.serial("Projects", () => {
     ).toBeVisible();
   });
 });
+
+for (const view of ["Grid view", "Table view"]) {
+  for (const {
+    action,
+    dialogName,
+    button,
+    remainingCount,
+    remainingLatency,
+  } of [
+    {
+      action: "Clear All Data",
+      dialogName: "Clear Project",
+      button: "Clear",
+      remainingCount: "0",
+      remainingLatency: "--",
+    },
+    {
+      action: "Remove Data",
+      dialogName: "Remove Data",
+      button: "Remove Data",
+      remainingCount: "1",
+      remainingLatency: "50ms",
+    },
+  ]) {
+    test(`${view} updates project metrics after ${action}`, async ({
+      page,
+    }) => {
+      const projectName = `metrics-${randomUUID()}`;
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+      await createProject(page, projectName, "Project metrics refresh");
+      const seededSpans = [
+        { endTime: new Date(now - 45 * dayMs), durationMs: 500 },
+        { endTime: new Date(now) },
+      ];
+      for (const seededSpan of seededSpans) {
+        await sendSpan({ page, projectName, ...seededSpan });
+      }
+      // Span ingestion is asynchronous and the projects page loads each
+      // project's metrics once, so it must not load before every span lands.
+      await expect
+        .poll(async () => {
+          const response = await page.request.get(
+            `/v1/projects/${encodeURIComponent(projectName)}/spans`
+          );
+          return (await response.json()).data.length;
+        })
+        .toBe(seededSpans.length);
+      const seededCount = String(seededSpans.length);
+
+      const timeRange = new URLSearchParams({
+        timeRangeStart: new Date(now - 60 * dayMs).toISOString(),
+        timeRangeEnd: new Date(now + dayMs).toISOString(),
+      });
+      await page.goto(`/projects?${timeRange}`);
+      await page.getByRole("radio", { name: view }).click();
+      await page
+        .getByRole("searchbox", { name: "Search projects by name" })
+        .fill(projectName);
+      const projectItems = page
+        .getByRole(view === "Grid view" ? "listitem" : "row")
+        .filter({
+          has: page.getByRole("heading", { name: "Traces", exact: true }),
+        });
+      await expect(projectItems).toHaveCount(1);
+      const projectItem = projectItems.filter({ hasText: projectName });
+      const traceCount = projectItem
+        .getByRole("heading", { name: "Traces", exact: true })
+        .locator("..");
+      const sessionCount = projectItem
+        .getByRole("heading", { name: "Sessions", exact: true })
+        .locator("..");
+      await expect(
+        traceCount.getByText(seededCount, { exact: true })
+      ).toBeVisible();
+      await expect(
+        sessionCount.getByText(seededCount, { exact: true })
+      ).toBeVisible();
+
+      const p50Latency = projectItem
+        .getByRole("heading", { name: "Latency P50", exact: true })
+        .locator("..");
+      await expect(
+        p50Latency.getByText("275ms", { exact: true })
+      ).toBeVisible();
+
+      let metricsQueryCount = 0;
+      page.on("request", (request) => {
+        const body = request.postData();
+        if (body?.includes("query ProjectsPageProjectMetricsQuery")) {
+          metricsQueryCount++;
+        }
+      });
+
+      await projectItem.getByRole("button").last().click();
+      await page.getByRole("menuitem", { name: action, exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: dialogName });
+      await dialog.getByRole("button", { name: button, exact: true }).click();
+      await expect(dialog).not.toBeVisible();
+
+      await expect(
+        traceCount.getByText(remainingCount, { exact: true })
+      ).toBeVisible();
+      await expect(
+        sessionCount.getByText(remainingCount, { exact: true })
+      ).toBeVisible();
+      await expect(
+        p50Latency.getByText(remainingLatency, { exact: true })
+      ).toBeVisible();
+      expect(metricsQueryCount).toBe(0);
+    });
+  }
+}

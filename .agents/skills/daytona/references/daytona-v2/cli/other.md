@@ -1,6 +1,6 @@
 # Other
 
-Reference for the daytona completion, config, docs, upgrade, and version commands.
+Reference for the daytona completion, config, docs, mcp, upgrade, and version commands.
 
 ## Contents
 
@@ -8,6 +8,7 @@ Reference for the daytona completion, config, docs, upgrade, and version command
 - [daytona completion](#daytona-completion)
 - [daytona config](#daytona-config)
 - [daytona docs](#daytona-docs)
+- [daytona mcp](#daytona-mcp)
 - [daytona upgrade](#daytona-upgrade)
 - [daytona version](#daytona-version)
 
@@ -20,6 +21,7 @@ This page documents the following commands. Global flags that apply to every com
 | [`daytona completion`](#daytona-completion) | Generate the autocompletion script for the specified shell |
 | [`daytona config`](#daytona-config) | Read and change CLI settings |
 | [`daytona docs`](#daytona-docs) | Print the command reference (--full: every command, one page) |
+| [`daytona mcp`](#daytona-mcp) | Serve the Daytona MCP over stdio |
 | [`daytona upgrade`](#daytona-upgrade) | Migrate a project from SDK 0.x to SDK 2.x with the Daytona migration tool |
 | [`daytona version`](#daytona-version) | Print the CLI version and, when reachable, the connected API build identity |
 
@@ -223,7 +225,8 @@ Change a setting.
 confirm true|false: whether the commands that confirm ask at a terminal: every delete, remove,
 revoke and leave command, Mac reservation purchases (reservation create, sandbox create-macos
 without a reservation, a macOS sandbox start that auto-reserves), reservation renew,
-reservation update --auto-renew=true, org region proxy-token rotate with no or a zero --overlap,
+reservation update --auto-renew=true or --auto-renew-when-empty=true,
+org region proxy-token rotate with no or a zero --overlap,
 billing plan set and billing automatic-top-up set.
 It affects prompts only: in non-interactive mode (no terminal, --output json or yaml, or CI)
 those commands always need --yes or DAYTONA_YES=1. --dry-run previews and every other
@@ -252,6 +255,121 @@ __Flags__
 | :--- | :---- | :--- | :------ | :---------- |
 | `--dir` |  | `string` |  | write one Markdown file per command into this directory |
 | `--full` |  | `bool` |  | render the whole command tree as one Markdown page |
+
+## daytona mcp
+
+Serve the Daytona MCP over stdio
+
+Serve the Daytona MCP using the CLI's sign-in or API key. Stdout carries the protocol; diagnostics use stderr only.
+
+Connect with:
+
+```shell
+Claude Code: claude mcp add --transport http daytona https://mcp.daytona.com/mcp
+Codex: codex mcp add daytona --url https://mcp.daytona.com/mcp
+OpenCode: opencode mcp add daytona --url https://mcp.daytona.com/mcp
+Claude Desktop / claude.ai: Connectors → Add custom connector → https://mcp.daytona.com/mcp
+ChatGPT: Add custom MCP server → https://mcp.daytona.com/mcp
+VS Code: MCP: Add Server → HTTP → https://mcp.daytona.com/mcp
+Cursor: {"mcpServers":{"daytona":{"url":"https://mcp.daytona.com/mcp"}}}
+Local clients: command daytona, arguments mcp
+```
+
+```shell
+daytona mcp [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--allow-private-dial` |  | `stringArray` |  | private proxy CIDR to admit (repeatable) |
+| `--api-writes` |  | `bool` |  | offer API operations that change resources |
+| `--no-api` |  | `bool` |  | leave out the API tools: daytona_api_search and daytona_api_read |
+| `--sandbox` |  | `string` |  | serve only this sandbox's tools and links |
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona mcp config`](#daytona-mcp-config) | Show MCP setup guidance |
+| [`daytona mcp init`](#daytona-mcp-init) | Show MCP setup guidance |
+| [`daytona mcp serve`](#daytona-mcp-serve) | Serve the Daytona MCP over HTTP using each request's bearer |
+| [`daytona mcp start`](#daytona-mcp-start) | Deprecated alias for daytona mcp |
+
+### daytona mcp config
+
+Show MCP setup guidance
+
+```shell
+daytona mcp config
+```
+
+### daytona mcp init
+
+Show MCP setup guidance
+
+```shell
+daytona mcp init
+```
+
+### daytona mcp serve
+
+Serve the Daytona MCP over HTTP using each request's bearer
+
+Serve stateless Streamable HTTP. Every request supplies its own API key or hosted OAuth token; the local sign-in is never used.
+
+Hosted operator settings (outside the client stability promise): DAYTONA_MCP_OAUTH_ISSUER, DAYTONA_MCP_OAUTH_CLIENT_ID, DAYTONA_MCP_OAUTH_CLIENT_SECRET, DAYTONA_MCP_API_RESOURCE, DAYTONA_MCP_OAUTH_ADVERTISE_SCOPE, DAYTONA_MCP_RELAY_SECRET, DAYTONA_MCP_POSTHOG_TOKEN, DAYTONA_MCP_POSTHOG_HOST, DAYTONA_MCP_OPENAI_APPS_CHALLENGE.
+
+With --sandbox-token-issuer, it serves the Sandbox MCP instead, beside a toolbox proxy: POST /toolbox/\<sandbox id\>/mcp with a sandbox access token, which it verifies against --sandbox-token-jwks-url and forwards to the proxy named by --toolbox-upstream. It then serves nothing of the Daytona MCP and needs no API URL.
+
+Connect with:
+
+```shell
+Claude Code: claude mcp add --transport http daytona https://mcp.daytona.com/mcp
+Codex: codex mcp add daytona --url https://mcp.daytona.com/mcp
+OpenCode: opencode mcp add daytona --url https://mcp.daytona.com/mcp
+Claude Desktop / claude.ai: Connectors → Add custom connector → https://mcp.daytona.com/mcp
+ChatGPT: Add custom MCP server → https://mcp.daytona.com/mcp
+VS Code: MCP: Add Server → HTTP → https://mcp.daytona.com/mcp
+Cursor: {"mcpServers":{"daytona":{"url":"https://mcp.daytona.com/mcp"}}}
+Local clients: command daytona, arguments mcp
+```
+
+```shell
+daytona mcp serve [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--allow-private-dial` |  | `stringArray` |  | private toolbox proxy CIDR to admit (repeatable) |
+| `--allowed-origin` |  | `stringArray` |  | browser origin to admit on a local listener (repeatable) |
+| `--listen` |  | `string` | `127.0.0.1:8080` | HTTP listen address |
+| `--metrics-listen` |  | `string` |  | separate metrics listen address (off when unset) |
+| `--public-url` |  | `string` |  | public resource URL ending in /mcp (default from --listen) |
+| `--sandbox-token-issuer` |  | `string` |  | serve the Sandbox MCP for sandbox access tokens from this issuer |
+| `--sandbox-token-jwks-url` |  | `string` |  | the sandbox token issuer's JWKS URL (with --sandbox-token-issuer) |
+| `--toolbox-upstream` |  | `stringArray` |  | \[host=\]URL of the toolbox proxy serving a host, without host for the default (repeatable, with --sandbox-token-issuer) |
+| `--trusted-proxy` |  | `stringArray` |  | load balancer CIDR whose appended address is trusted (repeatable) |
+
+### daytona mcp start
+
+Deprecated alias for daytona mcp
+
+```shell
+daytona mcp start [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--allow-private-dial` |  | `stringArray` |  | private proxy CIDR to admit (repeatable) |
+| `--api-writes` |  | `bool` |  | offer API operations that change resources |
+| `--no-api` |  | `bool` |  | leave out the API tools: daytona_api_search and daytona_api_read |
+| `--sandbox` |  | `string` |  | serve only this sandbox's tools and links |
 
 ## daytona upgrade
 

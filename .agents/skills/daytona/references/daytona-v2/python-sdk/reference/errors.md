@@ -332,14 +332,18 @@ def __init__(status: DockerStatus) -> None
 class SandboxTerminalStateError(ConflictError)
 ```
 
-A lifecycle wait (`wait()`, `start()`, `stop()`, ...) saw the sandbox reach a terminal state first.
+A create or lifecycle wait saw the sandbox reach a terminal state first.
 
 `state` is the observed public sandbox state (e.g. `"destroyed"`). It
 can be a state the operation fell back to rather than its target: a
 `pause()` that fails reports `started`, and a `resume()` that
 cannot finish reports `stopped`. Either way, the operation did not
 complete.
-`operation` names the call whose wait ended (`"start"`, `"stop"`,
+`sandbox_id` identifies the sandbox for recovery, including when create
+raises before returning a handle.
+`raw_state` is the wire status verbatim, or `None` when unknown
+(for example when the sandbox disappears during the create wait).
+`operation` names the call that observed the terminal state (`"create"`, `"start"`, `"stop"`,
 `"pause"`, `"resume"`, `"restart"`, `"delete"` or `"wait"`),
 and the message reads `pause did not complete: sandbox <id> is
 started`; it is `None` on an error built without one, whose message

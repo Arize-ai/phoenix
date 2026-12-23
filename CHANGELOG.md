@@ -1,5 +1,114 @@
 # Changelog
 
+## [23.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.1.0...arize-phoenix-v23.2.0) (2026-12-18)
+
+
+### Features
+
+* add Reo.dev analytics to the web interface ([#18944](https://github.com/Arize-ai/phoenix/issues/18944)) ([84ff53c](https://github.com/Arize-ai/phoenix/commit/84ff53c452e7a180ddefd0fcb0081aff643f946c))
+
+
+### Bug Fixes
+
+* **cost:** update built-in model token prices ([#18886](https://github.com/Arize-ai/phoenix/issues/18886)) ([10a9794](https://github.com/Arize-ai/phoenix/commit/10a9794bb0143711d4b2896d10b2c734a5222992))
+* **deps:** update arize-phoenix-evals to 5.1.1 ([#18921](https://github.com/Arize-ai/phoenix/issues/18921)) ([2fa52c3](https://github.com/Arize-ai/phoenix/commit/2fa52c345544e9d76022daaf286aa92c9c2a86d6))
+* **server:** encode the experiment name in the JSON and CSV download filename ([#18925](https://github.com/Arize-ai/phoenix/issues/18925)) ([bdb2c61](https://github.com/Arize-ai/phoenix/commit/bdb2c6101abe68b6333702103b168819a2105932))
+
+
+### Documentation
+
+* move README badges and star-history cards into the header ([#18963](https://github.com/Arize-ai/phoenix/issues/18963)) ([7eae566](https://github.com/Arize-ai/phoenix/commit/7eae566795a1f80d507dfce4f9eaa42977cfa4ce))
+* polish README images, badges, and language bar ([#18962](https://github.com/Arize-ai/phoenix/issues/18962)) ([14bd071](https://github.com/Arize-ai/phoenix/commit/14bd07154648380df86200c1e568fda73e945571))
+
+## [23.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.0.0...arize-phoenix-v23.1.0) (2026-12-18)
+
+
+### Features
+
+* **api:** define webhook event schemas in OpenAPI ([#18778](https://github.com/Arize-ai/phoenix/issues/18778)) ([7b780dd](https://github.com/Arize-ai/phoenix/commit/7b780dd2b42fea371d751ab06a667e00b5351837))
+* **api:** expose opt-in project costs on existing REST routes ([#18441](https://github.com/Arize-ai/phoenix/issues/18441)) ([3074529](https://github.com/Arize-ai/phoenix/commit/3074529afcecb6234cd42c75bd0e4ff0b1cdbb9d))
+* **evals:** support Google Gemini Decisions API (gemini-decision-1) ([#17989](https://github.com/Arize-ai/phoenix/issues/17989)) ([465406c](https://github.com/Arize-ai/phoenix/commit/465406c4ff5a05f715b3b62d0d650fd11004069c))
+* **graphql:** require a bounded first on every connection field ([#18785](https://github.com/Arize-ai/phoenix/issues/18785)) ([c4c0d62](https://github.com/Arize-ai/phoenix/commit/c4c0d624e0b85a8d39d12caae3bbb147398bb336))
+* **playground:** expand the shared Playground and PXI model catalog ([#18812](https://github.com/Arize-ai/phoenix/issues/18812)) ([9510c3a](https://github.com/Arize-ai/phoenix/commit/9510c3afbbdfcf076f49bf5bee9bfac2946bcafb))
+
+
+### Bug Fixes
+
+* **auth:** disable user management when authentication is off ([#18758](https://github.com/Arize-ai/phoenix/issues/18758)) ([aff60cf](https://github.com/Arize-ai/phoenix/commit/aff60cf465cfba09e745a5b6f6a2a100fb533418))
+* **deps:** update arize-phoenix-client to 5.0.0 ([#18721](https://github.com/Arize-ai/phoenix/issues/18721)) ([646ab43](https://github.com/Arize-ai/phoenix/commit/646ab436972fce13fc0071230548e699f7eefd80))
+* **evaluators:** keep evaluator lists working when an evaluator is deleted mid-request ([#18870](https://github.com/Arize-ai/phoenix/issues/18870)) ([06ca263](https://github.com/Arize-ai/phoenix/commit/06ca263104d83b2bddbe85716cb503e172a70016))
+* **mcp:** verify rendered analytics SQL against the validated query ([#18795](https://github.com/Arize-ai/phoenix/issues/18795)) ([938aa0a](https://github.com/Arize-ai/phoenix/commit/938aa0a38c711954dad8f5327c06b41ec0468316))
+* **playground:** sync built-in model prices and model lists ([#18746](https://github.com/Arize-ai/phoenix/issues/18746)) ([d074b33](https://github.com/Arize-ai/phoenix/commit/d074b33cba3b4a77b861112d584c0f3275e02e8d))
+* **playground:** sync built-in model prices and model lists ([#18831](https://github.com/Arize-ai/phoenix/issues/18831)) ([5005b99](https://github.com/Arize-ai/phoenix/commit/5005b99705dbab26c17b9b033ce1b29cbdb0d68f))
+* **projects:** update project metrics through Relay after clearing data ([#18344](https://github.com/Arize-ai/phoenix/issues/18344)) ([24df370](https://github.com/Arize-ai/phoenix/commit/24df370fc460bc2abe8420fd0a2fd24cc723afbd))
+* **server,evals:** stop mustache partials from reading files ([#18911](https://github.com/Arize-ai/phoenix/issues/18911)) ([4d7e2b1](https://github.com/Arize-ai/phoenix/commit/4d7e2b159c1cece1aab121f724309e1425598c63))
+* **server:** cap mustache nesting and charge every lookup ([#18920](https://github.com/Arize-ai/phoenix/issues/18920)) ([959a9d9](https://github.com/Arize-ai/phoenix/commit/959a9d90328c26855ed4f38d43aa23d3f6518b3d))
+* **server:** limit estimated paginated nodes per GraphQL operation ([#18779](https://github.com/Arize-ai/phoenix/issues/18779)) ([cd00550](https://github.com/Arize-ai/phoenix/commit/cd0055020671da4de0298c5f0632dccdf92ac18e))
+* **server:** limit the size of rendered templates ([#18912](https://github.com/Arize-ai/phoenix/issues/18912)) ([1d7ddb2](https://github.com/Arize-ai/phoenix/commit/1d7ddb2fc0d451544d5c4c8955ae010a1ea74a36))
+* **server:** restrict f-string template fields to data ([#18913](https://github.com/Arize-ai/phoenix/issues/18913)) ([9bd7c3b](https://github.com/Arize-ai/phoenix/commit/9bd7c3b99edec1adc13941a6c16c6724b9ad3d79))
+
+
+### Documentation
+
+* add Phoenix release notes ([#18833](https://github.com/Arize-ai/phoenix/issues/18833)) ([4c1239b](https://github.com/Arize-ai/phoenix/commit/4c1239b01946194f6daa3f57ff4ede79ac12edb6))
+* Phoenix 23 docs (project evaluators, decisions, playground) ([#18677](https://github.com/Arize-ai/phoenix/issues/18677)) ([2b41b50](https://github.com/Arize-ai/phoenix/commit/2b41b50be53d085431cec6856815403950799d40))
+* quiet the docs chrome and make icons consistent ([#18726](https://github.com/Arize-ai/phoenix/issues/18726)) ([448d811](https://github.com/Arize-ai/phoenix/commit/448d811024e85bffa2941dabfda37c1272d029b6))
+* remove Flowise integration pages ([#18888](https://github.com/Arize-ai/phoenix/issues/18888)) ([0a22bd5](https://github.com/Arize-ai/phoenix/commit/0a22bd5b8ab6816dec903188053e57e5424c4fe8))
+* rework the README around the trace, evaluate, improve loop ([#18907](https://github.com/Arize-ai/phoenix/issues/18907)) ([04f9ae1](https://github.com/Arize-ai/phoenix/commit/04f9ae138aa16d971a47ef9299fa96fddb5c0f3c))
+* rework the start flow, sessions, CI evaluation and docs media ([#18728](https://github.com/Arize-ai/phoenix/issues/18728)) ([8aed26d](https://github.com/Arize-ai/phoenix/commit/8aed26d7d8e685cf81e4a3372eb0101e0c35e32e))
+* **skills:** weekly audit — 2026-12-16 ([#18846](https://github.com/Arize-ai/phoenix/issues/18846)) ([64d05ec](https://github.com/Arize-ai/phoenix/commit/64d05ec6601794d566a43c490a1ea71e59f55314))
+
+## [23.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v22.3.0...arize-phoenix-v23.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989))
+
+### Features
+
+* online project evals ([#13989](https://github.com/Arize-ai/phoenix/issues/13989)) ([20e9aec](https://github.com/Arize-ai/phoenix/commit/20e9aecb140b6fbd03c726e6112b03f2e7d409e1))
+* **server:** add prompt clone REST endpoint ([#18442](https://github.com/Arize-ai/phoenix/issues/18442)) ([ad9ea5e](https://github.com/Arize-ai/phoenix/commit/ad9ea5e81c11666b9153499d840e134fadc7364f))
+
+
+### Bug Fixes
+
+* **deps:** update arize-phoenix-client to 4.0.0 ([#18623](https://github.com/Arize-ai/phoenix/issues/18623)) ([32c2b83](https://github.com/Arize-ai/phoenix/commit/32c2b8330bfc0bb07a7f6dac4e1bd600e4435caf))
+* **deps:** update arize-phoenix-evals to 4.0.0 ([#18618](https://github.com/Arize-ai/phoenix/issues/18618)) ([dd1abdf](https://github.com/Arize-ai/phoenix/commit/dd1abdfa6ccbd55c5c5ba810f376093849cb493c))
+* **playground:** sync built-in model prices and model lists ([#18646](https://github.com/Arize-ai/phoenix/issues/18646)) ([44e3fbf](https://github.com/Arize-ai/phoenix/commit/44e3fbfe9f96f1da568090652b0f460e17fd7fbf))
+* **playground:** sync built-in model prices and model lists ([#18692](https://github.com/Arize-ai/phoenix/issues/18692)) ([82a1756](https://github.com/Arize-ai/phoenix/commit/82a1756c05fc87c407a839dfc06034d9f8ebabc0))
+
+
+### Documentation
+
+* **evals:** explain multi-criteria classification ([#18570](https://github.com/Arize-ai/phoenix/issues/18570)) ([d7572e7](https://github.com/Arize-ai/phoenix/commit/d7572e7ce81adb4e5fa642130a9c83b4bfc08bb3))
+* remove broken, duplicate and orphan cookbook pages ([#18639](https://github.com/Arize-ai/phoenix/issues/18639)) ([28d3d9f](https://github.com/Arize-ai/phoenix/commit/28d3d9fdc7653b9b7eab48f168ffb51bcd0984d3))
+* remove roadmap links from READMEs ([#18685](https://github.com/Arize-ai/phoenix/issues/18685)) ([ab46816](https://github.com/Arize-ai/phoenix/commit/ab46816e11e878f5b5838b64cd9abdc4b0bef5bf))
+* remove the Cookbooks Guardrails & Safety section and its notebooks ([#18637](https://github.com/Arize-ai/phoenix/issues/18637)) ([e64ff2b](https://github.com/Arize-ai/phoenix/commit/e64ff2bb372a49df9c222a14ab931e8d4bc3ff4e))
+* remove the Cookbooks Prompts section and its notebooks ([#18635](https://github.com/Arize-ai/phoenix/issues/18635)) ([b5b62c0](https://github.com/Arize-ai/phoenix/commit/b5b62c0065a42ada681b988c07acb22e484f94bc))
+* remove the Cookbooks section and its notebooks ([3aa7127](https://github.com/Arize-ai/phoenix/commit/3aa7127f69b72771ed155c1eea02c20d98e7ab37))
+* reorganize the docs navigation around the workflow ([d5c7ce5](https://github.com/Arize-ai/phoenix/commit/d5c7ce560c4b019dfe0aa69b736d38b7b3193921))
+
+## [22.3.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v22.2.0...arize-phoenix-v22.3.0) (2026-12-09)
+
+
+### Features
+
+* **cli:** add px experiment export command ([#17080](https://github.com/Arize-ai/phoenix/issues/17080)) ([89fd938](https://github.com/Arize-ai/phoenix/commit/89fd938d6222c86706e5df29d0572d256269dac2))
+* **experiments:** filter datasets with a route loader ([#18482](https://github.com/Arize-ai/phoenix/issues/18482)) ([dba010e](https://github.com/Arize-ai/phoenix/commit/dba010e3df7cfa6f714096ef7246b1c201d0037f))
+
+
+### Bug Fixes
+
+* **factory:** read UI evidence downloads with BinaryAPIResponse.read() ([#18605](https://github.com/Arize-ai/phoenix/issues/18605)) ([8945cae](https://github.com/Arize-ai/phoenix/commit/8945cae1fa19edf3fb164ee6ef3da67f421c1efd))
+* **playground:** sync built-in model prices and model lists ([#18587](https://github.com/Arize-ai/phoenix/issues/18587)) ([4a44f63](https://github.com/Arize-ai/phoenix/commit/4a44f639c98f30734b60ebac39d8f4e00d750972))
+
+
+### Documentation
+
+* add Phoenix release notes ([#18588](https://github.com/Arize-ai/phoenix/issues/18588)) ([a149d17](https://github.com/Arize-ai/phoenix/commit/a149d173a9de931dc84f2990b05a919fa9ae8451))
+* **skills:** weekly audit — 2026-12-09 ([#18598](https://github.com/Arize-ai/phoenix/issues/18598)) ([c59fa44](https://github.com/Arize-ai/phoenix/commit/c59fa44a5ae27d9d8c9c894e3f1cc61427e5d4bf))
+
 ## [22.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v22.1.0...arize-phoenix-v22.2.0) (2026-12-08)
 
 

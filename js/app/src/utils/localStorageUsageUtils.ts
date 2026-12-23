@@ -6,6 +6,8 @@ import {
   CREDENTIALS_STORAGE_KEY,
   DATASET_STORAGE_KEY_PREFIX,
   DATASETS_TABLE_STORAGE_KEY,
+  EVALUATORS_PAGE_DATASET_EVALUATORS_TABLE_STORAGE_KEY,
+  EVALUATORS_PAGE_PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
   DISMISSED_UPDATE_VERSION_STORAGE_KEY,
   DRAWER_SIZE_STORAGE_KEY_PREFIX,
   EXPERIMENT_COMPARE_CHARTS_STORAGE_KEY,
@@ -14,6 +16,7 @@ import {
   FILTER_HISTORY_STORAGE_KEY_PREFIX,
   PANEL_LAYOUT_STORAGE_KEY_PREFIX,
   PLAYGROUND_STORAGE_KEY,
+  PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX,
   PREFERENCES_STORAGE_KEY,
   PROJECT_STORAGE_KEY_PREFIX,
   PROMPTS_TABLE_STORAGE_KEY,
@@ -103,17 +106,23 @@ export const LOCAL_STORAGE_STORES: readonly LocalStorageStoreDefinition[] = [
   {
     id: "layout",
     label: "Layout",
-    description: "Resizable panel and drawer sizes.",
-    prefixes: [PANEL_LAYOUT_STORAGE_KEY_PREFIX, DRAWER_SIZE_STORAGE_KEY_PREFIX],
+    description: "Resizable panel, workspace, and drawer sizes.",
+    prefixes: [
+      PANEL_LAYOUT_STORAGE_KEY_PREFIX,
+      DRAWER_SIZE_STORAGE_KEY_PREFIX,
+      PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX,
+    ],
   },
   {
     id: "tables",
     label: "Tables and views",
     description:
-      "Column visibility, sorting, and chart selections for projects, traces, spans, prompts, datasets, and experiments.",
+      "Column visibility, sorting, and chart selections for projects, traces, spans, prompts, datasets, evaluators, and experiments.",
     resolveKeys: () => [
       PROMPTS_TABLE_STORAGE_KEY,
       DATASETS_TABLE_STORAGE_KEY,
+      EVALUATORS_PAGE_PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
+      EVALUATORS_PAGE_DATASET_EVALUATORS_TABLE_STORAGE_KEY,
       EXPERIMENT_COMPARE_CHARTS_STORAGE_KEY,
     ],
     prefixes: [

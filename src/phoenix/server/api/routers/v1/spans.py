@@ -19,7 +19,11 @@ from strawberry.relay import GlobalID
 from phoenix.config import DEFAULT_PROJECT_NAME
 from phoenix.datetime_utils import is_timezone_aware, normalize_datetime
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect, get_ancestor_span_rowids
+from phoenix.db.helpers import (
+    SupportedSQLDialect,
+    delete_spans,
+    get_ancestor_span_rowids,
+)
 from phoenix.db.insertion.helpers import as_kv, insert_on_conflict
 from phoenix.server.api.helpers.annotations import get_note_identifier
 from phoenix.server.api.routers.utils import df_to_bytes
@@ -1553,7 +1557,7 @@ async def create_spans(
     except Exception:
         project_name = project_identifier
     else:
-        stmt = select(models.Project).filter_by(id=id_)
+        stmt = select(models.Project).filter_by(id=id_).where(models.Project.deleted_at.is_(None))
         async with request.app.state.db() as session:
             project = await session.scalar(stmt)
         if project is None:
@@ -1662,7 +1666,6 @@ async def get_span(
 
 @router.delete(
     "/spans/{span_identifier}",
-    dependencies=[Depends(is_not_locked)],
     operation_id="deleteSpan",
     summary="Delete a span by span_identifier",
     description=(
@@ -1717,9 +1720,11 @@ async def delete_span(
     async with request.app.state.db() as session:
         predicate, error_detail = _span_identifier_predicate(span_identifier)
 
-        # Delete the span and return its data in one operation
         target_span = await session.scalar(
-            sa.delete(models.Span).where(predicate).returning(models.Span)
+            select(models.Span)
+            .join(models.Trace, models.Span.trace_rowid == models.Trace.id)
+            .join(models.Project, models.Trace.project_rowid == models.Project.id)
+            .where(predicate, models.Project.deleted_at.is_(None))
         )
 
         if target_span is None:
@@ -1727,6 +1732,18 @@ async def delete_span(
                 status_code=404,
                 detail=error_detail,
             )
+
+        await delete_spans(
+            session,
+            sa.and_(
+                models.Span.id == target_span.id,
+                exists().where(
+                    models.Trace.id == models.Span.trace_rowid,
+                    models.Project.id == models.Trace.project_rowid,
+                    models.Project.deleted_at.is_(None),
+                ),
+            ),
+        )
 
         # Store values needed for later operations
         trace_rowid = target_span.trace_rowid

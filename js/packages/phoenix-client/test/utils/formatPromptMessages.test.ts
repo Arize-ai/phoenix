@@ -1,8 +1,32 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { TextPart } from "../../src/schemas/llm/phoenixPrompt/messagePartSchemas";
 import type { PromptChatMessage } from "../../src/types/prompts";
-import { formatPromptMessages } from "../../src/utils/formatPromptMessages";
+import {
+  formatPromptMessages,
+  PromptTemplateFormatError,
+} from "../../src/utils/formatPromptMessages";
+
+type SharedMustacheCase = {
+  id: string;
+  template: string;
+  variables: Record<string, unknown>;
+  expected_output?: string;
+  expected_error?: boolean;
+  skip?: Partial<Record<"server" | "python_client" | "ts_client", string>>;
+};
+
+const SHARED_MUSTACHE_CASES_URL = new URL(
+  "../../../../../tests/unit/utilities/mustache_render_cases.json",
+  import.meta.url
+);
+
+const sharedMustacheCases = (
+  JSON.parse(readFileSync(SHARED_MUSTACHE_CASES_URL, "utf8")) as {
+    cases: SharedMustacheCase[];
+  }
+).cases;
 
 describe("formatPromptMessages", () => {
   it("should only format TextPart content", () => {
@@ -111,26 +135,99 @@ describe("formatPromptMessages", () => {
       });
     });
 
-    it("should handle escaped mustache syntax", () => {
+    it("should insert triple-brace tags without escaping", () => {
       const messages: PromptChatMessage[] = [
         {
           role: "user",
-          content: [
-            {
-              type: "text",
-              text: "Hello {{name}}, use {{{escaped}}} {{name}}",
-            },
-          ],
+          content: "Hello {{name}}, use {{{markup}}} and {{markup}}",
         },
       ];
 
       const formatted = formatPromptMessages("MUSTACHE", messages, {
         name: "World",
+        markup: "<b>&</b>",
       });
-      expect(formatted?.[0]?.content?.[0]).toEqual({
-        type: "text",
-        text: "Hello World, use {{{escaped}}} World",
+      expect(formatted?.[0]?.content).toEqual(
+        "Hello World, use <b>&</b> and <b>&</b>"
+      );
+    });
+
+    it("should read nested values with dotted names", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "Answer {{ input.query }}" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        input: { query: "hello" },
       });
+      expect(formatted?.[0]?.content).toEqual("Answer hello");
+    });
+
+    it("should not render template syntax inside a variable value", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "{{ question }}" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        question: "What does {{ answer }} mean?",
+        answer: "42",
+      });
+      expect(formatted?.[0]?.content).toEqual("What does {{ answer }} mean?");
+    });
+
+    it("should render sections and inverted sections", () => {
+      const messages: PromptChatMessage[] = [
+        {
+          role: "user",
+          content: "{{#items}}[{{name}}]{{/items}}{{^empty}}none{{/empty}}",
+        },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        items: [{ name: "a" }, { name: "b" }],
+        empty: [],
+      });
+      expect(formatted?.[0]?.content).toEqual("[a][b]none");
+    });
+
+    it("should render a missing nested key as an empty string", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "[{{ input.missing }}]" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {
+        input: { query: "hello" },
+      });
+      expect(formatted?.[0]?.content).toEqual("[]");
+    });
+
+    it("should render partials as empty strings", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "a{{> toString}}{{> secret}}b" },
+      ];
+
+      const formatted = formatPromptMessages("MUSTACHE", messages, {});
+      expect(formatted?.[0]?.content).toEqual("ab");
+    });
+
+    it("should throw when a top-level variable is missing", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "{{ input.query }} {{ toString }}" },
+      ];
+
+      expect(() => formatPromptMessages("MUSTACHE", messages, {})).toThrow(
+        "Missing template variable(s): input, toString"
+      );
+    });
+
+    it("should not fill a dotted tag from a flat dotted key", () => {
+      const messages: PromptChatMessage[] = [
+        { role: "user", content: "{{ input.query }}" },
+      ];
+
+      expect(() =>
+        formatPromptMessages("MUSTACHE", messages, { "input.query": "hello" })
+      ).toThrow("Missing template variable(s): input");
     });
 
     it("should ignore whitespace in variable names", () => {
@@ -306,5 +403,90 @@ describe("formatPromptMessages", () => {
       type: "text",
       text: "Hello {name} {{name}}",
     });
+  });
+});
+
+describe("formatPromptMessages Mustache data access", () => {
+  const renderMustacheText = ({
+    template,
+    variables,
+  }: {
+    template: string;
+    variables: Record<string, unknown>;
+  }) =>
+    formatPromptMessages(
+      "MUSTACHE",
+      [{ role: "user", content: template }],
+      variables
+    )[0]?.content;
+
+  it("does not run getters or call methods on objects in variables", () => {
+    const calls: string[] = [];
+    const record = {
+      name: "plain",
+      get secret() {
+        calls.push("secret");
+        return "leaked";
+      },
+      wipe() {
+        calls.push("wipe");
+        return "wiped";
+      },
+    };
+    const rendered = renderMustacheText({
+      template:
+        "[{{ record.name }}][{{ record.secret }}][{{#record.wipe}}x{{/record.wipe}}]",
+      variables: { record },
+    });
+    expect(calls).toEqual([]);
+    expect(rendered).not.toContain("leaked");
+    expect(rendered).not.toContain("wiped");
+  });
+
+  it("renders objects and arrays of objects in plain tags and sections", () => {
+    expect(
+      renderMustacheText({
+        template: "[{{ o }}][{{ list }}][{{#list}}<{{.}}>{{/list}}][{{ o.a }}]",
+        variables: { o: { a: 1 }, list: [1, { b: 2 }] },
+      })
+    ).toBe("[[object Object]][1,[object Object]][<1><[object Object]>][1]");
+  });
+
+  it("renders a class instance as its string instead of reading its fields", () => {
+    class Repository {
+      token = "hidden";
+      toString() {
+        return "repository";
+      }
+    }
+    expect(
+      renderMustacheText({
+        template: "[{{ repo }}][{{ repo.token }}]",
+        variables: { repo: new Repository() },
+      })
+    ).toBe("[repository][]");
+  });
+});
+
+describe("formatPromptMessages shared Mustache cases", () => {
+  const casesToRun = sharedMustacheCases.filter(
+    (sharedCase) => !sharedCase.skip?.ts_client
+  );
+  const casesToSkip = sharedMustacheCases.filter(
+    (sharedCase) => sharedCase.skip?.ts_client
+  );
+  it.skip.each(casesToSkip)("$id: $skip.ts_client", () => {});
+  it.each(casesToRun)("$id", (sharedCase) => {
+    const renderTemplate = () =>
+      formatPromptMessages(
+        "MUSTACHE",
+        [{ role: "user", content: sharedCase.template }],
+        sharedCase.variables
+      )[0]?.content;
+    if (sharedCase.expected_error) {
+      expect(renderTemplate).toThrow(PromptTemplateFormatError);
+    } else {
+      expect(renderTemplate()).toBe(sharedCase.expected_output);
+    }
   });
 });

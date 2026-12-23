@@ -69,6 +69,11 @@ tests/unit/server/api/
   bypass the `make check-graphql-permissions` CI guard and are reachable
   unauthenticated by default — this has been exploited as an SSRF vector. See
   `references/graphql-patterns.md` → "Query vs Mutation".
+- **Every connection field paginates forward with a bounded `first`.** A field that
+  returns a `Connection[...]` MUST use `RequireForwardPaginationExtension`, declare
+  `first: int` with no default, and MUST NOT declare `last` or `before`. A schema
+  test fails on any connection field that breaks this. See
+  `references/graphql-patterns.md` → "Connection Fields".
 
 ## Tests
 

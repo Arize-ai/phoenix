@@ -93,6 +93,7 @@ __Commands__
 | Command | Description |
 | :------ | :---------- |
 | [`daytona image build`](#daytona-image-build) | Build an image from a Dockerfile context |
+| [`daytona image builds`](#daytona-image-builds) | List an image's builds |
 | [`daytona image capture`](#daytona-image-capture) | Capture a sandbox filesystem as an image |
 | [`daytona image create`](#daytona-image-create) | Import an image from a registry ref |
 | [`daytona image delete`](#daytona-image-delete) | Delete an image |
@@ -131,6 +132,33 @@ __Flags__
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--region` |  | `REGION` |  | region to build the image in (default: the project's, then the organization's, then the platform's) |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
+
+### daytona image builds
+
+List an image's builds
+
+List an image's builds by its img_… id or its name, newest first (GET /images/\{id\}/builds).
+Each build is one run of the image's Dockerfile on a dedicated builder; an image that was not built from a Dockerfile has no builds.
+CAUSE says who caused a failed build: build_command, build_deadline or image_too_large (the Dockerfile or the image), or platform (not charged); CHARGE is where the build's charge stands.
+
+```shell
+daytona image builds <id-or-name> [flags]
+```
+
+__Examples__
+
+```shell
+daytona image builds my-app
+daytona image builds img_123 --all -o json
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--all` |  | `bool` |  | follow every page until exhausted |
+| `--cursor` |  | `string` |  | opaque continuation token |
+| `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
 
 ### daytona image capture
 
@@ -321,7 +349,7 @@ __Commands__
 List registered Mac models
 
 Find regions with daytona region list (GET /regions).
-With --region, also show how many Macs of each model a purchase can reserve now (AVAILABLE) and the price of one Mac-hour and one 24-hour period.
+With --region, also show availability and prices per model and the maximum reservation periods per request.
 
 ```shell
 daytona mac-model list [flags]
@@ -338,7 +366,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--region` |  | `REGION` |  | region slug: also show free Macs and prices from GET /mac-catalog |
+| `--region` |  | `REGION` |  | region slug: also show availability, prices and the reservation period limit |
 
 ## daytona region
 
@@ -360,7 +388,7 @@ List regions
 
 List your regions, indenting each region under its parent.
 Columns are NAME, ID, PRICE MULTIPLIER and AVAILABLE.
-The region a create that names no region goes to is marked (default); JSON and YAML name it in default_region_id (null when it is not listed).
+When the project or organization sets a default region, a create that names no region goes there and the table marks it (default); otherwise such a create is placed in a region that accepts automatic placement and no row is marked. JSON and YAML carry default_region_id (null when that region is not listed) and default_region_pinned (whether creates that name no region go to it).
 AVAILABLE says whether a create can name the region; a create can still fail for lack of capacity.
 PRICE MULTIPLIER is the region's rate relative to the base price. It needs a login with read:billing in the selected organization, and shows - otherwise (null in JSON and YAML).
 
@@ -404,8 +432,8 @@ __Commands__
 | [`daytona reservation create`](#daytona-reservation-create) | Reserve a Mac |
 | [`daytona reservation get`](#daytona-reservation-get) | Get one Mac reservation |
 | [`daytona reservation list`](#daytona-reservation-list) | List Mac reservations |
-| [`daytona reservation renew`](#daytona-reservation-renew) | Charge and renew a Mac reservation for another period |
-| [`daytona reservation update`](#daytona-reservation-update) | Turn a Mac reservation's auto-renew on or off |
+| [`daytona reservation renew`](#daytona-reservation-renew) | Charge and renew a Mac reservation |
+| [`daytona reservation update`](#daytona-reservation-update) | Change a Mac reservation's renewal settings |
 
 ### daytona reservation create
 
@@ -436,12 +464,14 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--auto-renew` |  | `bool` |  | renew while a sandbox is active |
+| `--auto-renew-when-empty` |  | `bool` |  | with auto-renew on, also renew when no sandbox uses the Mac |
 | `--count` |  | `N` |  | how many Macs to reserve, 1 to 100 (calls POST /reservations/bulk; default: one Mac through POST /reservations) |
 | `--dry-run` |  | `bool` |  | print the price and the free Macs from GET /mac-catalog and reserve nothing |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idempotency-key` |  | `KEY` |  | a retry with the same key returns the first reservation instead of buying another (default: a fresh key per invocation) |
 | `--min-count` |  | `M` |  | the fewest Macs to accept when fewer than --count are free or fit under the organization's Mac reservation limit (default: --count, all or nothing) |
 | `--model` |  | `MODEL` |  | Mac model slug from mac-model list (default: the region's default model; no upgrade) |
+| `--periods` |  | `N` | `1` | how many periods to buy per Mac, up to the region's limit (default: one) |
 | `--region` |  | `REGION` |  | region whose Macs to reserve (required unless region_id is in --file) |
 
 ### daytona reservation get
@@ -487,11 +517,11 @@ __Flags__
 
 ### daytona reservation renew
 
-Charge and renew a Mac reservation for another period
+Charge and renew a Mac reservation
 
-Charge the next period of an active reservation (POST /reservations/\{id\}/renew); period_end moves out by one period on the same Mac. The SDK twin is reservations.renew(…).
+Add paid periods to an active reservation (POST /reservations/\{id\}/renew). Without --periods, add one period.
 Asks for confirmation at a terminal; off a terminal pass --yes (or set DAYTONA_YES=1).
-Without --idempotency-key the CLI sends a fresh key; pass your own to retry without paying for a second period.
+Without --idempotency-key the CLI sends a fresh key; retry with the same key and period count to avoid paying twice.
 
 ```shell
 daytona reservation renew ID [flags]
@@ -507,14 +537,15 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--idempotency-key` |  | `KEY` |  | a retry with the same key returns the reservation without charging another period (default: a fresh key per invocation) |
+| `--idempotency-key` |  | `KEY` |  | retry with the same key and period count to avoid paying twice (default: a fresh key per invocation) |
+| `--periods` |  | `N` | `1` | how many periods to add, up to the region's limit (default: one) |
 
 ### daytona reservation update
 
-Turn a Mac reservation's auto-renew on or off
+Change a Mac reservation's renewal settings
 
-Turn auto-renew on or off (PATCH /reservations/\{id\}). An auto-renewing reservation renews near period_end only while a sandbox is in use or paused on it; stopped sandboxes do not renew it. With auto-renew off, the reservation ends at period_end, and its paused sandboxes are stopped with their disks before then.
-Enabling auto-renew commits future charges: asks for confirmation at a terminal; off a terminal pass --yes (or set DAYTONA_YES=1). Disabling it needs no confirmation.
+Change one or both renewal settings (PATCH /reservations/\{id\}). Omitted settings stay unchanged. Auto-renew adds a period near period_end while a sandbox is in use or paused on the reservation. With --auto-renew-when-empty, it can also renew when no sandbox uses the Mac. With auto-renew off, the reservation ends at period_end, and its paused sandboxes are stopped with their disks before then.
+Enabling either setting can commit future charges: asks for confirmation at a terminal; off a terminal pass --yes (or set DAYTONA_YES=1). Disabling either setting needs no confirmation.
 
 ```shell
 daytona reservation update ID [flags]
@@ -531,7 +562,8 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--auto-renew` |  | `bool` |  | renew near period_end while a sandbox is in use or paused on the reservation; false lets it end at period_end |
+| `--auto-renew` |  | `bool` |  | renew near period_end; false lets the reservation end at period_end |
+| `--auto-renew-when-empty` |  | `bool` |  | with auto-renew on, also renew when no sandbox uses the Mac |
 
 ## daytona sandbox
 
@@ -551,10 +583,12 @@ __Commands__
 | [`daytona sandbox cp`](#daytona-sandbox-cp) | Copy files to or from a sandbox |
 | [`daytona sandbox create`](#daytona-sandbox-create) | Create a sandbox from an image |
 | [`daytona sandbox create-from-snapshot`](#daytona-sandbox-create-from-snapshot) | Create a sandbox from a snapshot |
+| [`daytona sandbox create-gpu`](#daytona-sandbox-create-gpu) | Create a GPU sandbox from an image |
 | [`daytona sandbox create-macos`](#daytona-sandbox-create-macos) | Create a macOS sandbox on a reserved Mac |
 | [`daytona sandbox delete`](#daytona-sandbox-delete) | Delete a sandbox |
 | [`daytona sandbox docker`](#daytona-sandbox-docker) | Inspect Docker Engine inside a sandbox |
 | [`daytona sandbox exec`](#daytona-sandbox-exec) | Run a command inside a sandbox |
+| [`daytona sandbox exit-action`](#daytona-sandbox-exit-action) | Delete, stop or pause a sandbox when one of its processes exits |
 | [`daytona sandbox fork`](#daytona-sandbox-fork) | Fork a sandbox |
 | [`daytona sandbox get`](#daytona-sandbox-get) | Get one sandbox |
 | [`daytona sandbox list`](#daytona-sandbox-list) | List sandboxes |
@@ -572,7 +606,7 @@ __Commands__
 | [`daytona sandbox start`](#daytona-sandbox-start) | Start a sandbox |
 | [`daytona sandbox stop`](#daytona-sandbox-stop) | Stop a sandbox |
 | [`daytona sandbox update`](#daytona-sandbox-update) | Update sandbox labels or lifecycle |
-| [`daytona sandbox usage`](#daytona-sandbox-usage) | Read sandbox usage |
+| [`daytona sandbox usage`](#daytona-sandbox-usage) | Deprecated: read sandbox usage |
 | [`daytona sandbox wait`](#daytona-sandbox-wait) | Wait for a sandbox status |
 
 ### daytona sandbox access-token
@@ -640,6 +674,7 @@ Create a sandbox from an image
 Create a Linux sandbox from an image (POST /sandboxes). The SDK twin is create(\[image\], …).
 Without --image the sandbox boots the platform default image, where the deployment has one: otherwise the create fails with DEFAULT_IMAGE_NOT_CONFIGURED, so register an image first (daytona image create NAME --ref REGISTRY_REF) and pass --image.
 Use --persistent for stop/start, pause/resume and fork: disk survives stop/start; memory and processes survive pause/resume. Attached volumes prevent pause and fork, not persistent creation. Unless a per-create policy or project lifecycle default overrides it, the platform lifecycle pauses a persistent sandbox after 300s instead of deleting it.
+Use --kvm for nested virtualization (/dev/kvm inside the sandbox, for an Android emulator or a nested hypervisor); the organization needs kvm sandboxes enabled (otherwise 403 FEATURE_NOT_ENABLED), and a kvm sandbox cannot be persistent or have volumes, project secrets, a desktop or a network policy.
 
 ```shell
 daytona sandbox create [flags]
@@ -650,6 +685,7 @@ __Examples__
 ```shell
 daytona sandbox create
 daytona sandbox create --persistent
+daytona sandbox create --kvm
 daytona sandbox create --image py312 --name example-user --server-wait 60s --create-ttl 1h
 daytona sandbox create --image py312 --lifecycle-timeout 2h --on-lifecycle-timeout delete
 ```
@@ -668,11 +704,12 @@ __Flags__
 | `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
 | `--disk` |  | `int32` |  | scratch disk in MiB |
 | `--disk-max` |  | `int32` |  | scratch disk limit in MiB; equal to --disk for a fixed shape |
-| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable) |
+| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
 | `--image` |  | `string` |  | image name or img_… id (default: the platform default image, where the deployment has one) |
+| `--kvm` |  | `bool` |  | nested virtualization: the sandbox boots with /dev/kvm and can run virtual machines (needs kvm sandboxes enabled for the organization; not with --persistent, --volume, --secret, a desktop or a network policy) |
 | `--label` |  | `stringArray` |  | label KEY=VALUE (repeatable) |
 | `--lifecycle-timeout` |  | `DURATION` |  | wall-clock lifetime (Go duration, e.g. 2h) until --on-lifecycle-timeout fires; re-arms on every start |
 | `--memory` |  | `int32` |  | memory in MiB |
@@ -681,7 +718,7 @@ __Flags__
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete, or stop/pause on persistent Linux |
 | `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, or stop/pause on persistent Linux |
-| `--outbound-proxy` |  | `string` |  | network policy: send web egress through this http:// or https:// forward proxy (Linux only) |
+| `--outbound-proxy` |  | `string` |  | network policy: send web egress through this http:// or https:// forward proxy |
 | `--outbound-proxy-credentials-secret` |  | `string` |  | network policy: project secret holding the proxy's username:password (needs an https --outbound-proxy) |
 | `--persistent` |  | `bool` |  | keep disk across stop/start and memory/processes across pause/resume; required for Linux stop/start, pause/resume and fork; volumes prevent pause and fork; platform lifecycle pauses after 300s unless a per-create policy or project lifecycle default overrides it |
 | `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
@@ -731,6 +768,64 @@ __Flags__
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
 | `--wake-on-request` |  | `bool` |  | start or resume on authenticated toolbox, SSH and private-preview requests (persistent Linux only; snapshots inherit persistence) |
 
+### daytona sandbox create-gpu
+
+Create a GPU sandbox from an image
+
+Create a sandbox with GPUs passed through, from a registered image name or img_… id (POST /sandboxes/gpu). The SDK twin is create_gpu(image, …).
+GPU sandboxes must be enabled for the organization (otherwise the API answers 403 FEATURE_NOT_ENABLED, exit 4). They are never persistent: stop, start, pause and resume do not apply, the only lifecycle action is delete, and a GPU sandbox cannot be forked. Delete it when you are done with it.
+--gpu-type lists the GPU types in order of preference: gb10 (a whole NVIDIA DGX Spark), h100, or any other type name, sent as given; without it the platform picks its default type. The API validates the types and the count, and names the valid values when it refuses one.
+A gb10 create takes --gpu-count 1, an image imported from a registry, and no other type beside gb10, and takes no --env, --secret, --user, --port or --volume yet. A DGX Spark runs one sandbox at a time: when every Spark in the region holds one, the create is refused with 503 SERVICE_UNAVAILABLE; retry after one is deleted.
+The sandbox detail shows the class the platform reports (gpu, or linux for a DGX Spark sandbox), gpu_count and gpu_type (the type the sandbox was placed on, such as h100 or gb10).
+
+```shell
+daytona sandbox create-gpu <image> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox create-gpu cuda-image --gpu-type h100 --gpu-count 2
+daytona sandbox create-gpu cuda-image --gpu-type gb10
+daytona sandbox create-gpu cuda-image --gpu-type h100 --lifecycle-timeout 2h --on-lifecycle-timeout delete
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--allow-cidr` |  | `stringArray` |  | network policy: allowed IPv4 address or CIDR, any port (repeatable; needs --block-all or --allow-domain) |
+| `--allow-domain` |  | `stringArray` |  | network policy: allowed hostname or \*.wildcard (repeatable; implies --block-all) |
+| `--block-all` |  | `bool` |  | network policy: deny all egress not explicitly allowed |
+| `--cpu` |  | `float` |  | guaranteed CPU in cores (1 core = 2 vCPUs) |
+| `--cpu-max` |  | `float` |  | CPU limit in cores, a multiple of 0.5 (boot shape and CPU ceiling); equal to --cpu for a fixed shape |
+| `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
+| `--disk` |  | `int32` |  | scratch disk in MiB |
+| `--disk-max` |  | `int32` |  | scratch disk limit in MiB; equal to --disk for a fixed shape |
+| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret (--gpu-type gb10 takes neither yet) |
+| `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
+| `--gpu-count` |  | `N` | `1` | number of GPUs, each a whole card no other sandbox uses (gb10 takes 1) |
+| `--gpu-type` |  | `TYPE` |  | GPU type, or several in order of preference (repeatable or comma-separated): gb10 (a whole NVIDIA DGX Spark), h100, or any other type name (default: the platform's default type) |
+| `--idempotency-key` |  | `string` |  | idempotency key |
+| `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
+| `--label` |  | `stringArray` |  | label KEY=VALUE (repeatable) |
+| `--lifecycle-timeout` |  | `DURATION` |  | wall-clock lifetime (Go duration, e.g. 2h) until --on-lifecycle-timeout fires; re-arms on every start |
+| `--memory` |  | `int32` |  | memory in MiB |
+| `--memory-max` |  | `int32` |  | memory limit in MiB; equal to --memory for a fixed shape |
+| `--name` |  | `string` |  | sandbox name |
+| `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
+| `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete (a GPU sandbox is never persistent) |
+| `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete (a GPU sandbox is never persistent) |
+| `--outbound-proxy` |  | `string` |  | network policy: send web egress through this http:// or https:// forward proxy |
+| `--outbound-proxy-credentials-secret` |  | `string` |  | network policy: project secret holding the proxy's username:password (needs an https --outbound-proxy) |
+| `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
+| `--region` |  | `REGION` |  | region to create the sandbox in (default: the project's, then the organization's, then earth) |
+| `--secret` |  | `stringArray` |  | secret name to attach (repeatable) |
+| `--server-wait` |  | `DURATION` |  | how long the server holds the create response for the sandbox to reach running (Go duration; 0s answers at once; server default 3s); the CLI still waits for running unless --no-wait |
+| `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
+| `--user` |  | `string` |  | default sandbox OS user |
+| `--volume` |  | `stringArray` |  | bucket volume mount VOLUME:MOUNT_PATH\[:SUBPATH\]\[:ro\] (repeatable; a GPU sandbox mounts bucket volumes only). A third segment ro is always read as the read-only flag, never a subpath |
+
 ### daytona sandbox create-macos
 
 Create a macOS sandbox on a reserved Mac
@@ -762,7 +857,7 @@ __Flags__
 | `--cores` |  | `N` |  | CPU cores, minimum 4; a Mac core is one CPU of the Mac (default: the Mac model's default size) |
 | `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
 | `--disk` |  | `MIB` |  | whole sandbox disk in MiB, macOS included, minimum 81920 (default: the Mac model's default size, or the image's disk size for a captured image) |
-| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable) |
+| `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
@@ -774,6 +869,8 @@ __Flags__
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete, or stop with --persistent |
 | `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, or stop with --persistent |
+| `--outbound-proxy` |  | `string` |  | network policy: send web egress through this http:// or https:// forward proxy |
+| `--outbound-proxy-credentials-secret` |  | `string` |  | network policy: project secret holding the proxy's username:password (needs an https --outbound-proxy) |
 | `--persistent` |  | `bool` |  | keep the disk and machine across stop/start on any Mac of the organization, and memory across pause/resume; delete erases the disk. A reservation end or a Mac failure stops a persistent sandbox that has started and never deletes it, though a Mac failure can lose its most recent writes; an ephemeral sandbox ends with its reservation or a failed Mac. |
 | `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
 | `--region` |  | `REGION` |  | region to create the sandbox in (default: the project's, then the organization's, then earth) |
@@ -872,7 +969,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--cwd` |  | `string` |  | working directory inside the sandbox |
-| `--env` |  | `stringArray` |  | environment variable to set (KEY=VALUE, repeatable) |
+| `--env` |  | `stringArray` |  | environment variable to set (KEY=VALUE, repeatable); the command and everything it starts can read it, so attach HTTPS API credentials to the sandbox as project secrets |
 | `--execution-timeout` |  | `duration` |  | server-side execution deadline (positive Go duration, rounded up to milliseconds) |
 | `--login` |  | `bool` |  | with --shell: run the command line in a login shell |
 | `--name` |  | `string` |  | live name of the process while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); other process commands accept it in place of the id |
@@ -882,11 +979,89 @@ __Flags__
 | `--tty` |  | `bool` |  | run the command in a PTY sized to this terminal and attach interactively (1-65535 columns and rows; a Windows sandbox refuses more than 32767) |
 | `--user` |  | `string` |  | sandbox OS user to run the command as |
 
+### daytona sandbox exit-action
+
+Delete, stop or pause a sandbox when one of its processes exits
+
+Arm, read and cancel a sandbox's process exit action: when the named process exits, optionally after a
+delay, the platform deletes, stops or pauses the sandbox. It is armed with your credential, from outside the
+sandbox, so no credential is placed inside it. A sandbox holds one process exit action at a time.
+
+```shell
+daytona sandbox exit-action
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona sandbox exit-action cancel`](#daytona-sandbox-exit-action-cancel) | Cancel a sandbox's process exit action before it fires |
+| [`daytona sandbox exit-action create`](#daytona-sandbox-exit-action-create) | Delete, stop or pause a sandbox when a process in it exits |
+| [`daytona sandbox exit-action get`](#daytona-sandbox-exit-action-get) | Show a sandbox's process exit action |
+
+### daytona sandbox exit-action cancel
+
+Cancel a sandbox's process exit action before it fires
+
+With --if-match, only the action with that id is
+cancelled: another one armed since is refused (412) and stays armed. Without it, the current action is read
+and cancelled. Requires write:sandboxes, and delete:sandboxes to cancel a delete action or one with no
+created_at (armed in a sandbox whose memory this one was restored from).
+
+```shell
+daytona sandbox exit-action cancel <sandbox> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--if-match` |  | `string` |  | the id of the action to cancel (from `get` or `create`); omitted, the current action is read and cancelled |
+
+### daytona sandbox exit-action create
+
+Delete, stop or pause a sandbox when a process in it exits
+
+Arm a process exit action on a running sandbox: once the process --pid exits and --delay has passed, the
+platform runs --action on the sandbox. The process is tracked by its identity, so a later process that reuses
+the PID does not keep the action from firing. A sandbox holds one action at a time: cancel the current one
+first. --action stop and pause need a persistent sandbox (pause: Linux, without volumes). Requires
+write:sandboxes, and delete:sandboxes for --action delete.
+Example (delete the sandbox once a job's process ends):
+
+```shell
+daytona sandbox exit-action create <sandbox> --pid 4242 --action delete --delay 30s
+```
+
+```shell
+daytona sandbox exit-action create <sandbox> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--action` |  | `string` |  | what to do once the process exits: delete, stop or pause (required) |
+| `--delay` |  | `DURATION` |  | how long to wait after the process exits before the action runs, at most 24h |
+| `--pid` |  | `int` |  | the ID of the process to watch, running in the sandbox (required) |
+
+### daytona sandbox exit-action get
+
+Show a sandbox's process exit action
+
+Show a sandbox's process exit action: status unset (none armed), armed (the process runs, or its delay has
+not passed) or fired, and the id `cancel --if-match` takes. Requires read:sandboxes.
+
+```shell
+daytona sandbox exit-action get <sandbox>
+```
+
 ### daytona sandbox fork
 
 Fork a sandbox
 
 A sandbox still starting, stopping or pausing is retried for up to 30 seconds before the fork is accepted.
+Retry with the same source, options and --idempotency-key to get the same fork. By default, each invocation uses a fresh key.
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 A sandbox with attached volumes cannot fork (409).
@@ -905,6 +1080,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
+| `--idempotency-key` |  | `string` |  | idempotency key |
 | `--memory` |  | `bool` |  | include the source's memory, so the fork continues its running processes (the default on Linux); --memory=false copies only the disk and does not pause the source; a macOS fork is always disk only |
 | `--name` |  | `string` |  | fork name |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
@@ -1031,9 +1207,10 @@ Replace a sandbox's network policy
 
 Replace a sandbox's whole network policy, with the same flags as `sandbox create`. A domain list implies
 --block-all; --allow-cidr needs --block-all or --allow-domain. --outbound-proxy sends web egress through an
-HTTP or HTTPS forward proxy (Linux only); a policy set without it is not proxied, and since the rules are
-replaced too, --outbound-proxy needs --allow-domain, --allow-cidr or --block-all (--block-all=false for open
-egress through the proxy). `reset` returns the sandbox to open network access. Requires write:sandboxes.
+HTTP or HTTPS forward proxy where support is enabled. Omitting it removes any existing proxy. If the API
+requires a stop before removal on macOS, stop the sandbox, read its policy and ETag, then retry. Because
+set replaces all rules, --outbound-proxy needs --allow-domain, --allow-cidr or --block-all (--block-all=false
+for open egress through the proxy). `reset` returns the sandbox to open network access. Requires write:sandboxes.
 
 ```shell
 daytona sandbox network-policy set <sandbox> [flags]
@@ -1055,7 +1232,7 @@ __Flags__
 | `--allow-domain` |  | `stringArray` |  | allowed hostname or \*.wildcard (repeatable; implies --block-all) |
 | `--block-all` |  | `bool` |  | deny all egress not explicitly allowed |
 | `--if-match` |  | `string` |  | the etag of the policy you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
-| `--outbound-proxy` |  | `string` |  | send web egress through this http:// or https:// forward proxy (Linux only) |
+| `--outbound-proxy` |  | `string` |  | send web egress through this http:// or https:// forward proxy |
 | `--outbound-proxy-credentials-secret` |  | `string` |  | project secret holding the proxy's username:password (needs an https --outbound-proxy) |
 
 ### daytona sandbox pause
@@ -1386,9 +1563,11 @@ __Flags__
 
 Restart a sandbox
 
-The sandbox stops, keeping its disk, then starts again; running processes and memory are not kept.
-Only a running persistent Linux or Windows sandbox can restart; on any other, the API answers 409 (exit code 6).
-The wait ends when the sandbox is running again after it was seen leaving running.
+A persistent Linux or Windows sandbox stops, keeping its disk, then starts again; the wait ends when it is running again after it was seen leaving running.
+A GPU sandbox that runs in a virtual machine reboots in place instead, keeping its GPUs, address and disk; it stays running, and the wait ends once its toolbox answers again (its own setup may still be finishing for a moment).
+Either way running processes and memory are not kept. On any other sandbox, or one that is not running or already restarting, the API answers 409 (exit code 6).
+A suspended organization or a project at its monthly budget is refused with 402 (exit code 1).
+A 503 (exit code 1) is a restart that could not start or, for a GPU sandbox, one still under way: check the sandbox with `sandbox get` before retrying, since a retry reboots it again.
 Create a persistent sandbox with `sandbox create --persistent`.
 
 ```shell
@@ -1414,6 +1593,7 @@ Resume a sandbox
 
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
 Resume restores a paused sandbox's memory and processes. It only accepts a paused sandbox; use `sandbox start` for a cold boot from disk.
+API capacity refusals (503, or 429 except LIMIT_EXCEEDED) retry within --timeout; refused attempts and retry pauses reduce the readiness budget; --no-wait submits once.
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
@@ -1619,7 +1799,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--cwd` |  | `string` |  | working directory of the shell, for every command in the session |
-| `--env` |  | `stringArray` |  | environment variable for every command in the session (KEY=VALUE, repeatable) |
+| `--env` |  | `stringArray` |  | environment variable for every command in the session (KEY=VALUE, repeatable); those commands and everything they start can read it, so attach HTTPS API credentials to the sandbox as project secrets |
 | `--login` |  | `bool` |  | start a login shell |
 | `--name` |  | `string` |  | live name of the session while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); usable in place of its id |
 | `--shell` |  | `string` |  | shell to run, a path or a name (a POSIX shell on Linux and macOS; default: the sandbox's) |
@@ -1744,6 +1924,7 @@ Start a sandbox
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
 Start cold boots a stopped or paused sandbox from its disk, discarding saved memory and running processes; use `sandbox resume` to preserve memory and processes.
 Start always submits a request after resolving the sandbox and confirming any Mac purchase. The API decides whether it is allowed, including conflicts for running or transitioning sandboxes (exit code 6); there is no local no-op or joining an existing start.
+API capacity refusals (503, or 429 except LIMIT_EXCEEDED) retry within --timeout; refused attempts and retry pauses reduce the readiness budget; --no-wait submits once.
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
@@ -1823,7 +2004,9 @@ __Flags__
 
 ### daytona sandbox usage
 
-Read sandbox usage
+Deprecated: read sandbox usage
+
+Deprecated: the API has retired this endpoint and answers 410 GONE, with a message naming the analytics API routes that return a sandbox's resource readings and billed usage. The command is removed in 3.0.
 
 ```shell
 daytona sandbox usage <id>

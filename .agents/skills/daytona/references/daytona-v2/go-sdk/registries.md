@@ -1,17 +1,17 @@
 # Registries (Go SDK)
 
-Store credentials for private container registries and pull private images into sandboxes.
+Boot sandboxes from images in your private container registries.
 
 Registries are container registries that store the images sandboxes boot from, under a name and a tag. A private registry keeps its images out of public view, so a team can boot sandboxes from images that only clients with its credentials can pull.
 
-Daytona stores a registry credential as the access of a project to one private registry host, with a username and a secret that belong to the project. The credential opens the private images of that host to the project, which otherwise reaches only its public images. Its secret is never shown again after it is stored.
+Daytona stores a registry credential as the access of a project to one private registry host, and the credential belongs to that project. The credential opens the private images of that host to the project, which otherwise reaches only its public images.
 
-Use registry credentials to boot sandboxes from private images. Once a credential is stored, [pull the image](./images.md#pull-images) to register it. A Dockerfile build also pulls its base image with the credential stored for the host of that image.
+Use registry credentials to boot sandboxes from private images. To bring a private image into the project, [pull it](./images.md#pull-images). Private images then boot like public ones, with no credential in the code that creates the sandbox.
 
 ## Contents
 
 - [Use cases](#use-cases)
-- [Container registries](#container-registries)
+- [Add registries](#add-registries)
 - [Private registries](#private-registries)
 - [Operations](#operations)
 - [Permissions](#permissions)
@@ -20,19 +20,19 @@ Use registry credentials to boot sandboxes from private images. Once a credentia
 
 Registry credentials are used when the images that sandboxes boot from are not public.
 
-- **Private application images.** Images that a CI pipeline builds and pushes to a private registry are imported and boot in sandboxes. The import authenticates with the credential stored for the host in the image reference. No opt-in is needed on individual requests.
+- **Private application images.** Images that a CI pipeline builds and pushes to a private registry are imported and boot in sandboxes. The import authenticates with the credential stored for the host in the image reference.
 
-- **Images in a cloud provider's registry.** Images stored in Amazon ECR or Google Artifact Registry are pulled with that provider's access keys, such as an AWS access key or a service account JSON key. For Amazon ECR, Daytona checks the keys with AWS STS when you store them. It refuses keys that AWS rejects or that belong to another account.
+- **Images in a cloud provider's registry.** Images stored in Amazon ECR or Google Artifact Registry are pulled with that provider's own access keys.
 
-- **Self-hosted registries.** Any registry that accepts HTTP Basic authentication works with a `basic` credential for its host. The host is a bare `host[:port]`, with no scheme or path. Without a stored credential, the project can pull only public images from the host.
+- **Self-hosted registries.** Any registry that accepts HTTP Basic authentication works with a username and password credential for its host.
 
-- **Credential rotation.** A leaked or expired token is replaced in place, and the next pull uses the new one with no change to images or sandboxes. To rotate, store a credential for the same host again with the new password or token. The API replaces the whole credential on each request, so an omitted kind resets to `basic`.
+- **Credential rotation.** A leaked or expired token is replaced in place, and the next pull uses the new one with no change to images or sandboxes.
 
-- **Team access without shared tokens.** A credential is stored once per host for the whole project, and its token is encrypted and never returned. Team members import private images without holding the token. Reads return only the host, kind, username, description, creation time, and last update time.
+- **Team access without shared tokens.** A credential is stored once per host for the whole project, and its token is encrypted and never returned. Team members import private images without holding the token.
 
-## Container registries
+## Add registries
 
-Container registries are servers that store images and serve them to clients. A client pulls an image by its reference, which names the registry host and the image.
+Add registries to pull private images from them. A registry credential is the proof of identity that a client presents to a private registry, and the registry checks it before it serves an image.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
@@ -63,12 +63,12 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Registries().Set(ctx, "YOUR_REGISTRY_HOST", &daytona.SetRegistryOptions{
-		Username:    "YOUR_REGISTRY_USERNAME",
-		Kind:        daytona.RegistryKindBasic,
-		Password:    "YOUR_REGISTRY_PASSWORD",
-		Description: new("CI pull credential"),
-	})
+	_, err = client.Registries().Set(ctx, "YOUR_REGISTRY_HOST", &daytona.SetRegistryOptions{ // [!code highlight] [!code word:Registries().Set:1]
+		Username:    "YOUR_REGISTRY_USERNAME", // [!code highlight]
+		Kind:        daytona.RegistryKindBasic, // [!code highlight]
+		Password:    "YOUR_REGISTRY_PASSWORD", // [!code highlight]
+		Description: new("CI pull credential"), // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -78,18 +78,14 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
-| `Username` | Sets the registry username.<br />**Required** |
+| `Username` | Sets the registry username.<br />**Required**<br />**Format:** the IAM role ARN with Kind `daytona.RegistryKindECRRole` |
 | `Kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `daytona.RegistryKindBasic`, `daytona.RegistryKindGHCR`, `daytona.RegistryKindGCR`, `daytona.RegistryKindECR`, or `daytona.RegistryKindECRRole` |
 | `Description` | Sets the description.<br />**Default:** no description |
-| `Password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
+| `Password` | Sets the password or token.<br />**Required** with every Kind except `daytona.RegistryKindECRRole`<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Only with:** Kind other than `daytona.RegistryKindECRRole` |
 
-| **Field**         | **Description**                                                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `host`        | Bare `host[:port]`, no scheme or path. One credential per host.                                                                                       |
-| `kind`        | `basic` (default), `ghcr`, `gcr`, `ecr`, or `ecr_role`. `ghcr` requires `ghcr.io`; `gcr` requires a `gcr.io`, `*.gcr.io`, or `*-docker.pkg.dev` host; `ecr` requires an `*.dkr.ecr.<region>.amazonaws.com` host; `ecr_role` requires an `*.dkr.ecr.<region>.amazonaws.com` or `public.ecr.aws` host. |
-| `username`    | Registry username.                                    |
-| `password`    | Password or token, at most 64 KiB. Write-only: encrypted at rest and never returned. |
-| `description` | Optional free-form note.                                                                                                                               |
+> **Notes:**
+>
+> - **Effects:** The request replaces the whole credential stored for the host, so an omitted description is cleared.
 
 ### Docker Hub
 
@@ -123,11 +119,11 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Registries().Set(ctx, "docker.io", &daytona.SetRegistryOptions{
-		Username: "YOUR_DOCKERHUB_USERNAME",
-		Kind:     daytona.RegistryKindBasic,
-		Password: "YOUR_DOCKERHUB_TOKEN",
-	})
+	_, err = client.Registries().Set(ctx, "docker.io", &daytona.SetRegistryOptions{ // [!code highlight] [!code word:Registries().Set:1]
+		Username: "YOUR_DOCKERHUB_USERNAME", // [!code highlight]
+		Kind:     daytona.RegistryKindBasic, // [!code highlight]
+		Password: "YOUR_DOCKERHUB_TOKEN", // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -140,6 +136,10 @@ func main() {
 | `Username` | Sets the registry username.<br />**Required** |
 | `Kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `daytona.RegistryKindBasic`, `daytona.RegistryKindGHCR`, `daytona.RegistryKindGCR`, `daytona.RegistryKindECR`, or `daytona.RegistryKindECRRole` |
 | `Password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
+
+> **Notes:**
+>
+> - **Effects:** The credential is stored under the host `index.docker.io`, which also stands for `docker.io`, `registry-1.docker.io`, and `registry.hub.docker.com`. An image reference without a registry host uses this credential.
 
 ### Google Artifact Registry
 
@@ -180,11 +180,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	_, err = client.Registries().Set(ctx, "us-docker.pkg.dev", &daytona.SetRegistryOptions{
-		Username: "_json_key",
-		Kind:     daytona.RegistryKindGCR,
-		Password: string(key),
-	})
+	_, err = client.Registries().Set(ctx, "us-docker.pkg.dev", &daytona.SetRegistryOptions{ // [!code highlight] [!code word:Registries().Set:1]
+		Username: "_json_key", // [!code highlight]
+		Kind:     daytona.RegistryKindGCR, // [!code highlight]
+		Password: string(key), // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -194,8 +194,8 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
-| `Username` | Sets the registry username.<br />**Required**<br />**Value:** `"_json_key"` |
-| `Kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `daytona.RegistryKindBasic`, `daytona.RegistryKindGHCR`, `daytona.RegistryKindGCR`, `daytona.RegistryKindECR`, or `daytona.RegistryKindECRRole` |
+| `Username` | Sets the registry username.<br />**Required**<br />**Value:** `_json_key` |
+| `Kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `daytona.RegistryKindBasic`, `daytona.RegistryKindGHCR`, `daytona.RegistryKindGCR`, `daytona.RegistryKindECR`, or `daytona.RegistryKindECRRole`<br />**Only with:** host `gcr.io`, `pkg.dev`, or a host that ends in `.gcr.io` or `-docker.pkg.dev`, for `daytona.RegistryKindGCR` |
 | `Password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 ### GitHub Container Registry
@@ -230,11 +230,11 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Registries().Set(ctx, "ghcr.io", &daytona.SetRegistryOptions{
-		Username: "YOUR_GITHUB_USERNAME",
-		Kind:     daytona.RegistryKindGHCR,
-		Password: "YOUR_GITHUB_PAT",
-	})
+	_, err = client.Registries().Set(ctx, "ghcr.io", &daytona.SetRegistryOptions{ // [!code highlight] [!code word:Registries().Set:1]
+		Username: "YOUR_GITHUB_USERNAME", // [!code highlight]
+		Kind:     daytona.RegistryKindGHCR, // [!code highlight]
+		Password: "YOUR_GITHUB_PAT", // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func main() {
 | --- | --- |
 | `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
 | `Username` | Sets the registry username.<br />**Required** |
-| `Kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `daytona.RegistryKindBasic`, `daytona.RegistryKindGHCR`, `daytona.RegistryKindGCR`, `daytona.RegistryKindECR`, or `daytona.RegistryKindECRRole` |
+| `Kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `daytona.RegistryKindBasic`, `daytona.RegistryKindGHCR`, `daytona.RegistryKindGCR`, `daytona.RegistryKindECR`, or `daytona.RegistryKindECRRole`<br />**Only with:** host `ghcr.io` for `daytona.RegistryKindGHCR` |
 | `Password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 ### Amazon ECR
@@ -280,11 +280,11 @@ func main() {
 	}
 	defer client.Close()
 
-	_, err = client.Registries().Set(ctx, "AWS_ACCOUNT_ID.dkr.ecr.AWS_REGION.amazonaws.com", &daytona.SetRegistryOptions{
-		Username: "YOUR_AWS_ACCESS_KEY_ID",
-		Kind:     daytona.RegistryKindECR,
-		Password: "YOUR_AWS_SECRET_ACCESS_KEY",
-	})
+	_, err = client.Registries().Set(ctx, "AWS_ACCOUNT_ID.dkr.ecr.AWS_REGION.amazonaws.com", &daytona.SetRegistryOptions{ // [!code highlight] [!code word:Registries().Set:1]
+		Username: "YOUR_AWS_ACCESS_KEY_ID", // [!code highlight]
+		Kind:     daytona.RegistryKindECR, // [!code highlight]
+		Password: "YOUR_AWS_SECRET_ACCESS_KEY", // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -297,6 +297,11 @@ func main() {
 | `Username` | Sets the registry username.<br />**Required** |
 | `Kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `daytona.RegistryKindBasic`, `daytona.RegistryKindGHCR`, `daytona.RegistryKindGCR`, `daytona.RegistryKindECR`, or `daytona.RegistryKindECRRole` |
 | `Password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
+
+> **Notes:**
+>
+> - **Prerequisites:** The access key must belong to the AWS account in the registry host.
+> - **Compatibility:** The `ecr` kind cannot use temporary AWS credentials that need a session token.
 
 ## Private registries
 
@@ -335,9 +340,9 @@ func main() {
 
 	// The pull authenticates with the credential stored for ghcr.io and waits until
 	// the image is ready; a failed import returns ImageBuildFailedError
-	_, err = client.Images().Pull(ctx, "ghcr.io/acme/private-runtime:latest", &daytona.PullImageOptions{
-		BuildImageOptions: daytona.BuildImageOptions{Name: "private-runtime"},
-	})
+	_, err = client.Images().Pull(ctx, "ghcr.io/acme/private-runtime:latest", &daytona.PullImageOptions{ // [!code highlight] [!code word:Images().Pull:1]
+		BuildImageOptions: daytona.BuildImageOptions{Name: "private-runtime"}, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -352,7 +357,12 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `ref` | Sets the registry reference to pull.<br />**Required**<br />**Format:** an OCI image reference |
-| `Name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
+| `Name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
+
+> **Notes:**
+>
+> - **Prerequisites:** A credential must be stored for the registry host in the image reference, as [Add registries](#add-registries) shows.
+> - **Effects:** The import picks the credential by the registry host in the image reference, and a reference without a registry host uses the credential stored for `docker.io`.
 
 ## Operations
 
@@ -383,7 +393,7 @@ func main() {
 	}
 	defer client.Close()
 
-	registries, err := client.Registries().List(ctx, nil)
+	registries, err := client.Registries().List(ctx, nil) // [!code highlight] [!code word:Registries().List:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -395,12 +405,16 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Cursor` | Continues from a previous page. |
+| `Cursor` | Continues from a previous page.<br />**Format:** the NextCursor of the previous page |
 | `Limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+
+> **Notes:**
+>
+> - **Effects:** The response holds the host, kind, username, description, and creation and update times of each credential, never the password. A Docker Hub credential is listed under the host `index.docker.io`.
 
 ##### Iterate over all registries
 
-Iterate over all registries to read every registry credential of a project without handling page cursors. Iteration over a paginated list reads one page after another until no page remains.
+Iterate over all registries to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
 
 **main.go:**
 
@@ -423,7 +437,7 @@ func main() {
 	}
 	defer client.Close()
 
-	for registry, err := range client.Registries().ListAll(ctx, nil) {
+	for registry, err := range client.Registries().ListAll(ctx, nil) { // [!code highlight] [!code word:Registries().ListAll:1]
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -460,7 +474,7 @@ func main() {
 	}
 	defer client.Close()
 
-	registry, err := client.Registries().Get(ctx, "ghcr.io")
+	registry, err := client.Registries().Get(ctx, "ghcr.io") // [!code highlight] [!code word:Registries().Get:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -471,6 +485,11 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
+
+> **Notes:**
+>
+> - **Compatibility:** Daytona Cloud does not serve this request yet, so it does not find a stored credential. Use [List registries](#list-registries) to read it.
+> - **Effects:** The response holds the host, kind, username, description, and creation and update times of the credential, never the password.
 
 ### Delete a registry
 
@@ -500,7 +519,7 @@ func main() {
 	}
 	defer client.Close()
 
-	err = client.Registries().Delete(ctx, "ghcr.io")
+	err = client.Registries().Delete(ctx, "ghcr.io") // [!code highlight] [!code word:Registries().Delete:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -510,6 +529,10 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `host` | Sets the registry host to delete.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
+
+> **Notes:**
+>
+> - **Effects:** Images already pulled with the credential stay ready. A later pull from the host, including a pull of the image for another region, no longer authenticates.
 
 ## Permissions
 

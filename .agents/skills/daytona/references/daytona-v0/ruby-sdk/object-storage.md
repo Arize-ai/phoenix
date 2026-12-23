@@ -54,7 +54,7 @@ def s3_client()
 #### upload()
 
 ```ruby
-def upload(path, organization_id, archive_base_path = nil)
+def upload(path, organization_id, archive_base_path = nil, dockerignore_path: nil)
 
 ```
 
@@ -65,6 +65,8 @@ Uploads a file to the object storage service
 - `path` _String_ - The path to the file to upload
 - `organization_id` _String_ - The organization ID to use
 - `archive_base_path` _String, nil_ - The base path to use for the archive
+- `dockerignore_path` _String, nil_ - The `.dockerignore` of the build context the path belongs
+to. Entries it excludes are left out of the archive and its hash.
 
 **Returns**:
 
@@ -73,6 +75,7 @@ Uploads a file to the object storage service
 **Raises**:
 
 - `Errno:ENOENT` - If the path does not exist
+- `Sdk:Error` - If the `.dockerignore` holds a pattern Docker rejects
 
 ## See Also
 - [Python SDK - object-storage](../python-sdk/sync/object-storage.md)

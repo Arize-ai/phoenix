@@ -2,16 +2,16 @@
 
 Start managing your sandboxes with Daytona.
 
-Daytona is secure and elastic cloud infrastructure built for autonomous agents.
+Daytona is the secure and elastic cloud infrastructure built for autonomous agents.
 
 Daytona provides **computers for agents** — [sandboxes](../platform/sandboxes.md) — virtual machines with hardware isolation, a dedicated kernel, filesystem, network, and allocated CPU cores, RAM, and disk.
 
 Sandboxes are the core component of the Daytona platform and provide compute for agents. A sandbox is a virtual machine that an agent uses to run code, edit files, and use its tools. Built on OCI/Docker compatibility and massive parallelization, sandboxes deliver consistent, predictable runtimes for AI, autonomous agents, and reinforcement learning.
 
-- [Linux](./linux-sandboxes.md): Run code from AI agents, coding agents, reinforcement learning environments, and users in Firecracker microVMs.
-- [Windows](../platform/windows-sandboxes.md): Run Windows virtual machines from a prepared base image or from an image of another Windows sandbox.
-- [macOS](./macos-sandboxes.md): Build, test, and automate software that needs macOS, Xcode, or the iPhone simulator on dedicated Apple silicon.
-- [GPU](../platform/gpu-sandboxes.md): Run model inference, training, fine-tuning, and reinforcement learning on Linux sandboxes with dedicated GPUs.
+- [Linux](./linux-sandboxes.md)
+- [Windows](../platform/windows-sandboxes.md)
+- [macOS](./macos-sandboxes.md)
+- [GPU](./gpu-sandboxes.md)
 
 ## Get started
 
@@ -32,7 +32,7 @@ Set up Daytona in this project. Before writing any Daytona code, verify the setu
     TypeScript: `npm install @daytona/sdk@2`
     Go: `go get go.daytona.com/sdk/v2@latest`
 
-3. Check DAYTONA_API_KEY in the shell environment or in environment files. If not set, tell the user they need an API key and point them to https://app.daytona.com/dashboard/keys to create one.
+3. Check that DAYTONA_API_KEY is set in the shell environment. Do not open environment files. If not set, tell the user they need an API key and point them to https://app.daytona.com/dashboard/keys to create one.
 
 4. Write a script that initializes the Daytona client, creates a sandbox with the v2 API (`daytona.v2.create()` in Python and TypeScript, `client.Create(ctx, "", nil)` in Go), runs a "Hello World" program inside it, captures the output, and deletes the sandbox. Follow the skill and https://www.daytona.com/docs/quickstart.md.
 
@@ -96,7 +96,7 @@ Daytona provides addresses, credentials, SDKs, APIs, and machine-readable docs f
 | **API**            | https://api.daytona.com, [Platform](../api/README.md#daytona-api) ([OpenAPI](https://www.daytona.com/docs/openapi.json)) |
 | **Toolbox**        | [Toolbox](../platform/sandboxes.md#toolbox), [Toolbox API](../api/README.md#toolbox-api) ([OpenAPI](https://www.daytona.com/docs/toolbox-openapi.json))                                                                                                                                                                   |
 | **Authentication** | [API keys](./authentication.md#get-an-api-key), [Environment variables](./authentication.md#environment-variables)                                                                                                                                           |
-| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), [GPU](../platform/gpu-sandboxes.md)                                                                                                         |
+| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), [GPU](./gpu-sandboxes.md)                                                                                                         |
 | **SDKs**           | [TypeScript](../typescript-sdk/README.md), [Python](../python-sdk/README.md), [Go](./README.md)                                                                                                                                                     |
 | **CLI**            | [Mac/Linux/Windows](../cli/README.md)                                                                                                                                                                                                         |
 | **Skills**         | [Agent Skills](../platform/agent-skills.md)                                                                                                                                                                                                     |

@@ -170,7 +170,7 @@ BeeAI, LangChain.js, Mastra, MCP, Vercel AI SDK
 LangChain4j, Spring AI, Arconia
 
 ### Platforms
-Dify, Flowise, LangFlow, Prompt Flow
+Dify, LangFlow, Prompt Flow
 
 ### Vector Databases
 MongoDB, OpenSearch, Pinecone, Qdrant, Weaviate, Zilliz/Milvus, Couchbase

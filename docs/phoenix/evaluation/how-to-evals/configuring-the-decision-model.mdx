@@ -1,11 +1,11 @@
 ---
 title: "Configuring the Decision Model"
-sidebarTitle: "Configuring the Decision Model"
+sidebarTitle: "Configure the decision model"
 ---
 
-Classification evaluators can use a **decision model** as the judge instead of a language model. A decision model answers a typed choice question directly, returning a label with per-label probabilities (and a confidence when the provider reports one) but no explanation. See [Decision Models as a Judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) for the concept.
+Classification evaluators can use a **decision model** as the judge instead of a language model. A decision model answers a typed choice question directly, returning a label with per-label probabilities (and a confidence when the provider reports one) but no explanation. See [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) for the concept.
 
-This page covers how to configure a decision model. For language-model judges, see [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
+To configure a language-model judge instead, see [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
 
 ## Python Configuration
 
@@ -209,13 +209,14 @@ Python represents an OpenAI refusal as a score with no label or numeric score, a
 
 ## Tracing and cost
 
-Python creates a [DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision) for the decision model call when tracing is configured. The span records the provider, model, request, and result. When the provider reports token usage, Python adds it to the span. If you also enable [TypeSafe AI instrumentation](/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python), you can see a separate span for the underlying SDK call.
+Python creates a [DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision) for the decision model call when tracing is configured. The span records the provider, model, request, and result. When the provider reports token usage, Python adds it to the span. If you also enable [TypeSafe AI instrumentation](/docs/phoenix/integrations/llm-providers/typesafe), you can see a separate span for the underlying SDK call.
 
-TypeScript passes telemetry to the AI SDK and enables it by default. Configure [AI SDK tracing](/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js) to export spans to Phoenix, or pass `telemetry: { isEnabled: false }` to disable telemetry for an evaluator.
+TypeScript passes telemetry to the AI SDK and enables it by default. Configure [AI SDK tracing](/docs/phoenix/integrations/agent-frameworks/vercel) to export spans to Phoenix, or pass `telemetry: { isEnabled: false }` to disable telemetry for an evaluator.
 
 Phoenix prices DECISION spans using Decision model prices. In **Settings > Models**, choose **Decision** for prices you want to apply to these spans. See [Cost Tracking](/docs/phoenix/tracing/how-to-tracing/cost-tracking#decision-spans) for the token and model attributes Phoenix uses.
 
-## SDK references
+## Next steps
 
-- [Python evals package](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals)
-- [TypeScript classification](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#decision-models)
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [arize-phoenix-evals](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals): the Python reference for `arize-phoenix-evals`.
+- [Classification](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#decision-models): decision models in `@arizeai/phoenix-evals`.

@@ -14,6 +14,7 @@ import {
 import { useNotifyError } from "@phoenix/contexts";
 import { useDatasetContext } from "@phoenix/contexts/DatasetContext";
 import { AddDatasetExampleButton } from "@phoenix/pages/dataset/AddDatasetExampleButton";
+import { DatasetVersionsAsideToggleButton } from "@phoenix/pages/dataset/versions";
 import { useExamplesFilterContext } from "@phoenix/pages/examples/ExamplesFilterContext";
 import { ExamplesSplitsMenu } from "@phoenix/pages/examples/ExamplesSplitsMenu";
 import type { EditableTableStore } from "@phoenix/types/table";
@@ -30,8 +31,12 @@ import type { DatasetExampleTableRow } from "./datasetExampleTableTypes";
  */
 export const ExamplesFilterBar = ({
   editStore,
+  isVersionsAsideOpen,
+  onIsVersionsAsideOpenChange,
 }: {
   editStore: EditableTableStore<DatasetExampleTableRow>;
+  isVersionsAsideOpen: boolean;
+  onIsVersionsAsideOpenChange: (isOpen: boolean) => void;
 }) => {
   const {
     setFilter,
@@ -90,6 +95,10 @@ export const ExamplesFilterBar = ({
             onSelectionChange={setSelectedSplitIds}
             selectedSplitIds={selectedSplitIds}
             isDisabled={isSaving}
+          />
+          <DatasetVersionsAsideToggleButton
+            isOpen={isVersionsAsideOpen}
+            onIsOpenChange={onIsVersionsAsideOpenChange}
           />
           {isEditing ? null : (
             <>

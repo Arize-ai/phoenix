@@ -525,7 +525,7 @@ def collect_ui_evidence(
                     or (artifact_dir / filename).exists()
                 ):
                     continue
-                content = files_client.files.download(metadata.id).content
+                content = files_client.files.download(metadata.id).read()
                 if not 0 < len(content) <= MAX_UI_EVIDENCE_BYTES:
                     continue
                 if filename.endswith(".png") and not content.startswith(b"\x89PNG\r\n\x1a\n"):

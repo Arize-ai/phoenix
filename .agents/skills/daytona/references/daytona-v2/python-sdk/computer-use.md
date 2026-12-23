@@ -1,10 +1,10 @@
 # Computer Use (Python SDK)
 
-Programmatic control of desktop environments within Daytona sandboxes.
+Desktop control for agents, through screenshots, mouse, and keyboard.
 
 Computer use is the control of a graphical desktop in a sandbox by an AI agent or a program, through screenshots and mouse and keyboard input. The desktop runs inside the sandbox, so an agent operates desktop applications and websites built only for people, isolated from the computers and accounts of its users.
 
-Daytona runs the desktop of a sandbox as a virtual display inside it, from a start of Computer Use to its stop. Application windows live in that display and do not survive a restart. A reboot of the sandbox leaves the desktop stopped until Computer Use starts again.
+Daytona runs the desktop of a sandbox as a virtual display inside it, from a start of Computer Use to its stop. Application windows live in that display, and programs in the sandbox see it as their screen.
 
 Use Computer Use to build agents that operate desktop applications, or to test the interface of a GUI application. To watch the desktop or take it over while an agent works, connect to it through [VNC](./vnc-access.md).
 
@@ -32,15 +32,15 @@ Use Computer Use to build agents that operate desktop applications, or to test t
 
 Computer Use is used when a task needs a graphical desktop instead of an API or a shell.
 
-- **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications. The desktop stack ships with the sandbox runtime, so it works on any Linux sandbox image. All Computer Use calls go through the toolbox API and require an API key with the sandbox write permission or a sandbox access token with the desktop or toolbox operation.
+- **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications.
 
-- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Full-screen and region screenshots return a PNG image. The virtual display runs at 1280x720 unless start sets another resolution.
+- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Each screenshot shows the result of the last action, so a test checks what a person at the desktop would see.
 
-- **Browser automation.** A browser on the sandbox desktop is driven through mouse and keyboard input, for sites that have no API. Typing sends any text, including symbols and non-ASCII characters. A delay between characters slows typing for applications that drop fast input.
+- **Browser automation.** A browser on the sandbox desktop is driven through mouse and keyboard input, for sites that have no API.
 
-- **Agents on Windows and macOS.** Windows and macOS sandboxes provide screenshots, mouse and keyboard input, the accessibility tree, and screen recordings through the same API. On Windows, a desktop session must be open. When that session ends or another session replaces it, the desktop fails with a cause that names the reason.
+- **Agents on Windows and macOS.** Windows and macOS sandboxes provide screenshots, mouse and keyboard input, the accessibility tree, and screen recordings through the same API.
 
-- **Human in the loop.** A person watches or takes over the same desktop through VNC while an agent works. Starting Computer Use also starts the x11vnc server. The VNC server runs in shared mode, so several viewers attach to the same desktop at once.
+- **Human in the loop.** A person watches or takes over the same desktop through VNC while an agent works.
 
 ## Start Computer Use
 
@@ -57,7 +57,7 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-result = sandbox.computer_use.start()
+result = sandbox.computer_use.start()  # [!code highlight] [!code word:computer_use.start:1]
 print("Computer use processes started:", result.message)
 for name, process in result.status.items():
     print(f"{name}: running={process.running} pid={process.pid}")
@@ -65,7 +65,13 @@ for name, process in result.status.items():
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+| `environment` | Sets the desktop environment of a sandbox.<br />**Default:** the environment last selected by a start or restart, or `"xfce"`<br />**Value:** `xfce` or `gnome` |
+| `resolution` | Sets the desktop resolution of a sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+
+> **Notes:**
+>
+> - **Compatibility:** A start cannot change the settings of a running desktop, so change them with a [restart](#restart-computer-use).
+> - **Effects:** The request also starts the x11vnc server that [VNC access](./vnc-access.md) connects to. A reboot of the sandbox leaves the desktop stopped, so start it again after each reboot.
 
 ## Stop Computer Use
 
@@ -78,9 +84,13 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-result = sandbox.computer_use.stop()
+result = sandbox.computer_use.stop()  # [!code highlight] [!code word:computer_use.stop:1]
 print("Computer use processes stopped:", result.message)
 ```
+
+> **Notes:**
+>
+> - **Effects:** The request closes every application window and ends every running recording. Finished recordings stay available to [download](#download-recording).
 
 ## Restart Computer Use
 
@@ -98,13 +108,18 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-result = sandbox.computer_use.restart()
+result = sandbox.computer_use.restart()  # [!code highlight] [!code word:computer_use.restart:1]
 print(result.message, result.desktop)  # computer use restarted ready
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+| `environment` | Sets the desktop environment of a sandbox.<br />**Default:** the environment last selected by a start or restart, or `"xfce"`<br />**Value:** `xfce` or `gnome` |
+| `resolution` | Sets the desktop resolution of a sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+
+> **Notes:**
+>
+> - **Effects:** The request closes every application window and ends every running recording. A restart of a stopped desktop starts it.
 
 ## Get status
 
@@ -125,14 +140,21 @@ Get the status of the desktop to learn whether it accepts actions. A desktop mov
 | **`start_interrupted`**       | The add-on died while the desktop was being created.                                          |
 | **`state_corrupt`**           | Retained desktop state could not be read or validated.                                        |
 | **`state_persistence_failed`** | A state transition could not be persisted.                                                    |
-| **`session_ended`**           | Windows and macOS only. The interactive desktop session ended or left the console.            |
-| **`session_replaced`**        | Windows only. Another interactive desktop session replaced the one the desktop was bound to.  |
+| **`session_ended`**           | The interactive desktop session ended or left the console.            |
+| **`session_replaced`**        | Another interactive desktop session replaced the one the desktop was bound to.  |
 
 | **Python**       | **TypeScript**  | **Go**          | **Description**                      |
 | ---------------- | --------------- | --------------- | ------------------------------------ |
 | `raw_status`     | `rawStatus`     | `RawStatus`     | The status value the API returned.   |
 | `raw_desktop`    | `rawDesktop`    | `RawDesktop`    | The desktop value the API returned.  |
 | `cause.raw_code` | `cause.rawCode` | `Cause.RawCode` | The cause code the API returned.     |
+| `resolution`     | `resolution`    | `Resolution`    | The resolution the desktop runs at, or the one the next start uses. |
+| `environment`    | `environment`   | `Environment`   | The desktop environment of the desktop, or the one the next start uses. |
+| `raw_environment` | `rawEnvironment` | `RawEnvironment` | The environment value the API returned. |
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the running Linux sandbox
+3. Open the **Desktop** tab
 
 ```python
 from daytona import Daytona
@@ -140,11 +162,15 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-status = sandbox.computer_use.status()
+status = sandbox.computer_use.status()  # [!code highlight] [!code word:computer_use.status:1]
 print("Computer use status:", status.status, status.desktop)
 if status.desktop == "failed":
     print(f"Failure: {status.cause.code}: {status.cause.message}")
 ```
+
+> **Notes:**
+>
+> - **Recovery:** If the desktop is failed, [restart Computer Use](#restart-computer-use).
 
 ## Get process status
 
@@ -157,7 +183,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-xvfb_status = sandbox.computer_use.service.status("xvfb")
+xvfb_status = sandbox.computer_use.service.status("xvfb")  # [!code highlight] [!code word:computer_use.service.status:1]
 print(xvfb_status.process_name, xvfb_status.running)
 ```
 
@@ -187,13 +213,17 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-for name, process in sandbox.computer_use.service.status().items():
+for name, process in sandbox.computer_use.service.status().items():  # [!code highlight] [!code word:computer_use.service.status:1]
     print(f"{name}: {process.status} pid={process.pid} restarts={process.restart_attempts}")
 ```
 
+> **Notes:**
+>
+> - **Effects:** The response is empty while Computer Use is stopped.
+
 ## Restart process
 
-Restart a process to bring one part of a desktop back without tearing down the rest. A process supervisor restarts the programs it watches when they exit, and stops after a set number of fast failures so that a broken program does not restart forever.
+Restart a process to bring one part of a desktop back without tearing down the rest. A process supervisor restarts the programs it watches when they exit, and gives up on a program that keeps failing so that it does not restart forever.
 
 ```python
 from daytona import Daytona
@@ -202,13 +232,18 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-result = sandbox.computer_use.service.restart("wm")
+result = sandbox.computer_use.service.restart("wm")  # [!code highlight] [!code word:computer_use.service.restart:1]
 print(result.message, result.process_name)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `wm`, or `x11vnc` |
+
+> **Notes:**
+>
+> - **Limits:** A process that exits 6 times in a row within 30 seconds of its start stops restarting and is marked failed.
+> - **Effects:** The request clears the failed mark of the process and resets its restart attempts.
 
 ## Get process logs
 
@@ -221,13 +256,17 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-logs = sandbox.computer_use.service.logs("x11vnc")
+logs = sandbox.computer_use.service.logs("x11vnc")  # [!code highlight] [!code word:computer_use.service.logs:1]
 print("x11vnc logs:", logs.logs)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc` |
+
+> **Notes:**
+>
+> - **Effects:** The response also holds the output of earlier runs of the process, and it stays readable after Computer Use stops or fails to start.
 
 ## Get process errors
 
@@ -240,13 +279,17 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-errors = sandbox.computer_use.service.errors("x11vnc")
+errors = sandbox.computer_use.service.errors("x11vnc")  # [!code highlight] [!code word:computer_use.service.errors:1]
 print("x11vnc errors:", errors.errors)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc` |
+
+> **Notes:**
+>
+> - **Effects:** The response also holds the output of earlier runs of the process, and it stays readable after Computer Use stops or fails to start.
 
 ## Mouse operations
 
@@ -263,14 +306,14 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-sandbox.computer_use.mouse.click(x=100, y=200)
+sandbox.computer_use.mouse.click(x=100, y=200)  # [!code highlight] [!code word:computer_use.mouse.click:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `x` | Sets the horizontal coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `y` | Sets the vertical coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
-| `button` | Sets the mouse button.<br />**Default:** `left`<br />**Value:** `left`, `right`, or `middle` |
+| `button` | Sets the mouse button.<br />**Default:** `"left"`<br />**Value:** `left`, `right`, or `middle` |
 | `double` | Makes the click a double click.<br />**Default:** `False` |
 
 ### Move
@@ -284,7 +327,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-result = sandbox.computer_use.mouse.move(x=100, y=200)
+result = sandbox.computer_use.mouse.move(x=100, y=200)  # [!code highlight] [!code word:computer_use.mouse.move:1]
 print(f"Mouse moved to: {result.x}, {result.y}")
 ```
 
@@ -304,9 +347,9 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-result = sandbox.computer_use.mouse.drag(
-    start_x=50, start_y=50, end_x=150, end_y=150, button="left"
-)
+result = sandbox.computer_use.mouse.drag(  # [!code highlight] [!code word:computer_use.mouse.drag:1]
+    start_x=50, start_y=50, end_x=150, end_y=150, button="left"  # [!code highlight]
+)  # [!code highlight]
 print(f"Drag ended at {result.x}, {result.y}")
 ```
 
@@ -316,7 +359,7 @@ print(f"Drag ended at {result.x}, {result.y}")
 | `start_y` | Sets the vertical start coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `end_x` | Sets the horizontal end coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `end_y` | Sets the vertical end coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
-| `button` | Sets the mouse button to hold.<br />**Default:** `left`<br />**Value:** `left`, `right`, or `middle` |
+| `button` | Sets the mouse button to hold.<br />**Default:** `"left"`<br />**Value:** `left`, `right`, or `middle` |
 
 ### Scroll
 
@@ -329,7 +372,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-result = sandbox.computer_use.mouse.scroll(x=100, y=200, direction="down")
+result = sandbox.computer_use.mouse.scroll(x=100, y=200, direction="down")  # [!code highlight] [!code word:computer_use.mouse.scroll:1]
 print(result.success)
 ```
 
@@ -351,7 +394,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-position = sandbox.computer_use.mouse.position()
+position = sandbox.computer_use.mouse.position()  # [!code highlight] [!code word:computer_use.mouse.position:1]
 print(f"Mouse is at: {position.x}, {position.y}")
 ```
 
@@ -370,13 +413,13 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-sandbox.computer_use.keyboard.type(text="Hello, World!")
+sandbox.computer_use.keyboard.type(text="Hello, World!")  # [!code highlight] [!code word:computer_use.keyboard.type:1]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `text` | Sets the text to type.<br />**Required**<br />**Maximum:** 4096 Unicode code points |
-| `delay` | Sets the pause between characters in seconds.<br />**Default:** `0`<br />**Minimum:** `0`<br />**Maximum:** `1` |
+| `delay` | Sets the pause between characters in seconds.<br />**Default:** `0`<br />**Minimum:** `0`<br />**Maximum:** `1`, or 25 divided by the number of characters in text when that is lower |
 
 ### Press
 
@@ -389,7 +432,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-sandbox.computer_use.keyboard.key(key="enter")
+sandbox.computer_use.keyboard.key(key="enter")  # [!code highlight] [!code word:computer_use.keyboard.key:1]
 ```
 
 | **Parameter** | **Description** |
@@ -408,7 +451,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-sandbox.computer_use.keyboard.hotkey(keys="ctrl+c")
+sandbox.computer_use.keyboard.hotkey(keys="ctrl+c")  # [!code highlight] [!code word:computer_use.keyboard.hotkey:1]
 ```
 
 | **Parameter** | **Description** |
@@ -419,7 +462,7 @@ sandbox.computer_use.keyboard.hotkey(keys="ctrl+c")
 
 Key names are the words that identify keys in keyboard input, such as enter for the Enter key. A key name stands for a physical key, while a single character stands for the key that produces it.
 
-The key names of a sandbox desktop are case-insensitive, and several keys have aliases that press the same key. A single character keeps its case, so an uppercase A presses Shift and a, while a lowercase a presses a alone.
+The key names of a sandbox desktop are the vocabulary that its key presses and hotkeys share, so one name presses the same key in both. The application with focus receives a named key as it would a key from a physical keyboard.
 
 Use these names for the key of a [press](#press) and for each key of a [hotkey](#press-a-hotkey). For a character outside the keymap of the display, use [type](#type) instead.
 
@@ -430,7 +473,7 @@ Use these names for the key of a [press](#press) and for each key of a [hotkey](
 | Navigation    | `home`, `end`, `pageup` (alias `page_up`), `pagedown` (alias `page_down`), `insert`, `up`, `down`, `left`, `right` |
 | Function keys | `f1` through `f12`                                                                                            |
 | Symbols       | `minus`, `plus`, `equal` (alias `equals`)                                                                     |
-| Characters    | Any single character in the keymap of the display, for example `a`, `A`, `5`, `/`, `-`. In press and hotkey, a character outside the keymap returns `400`; use [type](#type) for it. In the keys parameter, write `plus` for `+`. |
+| Characters    | Any single character in the keymap of the display, for example `a`, `A`, `5`, `/`, `-`. A character keeps its case, so `A` presses Shift and `a`, while the key names in the other rows ignore case. In press and hotkey, a character outside the keymap returns `400`; use [type](#type) for it. In the keys parameter, write `plus` for `+`. |
 
 ## Accessibility operations
 
@@ -465,7 +508,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-tree = sandbox.computer_use.a11y.tree(scope="focused")
+tree = sandbox.computer_use.a11y.tree(scope="focused")  # [!code highlight] [!code word:computer_use.a11y.tree:1]
 print(tree.root.role, tree.root.name, tree.truncated)
 ```
 
@@ -473,7 +516,11 @@ print(tree.root.role, tree.root.name, tree.truncated)
 | --- | --- |
 | `scope` | Sets the root of the search.<br />**Required**<br />**Value:** `focused`, `pid`, or `all` |
 | `max_depth` | Limits the depth below the root.<br />**Default:** `256`<br />**Minimum:** `0`<br />**Maximum:** `256`<br />**Value:** `0` for the root only |
-| `pid` | Selects the application by the ID of its process. |
+| `pid` | Selects the application by the ID of its process.<br />**Only with:** scope `pid` |
+
+> **Notes:**
+>
+> - **Limits:** A tree holds at most 2000 nodes and takes at most 2 seconds to read, so a larger tree comes back cut short and marked truncated.
 
 ### Find nodes
 
@@ -492,7 +539,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-buttons = sandbox.computer_use.a11y.find(scope="focused", role="button", name="Submit")
+buttons = sandbox.computer_use.a11y.find(scope="focused", role="button", name="Submit")  # [!code highlight] [!code word:computer_use.a11y.find:1]
 for node in buttons.matches:
     print(node.id, node.name, node.bounds.x, node.bounds.y)
 ```
@@ -502,10 +549,14 @@ for node in buttons.matches:
 | `scope` | Sets the root of the search.<br />**Required**<br />**Value:** `focused`, `pid`, or `all` |
 | `limit` | Caps the number of matches.<br />**Default:** `50`<br />**Value:** `0` or less for the default |
 | `name` | Matches the accessible name. |
-| `name_match` | Sets how name is compared.<br />**Default:** `exact`<br />**Value:** `exact`, `substring`, or `regex`, with `regex` taking a valid regular expression in name |
-| `pid` | Selects the application by the ID of its process. |
+| `name_match` | Sets how name is compared.<br />**Default:** `"exact"`<br />**Value:** `exact`, `substring`, or `regex`, with `regex` taking a valid regular expression in name |
+| `pid` | Selects the application by the ID of its process.<br />**Only with:** scope `pid` |
 | `role` | Matches the node role exactly. |
 | `states` | Requires every listed state on the node.<br />**Format:** a list of state names<br />**Value:** the [node states](#find-nodes) |
+
+> **Notes:**
+>
+> - **Limits:** A search visits at most 5000 nodes in at most 2 seconds, so a larger search comes back cut short and marked truncated.
 
 ### Focus node
 
@@ -519,7 +570,7 @@ sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
 node = sandbox.computer_use.a11y.find(scope="focused", role="button", name="Submit").matches[0]
-sandbox.computer_use.a11y.focus(id=node.id)
+sandbox.computer_use.a11y.focus(id=node.id)  # [!code highlight] [!code word:computer_use.a11y.focus:1]
 ```
 
 | **Parameter** | **Description** |
@@ -538,7 +589,7 @@ sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
 node = sandbox.computer_use.a11y.find(scope="focused", role="button", name="Submit").matches[0]
-sandbox.computer_use.a11y.invoke(id=node.id)
+sandbox.computer_use.a11y.invoke(id=node.id)  # [!code highlight] [!code word:computer_use.a11y.invoke:1]
 ```
 
 | **Parameter** | **Description** |
@@ -558,7 +609,7 @@ sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
 node = sandbox.computer_use.a11y.find(scope="focused", role="entry").matches[0]
-sandbox.computer_use.a11y.set_value(id=node.id, value="hello")
+sandbox.computer_use.a11y.set_value(id=node.id, value="hello")  # [!code highlight] [!code word:computer_use.a11y.set_value:1]
 ```
 
 | **Parameter** | **Description** |
@@ -583,7 +634,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-screenshot = sandbox.computer_use.screen.screenshot()
+screenshot = sandbox.computer_use.screen.screenshot()  # [!code highlight] [!code word:computer_use.screen.screenshot:1]
 print(f"Screenshot size: {screenshot.size_bytes} bytes")
 with open("screen.png", "wb") as f:
     f.write(base64.b64decode(screenshot.screenshot))
@@ -601,9 +652,9 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-screenshot = sandbox.computer_use.screen.screenshot(
-    region=ComputerUseRegion(x=100, y=100, width=300, height=200)
-)
+screenshot = sandbox.computer_use.screen.screenshot(  # [!code highlight]
+    region=ComputerUseRegion(x=100, y=100, width=300, height=200)  # [!code highlight] [!code word:region:1]
+)  # [!code highlight]
 print(f"Captured region: {screenshot.size_bytes} bytes")
 ```
 
@@ -622,13 +673,14 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-screenshot = sandbox.computer_use.screen.screenshot(format="jpeg", quality=80)
+# [!code word:quality:1]
+screenshot = sandbox.computer_use.screen.screenshot(format="jpeg", quality=80)  # [!code highlight] [!code word:format:1]
 print(f"Compressed size: {screenshot.size_bytes} bytes")
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `format` | Sets the image format.<br />**Default:** `png`<br />**Value:** `png` or `jpeg` |
+| `format` | Sets the image format.<br />**Default:** `"png"`<br />**Value:** `png` or `jpeg` |
 | `quality` | Sets the JPEG quality.<br />**Default:** `85`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `scale` | Resizes the captured image by a factor.<br />**Default:** `1.0`<br />**Minimum:** `0.1`<br />**Maximum:** `1.0` |
 | `show_cursor` | Returns the pointer coordinates with the screenshot.<br />**Default:** `False` |
@@ -645,15 +697,16 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-screenshot = sandbox.computer_use.screen.screenshot(
-    region=ComputerUseRegion(x=0, y=0, width=800, height=600), format="jpeg", quality=80
-)
+screenshot = sandbox.computer_use.screen.screenshot(  # [!code highlight]
+    # [!code word:format="jpeg", quality=80:1]
+    region=ComputerUseRegion(x=0, y=0, width=800, height=600), format="jpeg", quality=80  # [!code highlight] [!code word:region:1]
+)  # [!code highlight]
 print(f"Compressed size: {screenshot.size_bytes} bytes")
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `format` | Sets the image format.<br />**Default:** `png`<br />**Value:** `png` or `jpeg` |
+| `format` | Sets the image format.<br />**Default:** `"png"`<br />**Value:** `png` or `jpeg` |
 | `quality` | Sets the JPEG quality.<br />**Default:** `85`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `region` | Sets the screen rectangle to capture.<br />**Format:** x, y, width, and height in pixels, with a width and height of at least `1` |
 
@@ -679,12 +732,12 @@ Screen recording is the capture of a desktop as a video over time. A recording s
 | `duration_limit_reached` | The 15 minute cap was hit. The recording keeps this status once the file is finalized. |
 | `size_limit_reached`     | The 512 MiB cap was hit. The recording keeps this status once the file is finalized.  |
 | `completed`              | Terminal. The file is ready to download.                                             |
-| `interrupted`            | Terminal. The encoder did not exit after a stop or a cap and was killed; the file may be incomplete. |
-| `failed`                 | Terminal. The encoder exited on its own with an error, or the file is smaller than 1 KiB. The file is deleted, so download returns `404`. |
+| `interrupted`            | Terminal. The recording was cut off before the encoder finished the file, for example because the encoder was killed after a stop or a cap. The partial file is kept. |
+| `failed`                 | Terminal. The encoder exited with an error, or the file is smaller than 1 KiB. The partial file of an encoder that failed after a stop or a cap is kept. Otherwise the file is deleted, so download returns `404`. |
 
 ### Start recording
 
-Start a recording to capture what happens on the desktop from that moment until the recording ends. A label in the file name tells the recordings apart later.
+Start a recording to capture what happens on the desktop from that moment until the recording ends. A recording is a video file that grows while the capture runs.
 
 ```python
 from daytona import Daytona
@@ -693,13 +746,18 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-recording = sandbox.computer_use.recording.start()
+recording = sandbox.computer_use.recording.start()  # [!code highlight] [!code word:computer_use.recording.start:1]
 print(f"Recording started: {recording.id}")
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `label` | Sets the prefix of the file name.<br />**Default:** `recording`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore |
+| `label` | Sets the prefix of the file name.<br />**Default:** `"recording"`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore |
+
+> **Notes:**
+>
+> - **Limits:** A desktop runs at most 2 recordings at once. A recording ends on its own after 15 minutes or 512 MiB.
+> - **Effects:** The desktop keeps the 20 newest finished recordings and deletes the files of older ones.
 
 ### Stop recording
 
@@ -713,7 +771,7 @@ sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 recording = sandbox.computer_use.recording.start()
 
-stopped_recording = sandbox.computer_use.recording.stop(id=recording.id)
+stopped_recording = sandbox.computer_use.recording.stop(id=recording.id)  # [!code highlight] [!code word:computer_use.recording.stop:1]
 print(f"Recording stopped: {stopped_recording.duration_seconds} seconds")
 print(f"Saved to: {stopped_recording.file_path}")
 ```
@@ -722,9 +780,13 @@ print(f"Saved to: {stopped_recording.file_path}")
 | --- | --- |
 | `id` | Sets the recording to stop.<br />**Required**<br />**Format:** a recording ID |
 
+> **Notes:**
+>
+> - **Effects:** The response holds the final status, so use the file only when the status is `completed`, `duration_limit_reached`, or `size_limit_reached`.
+
 ### List recordings
 
-List recordings to find the recordings that a desktop holds. A list shows recordings that are still running next to finished ones, with the status of each.
+List recordings to find the recordings that a desktop holds. A list returns the stored records of one kind of resource.
 
 ```python
 from daytona import Daytona
@@ -733,11 +795,15 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-recordings_list = sandbox.computer_use.recording.list()
+recordings_list = sandbox.computer_use.recording.list()  # [!code highlight] [!code word:computer_use.recording.list:1]
 print(f"Total recordings: {len(recordings_list.recordings)}")
 for rec in recordings_list.recordings:
     print(f"- {rec.file_name}: {rec.status} {rec.duration_seconds}s ({rec.size_bytes} bytes)")
 ```
+
+> **Notes:**
+>
+> - **Effects:** The list also holds failed recordings and recordings that are still capturing, so check the status and end time of each before you use its file.
 
 ### Get recording
 
@@ -751,7 +817,7 @@ sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 recording = sandbox.computer_use.recording.start()
 
-recording_detail = sandbox.computer_use.recording.get(recording.id)
+recording_detail = sandbox.computer_use.recording.get(recording.id)  # [!code highlight] [!code word:computer_use.recording.get:1]
 print(f"Recording: {recording_detail.file_name}")
 print(f"Status: {recording_detail.status}")
 print(f"Duration: {recording_detail.duration_seconds}s")
@@ -760,6 +826,10 @@ print(f"Duration: {recording_detail.duration_seconds}s")
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the recording to get.<br />**Required**<br />**Format:** a recording ID |
+
+> **Notes:**
+>
+> - **Effects:** A recording without an end time is still capturing, so wait for the end time before you use its file.
 
 ### Delete recording
 
@@ -773,13 +843,17 @@ sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 recording = sandbox.computer_use.recording.start()
 
-sandbox.computer_use.recording.delete(recording.id)
+sandbox.computer_use.recording.delete(recording.id)  # [!code highlight] [!code word:computer_use.recording.delete:1]
 print("Recording deleted successfully")
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the recording to delete.<br />**Required**<br />**Format:** a recording ID |
+
+> **Notes:**
+>
+> - **Effects:** The request stops a recording that is still capturing before it deletes the file.
 
 ### Download recording
 
@@ -796,7 +870,7 @@ sandbox.computer_use.start()
 recording = sandbox.computer_use.recording.start()
 sandbox.computer_use.recording.stop(id=recording.id)
 
-data = sandbox.computer_use.recording.download(recording.id)
+data = sandbox.computer_use.recording.download(recording.id)  # [!code highlight] [!code word:computer_use.recording.download:1]
 Path("local_recording.mp4").write_bytes(data)
 print(f"Downloaded {len(data)} bytes")
 ```
@@ -805,6 +879,11 @@ print(f"Downloaded {len(data)} bytes")
 | --- | --- |
 | `id` | Sets the recording to download.<br />**Required**<br />**Format:** a recording ID |
 | `max_response_bytes` | Sets the response size cap for this call in bytes.<br />**Default:** the client's cap, 1 GiB unless the client sets another<br />**Value:** `0` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** The recording must have ended with a status of `completed`, `duration_limit_reached`, or `size_limit_reached`.
+> - **Compatibility:** The client holds the whole file in memory, so download a large recording from its file path with a [large file download](./file-system-operations.md#download-large-files).
 
 ## Display operations
 
@@ -821,7 +900,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-info = sandbox.computer_use.display.info()
+info = sandbox.computer_use.display.info()  # [!code highlight] [!code word:computer_use.display.info:1]
 print(f"Total displays: {len(info.displays)}")
 for display in info.displays:
     print(f"Display {display.id}: {display.width}x{display.height} at {display.x},{display.y}")
@@ -838,7 +917,7 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 sandbox.computer_use.start()
 
-windows = sandbox.computer_use.display.windows()
+windows = sandbox.computer_use.display.windows()  # [!code highlight] [!code word:computer_use.display.windows:1]
 print(f"Found {len(windows.windows)} open windows:")
 for window in windows.windows:
     print(f"- {window.title} (ID: {window.id}, active: {window.is_active})")

@@ -43,7 +43,8 @@ members = [
     "harbor-verifiers",
 ]
 overrides = [
-    { name = "openai", specifier = ">=3.1.0,<4" },
+    { name = "google-genai", specifier = ">=3.2,<4" },
+    { name = "openai", specifier = ">=3.31.0,<4" },
     { name = "python-dotenv", specifier = ">=1.1.0" },
 ]
 
@@ -483,6 +484,7 @@ dependencies = [
     { name = "email-validator" },
     { name = "fastapi" },
     { name = "fastmcp-slim", extra = ["client", "server"] },
+    { name = "google-genai" },
     { name = "graphql-core" },
     { name = "grpc-interceptor" },
     { name = "grpcio" },
@@ -507,7 +509,7 @@ dependencies = [
     { name = "psutil" },
     { name = "pyarrow" },
     { name = "pydantic" },
-    { name = "pydantic-ai-slim", extra = ["anthropic", "bedrock", "google", "mcp", "openai", "ui"] },
+    { name = "pydantic-ai-slim", extra = ["anthropic", "bedrock", "mcp", "openai", "ui"] },
     { name = "pydantic-monty" },
     { name = "pystache" },
     { name = "python-dateutil" },
@@ -549,6 +551,7 @@ container = [
     { name = "py-grpc-prometheus" },
     { name = "strawberry-graphql", extra = ["opentelemetry"] },
     { name = "types-aiobotocore-bedrock-runtime" },
+    { name = "typesafe-sdk" },
     { name = "uvloop", marker = "sys_platform != 'win32'" },
     { name = "vercel" },
     { name = "wasmtime" },
@@ -642,6 +645,7 @@ dev = [
     { name = "pytest-xdist" },
     { name = "requests" },
     { name = "responses" },
+    { name = "respx" },
     { name = "ruff" },
     { name = "scikit-learn" },
     { name = "strawberry-graphql", extra = ["cli", "opentelemetry"] },
@@ -665,6 +669,7 @@ dev = [
     { name = "types-setuptools" },
     { name = "types-tabulate" },
     { name = "types-tqdm" },
+    { name = "typesafe-sdk" },
     { name = "typing-extensions" },
     { name = "uvloop", marker = "sys_platform != 'win32'" },
     { name = "vcrpy" },
@@ -703,7 +708,8 @@ requires-dist = [
     { name = "email-validator" },
     { name = "fastapi", specifier = ">=0.142.0" },
     { name = "fastmcp-slim", extras = ["client", "server"], specifier = ">=4.2.6,<5" },
-    { name = "google-genai", marker = "extra == 'container'", specifier = ">=1.50.0" },
+    { name = "google-genai", specifier = ">=3.2.0,<4" },
+    { name = "google-genai", marker = "extra == 'container'", specifier = ">=3.2.0" },
     { name = "graphql-core", specifier = ">=3.3.1,<3.4" },
     { name = "grpc-interceptor" },
     { name = "grpcio" },
@@ -717,7 +723,7 @@ requires-dist = [
     { name = "modal", marker = "extra == 'container'", specifier = ">=1.2.0" },
     { name = "modal", marker = "extra == 'modal'", specifier = ">=1.2.0" },
     { name = "numpy" },
-    { name = "openai", marker = "extra == 'container'", specifier = ">=3.1.0,<4" },
+    { name = "openai", marker = "extra == 'container'", specifier = ">=3.31.0,<4" },
     { name = "openinference-instrumentation", specifier = ">=0.1.60" },
     { name = "openinference-instrumentation-openai", specifier = ">=0.1.41" },
     { name = "openinference-semantic-conventions", specifier = ">=0.1.46" },
@@ -731,8 +737,8 @@ requires-dist = [
     { name = "psutil" },
     { name = "py-grpc-prometheus", marker = "extra == 'container'" },
     { name = "pyarrow" },
-    { name = "pydantic", specifier = ">=2.1.0" },
-    { name = "pydantic-ai-slim", extras = ["anthropic", "bedrock", "google", "mcp", "openai", "ui"], specifier = ">=2.71.0,<3" },
+    { name = "pydantic", specifier = ">=2.12.0" },
+    { name = "pydantic-ai-slim", extras = ["anthropic", "bedrock", "mcp", "openai", "ui"], specifier = ">=2.71.0,<3" },
     { name = "pydantic-monty", specifier = "==1.5.0" },
     { name = "pystache" },
     { name = "python-dateutil" },
@@ -740,13 +746,14 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "snowballstemmer", specifier = ">=3.1" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.1,<3" },
-    { name = "sqlglot", specifier = "==30.21.0" },
+    { name = "sqlglot", specifier = "==30.40.0" },
     { name = "starlette", specifier = ">=0.37.0" },
     { name = "strawberry-graphql", specifier = "==0.341.2" },
     { name = "strawberry-graphql", extras = ["opentelemetry"], marker = "extra == 'container'", specifier = "==0.341.2" },
     { name = "tqdm" },
     { name = "types-aiobotocore-bedrock-runtime", marker = "extra == 'aws'", specifier = ">=3.6.0" },
     { name = "types-aiobotocore-bedrock-runtime", marker = "extra == 'container'", specifier = ">=3.6.0" },
+    { name = "typesafe-sdk", marker = "extra == 'container'", specifier = ">=0.7.5" },
     { name = "typing-extensions", specifier = ">=4.6" },
     { name = "uvicorn" },
     { name = "uvloop", marker = "sys_platform != 'win32' and extra == 'container'" },
@@ -779,7 +786,7 @@ dev = [
     { name = "e2b-code-interpreter", specifier = ">=0.0.12" },
     { name = "faker", specifier = ">=30.1.0" },
     { name = "freezegun" },
-    { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "google-genai", specifier = ">=3.2.0" },
     { name = "grpc-interceptor", extras = ["testing"] },
     { name = "grpcio" },
     { name = "grpcio-tools", specifier = ">=1.78.0" },
@@ -797,7 +804,7 @@ dev = [
     { name = "mypy-protobuf", specifier = ">=5.0.0" },
     { name = "nest-asyncio" },
     { name = "numpy" },
-    { name = "openai", specifier = ">=3.1.0,<4" },
+    { name = "openai", specifier = ">=3.31.0,<4" },
     { name = "openinference-instrumentation", specifier = ">=0.1.60" },
     { name = "openinference-semantic-conventions", specifier = ">=0.1.46" },
     { name = "opentelemetry-exporter-otlp" },
@@ -812,7 +819,7 @@ dev = [
     { name = "psycopg", extras = ["binary"] },
     { name = "py-grpc-prometheus" },
     { name = "pyarrow-stubs" },
-    { name = "pydantic", specifier = ">=1.0,!=2.0.*,<3" },
+    { name = "pydantic", specifier = ">=2.12.0,<3" },
     { name = "pyjwt" },
     { name = "pypistats" },
     { name = "pyright", extras = ["nodejs"], specifier = "==1.1.394" },
@@ -826,6 +833,7 @@ dev = [
     { name = "pytest-xdist" },
     { name = "requests" },
     { name = "responses" },
+    { name = "respx", specifier = ">=0.22.0" },
     { name = "ruff", specifier = ">=0.15.2" },
     { name = "scikit-learn" },
     { name = "strawberry-graphql", extras = ["opentelemetry", "cli"], specifier = "==0.341.2" },
@@ -849,6 +857,7 @@ dev = [
     { name = "types-setuptools" },
     { name = "types-tabulate" },
     { name = "types-tqdm" },
+    { name = "typesafe-sdk", specifier = ">=0.7.5" },
     { name = "typing-extensions" },
     { name = "uvloop", marker = "sys_platform != 'win32'" },
     { name = "vcrpy", specifier = ">=8.3" },
@@ -858,7 +867,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-client"
-version = "3.8.0"
+version = "5.1.1"
 source = { editable = "packages/phoenix-client" }
 dependencies = [
     { name = "certifi" },
@@ -867,6 +876,7 @@ dependencies = [
     { name = "openinference-semantic-conventions" },
     { name = "opentelemetry-exporter-otlp" },
     { name = "opentelemetry-sdk" },
+    { name = "pystache" },
     { name = "tqdm" },
     { name = "typing-extensions" },
 ]
@@ -913,6 +923,7 @@ requires-dist = [
     { name = "openinference-semantic-conventions" },
     { name = "opentelemetry-exporter-otlp" },
     { name = "opentelemetry-sdk" },
+    { name = "pystache", specifier = ">=0.6.8" },
     { name = "pytest", marker = "extra == 'pytest'", specifier = ">=7" },
     { name = "tqdm" },
     { name = "typing-extensions" },
@@ -942,7 +953,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-evals"
-version = "3.10.0"
+version = "5.1.2"
 source = { editable = "packages/phoenix-evals" }
 dependencies = [
     { name = "jsonpath-ng" },
@@ -960,6 +971,7 @@ dependencies = [
 dev = [
     { name = "anthropic" },
     { name = "boto3" },
+    { name = "google-genai" },
     { name = "litellm", marker = "python_full_version < '3.14'" },
     { name = "openai" },
     { name = "typesafe-sdk" },
@@ -967,6 +979,7 @@ dev = [
 test = [
     { name = "anthropic" },
     { name = "boto3" },
+    { name = "google-genai" },
     { name = "litellm", marker = "python_full_version < '3.14'" },
     { name = "nest-asyncio" },
     { name = "openai" },
@@ -1000,6 +1013,8 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'test'", specifier = ">=1,<2" },
     { name = "boto3", marker = "extra == 'dev'" },
     { name = "boto3", marker = "extra == 'test'" },
+    { name = "google-genai", marker = "extra == 'dev'", specifier = ">=3.2" },
+    { name = "google-genai", marker = "extra == 'test'", specifier = ">=3.2" },
     { name = "jsonpath-ng" },
     { name = "litellm", marker = "python_full_version < '3.14' and extra == 'dev'", specifier = ">=1.83.14,!=1.107.0" },
     { name = "litellm", marker = "python_full_version < '3.14' and extra == 'test'", specifier = ">=1.83.14,!=1.107.0" },
@@ -1027,7 +1042,7 @@ provides-extras = ["dev", "test"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "google-genai", specifier = ">=3.2" },
     { name = "mypy", specifier = "==2.4.0" },
     { name = "mypy-boto3-bedrock-runtime" },
     { name = "pyright", extras = ["nodejs"] },
@@ -1042,7 +1057,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-otel"
-version = "0.17.3"
+version = "0.17.4"
 source = { editable = "packages/phoenix-otel" }
 dependencies = [
     { name = "openinference-instrumentation" },
@@ -2357,11 +2372,11 @@ wheels = [
 
 [[package]]
 name = "docutils"
-version = "0.23"
+version = "0.23.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/39/a4/5180d9afc57e8fca05601dd652bdff19604c218814037fe90ffc7625a50a/docutils-0.23.tar.gz", hash = "sha256:746f5060322511280a1e50eb76846ed6bf2342984b2ac04dc42caa1a8d78799e", size = 2303823, upload-time = "2026-05-27T17:41:06.934Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/ff/f2b6db8d41a56842f480de6ee43f5112f5b40981d99327d3733731b1c376/docutils-0.23.1.tar.gz", hash = "sha256:8a83ac8810e41228b6f20e96a183abd2460a1757f78e2603e3d4b31fe7d29622", size = 2304939, upload-time = "2026-12-01T15:56:28.485Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/32/91/30151a39f7570f448ed84529390628a651d7f27c87d73c9b887f8189695e/docutils-0.23-py3-none-any.whl", hash = "sha256:25d013af9bf23bc1c7b2b093dff4208166c53a94786c9e447808335ef1185fea", size = 634701, upload-time = "2026-05-27T17:40:58.442Z" },
+    { url = "https://files.pythonhosted.org/packages/be/fd/feddc9e9b09e73ae49bca0e684b3ac24527e8d14b19acdebb5d9ca25599d/docutils-0.23.1-py3-none-any.whl", hash = "sha256:08633ce67a7bf227823a363043f0b0e7b6d731e473276349f3a44f5cba39b0e4", size = 634982, upload-time = "2026-12-01T15:56:22.876Z" },
 ]
 
 [[package]]
@@ -2796,13 +2811,13 @@ requests = [
 
 [[package]]
 name = "google-genai"
-version = "2.34.0"
+version = "3.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
     { name = "distro" },
     { name = "google-auth", extra = ["requests"] },
-    { name = "httpx" },
+    { name = "httpx2" },
     { name = "pydantic" },
     { name = "requests" },
     { name = "sniffio" },
@@ -2810,9 +2825,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/22/89/4621aee9cb183efa5b8a187f0e315c49fddcfb8cd7f238b4a3bf4946dcd0/google_genai-2.34.0.tar.gz", hash = "sha256:8e182cf3f73384167b96861cf0aef5102b5070f2db1ea11002879e913806ef37", size = 791853, upload-time = "2026-10-29T06:43:23.706Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/22/0b/9cda182d23365eb1cd2c6919baac8dd412c86189855e7416c83e0ac3abd8/google_genai-3.7.0.tar.gz", hash = "sha256:8f445472589610ee47dbb59f8dc27b43a5dcb14940053f3d393662c8f2d0ea09", size = 916081, upload-time = "2026-12-02T23:53:29.186Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2e/42/c24db865d9231b1c672ea26242a4dcf340e200bb1a9823dce4aa9c4c07a4/google_genai-2.34.0-py3-none-any.whl", hash = "sha256:a4cb02aebc4c357f863d2938132f0e3f7967fc5e00b8a4078673f68aad340665", size = 1258155, upload-time = "2026-10-29T06:43:21.121Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/68/e8cc5d81f30746c3c51bc2f4c0b3f622e8ce696057b4baa4c14089bc8718/google_genai-3.7.0-py3-none-any.whl", hash = "sha256:a376900506b6482b25ef9c30b83106c3bdb89bdeaea27f580af635b310df4319", size = 1521091, upload-time = "2026-12-02T23:53:27.105Z" },
 ]
 
 [[package]]
@@ -6240,9 +6255,6 @@ anthropic = [
 bedrock = [
     { name = "boto3" },
 ]
-google = [
-    { name = "google-genai" },
-]
 mcp = [
     { name = "fastmcp-slim", extra = ["client"] },
 ]
@@ -7321,6 +7333,18 @@ wheels = [
 ]
 
 [[package]]
+name = "respx"
+version = "0.23.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/43/98/4e55c9c486404ec12373708d015ebce157966965a5ebe7f28ff2c784d41b/respx-0.23.1.tar.gz", hash = "sha256:242dcc6ce6b5b9bf621f5870c82a63997e8e82bc7c947f9ffe272b8f3dd5a780", size = 29243, upload-time = "2026-04-08T14:37:16.008Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1d/4a/221da6ca167db45693d8d26c7dc79ccfc978a440251bf6721c9aaf251ac0/respx-0.23.1-py2.py3-none-any.whl", hash = "sha256:b18004b029935384bccfa6d7d9d74b4ec9af73a081cc28600fffc0447f4b8c1a", size = 25557, upload-time = "2026-04-08T14:37:14.613Z" },
+]
+
+[[package]]
 name = "rfc3339-validator"
 version = "0.1.4"
 source = { registry = "https://pypi.org/simple" }
@@ -7811,11 +7835,11 @@ wheels = [
 
 [[package]]
 name = "semver"
-version = "3.1.2"
+version = "3.1.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ec/a0/3d3f51a1304c0e8c93e06a23308f566f2d52d62f92dac903b85ef79dea6f/semver-3.1.2.tar.gz", hash = "sha256:bea193552413194252d33ff26ce0962b76669bd1c6fb17e8e203ac37f072feaf", size = 293659, upload-time = "2026-11-15T17:01:42.931Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/15/53/9a5ad827127982b7d8e4a5b9d95fcc50c9eb5dec06a4990a9455c77236c8/semver-3.1.3.tar.gz", hash = "sha256:87c113ec65f76e40fa471cce41041382cecf8516240d97e0d8b29d866a0557d1", size = 294258, upload-time = "2026-11-26T09:59:26.013Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ab/60/27e29790ff15ea0a485b8dc200d514328294f956e4abc3d43d88c0b5338d/semver-3.1.2-py3-none-any.whl", hash = "sha256:45d107c3fa880910441dfab9d555046cba2829a25feeadfe4a1566439635c510", size = 19100, upload-time = "2026-11-15T17:01:41.321Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/9b/62a54478970a9a56b08cef0fb95d8fd1ae22f4859565bcb3fea0395ed92d/semver-3.1.3-py3-none-any.whl", hash = "sha256:3d0612c1d1e7fd52371329f466b0de4a84ffb57fc082b546b9d90657ce77b835", size = 19835, upload-time = "2026-11-26T09:59:24.707Z" },
 ]
 
 [[package]]
@@ -8006,11 +8030,11 @@ asyncio = [
 
 [[package]]
 name = "sqlglot"
-version = "30.21.0"
+version = "30.40.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/11/c0/cd761f018601bf954c9018420eb6707e3675292dfa514cfda44d06aff2ee/sqlglot-30.21.0.tar.gz", hash = "sha256:6787ac202a3adc0e25434f1512370a655e51cb3de8c792544de5f6ff9c618d25", size = 6064227, upload-time = "2026-09-30T17:35:09.731Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e8/3e/18eab3186c09bb3959a9b0ce630f6b3333de266f25bbec7500b7ce60c2cf/sqlglot-30.40.0.tar.gz", hash = "sha256:89be7ff89628da0e61a9ed14fa44df987ec79fab21111acf5b8890721dddc538", size = 6359477, upload-time = "2026-12-10T03:54:25.388Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/93/acaa0862f841051e490326c1fc8c61d618d2df26f9e7aed26c331419ab15/sqlglot-30.21.0-py3-none-any.whl", hash = "sha256:816d1a4815b7562b3976efcc0b561c928a743f976efd0fb8ad6db7a5b96c069e", size = 763892, upload-time = "2026-09-30T17:35:07.976Z" },
+    { url = "https://files.pythonhosted.org/packages/50/d7/085597b003ca97e84a0471606de5238fbf1e29550f17dcac80aec693367f/sqlglot-30.40.0-py3-none-any.whl", hash = "sha256:508b8a662e360206b1c5559fba2576f081603a54248db888b623f4d8f89b5617", size = 878426, upload-time = "2026-12-10T03:54:22.902Z" },
 ]
 
 [[package]]

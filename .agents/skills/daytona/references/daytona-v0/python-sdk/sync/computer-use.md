@@ -1073,6 +1073,9 @@ def start(label: str | None = None,
 
 Starts a new screen recording session.
 
+Returns once the screen is being captured. A recording whose capture fails after it
+started is reported with ``status`` ``failed`` by ``stop()``, ``get()`` and ``list()``.
+
 **Arguments**:
 
 - `label` _str | None_ - Optional custom label for the recording.
@@ -1085,6 +1088,13 @@ Starts a new screen recording session.
 **Returns**:
 
 - `Recording` - Recording start response.
+
+
+**Raises**:
+
+- `DaytonaConflictError` - With ``code`` ``RECORDING_CAPTURE_FAILED`` (HTTP 409) when the
+  screen cannot be captured, for example with no X display or no active Windows
+  console session. The message carries the underlying error.
 
 
 **Example**:
@@ -1106,6 +1116,13 @@ def stop(recording_id: str, request_timeout: float | None = None) -> Recording
 
 Stops an active screen recording session.
 
+A successful return does not mean the file is usable: check ``status`` first. Only a
+``completed`` recording has a usable file at ``file_path``. ``failed`` means the
+recording did not complete cleanly (ffmpeg ended on its own, exited with an error or
+had to be killed), and its file may be partial or unplayable. Treat any other value as
+not usable. Older sandbox daemons raise a not-found error instead when the recording's
+capture had already ended on its own.
+
 **Arguments**:
 
 - `recording_id` _str_ - The ID of the recording to stop.
@@ -1124,8 +1141,11 @@ Stops an active screen recording session.
 
 ```python
 result = sandbox.computer_use.recording.stop(recording.id)
-print(f"Recording stopped: {result.duration_seconds} seconds")
-print(f"Saved to: {result.file_path}")
+if result.status == "completed":
+    print(f"Recording stopped: {result.duration_seconds} seconds")
+    print(f"Saved to: {result.file_path}")
+else:
+    print(f"Recording {result.id} ended with status {result.status}")
 ```
 
 #### RecordingService.list
@@ -1137,6 +1157,10 @@ def list(request_timeout: float | None = None) -> ListRecordingsResponse
 ```
 
 Lists all recordings (active and completed).
+
+A recording that did not complete cleanly stays in the list with ``status``
+``failed``. A recording with ``status`` ``recording`` is still live. Check a
+recording's ``status`` as described on ``stop()`` before using its file.
 
 **Arguments**:
 
@@ -1169,6 +1193,10 @@ def get(recording_id: str, request_timeout: float | None = None) -> Recording
 ```
 
 Gets details of a specific recording by ID.
+
+While ``status`` is ``recording`` the recording is live, so do not use its file yet. A
+recording whose capture failed is still returned, with ``status`` ``failed``. Check a
+recording's ``status`` as described on ``stop()`` before using its file.
 
 **Arguments**:
 

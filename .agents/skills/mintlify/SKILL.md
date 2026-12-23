@@ -34,7 +34,7 @@ Read these **only when your task requires them**. Each links to a Mintlify docum
 
 If the user wants a new docs site, wants to publish docs, or has no `docs.json` yet, run this workflow yourself. Ask the user only for information or approvals you cannot supply. Recommend CLI onboarding. If the user prefers to onboard in the browser, or you cannot run terminal commands, send them to [mintlify.com/start](https://mintlify.com/start).
 
-1. Check `node --version` (v20.17.0 or newer, not v25). Run `mint --version`; if missing, install with `npm i -g mint`. If it's installed, run `mint update`. Then run `mint instructions new-site` for current setup guidance.
+1. Check `node --version` (v22.20.0 or newer, not v25). Run `mint --version`; if missing, install with `npm i -g mint`. If it's installed, run `mint update`. Then run `mint instructions new-site` for current setup guidance.
 2. Run `mint status`. If it shows an organization, use that account and follow **Existing account**. If the user has an account but isn't logged in, run `mint login` in the background and ask the user to approve the sign-in in the browser it opens. In a cloud or remote session, the browser sign-in can't return to your machine, so ask the user to run `mint login` in their own terminal. If the user has no account, follow **No account**. Don't run `mint signup` yourself: from an agent or any non-interactive shell, it only prints https://mintlify.com/auth.md and creates no account.
 
 **Existing account:**
@@ -53,7 +53,7 @@ If the user wants a new docs site, wants to publish docs, or has no `docs.json` 
 6. Unless someone claims it, the site expires 24 hours after `mint deploy` creates it and Mintlify deletes it. The `Expires` line in the `mint deploy` output shows the exact time. Don't ask the user for an email: run `mint claim` from the `mint deploy` directory and give them the claim link. They sign in with any account and click Confirm; there is no code to relay. If you already know the email of their Mintlify account, pass `--email <email>` to prefill the sign-in.
 7. If the docs live in a GitHub repository and the user wants a deploy on every push, run `mint deploy --github --subdomain <subdomain>` before claiming and commit the `.github/workflows/mintlify.yml` it writes. It needs a GitHub `origin` remote and a signed-in GitHub CLI, and only works for unclaimed sites.
 
-Before publishing in either flow, offer to connect the user's coding agent to the project. If they agree and Node.js is v22.20 or newer, run `mint agent setup --agent <agent>` from the project directory, where `<agent>` is `claude-code`, `codex`, or `cursor`. It installs Mintlify skills and adds the Mintlify MCP to the agent's project configuration. Pass `--agent`, because without an interactive terminal the command configures every agent it detects. The user then completes OAuth sign-in in the agent. See [CLI commands](https://mintlify.com/docs/cli/commands.md).
+Before publishing in either flow, offer to connect the user's coding agent to the project. If they agree, run `mint agent setup --agent <agent>` from the project directory, where `<agent>` is `claude-code`, `codex`, or `cursor`. It installs Mintlify skills and adds the Mintlify MCP to the agent's project configuration. Pass `--agent`, because without an interactive terminal the command configures every agent it detects. The user then completes OAuth sign-in in the agent. See [CLI commands](https://mintlify.com/docs/cli/commands.md).
 
 The user only needs the browser for OAuth approval, connecting GitHub, and claiming a site.
 
@@ -127,7 +127,7 @@ Mintlify changes often, so don't rely on what you remember about it. When a deta
 
 Before substantial content work, read [Product context](https://raw.githubusercontent.com/mintlify/docs/main/agent-context/context/skills/mintlify/reference/product-context.md) and check for `.mintlify/product-brief.md`.
 
-Read the project's `docs.json` file first. It defines the site's navigation, theme, colors, and configuration. Note `theme` and `themeVersion` before you choose components, page modes, or CSS selectors; see [Theme versions](#theme-versions).
+Read the project's `docs.json` file first. It defines the site's navigation, theme, colors, and configuration. Note `theme` and `version` before you choose components, page modes, or CSS selectors; see [Theme versions](#theme-versions).
 
 For appearance or browser behavior changes, read [Custom scripts](https://mintlify.com/docs/customize/custom-scripts.md).
 
@@ -137,7 +137,7 @@ Read 2-3 similar pages to match the site's voice, structure, and formatting.
 
 ## Theme versions
 
-The `mint`, `maple`, `luma`, `linden`, `almond`, `sequoia`, and `aspen` themes have a version 2, set with `"themeVersion": 2` next to `theme` in `docs.json`. New sites get version 2. If `themeVersion` is unset, the site renders version 1. Other themes (`palm`, `willow`) only have version 1, and a site that sets `themeVersion: 2` with one of them renders version 1. Version 1 keeps working; upgrading is optional.
+Every theme has a version 2, set with `"version": 2` next to `theme` in `docs.json` (older sites may use the deprecated `"themeVersion": 2`, which works the same). New sites get version 2. If `version` is unset, the site renders version 1. Version 1 keeps working; upgrading is optional.
 
 What differs on version 2:
 
@@ -166,8 +166,8 @@ When you don't know the version, write content that renders on both: `<Columns>`
 Only upgrade when the user asks. Run `mint instructions upgrade` for the current agent guide, then:
 
 1. Make sure the folder that contains `docs.json` is in a Git repository with no uncommitted changes. `mint upgrade` stops without editing anything otherwise.
-2. Run `mint update`, then `mint upgrade` in that folder. Don't set `themeVersion` by hand first: on a site that is already on version 2, `mint upgrade` only reports and applies no fixes. Don't run `mint upgrade --agent` yourself; it starts another coding agent.
-3. `mint upgrade` applies the fixes with one safe answer (such as `<Tip>` to `<Check>` and `<CardGroup>` to `<Columns>`), sets `themeVersion`, and prints what to fix by hand, including custom CSS and JS that use version 1 hooks. Work through that report.
+2. Run `mint update`, then `mint upgrade` in that folder. Don't set `version` by hand first: on a site that is already on version 2, `mint upgrade` only reports and applies no fixes. Don't run `mint upgrade --agent` yourself; it starts another coding agent.
+3. `mint upgrade` applies the fixes with one safe answer (such as `<Tip>` to `<Check>` and `<CardGroup>` to `<Columns>`), sets `version`, and prints what to fix by hand, including custom CSS and JS that use version 1 hooks. Work through that report.
 4. Run `mint validate`; on version 2 sites it runs component checks, and `mint validate --fix` applies the safe fixes. Preview with `mint dev`.
 
 Without a CLI (for example, through the Mintlify MCP server), follow `https://mintlify.com/docs/customize/upgrade-theme.md`.

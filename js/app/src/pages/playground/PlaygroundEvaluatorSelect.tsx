@@ -2,6 +2,7 @@ import { css } from "@emotion/react";
 import { useState } from "react";
 import { GridListSection } from "react-aria-components";
 import { graphql, useFragment } from "react-relay";
+import { useNavigate } from "react-router";
 
 import {
   Button,
@@ -14,14 +15,16 @@ import {
   MenuContainer,
   Separator,
 } from "@phoenix/components";
+import { AddDatasetEvaluatorMenuContents } from "@phoenix/components/dataset/AddDatasetEvaluatorMenu";
 import { CreateBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateBuiltInDatasetEvaluatorSlideover";
 import { CreateCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateCodeDatasetEvaluatorSlideover";
-import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
+import type { CreateLLMDatasetEvaluatorInitialState } from "@phoenix/components/dataset/CreateDatasetEvaluatorDialog";
+import { CreateDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateDecisionDatasetEvaluatorSlideover";
 import { CreateLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
 import { EditBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditBuiltInDatasetEvaluatorSlideover";
 import { EditCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditCodeDatasetEvaluatorSlideover";
+import { EditDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditDecisionDatasetEvaluatorSlideover";
 import { EditLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditLLMDatasetEvaluatorSlideover";
-import { AddEvaluatorMenuContents } from "@phoenix/components/evaluators/AddEvaluatorMenu";
 import type { EvaluatorItem } from "@phoenix/components/evaluators/EvaluatorSelectMenuItem";
 import { EvaluatorSelectMenuItem } from "@phoenix/components/evaluators/EvaluatorSelectMenuItem";
 import type { EditingEvaluator } from "@phoenix/pages/playground/playgroundEvaluatorEditing";
@@ -66,11 +69,13 @@ export function PlaygroundEvaluatorSelect(
     onEditingEvaluatorChange,
   } = props;
 
+  const navigate = useNavigate();
+
   const data = useFragment<PlaygroundEvaluatorSelect_query$key>(
     graphql`
       fragment PlaygroundEvaluatorSelect_query on Query {
-        ...AddEvaluatorMenu_codeEvaluatorTemplates
-        ...AddEvaluatorMenu_llmEvaluatorTemplates
+        ...AddDatasetEvaluatorMenu_codeEvaluatorTemplates
+        ...AddDatasetEvaluatorMenu_llmEvaluatorTemplates
       }
     `,
     query
@@ -89,6 +94,9 @@ export function PlaygroundEvaluatorSelect(
     createLLMEvaluatorDialogInitialState,
     setCreateLLMEvaluatorDialogInitialState,
   ] = useState<CreateLLMDatasetEvaluatorInitialState | boolean | null>(null);
+
+  const [isCreateDecisionEvaluatorOpen, setIsCreateDecisionEvaluatorOpen] =
+    useState(false);
 
   const onEdit = (editing: EditingEvaluator) => {
     onEditingEvaluatorChange(editing);
@@ -135,6 +143,21 @@ export function PlaygroundEvaluatorSelect(
                     <EvaluatorSelectMenuItem
                       key={evaluator.id}
                       evaluator={evaluator}
+                      onOpenPlayground={
+                        // TODO(decision-evaluators): no evaluator-task playground
+                        // for a decision evaluator yet.
+                        evaluator.isBuiltIn || evaluator.kind === "DECISION"
+                          ? undefined
+                          : () => {
+                              setEvaluatorMenuOpen(false);
+                              void navigate(
+                                `/playground?${new URLSearchParams({
+                                  datasetId,
+                                  datasetEvaluator0: evaluator.id,
+                                })}`
+                              );
+                            }
+                      }
                       isSelected={selectedIds?.includes(evaluator.id) ?? false}
                       onEdit={() =>
                         onEdit({
@@ -150,12 +173,16 @@ export function PlaygroundEvaluatorSelect(
               <Separator />
             </>
           )}
-          <AddEvaluatorMenuContents
+          <AddDatasetEvaluatorMenuContents
             query={data}
             onCreateEvaluator={() =>
               setCreateLLMEvaluatorDialogInitialState(true)
             }
             onCreateCodeEvaluator={() => onCodeEvaluatorFormOpenChange(true)}
+            onCreateDecisionEvaluator={() => {
+              setEvaluatorMenuOpen(false);
+              setIsCreateDecisionEvaluatorOpen(true);
+            }}
             onSelectBuiltInCodeEvaluator={setBuiltinEvaluatorIdToAssociate}
             onSelectBuiltInLLMEvaluator={(initialState) => {
               setCreateLLMEvaluatorDialogInitialState(initialState);
@@ -177,6 +204,26 @@ export function PlaygroundEvaluatorSelect(
           }
         }}
         updateConnectionIds={updateConnectionIds}
+      />
+      <EditDecisionDatasetEvaluatorSlideover
+        datasetEvaluatorId={editingEvaluator?.datasetEvaluatorId}
+        datasetId={datasetId}
+        isOpen={
+          editingEvaluator !== null && editingEvaluator.kind === "DECISION"
+        }
+        onOpenChange={(open) => {
+          if (!open) {
+            onEditingEvaluatorChange(null);
+          }
+        }}
+        updateConnectionIds={updateConnectionIds}
+      />
+      <CreateDecisionDatasetEvaluatorSlideover
+        isOpen={isCreateDecisionEvaluatorOpen}
+        onOpenChange={setIsCreateDecisionEvaluatorOpen}
+        datasetId={datasetId}
+        updateConnectionIds={updateConnectionIds}
+        onEvaluatorCreated={onEvaluatorCreated}
       />
       <EditBuiltInDatasetEvaluatorSlideover
         datasetEvaluatorId={editingEvaluator?.datasetEvaluatorId}

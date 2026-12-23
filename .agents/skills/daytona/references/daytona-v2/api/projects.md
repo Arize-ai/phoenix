@@ -6,6 +6,7 @@ Manage projects, their members, and service-account attachments.
 
 - [List organization projects](#list-organization-projects)
 - [Create a project](#create-a-project)
+- [Search organization projects](#search-organization-projects)
 - [Get a project](#get-a-project)
 - [Update a project](#update-a-project)
 - [Delete a project](#delete-a-project)
@@ -29,9 +30,9 @@ Manage projects, their members, and service-account attachments.
 
 `GET /orgs/{org_id}/projects`
 
-Non-administrator members see the default project and projects where they have explicit membership.
+Deprecated: use `GET /orgs/{org_id}/projects/search` to list the organization's projects. Non-administrator members see the default project and projects where they have explicit membership. An organization API key owned by a service account sees the projects that service account is a member of, never the default project.
 
-**Auth:** `user_jwt` (`read:projects`)
+**Auth:** `user_jwt` (`read:projects`), `org_key` (`read:projects`)
 
 ### Parameters
 
@@ -58,7 +59,7 @@ Non-administrator members see the default project and projects where they have e
 
 `POST /orgs/{org_id}/projects`
 
-**Auth:** `user_jwt` (`write:projects`)
+**Auth:** `user_jwt` (`write:projects`), `org_key` (`write:projects`)
 
 ### Parameters
 
@@ -88,11 +89,52 @@ Non-administrator members see the default project and projects where they have e
 
 ---
 
+## Search organization projects
+
+`GET /orgs/{org_id}/projects/search`
+
+Searches the organization's projects using the supplied filters. Non-administrator members see the default project and projects where they have explicit membership. Results may be briefly stale after a change.
+
+**Auth:** `user_jwt` (`read:projects`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `org_id` | path | string (uuid) | Yes | The organization ID |
+| `q` | query | string | No | Free text over the project name (a word, a phrase prefix, or any substring, case-insensitive). |
+| `name` | query | string | No | Match this exact project name. |
+| `name_prefix` | query | string | No | Match names starting with this case-sensitive prefix. |
+| `ids` | query | string | No | Comma-separated project IDs, at most 50. |
+| `created_start_at` | query | string (date-time) | No | Inclusive lower bound on creation time. |
+| `created_end_at` | query | string (date-time) | No | Exclusive upper bound on creation time. |
+| `updated_start_at` | query | string (date-time) | No | Inclusive lower bound on last-modified time. |
+| `updated_end_at` | query | string (date-time) | No | Exclusive upper bound on last-modified time. |
+| `sort` | query | [ProjectSearchSort](./schemas.md#projectsearchsort) | No | Sort field. Defaults to `name`, which sorts case-insensitively. |
+| `order` | query | [SortOrder](./schemas.md#sortorder) | No | Sort order. Defaults to `asc`. |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
+| `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The page of matching projects | [ProjectSearchPage](./schemas.md#projectsearchpage) (`application/json`) |
+| 400 | A filter, timestamp, limit, or cursor is invalid (`BAD_REQUEST`). The query string is longer than 12,288 bytes (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 501 | Search is not enabled (`SEARCH_NOT_CONFIGURED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | Search is temporarily unavailable (`SEARCH_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
 ## Get a project
 
 `GET /projects/{project_id}`
 
-**Auth:** `user_jwt` (`read:projects`)
+**Auth:** `user_jwt` (`read:projects`), `org_key` (`read:projects`)
 
 ### Parameters
 
@@ -119,7 +161,7 @@ Non-administrator members see the default project and projects where they have e
 
 Updates the fields present in the request body. The default project cannot be updated.
 
-**Auth:** `user_jwt` (`write:projects`)
+**Auth:** `user_jwt` (`write:projects`), `org_key` (`write:projects`)
 
 ### Parameters
 
@@ -325,6 +367,7 @@ Switching a project to the zero-data-retention data policy (`zdr`) is not availa
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller cannot change the project or cannot read all of its sandboxes, images, snapshots and volumes, or the request asks for the standard policy, which only Daytona can set (`FORBIDDEN`). Switching a project to zero data retention is not available yet (`FEATURE_NOT_ENABLED`). The organization's plan does not include zero data retention (`ENTITLEMENT_REQUIRED`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Project not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | An image copy is in progress (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | The list of resources the policy does not cover is temporarily unavailable (`SEARCH_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 

@@ -94,7 +94,7 @@ class TestProjectTraceRetentionPolicy:
                     }
                 }
                 ... on ProjectTraceRetentionPolicy {
-                    projects {
+                    projects(first: 100) {
                         edges {
                             node {
                                 id

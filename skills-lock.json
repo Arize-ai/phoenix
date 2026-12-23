@@ -8,8 +8,8 @@
       "sourceType": "github"
     },
     "daytona": {
-      "commit": "5a467bdf22e92c4ec118cffb58cc8db1bd06c825",
-      "computedHash": "01c857b12e32368eabd32ed2c67274a186b0cd21cf427025fbf84916b698075d",
+      "commit": "680fae358b7b3bacfda7cdb6f2f2c92251d88c16",
+      "computedHash": "ea3c24b463c280286ebb5b209e00521d36344962ec00c9875dac3a28851163f1",
       "skillPath": "skills/daytona/SKILL.md",
       "source": "daytona/skills",
       "sourceType": "github"
@@ -29,11 +29,11 @@
       "sourceType": "github"
     },
     "mintlify": {
-      "computedHash": "9582d25025487a14bc4c6c13b8d20f15f9a4df65416b5ef4a2315eca146142ab",
+      "computedHash": "d6f008b7c67a4ea215129f07b5a868b30ab2a00a3f142fbc3a7515cf1d188624",
       "source": "mintlify.com",
       "sourceType": "well-known",
       "sourceUrl": "https://mintlify.com/docs",
-      "wellKnownDigest": "sha256:f335e375117d27d39472795120664aa390dd18b09d690228dc0cd4b657cc662c"
+      "wellKnownDigest": "sha256:8bbd71773e65895c4ac40a1453f4d38bb89c372fc236cfc6bd339161c988094f"
     },
     "relay-best-practices": {
       "commit": "bdf1d9cecda20e13efac1503d779715be068f28c",
@@ -50,8 +50,8 @@
       "sourceType": "github"
     },
     "vercel-react-best-practices": {
-      "commit": "1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62",
-      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
       "skillPath": "skills/react-best-practices/SKILL.md",
       "source": "vercel-labs/agent-skills",
       "sourceType": "github"

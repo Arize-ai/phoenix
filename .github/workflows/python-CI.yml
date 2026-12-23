@@ -25,8 +25,6 @@ jobs:
     name: Filter Changes
     runs-on: ubuntu-latest
     outputs:
-      ipynb: ${{ steps.filter.outputs.ipynb }}
-      ipynb_files: ${{ steps.filter.outputs.ipynb_files }}
       proto: ${{ steps.filter.outputs.proto }}
       prompts: ${{ steps.filter.outputs.prompts }}
       phoenix: ${{ steps.filter.outputs.phoenix == 'true' && steps.bookkeeping.outputs.only != 'true' }}
@@ -42,8 +40,12 @@ jobs:
       skills: ${{ steps.filter.outputs.skills }}
       skill_graphql_examples: ${{ steps.filter.outputs.skill_graphql_examples }}
       skill_code_examples: ${{ steps.filter.outputs.skill_code_examples }}
+      relay_queries: ${{ steps.filter.outputs.relay_queries }}
       harbor_graphql: ${{ steps.filter.outputs.harbor_graphql }}
       sync_models: ${{ steps.filter.outputs.sync_models }}
+      evaluator_bound_variables: ${{ steps.filter.outputs.evaluator_bound_variables }}
+      evaluator_path_parity: ${{ steps.filter.outputs.evaluator_path_parity }}
+      prompt_compilers: ${{ steps.filter.outputs.prompt_compilers }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -54,8 +56,6 @@ jobs:
         with:
           list-files: shell
           filters: |
-            ipynb:
-              - "**/*.ipynb"
             prompts:
               - "prompts/**"
               - "scripts/prompts/compile_python_prompts.py"
@@ -63,7 +63,6 @@ jobs:
               - "evals/**"
               - "src/**"
               - "tests/**"
-              - "tutorials/**"
               - "pyproject.toml"
             phoenix_client:
               - "packages/phoenix-client/**"
@@ -87,8 +86,14 @@ jobs:
               - "uv.lock"
             docs_snippets:
               - "docs/**/*.mdx"
-              - "examples/quickstarts/**"
+              - "examples/docs/**"
+              - "js/examples/docs/**"
               - "scripts/sync_docs_snippets.py"
+              - "scripts/test_sync_docs_snippets.py"
+              - "scripts/sync_integration_cards.py"
+              - "scripts/test_sync_integration_cards.py"
+              - ".agents/skills/phoenix-docs/assets/cards/cards.toml"
+              - "docs.json"
             filter_dsl:
               - "js/app/src/pages/project/traceFilterDSL.ts"
               - "js/app/src/pages/project/sessionFilterDSL.ts"
@@ -137,13 +142,32 @@ jobs:
               - "scripts/ci/test_skill_px_commands.py"
               - "scripts/ci/test_skill_typescript_examples.py"
               - "scripts/ci/test_skill_lint.py"
+            relay_queries:
+              - "scripts/ci/test_relay_node_limit.py"
+              - "js/app/**/__generated__/*.graphql.ts"
+              - "js/app/schema.graphql"
             harbor_graphql:
               - "evals/harbor/verifiers/harbor_verifiers/graphql/**"
               - "js/app/schema.graphql"
               - "pyproject.toml"
             sync_models:
+              - ".github/workflows/cost-sync.yml"
               - "scripts/cost_tracking/**"
               - "src/phoenix/server/cost_tracking/**"
+            evaluator_bound_variables:
+              - "js/app/src/components/evaluators/evaluatorBoundVariables.ts"
+              - "src/phoenix/server/online_eval/bound_variables.py"
+              - "scripts/ci/check_evaluator_bound_variables.py"
+            evaluator_path_parity:
+              - "js/app/src/components/evaluators/__tests__/evaluatorPathParity.json"
+              - "js/app/src/components/evaluators/evaluatorJsonPath.ts"
+              - "src/phoenix/server/api/evaluators.py"
+              - "src/phoenix/db/types/evaluators.py"
+              - "scripts/ci/check_evaluator_path_parity.py"
+            prompt_compilers:
+              - "scripts/prompts/**"
+              - "packages/phoenix-evals/src/phoenix/evals/llm/prompts/**"
+              - "scripts/ci/check_prompt_compilers.py"
       # Skip suites only when every changed path is a changelog or release
       # manifest.
       - name: Detect a bookkeeping-only change
@@ -165,8 +189,6 @@ jobs:
           PYTHON
       - name: Print Filters
         env:
-          IPYNB: ${{ steps.filter.outputs.ipynb }}
-          IPYNB_FILES: ${{ steps.filter.outputs.ipynb_files }}
           PROMPTS: ${{ steps.filter.outputs.prompts }}
           PHOENIX: ${{ steps.filter.outputs.phoenix }}
           PHOENIX_CLIENT: ${{ steps.filter.outputs.phoenix_client }}
@@ -182,9 +204,10 @@ jobs:
           SKILL_CODE_EXAMPLES: ${{ steps.filter.outputs.skill_code_examples }}
           HARBOR_GRAPHQL: ${{ steps.filter.outputs.harbor_graphql }}
           SYNC_MODELS: ${{ steps.filter.outputs.sync_models }}
+          EVALUATOR_BOUND_VARIABLES: ${{ steps.filter.outputs.evaluator_bound_variables }}
+          EVALUATOR_PATH_PARITY: ${{ steps.filter.outputs.evaluator_path_parity }}
+          PROMPT_COMPILERS: ${{ steps.filter.outputs.prompt_compilers }}
         run: |
-          echo "ipynb: $IPYNB"
-          echo "ipynb_files: $IPYNB_FILES"
           echo "prompts: $PROMPTS"
           echo "phoenix: $PHOENIX"
           echo "phoenix_client: $PHOENIX_CLIENT"
@@ -200,6 +223,9 @@ jobs:
           echo "skill_code_examples: $SKILL_CODE_EXAMPLES"
           echo "harbor_graphql: $HARBOR_GRAPHQL"
           echo "sync_models: $SYNC_MODELS"
+          echo "evaluator_bound_variables: $EVALUATOR_BOUND_VARIABLES"
+          echo "evaluator_path_parity: $EVALUATOR_PATH_PARITY"
+          echo "prompt_compilers: $PROMPT_COMPILERS"
 
   phoenix-client:
     name: Phoenix Client
@@ -329,34 +355,10 @@ jobs:
         shell: bash
         run: make test-jcs
 
-  clean-jupyter-notebooks:
-    name: Clean Jupyter Notebooks
-    needs: changes
-    if: ${{ needs.changes.outputs.ipynb == 'true' }}
-    strategy:
-      matrix:
-        py: ["3.15"]
-        os: [ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - name: Set up `uv`
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version-file: "pyproject.toml"
-          resolution-strategy: "lowest"
-          python-version: ${{ matrix.py }}
-      - name: Clean Jupyter notebooks
-        run: make clean-notebooks
-      - run: git diff --exit-code
-
   build-graphql-schema:
     name: Build GraphQL Schema
     needs: changes
-    if: ${{ needs.changes.outputs.phoenix == 'true' }}
+    if: ${{ needs.changes.outputs.phoenix == 'true' || needs.changes.outputs.relay_queries == 'true' }}
     strategy:
       matrix:
         py: ["3.15"]
@@ -376,6 +378,8 @@ jobs:
       - name: Build GraphQL schema
         run: make schema-graphql
       - run: git diff --exit-code
+      - name: Check Relay queries against the GraphQL node limit
+        run: uv run pytest -q scripts/ci/test_relay_node_limit.py
 
   codegen-harbor-graphql:
     name: Compile Harbor GraphQL Queries
@@ -443,10 +447,23 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             Makefile
+            pyproject.toml
+            scripts/uv.sh
             scripts/sync_docs_snippets.py
+            scripts/test_sync_docs_snippets.py
+            scripts/sync_integration_cards.py
+            scripts/test_sync_integration_cards.py
+            .agents/skills/phoenix-docs/assets/cards/cards.toml
+            docs.json
             docs/
-            examples/quickstarts/
-      - name: Check docs code blocks against examples/quickstarts
+            examples/docs/
+            js/examples/docs/
+      - name: Set up `uv`
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+          resolution-strategy: "lowest"
+      - name: Check docs code blocks against the docs examples
         run: make check-docs-snippets
 
   check-skill-graphql-examples:
@@ -531,6 +548,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             Makefile
+            .github/workflows/
             scripts/cost_tracking/
             requirements/
             src/phoenix/
@@ -544,6 +562,102 @@ jobs:
           python-version: ${{ matrix.py }}
       - name: Test the model cost manifest sync script
         run: make test-sync-models
+
+  check-evaluator-bound-variables:
+    name: Check Evaluator Bound Variables
+    needs: changes
+    if: ${{ needs.changes.outputs.phoenix == 'true' || needs.changes.outputs.evaluator_bound_variables == 'true' }}
+    strategy:
+      matrix:
+        py: ["3.14"]
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Makefile
+            scripts/ci/
+            requirements/
+            src/phoenix/
+            packages/
+            js/app/src/components/evaluators/
+      - name: Set up Python ${{ matrix.py }}
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ matrix.py }}
+      - name: Set up `uv`
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+      - name: Check the evaluator editor's bound variables against the server
+        run: make check-evaluator-bound-variables
+
+  check-evaluator-path-parity:
+    name: Check Evaluator Path Parity
+    needs: changes
+    if: ${{ needs.changes.outputs.phoenix == 'true' || needs.changes.outputs.evaluator_path_parity == 'true' }}
+    strategy:
+      matrix:
+        py: ["3.14"]
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Makefile
+            scripts/ci/
+            requirements/
+            src/phoenix/
+            packages/
+            js/app/src/components/evaluators/__tests__/
+      - name: Set up Python ${{ matrix.py }}
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ matrix.py }}
+      - name: Set up `uv`
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+      - name: Check evaluator mapping path previews against the server
+        run: make check-evaluator-path-parity
+
+  check-prompt-compilers:
+    name: Check Prompt Compilers
+    needs: changes
+    if: ${{ needs.changes.outputs.phoenix == 'true' || needs.changes.outputs.prompt_compilers == 'true' }}
+    strategy:
+      matrix:
+        py: ["3.14"]
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Makefile
+            scripts/ci/
+            scripts/prompts/
+            requirements/
+            src/phoenix/
+            packages/
+      - name: Set up Python ${{ matrix.py }}
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ matrix.py }}
+      - name: Set up `uv`
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+      - name: Check the YAML prompt compilers
+        run: make check-prompt-compilers
 
   doctests:
     name: Doctests
@@ -976,7 +1090,6 @@ jobs:
       - phoenix-client
       - phoenix-evals
       - phoenix-otel
-      - clean-jupyter-notebooks
       - build-graphql-schema
       - codegen-harbor-graphql
       - check-filter-dsl-snippets
@@ -984,6 +1097,9 @@ jobs:
       - check-skill-graphql-examples
       - check-skill-code-examples
       - test-sync-models
+      - check-evaluator-bound-variables
+      - check-evaluator-path-parity
+      - check-prompt-compilers
       - build-openapi-schema
       - build-ddl-schema
       - codegen-prompts

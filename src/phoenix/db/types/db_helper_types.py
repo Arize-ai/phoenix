@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ModelWrapValidatorHandler, model_validator
 
 
 class DBBaseModel(BaseModel):
@@ -13,9 +13,15 @@ class DBBaseModel(BaseModel):
         validate_assignment=True,
     )
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        kwargs = {k: v for k, v in kwargs.items() if v is not UNDEFINED}
-        super().__init__(*args, **kwargs)
+    @model_validator(mode="wrap")
+    @classmethod
+    def _drop_undefined_values(cls, data: Any, handler: ModelWrapValidatorHandler[Any]) -> Any:
+        # A validator rather than an ``__init__`` override, so nested models drop them too
+        # and per-call validation settings such as ``extra`` reach them. An assignment
+        # passes the model instance rather than a dict, so its UNDEFINED defaults stay.
+        if isinstance(data, dict):
+            data = {key: value for key, value in data.items() if value is not UNDEFINED}
+        return handler(data)
 
     def model_dump(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         return super().model_dump(*args, exclude_unset=True, by_alias=True, **kwargs)

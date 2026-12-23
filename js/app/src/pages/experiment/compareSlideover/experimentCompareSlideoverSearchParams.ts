@@ -140,6 +140,25 @@ export function applyExperimentCompareSlideoverState({
 }
 
 /**
+ * Returns a copy of the search params without what names an example or one
+ * of its experiments: the open example, the compared experiment and the
+ * lanes' repetitions. The mode is kept.
+ */
+export function clearExperimentCompareSlideoverSelection(
+  searchParams: URLSearchParams
+): URLSearchParams {
+  return applyExperimentCompareSlideoverState({
+    searchParams,
+    changes: {
+      selectedExampleId: null,
+      compareLaneExperimentId: null,
+      baseRepetitionNumber: DEFAULT_REPETITION_NUMBER,
+      compareRepetitionNumber: DEFAULT_REPETITION_NUMBER,
+    },
+  });
+}
+
+/**
  * The experiment the right lane shows: the one the URL asks for when it is
  * still being compared, otherwise the first compared experiment. Null when
  * only the base experiment is selected.

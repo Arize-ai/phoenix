@@ -38,6 +38,12 @@ def _get_exporter_from_processor(span_processor: Any) -> Optional[SpanExporter]:
     )
 
 
+def _get_batch_attr(span_processor: _BatchSpanProcessor, attr_name: str) -> Any:
+    """Read a batch configuration attribute across OpenTelemetry SDK versions."""
+    target = getattr(span_processor, "_batch_processor", span_processor)
+    return getattr(target, f"_{attr_name}", getattr(target, attr_name, None))
+
+
 @pytest.fixture(autouse=True)
 def reset_tracer_provider() -> Generator[None, None, None]:
     """Reset OpenTelemetry tracer provider for test isolation."""
@@ -472,6 +478,51 @@ class TestSpanProcessors:
         exporter = _get_exporter_from_processor(processor)
         assert isinstance(exporter, GRPCSpanExporter)
         assert exporter._endpoint == endpoint
+
+    def test_batch_span_processor_forwards_batch_config(self) -> None:
+        endpoint = "http://localhost:4318/v1/traces"
+        processor = BatchSpanProcessor(
+            endpoint=endpoint,
+            max_queue_size=2048,
+            schedule_delay_millis=5000,
+            max_export_batch_size=512,
+            export_timeout_millis=15000,
+        )
+        try:
+            assert _get_batch_attr(processor, "max_queue_size") == 2048
+            assert _get_batch_attr(processor, "schedule_delay_millis") == 5000
+            assert _get_batch_attr(processor, "max_export_batch_size") == 512
+            assert _get_batch_attr(processor, "export_timeout_millis") == 15000
+        finally:
+            processor.shutdown()
+
+    def test_batch_span_processor_validates_batch_config(self) -> None:
+        mock_exporter = MagicMock(spec=SpanExporter)
+        with pytest.raises(
+            ValueError, match="max_export_batch_size must be less than or equal to max_queue_size"
+        ):
+            BatchSpanProcessor(
+                span_exporter=mock_exporter,
+                max_queue_size=10,
+                max_export_batch_size=20,
+            )
+
+    def test_batch_span_processor_preserves_env_defaults(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OTEL_BSP_MAX_QUEUE_SIZE", "1024")
+        monkeypatch.setenv("OTEL_BSP_SCHEDULE_DELAY", "2500")
+        monkeypatch.setenv("OTEL_BSP_MAX_EXPORT_BATCH_SIZE", "256")
+        monkeypatch.setenv("OTEL_BSP_EXPORT_TIMEOUT", "12000")
+        mock_exporter = MagicMock(spec=SpanExporter)
+        processor = BatchSpanProcessor(span_exporter=mock_exporter)
+        try:
+            assert _get_batch_attr(processor, "max_queue_size") == 1024
+            assert _get_batch_attr(processor, "schedule_delay_millis") == 2500
+            assert _get_batch_attr(processor, "max_export_batch_size") == 256
+            assert _get_batch_attr(processor, "export_timeout_millis") == 12000
+        finally:
+            processor.shutdown()
 
 
 class TestSpanExporters:

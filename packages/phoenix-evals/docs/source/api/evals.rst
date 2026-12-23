@@ -48,6 +48,10 @@ ClassificationEvaluator
    :members:
    :show-inheritance:
 
+Criterion
+~~~~~~~~~
+.. autoclass:: phoenix.evals.Criterion
+
 Core Functions
 --------------
 

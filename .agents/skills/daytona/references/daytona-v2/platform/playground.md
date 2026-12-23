@@ -1,10 +1,10 @@
 # Playground
 
-Write and run TypeScript against the Daytona SDK in your browser.
+A browser editor for sandbox code, with no local setup.
 
 A playground is a browser-based editor for code that creates and controls sandboxes, with no local setup. It lets a person try sandbox code in one place and see what it does before the code moves into an application.
 
-Daytona runs the playground in the dashboard, as a TypeScript editor whose programs run in the browser and act on real sandboxes. A sandbox that a program creates is like any other sandbox, and it stays after the run ends or stops, until it is deleted.
+Daytona runs the playground in the dashboard, as an editor whose programs act on real sandboxes rather than on a simulation. A sandbox that a program creates there is like any other sandbox of its project.
 
 Use the playground to try sandbox code and check a sequence of sandbox operations before it goes into an application. To run the same code on your own computer, install the [TypeScript SDK](../typescript-sdk/README.md).
 
@@ -12,15 +12,15 @@ Use the playground to try sandbox code and check a sequence of sandbox operation
 
 The playground is used to run TypeScript SDK code without a local setup.
 
-- **SDK trials.** SDK calls run in a web worker inside the browser. The playground provides the API key and endpoints, so there is nothing to install or configure. The Run button compiles the program in the editor and executes it in that web worker.
+- **SDK trials.** SDK calls run in a web worker inside the browser. The playground provides the API key and endpoints, so there is nothing to install or configure.
 
-- **Learning the SDK.** The editor checks types and completes names from the SDK's type definitions. A new user sees the available methods and their parameters while writing the code. Programs are plain TypeScript that import the Daytona SDK, and top-level await is supported.
+- **Learning the SDK.** The editor checks types and completes names from the SDK's type definitions. A new user sees the available methods and their parameters while writing the code.
 
-- **Commands and files.** A program runs a shell command in a sandbox, writes and reads files, and prints the results to the console. The Run a command and File operations examples show both tasks. File reads and writes go through the toolbox file system API.
+- **Commands and files.** A program runs a shell command in a sandbox, writes and reads files, and prints the results to the console. The Run a command and File operations examples show both tasks.
 
-- **Operation sequences.** A sequence of sandbox operations runs against the Daytona API and is checked before it goes into an application. A stopped run does not clean up the sandboxes it already created. Any sandbox created mid-run can still exist after the stop, and a delete removes it.
+- **Operation sequences.** A sequence of sandbox operations runs against the Daytona API and is checked before it goes into an application.
 
-- **Starting points.** A curated example runs as it is, then changes, then moves into your own application. The examples cover the sandbox lifecycle, commands, files, images, and snapshots. A Snapshots example creates a sandbox snapshot and launches a second sandbox from it.
+- **Starting points.** A curated example runs as it is, then changes, then moves into your own application. The examples cover the sandbox lifecycle, commands, files, images, and snapshots.
 
 ## Open the playground
 
@@ -47,16 +47,22 @@ const daytona = new Daytona()
 
 async function main() {
   console.log('Creating a sandbox…')
-  const sandbox = await daytona.v2.create()
+  const sandbox = await daytona.v2.create() // [!code highlight] [!code word:create:1]
   console.log('Sandbox ready:', sandbox.id, '(', sandbox.state, ')')
 
   console.log('Cleaning up…')
-  await daytona.v2.delete(sandbox)
+  await daytona.v2.delete(sandbox) // [!code highlight] [!code word:delete:1]
   console.log('Done.')
 }
 
 await main()
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** A project must be selected in the dashboard.
+> - **Compatibility:** A program can import only `@daytona/sdk` and `@daytona/sdk/v2`.
+> - **Effects:** The program acts on the sandboxes of the selected project. A sandbox that the program creates stays after the run ends or stops, until it is deleted.
 
 ## Run a program
 

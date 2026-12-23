@@ -683,17 +683,26 @@ The Sandbox will automatically delete after being continuously stopped for the s
 #### update_network_settings()
 
 ```ruby
-def update_network_settings(network_block_all: nil, network_allow_list: nil, domain_allow_list: nil)
+def update_network_settings(network_block_all: nil, network_allow_list: nil, domain_allow_list: nil, outbound_proxy_url: nil)
 
 ```
 
-Updates outbound network policy on the runner (block all, restore access, or CIDR allow list).
+Updates outbound network policy on the runner (block all, restore access, or CIDR allow list),
+and/or replaces or removes the Sandbox's outbound proxy URL.
 
 **Parameters**:
 
 - `network_block_all` _Boolean, nil_ -
 - `network_allow_list` _String, nil_ -
 - `domain_allow_list` _String, nil_ -
+- `outbound_proxy_url` _String, nil_ - New outbound proxy URL for a Sandbox created with one, for
+example to rotate its credentials. An empty string removes the proxy, and the Sandbox then egresses
+directly; removal is permanent for the Sandbox, so to switch proxies pass the new URL instead. A proxy
+cannot be added to a Sandbox created without one. On supported runners a running Sandbox switches
+without a restart; otherwise, and for a stopped or archived Sandbox, the new URL is used from the next
+start. Can be combined with the other settings; such a call is not atomic: if it fails, the other
+settings may or may not have been applied. Retrying the same call is safe. A blank (whitespace-only) value is refused. While
+the runner applies the new URL, other changes to the Sandbox may be refused with a conflict; retry them.
 
 **Returns**:
 
@@ -702,6 +711,13 @@ Updates outbound network policy on the runner (block all, restore access, or CID
 **Raises**:
 
 - `Daytona:Sdk:Error` -
+
+**Examples:**
+
+```ruby
+sandbox.update_network_settings(outbound_proxy_url: 'http://user:new-pass@proxy.example.com:3128')
+
+```
 
 #### update_secrets()
 
@@ -861,11 +877,11 @@ def delete(timeout = DEFAULT_TIMEOUT, wait: false)
 
 ```
 
-Deletes the Sandbox.
+Requests deletion of the Sandbox and returns without waiting for it to be destroyed, unless +wait+ is true.
 
-By default returns as soon as the deletion request is accepted (matching
-origin/main behavior). Pass +wait: true+ to block until the Sandbox
-reaches the +destroyed+ state.
+By default returns as soon as the deletion request is accepted, so the Sandbox can
+still be returned by +get+ and +list+ for a short time. Pass +wait: true+ to block
+until the Sandbox reaches the +destroyed+ state.
 
 **Parameters**:
 
@@ -876,6 +892,18 @@ Only meaningful when +wait+ is true.
 **Returns**:
 
 - `void`
+
+**Examples:**
+
+```ruby
+daytona = Daytona::Daytona.new
+sandbox = daytona.create
+# ... use sandbox ...
+sandbox.delete # Returns once the deletion request is accepted
+# Or, to return once the Sandbox is destroyed:
+# sandbox.delete(wait: true)
+
+```
 
 #### get_user_home_dir()
 
@@ -960,7 +988,8 @@ def get_metrics_latest()
 Gets the most recent resource usage sample directly from the Sandbox daemon.
 
 Unlike #get_metrics, which returns aggregated historical samples, this returns the
-single current reading without going through the telemetry backend.
+single current reading without going through the telemetry backend, so it is the
+reliable call for the current CPU, memory and disk usage of a running Sandbox.
 
 **Returns**:
 
@@ -982,6 +1011,17 @@ def get_metrics(start_time = nil, end_time = nil)
 ```
 
 Gets historical time-series resource usage metrics for the Sandbox.
+
+When the deployment runs a dedicated Analytics API, metrics are fetched from it
+directly; otherwise they are fetched through the control-plane telemetry proxy.
+For the current usage of a running Sandbox, use #get_metrics_latest, which reads
+the live sample from the Sandbox daemon and does not go through the Analytics API.
+
+Raises Sdk::NotFoundError when the Sandbox was not found, for example because it
+has been deleted (retrying does not help); Sdk::RateLimitError when the request was
+rate limited, for example its access check on a burst of first calls across many
+Sandboxes (retry after the delay in the Retry-After header, error.headers); and
+Sdk::AuthenticationError when the API key or token was not accepted.
 
 **Parameters**:
 

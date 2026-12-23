@@ -4,9 +4,9 @@ Create and manage API keys for your projects.
 
 API keys are secret tokens that authenticate requests to sandboxes and the other resources of a project. They let a program work with sandboxes without a person signing in, and their permissions limit what anyone with a leaked key can reach.
 
-Daytona issues each project API key for exactly one project, with an explicit list of permissions, and confines its requests to both. A key that a member creates is revoked when the member leaves the organization or loses a permission that the key holds.
+Daytona issues each project API key for exactly one project and confines its requests to that project and to the permissions that the key holds. Each key has one owner, a member of the organization or a service account.
 
-Use API keys to authenticate requests from code and from a terminal to the resources of a [project](./projects.md). See [authentication](./authentication.md) for how each request carries a key. Anyone who holds a key acts with its permissions until it expires or is revoked.
+Use API keys to authenticate requests from code and from a terminal to the resources of a [project](./projects.md). See [authentication](./authentication.md) for how each request carries a key. Each program then reaches only what its own key allows, so one key can be revoked without affecting the others.
 
 ## Contents
 
@@ -44,9 +44,15 @@ daytona key mint --project PROJECT_ID \
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--permission` | Sets the permissions that the key holds.<br />**Required**<br />**Format:** a comma-separated list of permissions, repeatable<br />**Value:** the [project permissions](./api-keys.md#scopes) |
+| `--permission` | Sets the permissions that the key holds. A write or delete permission adds the read permission of its resource.<br />**Required**<br />**Format:** a comma-separated list of permissions, repeatable<br />**Value:** the [project permissions](#scopes) |
 | `--expires` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp, or a whole-second Go duration counted from now |
 | `--name` | Sets the key name.<br />**Default:** `default`<br />**Maximum:** 128 characters |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
+> - **Limits:** The permissions of the key cannot change after it is created. The key stops working when it expires, or when the member who created it leaves the organization or loses a permission that the key holds.
+> - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 **API:**
 
@@ -62,51 +68,61 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 }'
 ```
 
+| **Field** | **Description** |
+| --- | --- |
+| `project_permissions` | Sets the permissions that the key holds. A write or delete permission adds the read permission of its resource.<br />**Required**<br />**Minimum:** 1 permission<br />**Maximum:** the permissions that the caller holds, and that the service account also holds for a service account key<br />**Format:** [permission](#scopes) names |
+| `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp |
+| `name` | Sets the key name.<br />**Default:** `"default"`<br />**Maximum:** 128 characters |
+| `service_account_id` | Sets the service account that owns the key.<br />**Default:** the signed-in user<br />**Format:** a service account ID<br />**Only with:** a name other than `default` |
+| `sync_to_v0` | Sets whether the v0 key sync copies the key to Daytona v0.<br />**Default:** `true` |
+
 **Response:**
 
 ```json
 {
   "id": "KEY_ID",
-  "name": "my-api-key",
   "project_id": "PROJECT_ID",
+  "name": "my-api-key",
   "key_prefix": "dtn_...",
-  "token": "YOUR_API_KEY",
-  "project_permissions": ["read:sandboxes", "write:sandboxes", "delete:sandboxes"],
   "created_at": "2026-09-10T12:00:00Z",
+  "project_permissions": ["read:sandboxes", "write:sandboxes", "delete:sandboxes"],
   "expires_at": "2027-01-01T00:00:00Z",
   "service_account_id": null,
-  "sync_to_v0": false
+  "sync_to_v0": false,
+  "token": "YOUR_API_KEY"
 }
 ```
 
-| **Field** | **Description** |
+| **Response field** | **Description** |
 | --- | --- |
-| `project_permissions` | Sets the permissions that the key holds.<br />**Required**<br />**Minimum:** 1 permission<br />**Maximum:** the permissions that the caller holds |
-| `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp |
-| `name` | Sets the key name.<br />**Default:** `"default"`<br />**Maximum:** 128 characters |
-| `service_account_id` | Sets the service account that owns the key.<br />**Default:** the signed-in user<br />**Format:** a service account ID |
-| `sync_to_v0` | Sets whether the v0 key sync copies the key to Daytona v0.<br />**Default:** `true` |
+| `id` | ID of the API key.<br />**Format:** a UUID |
+| `project_id` | ID of the project that the key belongs to.<br />**Format:** a UUID |
+| `name` | Name of the API key. |
+| `key_prefix` | Leading characters of the secret token.<br />**Optional** |
+| `created_at` | Time when the key was created.<br />**Format:** an RFC 3339 timestamp |
+| `project_permissions` | Project permissions of the key.<br />**Format:** a list of [permission](#scopes) names |
+| `expires_at` | Time when the key expires.<br />**Optional**<br />**Format:** an RFC 3339 timestamp<br />**Value:** `null` for no expiry |
+| `service_account_id` | ID of the service account that owns the key.<br />**Optional**<br />**Format:** a UUID<br />**Value:** `null` for a key that a user owns |
+| `sync_to_v0` | Flag that marks a key that the v0 key sync copies to Daytona v0. |
+| `token` | Secret token of the key. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
+> - **Limits:** The permissions of the key cannot change after it is created. The key stops working when it expires, or when the member who created it leaves the organization or loses a permission that the key holds.
+> - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 ## Credentials
 
-Bearer credentials are tokens that grant access to any party that presents them with a request. Possession alone is enough to use one, so each must be kept secret.
-
-The bearer credentials of a project are its API keys and the session tokens of signed-in users. A session token acts as its person, and an API key acts as a program within the scopes it holds.
-
-Send an API key from a program, and a session token for management requests made on behalf of a person. For requests at the level of an organization, use an [organization API key](#organization-api-keys) instead.
-
-| **Credential** | **Description**                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **API KEY**    | A project API key created as described above. It authenticates SDK, toolbox, and sandbox requests, and the few management routes that accept it, such as [getting the current key](#get-current-api-key). This is the credential the SDKs and the `DAYTONA_API_KEY` variable carry. See [authentication](./authentication.md) for how to pass it to the SDKs, the CLI, and API requests.                                                                                             |
-| **OIDC TOKEN** | The session token of a signed-in user (an OIDC bearer JWT, the credential the dashboard uses). Management routes that act on behalf of a person require it and reject API keys with `401`: creating, listing, and revoking keys, service accounts, [organizations](./organizations.md), [projects](./projects.md), and [billing](../platform/billing.md). Obtain it by signing in with the dashboard or `daytona login`; the CLI commands in those sections use the saved session for you. |
+[Bearer credentials](./authentication.md#credentials) are tokens that grant access to any party that presents them with a request. Possession alone is enough to use one, so each must be kept secret.
 
 ## Scopes
 
 A scope is a permission that a credential carries, and it allows one kind of action, such as read, write, or delete, on one kind of resource. Scopes keep a credential to the access that its program needs, so a leaked credential reaches no more than that.
 
-The scopes of a project API key are the actions that it performs on the resources of its project, except the read scope of limits, which covers the limits of the whole organization. A key that holds the write or delete scope of a resource also holds its read scope. The scopes stay fixed for the life of the key.
+The scopes of a project API key are the actions that it may perform. Together they make up the whole access of the key, and a request outside them is refused whoever sends it.
 
-Select the scopes of a key when you [create it](#create-an-api-key), for only the resources and actions that its program needs. To change them later, create a new key and revoke the old one. A key needs at least one scope.
+Select the scopes of a key when you [create it](#create-an-api-key), for only the resources and actions that its program needs. A key with narrow scopes keeps a mistake or a leak in its program to the resources that the program works with.
 
 | **Resource**       | **Scope**               | **Description**                                                    |
 | ------------------ | ----------------------- | ------------------------------------------------------------------ |
@@ -153,12 +169,22 @@ List API keys to see the keys of a project with their permissions and expiry. A 
 daytona key list --project PROJECT_ID
 ```
 
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
+> - **Effects:** The list holds only the keys that are not revoked, newest first.
+
 **API:**
 
 ```bash
 curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
+
+| **Field** | **Description** |
+| --- | --- |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
 **Response:**
 
@@ -167,8 +193,8 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
   "project_api_keys": [
     {
       "id": "KEY_ID",
-      "name": "my-api-key",
       "project_id": "PROJECT_ID",
+      "name": "my-api-key",
       "key_prefix": "dtn_...",
       "created_at": "2026-09-10T12:00:00Z",
       "revoked_at": null,
@@ -184,10 +210,26 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 }
 ```
 
-| **Field** | **Description** |
+| **Response field** | **Description** |
 | --- | --- |
-| `cursor` | Continues from a previous page. |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `project_api_keys[].id` | ID of the API key.<br />**Format:** a UUID |
+| `project_api_keys[].project_id` | ID of the project that the key belongs to.<br />**Format:** a UUID |
+| `project_api_keys[].name` | Name of the API key. |
+| `project_api_keys[].key_prefix` | Leading characters of the secret token.<br />**Optional** |
+| `project_api_keys[].created_at` | Time when the key was created.<br />**Format:** an RFC 3339 timestamp |
+| `project_api_keys[].revoked_at` | Time when the key was revoked.<br />**Optional**<br />**Format:** an RFC 3339 timestamp<br />**Value:** `null` for an active key |
+| `project_api_keys[].last_used_at` | Time when the key was last used.<br />**Optional**<br />**Format:** an RFC 3339 timestamp<br />**Value:** `null` for an unknown time |
+| `project_api_keys[].project_permissions` | Project permissions of the key.<br />**Format:** a list of [permission](#scopes) names |
+| `project_api_keys[].expires_at` | Time when the key expires.<br />**Optional**<br />**Format:** an RFC 3339 timestamp<br />**Value:** `null` for no expiry |
+| `project_api_keys[].service_account_id` | ID of the service account that owns the key.<br />**Optional**<br />**Format:** a UUID<br />**Value:** `null` for a key that a user owns |
+| `project_api_keys[].service_account_name` | Name of the service account that owns the key.<br />**Optional** |
+| `project_api_keys[].sync_to_v0` | Flag that marks a key that the v0 key sync copies to Daytona v0. |
+| `next_cursor` | Cursor of the next page.<br />**Optional**<br />**Value:** `null` for the last page |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
+> - **Effects:** The list holds only the keys that are not revoked, newest first.
 
 ### Get API key
 
@@ -200,6 +242,10 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys/KEY_ID' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
+
 ### Get current API key
 
 Get the current API key to find out which key authenticates a request. Token introspection is a request in which a credential describes itself, such as its owner and scope.
@@ -208,10 +254,14 @@ Get the current API key to find out which key authenticates a request. Token int
 from daytona import Daytona
 
 daytona = Daytona()
-key = daytona.v2.current_api_key()
+key = daytona.v2.current_api_key()  # [!code highlight] [!code word:current_api_key:1]
 print(key.name, key.context.project_name, key.context.org_name)
 print(key.project_permissions)
 ```
+
+> **Notes:**
+>
+> - **Compatibility:** The request works only with a project API key.
 
 ### Exchange a token
 
@@ -232,6 +282,13 @@ curl 'https://api.daytona.com/auth/token' \
 }'
 ```
 
+| **Field** | **Description** |
+| --- | --- |
+| `grant_type` | Sets the grant type.<br />**Required**<br />**Value:** `urn:ietf:params:oauth:grant-type:token-exchange` |
+| `subject_token` | Sets the session token to exchange.<br />**Required**<br />**Format:** the same token as the one in the Authorization header |
+| `subject_token_type` | Sets the type of the session token.<br />**Required**<br />**Value:** `urn:ietf:params:oauth:token-type:access_token` or `urn:ietf:params:oauth:token-type:jwt` |
+| `project_id` | Sets the project that the access token acts in.<br />**Required**<br />**Format:** a project ID |
+
 **Response:**
 
 ```json
@@ -243,16 +300,16 @@ curl 'https://api.daytona.com/auth/token' \
 }
 ```
 
-| **Field** | **Description** |
+| **Response field** | **Description** |
 | --- | --- |
-| `grant_type` | Sets the grant type.<br />**Required**<br />**Value:** `urn:ietf:params:oauth:grant-type:token-exchange` |
-| `subject_token` | Sets the session token to exchange.<br />**Required** |
-| `subject_token_type` | Sets the type of the session token.<br />**Required**<br />**Value:** `urn:ietf:params:oauth:token-type:access_token` or `urn:ietf:params:oauth:token-type:jwt` |
-| `project_id` | Sets the project that the access token acts in.<br />**Required**<br />**Format:** a project ID |
+| `access_token` | Short-lived access token that acts in the project. |
+| `issued_token_type` | Type of the access token.<br />**Value:** `urn:ietf:params:oauth:token-type:access_token` |
+| `token_type` | Authorization scheme of the access token.<br />**Value:** `Bearer` |
+| `expires_in` | Lifetime of the access token, in seconds. |
 
 ### Update an API key
 
-Update an API key to change the setting that it keeps after creation. An update changes the settings of an existing resource without replacing it.
+Update an API key to change it after it is created. An update changes the settings of an existing resource without replacing it.
 
 1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
 2. Select the default project in the header switcher
@@ -273,6 +330,12 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys/KEY_ID' \
 | --- | --- |
 | `sync_to_v0` | Sets whether the v0 key sync copies the key to Daytona v0.<br />**Required** |
 
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Compatibility:** Only a key that a person created in the default project of the organization is copied to Daytona v0. A key imported from Daytona v0 is always copied.
+> - **Effects:** Turning the copy off deletes the Daytona v0 key, and the key keeps working on Daytona v2.
+
 ### Revoke an API key
 
 Revoke an API key to stop it from authenticating any further requests. A revocation invalidates a credential permanently, before it would otherwise expire.
@@ -288,6 +351,14 @@ Revoke an API key to stop it from authenticating any further requests. A revocat
 daytona key revoke KEY_ID
 ```
 
+| **Flag** | **Description** |
+| --- | --- |
+| `<id>` | Sets the API key to revoke.<br />**Required**<br />**Format:** an API key ID |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
+
 **API:**
 
 ```bash
@@ -295,6 +366,10 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys/KEY_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in or an organization API key that a service account owns, because a project API key cannot manage API keys.
 
 ## Service accounts
 
@@ -322,6 +397,12 @@ daytona service-account create my-service-account --role developer --org ORG_ID
 | `<name>` | Sets the service account name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** letters, digits, hyphens, and underscores |
 | `--role` | Sets the roles of the service account.<br />**Required**<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs other than `admin`, or custom role UUIDs or names |
 
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Compatibility:** A personal organization cannot have service accounts.
+> - **Effects:** A new service account holds keys only in the default project until you [add it to another project](./projects.md#add-project-service-accounts).
+
 **API:**
 
 ```bash
@@ -340,6 +421,12 @@ curl 'https://api.daytona.com/orgs/ORG_ID/service-accounts' \
 | `name` | Sets the service account name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** letters, digits, hyphens, and underscores |
 | `roles` | Sets the roles of the service account.<br />**Required**<br />**Minimum:** 1 role<br />**Maximum:** the roles whose permissions the caller holds<br />**Format:** a list of role IDs<br />**Value:** [built-in role](./organizations.md#roles) IDs other than `admin`, or custom role UUIDs |
 | `description` | Sets the purpose of the service account.<br />**Maximum:** 512 characters |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Compatibility:** A personal organization cannot have service accounts.
+> - **Effects:** A new service account holds keys only in the default project until you [add it to another project](./projects.md#add-project-service-accounts).
 
 ### Create a service account key
 
@@ -367,7 +454,12 @@ daytona key mint --project PROJECT_ID \
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--service-account` | Sets the service account that owns the key.<br />**Format:** a service account ID or name |
+| `--service-account` | Sets the service account that owns the key.<br />**Format:** a service account ID or name<br />**Only with:** a --name other than `default` |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts. The service account must be a member of the project, unless the project is the default project of the organization.
+> - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 **API:**
 
@@ -385,7 +477,12 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `service_account_id` | Sets the service account that owns the key.<br />**Format:** a service account ID |
+| `service_account_id` | Sets the service account that owns the key.<br />**Default:** the signed-in user<br />**Format:** a service account ID<br />**Only with:** a name other than `default` |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts. The service account must be a member of the project, unless the project is the default project of the organization.
+> - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 ### List service accounts
 
@@ -397,6 +494,11 @@ List service accounts to see the service accounts of an organization with their 
 daytona service-account list --org ORG_ID
 ```
 
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Effects:** The list leaves out archived service accounts.
+
 **API:**
 
 ```bash
@@ -406,8 +508,13 @@ curl 'https://api.daytona.com/orgs/ORG_ID/service-accounts' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `cursor` | Continues from a previous page. |
+| `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Effects:** The list leaves out archived service accounts.
 
 ### Get a service account
 
@@ -419,12 +526,24 @@ Get a service account to read its details and roles by its ID. A get reads one r
 daytona service-account get SERVICE_ACCOUNT_ID
 ```
 
+| **Flag** | **Description** |
+| --- | --- |
+| `<id>` | Sets the service account to get.<br />**Required**<br />**Format:** a service account ID |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+
 **API:**
 
 ```bash
 curl 'https://api.daytona.com/orgs/ORG_ID/service-accounts/SERVICE_ACCOUNT_ID' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
 
 ### Update a service account
 
@@ -447,8 +566,15 @@ daytona service-account update SERVICE_ACCOUNT_ID --role maintainer
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<id>` | Sets the service account to update.<br />**Required**<br />**Format:** a service account ID |
 | `--name` | Sets the new service account name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** letters, digits, hyphens, and underscores |
 | `--role` | Replaces the roles of the service account.<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs other than `admin`, or custom role UUIDs or names |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Compatibility:** Set at least one of --name or --role.
+> - **Effects:** Narrowing the roles revokes every key of the service account that holds a permission the new roles do not grant.
 
 **API:**
 
@@ -478,6 +604,12 @@ curl 'https://api.daytona.com/orgs/ORG_ID/service-accounts/SERVICE_ACCOUNT_ID/up
 | `name` | Sets the new service account name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** letters, digits, hyphens, and underscores |
 | `roles` | Replaces the roles of the service account.<br />**Minimum:** 1 role<br />**Maximum:** the roles whose permissions the caller holds<br />**Format:** a list of role IDs<br />**Value:** [built-in role](./organizations.md#roles) IDs other than `admin`, or custom role UUIDs |
 
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Compatibility:** Set at least one of name, description, or roles.
+> - **Effects:** Narrowing the roles revokes every key of the service account that holds a permission the new roles do not grant.
+
 ### Archive a service account
 
 Archive a service account to stop it, and every key it owns, from being used. Archiving retires a resource from use but keeps its record for later reads.
@@ -492,6 +624,15 @@ Archive a service account to stop it, and every key it owns, from being used. Ar
 daytona service-account delete SERVICE_ACCOUNT_ID
 ```
 
+| **Flag** | **Description** |
+| --- | --- |
+| `<id>` | Sets the service account to archive.<br />**Required**<br />**Format:** a service account ID |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Effects:** The request revokes every live key that the service account owns.
+
 **API:**
 
 ```bash
@@ -499,6 +640,11 @@ curl 'https://api.daytona.com/orgs/ORG_ID/service-accounts/SERVICE_ACCOUNT_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Effects:** The request revokes every live key that the service account owns.
 
 ## Organization API keys
 
@@ -512,6 +658,8 @@ Organization API keys are API keys that authenticate operations at the level of 
 | Billing             | **`read:billing`**, **`write:billing`**                       | List [region price multipliers](./regions.md#list-region-price-multipliers). Other [billing](../platform/billing.md#permissions) requests require a signed-in user. |
 | Spending            | **`read:spending`**                                           | View organization spending                  |
 | Telemetry           | **`read:telemetry`**                                          | Read sandbox logs, traces, and metrics      |
+| Projects | **`read:projects`**, **`write:projects`** | List, get, create, and rename [projects](./projects.md), with a key that a service account owns |
+| Project API keys | **`read:project_api_keys`**, **`write:project_api_keys`**, **`delete:project_api_keys`** | List, get, create, and revoke project API keys, with a key that a service account owns |
 
 1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
 2. Open the **Organization API keys** tab
@@ -529,18 +677,40 @@ Organization API keys are API keys that authenticate operations at the level of 
 # Create
 daytona org-key mint --org ORG_ID --name my-org-key --permission read:audit
 
+# Create a key that a service account owns
+daytona org-key mint --org ORG_ID --name my-provisioner-key --permission write:projects,write:project_api_keys \
+  --service-account my-service-account \
+  --assignable-project-permissions read:sandboxes,write:sandboxes \
+  --expires 720h
+
 # List
 daytona org-key list --org ORG_ID
 
+# Get
+daytona org-key get KEY_ID
+
 # Revoke
 daytona org-key revoke KEY_ID
+
+# Revoke, with the project API keys that the key created
+daytona org-key revoke KEY_ID --revoke-minted-keys
 ```
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<id>` | Sets the organization API key to get or revoke.<br />**Required**<br />**Format:** an organization API key ID |
 | `--name` | Sets the key name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 128 characters |
-| `--permission` | Sets the organization permissions that the key holds.<br />**Required**<br />**Format:** a comma-separated list of organization API key scopes, repeatable<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, or `delete:runners` |
-| `--expires` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp, or a whole-second Go duration counted from now |
+| `--permission` | Sets the organization permissions that the key holds.<br />**Required**<br />**Format:** a comma-separated list of organization API key scopes, repeatable<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, `delete:runners`, `read:projects`, `write:projects`, `read:project_api_keys`, `write:project_api_keys`, or `delete:project_api_keys` |
+| `--expires` | Sets when the key expires.<br />**Required** with --service-account<br />**Default:** no expiry<br />**Maximum:** 365 days from now with --service-account<br />**Format:** an RFC 3339 timestamp, or a whole-second Go duration counted from now |
+| `--service-account` | Sets the service account that owns the key.<br />**Default:** the signed-in user<br />**Format:** a service account ID or name<br />**Only with:** --assignable-project-permissions and --expires |
+| `--assignable-project-permissions` | Sets the project permissions that the key can grant to the project API keys it creates.<br />**Required** with --service-account<br />**Minimum:** 1 permission<br />**Format:** a comma-separated list of [permission](#scopes) names, repeatable<br />**Only with:** --service-account |
+| `--revoke-minted-keys` | Also revokes every active project API key that the key created.<br />**Only with:** a key that a service account owns |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Limits:** A project API key created with a key that a service account owns belongs to that service account, and it holds at most the assignable project permissions.
+> - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 **API:**
 
@@ -555,6 +725,19 @@ curl 'https://api.daytona.com/orgs/ORG_ID/api-keys' \
   "org_permissions": ["read:audit"]
 }'
 
+# Create a key that a service account owns
+curl 'https://api.daytona.com/orgs/ORG_ID/api-keys' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "name": "my-provisioner-key",
+  "org_permissions": ["write:projects", "write:project_api_keys"],
+  "service_account_id": "SERVICE_ACCOUNT_ID",
+  "assignable_project_permissions": ["read:sandboxes", "write:sandboxes"],
+  "expires_at": "2027-06-30T00:00:00Z"
+}'
+
 # List
 curl 'https://api.daytona.com/orgs/ORG_ID/api-keys' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
@@ -567,13 +750,26 @@ curl 'https://api.daytona.com/orgs/ORG_ID/api-keys/KEY_ID' \
 curl 'https://api.daytona.com/orgs/ORG_ID/api-keys/KEY_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+# Revoke, with the project API keys that the key created
+curl 'https://api.daytona.com/orgs/ORG_ID/api-keys/KEY_ID?revoke_minted_keys=true' \
+  --request DELETE \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
 | `name` | Sets the key name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 128 characters |
-| `org_permissions` | Sets the organization permissions that the key holds.<br />**Required**<br />**Minimum:** 1 permission<br />**Maximum:** the permissions that the caller holds<br />**Format:** a list of organization API key scopes<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, or `delete:runners` |
-| `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp |
+| `org_permissions` | Sets the organization permissions that the key holds.<br />**Required**<br />**Minimum:** 1 permission<br />**Maximum:** the permissions that the caller holds<br />**Format:** a list of organization API key scopes<br />**Value:** `read:audit`, `read:billing`, `write:billing`, `read:spending`, `read:telemetry`, `read:regions`, `write:regions`, `delete:regions`, `read:runners`, `write:runners`, `delete:runners`, `read:projects`, `write:projects`, `read:project_api_keys`, `write:project_api_keys`, or `delete:project_api_keys` |
+| `expires_at` | Sets when the key expires.<br />**Required** with service_account_id<br />**Default:** no expiry<br />**Maximum:** 365 days from now with service_account_id<br />**Format:** an RFC 3339 timestamp |
+| `service_account_id` | Sets the service account that owns the key.<br />**Default:** the signed-in user<br />**Format:** a service account ID<br />**Only with:** assignable_project_permissions and expires_at |
+| `assignable_project_permissions` | Sets the project permissions that the key can grant to the project API keys it creates.<br />**Required** with service_account_id<br />**Minimum:** 1 permission<br />**Format:** a list of [permission](#scopes) names<br />**Only with:** service_account_id |
+| `revoke_minted_keys` | Also revokes every active project API key that the key created, as a query parameter of the revoke.<br />**Value:** `true`<br />**Only with:** a key that a service account owns |
+
+> **Notes:**
+>
+> - **Prerequisites:** The request must use a user sign-in, because an API key cannot manage API keys or service accounts.
+> - **Limits:** A project API key created with a key that a service account owns belongs to that service account, and it holds at most the assignable project permissions.
+> - **Effects:** The response holds the secret token only once, so store it when the key is created.
 
 ## Permissions
 

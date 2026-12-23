@@ -16,29 +16,34 @@ Use authentication to give each program the access of one project and no more. T
 - [Authenticate the SDK](#authenticate-the-sdk)
 - [Authenticate the CLI](#authenticate-the-cli)
 - [Authenticate API requests](#authenticate-api-requests)
+- [Credentials](#credentials)
 
 ## Get an API key
 
-Get an API key to authenticate the requests of a program to a project. An API key is a secret token that a program sends with its requests, so a service can identify the caller.
+Get an [API key](./api-keys.md#create-an-api-key) to authenticate the requests of a program to a project. An API key is a secret token that a program sends with its requests, so a service can identify the caller.
 
 1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
 2. Select the project in the header switcher
 3. Click **Create API Key**
 4. Enter the name
-5. Select **Restricted**
-6. Select **Write** in the **Sandboxes** row
-7. Click **Create**
-8. Copy the API key
+5. Select **Sandboxes**
+6. Click **Create**
+7. Copy the API key
 
 ## Environment variables
 
-Environment variables are named text values that a process inherits from the process that started it. A program can read its configuration from them without changes to its source code.
+Environment variables are named values that a process inherits from the process that starts it, and programs read them for settings such as paths and log levels. A program can read its configuration from them without changes to its source code.
 
 | **Variable**              | **Description**                                                                                |
 | ------------------------- | ---------------------------------------------------------------------------------------------- |
 | **`DAYTONA_API_KEY`**     | Your Daytona API key. <br /> Required unless `DAYTONA_JWT_TOKEN` is set                     |
 | **`DAYTONA_JWT_TOKEN`**   | The OIDC token of a signed-in user instead of an API key, [exchanged](./api-keys.md#exchange-a-token) for a project token. <br /> Optional; needs `DAYTONA_PROJECT_ID` |
 | **`DAYTONA_PROJECT_ID`**  | The project a JWT is scoped to. <br /> Required with `DAYTONA_JWT_TOKEN`                   |
+| **`DAYTONA_ORG`**         | The organization ID or name that CLI commands act in, in place of the one saved in the profile. <br /> Optional; overridden by `--org` |
+| **`DAYTONA_PROJECT`**     | The project ID or name that CLI commands act in, in place of the one saved in the profile. <br /> Optional; overridden by `--project` |
+| **`DAYTONA_PROFILE`**     | The saved [CLI profile](#profiles) to use, which must exist. <br /> Optional; overridden by `--profile` |
+| **`DAYTONA_YES`**         | Confirms the CLI commands that ask first, as `--yes` does, when set to `1` or `true`. <br /> Optional |
+| **`DAYTONA_CONFIG_DIR`**  | The directory where the CLI keeps profiles, credentials, and settings. <br /> Optional; defaults to `$XDG_CONFIG_HOME/daytona` when `XDG_CONFIG_HOME` is an absolute path, otherwise `~/.config/daytona` |
 
 **.env:**
 
@@ -46,17 +51,29 @@ Environment variables are named text values that a process inherits from the pro
 DAYTONA_API_KEY=YOUR_API_KEY
 ```
 
+> **Notes:**
+>
+> - **Compatibility:** SDK 2.x and the CLI do not read a `.env` file, so load it into the environment of the program first, for example with a dotenv library.
+
 **Bash/Zsh:**
 
 ```bash
 export DAYTONA_API_KEY=YOUR_API_KEY
 ```
 
+> **Notes:**
+>
+> - **Effects:** The variable holds only in the current shell session and the processes it starts, so add the line to a shell profile such as `~/.zshrc` to keep it.
+
 **Windows PowerShell:**
 
 ```powershell
 $env:DAYTONA_API_KEY="YOUR_API_KEY"
 ```
+
+> **Notes:**
+>
+> - **Effects:** The variable holds only in the current PowerShell session and the processes it starts, so add the line to your PowerShell profile to keep it.
 
 ## Connect to the API
 
@@ -73,6 +90,10 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona() // reads DAYTONA_API_KEY
 ```
 
+> **Notes:**
+>
+> - **Compatibility:** SDK 2.x ignores the DAYTONA_API_URL environment variable of SDK 0.x and connects to `https://api.daytona.com`.
+
 ## Authenticate the SDK
 
 Authenticate the SDK to send every call of a program with its credential. A client library reads the address and the credential of a service once, and attaches the credential to each request that it sends.
@@ -81,10 +102,10 @@ Authenticate the SDK to send every call of a program with its credential. A clie
 import { Daytona } from '@daytona/sdk'
 
 // Using environment variables
-const daytona = new Daytona()
+const daytona = new Daytona() // [!code highlight] [!code word:Daytona():1]
 
 // Using explicit configuration
-const daytonaWithConfig = new Daytona({ apiKey: 'YOUR_API_KEY' })
+const daytonaWithConfig = new Daytona({ apiKey: 'YOUR_API_KEY' }) // [!code highlight] [!code word:apiKey:1]
 
 // Pick the region per create
 const sandbox = await daytonaWithConfig.v2.create({ region: 'earth' })
@@ -95,8 +116,13 @@ const sandbox = await daytonaWithConfig.v2.create({ region: 'earth' })
 | `apiKey` | Sets the API key that authenticates the client.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `jwtToken` | Sets the OIDC token of a signed-in user in place of an API key.<br />**Default:** the DAYTONA_JWT_TOKEN environment variable |
 | `projectId` | Sets the project that the JWT is scoped to.<br />**Default:** the DAYTONA_PROJECT_ID environment variable |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `'earth'`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `requestTimeoutSeconds` | Sets the time limit of one request in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
+
+> **Notes:**
+>
+> - **Compatibility:** The client takes exactly one credential, an API key or a JWT. A credential set in the configuration replaces the environment variable of the other kind.
+> - **Effects:** With a JWT, the client exchanges it for a project token and renews that token before it expires. The client copies the configuration when it is built, so later changes to the configuration object have no effect.
 
 ### Close the client
 
@@ -109,8 +135,12 @@ const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
 
 // Close the client explicitly
-await daytona.close()
+await daytona.close() // [!code highlight] [!code word:close:1]
 ```
+
+> **Notes:**
+>
+> - **Effects:** After the client closes, its sandbox handles reject new requests, and its sandboxes keep running.
 
 ## Authenticate the CLI
 
@@ -150,9 +180,15 @@ daytona sandbox create --api-key YOUR_API_KEY --api-url https://api.daytona.com
 | --- | --- |
 | `--api-key` | Sends a static credential in place of the saved login.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `--api-url` | Sets the API base URL.<br />**Default:** the DAYTONA_V2_API_URL environment variable, then the URL saved in the profile, then `https://api.daytona.com` |
+| `--browser` | Signs in through the browser inside an SSH session.<br />**Only with:** a callback port forwarded over SSH, and no --device or --token |
 | `--device` | Signs in with a device code on a host without a browser. |
 | `--profile` | Selects a saved profile other than the active one.<br />**Default:** the DAYTONA_PROFILE environment variable, then the active profile, then the profile named default<br />**Format:** 1 to 64 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period |
 | `--token` | Stores a static credential in the profile in place of a sign-in. |
+
+> **Notes:**
+>
+> - **Compatibility:** Without a terminal or inside an SSH session, `daytona login` signs in with a device code on its own. The commands that manage the organization, such as billing, members, projects, and keys, need a sign-in or a sign-in access token, not an API key stored with `--token`.
+> - **Effects:** The first browser or device sign-in selects your personal organization and its default project. `daytona logout` attempts to revoke the project keys that the sign-in created and the CLI still holds, not a credential stored with `--token`.
 
 ### Profiles
 
@@ -179,7 +215,12 @@ daytona profile delete work
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<name>` | Sets the saved profile to use or delete.<br />**Required**<br />**Format:** a saved profile name |
 | `--profile` | Selects a saved profile other than the active one.<br />**Default:** the DAYTONA_PROFILE environment variable, then the active profile, then the profile named default<br />**Format:** 1 to 64 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period |
+
+> **Notes:**
+>
+> - **Effects:** Deleting a profile attempts to revoke the project keys that its sign-ins created. Deleting the active profile makes the profile named `default` active when it exists, otherwise no profile.
 
 ### Confirmation prompts
 
@@ -200,7 +241,13 @@ daytona config path
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<key>` | Sets the setting to read or change.<br />**Required**<br />**Value:** `confirm` |
+| `<value>` | Sets the new value of the setting.<br />**Required**<br />**Value:** `true` or `false` |
 | `confirm` | Sets whether destructive and billable commands ask for confirmation at a terminal.<br />**Default:** `true` |
+
+> **Notes:**
+>
+> - **Compatibility:** The setting changes only the prompts at a terminal. Without a terminal, with `--output json` or `--output yaml`, or in CI, the commands that confirm need `--yes` or `DAYTONA_YES=1`.
 
 ## Authenticate API requests
 
@@ -209,6 +256,23 @@ Authenticate API requests to prove which caller sends each of them. A bearer tok
 **API:**
 
 ```bash
-curl 'https://api.daytona.com/sandboxes' \
+curl 'https://api.daytona.com/sandboxes/search' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
+
+## Credentials
+
+Bearer credentials are tokens that grant access to any party that presents them with a request. Possession alone is enough to use one, so each must be kept secret.
+
+| **Credential**                                                                  | **Scope**                | **Description**                                                                                                                  |
+| ------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| [**Project API key**](./api-keys.md)                                           | One project              | Authenticates the SDKs, the CLI, the API, and the toolbox within its scopes, until it expires or is revoked.                     |
+| [**Service account key**](./api-keys.md#create-a-service-account-key)          | One project              | A project API key that a service account owns, so it does not depend on the person who created it.                              |
+| [**Organization API key**](./api-keys.md#organization-api-keys)                | One organization         | Authenticates the requests at the level of an organization, such as audit logs and dedicated regions.                            |
+| **Session token**                                                               | One signed-in user       | Acts as its person in the dashboard and the CLI, and on the management requests that only a person may send.                     |
+| [**Platform token**](./api-keys.md#exchange-a-token)                           | One project or organization | A token of five minutes that a session token is exchanged for: a project token is accepted wherever a project API key is, and an organization token reads analytics. |
+| [**Sandbox access token**](./operations.md#create-an-access-token)             | One sandbox              | Grants only the toolbox, desktop, SSH, and lifecycle operations it was created with, for up to 24 hours.                         |
+| [**Preview token**](./preview.md#authenticate-requests)                        | One sandbox              | Opens the private preview URLs of the sandbox, sent in a header with each request.                                               |
+| [**Signed preview URL**](./preview.md#create-signed-preview-urls)              | One port of one sandbox  | Carries its own token in the address, so anyone with the link reaches the port until it expires or is revoked.                   |
+| [**Registration token**](./bring-your-own-compute.md#create-a-registration-token) | One BYOC region       | Lets a host join the region and receive credentials of its own.                                                                  |
+| [**Proxy token**](./bring-your-own-compute.md#create-a-proxy-token)            | One BYOC region          | Authenticates the proxy of the region to the platform.                                                                           |

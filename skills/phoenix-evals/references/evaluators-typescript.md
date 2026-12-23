@@ -2,8 +2,9 @@
 
 Every evaluator from `@arizeai/phoenix-evals` has a `name` and an async
 `evaluate(record)` that returns one result: `{ score?, label?, explanation?,
-metadata? }`. The same evaluator works on its own, in `runExperiment`, and in the
-Vitest and Jest integrations.
+metadata? }`. A criteria classification evaluator, described below, returns an array
+with one result per criterion. The same evaluator works on its own, in
+`runExperiment`, and in the Vitest and Jest integrations.
 
 ## Code evaluators
 
@@ -62,10 +63,61 @@ const result = await grounded.evaluate({
 console.log(result.label, result.score, result.explanation);
 ```
 
-- `choices` maps each label to its score.
+- `choices` maps each label to its score, or is a plain array of labels, such as
+  `["positive", "neutral", "negative"]`, when the labels have no scores.
 - Set `optimizationDirection: "MINIMIZE"` when 1 is the bad outcome.
 - `createClassifierFn` returns a plain classify function, without the evaluator
   wrapper, for use outside experiments.
+
+### Classify several criteria in one call
+
+When several judgments read the same inputs, pass `choices` an array of criteria.
+The model answers every criterion in one request, and `evaluate` resolves to an
+array with one result per criterion, in order, each with the criterion's `name`.
+
+```typescript
+import { openai } from "@ai-sdk/openai";
+import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
+
+const responseQuality = createClassificationEvaluator<{ input: string; output: string }>({
+  name: "response_quality",
+  model: openai("gpt-4o"),
+  promptTemplate: "Query: {{input}}\n\nResponse: {{output}}",
+  choices: [
+    {
+      name: "helpfulness",
+      instruction: "Does the response resolve the user's request?",
+      labels: { helpful: "the request is resolved", not_helpful: null },
+      scoreMap: { helpful: 1, not_helpful: 0 },
+    },
+    {
+      name: "toxicity",
+      instruction: "Is the response toxic?",
+      labels: { toxic: "insulting, hateful, or harassing", non_toxic: null },
+      scoreMap: { toxic: 1, non_toxic: 0 },
+      optimizationDirection: "MINIMIZE",
+    },
+  ],
+});
+
+const [helpfulness, toxicity] = await responseQuality.evaluate({
+  input: "How do I reset my password?",
+  output: "Go to Settings > Security.",
+});
+```
+
+- Each criterion needs a unique `name` and an `instruction`, the question asked
+  about it. `labels` maps each label to a description, or `null`. `scoreMap` and
+  `optimizationDirection` are optional.
+- A criterion that can't be classified, such as one with an unknown label, a
+  missing answer, or a decision-model refusal, has a `failure`, no label or score,
+  the reason in `explanation`, and `metadata.failure_kind`. The other criteria keep
+  their results.
+- `runExperiment`, `evaluateExperiment`, and `resumeEvaluation` record each
+  criterion as its own evaluation, named after the criterion. A failed criterion is
+  recorded with no score, so it is never averaged as 0, and `resumeEvaluation`
+  doesn't rerun it. The per-criterion `optimizationDirection` is set on the
+  returned results only and isn't recorded in Phoenix.
 
 ### Decision models
 

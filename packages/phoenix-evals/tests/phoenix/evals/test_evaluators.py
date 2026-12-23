@@ -1,4 +1,5 @@
 # type: ignore
+import asyncio
 import json
 import warnings
 from typing import Any, Dict, List, Optional
@@ -9,6 +10,7 @@ import pandas as pd
 import pytest
 
 from phoenix.evals._criteria import ClassificationResponse, ClassificationResult
+from phoenix.evals.decision import DecisionModel
 from phoenix.evals.evaluators import (
     ClassificationEvaluator,
     Criterion,
@@ -48,6 +50,28 @@ class MockLLM(LLM):
                     label=self._first_label(c["labels"]),
                     explanation="This is a good result",
                 )
+                for name, c in criteria.items()
+            }
+        )
+
+    async def async_generate_classifications(
+        self, prompt, criteria, include_explanation=True, method=None
+    ):
+        return self.generate_classifications(prompt, criteria, include_explanation, method)
+
+
+class MockDecisionModel(DecisionModel):
+    """Mock DecisionModel judge that skips adapter selection and returns a fixed label."""
+
+    def __init__(self, model: str = "test-decision-model"):
+        # Skip the parent constructor to avoid resolving a real provider/adapter.
+        self.provider = "typesafe"
+        self.model = model
+
+    def generate_classifications(self, prompt, criteria, include_explanation=True, method=None):
+        return ClassificationResponse(
+            results={
+                name: ClassificationResult(label=next(iter(c["labels"])))
                 for name, c in criteria.items()
             }
         )
@@ -637,6 +661,32 @@ class TestClassificationEvaluator:
 
         assert len(result) == 1
         assert result[0].name == "test_evaluator"
+
+    def test_classification_evaluator_llm_judge_has_llm_kind(self):
+        """An LLM-backed classifier tags its evaluator and Scores as kind 'llm'."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockLLM(),
+            prompt_template="Test template with {input}",
+            choices=["good", "bad"],
+        )
+
+        assert evaluator.kind == "llm"
+        [score] = evaluator._evaluate({"input": "test"})
+        assert score.kind == "llm"
+
+    def test_classification_evaluator_decision_judge_has_decision_kind(self):
+        """A DecisionModel-backed classifier tags its evaluator and Scores as kind 'decision'."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockDecisionModel(),
+            prompt_template="Test template with {input}",
+            choices=["good", "bad"],
+        )
+
+        assert evaluator.kind == "decision"
+        [score] = evaluator._evaluate({"input": "test"})
+        assert score.kind == "decision"
 
     def test_classification_evaluator_evaluate_with_score_map(self):
         """Test classification evaluation with score mapping."""
@@ -1939,6 +1989,28 @@ class TestEvaluateDataframe:
         assert len(exec_details[1]["exceptions"]) > 0
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("concurrency", [0, -1])
+    async def test_async_evaluate_dataframe_rejects_nonpositive_concurrency(
+        self, concurrency: int
+    ) -> None:
+        from phoenix.evals import async_evaluate_dataframe
+
+        @create_evaluator(name="text_length", kind="code")
+        def text_length(text: str) -> int:
+            return len(text)
+
+        with pytest.raises(ValueError, match="concurrency must be at least 1"):
+            await asyncio.wait_for(
+                async_evaluate_dataframe(
+                    dataframe=pd.DataFrame({"text": ["hello"]}),
+                    evaluators=[text_length],
+                    concurrency=concurrency,
+                    hide_tqdm_bar=True,
+                ),
+                timeout=1,
+            )
+
+    @pytest.mark.asyncio
     async def test_async_evaluate_dataframe_with_failures(self):
         """Test async_evaluate_dataframe handles evaluation failures gracefully without crashing."""
         from phoenix.evals.evaluators import async_evaluate_dataframe
@@ -2039,6 +2111,46 @@ class TestEvaluateDataframe:
                 assert score is None
             else:
                 assert score["score"] == float(len(text))
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    async def test_rerun_clears_criterion_scores_when_every_row_fails(self, run_async: bool):
+        """A multi-criteria evaluator's per-criterion score columns are reset on re-evaluation."""
+        from phoenix.evals import async_evaluate_dataframe
+
+        llm = MockLLM()
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=llm,
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(name="helpful", instruction="qa", labels={"yes": None, "no": None}),
+                Criterion(name="accurate", instruction="qb", labels={"yes": None, "no": None}),
+            ],
+        )
+
+        async def evaluate(dataframe: pd.DataFrame) -> pd.DataFrame:
+            options: Dict[str, Any] = dict(
+                dataframe=dataframe,
+                evaluators=[evaluator],
+                exit_on_error=False,
+                max_retries=0,
+                hide_tqdm_bar=True,
+            )
+            if run_async:
+                return await async_evaluate_dataframe(**options)
+            return evaluate_dataframe(**options)
+
+        first = await evaluate(pd.DataFrame({"text": ["first", "second"]}))
+        assert [score["label"] for score in first["helpful_score"]] == ["yes", "yes"]
+
+        llm.generate_classifications = MagicMock(side_effect=RuntimeError("model unavailable"))
+        result = await evaluate(first)
+
+        statuses = [details["status"] for details in result["review_execution_details"]]
+        assert statuses == ["FAILED", "FAILED"]
+        assert result["helpful_score"].tolist() == [None, None]
+        assert result["accurate_score"].tolist() == [None, None]
 
 
 # TODO: Remove this once the deprecated 'source' argument and 'heuristic' KindType are removed.
@@ -2639,3 +2751,59 @@ class TestLLMEvaluatorStructuredInputEndToEnd:
         template = "User: {{user.name}}"
         rendered = self._render_prompt(template, {"user": {"name": "Alice"}})
         assert rendered == "User: Alice"
+
+    def test_f_string_format_spec_formats_number(self) -> None:
+        template = PromptTemplate(
+            template="Similarity: {similarity:.2f} ({similarity}), turn {turn:03d}",
+            template_format="f-string",
+        )
+        rendered = self._render_prompt(template, {"similarity": 0.87654, "turn": 7})
+        assert rendered == "Similarity: 0.88 (0.87654), turn 007"
+
+    def test_f_string_conversion_matches_direct_render(self) -> None:
+        template = PromptTemplate(template="Doc: {doc!r}", template_format="f-string")
+        rendered = self._render_prompt(template, {"doc": {"a": 1}})
+        assert rendered == "Doc: {'a': 1}"
+
+    def test_inverted_section_var_reaches_prompt(self) -> None:
+        template = "{{^urgent}}Customer: {{customer_name}}{{/urgent}}"
+        rendered = self._render_prompt(template, {"urgent": False, "customer_name": "Ada"})
+        assert rendered == "Customer: Ada"
+
+
+class TestClassificationEvaluatorTemplateInputs:
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("Similarity: {similarity:.2f}", id="float-spec"),
+            pytest.param("Turn {turn:03d}", id="int-spec"),
+        ],
+    )
+    def test_f_string_format_spec_evaluates(self, template: str) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template=PromptTemplate(template=template, template_format="f-string"),
+            choices={"good": 1.0, "bad": 0.0},
+        )
+        scores = evaluator.evaluate({"similarity": 0.87654, "turn": 7})
+        assert scores[0].label == "good"
+
+    def test_f_string_string_spec_on_dict_evaluates(self) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template=PromptTemplate(template="Doc: {doc:>20}", template_format="f-string"),
+            choices={"good": 1.0, "bad": 0.0},
+        )
+        scores = evaluator.evaluate({"doc": {"a": 1}})
+        assert scores[0].label == "good"
+
+    def test_inverted_section_var_is_an_input(self) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template="{{^urgent}}{{customer_name}}{{/urgent}}",
+            choices={"good": 1.0, "bad": 0.0},
+        )
+        assert evaluator._get_required_fields(None) == {"urgent", "customer_name"}

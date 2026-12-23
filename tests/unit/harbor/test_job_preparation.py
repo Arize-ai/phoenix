@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,12 @@ from evals.harbor.scripts.fixture_inputs import (
     STAGE_STATUS,
     compute_environment_key,
     compute_fixture_key,
+)
+
+# Harbor staging runs on Linux hosts. On Windows runners `bash` is the WSL launcher, which
+# exits 1 when no Linux distribution is installed.
+requires_bash = pytest.mark.skipif(
+    sys.platform == "win32", reason="bash fixture scripts need a POSIX bash"
 )
 
 
@@ -101,6 +108,7 @@ def test_failed_restage_blocks_preflight_and_preserves_old_database(
     assert "incomplete" in capsys.readouterr().err
 
 
+@requires_bash
 def test_reseed_preserves_generations_and_other_datasets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -141,6 +149,7 @@ def test_fixture_cache_tracks_seed_seeder_and_phoenix_source(
     assert len({original, changed_seed, changed_seeder, changed_source}) == 4
 
 
+@requires_bash
 def test_staging_prepares_only_job_selection_and_preserves_previous_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -204,6 +213,7 @@ def test_missing_seed_fails_before_build_and_invalidates_old_environment(
     assert (task / "environment/data/phoenix.db").read_bytes() == b"previous database"
 
 
+@requires_bash
 def test_unavailable_fixture_does_not_replace_cached_generation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

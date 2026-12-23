@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How an experiment runs the task on every dataset example, then the evaluators on every run</title>
+<meta name="description" content="A dataset of four examples, each with an input and a reference output. With run_experiment in the Phoenix client, the task first runs on every example: it reads the input and returns an output. When all task runs finish, the evaluator runs on each task run: it reads the output and the example's reference output, and records a score. Three outputs match their reference output and score 1.0. One output, Saturn for the largest planet, does not match Jupiter and scores 0.0. Every row is still evaluated: a score is a result, not a pass. When both passes finish, the experiment has an output and a score for every example.">
+<meta name="diagram-wide" content="680x242">
+<meta name="diagram-narrow" content="340x518">
+<meta name="diagram-stills" content="2.2,6.6,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .cell { fill: var(--surface); stroke: var(--line-soft); stroke-width: 1; }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .cell-on { fill: var(--accent-soft); stroke: var(--accent-soft); stroke-width: 1; }
+  .link { stroke: var(--line); stroke-width: 1; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: var(--t3); }
+  .head-on { fill: var(--accent); }
+  .op { fill: var(--chip); stroke: none; }
+  .op-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  .op-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t3); }
+  .op-text-on { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--accent); }
+  .value { font-size: 13px; fill: var(--t1); }
+  .value-on { font-size: 13px; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+const EXAMPLES = [
+  { input: "Capital of France?", output: "Paris", reference: "Paris", score: "1.0" },
+  { input: "Largest planet?", output: "Saturn", reference: "Jupiter", score: "0.0" },
+  { input: "What is 2 + 2?", output: "4", reference: "4", score: "1.0" },
+  { input: "Color of the sky?", output: "Blue", reference: "Blue", score: "1.0" },
+];
+
+// The task runs on every example first. Then the evaluator scores every run.
+const STEP = 0.95;
+const FILL = 0.5;
+const PASSES = [
+  { name: "task", start: 0.8 },
+  { name: "evaluator", start: 5.4 },
+];
+PASSES.forEach((pass) => {
+  pass.starts = EXAMPLES.map((_, i) => pass.start + i * STEP);
+  pass.end = pass.starts[EXAMPLES.length - 1] + STEP;
+});
+const DURATION = 10;
+
+// Where an operator is, as a position: -1 is its place in the header, i is row i.
+function operatorAt(t, pass) {
+  const { starts, end } = pass;
+  if (t < starts[0] - 0.4) return { pos: -1, on: false };
+  if (t >= end + 0.4) return { pos: -1, on: false };
+  if (t >= end) return { pos: lerp(EXAMPLES.length - 1, -1, ease(seg(t, end, end + 0.4))), on: false };
+  let row = 0;
+  starts.forEach((start, i) => { if (t >= start - 0.3) row = i; });
+  const from = row === 0 ? -1 : row - 1;
+  const moveStart = row === 0 ? starts[0] - 0.4 : starts[row] - 0.3;
+  return { pos: lerp(from, row, ease(seg(t, moveStart, starts[row]))), on: true, row, active: t >= starts[row] };
+}
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const GUTTER = 24;
+    const GAP = 4;
+    const MARK = 6;
+
+    const measure = (cls, text) => {
+      const node = el("text", { class: cls, x: 0, y: 0, text }, svg);
+      const length = node.getComputedTextLength();
+      node.remove();
+      return length;
+    };
+    const maxOf = (key) => Math.max(...EXAMPLES.map((example) => measure("value", example[key])));
+    const kickerW = (text) => measure("kicker", text);
+    const scoreContent = MARK * 2 + 7 + Math.max(...EXAMPLES.map((example) => measure("value", example.score)));
+    // A column fits its widest value and its kicker, with 16 px padding.
+    const fit = (content, kicker) => Math.ceil(Math.max(content + 2 * PAD, kickerW(kicker) + PAD + 8));
+
+    const makeOperatorChip = (name) => {
+      const g = el("g", {}, svg);
+      const textNode = el("text", { class: "op-text", x: 0, y: 3.5, "text-anchor": "middle", text: name }, g);
+      const w = Math.ceil(textNode.getComputedTextLength() + 18);
+      const box = el("rect", { class: "op", x: -w / 2, y: -10, width: w, height: 20, rx: 4 }, g);
+      g.insertBefore(box, textNode);
+      return { g, box, textNode, w };
+    };
+
+    const rowH = 40;
+    const rowGap = 8;
+    let cells;
+    let lanes = null;
+    let headY;
+    let kickerRows;
+    let rowTop;
+    let chipY;
+    const operators = { task: makeOperatorChip("task"), evaluator: makeOperatorChip("evaluator") };
+
+    if (!narrow) {
+      // One line per example: input, task lane, output, reference, evaluator lane, score.
+      const inputW = fit(maxOf("input"), "INPUT");
+      const valueW = Math.max(fit(maxOf("output"), "OUTPUT"), fit(maxOf("reference"), "REFERENCE"));
+      const scoreW = fit(scoreContent, "SCORE");
+      const laneTotal = width - inputW - valueW * 2 - GUTTER - scoreW;
+      // Both lanes leave the same connector length on each side of their chip.
+      const side = (laneTotal - operators.task.w - operators.evaluator.w) / 4;
+      const taskLane = operators.task.w + side * 2;
+      const evalLane = operators.evaluator.w + side * 2;
+      let x = 0;
+      const col = (w) => { const c = [x, w]; x += w; return c; };
+      const input = col(inputW);
+      const task = col(taskLane);
+      const output = col(valueW);
+      x += GUTTER;
+      const reference = col(valueW);
+      const evaluator = col(evalLane);
+      const score = [width - scoreW, scoreW];
+      cells = { input, output, reference, score };
+      lanes = { task, evaluator };
+      headY = 42;
+      kickerRows = { input: headY + 4, output: headY + 4, reference: headY + 4, score: headY + 4 };
+      rowTop = (i) => ({ a: 56 + i * (rowH + rowGap), b: 56 + i * (rowH + rowGap) });
+      chipY = headY;
+    } else {
+      // Two lines per example: the input, then its output, reference output and score.
+      const scoreW = Math.max(fit(scoreContent, "SCORE"), 84);
+      const valueW = (width - scoreW - 2 * GUTTER) / 2;
+      cells = {
+        input: [0, width],
+        output: [0, valueW],
+        reference: [valueW + GUTTER, valueW],
+        score: [width - scoreW, scoreW],
+      };
+      chipY = 46;
+      // The first example carries the column heads, each 10 px above its cell.
+      const top = 90;
+      const lineGap = 6;
+      const headGap = 28;
+      const cardGap = 20;
+      const cardH = rowH * 2 + lineGap;
+      const firstH = rowH * 2 + headGap;
+      const cardTop = (i) => (i === 0 ? top : top + firstH + cardGap + (i - 1) * (cardH + cardGap));
+      rowTop = (i) => ({ a: cardTop(i), b: cardTop(i) + rowH + (i === 0 ? headGap : lineGap) });
+      const headB = top + rowH + headGap - 10;
+      kickerRows = { input: top - 10, output: headB, reference: headB, score: headB };
+    }
+
+    const lineOf = { input: "a", output: "b", reference: "b", score: "b" };
+    if (!narrow) Object.keys(lineOf).forEach((key) => { lineOf[key] = "a"; });
+    const cellY = (key, i) => rowTop(i)[lineOf[key]];
+    const cellMid = (key, i) => cellY(key, i) + rowH / 2;
+
+    // Status, top left. The top-right corner stays empty for the pause control.
+    const status = el("text", { class: "body", x: 0, y: 17, text: "" }, svg);
+
+    // Column heads, aligned with the text in their cells.
+    [["input", "INPUT"], ["output", "OUTPUT"], ["reference", "REFERENCE"], ["score", "SCORE"]].forEach(([key, text]) => {
+      el("text", { class: "kicker", x: cells[key][0] + PAD, y: kickerRows[key], text }, svg);
+    });
+
+    // Connectors run through each lane from 4 px after one cell to 4 px before the next.
+    const connector = (x1, x2, y) => {
+      const tip = x2 - GAP;
+      const g = el("line", { class: "link", x1: x1 + GAP, y1: y, x2: tip - 4, y2: y }, svg);
+      const arrow = el("path", { class: "head", d: `M${tip} ${y} L${tip - 6} ${y - 3.5} L${tip - 6} ${y + 3.5} Z` }, svg);
+      return { line: g, arrow };
+    };
+    const laneLinks = {};
+    if (lanes) {
+      Object.entries(lanes).forEach(([name, [x, w]]) => {
+        laneLinks[name] = [headY, ...EXAMPLES.map((_, i) => cellMid("input", i))].map((y) => connector(x, x + w, y));
+      });
+    }
+
+    const cellNodes = EXAMPLES.map((example, i) => {
+      const make = (key, text) => {
+        const [x, w] = cells[key];
+        const y = cellY(key, i);
+        const rect = el("rect", { class: "cell", x: x + 0.5, y: y + 0.5, width: w - 1, height: rowH - 1, rx: 6 }, svg);
+        const label = text == null ? null : el("text", { class: "value", x: x + PAD, y: y + rowH / 2 + 4.5, text }, svg);
+        return { rect, label, x, y };
+      };
+      const input = make("input", example.input);
+      const reference = make("reference", example.reference);
+      const output = make("output", example.output);
+      const score = make("score", null);
+      const markX = score.x + PAD + MARK;
+      const mark = Diagram.marker({ cx: markX, cy: score.y + rowH / 2, size: MARK, parent: svg });
+      const scoreText = el("text", { class: "value", x: markX + MARK + 7, y: score.y + rowH / 2 + 4.5, text: example.score, opacity: 0 }, svg);
+      return { input, reference, output, score, mark, scoreText };
+    });
+
+    // Chips draw above the connectors.
+    Object.values(operators).forEach((op) => svg.appendChild(op.g));
+    if (lanes) {
+      operators.task.cx = lanes.task[0] + lanes.task[1] / 2;
+      operators.evaluator.cx = lanes.evaluator[0] + lanes.evaluator[1] / 2;
+    } else {
+      // Above the column each one writes.
+      operators.task.cx = cells.output[0] + cells.output[1] / 2;
+      operators.evaluator.cx = cells.score[0] + cells.score[1] / 2;
+    }
+
+    const setCell = (cell, { filled, on }) => {
+      cell.rect.setAttribute("class", on ? "cell-on" : filled ? "cell" : "slot");
+      if (cell.label) {
+        cell.label.setAttribute("class", on ? "value-on" : "value");
+      }
+    };
+
+    return (t) => {
+      const states = {};
+      PASSES.forEach((pass) => {
+        const state = operatorAt(t, pass);
+        states[pass.name] = state;
+        const op = operators[pass.name];
+        let y = chipY;
+        if (lanes) y = state.pos >= 0 ? cellMid("input", 0) + state.pos * (rowH + rowGap) : lerp(headY, cellMid("input", 0), state.pos + 1);
+        op.g.setAttribute("transform", `translate(${op.cx} ${y})`);
+        op.box.setAttribute("class", state.on ? "op-on" : "op");
+        op.textNode.setAttribute("class", state.on ? "op-text-on" : "op-text");
+      });
+
+      const task = PASSES[0];
+      const evalPass = PASSES[1];
+      cellNodes.forEach((cellSet, i) => {
+        const outputOn = ease(seg(t, task.starts[i] + FILL, task.starts[i] + FILL + 0.25));
+        const scoreOn = ease(seg(t, evalPass.starts[i] + FILL, evalPass.starts[i] + FILL + 0.25));
+        cellSet.output.label.setAttribute("opacity", outputOn);
+        cellSet.mark.setAttribute("opacity", scoreOn);
+        cellSet.scoreText.setAttribute("opacity", scoreOn);
+
+        const taskActive = states.task.on && states.task.active && states.task.row === i;
+        const evalActive = states.evaluator.on && states.evaluator.active && states.evaluator.row === i;
+        setCell(cellSet.input, { filled: true, on: taskActive });
+        setCell(cellSet.reference, { filled: true, on: evalActive });
+        setCell(cellSet.output, { filled: outputOn > 0, on: (taskActive && t >= task.starts[i] + FILL) || evalActive });
+        setCell(cellSet.score, { filled: scoreOn > 0, on: evalActive && t >= evalPass.starts[i] + FILL });
+
+        if (lanes) {
+          [["task", taskActive], ["evaluator", evalActive]].forEach(([name, on]) => {
+            const link = laneLinks[name][i + 1];
+            link.line.setAttribute("class", on ? "link-on" : "link");
+            link.arrow.setAttribute("class", on ? "head-on" : "head");
+          });
+        }
+      });
+
+      const outputs = task.starts.filter((start) => t >= start + FILL).length;
+      const scores = evalPass.starts.filter((start) => t >= start + FILL).length;
+      const total = EXAMPLES.length;
+      if (t < task.start - 0.4) status.textContent = `Dataset: ${total} examples`;
+      else if (t < evalPass.start - 0.4) status.textContent = `Task: ${outputs} of ${total} outputs`;
+      else if (scores < total) status.textContent = `Evaluator: ${scores} of ${total} scores`;
+      else status.textContent = `Experiment: ${total} outputs, ${total} scores`;
+    };
+  },
+});
+</script>
+</body>
+</html>

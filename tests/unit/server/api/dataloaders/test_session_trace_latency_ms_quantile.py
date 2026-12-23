@@ -22,6 +22,11 @@ async def test_session_trace_latency_ms_quantile(
                 s.connection(),
             )
         )
+        project_session_rowids = (
+            await session.scalars(
+                select(models.ProjectSession.id).order_by(models.ProjectSession.id)
+            )
+        ).all()
     expected = (
         trace_df.groupby("project_session_rowid")["latency_ms"]
         .quantile(np.array([0.25, 0.50, 0.75]))
@@ -30,10 +35,10 @@ async def test_session_trace_latency_ms_quantile(
     )
     keys: list[Key] = [
         (
-            id_ + 1,
+            project_session_rowid,
             probability,
         )
-        for id_ in range(20)
+        for project_session_rowid in project_session_rowids
         for probability in (0.25, 0.50, 0.75)
     ]
     actual = await SessionTraceLatencyMsQuantileDataLoader(db)._load_fn(keys)

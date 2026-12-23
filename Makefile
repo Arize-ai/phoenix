@@ -33,11 +33,11 @@ NC := \033[0m # No Color
 	setup setup-remote-export install-python install-node \
 	graphql schema-graphql relay-build \
 	openapi schema-openapi schema-generative-ui ui-message-stream-fixtures codegen-python-client codegen-ts-client codegen-ts-app codegen-harbor-graphql \
-	dev dev-backend dev-frontend dev-docker dev-mock-llm \
+	dev dev-backend dev-frontend dev-stack dev-mock-llm \
 	test test-python test-factory test-frontend test-ts test-helm test-jcs doctest typecheck typecheck-python typecheck-python-ty typecheck-frontend typecheck-ts \
-	format format-python format-frontend format-ts lint lint-python lint-frontend lint-ts clean-notebooks \
+	format format-python format-frontend format-ts lint lint-python lint-frontend lint-ts \
 	build build-python build-frontend build-ts \
-	skills skills-check codegen-prompts sync-models test-sync-models schema-ddl check-graphql-permissions check-filter-dsl-snippets check-skill-graphql-examples check-skill-filter-examples check-skill-python-examples check-skill-typescript-examples check-skill-px-commands sync-docs-snippets check-docs-snippets gen-otel-models \
+	skills skills-check codegen-prompts sync-models test-sync-models schema-ddl check-graphql-permissions check-filter-dsl-snippets check-skill-graphql-examples check-skill-filter-examples check-skill-python-examples check-skill-typescript-examples check-skill-px-commands sync-docs-snippets check-docs-snippets typecheck-docs-examples run-docs-example check-evaluator-bound-variables check-evaluator-path-parity check-prompt-compilers gen-otel-models \
 	test-integration-docs \
 	gh-comment-watch \
 	harbor-stage harbor-plugin-e2e harbor-run harbor-view \
@@ -73,7 +73,7 @@ help: ## Show this help message
 	@echo -e "  $(YELLOW)dev$(NC)                   - Full dev environment (backend + frontend)"
 	@echo -e "  dev-backend            - Backend only (FastAPI server)"
 	@echo -e "  dev-frontend           - Frontend only (React dev server)"
-	@echo -e "  dev-docker             - Docker devops environment (use ARGS= for arguments)"
+	@echo -e "  dev-stack              - Containerized devops stack (ARGS= or PHOENIX_DEV_ENGINE=)"
 	@echo -e "  dev-mock-llm           - Start the mock LLM server"
 	@echo -e ""
 	@echo -e "$(GREEN)Testing:$(NC)"
@@ -96,7 +96,6 @@ help: ## Show this help message
 	@echo -e "  format-python          - Format Python with ruff"
 	@echo -e "  format-frontend        - Format frontend only (js/app/)"
 	@echo -e "  format-ts              - Format all TypeScript (js/ workspace)"
-	@echo -e "  clean-notebooks        - Clean Jupyter notebook metadata"
 	@echo -e "  $(YELLOW)lint$(NC)                  - Lint all code (Python + TypeScript workspace)"
 	@echo -e "  lint-python            - Lint Python with ruff"
 	@echo -e "  lint-frontend          - Lint frontend only (js/app/)"
@@ -108,8 +107,13 @@ help: ## Show this help message
 	@echo -e "  check-skill-python-examples - Ensure Python examples in public skills type-check against the client packages"
 	@echo -e "  check-skill-typescript-examples - Ensure TypeScript examples in public skills type-check against the client packages"
 	@echo -e "  check-skill-px-commands - Ensure px commands in public skills match the CLI's commands and flags"
-	@echo -e "  sync-docs-snippets     - Copy examples/quickstarts code into the docs' fenced code blocks"
-	@echo -e "  check-docs-snippets    - Ensure docs' fenced code blocks match examples/quickstarts"
+	@echo -e "  sync-docs-snippets     - Copy the docs examples' code and install commands into the docs' fenced code blocks"
+	@echo -e "  check-docs-snippets    - Ensure the docs' fenced code blocks match the docs examples"
+	@echo -e "  typecheck-docs-examples - Type check the docs examples (pyright, tsc, go vet) against the Phoenix packages"
+	@echo -e "  run-docs-example       - Run one docs example against a running Phoenix (EXAMPLE=<path>)"
+	@echo -e "  check-evaluator-bound-variables - Ensure the evaluator editor's bound variables match the server"
+	@echo -e "  check-evaluator-path-parity - Ensure evaluator mapping path previews match what the server binds"
+	@echo -e "  check-prompt-compilers - Ensure the YAML prompt compilers accept and emit evaluator gallery metadata"
 	@echo -e ""
 	@echo -e "$(GREEN)Utilities:$(NC)"
 	@echo -e "  codegen-prompts        - Compile YAML prompts to Python and TypeScript"
@@ -367,16 +371,6 @@ format-ts: ## Format all TypeScript (js/ workspace, including the app)
 format: format-python format-ts ## Format all code (Python + TypeScript workspace)
 	@echo -e "$(GREEN)✓ Code formatting complete$(NC)"
 
-clean-notebooks: ## Clean Jupyter notebook output and metadata
-	@echo -e "$(CYAN)Cleaning Jupyter notebook metadata...$(NC)"
-	@find . -type f -name "*.ipynb" \
-		-not -path "*/tutorials/evals/*" \
-		-exec uv run jupyter nbconvert \
-			--ClearOutputPreprocessor.enabled=True \
-			--ClearMetadataPreprocessor.enabled=True \
-			--inplace {} +
-	@echo -e "$(GREEN)✓ Done$(NC)"
-
 lint-python: ## Lint Python code with ruff
 	@echo -e "$(CYAN)Linting Python code...$(NC)"
 	@$(UV) run ruff check --fix
@@ -429,7 +423,7 @@ codegen-prompts: ## Generate prompts code from YAML files
 	@$(UV) run ruff format src/phoenix/__generated__/classification_evaluator_configs packages/phoenix-evals/src/phoenix/evals/__generated__/classification_evaluator_configs
 	@$(UV) run ruff check --fix src/phoenix/__generated__/classification_evaluator_configs packages/phoenix-evals/src/phoenix/evals/__generated__/classification_evaluator_configs
 	@$(UV) run python scripts/prompts/compile_typescript_prompts.py js/packages/phoenix-evals/src/__generated__/default_templates
-	@$(UV) run python -c "import shutil; from pathlib import Path; dest = Path('src/phoenix/server/api/helpers/substitutions'); dest.mkdir(exist_ok=True); shutil.copy('prompts/formatters/server.yaml', dest / 'server.yaml')"
+	@$(UV) run python -c "import shutil; from pathlib import Path; dest = Path('src/phoenix/server/evaluators/substitutions'); dest.mkdir(exist_ok=True); shutil.copy('prompts/formatters/server.yaml', dest / 'server.yaml')"
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
 sync-models: ## Sync model cost manifest from remote sources
@@ -507,15 +501,44 @@ check-skill-px-commands: ## Ensure px commands in public skills match the CLI's 
 	@$(UV) run pytest -q $(CURDIR)/scripts/ci/test_skill_px_commands.py
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
-# These two call python3 directly: the script is stdlib-only and its CI job has no uv.
-sync-docs-snippets: ## Copy examples/quickstarts code into the docs' fenced code blocks
-	@echo -e "$(CYAN)Syncing docs code blocks from examples/quickstarts...$(NC)"
-	@python3 $(CURDIR)/scripts/sync_docs_snippets.py
+# The docs examples live in examples/docs (Python, Go) and js/examples/docs (TypeScript).
+sync-docs-snippets: ## Copy the docs examples' code and install commands into the docs, and write the integrations landing page's cards
+	@echo -e "$(CYAN)Syncing docs code blocks from the docs examples...$(NC)"
+	@$(UV) run --script $(CURDIR)/scripts/sync_docs_snippets.py
+	@$(UV) run --script $(CURDIR)/scripts/sync_integration_cards.py
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
-check-docs-snippets: ## Ensure docs' fenced code blocks match examples/quickstarts
-	@echo -e "$(CYAN)Checking docs code blocks against examples/quickstarts...$(NC)"
-	@python3 $(CURDIR)/scripts/sync_docs_snippets.py --check
+check-docs-snippets: ## Ensure the docs' fenced code blocks match the docs examples
+	@echo -e "$(CYAN)Checking docs code blocks against the docs examples...$(NC)"
+	@cd $(CURDIR)/scripts && $(UV) run --script test_sync_docs_snippets.py
+	@$(UV) run --script $(CURDIR)/scripts/sync_docs_snippets.py --check
+	@cd $(CURDIR)/scripts && $(UV) run --script test_sync_integration_cards.py
+	@$(UV) run --script $(CURDIR)/scripts/sync_integration_cards.py --check
+	@echo -e "$(GREEN)✓ Done$(NC)"
+
+typecheck-docs-examples: ## Type check the docs examples (pyright, tsc, go vet) against the Phoenix packages (needs pnpm install in js/)
+	@echo -e "$(CYAN)Type checking the docs examples...$(NC)"
+	@cd $(CURDIR)/scripts && $(UV) run --script test_docs_examples.py
+	@PNPM=$(PNPM) $(UV) run --script $(CURDIR)/scripts/docs_examples.py typecheck
+	@echo -e "$(GREEN)✓ Done$(NC)"
+
+run-docs-example: ## Run one docs example against a running Phoenix: make run-docs-example EXAMPLE=<path>
+	@test -n "$(EXAMPLE)" || { echo "Usage: make run-docs-example EXAMPLE=examples/docs/<page>/python/app.py"; exit 1; }
+	@PNPM=$(PNPM) $(UV) run --script $(CURDIR)/scripts/docs_examples.py run $(EXAMPLE)
+
+check-evaluator-bound-variables: ## Ensure the evaluator editor's bound variables match the server
+	@echo -e "$(CYAN)Checking the evaluator editor's bound variables against the server...$(NC)"
+	@$(UV) run python $(CURDIR)/scripts/ci/check_evaluator_bound_variables.py
+	@echo -e "$(GREEN)✓ Done$(NC)"
+
+check-evaluator-path-parity: ## Ensure evaluator mapping path previews match what the server binds
+	@echo -e "$(CYAN)Checking evaluator mapping path previews against the server...$(NC)"
+	@$(UV) run python $(CURDIR)/scripts/ci/check_evaluator_path_parity.py
+	@echo -e "$(GREEN)✓ Done$(NC)"
+
+check-prompt-compilers: ## Ensure the YAML prompt compilers accept and emit evaluator gallery metadata
+	@echo -e "$(CYAN)Checking the YAML prompt compilers...$(NC)"
+	@$(UV) run python $(CURDIR)/scripts/ci/check_prompt_compilers.py
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
 gen-otel-models: ## Generate OTel GenAI semconv Pydantic models into src/phoenix/trace/gen_ai/__generated__/models.py
@@ -540,13 +563,13 @@ test-helm: ## Run comprehensive Helm chart tests
 	$(UV) run python scripts/ci/test_helm.py
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
-dev-docker: ## Run Docker devops environment (use ARGS= to pass arguments, default: up)
-	@echo -e "$(CYAN)Starting Docker devops environment...$(NC)"
-	cd scripts/docker/devops && bash dev.sh $(or $(ARGS),up)
+dev-stack: ## Run containerized devops stack (use ARGS= or PHOENIX_DEV_ENGINE= to configure)
+	@echo -e "$(CYAN)Starting devops stack...$(NC)"
+	cd scripts/devops && bash dev.sh $(or $(ARGS),up)
 
 dev-mock-llm: ## Start the mock LLM server
 	@echo -e "$(CYAN)Starting mock LLM server...$(NC)"
-	cd scripts/mock-llm-server && $(PNPM) install && $(PNPM) run build:all && $(PNPM) start
+	cd scripts/devops/mock-llm-server && $(PNPM) install && $(PNPM) run build:all && $(PNPM) start
 
 gh-comment-watch: ## Start the GitHub comment watcher
 	@echo -e "$(CYAN)Starting GH Comment Watch...$(NC)"

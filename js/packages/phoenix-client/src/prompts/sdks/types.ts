@@ -4,9 +4,11 @@ import type { SUPPORTED_SDKS } from "./constants";
 /**
  * Variables to pass to the prompt
  *
- * Value can be anything that can be converted to a string
+ * Mustache templates read nested values with dotted names, such as
+ * `{{ input.query }}` for `{ input: { query: "hello" } }`, and iterate arrays
+ * in sections. Other values are converted to strings.
  */
-export type Variables = Record<string, string | { toString: () => string }>;
+export type Variables = Record<string, unknown>;
 
 /**
  * Base parameters for an SDK conversion function

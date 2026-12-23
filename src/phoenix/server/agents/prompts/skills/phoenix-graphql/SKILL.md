@@ -33,6 +33,7 @@ Per-entity field references and examples are split into reference files. Load **
 - [Datasets](references/datasets.md): Dataset and DatasetExample examples, versions, splits, and labels.
 - [Experiments](references/experiments.md): Experiment and ExperimentRun runs, aggregate metrics, and comparison.
 - [Prompts](references/prompts.md): Prompt and PromptVersion versions, templates, and tags.
+- [Project evaluators](references/project-evaluators.md): Online evaluators on a project, page by page: the evaluators table (status, queue, scores, failures, lag, cost), the queue strip and charts, the details tabs, the compare page, and the enable, clear-queue, and delete mutations.
 - [Annotations](references/annotations.md): Span, trace, session, and experiment-run annotation fields; how to read them; and the mutations that write notes, labels, and annotation configs.
 - [Filter expressions](references/filter-expressions.md): The span, trace, and session filter languages (`filterCondition`, `traceFilterCondition`, `sessionFilterCondition`), including vocabulary, operators, root-span scoping, and compiled examples. Load it before writing any condition beyond the one-liners below.
 
@@ -40,7 +41,7 @@ Per-entity field references and examples are split into reference files. Load **
 
 These apply to every entity:
 
-- **Pagination** is Relay-style: `first`/`after` args; responses have `edges { node { ... } }` and `pageInfo { hasNextPage endCursor }`. Cursors are opaque strings. Some connections (e.g. `Project.spans`, `Experiment.runs`, `ProjectSession.traces`) are forward-only.
+- **Pagination** is Relay-style and forward-only: every connection field requires `first` (at most 1000) and takes an optional `after` cursor; there is no `last`/`before`. Responses have `edges { node { ... } }` and `pageInfo { hasNextPage endCursor }`. Cursors are opaque strings.
 - **IDs**: the `id` field on any node is a Relay global ID (base64 of `TypeName:rowId`) — use it with `node(id:)`. OpenTelemetry hex IDs come from `Span.spanId` and `Trace.traceId` — use those for OTel lookups. Note a `Span` has **no** `traceId` field; read it via the nested `trace { traceId }`. Never mix global IDs with OTel IDs.
 - **`TimeRange`** input: `{ start: DateTime, end: DateTime }` — ISO 8601 strings; `end` is exclusive; both optional.
 - **`SpanSort`** input: `{ col: SpanColumn, dir: SortDir }`, e.g. `{ col: startTime, dir: desc }`. Useful `SpanColumn` values: `startTime`, `latencyMs`, `tokenCountTotal`, `cumulativeTokenCountTotal`, `tokenCostTotal`.

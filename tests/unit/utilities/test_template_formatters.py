@@ -1,6 +1,10 @@
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
+import pystache.context as pystache_context  # type: ignore[import-untyped]
 import pytest
+from pystache.parser import _PartialNode  # type: ignore[import-untyped]
 
 from phoenix.utilities.template_formatters import (
     DotDict,
@@ -187,6 +191,20 @@ def test_template_formatters_raise_expected_error_on_missing_variables(
         formatter.format(template)
 
 
+MODULE_SECRET = "module-secret-4f1c"
+
+
+def _yield_once() -> Iterator[int]:
+    yield 1
+
+
+class _Note:
+    text = "note text"
+
+    def read(self) -> str:
+        return self.text
+
+
 class TestFStringFormatStringInjection:
     """Regression tests for the f-string format-string injection vulnerability."""
 
@@ -208,6 +226,34 @@ class TestFStringFormatStringInjection:
         formatter = FStringTemplateFormatter()
         assert formatter.format("{user.name}", user={"name": "Alice"}) == "Alice"
         assert formatter.format("{items[0].value}", items=[{"value": "first"}]) == "first"
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        (
+            pytest.param(
+                "{g.gi_frame.f_globals[MODULE_SECRET]}",
+                {"g": _yield_once()},
+                id="generator-frame-to-module-globals",
+            ),
+            pytest.param("{u.upper}", {"u": "hello"}, id="string-method"),
+            pytest.param("{n.conjugate}", {"n": 3}, id="int-method"),
+            pytest.param("{u.from_dict}", {"u": {"a": 1}}, id="dict-method"),
+            pytest.param("{u[0].upper}", {"u": ["a"]}, id="list-item-method"),
+            pytest.param("{note.read}", {"note": _Note()}, id="object-method"),
+            pytest.param("{cls.text}", {"cls": _Note}, id="from-class"),
+            pytest.param("{label:{u.upper}}", {"label": "ok", "u": "hi"}, id="in-format-spec"),
+        ),
+    )
+    def test_fields_cannot_read_into_code(self, template: str, variables: dict[str, Any]) -> None:
+        formatter = FStringTemplateFormatter()
+        with pytest.raises(TemplateFormatterError, match=r"can only read data") as exc_info:
+            formatter.format(template, **variables)
+        assert MODULE_SECRET not in str(exc_info.value)
+
+    def test_data_attributes_still_render(self) -> None:
+        formatter = FStringTemplateFormatter()
+        assert formatter.format("{n.real}", n=3) == "3"
+        assert formatter.format("{note.text}", note=_Note()) == "note text"
 
     @pytest.mark.parametrize(
         "template",
@@ -385,6 +431,31 @@ No tools called.
         assert "items" in variables
         assert "simple" in variables
         assert "name" not in variables
+
+
+class TestMustachePartials:
+    @pytest.mark.parametrize(
+        "partial_reference",
+        (
+            pytest.param("{absolute_path}", id="absolute-path"),
+            pytest.param("partial", id="name-in-working-directory"),
+            pytest.param("../{directory_name}/partial", id="relative-path"),
+        ),
+    )
+    def test_partial_does_not_read_files_from_disk(
+        self,
+        partial_reference: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        file_contents = "contents of a file on the server"
+        (tmp_path / "partial.mustache").write_text(file_contents)
+        monkeypatch.chdir(tmp_path)
+        reference = partial_reference.format(
+            absolute_path=tmp_path / "partial", directory_name=tmp_path.name
+        )
+        template = "A{{> " + reference + "}}B"
+        assert MustacheTemplateFormatter().format(template) == "AB"
 
 
 class TestMustacheParseEdgeCases:
@@ -672,12 +743,25 @@ class TestMustacheParseWithTypes:
         assert parsed.string_variables() == {"escaped", "triple", "ampersand"}
         assert parsed.section_variables() == set()
 
+    def test_dotted_token_types_its_root_as_traversed(self) -> None:
+        """Test that {{input.input}} names the root and marks it as read into."""
+        formatter = MustacheTemplateFormatter()
+        template = "{{input.input}} {{input}} {{plain}}"
+        parsed = formatter.parse_with_types(template)
+
+        assert parsed.names() == {"input", "plain"}
+        # Naming `input` on its own as well does not make it a string: the dotted
+        # token still has to walk it.
+        assert parsed.traversed_variables() == {"input"}
+        assert parsed.string_variables() == {"plain"}
+        assert parsed.section_variables() == set()
+
 
 class TestFStringParseWithTypes:
-    """Tests for FStringTemplateFormatter.parse_with_types() (default implementation)."""
+    """Tests for FStringTemplateFormatter.parse_with_types()."""
 
     def test_all_variables_are_string_type(self) -> None:
-        """Test that FString formatter treats all variables as string (default)."""
+        """Test that FString formatter treats plain variables as string."""
         formatter = FStringTemplateFormatter()
         template = "Hello {name}, your score is {score}"
         parsed = formatter.parse_with_types(template)
@@ -685,6 +769,16 @@ class TestFStringParseWithTypes:
         assert parsed.names() == {"name", "score"}
         assert parsed.string_variables() == {"name", "score"}
         assert parsed.section_variables() == set()
+
+    def test_path_variable_types_its_root_as_traversed(self) -> None:
+        """Test that {reference.label} and {items[0]} name the root they read into."""
+        formatter = FStringTemplateFormatter()
+        template = "{reference.label} {items[0]} {plain}"
+        parsed = formatter.parse_with_types(template)
+
+        assert parsed.names() == {"reference", "items", "plain"}
+        assert parsed.traversed_variables() == {"reference", "items"}
+        assert parsed.string_variables() == {"plain"}
 
 
 class TestParsedVariablesDataclass:
@@ -1198,3 +1292,164 @@ class TestFStringTemplateErrors:
             width=variables["width"],
         )
         assert FStringTemplateFormatter().format(template, **variables) == expected
+
+
+class TestRenderLimits:
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{text:>1001}", {"text": "a"}, id="width"),
+            pytest.param("{number:01001}", {"number": 1}, id="zero-padded-width"),
+            pytest.param("{number:.1001f}", {"number": 1.5}, id="precision"),
+            pytest.param(
+                "{text:>{width}}", {"text": "a", "width": 100_000_000}, id="width-from-variable"
+            ),
+            pytest.param(
+                "{text:{spec}}", {"text": "a", "spec": ">100000000"}, id="spec-from-variable"
+            ),
+            pytest.param("{text:>" + "9" * 5000 + "}", {"text": "a"}, id="width-past-int-limit"),
+            pytest.param("{text:>١٠٠٠٠}", {"text": "a"}, id="unicode-digits"),
+        ],
+    )
+    def test_f_string_rejects_width_or_precision_above_limit(
+        self, template: str, variables: dict[str, Any]
+    ) -> None:
+        with pytest.raises(TemplateFormatterError, match="width or precision above 1,000") as error:
+            FStringTemplateFormatter().format(template, **variables)
+        assert "100000000" not in str(error.value)
+
+    @pytest.mark.parametrize(
+        "template, variables",
+        [
+            pytest.param("{text:>{limit}}", {"text": "a"}, id="width"),
+            pytest.param("{number:.{limit}f}", {"number": 1.5}, id="precision"),
+        ],
+    )
+    def test_f_string_limit_includes_1000(self, template: str, variables: dict[str, Any]) -> None:
+        formatter = FStringTemplateFormatter()
+        assert formatter.format(template, **variables, limit=1000) == template.format(
+            **variables, limit=1000
+        )
+        with pytest.raises(TemplateFormatterError, match="width or precision above 1,000"):
+            formatter.format(template, **variables, limit=1001)
+
+    @pytest.mark.parametrize(
+        "formatter_cls, template",
+        [
+            pytest.param(FStringTemplateFormatter, "{text}" * 11, id="f-string"),
+            pytest.param(MustacheTemplateFormatter, "{{text}}" * 11, id="mustache"),
+        ],
+    )
+    def test_output_above_limit_is_rejected(
+        self, formatter_cls: type[TemplateFormatter], template: str
+    ) -> None:
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            formatter_cls().format(template, text="a" * 1_000_000)
+
+    @pytest.mark.parametrize(
+        "formatter_cls, template",
+        [
+            pytest.param(FStringTemplateFormatter, "{text}" * 6, id="f-string"),
+            pytest.param(MustacheTemplateFormatter, "{{text}}" * 6, id="mustache"),
+        ],
+    )
+    def test_limit_spans_every_template_one_formatter_renders(
+        self, formatter_cls: type[TemplateFormatter], template: str
+    ) -> None:
+        formatter = formatter_cls()
+        formatter.format(template, text="a" * 1_000_000)
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            formatter.format(template, text="a" * 1_000_000)
+
+    def test_mustache_nested_sections_stop_at_limit(self) -> None:
+        # Three nested passes over 300 items would render 27 million characters.
+        template = "{{#items}}" * 3 + "x" + "{{/items}}" * 3
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, items=list(range(300)))
+
+    def test_mustache_nested_sections_stop_while_rendering(self) -> None:
+        # Four nested passes over 1,000 items render nothing, but take a trillion passes.
+        template = "{{#items}}" * 4 + "{{/items}}" * 4
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, items=list(range(1_000)))
+
+    @pytest.mark.parametrize(
+        "open_tag, close_tag",
+        [
+            pytest.param("{{#items}}", "{{/items}}", id="section"),
+            pytest.param("{{^empty}}", "{{/empty}}", id="inverted-section"),
+        ],
+    )
+    @pytest.mark.parametrize("depth", [101, 400, 1_000, 3_000])
+    def test_mustache_sections_nested_past_limit_are_rejected(
+        self, open_tag: str, close_tag: str, depth: int
+    ) -> None:
+        template = open_tag * depth + close_tag * depth
+        with pytest.raises(TemplateFormatterError, match="nested too deeply"):
+            MustacheTemplateFormatter().format(template, items=[1], empty=[])
+
+    def test_mustache_sections_nested_to_the_limit_render(self) -> None:
+        template = "{{#items}}" * 100 + "{{text}}" + "{{/items}}" * 100
+        assert MustacheTemplateFormatter().format(template, items=[1], text="ok") == "ok"
+
+    @pytest.mark.parametrize("depth", [0, 98])
+    @pytest.mark.parametrize(
+        "lookup",
+        [
+            pytest.param("[m]", id="variable"),
+            pytest.param("[#m][/m]", id="section"),
+            pytest.param("[^m][/m]", id="inverted-section"),
+        ],
+    )
+    def test_mustache_lookups_that_render_nothing_stop_quickly(
+        self, lookup: str, depth: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Each lookup of a missing name searches every enclosing context. Short
+        # delimiters keep the template text, and so the section's charge, small, so
+        # without a charge per lookup this runs millions of searches that render nothing.
+        template = (
+            "{{=[ ]=}}"
+            + "[#outer]" * depth
+            + "[#items]"
+            + lookup * 1_000
+            + "[/items]"
+            + "[/outer]" * depth
+        )
+        search_context = pystache_context._get_value
+        num_context_searches = 0
+
+        def count_context_searches(context: Any, key: str) -> Any:
+            nonlocal num_context_searches
+            num_context_searches += 1
+            return search_context(context, key)
+
+        monkeypatch.setattr(pystache_context, "_get_value", count_context_searches)
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
+        assert num_context_searches < 1_000_000
+
+    @pytest.mark.parametrize("depth", [0, 98])
+    def test_mustache_partials_that_render_nothing_stop_quickly(
+        self, depth: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Every partial renders empty, but each one still parses a template.
+        template = (
+            "{{=[ ]=}}"
+            + "[#outer]" * depth
+            + "[#items]"
+            + "[>m]" * 1_000
+            + "[/items]"
+            + "[/outer]" * depth
+        )
+        render_partial = _PartialNode.render
+        num_partial_renders = 0
+
+        def count_partial_renders(node: Any, engine: Any, context: Any) -> Any:
+            nonlocal num_partial_renders
+            num_partial_renders += 1
+            return render_partial(node, engine, context)
+
+        monkeypatch.setattr(_PartialNode, "render", count_partial_renders)
+        with pytest.raises(TemplateFormatterError, match="maximum length of 10,000,000 characters"):
+            MustacheTemplateFormatter().format(template, outer={"key": 1}, items=[1] * 5_000)
+        assert num_partial_renders < 1_000_000

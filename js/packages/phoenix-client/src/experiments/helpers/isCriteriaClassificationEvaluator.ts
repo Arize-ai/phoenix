@@ -21,7 +21,7 @@ export function isCriteriaClassificationEvaluator(
     typeof evaluator === "object" &&
     evaluator !== null &&
     "kind" in evaluator &&
-    evaluator.kind === "LLM" &&
+    (evaluator.kind === "LLM" || evaluator.kind === "DECISION") &&
     "name" in evaluator &&
     typeof evaluator.name === "string" &&
     "evaluate" in evaluator &&

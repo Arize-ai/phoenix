@@ -1,0 +1,102 @@
+---
+title: "Portkey"
+description: "Trace the LLM calls that your app sends through the Portkey AI Gateway, with the OpenAI SDK or the Portkey SDK."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | OpenInference for [Portkey](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-portkey) and [OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        [Portkey](https://portkey.ai/) is an AI gateway and observability platform. It routes requests to more than 200 LLMs, with guardrails, caching, load balancing and fallbacks. Your app can call the gateway with the OpenAI SDK or with the [Portkey SDK](https://portkey.ai/docs/api-reference/sdk/python). The OpenAI instrumentor traces the first, and the Portkey instrumentor traces the second.
+
+        {/* install: examples/docs/portkey/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-portkey openinference-instrumentation-openai portkey-ai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, Portkey and OpenAI here.
+
+        {/* snippet: examples/docs/portkey/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "portkey-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your OpenAI key and your Portkey key:
+
+        ```bash
+        export OPENAI_API_KEY=<your-openai-api-key>
+        export PORTKEY_API_KEY=<your-portkey-api-key>
+        ```
+
+        Point the OpenAI client at `PORTKEY_GATEWAY_URL`. `createHeaders` adds the Portkey headers that select the provider and carry your Portkey key.
+
+        {/* snippet: examples/docs/portkey/python/app.py#run */}
+        ```python app.py
+        from openai import OpenAI
+        from portkey_ai import PORTKEY_GATEWAY_URL, createHeaders
+
+        client = OpenAI(
+            api_key=os.environ["OPENAI_API_KEY"],
+            base_url=PORTKEY_GATEWAY_URL,
+            default_headers=createHeaders(
+                provider="openai",
+                api_key=os.environ["PORTKEY_API_KEY"],
+            ),
+        )
+
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{"role": "user", "content": "What is artificial intelligence?"}],
+        )
+
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request through the gateway is an LLM span with its messages, model, token counts and latency. Portkey SDK calls are LLM spans named `Completions`, which also carry the cache read and cache write token counts that the gateway returns.
+      </Step>
+    </Steps>
+
+    ### Use the Portkey SDK
+
+    The `Portkey` client reads `PORTKEY_API_KEY` from the environment. A self-hosted gateway does not need the key. A virtual key selects a provider and its credentials, which you store in Portkey. Set `PORTKEY_VIRTUAL_KEY` to a virtual key for OpenAI, or use the virtual key of another provider. Run this code after the `register` call from **Connect to Phoenix**.
+
+    {/* snippet: examples/docs/portkey/python/portkey_sdk.py#portkey-sdk */}
+    ```python portkey_sdk.py
+    from portkey_ai import Portkey
+
+    # Reads PORTKEY_API_KEY from the environment.
+    portkey = Portkey(virtual_key=os.environ["PORTKEY_VIRTUAL_KEY"])
+
+    response = portkey.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": "Explain machine learning"}],
+    )
+
+    # The SDK types the result as a completion or a stream; print shows either.
+    print(response)
+    ```
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" href="/docs/phoenix/integrations/llm-providers/litellm" title="LiteLLM"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/truefoundry.avif" href="/docs/phoenix/integrations/platforms/truefoundry" title="TrueFoundry AI Gateway"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gravitee.avif" href="/docs/phoenix/integrations/llm-providers/gravitee" title="Gravitee"/>
+</Columns>

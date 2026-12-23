@@ -3,7 +3,6 @@ title: "Get Started: Evaluations"
 sidebarTitle: "Python Quickstart"
 ---
 
-import StartPhoenix from "../../snippets/start-phoenix.mdx";
 import ConnectToPhoenixPython from "../../snippets/connect-to-phoenix-python.mdx";
 import AgentAssistedOnboardingPrereq from "../../snippets/agent-assisted-onboarding-prereq.mdx";
 
@@ -13,11 +12,9 @@ Now that you have Phoenix up and running, and sent traces to your first project,
 
 <Steps>
   <Step title={<span className="step-title">Launch Phoenix</span>}>
-    Before running evals, make sure Phoenix is running & you have sent traces in your project. For more step by step instructions, check out this [Get Started guide](/docs/phoenix/get-started) & [Get Started with Tracing guide](/docs/phoenix/get-started/get-started-tracing).
+    Before running evals, make sure Phoenix is running & you have sent traces in your project. To start Phoenix, see [Run Phoenix](/docs/phoenix/get-started#run-phoenix). To send traces, see [Set up tracing](/docs/phoenix/get-started/get-started-tracing).
 
-    <StartPhoenix />
-
-    Next, tell the Phoenix client where that instance lives. Run this alongside the rest of the code in this guide (in your notebook or script):
+    Next, tell the Phoenix client where that instance lives. Run this in the same notebook or script as the evaluation code that follows:
 
     <ConnectToPhoenixPython />
   </Step>
@@ -42,7 +39,7 @@ Now that you have Phoenix up and running, and sent traces to your first project,
   </Step>
 
   <Step title={<span className="step-title">Set Up Evaluations</span>}>
-    In this example, we will define, create, and run our own evaluator. There's a number of different evaluators you can run, but this quick start will go through both an LLM or a decision model as a Judge Model.
+    Define, create, and run your own evaluator. Phoenix has many kinds of evaluators. Here the judge model can be an LLM or a decision model.
 
     **1) Define your Judge Model**
 
@@ -146,6 +143,6 @@ Now that you have Phoenix up and running, and sent traces to your first project,
 ## Learn More:
 
 <Columns cols={2}>
-  <Card title="Evaluation Concepts" href="/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge" icon="book-open" description="Evaluation fundamentals"/>
+  <Card title="Evaluation Concepts" href="/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge" icon="book" description="Evaluation fundamentals"/>
   <Card title="Evals in Phoenix" href="/docs/phoenix/evaluation/llm-evals" icon="chart-line" description="Phoenix evals overview"/>
 </Columns>

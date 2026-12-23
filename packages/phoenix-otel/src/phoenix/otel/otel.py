@@ -494,10 +494,21 @@ class BatchSpanProcessor(_BatchSpanProcessor):
         endpoint: Optional[str] = None,
         headers: Optional[Dict[str, str]] = None,
         protocol: Optional[Literal["http/protobuf", "grpc"]] = None,
-    ):
+        *,
+        max_queue_size: Optional[int] = None,
+        schedule_delay_millis: Optional[float] = None,
+        max_export_batch_size: Optional[int] = None,
+        export_timeout_millis: Optional[float] = None,
+    ) -> None:
         if span_exporter is None:
             span_exporter = _default_exporter(endpoint, protocol, headers)
-        super().__init__(span_exporter)
+        super().__init__(
+            span_exporter,
+            max_queue_size=max_queue_size,
+            schedule_delay_millis=schedule_delay_millis,
+            max_export_batch_size=max_export_batch_size,
+            export_timeout_millis=export_timeout_millis,
+        )
 
 
 class HTTPSpanExporter(_HTTPSpanExporter):

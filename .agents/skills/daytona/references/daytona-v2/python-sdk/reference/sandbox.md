@@ -2,6 +2,8 @@
 
 ## Contents
 
+- [SandboxMcpService](#sandboxmcpservice)
+- [AsyncSandboxMcpService](#asyncsandboxmcpservice)
 - [Sandbox](#sandbox)
 - [AsyncSandbox](#asyncsandbox)
 - [SandboxEventsConfig](#sandboxeventsconfig)
@@ -23,6 +25,72 @@
 - [SandboxWaitState](#sandboxwaitstate)
 - [SandboxClass](#sandboxclass)
 - [MacBootMode](#macbootmode)
+
+## SandboxMcpService
+
+```python
+class SandboxMcpService()
+```
+
+Create sandbox-scoped MCP connections for an agent framework.
+
+#### SandboxMcpService.\_\_init\_\_
+
+```python
+def __init__() -> None
+```
+
+#### SandboxMcpService.endpoint
+
+```python
+def endpoint(*, ttl_seconds: int | None = None) -> McpEndpoint
+```
+
+Mint a Sandbox MCP endpoint, optionally valid for up to 3,600 seconds.
+
+With no lifetime, the deployment's default applies (normally one hour).
+The sandbox's region must serve the Sandbox MCP at its toolbox URL
+plus `/mcp`; a region without it answers 403 or 404. Explicit `toolbox:exec` and `toolbox:fs` operations
+select all eight tools, without granting private preview ports or the
+bare `toolbox` wildcard. A token's operations decide which tools the
+agent sees; mint a token with either operation for a narrower agent.
+
+Call this again before `expires_at` for a longer run. Agent frameworks
+should set a tool-approval policy and the recommended 660-second client
+timeout; annotations alone do not enforce approval.
+
+## AsyncSandboxMcpService
+
+```python
+class AsyncSandboxMcpService()
+```
+
+Create sandbox-scoped MCP connections for an agent framework.
+
+#### AsyncSandboxMcpService.\_\_init\_\_
+
+```python
+def __init__() -> None
+```
+
+#### AsyncSandboxMcpService.endpoint
+
+```python
+async def endpoint(*, ttl_seconds: int | None = None) -> McpEndpoint
+```
+
+Mint a Sandbox MCP endpoint, optionally valid for up to 3,600 seconds.
+
+With no lifetime, the deployment's default applies (normally one hour).
+The sandbox's region must serve the Sandbox MCP at its toolbox URL
+plus `/mcp`; a region without it answers 403 or 404. Explicit `toolbox:exec` and `toolbox:fs` operations
+select all eight tools, without granting private preview ports or the
+bare `toolbox` wildcard. A token's operations decide which tools the
+agent sees; mint a token with either operation for a narrower agent.
+
+Call this again before `expires_at` for a longer run. Agent frameworks
+should set a tool-approval policy and the recommended 660-second client
+timeout; annotations alone do not enforce approval.
 
 ## Sandbox
 
@@ -54,6 +122,32 @@ The body includes a state line and the currently available build tail.
 A sandbox with no image build (for example a registry image) raises
 `NotFoundError`. Retained-tail truncation is indicated in the text.
 Use `follow_build_logs` for live output and completeness metadata.
+
+#### Sandbox.cancel\_process\_exit\_action
+
+```python
+def cancel_process_exit_action(*, if_match: Optional[str] = None) -> None
+```
+
+Cancel this sandbox's process exit action before it fires
+(`DELETE /sandboxes/{id}/process-exit-action`).
+
+Without `if_match`, the armed action is read first and cancelled; none
+armed raises `NotFoundError`; the read needs `read:sandboxes`
+too. With `if_match`, the action's `id`
+(from `create_process_exit_action` or `get_process_exit_action`),
+only that action is cancelled: another one armed since raises
+`PreconditionFailedError` (`STALE_PROCESS_EXIT_ACTION`) and stays
+armed, which can also happen without `if_match` when another action is
+armed between the read and the cancel. `if_match` must be a non-empty
+string of printable ASCII without leading or trailing spaces, or it raises
+`BadRequestError` before any request; the API answers any other id
+that is not an action id with `BadRequestError`.
+
+None armed raises `NotFoundError`; one that has already fired
+raises `ConflictError`. Cancelling a `delete` action, or one whose
+`created_at` is `None`, also needs the permission to delete the
+sandbox.
 
 #### Sandbox.capture\_image
 
@@ -119,6 +213,39 @@ unknown operation or an over-cap TTL is a 400, never a silent
 narrowing. The token cannot be refreshed and cannot mint further
 credentials — mint a fresh one here instead.
 
+#### Sandbox.create\_process\_exit\_action
+
+```python
+def create_process_exit_action(*,
+                               pid: int,
+                               action: ProcessExitActionKind,
+                               delay_seconds: int = 0) -> ProcessExitAction
+```
+
+Delete, stop or pause this sandbox when one of its processes exits
+(`POST /sandboxes/{id}/process-exit-action`).
+
+`pid` is the id of a process running in the sandbox (`ProcessInfo.pid`
+of a started process); `delay_seconds` waits that many whole seconds
+(0 to 86400) after it exits before the action runs. The action is armed
+with this client's credential, from outside the sandbox: nothing is
+placed inside it. A `delete` action also needs the permission to delete
+the sandbox. `stop` and `pause` need a persistent sandbox (`pause`:
+Linux, without volumes); on a sandbox with zero data retention they raise
+`FeatureNotEnabledError`.
+
+A sandbox holds one process exit action at a time: arming another raises
+`ConflictError` (cancel the current one first). The sandbox must be
+running; one that is not, or that does not support process exit actions
+yet, raises `ConflictError` too. A sandbox class without them
+(macOS), or `pause` outside Linux, raises
+`NotSupportedForClassError`, and a `pid` that is not a running
+process raises `BadRequestError`. The process is tracked by its
+identity, not its number: a later process that reuses the pid does not
+keep the action from firing. After `ServiceUnavailableError` the
+action may have been armed anyway: read it with
+`get_process_exit_action` before arming again.
+
 #### Sandbox.create\_snapshot
 
 ```python
@@ -156,9 +283,30 @@ Delete the sandbox and wait until it is `destroyed`.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and an
 `error` state raises `SandboxTerminalStateError` (one the
-events hub reports is confirmed with one read first, while the wait
-has budget left and unless it already came from a full read). A 404 while
-waiting counts as destroyed. Deleting the sandbox's image or snapshot
+events stream reports is confirmed by one read first while budget
+remains, and a confirming read, plain or batched, that refutes it
+leaves the wait going, the report read again on the back-off the
+README describes while the stream repeats it; with the budget spent,
+or when that read fails, the reported state is raised; an `error`
+that a batched read made while no stream can decide shows ends the
+wait at once). Refused credentials (`AuthenticationError`,
+`ForbiddenError`; the events stream's own refusals as
+`wait` describes), a closed client (`ClientClosedError`),
+a response that breaks the API contract (`BadRequestError`) and
+an unexpected error that is not an SDK error end the wait with their
+own error instead. A sandbox the server no longer finds while waiting
+counts as destroyed: a plain read of it answering 404, a complete
+batched read whose successful answer omits it, or the events stream's not-found, which ends the wait only
+when the stream knew the sandbox (`was_known=true`) or this client
+has already seen a snapshot or event of it (a not-found for an id the
+stream has not seen yet leaves the wait to the batched reads, and one
+from a stream chosen from an earlier API response, a learned endpoint,
+is no answer: the sandbox is subscribed again on its region's stream
+first). A batched read request that fails
+is never a missing sandbox and never completes the delete: a transient
+failure is retried within the budget, and any other ends the wait with
+its error (the request's own 404 as `NotSupportedError`, 501).
+Deleting the sandbox's image or snapshot
 right afterwards may still be refused with 409 for a while:
 `images.delete()` and `snapshots.delete()` retry it when the API
 answers `SANDBOX_TRANSITION_IN_PROGRESS`, and raise a plain
@@ -216,6 +364,8 @@ part of the result. For a long-running server use
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process; use `execution_timeout` for that.
@@ -256,7 +406,8 @@ does not fall back to another log source.
 def fork(*,
          name: Optional[str] = None,
          memory: Optional[bool] = None,
-         wait_seconds: float = 60) -> Sandbox
+         wait_seconds: float = 60,
+         idempotency_key: Optional[str] = None) -> Sandbox
 ```
 
 Fork this sandbox and return the fork's handle.
@@ -267,6 +418,11 @@ Sandboxes with attached volumes cannot fork.
 While the source is still starting, stopping or pausing, the API may report
 `SANDBOX_TRANSITION_IN_PROGRESS`. This submission retries that code
 for up to 30 seconds; other conflicts are raised immediately.
+Pass `idempotency_key` to retry the same source and fork options
+across calls. Omitting it generates a fresh key per call, even for
+named forks. Reusing a key for a different fork raises
+`ConflictError` (409); a fork that is no longer available
+raises `GoneError` (410). Deleting the fork releases its key.
 By default the fork continues from the source's memory (running
 processes included). `memory=False` copies only the disk, and the
 fork boots fresh. A macOS fork copies the disk only: omit `memory`
@@ -298,6 +454,18 @@ it returns the handle — check `fork.state`.
 ```python
 def get_network_policy() -> NetworkPolicyInfo
 ```
+
+#### Sandbox.get\_process\_exit\_action
+
+```python
+def get_process_exit_action() -> ProcessExitAction
+```
+
+Read this sandbox's process exit action (`GET /sandboxes/{id}/process-exit-action`).
+
+`status` is `"unset"` when none is armed, `"armed"` while the
+process runs or its delay has not elapsed, and `"fired"` once the action
+is being run.
 
 #### Sandbox.get\_secrets
 
@@ -331,8 +499,9 @@ Persistence is required; sandboxes with volumes cannot pause. Memory
 and processes survive pause/resume, unlike stop/start, which keeps disk.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline). A pause that fails returns the sandbox to `started`; this
-then raises `SandboxTerminalStateError` once the wait's reads
-confirm it, after up to one 30-second long-poll read. A paused macOS sandbox
+then raises `SandboxTerminalStateError` once that state is
+confirmed (see the README's "How waits work"; without the events
+stream, up to one 30-second held read later). A paused macOS sandbox
 keeps its memory on its Mac. With auto-renew on, it keeps its
 reservation renewing; otherwise the sandbox is stopped, with its disk,
 before the reservation ends.
@@ -398,24 +567,53 @@ def reset_network_policy(*, if_match: str) -> NetworkPolicyInfo
 def restart(*, timeout: float = 60) -> None
 ```
 
-Restart a running persistent sandbox and wait until it is `started` again.
+Restart a running sandbox and wait until it is up again.
 
-The sandbox stops, keeping its disk, then starts again; running processes and
-memory are not kept. Linux and Windows sandboxes only. `timeout` is the wait
-budget in seconds, counted from the restart's acceptance (default 60; `0`, or
-a value above about 24.8 days, = no deadline); there is no option to return
-without waiting.
+A persistent Linux or Windows sandbox stops, keeping its disk, then starts
+again, and the wait ends when it is `started` again. A GPU sandbox that runs
+in a virtual machine reboots in place instead, keeping its GPUs, address and
+disk: it stays `started` throughout, and the wait ends once its toolbox
+answers again (the sandbox's own setup, such as its user and environment, may
+still be finishing for a moment). Either way running processes and
+memory are not kept. `timeout` is the wait budget in seconds, counted from the
+restart's acceptance (default 60; `0`, or a value above about 24.8 days, = no
+deadline); there is no option to return without waiting.
 
-The wait counts `started` only after it has seen the sandbox leave it
-(`stopping`, `stopped` or a start state), so the `started` before the
-restart never ends it. A target state the events stream reports during the wait
-ends a step of it with no read. A terminal state it reports gets one confirming
-read, which decides, except `destroyed`; when that read fails, the reported
-state is raised. A state the events stream already held when a step began
-(possibly from before the restart), target or terminal, counts only once a read
-shows it, except a held `destroyed`; when that read fails transiently, the
-long-poll reads decide, any other failed read is raised as itself, and a spent
-budget is the timeout.
+The API's answer says which restart it is: `running` for a reboot in place,
+`stopping` (or any other status) for a stop and a start. For a reboot in place the wait asks
+the sandbox's toolbox for its version, at most every half second; an answer
+that fails transiently (no response, a client timeout, HTTP 429 other than
+`LIMIT_EXCEEDED`, a 5xx other than 501: the rebooting guest) is asked again
+with back-off within the budget, and the timeout
+(`RequestTimeoutError`) then carries the last failure as its cause. A
+toolbox that answers that the sandbox is not running
+(`SandboxNotRunningError`) or that it failed to start
+(`SandboxStartFailedError`, the answer after a reboot that failed)
+ends the wait with one read of the sandbox: a state other than `started`
+(`error` after a failed reboot) raises `SandboxTerminalStateError`
+with the sandbox's reason, else the toolbox's error is raised. Any other failure is raised at once. A handle with
+no toolbox URL (one built from an id) reads the sandbox once first.
+
+For a stop and a start, the wait counts `started` only after it has seen the
+sandbox leave it (`stopping`, `stopped` or a start state), so the `started` before the
+restart never ends it. Each step waits as the README's "How waits work"
+describes: a terminal report is confirmed by one read only while budget
+remains, and with the budget spent, or when that read fails, the
+reported state is raised; a target state the events stream already held
+when a step began (possibly from before the restart) counts only once a
+fresh snapshot shows it. A confirming read can also refute the report
+(it shows a state the step goes on through): the step keeps waiting,
+and a report the stream keeps repeating is read again on the back-off
+the README describes. Refused credentials (`AuthenticationError`,
+`ForbiddenError`; the events stream's own refusals as
+`wait` describes), a closed client (`ClientClosedError`),
+a missing sandbox (`NotFoundError`, as `wait` describes),
+a response that breaks the API contract (`BadRequestError`) and
+an unexpected error that is not an SDK error end the wait with their
+own error instead, with one exception:
+when the events stream reported `destroyed` and the
+confirming read no longer finds the sandbox, that confirms the report
+and `SandboxTerminalStateError` is raised.
 
 Reaching `error`, `destroying` or `destroyed` raises
 `SandboxTerminalStateError`; so does a return to `stopped` or
@@ -428,11 +626,17 @@ a read that shows a start state before the stop can let the `started` before
 the restart end the wait.
 
 Whether the sandbox can restart is the API's decision; a refusal surfaces as its
-typed error: a sandbox class that cannot restart (macOS) raises
-`NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`), a sandbox that
-is not persistent or not running `ConflictError` (`CONFLICT`), a
-suspended organization `OrgSuspendedError`, and a project at its monthly
-budget `ProjectBudgetExceededError`.
+typed error: a sandbox class that cannot restart (macOS, or a GPU sandbox that
+does not run in a virtual machine) raises `NotSupportedForClassError`
+(`NOT_SUPPORTED_FOR_CLASS`), a sandbox that is not persistent, not running or
+already restarting `ConflictError` (`CONFLICT`), a suspended
+organization `OrgSuspendedError`, and a project at its monthly budget
+`ProjectBudgetExceededError`. `ServiceUnavailableError` (503)
+means the platform could not start the restart or, for a GPU sandbox, that a
+restart is still under way: check the sandbox (its toolbox answers again once
+the reboot is done) before retrying, since a retry reboots it again. An answer
+without a `status` string raises `BadRequestError` (source `SDK`)
+with nothing waited for.
 
 #### Sandbox.resume
 
@@ -453,7 +657,9 @@ observed success. Other fields, `started_at`, `spot_evicted_at` and
 the `lifecycle_policy` deadlines included, are as of the last read.
 
 Whether the sandbox can resume is the API's decision; a refusal
-surfaces as its typed error. A sandbox that is not paused, or whose
+surfaces as its typed error. Capacity refusals retry exactly as on
+`start`, sharing `timeout` with readiness; `timeout=0`
+leaves both unbounded. A sandbox that is not paused, or whose
 saved state is unavailable, raises `ConflictError` with
 `CONFLICT`, and a sandbox class that cannot resume raises
 `NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`). A
@@ -532,14 +738,30 @@ when the sandbox is paused. Use `resume` to restore paused memory.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
-terminal state raises `SandboxTerminalStateError`. Whether the
+terminal state raises `SandboxTerminalStateError`; the wait's
+other errors are as `wait` describes. Whether the
 sandbox can be started is the API's decision: a refusal surfaces as its
-typed error unchanged. Every call sends one start request without an
+typed error unchanged. Every call sends a start request without an
 initial read, regardless of cached state: it neither skips a running
-sandbox, joins an existing start, nor waits for a stop or pause to settle.
-The full wait budget starts after acceptance, independently of the request
-timeout. A target the events hub already held must be confirmed by a read;
-a fresh target event needs no read, except for macOS metadata below.
+sandbox, joins an existing start, nor waits for a stop or pause to
+settle (the API answers those with its conflict error). HTTP 503 (any
+code) and HTTP 429 other than `LIMIT_EXCEEDED` are retried within
+`timeout`, using the server's retry hint or 1-second backoff doubling
+to 10 seconds; `timeout=0` or above about 24.8 days leaves retries
+and readiness unbounded.
+The last refusal raises unchanged when another retry cannot fit.
+Connection failures and client timeouts are never retried. An admitted
+request keeps its ordinary request deadline and actual outcome; retry
+time from refused attempts and pauses is deducted from readiness,
+excluding the accepted request's duration. With no refusal, the full
+wait budget starts at acceptance.
+The wait after it is the wait every call makes (the README's "How
+waits work"), with one difference: a `started` the events stream
+already held before the request may be from before it, so it ends the
+wait only once the snapshot of a fresh subscribe (or a live event)
+shows it; a fresh target event ends the wait with no read, except for
+the macOS read below. A sandbox that stays `stopped` or `paused`
+(a start the platform did not carry out) runs the budget out.
 
 A stopped or paused macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
@@ -568,7 +790,8 @@ Stop the sandbox and wait until it is `stopped`.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
-terminal state raises `SandboxTerminalStateError`. Which
+terminal state raises `SandboxTerminalStateError`; the wait's
+other errors are as `wait` describes. Which
 sandboxes can stop (persistent non-GPU sandboxes, including macOS) is the API's
 decision; a refusal surfaces as its typed error. While it is stopped,
 toolbox calls (process, files, git, …) and its preview URLs answer
@@ -601,7 +824,9 @@ Processes, PTYs, and sessions started after this call inherit the updated
 environment. Running processes and already-running session kernels keep
 their current environment unchanged. `unset` removes only values
 previously set through `update_env()`; image-level environment entries
-remain untouched.
+remain untouched. The processes, PTYs and sessions started afterwards can
+read these variables; pass credentials for HTTPS APIs as project secrets
+attached to the sandbox instead.
 
 #### Sandbox.update\_lifecycle\_policy
 
@@ -655,29 +880,41 @@ Wait until the sandbox reaches `until` (one state or any of several) and return 
 above about 24.8 days, waits without a deadline). Running out raises `RequestTimeoutError`;
 reaching `destroyed` or `error` first (or `destroying`, unless
 `until` includes `destroyed`) raises
-`SandboxTerminalStateError`. A wait decided by a target event
-from the sandbox events stream makes no further request. A terminal
-event (`error`, `destroying`) gets one confirming read before the
-wait raises, except after a `destroyed` report, once the budget is
-spent, or when that state already came from a full read; when that
-read is skipped or fails, the handle carries the reported state and the
-wait raises it. The handle takes an event's state and error message (an
-event without one clears the handle's), and keeps its other fields, `started_at`,
-`stopped_at`, `updated_at`, `spot_evicted_at`, the
-`lifecycle_policy` deadlines and the activity clock included, as of
-the last read (`refresh_data` reloads them). Only `start`
-and `resume` of a macOS sandbox read once more after the target
-event, while budget remains and never after `destroyed`, for the boot
-mode and the reservation; a failed read keeps the observed success.
-When the events hub has reported nothing decisive, the
-last part of a bounded budget (up to 5 s) reads the state from the
-server, so a state the hub missed still ends the wait; the same holds
-for the other lifecycle waits and the create and fork waits. A read
-that fails transiently (no response, a stalled read, HTTP 429 other
-than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried with
-back-off within the budget, and the timeout then carries the last
+`SandboxTerminalStateError`. How the wait observes the sandbox
+(the events stream, the confirming read of a terminal report, the
+final check, the batched reads without a stream, the macOS read after
+`started`) is described in the README's "How waits work" section. A
+target state the stream reports ends the wait with no read. A
+terminal state the stream reports that is not the wait's target is
+confirmed by one read only while budget remains; with the budget
+spent, or when that read fails, the reported state is raised. Refused
+credentials (`AuthenticationError`, `ForbiddenError`), a
+closed client (`ClientClosedError`), a missing sandbox
+(`NotFoundError`: a read answering 404, a complete batched read
+that omits it, or the events stream's not-found, which ends the wait only
+when the stream knew the sandbox (`was_known=true`) or this client
+has already seen a snapshot or event of it (a not-found for an id the
+stream has not seen yet leaves the wait to the batched reads, and one
+from a stream chosen from an earlier API response, a learned endpoint,
+is no answer: the sandbox is subscribed again on its region's stream
+first)), a
+response that breaks the API contract (`BadRequestError`) and
+an unexpected error that is not an SDK error end the wait with their
+own error instead (a missing sandbox after a reported `destroyed`
+confirms it: that raises `SandboxTerminalStateError`). An id no
+request can carry, or an id of another kind, raises
+`BadRequestError` before any request. The events stream's
+own credential refusals end the wait without batched reads: its first
+two closes refusing the credential (code `4401`) are retried after
+the reconnect back-off, and the third in a row raises
+`AuthenticationError` (401, `UNAUTHORIZED`, source `SDK`);
+a stream ticket refused with 401 or 403 raises that API error. A
+read that fails transiently (no response, a stalled read, HTTP 429
+other than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried
+with back-off within the budget, and the timeout then carries the last
 failure as its cause; without a deadline (`timeout=0`) it is retried
-until the server answers or the caller cancels. Any other failed read
+until the server answers or the caller cancels. The confirming read
+and the final check's one read are not retried. Any other failed read
 is raised at once.
 
 #### Sandbox.access\_token
@@ -738,6 +975,28 @@ def created_at() -> Optional[datetime]
 When the sandbox was created; `None` until a read reports it (a
 `create*()` or `fork()` handle whose wait read nothing).
 
+#### Sandbox.desktop
+
+```python
+@property
+def desktop() -> DesktopSettings | None
+```
+
+The desktop settings the sandbox was created with, or for a forked or
+snapshot-restored sandbox the ones captured from its source
+(`DesktopSettings`).
+
+Not live state: `computer_use.display.info()` reports the live
+display size. Read from every response that carries it: `get()`,
+`refresh_data()` and `list()` / `search()` items. `None` for a
+sandbox without a desktop, and on a `create*()` or `fork()` handle
+until a read, since those responses have no such field
+(`refresh_data()` reads it). A wait's batched read, whose items omit
+it, keeps the value the handle has. A `list()` / `search()` item
+also keeps its own value when the detail read for its toolbox omits
+the field, while `refresh_data()` takes the detail as it is: one
+that omits the field clears the value.
+
 #### Sandbox.disk
 
 ```python
@@ -745,7 +1004,7 @@ When the sandbox was created; `None` until a read reports it (a
 def disk() -> Optional[float]
 ```
 
-Disk in GiB, exactly the API's MiB / 1024.
+Deprecated: GiB; use disk_mib.
 
 #### Sandbox.disk\_max
 
@@ -753,6 +1012,26 @@ Disk in GiB, exactly the API's MiB / 1024.
 @property
 def disk_max() -> Optional[float]
 ```
+
+Deprecated: GiB; use disk_max_mib.
+
+#### Sandbox.disk\_max\_mib
+
+```python
+@property
+def disk_max_mib() -> Optional[int]
+```
+
+Disk limit in MiB; None when absent.
+
+#### Sandbox.disk\_mib
+
+```python
+@property
+def disk_mib() -> Optional[int]
+```
+
+Reserved disk in MiB; None until reported.
 
 #### Sandbox.docker
 
@@ -793,6 +1072,35 @@ def fs() -> FileSystemService
 def git() -> GitService
 ```
 
+#### Sandbox.gpu\_count
+
+```python
+@property
+def gpu_count() -> Optional[int]
+```
+
+The number of GPUs the API reports for the sandbox.
+
+`None` when no read has reported it (a create response does not
+carry it); `0` is a reported count, as a Linux or macOS sandbox may
+report it.
+
+#### Sandbox.gpu\_type
+
+```python
+@property
+def gpu_type() -> Optional[str]
+```
+
+The GPU type the API reports for the sandbox, such as `"h100"`, or
+`"gb10"` for a DGX Spark; compare it with `GpuType`
+(`sandbox.gpu_type == GpuType.GB10`). A type this SDK does not list is
+kept as reported.
+
+`None` when no read has reported it (a create response does not carry
+it), for a sandbox without GPUs, and while the platform does not know a
+GPU sandbox's type yet (before it is placed on a machine).
+
 #### Sandbox.id
 
 ```python
@@ -825,6 +1133,22 @@ The image build this sandbox booted from, or `None` for other image sources.
 def interpreter() -> InterpreterService
 ```
 
+#### Sandbox.kvm
+
+```python
+@property
+def kvm() -> Optional[bool]
+```
+
+Whether the sandbox was created with nested virtualization, so it
+has `/dev/kvm` (`create(kvm=True)`); `None` until known.
+
+A `create()` / `create_from_build()` handle holds the requested
+value (`None` when the create left it to the server default) until a
+read reports it; `get()`, `refresh_data()` and `list()` /
+`search()` items report it. A read that omits it keeps the value the
+handle already knows.
+
 #### Sandbox.labels
 
 ```python
@@ -855,6 +1179,15 @@ def mac_boot_mode() -> Optional[MacBootMode]
 
 macOS only: how the sandbox resumed, as reported by the API, or None.
 
+#### Sandbox.mcp
+
+```python
+@property
+def mcp() -> SandboxMcpService
+```
+
+Sandbox MCP connections for agent frameworks.
+
 #### Sandbox.memory
 
 ```python
@@ -862,7 +1195,7 @@ macOS only: how the sandbox resumed, as reported by the API, or None.
 def memory() -> Optional[float]
 ```
 
-Memory in GiB, exactly the API's MiB / 1024 (4608 MiB -> 4.5).
+Deprecated: GiB; use memory_mib.
 
 #### Sandbox.memory\_max
 
@@ -870,6 +1203,26 @@ Memory in GiB, exactly the API's MiB / 1024 (4608 MiB -> 4.5).
 @property
 def memory_max() -> Optional[float]
 ```
+
+Deprecated: GiB; use memory_max_mib.
+
+#### Sandbox.memory\_max\_mib
+
+```python
+@property
+def memory_max_mib() -> Optional[int]
+```
+
+Memory limit in MiB; None when absent.
+
+#### Sandbox.memory\_mib
+
+```python
+@property
+def memory_mib() -> Optional[int]
+```
+
+Reserved memory in MiB; None until reported.
 
 #### Sandbox.name
 
@@ -896,6 +1249,13 @@ pause/resume; `None` until known.
 @property
 def ports() -> PortsService
 ```
+
+Listening ports and preview URLs.
+
+A URL that opens without any credential: `ports.expose(port, public=True)`.
+`ports.preview_link(port)` gives a private URL plus a token to send in
+the `X-Daytona-Preview-Token` header. `ports.signed_preview_link(port)`
+gives a private, time-limited URL that carries a token.
 
 #### Sandbox.process
 
@@ -956,10 +1316,10 @@ which omit it: `refresh_data()` reads it.
 
 ```python
 @property
-def sandbox_class() -> Optional[Literal['linux', 'macos', 'unknown']]
+def sandbox_class() -> Optional[Literal['linux', 'macos', 'gpu', 'unknown']]
 ```
 
-`"linux"`, `"macos"`, or `"unknown"` for a class this SDK does not know
+`"linux"`, `"macos"`, `"gpu"`, or `"unknown"` for a class this SDK does not know
 (see `raw_sandbox_class`); `None` until the class is known.
 
 #### Sandbox.snapshot
@@ -1199,7 +1559,7 @@ CPU limit (the boot shape), in cores; `None` when the API did not report it.
 def memory() -> Optional[float]
 ```
 
-Memory in GiB, exactly the API's MiB / 1024 (4608 MiB -> 4.5).
+Deprecated: GiB; use memory_mib.
 
 #### AsyncSandbox.memory\_max
 
@@ -1208,6 +1568,8 @@ Memory in GiB, exactly the API's MiB / 1024 (4608 MiB -> 4.5).
 def memory_max() -> Optional[float]
 ```
 
+Deprecated: GiB; use memory_max_mib.
+
 #### AsyncSandbox.disk
 
 ```python
@@ -1215,7 +1577,7 @@ def memory_max() -> Optional[float]
 def disk() -> Optional[float]
 ```
 
-Disk in GiB, exactly the API's MiB / 1024.
+Deprecated: GiB; use disk_mib.
 
 #### AsyncSandbox.disk\_max
 
@@ -1224,14 +1586,52 @@ Disk in GiB, exactly the API's MiB / 1024.
 def disk_max() -> Optional[float]
 ```
 
+Deprecated: GiB; use disk_max_mib.
+
+#### AsyncSandbox.memory\_mib
+
+```python
+@property
+def memory_mib() -> Optional[int]
+```
+
+Reserved memory in MiB; None until reported.
+
+#### AsyncSandbox.memory\_max\_mib
+
+```python
+@property
+def memory_max_mib() -> Optional[int]
+```
+
+Memory limit in MiB; None when absent.
+
+#### AsyncSandbox.disk\_mib
+
+```python
+@property
+def disk_mib() -> Optional[int]
+```
+
+Reserved disk in MiB; None until reported.
+
+#### AsyncSandbox.disk\_max\_mib
+
+```python
+@property
+def disk_max_mib() -> Optional[int]
+```
+
+Disk limit in MiB; None when absent.
+
 #### AsyncSandbox.sandbox\_class
 
 ```python
 @property
-def sandbox_class() -> Optional[Literal['linux', 'macos', 'unknown']]
+def sandbox_class() -> Optional[Literal['linux', 'macos', 'gpu', 'unknown']]
 ```
 
-`"linux"`, `"macos"`, or `"unknown"` for a class this SDK does not know
+`"linux"`, `"macos"`, `"gpu"`, or `"unknown"` for a class this SDK does not know
 (see `raw_sandbox_class`); `None` until the class is known.
 
 #### AsyncSandbox.raw\_sandbox\_class
@@ -1262,6 +1662,44 @@ def persistent() -> Optional[bool]
 Whether writable state survives stop/start and memory survives
 pause/resume; `None` until known.
 
+#### AsyncSandbox.kvm
+
+```python
+@property
+def kvm() -> Optional[bool]
+```
+
+Whether the sandbox was created with nested virtualization, so it
+has `/dev/kvm` (`create(kvm=True)`); `None` until known.
+
+A `create()` / `create_from_build()` handle holds the requested
+value (`None` when the create left it to the server default) until a
+read reports it; `get()`, `refresh_data()` and `list()` /
+`search()` items report it. A read that omits it keeps the value the
+handle already knows.
+
+#### AsyncSandbox.desktop
+
+```python
+@property
+def desktop() -> DesktopSettings | None
+```
+
+The desktop settings the sandbox was created with, or for a forked or
+snapshot-restored sandbox the ones captured from its source
+(`DesktopSettings`).
+
+Not live state: `computer_use.display.info()` reports the live
+display size. Read from every response that carries it: `get()`,
+`refresh_data()` and `list()` / `search()` items. `None` for a
+sandbox without a desktop, and on a `create*()` or `fork()` handle
+until a read, since those responses have no such field
+(`refresh_data()` reads it). A wait's batched read, whose items omit
+it, keeps the value the handle has. A `list()` / `search()` item
+also keeps its own value when the detail read for its toolbox omits
+the field, while `refresh_data()` takes the detail as it is: one
+that omits the field clears the value.
+
 #### AsyncSandbox.spot
 
 ```python
@@ -1275,6 +1713,35 @@ def spot() -> Optional[bool]
 @property
 def spot_evicted_at() -> Optional[datetime]
 ```
+
+#### AsyncSandbox.gpu\_count
+
+```python
+@property
+def gpu_count() -> Optional[int]
+```
+
+The number of GPUs the API reports for the sandbox.
+
+`None` when no read has reported it (a create response does not
+carry it); `0` is a reported count, as a Linux or macOS sandbox may
+report it.
+
+#### AsyncSandbox.gpu\_type
+
+```python
+@property
+def gpu_type() -> Optional[str]
+```
+
+The GPU type the API reports for the sandbox, such as `"h100"`, or
+`"gb10"` for a DGX Spark; compare it with `GpuType`
+(`sandbox.gpu_type == GpuType.GB10`). A type this SDK does not list is
+kept as reported.
+
+`None` when no read has reported it (a create response does not carry
+it), for a sandbox without GPUs, and while the platform does not know a
+GPU sandbox's type yet (before it is placed on a machine).
 
 #### AsyncSandbox.lifecycle\_policy
 
@@ -1471,6 +1938,22 @@ Docker Engine status inside the sandbox; see `AsyncDockerService`.
 def ports() -> AsyncPortsService
 ```
 
+Listening ports and preview URLs.
+
+A URL that opens without any credential: `ports.expose(port, public=True)`.
+`ports.preview_link(port)` gives a private URL plus a token to send in
+the `X-Daytona-Preview-Token` header. `ports.signed_preview_link(port)`
+gives a private, time-limited URL that carries a token.
+
+#### AsyncSandbox.mcp
+
+```python
+@property
+def mcp() -> AsyncSandboxMcpService
+```
+
+Sandbox MCP connections for agent frameworks.
+
 #### AsyncSandbox.volumes
 
 ```python
@@ -1530,6 +2013,8 @@ part of the result. For a long-running server use
 :param argv: Argument vector for shell-free execution.
 :param cwd: Working directory inside the sandbox.
 :param env: Extra environment variables merged into the process environment.
+    The process and everything it starts can read them; pass credentials
+    for HTTPS APIs as project secrets attached to the sandbox instead.
 :param shell: Shell binary to use (e.g. `"bash"`); overrides auto-detection.
 :param timeout: Caller wait budget in seconds. Omit to wait until the process
     ends. Does not kill the process; use `execution_timeout` for that.
@@ -1613,7 +2098,9 @@ Processes, PTYs, and sessions started after this call inherit the updated
 environment. Running processes and already-running session kernels keep
 their current environment unchanged. `unset` removes only values
 previously set through `update_env()`; image-level environment entries
-remain untouched.
+remain untouched. The processes, PTYs and sessions started afterwards can
+read these variables; pass credentials for HTTPS APIs as project secrets
+attached to the sandbox instead.
 
 #### AsyncSandbox.refresh\_data
 
@@ -1637,29 +2124,41 @@ Wait until the sandbox reaches `until` (one state or any of several) and return 
 above about 24.8 days, waits without a deadline). Running out raises `RequestTimeoutError`;
 reaching `destroyed` or `error` first (or `destroying`, unless
 `until` includes `destroyed`) raises
-`SandboxTerminalStateError`. A wait decided by a target event
-from the sandbox events stream makes no further request. A terminal
-event (`error`, `destroying`) gets one confirming read before the
-wait raises, except after a `destroyed` report, once the budget is
-spent, or when that state already came from a full read; when that
-read is skipped or fails, the handle carries the reported state and the
-wait raises it. The handle takes an event's state and error message (an
-event without one clears the handle's), and keeps its other fields, `started_at`,
-`stopped_at`, `updated_at`, `spot_evicted_at`, the
-`lifecycle_policy` deadlines and the activity clock included, as of
-the last read (`refresh_data` reloads them). Only `start`
-and `resume` of a macOS sandbox read once more after the target
-event, while budget remains and never after `destroyed`, for the boot
-mode and the reservation; a failed read keeps the observed success.
-When the events hub has reported nothing decisive, the
-last part of a bounded budget (up to 5 s) reads the state from the
-server, so a state the hub missed still ends the wait; the same holds
-for the other lifecycle waits and the create and fork waits. A read
-that fails transiently (no response, a stalled read, HTTP 429 other
-than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried with
-back-off within the budget, and the timeout then carries the last
+`SandboxTerminalStateError`. How the wait observes the sandbox
+(the events stream, the confirming read of a terminal report, the
+final check, the batched reads without a stream, the macOS read after
+`started`) is described in the README's "How waits work" section. A
+target state the stream reports ends the wait with no read. A
+terminal state the stream reports that is not the wait's target is
+confirmed by one read only while budget remains; with the budget
+spent, or when that read fails, the reported state is raised. Refused
+credentials (`AuthenticationError`, `ForbiddenError`), a
+closed client (`ClientClosedError`), a missing sandbox
+(`NotFoundError`: a read answering 404, a complete batched read
+that omits it, or the events stream's not-found, which ends the wait only
+when the stream knew the sandbox (`was_known=true`) or this client
+has already seen a snapshot or event of it (a not-found for an id the
+stream has not seen yet leaves the wait to the batched reads, and one
+from a stream chosen from an earlier API response, a learned endpoint,
+is no answer: the sandbox is subscribed again on its region's stream
+first)), a
+response that breaks the API contract (`BadRequestError`) and
+an unexpected error that is not an SDK error end the wait with their
+own error instead (a missing sandbox after a reported `destroyed`
+confirms it: that raises `SandboxTerminalStateError`). An id no
+request can carry, or an id of another kind, raises
+`BadRequestError` before any request. The events stream's
+own credential refusals end the wait without batched reads: its first
+two closes refusing the credential (code `4401`) are retried after
+the reconnect back-off, and the third in a row raises
+`AuthenticationError` (401, `UNAUTHORIZED`, source `SDK`);
+a stream ticket refused with 401 or 403 raises that API error. A
+read that fails transiently (no response, a stalled read, HTTP 429
+other than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried
+with back-off within the budget, and the timeout then carries the last
 failure as its cause; without a deadline (`timeout=0`) it is retried
-until the server answers or the caller cancels. Any other failed read
+until the server answers or the caller cancels. The confirming read
+and the final check's one read are not retried. Any other failed read
 is raised at once.
 
 #### AsyncSandbox.start
@@ -1675,14 +2174,30 @@ when the sandbox is paused. Use `resume` to restore paused memory.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
-terminal state raises `SandboxTerminalStateError`. Whether the
+terminal state raises `SandboxTerminalStateError`; the wait's
+other errors are as `wait` describes. Whether the
 sandbox can be started is the API's decision: a refusal surfaces as its
-typed error unchanged. Every call sends one start request without an
+typed error unchanged. Every call sends a start request without an
 initial read, regardless of cached state: it neither skips a running
-sandbox, joins an existing start, nor waits for a stop or pause to settle.
-The full wait budget starts after acceptance, independently of the request
-timeout. A target the events hub already held must be confirmed by a read;
-a fresh target event needs no read, except for macOS metadata below.
+sandbox, joins an existing start, nor waits for a stop or pause to
+settle (the API answers those with its conflict error). HTTP 503 (any
+code) and HTTP 429 other than `LIMIT_EXCEEDED` are retried within
+`timeout`, using the server's retry hint or 1-second backoff doubling
+to 10 seconds; `timeout=0` or above about 24.8 days leaves retries
+and readiness unbounded.
+The last refusal raises unchanged when another retry cannot fit.
+Connection failures and client timeouts are never retried. An admitted
+request keeps its ordinary request deadline and actual outcome; retry
+time from refused attempts and pauses is deducted from readiness,
+excluding the accepted request's duration. With no refusal, the full
+wait budget starts at acceptance.
+The wait after it is the wait every call makes (the README's "How
+waits work"), with one difference: a `started` the events stream
+already held before the request may be from before it, so it ends the
+wait only once the snapshot of a fresh subscribe (or a live event)
+shows it; a fresh target event ends the wait with no read, except for
+the macOS read below. A sandbox that stays `stopped` or `paused`
+(a start the platform did not carry out) runs the budget out.
 
 A stopped or paused macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
@@ -1711,7 +2226,8 @@ Stop the sandbox and wait until it is `stopped`.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
-terminal state raises `SandboxTerminalStateError`. Which
+terminal state raises `SandboxTerminalStateError`; the wait's
+other errors are as `wait` describes. Which
 sandboxes can stop (persistent non-GPU sandboxes, including macOS) is the API's
 decision; a refusal surfaces as its typed error. While it is stopped,
 toolbox calls (process, files, git, …) and its preview URLs answer
@@ -1730,8 +2246,9 @@ Persistence is required; sandboxes with volumes cannot pause. Memory
 and processes survive pause/resume, unlike stop/start, which keeps disk.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline). A pause that fails returns the sandbox to `started`; this
-then raises `SandboxTerminalStateError` once the wait's reads
-confirm it, after up to one 30-second long-poll read. A paused macOS sandbox
+then raises `SandboxTerminalStateError` once that state is
+confirmed (see the README's "How waits work"; without the events
+stream, up to one 30-second held read later). A paused macOS sandbox
 keeps its memory on its Mac. With auto-renew on, it keeps its
 reservation renewing; otherwise the sandbox is stopped, with its disk,
 before the reservation ends.
@@ -1755,7 +2272,9 @@ observed success. Other fields, `started_at`, `spot_evicted_at` and
 the `lifecycle_policy` deadlines included, are as of the last read.
 
 Whether the sandbox can resume is the API's decision; a refusal
-surfaces as its typed error. A sandbox that is not paused, or whose
+surfaces as its typed error. Capacity refusals retry exactly as on
+`start`, sharing `timeout` with readiness; `timeout=0`
+leaves both unbounded. A sandbox that is not paused, or whose
 saved state is unavailable, raises `ConflictError` with
 `CONFLICT`, and a sandbox class that cannot resume raises
 `NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`). A
@@ -1775,24 +2294,53 @@ take now `ServiceUnavailableError`.
 async def restart(*, timeout: float = 60) -> None
 ```
 
-Restart a running persistent sandbox and wait until it is `started` again.
+Restart a running sandbox and wait until it is up again.
 
-The sandbox stops, keeping its disk, then starts again; running processes and
-memory are not kept. Linux and Windows sandboxes only. `timeout` is the wait
-budget in seconds, counted from the restart's acceptance (default 60; `0`, or
-a value above about 24.8 days, = no deadline); there is no option to return
-without waiting.
+A persistent Linux or Windows sandbox stops, keeping its disk, then starts
+again, and the wait ends when it is `started` again. A GPU sandbox that runs
+in a virtual machine reboots in place instead, keeping its GPUs, address and
+disk: it stays `started` throughout, and the wait ends once its toolbox
+answers again (the sandbox's own setup, such as its user and environment, may
+still be finishing for a moment). Either way running processes and
+memory are not kept. `timeout` is the wait budget in seconds, counted from the
+restart's acceptance (default 60; `0`, or a value above about 24.8 days, = no
+deadline); there is no option to return without waiting.
 
-The wait counts `started` only after it has seen the sandbox leave it
-(`stopping`, `stopped` or a start state), so the `started` before the
-restart never ends it. A target state the events stream reports during the wait
-ends a step of it with no read. A terminal state it reports gets one confirming
-read, which decides, except `destroyed`; when that read fails, the reported
-state is raised. A state the events stream already held when a step began
-(possibly from before the restart), target or terminal, counts only once a read
-shows it, except a held `destroyed`; when that read fails transiently, the
-long-poll reads decide, any other failed read is raised as itself, and a spent
-budget is the timeout.
+The API's answer says which restart it is: `running` for a reboot in place,
+`stopping` (or any other status) for a stop and a start. For a reboot in place the wait asks
+the sandbox's toolbox for its version, at most every half second; an answer
+that fails transiently (no response, a client timeout, HTTP 429 other than
+`LIMIT_EXCEEDED`, a 5xx other than 501: the rebooting guest) is asked again
+with back-off within the budget, and the timeout
+(`RequestTimeoutError`) then carries the last failure as its cause. A
+toolbox that answers that the sandbox is not running
+(`SandboxNotRunningError`) or that it failed to start
+(`SandboxStartFailedError`, the answer after a reboot that failed)
+ends the wait with one read of the sandbox: a state other than `started`
+(`error` after a failed reboot) raises `SandboxTerminalStateError`
+with the sandbox's reason, else the toolbox's error is raised. Any other failure is raised at once. A handle with
+no toolbox URL (one built from an id) reads the sandbox once first.
+
+For a stop and a start, the wait counts `started` only after it has seen the
+sandbox leave it (`stopping`, `stopped` or a start state), so the `started` before the
+restart never ends it. Each step waits as the README's "How waits work"
+describes: a terminal report is confirmed by one read only while budget
+remains, and with the budget spent, or when that read fails, the
+reported state is raised; a target state the events stream already held
+when a step began (possibly from before the restart) counts only once a
+fresh snapshot shows it. A confirming read can also refute the report
+(it shows a state the step goes on through): the step keeps waiting,
+and a report the stream keeps repeating is read again on the back-off
+the README describes. Refused credentials (`AuthenticationError`,
+`ForbiddenError`; the events stream's own refusals as
+`wait` describes), a closed client (`ClientClosedError`),
+a missing sandbox (`NotFoundError`, as `wait` describes),
+a response that breaks the API contract (`BadRequestError`) and
+an unexpected error that is not an SDK error end the wait with their
+own error instead, with one exception:
+when the events stream reported `destroyed` and the
+confirming read no longer finds the sandbox, that confirms the report
+and `SandboxTerminalStateError` is raised.
 
 Reaching `error`, `destroying` or `destroyed` raises
 `SandboxTerminalStateError`; so does a return to `stopped` or
@@ -1805,11 +2353,17 @@ a read that shows a start state before the stop can let the `started` before
 the restart end the wait.
 
 Whether the sandbox can restart is the API's decision; a refusal surfaces as its
-typed error: a sandbox class that cannot restart (macOS) raises
-`NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`), a sandbox that
-is not persistent or not running `ConflictError` (`CONFLICT`), a
-suspended organization `OrgSuspendedError`, and a project at its monthly
-budget `ProjectBudgetExceededError`.
+typed error: a sandbox class that cannot restart (macOS, or a GPU sandbox that
+does not run in a virtual machine) raises `NotSupportedForClassError`
+(`NOT_SUPPORTED_FOR_CLASS`), a sandbox that is not persistent, not running or
+already restarting `ConflictError` (`CONFLICT`), a suspended
+organization `OrgSuspendedError`, and a project at its monthly budget
+`ProjectBudgetExceededError`. `ServiceUnavailableError` (503)
+means the platform could not start the restart or, for a GPU sandbox, that a
+restart is still under way: check the sandbox (its toolbox answers again once
+the reboot is done) before retrying, since a retry reboots it again. An answer
+without a `status` string raises `BadRequestError` (source `SDK`)
+with nothing waited for.
 
 #### AsyncSandbox.fork
 
@@ -1817,7 +2371,8 @@ budget `ProjectBudgetExceededError`.
 async def fork(*,
                name: Optional[str] = None,
                memory: Optional[bool] = None,
-               wait_seconds: float = 60) -> AsyncSandbox
+               wait_seconds: float = 60,
+               idempotency_key: Optional[str] = None) -> AsyncSandbox
 ```
 
 Fork this sandbox and return the fork's handle.
@@ -1828,6 +2383,11 @@ Sandboxes with attached volumes cannot fork.
 While the source is still starting, stopping or pausing, the API may report
 `SANDBOX_TRANSITION_IN_PROGRESS`. This submission retries that code
 for up to 30 seconds; other conflicts are raised immediately.
+Pass `idempotency_key` to retry the same source and fork options
+across calls. Omitting it generates a fresh key per call, even for
+named forks. Reusing a key for a different fork raises
+`ConflictError` (409); a fork that is no longer available
+raises `GoneError` (410). Deleting the fork releases its key.
 By default the fork continues from the source's memory (running
 processes included). `memory=False` copies only the disk, and the
 fork boots fresh. A macOS fork copies the disk only: omit `memory`
@@ -1865,9 +2425,30 @@ Delete the sandbox and wait until it is `destroyed`.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and an
 `error` state raises `SandboxTerminalStateError` (one the
-events hub reports is confirmed with one read first, while the wait
-has budget left and unless it already came from a full read). A 404 while
-waiting counts as destroyed. Deleting the sandbox's image or snapshot
+events stream reports is confirmed by one read first while budget
+remains, and a confirming read, plain or batched, that refutes it
+leaves the wait going, the report read again on the back-off the
+README describes while the stream repeats it; with the budget spent,
+or when that read fails, the reported state is raised; an `error`
+that a batched read made while no stream can decide shows ends the
+wait at once). Refused credentials (`AuthenticationError`,
+`ForbiddenError`; the events stream's own refusals as
+`wait` describes), a closed client (`ClientClosedError`),
+a response that breaks the API contract (`BadRequestError`) and
+an unexpected error that is not an SDK error end the wait with their
+own error instead. A sandbox the server no longer finds while waiting
+counts as destroyed: a plain read of it answering 404, a complete
+batched read whose successful answer omits it, or the events stream's not-found, which ends the wait only
+when the stream knew the sandbox (`was_known=true`) or this client
+has already seen a snapshot or event of it (a not-found for an id the
+stream has not seen yet leaves the wait to the batched reads, and one
+from a stream chosen from an earlier API response, a learned endpoint,
+is no answer: the sandbox is subscribed again on its region's stream
+first). A batched read request that fails
+is never a missing sandbox and never completes the delete: a transient
+failure is retried within the budget, and any other ends the wait with
+its error (the request's own 404 as `NotSupportedError`, 501).
+Deleting the sandbox's image or snapshot
 right afterwards may still be refused with 409 for a while:
 `images.delete()` and `snapshots.delete()` retry it when the API
 answers `SANDBOX_TRANSITION_IN_PROGRESS`, and raise a plain
@@ -1946,6 +2527,77 @@ the proxy. `if_match` is the `etag` of the last read or update.
 ```python
 async def reset_network_policy(*, if_match: str) -> NetworkPolicyInfo
 ```
+
+#### AsyncSandbox.create\_process\_exit\_action
+
+```python
+async def create_process_exit_action(*,
+                                     pid: int,
+                                     action: ProcessExitActionKind,
+                                     delay_seconds: int = 0) -> ProcessExitAction
+```
+
+Delete, stop or pause this sandbox when one of its processes exits
+(`POST /sandboxes/{id}/process-exit-action`).
+
+`pid` is the id of a process running in the sandbox (`ProcessInfo.pid`
+of a started process); `delay_seconds` waits that many whole seconds
+(0 to 86400) after it exits before the action runs. The action is armed
+with this client's credential, from outside the sandbox: nothing is
+placed inside it. A `delete` action also needs the permission to delete
+the sandbox. `stop` and `pause` need a persistent sandbox (`pause`:
+Linux, without volumes); on a sandbox with zero data retention they raise
+`FeatureNotEnabledError`.
+
+A sandbox holds one process exit action at a time: arming another raises
+`ConflictError` (cancel the current one first). The sandbox must be
+running; one that is not, or that does not support process exit actions
+yet, raises `ConflictError` too. A sandbox class without them
+(macOS), or `pause` outside Linux, raises
+`NotSupportedForClassError`, and a `pid` that is not a running
+process raises `BadRequestError`. The process is tracked by its
+identity, not its number: a later process that reuses the pid does not
+keep the action from firing. After `ServiceUnavailableError` the
+action may have been armed anyway: read it with
+`get_process_exit_action` before arming again.
+
+#### AsyncSandbox.get\_process\_exit\_action
+
+```python
+async def get_process_exit_action() -> ProcessExitAction
+```
+
+Read this sandbox's process exit action (`GET /sandboxes/{id}/process-exit-action`).
+
+`status` is `"unset"` when none is armed, `"armed"` while the
+process runs or its delay has not elapsed, and `"fired"` once the action
+is being run.
+
+#### AsyncSandbox.cancel\_process\_exit\_action
+
+```python
+async def cancel_process_exit_action(*, if_match: Optional[str] = None) -> None
+```
+
+Cancel this sandbox's process exit action before it fires
+(`DELETE /sandboxes/{id}/process-exit-action`).
+
+Without `if_match`, the armed action is read first and cancelled; none
+armed raises `NotFoundError`; the read needs `read:sandboxes`
+too. With `if_match`, the action's `id`
+(from `create_process_exit_action` or `get_process_exit_action`),
+only that action is cancelled: another one armed since raises
+`PreconditionFailedError` (`STALE_PROCESS_EXIT_ACTION`) and stays
+armed, which can also happen without `if_match` when another action is
+armed between the read and the cancel. `if_match` must be a non-empty
+string of printable ASCII without leading or trailing spaces, or it raises
+`BadRequestError` before any request; the API answers any other id
+that is not an action id with `BadRequestError`.
+
+None armed raises `NotFoundError`; one that has already fired
+raises `ConflictError`. Cancelling a `delete` action, or one whose
+`created_at` is `None`, also needs the permission to delete the
+sandbox.
 
 #### AsyncSandbox.get\_secrets
 
@@ -2125,12 +2777,13 @@ class SandboxEventsConfig()
 
 Configuration for the sandbox-state events hub.
 
-`enabled` — set to `False` (or `DAYTONA_SANDBOX_EVENTS=0`) to fall
-back to long-poll for every wait.  `reconcile_interval` is in seconds
+`enabled` — set to `False` (or `DAYTONA_SANDBOX_EVENTS=0`) to read
+every wait with batched reads instead.  `reconcile_interval` is in seconds
 (`0` / `None` disables the timer).  `idle_close` (seconds) closes
 idle sockets; `None` keeps them open indefinitely.  Many processes that
-share one credential can set `idle_close` to stay under the server's
-per-credential socket limit.
+share one API key (or one user's platform tokens) can set `idle_close`
+to stay under the server's socket limit, which is per API key, or per
+user across that user's platform tokens.
 
 **Attributes**:
 
@@ -2238,11 +2891,19 @@ Timestamps are RFC 3339 strings.
 - `memoryMax` _float_
 - `disk` _float_
 - `diskMax` _float_
-- `sandboxClass` _Literal\['linux', 'macos', 'unknown'\]_
+- `memoryMib` _int_
+- `memoryMaxMib` _int_
+- `diskMib` _int_
+- `diskMaxMib` _int_
+- `sandboxClass` _Literal\['linux', 'macos', 'gpu', 'unknown'\]_
 - `rawSandboxClass` _str_
 - `persistent` _bool_
+- `kvm` _bool_
+- `desktop` _DesktopSettingsJSON_
 - `spot` _bool_
 - `spotEvictedAt` _str_
+- `gpuCount` _int_
+- `gpuType` _str_
 - `lifecyclePolicy` _SandboxLifecycleJSON_
 - `forkedFrom` _str_
 - `reservationId` _str_
@@ -2349,6 +3010,10 @@ class PreviewEndpoint()
 
 A sandbox HTTP preview endpoint.
 
+When `public` is `True`, `url` opens without any credential (see
+`daytona.v2.ports.AsyncPortsService.expose`); otherwise it needs a
+preview token.
+
 **Attributes**:
 
 - `port` _int_
@@ -2375,8 +3040,10 @@ Example — curl a private endpoint::
     link = await sandbox.ports.preview_link(8080)
     # curl -H "X-Daytona-Preview-Token: \<link.token>" \<link.url>
 
-For a shareable URL that works in a browser without extra headers, use
-`daytona.v2.ports.AsyncPortsService.signed_preview_link` instead.
+For a private URL that carries its own token (no headers, time-limited),
+use `daytona.v2.ports.AsyncPortsService.signed_preview_link`. For a
+URL that opens without any credential, expose the port with
+`public=True` (`daytona.v2.ports.AsyncPortsService.expose`).
 
 **Attributes**:
 
@@ -2391,10 +3058,13 @@ For a shareable URL that works in a browser without extra headers, use
 class SignedPreviewLink()
 ```
 
-Self-contained signed URL for one sandbox port.
+Private, time-limited URL for one sandbox port that carries its own token.
 
-The token is embedded in the hostname — no extra headers or credentials are
-needed. The link expires at `expires_at`, which the contract requires
+The token is embedded in the hostname, so no request headers are needed,
+but the URL is not credential-free: anyone who holds it can open the port
+until it expires. For a URL that needs no credential, expose the port with
+`public=True` (`daytona.v2.ports.AsyncPortsService.expose`). The
+link expires at `expires_at`, which the contract requires
 (a response without it is a `BadRequestError`). Expire it early with
 `daytona.v2.ports.AsyncPortsService.expire_signed_preview_links`,
 which expires every signed preview link of the sandbox.
@@ -2486,7 +3156,7 @@ SandboxWaitState = Literal['queued', 'starting', 'started', 'pausing', 'paused',
 ## SandboxClass
 
 ```python
-SandboxClass = Literal['linux', 'macos']
+SandboxClass = Literal['linux', 'macos', 'gpu']
 ```
 
 ## MacBootMode

@@ -1,0 +1,21 @@
+{
+  "name": "docs-example-openai-evals",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Evaluate with OpenAI section.",
+  "scripts": {
+    "start": "tsx evals.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/azure": "catalog:",
+    "@ai-sdk/openai": "catalog:",
+    "@arizeai/phoenix-evals": "workspace:*",
+    "ai": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

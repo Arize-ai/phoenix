@@ -42,10 +42,10 @@ import { Daytona } from '@daytona/sdk'
 const daytona = new Daytona()
 
 // Using explicit configuration
-const daytonaWithConfig = new Daytona({
-  apiKey: 'YOUR_API_KEY',
-  requestTimeoutSeconds: 30,
-})
+const daytonaWithConfig = new Daytona({ // [!code highlight]
+  apiKey: 'YOUR_API_KEY', // [!code highlight] [!code word:apiKey:1]
+  requestTimeoutSeconds: 30, // [!code highlight] [!code word:requestTimeoutSeconds:1]
+}) // [!code highlight]
 const sandbox = await daytonaWithConfig.v2.create({ region: 'us' })
 await daytonaWithConfig.v2.delete(sandbox)
 ```
@@ -75,7 +75,7 @@ async function main() {
   const daytona = new Daytona()
 
   // Create a new sandbox
-  const sandbox = await daytona.v2.create({ waitSeconds: 60 })
+  const sandbox = await daytona.v2.create({ waitSeconds: 60 }) // [!code highlight] [!code word:create:1]
 
   // Execute a command
   const result = await sandbox.exec('echo "Hello, World!"')
@@ -114,7 +114,10 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Desktop](./reference/desktop.md)
+- [ProcessExitAction](./reference/process-exit-action.md)
 - [Registries](./reference/registries.md)
+- [SandboxMcp](./reference/sandbox-mcp.md)
 - [Types](./reference/types.md)
 - [Shared errors](./reference/shared-errors.md)
 - [Errors](./reference/errors.md)

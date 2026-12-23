@@ -3,19 +3,18 @@ import { Suspense, useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
 
-import {
-  Dialog,
-  DialogContent,
-  Flex,
-  Loading,
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components";
+import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
+import { DialogContent, Flex, Loading } from "@phoenix/components";
 import type { ViewportModalOverlayProps } from "@phoenix/components";
 import type { CreateBuiltInDatasetEvaluatorSlideover_CreateDatasetBuiltinEvaluatorMutation } from "@phoenix/components/dataset/__generated__/CreateBuiltInDatasetEvaluatorSlideover_CreateDatasetBuiltinEvaluatorMutation.graphql";
 import type { CreateBuiltInDatasetEvaluatorSlideover_evaluatorQuery } from "@phoenix/components/dataset/__generated__/CreateBuiltInDatasetEvaluatorSlideover_evaluatorQuery.graphql";
 import { EditBuiltInEvaluatorDialogContent } from "@phoenix/components/evaluators/EditBuiltInEvaluatorDialogContent";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
+import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
+import { useEvaluatorFormDirtyCheck } from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import {
   buildOutputConfigsInput,
   normalizeInputMapping,
@@ -47,55 +46,57 @@ export function CreateBuiltInDatasetEvaluatorSlideover({
   datasetId: string;
 } & Omit<ViewportModalOverlayProps, "children">) {
   return (
-    <ViewportModalOverlay {...props}>
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label="Add evaluator to dataset">
-          {({ close }) => (
-            <DialogContent
-              css={css`
-                min-height: 300px;
-              `}
-            >
-              <Suspense
-                fallback={
-                  <Flex flex={1} alignItems="center">
-                    <Loading />
-                  </Flex>
-                }
-              >
-                {evaluatorId && (
-                  <EvaluatorPlaygroundProvider>
-                    <CreateBuiltInDatasetEvaluatorSlideoverContent
-                      evaluatorId={evaluatorId}
-                      onClose={close}
-                      onEvaluatorCreated={onEvaluatorCreated}
-                      datasetId={datasetId}
-                      updateConnectionIds={updateConnectionIds}
-                    />
-                  </EvaluatorPlaygroundProvider>
-                )}
-              </Suspense>
-            </DialogContent>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title="Add built-in evaluator" {...props}>
+      {(close, registerDirtyCheck) => (
+        <DialogContent
+          css={css`
+            min-height: 300px;
+          `}
+        >
+          <Suspense
+            fallback={
+              <Flex flex={1} alignItems="center">
+                <Loading />
+              </Flex>
+            }
+          >
+            {evaluatorId && (
+              <EvaluatorPlaygroundProvider>
+                <CreateBuiltInDatasetEvaluatorSlideoverContent
+                  evaluatorId={evaluatorId}
+                  onClose={close}
+                  registerDirtyCheck={registerDirtyCheck}
+                  onEvaluatorCreated={onEvaluatorCreated}
+                  datasetId={datasetId}
+                  updateConnectionIds={updateConnectionIds}
+                />
+              </EvaluatorPlaygroundProvider>
+            )}
+          </Suspense>
+        </DialogContent>
+      )}
+    </EvaluatorSlideover>
   );
 }
 
 function CreateBuiltInDatasetEvaluatorSlideoverContent({
   evaluatorId,
   onClose,
+  registerDirtyCheck,
   onEvaluatorCreated,
   datasetId,
   updateConnectionIds,
 }: {
   evaluatorId: string;
   onClose: () => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
   datasetId: string;
   updateConnectionIds: string[];
 }) {
+  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
+    registerDirtyCheck,
+  });
   const notifySuccess = useNotifySuccess();
   const [error, setError] = useState<string | undefined>(undefined);
 
@@ -157,6 +158,11 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
                 edgeTypeName: "DatasetEvaluatorEdge"
               ) {
               id
+              # The dataset's Evaluators tab counts its evaluators.
+              dataset {
+                id
+                evaluatorCount
+              }
               ...PlaygroundDatasetSection_evaluator
               ...DatasetEvaluatorsTable_row
             }
@@ -207,7 +213,9 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
     );
   }
 
-  const onAddEvaluator = (store: EvaluatorStoreInstance) => {
+  const onAddEvaluator = (
+    store: EvaluatorStoreInstance
+  ): Promise<EvaluatorSubmitResult> => {
     setError(undefined);
     const {
       evaluator: { inputMapping, name, description },
@@ -216,48 +224,58 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
 
     const normalizedDescription = description.trim();
 
-    createDatasetBuiltInEvaluator({
-      variables: {
-        input: {
-          datasetId,
-          evaluatorId: evaluator.id,
-          name,
-          inputMapping: normalizeInputMapping(inputMapping),
-          outputConfigs: buildOutputConfigsInput(outputConfigs),
-          description: normalizedDescription,
+    return new Promise((resolve) =>
+      createDatasetBuiltInEvaluator({
+        variables: {
+          input: {
+            datasetId,
+            evaluatorId: evaluator.id,
+            name,
+            inputMapping: normalizeInputMapping(inputMapping),
+            outputConfigs: buildOutputConfigsInput(outputConfigs),
+            description: normalizedDescription,
+          },
+          connectionIds: updateConnectionIds,
         },
-        connectionIds: updateConnectionIds,
-      },
-      onCompleted: (response) => {
-        const createdId = response.createDatasetBuiltinEvaluator.evaluator.id;
-        onEvaluatorCreated?.(createdId);
-        notifySuccess({
-          title: "Evaluator created",
-          message: "The evaluator has been added to the dataset.",
-        });
-        onClose();
-      },
-      onError: (error) => {
-        setError(
-          getErrorMessagesFromRelayMutationError(error)?.join("\n") ??
-            error.message
-        );
-      },
-    });
+        onCompleted: (response) => {
+          const createdId = response.createDatasetBuiltinEvaluator.evaluator.id;
+          onEvaluatorCreated?.(createdId);
+          notifySuccess({
+            title: "Evaluator created",
+          });
+          onClose();
+          resolve({
+            ok: true,
+            acceptedBy: "user",
+            evaluator: { id: createdId, name },
+          });
+        },
+        onError: (error) => {
+          const message =
+            getErrorMessagesFromRelayMutationError(error)?.join("\n") ??
+            error.message;
+          setError(message);
+          resolve({ ok: false, error: message });
+        },
+      })
+    );
   };
 
   return (
     <EvaluatorStoreProvider initialState={initialState}>
-      {({ store }) => (
-        <EditBuiltInEvaluatorDialogContent
-          onClose={onClose}
-          evaluatorInputSchema={evaluator.inputSchema}
-          onSubmit={() => onAddEvaluator(store)}
-          isSubmitting={isCreatingDatasetBuiltInEvaluator}
-          mode="create"
-          error={error}
-        />
-      )}
+      {({ store }) => {
+        trackStoreForDirtyCheck(store);
+        return (
+          <EditBuiltInEvaluatorDialogContent
+            onClose={onClose}
+            evaluatorInputSchema={evaluator.inputSchema}
+            onSubmit={() => onAddEvaluator(store)}
+            isSubmitting={isCreatingDatasetBuiltInEvaluator}
+            mode="create"
+            error={error}
+          />
+        );
+      }}
     </EvaluatorStoreProvider>
   );
 }

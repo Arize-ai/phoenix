@@ -1,6 +1,6 @@
 {
   "name": "@arizeai/phoenix-client",
-  "version": "8.1.0",
+  "version": "8.2.1",
   "description": "A client for the Phoenix API",
   "keywords": [
     "arize",
@@ -81,6 +81,10 @@
       "import": "./dist/esm/datasets/index.js",
       "require": "./dist/src/datasets/index.js"
     },
+    "./evaluators": {
+      "import": "./dist/esm/evaluators/index.js",
+      "require": "./dist/src/evaluators/index.js"
+    },
     "./vitest": {
       "types": "./dist/src/vitest/index.d.ts",
       "import": "./dist/esm/vitest/index.js",
@@ -127,6 +131,7 @@
     "@arizeai/phoenix-config": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
     "async": "^3.2.6",
+    "mustache": "^4.2.0",
     "openapi-fetch": "^0.17.0",
     "tiny-invariant": "^1.3.3",
     "zod": "^4.6.7"
@@ -140,11 +145,12 @@
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@types/async": "^3.2.26",
+    "@types/mustache": "^4.2.6",
     "@types/node": "^26.6.6",
     "ai": "^7.0.152",
     "dotenv": "^17.4.2",
     "jest": "^30.5.2",
-    "openai": "^6.49.0",
+    "openai": "^7.74.1",
     "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.15",
     "vitest": "^5.1.0"

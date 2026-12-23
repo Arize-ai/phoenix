@@ -1,10 +1,10 @@
 # Computer Use (Go SDK)
 
-Programmatic control of desktop environments within Daytona sandboxes.
+Desktop control for agents, through screenshots, mouse, and keyboard.
 
 Computer use is the control of a graphical desktop in a sandbox by an AI agent or a program, through screenshots and mouse and keyboard input. The desktop runs inside the sandbox, so an agent operates desktop applications and websites built only for people, isolated from the computers and accounts of its users.
 
-Daytona runs the desktop of a sandbox as a virtual display inside it, from a start of Computer Use to its stop. Application windows live in that display and do not survive a restart. A reboot of the sandbox leaves the desktop stopped until Computer Use starts again.
+Daytona runs the desktop of a sandbox as a virtual display inside it, from a start of Computer Use to its stop. Application windows live in that display, and programs in the sandbox see it as their screen.
 
 Use Computer Use to build agents that operate desktop applications, or to test the interface of a GUI application. To watch the desktop or take it over while an agent works, connect to it through [VNC](./vnc-access.md).
 
@@ -32,15 +32,15 @@ Use Computer Use to build agents that operate desktop applications, or to test t
 
 Computer Use is used when a task needs a graphical desktop instead of an API or a shell.
 
-- **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications. The desktop stack ships with the sandbox runtime, so it works on any Linux sandbox image. All Computer Use calls go through the toolbox API and require an API key with the sandbox write permission or a sandbox access token with the desktop or toolbox operation.
+- **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications.
 
-- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Full-screen and region screenshots return a PNG image. The virtual display runs at 1280x720 unless start sets another resolution.
+- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Each screenshot shows the result of the last action, so a test checks what a person at the desktop would see.
 
-- **Browser automation.** A browser on the sandbox desktop is driven through mouse and keyboard input, for sites that have no API. Typing sends any text, including symbols and non-ASCII characters. A delay between characters slows typing for applications that drop fast input.
+- **Browser automation.** A browser on the sandbox desktop is driven through mouse and keyboard input, for sites that have no API.
 
-- **Agents on Windows and macOS.** Windows and macOS sandboxes provide screenshots, mouse and keyboard input, the accessibility tree, and screen recordings through the same API. On Windows, a desktop session must be open. When that session ends or another session replaces it, the desktop fails with a cause that names the reason.
+- **Agents on Windows and macOS.** Windows and macOS sandboxes provide screenshots, mouse and keyboard input, the accessibility tree, and screen recordings through the same API.
 
-- **Human in the loop.** A person watches or takes over the same desktop through VNC while an agent works. Starting Computer Use also starts the x11vnc server. The VNC server runs in shared mode, so several viewers attach to the same desktop at once.
+- **Human in the loop.** A person watches or takes over the same desktop through VNC while an agent works.
 
 ## Start Computer Use
 
@@ -77,7 +77,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := sandbox.ComputerUse().Start(ctx, nil)
+	result, err := sandbox.ComputerUse().Start(ctx, nil) // [!code highlight] [!code word:ComputerUse().Start:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -94,7 +94,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+| `Environment` | Sets the desktop environment of a sandbox.<br />**Default:** the environment last selected by a start or restart, or `daytona.ComputerUseEnvironmentXFCE`<br />**Value:** `daytona.ComputerUseEnvironmentXFCE` or `daytona.ComputerUseEnvironmentGNOME` |
+| `Resolution` | Sets the desktop resolution of a sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+
+> **Notes:**
+>
+> - **Compatibility:** A start cannot change the settings of a running desktop, so change them with a [restart](#restart-computer-use).
+> - **Effects:** The request also starts the x11vnc server that [VNC access](./vnc-access.md) connects to. A reboot of the sandbox leaves the desktop stopped, so start it again after each reboot.
 
 ## Stop Computer Use
 
@@ -129,13 +135,17 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := sandbox.ComputerUse().Stop(ctx)
+	result, err := sandbox.ComputerUse().Stop(ctx) // [!code highlight] [!code word:ComputerUse().Stop:1]
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("Computer use processes stopped:", result.Message)
 }
 ```
+
+> **Notes:**
+>
+> - **Effects:** The request closes every application window and ends every running recording. Finished recordings stay available to [download](#download-recording).
 
 ## Restart Computer Use
 
@@ -175,7 +185,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := sandbox.ComputerUse().Restart(ctx, nil)
+	result, err := sandbox.ComputerUse().Restart(ctx, nil) // [!code highlight] [!code word:ComputerUse().Restart:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -185,7 +195,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+| `Environment` | Sets the desktop environment of a sandbox.<br />**Default:** the environment last selected by a start or restart, or `daytona.ComputerUseEnvironmentXFCE`<br />**Value:** `daytona.ComputerUseEnvironmentXFCE` or `daytona.ComputerUseEnvironmentGNOME` |
+| `Resolution` | Sets the desktop resolution of a sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+
+> **Notes:**
+>
+> - **Effects:** The request closes every application window and ends every running recording. A restart of a stopped desktop starts it.
 
 ## Get status
 
@@ -206,14 +221,21 @@ Get the status of the desktop to learn whether it accepts actions. A desktop mov
 | **`start_interrupted`**       | The add-on died while the desktop was being created.                                          |
 | **`state_corrupt`**           | Retained desktop state could not be read or validated.                                        |
 | **`state_persistence_failed`** | A state transition could not be persisted.                                                    |
-| **`session_ended`**           | Windows and macOS only. The interactive desktop session ended or left the console.            |
-| **`session_replaced`**        | Windows only. Another interactive desktop session replaced the one the desktop was bound to.  |
+| **`session_ended`**           | The interactive desktop session ended or left the console.            |
+| **`session_replaced`**        | Another interactive desktop session replaced the one the desktop was bound to.  |
 
 | **Python**       | **TypeScript**  | **Go**          | **Description**                      |
 | ---------------- | --------------- | --------------- | ------------------------------------ |
 | `raw_status`     | `rawStatus`     | `RawStatus`     | The status value the API returned.   |
 | `raw_desktop`    | `rawDesktop`    | `RawDesktop`    | The desktop value the API returned.  |
 | `cause.raw_code` | `cause.rawCode` | `Cause.RawCode` | The cause code the API returned.     |
+| `resolution`     | `resolution`    | `Resolution`    | The resolution the desktop runs at, or the one the next start uses. |
+| `environment`    | `environment`   | `Environment`   | The desktop environment of the desktop, or the one the next start uses. |
+| `raw_environment` | `rawEnvironment` | `RawEnvironment` | The environment value the API returned. |
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the running Linux sandbox
+3. Open the **Desktop** tab
 
 **main.go:**
 
@@ -241,7 +263,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	status, err := sandbox.ComputerUse().Status(ctx)
+	status, err := sandbox.ComputerUse().Status(ctx) // [!code highlight] [!code word:ComputerUse().Status:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -251,6 +273,10 @@ func main() {
 	}
 }
 ```
+
+> **Notes:**
+>
+> - **Recovery:** If the desktop is failed, [restart Computer Use](#restart-computer-use).
 
 ## Get process status
 
@@ -285,7 +311,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	xvfbStatus, err := sandbox.ComputerUse().Addons().ProcessStatus(ctx, "xvfb")
+	xvfbStatus, err := sandbox.ComputerUse().Addons().ProcessStatus(ctx, "xvfb") // [!code highlight] [!code word:ComputerUse().Addons().ProcessStatus:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -341,7 +367,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	statuses, err := sandbox.ComputerUse().Addons().Status(ctx)
+	statuses, err := sandbox.ComputerUse().Addons().Status(ctx) // [!code highlight] [!code word:ComputerUse().Addons().Status:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -355,9 +381,13 @@ func main() {
 }
 ```
 
+> **Notes:**
+>
+> - **Effects:** The response is empty while Computer Use is stopped.
+
 ## Restart process
 
-Restart a process to bring one part of a desktop back without tearing down the rest. A process supervisor restarts the programs it watches when they exit, and stops after a set number of fast failures so that a broken program does not restart forever.
+Restart a process to bring one part of a desktop back without tearing down the rest. A process supervisor restarts the programs it watches when they exit, and gives up on a program that keeps failing so that it does not restart forever.
 
 **main.go:**
 
@@ -388,7 +418,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := sandbox.ComputerUse().Addons().Restart(ctx, "wm")
+	result, err := sandbox.ComputerUse().Addons().Restart(ctx, "wm") // [!code highlight] [!code word:ComputerUse().Addons().Restart:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -399,6 +429,11 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `wm`, or `x11vnc` |
+
+> **Notes:**
+>
+> - **Limits:** A process that exits 6 times in a row within 30 seconds of its start stops restarting and is marked failed.
+> - **Effects:** The request clears the failed mark of the process and resets its restart attempts.
 
 ## Get process logs
 
@@ -433,7 +468,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	logs, err := sandbox.ComputerUse().Addons().Logs(ctx, "x11vnc")
+	logs, err := sandbox.ComputerUse().Addons().Logs(ctx, "x11vnc") // [!code highlight] [!code word:ComputerUse().Addons().Logs:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -444,6 +479,10 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc` |
+
+> **Notes:**
+>
+> - **Effects:** The response also holds the output of earlier runs of the process, and it stays readable after Computer Use stops or fails to start.
 
 ## Get process errors
 
@@ -478,7 +517,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	errors, err := sandbox.ComputerUse().Addons().Errors(ctx, "x11vnc")
+	errors, err := sandbox.ComputerUse().Addons().Errors(ctx, "x11vnc") // [!code highlight] [!code word:ComputerUse().Addons().Errors:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -489,6 +528,10 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc` |
+
+> **Notes:**
+>
+> - **Effects:** The response also holds the output of earlier runs of the process, and it stays readable after Computer Use stops or fails to start.
 
 ## Mouse operations
 
@@ -526,7 +569,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	_, err = sandbox.ComputerUse().Mouse().Click(ctx, daytona.ComputerUsePoint{X: 100, Y: 200}, nil)
+	_, err = sandbox.ComputerUse().Mouse().Click(ctx, daytona.ComputerUsePoint{X: 100, Y: 200}, nil) // [!code highlight] [!code word:ComputerUse().Mouse().Click:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -574,7 +617,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := sandbox.ComputerUse().Mouse().Move(ctx, daytona.ComputerUsePoint{X: 100, Y: 200})
+	result, err := sandbox.ComputerUse().Mouse().Move(ctx, daytona.ComputerUsePoint{X: 100, Y: 200}) // [!code highlight] [!code word:ComputerUse().Mouse().Move:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -621,10 +664,10 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := sandbox.ComputerUse().Mouse().Drag(ctx, daytona.ComputerUseDrag{
-		Start: daytona.ComputerUsePoint{X: 50, Y: 50},
-		End:   daytona.ComputerUsePoint{X: 150, Y: 150},
-	}, &daytona.ComputerUseDragOptions{Button: daytona.ComputerUseMouseButtonLeft})
+	result, err := sandbox.ComputerUse().Mouse().Drag(ctx, daytona.ComputerUseDrag{ // [!code highlight] [!code word:ComputerUse().Mouse().Drag:1]
+		Start: daytona.ComputerUsePoint{X: 50, Y: 50}, // [!code highlight]
+		End:   daytona.ComputerUsePoint{X: 150, Y: 150}, // [!code highlight]
+	}, &daytona.ComputerUseDragOptions{Button: daytona.ComputerUseMouseButtonLeft}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -672,10 +715,10 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := sandbox.ComputerUse().Mouse().Scroll(ctx, daytona.ComputerUseScroll{
-		Position:  daytona.ComputerUsePoint{X: 100, Y: 200},
-		Direction: daytona.ComputerUseScrollDown,
-	}, nil)
+	result, err := sandbox.ComputerUse().Mouse().Scroll(ctx, daytona.ComputerUseScroll{ // [!code highlight] [!code word:ComputerUse().Mouse().Scroll:1]
+		Position:  daytona.ComputerUsePoint{X: 100, Y: 200}, // [!code highlight]
+		Direction: daytona.ComputerUseScrollDown, // [!code highlight]
+	}, nil) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -723,7 +766,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	position, err := sandbox.ComputerUse().Mouse().Position(ctx)
+	position, err := sandbox.ComputerUse().Mouse().Position(ctx) // [!code highlight] [!code word:ComputerUse().Mouse().Position:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -767,7 +810,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.ComputerUse().Keyboard().Type(ctx, "Hello, World!", nil)
+	err = sandbox.ComputerUse().Keyboard().Type(ctx, "Hello, World!", nil) // [!code highlight] [!code word:ComputerUse().Keyboard().Type:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -777,7 +820,7 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `text` | Sets the text to type.<br />**Required**<br />**Maximum:** 4096 Unicode code points |
-| `Delay` | Sets the pause between characters, rounded up to whole milliseconds.<br />**Default:** `0`<br />**Minimum:** `0`<br />**Maximum:** `time.Second`<br />**Format:** a time.Duration |
+| `Delay` | Sets the pause between characters, rounded up to whole milliseconds.<br />**Default:** `0`<br />**Minimum:** `0`<br />**Maximum:** `time.Second`, or 25 seconds divided by the number of characters in text when that is lower<br />**Format:** a time.Duration |
 
 ### Press
 
@@ -811,7 +854,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.ComputerUse().Keyboard().Key(ctx, "enter", nil)
+	err = sandbox.ComputerUse().Keyboard().Key(ctx, "enter", nil) // [!code highlight] [!code word:ComputerUse().Keyboard().Key:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -855,7 +898,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = sandbox.ComputerUse().Keyboard().Hotkey(ctx, "ctrl+c")
+	err = sandbox.ComputerUse().Keyboard().Hotkey(ctx, "ctrl+c") // [!code highlight] [!code word:ComputerUse().Keyboard().Hotkey:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -870,7 +913,7 @@ func main() {
 
 Key names are the words that identify keys in keyboard input, such as enter for the Enter key. A key name stands for a physical key, while a single character stands for the key that produces it.
 
-The key names of a sandbox desktop are case-insensitive, and several keys have aliases that press the same key. A single character keeps its case, so an uppercase A presses Shift and a, while a lowercase a presses a alone.
+The key names of a sandbox desktop are the vocabulary that its key presses and hotkeys share, so one name presses the same key in both. The application with focus receives a named key as it would a key from a physical keyboard.
 
 Use these names for the key of a [press](#press) and for each key of a [hotkey](#press-a-hotkey). For a character outside the keymap of the display, use [type](#type) instead.
 
@@ -881,7 +924,7 @@ Use these names for the key of a [press](#press) and for each key of a [hotkey](
 | Navigation    | `home`, `end`, `pageup` (alias `page_up`), `pagedown` (alias `page_down`), `insert`, `up`, `down`, `left`, `right` |
 | Function keys | `f1` through `f12`                                                                                            |
 | Symbols       | `minus`, `plus`, `equal` (alias `equals`)                                                                     |
-| Characters    | Any single character in the keymap of the display, for example `a`, `A`, `5`, `/`, `-`. In press and hotkey, a character outside the keymap returns `400`; use [type](#type) for it. In the keys parameter, write `plus` for `+`. |
+| Characters    | Any single character in the keymap of the display, for example `a`, `A`, `5`, `/`, `-`. A character keeps its case, so `A` presses Shift and `a`, while the key names in the other rows ignore case. In press and hotkey, a character outside the keymap returns `400`; use [type](#type) for it. In the keys parameter, write `plus` for `+`. |
 
 ## Accessibility operations
 
@@ -938,7 +981,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	tree, err := sandbox.ComputerUse().A11y().Tree(ctx, daytona.ComputerUseA11yScopeFocused, nil)
+	tree, err := sandbox.ComputerUse().A11y().Tree(ctx, daytona.ComputerUseA11yScopeFocused, nil) // [!code highlight] [!code word:ComputerUse().A11y().Tree:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -950,7 +993,11 @@ func main() {
 | --- | --- |
 | `scope` | Sets the root of the search.<br />**Required**<br />**Value:** `daytona.ComputerUseA11yScopeFocused`, `daytona.ComputerUseA11yScopePID`, or `daytona.ComputerUseA11yScopeAll` |
 | `MaxDepth` | Limits the depth below the root.<br />**Default:** `256`<br />**Minimum:** `0`<br />**Maximum:** `256`<br />**Value:** `0` for the root only |
-| `PID` | Selects the application by the ID of its process. |
+| `PID` | Selects the application by the ID of its process.<br />**Only with:** scope `daytona.ComputerUseA11yScopePID` |
+
+> **Notes:**
+>
+> - **Limits:** A tree holds at most 2000 nodes and takes at most 2 seconds to read, so a larger tree comes back cut short and marked truncated.
 
 ### Find nodes
 
@@ -992,10 +1039,10 @@ func main() {
 	}
 
 	role, name := "button", "Submit"
-	buttons, err := sandbox.ComputerUse().A11y().Find(ctx, daytona.ComputerUseA11yScopeFocused, &daytona.ComputerUseA11yFindOptions{
-		Role: &role,
-		Name: &name,
-	})
+	buttons, err := sandbox.ComputerUse().A11y().Find(ctx, daytona.ComputerUseA11yScopeFocused, &daytona.ComputerUseA11yFindOptions{ // [!code highlight] [!code word:ComputerUse().A11y().Find:1]
+		Role: &role, // [!code highlight]
+		Name: &name, // [!code highlight]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1011,9 +1058,13 @@ func main() {
 | `Limit` | Caps the number of matches.<br />**Default:** `50`<br />**Value:** `0` or less for the default |
 | `Name` | Matches the accessible name. |
 | `NameMatch` | Sets how Name is compared.<br />**Default:** `daytona.ComputerUseA11yNameMatchExact`<br />**Value:** `daytona.ComputerUseA11yNameMatchExact`, `daytona.ComputerUseA11yNameMatchSubstring`, or `daytona.ComputerUseA11yNameMatchRegex`, with the regex mode taking a valid regular expression in Name |
-| `PID` | Selects the application by the ID of its process. |
+| `PID` | Selects the application by the ID of its process.<br />**Only with:** scope `daytona.ComputerUseA11yScopePID` |
 | `Role` | Matches the node role exactly. |
 | `States` | Requires every listed state on the node.<br />**Format:** a list of state names<br />**Value:** the [node states](#find-nodes) |
+
+> **Notes:**
+>
+> - **Limits:** A search visits at most 5000 nodes in at most 2 seconds, so a larger search comes back cut short and marked truncated.
 
 ### Focus node
 
@@ -1057,7 +1108,7 @@ func main() {
 	}
 	node := found.Matches[0]
 
-	if err = sandbox.ComputerUse().A11y().Focus(ctx, node.ID); err != nil {
+	if err = sandbox.ComputerUse().A11y().Focus(ctx, node.ID); err != nil { // [!code highlight] [!code word:ComputerUse().A11y().Focus:1]
 		log.Fatal(err)
 	}
 }
@@ -1109,7 +1160,7 @@ func main() {
 	}
 	node := found.Matches[0]
 
-	if err = sandbox.ComputerUse().A11y().Invoke(ctx, node.ID, nil); err != nil {
+	if err = sandbox.ComputerUse().A11y().Invoke(ctx, node.ID, nil); err != nil { // [!code highlight] [!code word:ComputerUse().A11y().Invoke:1]
 		log.Fatal(err)
 	}
 }
@@ -1160,7 +1211,7 @@ func main() {
 		log.Fatal(err)
 	}
 	node := found.Matches[0]
-	if err = sandbox.ComputerUse().A11y().SetValue(ctx, node.ID, "hello"); err != nil {
+	if err = sandbox.ComputerUse().A11y().SetValue(ctx, node.ID, "hello"); err != nil { // [!code highlight] [!code word:ComputerUse().A11y().SetValue:1]
 		log.Fatal(err)
 	}
 }
@@ -1209,7 +1260,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, nil)
+	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, nil) // [!code highlight] [!code word:ComputerUse().Screen().Screenshot:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1253,9 +1304,9 @@ func main() {
 		log.Fatal(err)
 	}
 
-	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, &daytona.ComputerUseScreenshotOptions{
-		Region: &daytona.ComputerUseRegion{X: 100, Y: 100, Width: 300, Height: 200},
-	})
+	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, &daytona.ComputerUseScreenshotOptions{ // [!code highlight]
+		Region: &daytona.ComputerUseRegion{X: 100, Y: 100, Width: 300, Height: 200}, // [!code highlight] [!code word:Region\::1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1301,10 +1352,10 @@ func main() {
 	}
 
 	quality := 80
-	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, &daytona.ComputerUseScreenshotOptions{
-		Format:  daytona.ComputerUseScreenshotJPEG,
-		Quality: &quality,
-	})
+	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, &daytona.ComputerUseScreenshotOptions{ // [!code highlight]
+		Format:  daytona.ComputerUseScreenshotJPEG, // [!code highlight] [!code word:Format:1]
+		Quality: &quality, // [!code highlight] [!code word:Quality:1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1353,11 +1404,11 @@ func main() {
 	}
 
 	quality := 80
-	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, &daytona.ComputerUseScreenshotOptions{
-		Region:  &daytona.ComputerUseRegion{X: 0, Y: 0, Width: 800, Height: 600},
-		Format:  daytona.ComputerUseScreenshotJPEG,
-		Quality: &quality,
-	})
+	screenshot, err := sandbox.ComputerUse().Screen().Screenshot(ctx, &daytona.ComputerUseScreenshotOptions{ // [!code highlight]
+		Region:  &daytona.ComputerUseRegion{X: 0, Y: 0, Width: 800, Height: 600}, // [!code highlight] [!code word:Region\::1]
+		Format:  daytona.ComputerUseScreenshotJPEG, // [!code highlight] [!code word:Format:1]
+		Quality: &quality, // [!code highlight] [!code word:Quality:1]
+	}) // [!code highlight]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1393,12 +1444,12 @@ Screen recording is the capture of a desktop as a video over time. A recording s
 | `duration_limit_reached` | The 15 minute cap was hit. The recording keeps this status once the file is finalized. |
 | `size_limit_reached`     | The 512 MiB cap was hit. The recording keeps this status once the file is finalized.  |
 | `completed`              | Terminal. The file is ready to download.                                             |
-| `interrupted`            | Terminal. The encoder did not exit after a stop or a cap and was killed; the file may be incomplete. |
-| `failed`                 | Terminal. The encoder exited on its own with an error, or the file is smaller than 1 KiB. The file is deleted, so download returns `404`. |
+| `interrupted`            | Terminal. The recording was cut off before the encoder finished the file, for example because the encoder was killed after a stop or a cap. The partial file is kept. |
+| `failed`                 | Terminal. The encoder exited with an error, or the file is smaller than 1 KiB. The partial file of an encoder that failed after a stop or a cap is kept. Otherwise the file is deleted, so download returns `404`. |
 
 ### Start recording
 
-Start a recording to capture what happens on the desktop from that moment until the recording ends. A label in the file name tells the recordings apart later.
+Start a recording to capture what happens on the desktop from that moment until the recording ends. A recording is a video file that grows while the capture runs.
 
 **main.go:**
 
@@ -1429,7 +1480,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	recording, err := sandbox.ComputerUse().Recordings().Start(ctx, nil)
+	recording, err := sandbox.ComputerUse().Recordings().Start(ctx, nil) // [!code highlight] [!code word:ComputerUse().Recordings().Start:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1439,7 +1490,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Label` | Sets the prefix of the file name.<br />**Default:** `recording`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore |
+| `Label` | Sets the prefix of the file name.<br />**Default:** `"recording"`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore |
+
+> **Notes:**
+>
+> - **Limits:** A desktop runs at most 2 recordings at once. A recording ends on its own after 15 minutes or 512 MiB.
+> - **Effects:** The desktop keeps the 20 newest finished recordings and deletes the files of older ones.
 
 ### Stop recording
 
@@ -1479,7 +1535,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	stoppedRecording, err := sandbox.ComputerUse().Recordings().Stop(ctx, recording.ID)
+	stoppedRecording, err := sandbox.ComputerUse().Recordings().Stop(ctx, recording.ID) // [!code highlight] [!code word:ComputerUse().Recordings().Stop:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1494,9 +1550,13 @@ func main() {
 | --- | --- |
 | `id` | Sets the recording to stop.<br />**Required**<br />**Format:** a recording ID |
 
+> **Notes:**
+>
+> - **Effects:** The response holds the final status, so use the file only when the status is `completed`, `duration_limit_reached`, or `size_limit_reached`.
+
 ### List recordings
 
-List recordings to find the recordings that a desktop holds. A list shows recordings that are still running next to finished ones, with the status of each.
+List recordings to find the recordings that a desktop holds. A list returns the stored records of one kind of resource.
 
 **main.go:**
 
@@ -1527,7 +1587,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	recordings, err := sandbox.ComputerUse().Recordings().List(ctx)
+	recordings, err := sandbox.ComputerUse().Recordings().List(ctx) // [!code highlight] [!code word:ComputerUse().Recordings().List:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1537,6 +1597,10 @@ func main() {
 	}
 }
 ```
+
+> **Notes:**
+>
+> - **Effects:** The list also holds failed recordings and recordings that are still capturing, so check the status and end time of each before you use its file.
 
 ### Get recording
 
@@ -1576,7 +1640,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	recordingDetail, err := sandbox.ComputerUse().Recordings().Get(ctx, recording.ID)
+	recordingDetail, err := sandbox.ComputerUse().Recordings().Get(ctx, recording.ID) // [!code highlight] [!code word:ComputerUse().Recordings().Get:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1591,6 +1655,10 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the recording to get.<br />**Required**<br />**Format:** a recording ID |
+
+> **Notes:**
+>
+> - **Effects:** A recording without an end time is still capturing, so wait for the end time before you use its file.
 
 ### Delete recording
 
@@ -1630,7 +1698,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if err = sandbox.ComputerUse().Recordings().Delete(ctx, recording.ID); err != nil {
+	if err = sandbox.ComputerUse().Recordings().Delete(ctx, recording.ID); err != nil { // [!code highlight] [!code word:ComputerUse().Recordings().Delete:1]
 		log.Fatal(err)
 	}
 	fmt.Println("Recording deleted successfully")
@@ -1640,6 +1708,10 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the recording to delete.<br />**Required**<br />**Format:** a recording ID |
+
+> **Notes:**
+>
+> - **Effects:** The request stops a recording that is still capturing before it deletes the file.
 
 ### Download recording
 
@@ -1683,7 +1755,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	data, err := sandbox.ComputerUse().Recordings().Download(ctx, recording.ID, nil)
+	data, err := sandbox.ComputerUse().Recordings().Download(ctx, recording.ID, nil) // [!code highlight] [!code word:ComputerUse().Recordings().Download:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1698,6 +1770,11 @@ func main() {
 | --- | --- |
 | `id` | Sets the recording to download.<br />**Required**<br />**Format:** a recording ID |
 | `MaxResponseBytes` | Sets the response size cap for this call in bytes.<br />**Default:** the client's cap, 1 GiB unless the client sets another<br />**Value:** `daytona.NoLimit` for no limit |
+
+> **Notes:**
+>
+> - **Prerequisites:** The recording must have ended with a status of `completed`, `duration_limit_reached`, or `size_limit_reached`.
+> - **Compatibility:** The client holds the whole file in memory, so download a large recording from its file path with a [large file download](./file-system-operations.md#download-large-files).
 
 ## Display operations
 
@@ -1736,7 +1813,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	displays, err := sandbox.ComputerUse().Displays().Info(ctx)
+	displays, err := sandbox.ComputerUse().Displays().Info(ctx) // [!code highlight] [!code word:ComputerUse().Displays().Info:1]
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1780,7 +1857,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	windows, err := sandbox.ComputerUse().Displays().Windows(ctx)
+	windows, err := sandbox.ComputerUse().Displays().Windows(ctx) // [!code highlight] [!code word:ComputerUse().Displays().Windows:1]
 	if err != nil {
 		log.Fatal(err)
 	}

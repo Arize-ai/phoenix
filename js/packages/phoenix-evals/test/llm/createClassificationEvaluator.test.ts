@@ -235,4 +235,36 @@ describe("createClassificationEvaluator", () => {
     await firstProvider.shutdown();
     await secondProvider.shutdown();
   });
+
+  it("tags an LLM-backed evaluator with the LLM kind", () => {
+    const evaluator = createClassificationEvaluator<{ question: string }>({
+      name: "isValid",
+      model: new MockLanguageModelV3({
+        doGenerate: async () => {
+          throw new Error("not called");
+        },
+      }),
+      promptTemplate: "is the following question valid: {{question}}",
+      choices: { valid: 1, invalid: 0 },
+    });
+    expect(evaluator.kind).toBe("LLM");
+  });
+
+  it("tags a decision-model-backed evaluator with the DECISION kind", () => {
+    const evaluator = createClassificationEvaluator<{ question: string }>({
+      name: "isValid",
+      model: {
+        specificationVersion: "v4",
+        provider: "mock",
+        modelId: "mock-decision-model",
+        supportedQuestionTypes: ["choice"],
+        doDecide: async () => ({ answers: {}, warnings: [] }),
+      } as unknown as Parameters<
+        typeof createClassificationEvaluator<{ question: string }>
+      >[0]["model"],
+      promptTemplate: "is the following question valid: {{question}}",
+      choices: { valid: 1, invalid: 0 },
+    });
+    expect(evaluator.kind).toBe("DECISION");
+  });
 });

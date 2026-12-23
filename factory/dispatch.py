@@ -66,15 +66,16 @@ LANE_OUTCOMES = {
         "decision first, a comment on the issue listing the open questions."
     ),
     "ci": (
-        "A draft PR that removes the timing or ordering dependency behind the intermittent CI "
-        "failure in issue #{issue_number}, with a negative control and repeated runs on the "
-        "failing backend, or, if there is no code change to make, a comment on the issue "
-        "giving the evidence."
+        "A draft PR that fixes the CI failure in issue #{issue_number} where its cause is, and "
+        "every other test with that cause, with evidence that it failed before the fix and "
+        "passes after (repeated runs on the failing backend for an intermittent failure), or, "
+        "if there is no code change to make, a comment on the issue giving the evidence."
     ),
 }
-# The labels Factory CI Scan's triage puts on a CI failure, which pick its lane. Those issues
-# carry no `bug` label: Factory Triage investigates every new `bug`, and triage has already
-# read the logs and classified these.
+# The labels Factory CI Scan's triage puts on a CI failure. Either one sends the issue to the ci
+# lane, which has no preview: a CI fix changes tests or server code that no seeded preview
+# shows. Those issues carry no `bug` label: Factory Triage investigates every new `bug`, and
+# triage has already read the logs and classified these.
 CI_DETERMINISTIC_LABEL = "ci-deterministic"
 CI_INTERMITTENT_LABEL = "ci-intermittent"
 # The CI agents read runs and job logs through the GitHub Actions MCP server, which needs
@@ -318,9 +319,9 @@ def select_lane(*, label_names: list[str]) -> Optional[str]:
     """Pick the factory lane from the issue's triage labels, or None if it is untyped."""
     if "documentation" in label_names:
         return "docs"
-    if CI_INTERMITTENT_LABEL in label_names:
+    if CI_INTERMITTENT_LABEL in label_names or CI_DETERMINISTIC_LABEL in label_names:
         return "ci"
-    if CI_DETERMINISTIC_LABEL in label_names or "bug" in label_names:
+    if "bug" in label_names:
         return "bug"
     if "enhancement" in label_names:
         return "feature"

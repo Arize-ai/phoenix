@@ -20,7 +20,6 @@ By default, `pytest` is configured to run in verbose mode. When running a large 
 
 ### Other
 
-- `make clean-notebooks` - Clean notebook metadata (required after editing)
 - `make build-python` - Build Python package
 
 ## Code Style
@@ -35,9 +34,8 @@ By default, `pytest` is configured to run in verbose mode. When running a large 
 ## Workflow
 
 1. Use `uv run` / `make` for all testing and linting operations
-2. Run `make clean-notebooks` after editing notebooks
-3. Type check with: `make typecheck-python` or `uv run mypy`
-4. Check linter errors with ReadLints tool after making changes
+2. Type check with: `make typecheck-python` or `uv run mypy`
+3. Check linter errors with ReadLints tool after making changes
 
 ## Project Structure
 

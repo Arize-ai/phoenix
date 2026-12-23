@@ -59,7 +59,9 @@ export function ExperimentsPage() {
 
   return (
     <>
-      <ExperimentsMetricChartsPanelGroup>
+      <ExperimentsMetricChartsPanelGroup
+        experimentCount={data.dataset.experimentCount}
+      >
         <ErrorBoundary fallback={ErrorBoundaryFallback}>
           <ExperimentsTable
             dataset={data.dataset}
@@ -95,6 +97,7 @@ export function ExperimentsPageSkeleton() {
  */
 function ExperimentsMetricChartsPanelGroup({
   isSkeleton = false,
+  experimentCount,
   children,
 }: {
   /**
@@ -103,6 +106,11 @@ function ExperimentsMetricChartsPanelGroup({
    * @default false
    */
   isSkeleton?: boolean;
+  /**
+   * The dataset's experiment count. The charts remount when it changes, so a
+   * deleted experiment leaves them.
+   */
+  experimentCount?: number | null;
   children: ReactNode;
 }) {
   const areChartsShown = useAreExperimentsMetricChartsShown();
@@ -117,7 +125,7 @@ function ExperimentsMetricChartsPanelGroup({
           {isSkeleton ? (
             <ChartPanelStripSkeleton />
           ) : (
-            <ExperimentsMetricsCharts />
+            <ExperimentsMetricsCharts key={experimentCount} />
           )}
         </MetricChartsPanel>
       )}

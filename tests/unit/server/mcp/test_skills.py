@@ -565,7 +565,8 @@ class TestSkillsExtension:
         mounted = root / "mounted-skill"
         _write_skill(mounted / "..2026_12_02_00_00_00.000000000", name="mounted-skill")
         (mounted / "..data").symlink_to("..2026_12_02_00_00_00.000000000")
-        (mounted / "SKILL.md").symlink_to("..data/SKILL.md")
+        # A Path, so the relative target uses the OS separator: Windows doesn't resolve "/".
+        (mounted / "SKILL.md").symlink_to(Path("..data", "SKILL.md"))
         # A skill folder linked to a target with another name.
         _write_skill(tmp_path / "store" / "linked-skill-v2", name="linked-skill")
         (tmp_path / "store" / "linked-skill-v2" / "references").mkdir()

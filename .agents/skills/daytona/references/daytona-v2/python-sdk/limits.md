@@ -1,27 +1,22 @@
 # Limits (Python SDK)
 
-Overview of sandbox resource limits, organization limits, and API rate limits.
+Overview of sandbox resource limits, organization and project limits, and API rate limits.
 
 Limits are the caps that a platform sets on the size and number of sandboxes and on the rate of requests it accepts. They keep one workload from taking the capacity that other users share, and keep use within what a plan covers.
 
-Daytona sets most of its limits by plan, and an Enterprise plan gets custom values for many of them. A request that would go above a limit is rejected. Rate limits count the API key requests of a project in fixed windows, so every key of one project draws on the same budget, and other credentials have budgets of their own.
+Daytona holds every organization and everything in it to limits, and rejects a request that would go above one. Each limit belongs to the one thing that it caps, such as a project or a sandbox.
 
-Use the limits to size sandboxes and to plan how many of them run at once. To raise a limit, [change the plan](../platform/billing.md#change-the-plan) of the organization. Some organization limits are never returned by a read, so a rejection can name a limit that a read shows as unset.
+Use the limits to size sandboxes and to plan how many of them run at once. To raise a limit, [change the plan](../platform/billing.md#change-the-plan) of the organization. Work planned within the limits never has a request refused for going above one.
 
 ## Contents
 
 - [Sandbox limits](#sandbox-limits)
 - [Organization limits](#organization-limits)
+- [Project limits](#project-limits)
 - [Rate limits](#rate-limits)
 - [Permissions](#permissions)
 
 ## Sandbox limits
-
-Sandbox limits are caps on the resources that one sandbox can hold and on how long it can run. They stop a single workload from taking more of a host than its account allows, whatever it asks for.
-
-The limits of a sandbox are those of the plan of its organization, and each one applies to a single sandbox on its own. A sandbox without set limits can use up to the limits of its plan.
-
-Size each sandbox within these limits, starting from the default and minimum [resources](./linux-sandboxes.md#resources). To run a larger or longer sandbox, [change the plan](../platform/billing.md#change-the-plan) of the organization. A create that asks for more than a limit is rejected.
 
 |  | **Starter** | **Team** | **Enterprise** |
 | --- | --- | --- | --- |
@@ -29,16 +24,10 @@ Size each sandbox within these limits, starting from the default and minimum [re
 | **Memory** | 128 GiB | 128 GiB | Custom |
 | **Ephemeral disk** | 512 GiB | 1 TiB | 3 TiB |
 | **Persistent disk** | 512 GiB | 1 TiB | 3 TiB |
-| **GPU cards** | 1 | 8 | 8 |
+| **GPU cards** | 7 | 8 | 8 |
 | **Session length** | 24 hours | 48 hours | Custom |
 
 ## Organization limits
-
-Organization limits are caps on how much one organization uses at once, such as how many members it has and how many sandboxes it runs. They keep the total use of one account within what its plan covers, however many projects it splits that use across.
-
-The limits of an organization are set by its plan and count what all of its projects use at once. The organization also has limits that no read returns, such as on its total sandboxes and stored images.
-
-Check the limits of an organization before a workload that runs many sandboxes at once. Free capacity under a reached limit by stopping or deleting sandboxes, or raise it by changing the plan. A request above a limit is rejected with an error that names the limit.
 
 |  | **Starter** | **Team** | **Enterprise** |
 | --- | --- | --- | --- |
@@ -48,23 +37,31 @@ Check the limits of an organization before a workload that runs many sandboxes a
 | **GPU cards** | 7 | 50 | Custom |
 | **Windows core licenses** | 10 | 50 | Custom |
 | **Mac reservations** | 10 | 50 | Custom |
-| **Secrets** | Unlimited | Unlimited | Unlimited |
 
 ### Get organization limits
 
-Get organization limits to compare what an organization uses with what it may use. A read returns each reported cap together with the current count that is checked against it, and a read with an API key leaves out the member counts.
+Get organization limits to compare what an organization uses with what it may use. A limits read returns each cap that it reports next to the current use that counts against it.
 
 ```python
 from daytona import Daytona
 
 daytona = Daytona()
-limits = daytona.v2.get_limits()
+limits = daytona.v2.get_limits()  # [!code highlight] [!code word:get_limits:1]
 print(limits.sandboxes.concurrent.usage, limits.sandboxes.concurrent.limit)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `organization_id` | Sets the organization to read.<br />**Default:** the organization of the API key, or none with JWT authentication<br />**Format:** an organization ID |
+| `organization_id` | Sets the organization to read.<br />**Default:** the organization of the API key, with API key authentication only<br />**Format:** an organization ID |
+
+> **Notes:**
+>
+> - **Compatibility:** A read with an API key cannot return the member counts.
+> - **Effects:** The concurrent sandbox usage counts every sandbox that is not in a resting or final [state](./lifecycle.md#states), so a stopped or paused sandbox does not count.
+
+## Project limits
+
+[Project limits](./projects.md#project-limits) cap the number of sandboxes that a group of users can run, and the number of images it can build, at one time. Each limit is a ceiling, not a reservation: reaching it refuses new work, but nothing is set aside.
 
 ## Rate limits
 
@@ -74,9 +71,9 @@ Rate limits are caps on how many requests a client can send within a time window
 
 Rate limit headers are response headers that report how much of a rate limit a client has left. A client reads them to slow down before the server starts to reject its requests.
 
-The rate limit headers of a response report the request rate limit of its project, and appear on every authenticated response while that limit is enforced. A response without them was not counted against the limit, and each header name carries a suffix that names its bucket.
+The rate limit headers of a response report the request rate limit of the project that sent it. They show how much of that limit the project has left when the response is sent.
 
-Pace requests by what the headers report, and slow down before the remaining budget runs out. To react to a rejected request, read its [error](#rate-limit-errors) instead, because not every rejection comes from the request rate limit.
+Pace requests by what the headers report, and slow down before the remaining budget runs out. To react to a rejected request, read its [error](#rate-limit-errors) instead. Paced requests keep a busy application within its limit instead of waiting on rejections.
 
 | **Header**                             | **Description**                                                              |
 | -------------------------------------- | ---------------------------------------------------------------------------- |
@@ -132,14 +129,19 @@ daytona = Daytona()
 
 try:
     daytona.v2.create()
-except LimitExceededError as e:
+except LimitExceededError as e:  # [!code highlight] [!code word:LimitExceededError:1]
     if e.current is not None and e.max is not None:
         print(e.limit, e.current, e.max)
     else:
         print(e.limit, e.message)
-except RateLimitError as e:
+except RateLimitError as e:  # [!code highlight] [!code word:RateLimitError:1]
     print(e.status_code, e.code, e.message)
 ```
+
+> **Notes:**
+>
+> - **Limits:** Every API key of a project counts against the same request rate limit, and other credentials count against limits of their own.
+> - **Recovery:** On a rate limit error that [allows a retry](#rate-limit-errors), wait for the seconds that it carries, then send the request again. The SDK retries a refused create on its own within the wait time of the create, so the error reaches your code only after that time.
 
 ## Permissions
 
