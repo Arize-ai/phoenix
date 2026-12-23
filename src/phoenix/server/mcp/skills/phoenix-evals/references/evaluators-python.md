@@ -207,6 +207,9 @@ sentiment = ClassificationEvaluator(
 ```
 
 `metadata["probabilities"]` on the returned score maps each label to its probability.
+An evaluator built on a decision model has `kind="decision"`, so `run_experiment`
+and `to_annotation_dataframe` record its scores with the `DECISION` annotator kind,
+which requires Phoenix server 21.0.0 or later.
 Decision models come from several providers, such as OpenAI, Google
 (`DecisionModel(provider="google", model="gemini-decision-1")`), and TypeSafe, and each
 needs its provider's SDK. To see which providers are installed and configured, run

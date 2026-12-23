@@ -590,6 +590,12 @@ px project evaluator delete UHJvamVjdEV2YWx1YXRvcjox --yes
 px project evaluator delete UHJvamVjdEV2YWx1YXRvcjox UHJvamVjdEV2YWx1YXRvcjoy --project support-bot --yes
 ```
 
+To see what a binding scored, query its `evaluations` over GraphQL. Each node is one span, trace, or session the binding judged, newest first by the trace's or session's start time, with the latest annotation under each of the binding's annotation names in `results` and the binding's own trace of that evaluation in `evaluatorTrace` (null when tracing is off):
+
+```bash
+px api graphql '{ node(id: "UHJvamVjdEV2YWx1YXRvcjox") { ... on ProjectEvaluator { evaluations(timeRange: {start: "2026-12-01T00:00:00Z"}, first: 50) { edges { node { startTime target { __typename ... on Span { spanId } ... on Trace { traceId } ... on ProjectSession { sessionId } } results { name label score explanation } evaluatorTrace { traceId } } } } } } }' | jq '.data.node.evaluations.edges[].node'
+```
+
 ## GraphQL
 
 For ad-hoc queries not covered by the commands above. Output is `{"data": {...}}`.
