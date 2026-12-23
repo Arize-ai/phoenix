@@ -474,6 +474,15 @@ class Evaluator(ABC):
         return self._direction
 
     @property
+    def score_names(self) -> List[str]:
+        """The names of the scores this evaluator returns, in the order it returns them.
+
+        Default: the evaluator's name. If a subclass returns several scores, or a score with
+        another name, override this property. The names must be known before the evaluator runs.
+        """
+        return [self.name]
+
+    @property
     def input_schema(self) -> Optional[type[BaseModel]]:
         """Read-only Pydantic input schema for this evaluator, if set."""
         return self._input_schema
@@ -547,7 +556,9 @@ class Evaluator(ABC):
             input_mapping=input_mapping,
             input_schema=self.input_schema,
         )
-        return cast(List[Score], self._traced_evaluate(remapped_eval_input))
+        scores = cast(List[Score], self._traced_evaluate(remapped_eval_input))
+        self._warn_on_score_name_mismatch(scores)
+        return scores
 
     async def async_evaluate(
         self, eval_input: EvalInput, input_mapping: Optional[InputMappingType] = None
@@ -566,7 +577,27 @@ class Evaluator(ABC):
             input_mapping=input_mapping,
             input_schema=self.input_schema,
         )
-        return cast(List[Score], await self._async_traced_evaluate(remapped_eval_input))
+        scores = cast(List[Score], await self._async_traced_evaluate(remapped_eval_input))
+        self._warn_on_score_name_mismatch(scores)
+        return scores
+
+    def _warn_on_score_name_mismatch(self, result: Any) -> None:
+        returned_scores = [result] if isinstance(result, Score) else result
+        is_list_of_scores = isinstance(returned_scores, (list, tuple)) and all(
+            isinstance(score, Score) for score in returned_scores
+        )
+        if not is_list_of_scores or not returned_scores:
+            return
+        returned_names = [score.name for score in returned_scores]
+        declared_names = list(self.score_names)
+        if returned_names != declared_names:
+            warnings.warn(
+                f"Evaluator '{self.name}' returned scores named {returned_names}, but its "
+                f"score_names property lists {declared_names}. Override score_names to list "
+                f"every score the evaluator returns, in order.",
+                UserWarning,
+                stacklevel=3,
+            )
 
     def bind(self, input_mapping: InputMappingType) -> None:
         """Binds an evaluator with a fixed input mapping."""
@@ -715,16 +746,6 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
     async def _async_evaluate(self, eval_input: EvalInput) -> List[Score]:
         raise NotImplementedError("Subclasses must implement _async_evaluate")
 
-    def evaluate(
-        self, eval_input: EvalInput, input_mapping: Optional[InputMappingType] = None
-    ) -> List[Score]:
-        return super().evaluate(eval_input=eval_input, input_mapping=input_mapping)
-
-    async def async_evaluate(
-        self, eval_input: EvalInput, input_mapping: Optional[InputMappingType] = None
-    ) -> List[Score]:
-        return await super().async_evaluate(eval_input=eval_input, input_mapping=input_mapping)
-
 
 # --- LLM ClassificationEvaluator ---
 class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
@@ -865,6 +886,11 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
     def criteria(self) -> List[Criterion]:
         """The normalised list of criteria this evaluator classifies (one Score each)."""
         return self._criteria
+
+    @property
+    def score_names(self) -> List[str]:
+        """The name of each criterion, in order."""
+        return [criterion["name"] for criterion in self._criteria]
 
     def _describe_criteria(self) -> List[Criterion]:
         return list(self._criteria)
@@ -1557,9 +1583,7 @@ def _prepare_dataframe_evaluation(
         result_df[execution_details_col] = [None] * len(dataframe)
         # Re-running an evaluator replaces its previous scores; if every row fails, no new
         # score is written, so an old column would otherwise survive next to FAILED details.
-        # A multi-criteria evaluator writes one score column per criterion name.
-        score_names = [evaluator_name, *(c["name"] for c in evaluator._describe_criteria())]
-        for score_name in dict.fromkeys(score_names):
+        for score_name in evaluator.score_names:
             score_col = f"{score_name}_score"
             if score_col in result_df.columns:
                 result_df[score_col] = [None] * len(dataframe)
