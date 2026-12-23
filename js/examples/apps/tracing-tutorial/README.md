@@ -10,7 +10,7 @@ This tutorial accompanies the Phoenix Tracing Tutorial documentation:
 
 ## Prerequisites
 
-- **Node.js 18+** installed
+- **Node.js 22+** installed (AI SDK 7 requires it)
 - **Phoenix** running locally (`uvx arize-phoenix serve`, or `pip install arize-phoenix && phoenix serve`)
 - **OpenAI API key**
 
@@ -107,20 +107,28 @@ Each `support-agent` trace shows the complete request flow:
 
 ```
 support-agent (AGENT)
-├── ai.generateText (classification → "order_status")
-├── ai.generateText (with tool call)
-│   └── tool: lookupOrderStatus
-└── ai.generateText (summarizes tool result)
+├── invoke_agent gpt-4o-mini (classification → "order_status")
+│   └── step 1
+│       └── chat gpt-4o-mini
+├── invoke_agent gpt-4o-mini (with tool call)
+│   └── step 1
+│       ├── chat gpt-4o-mini
+│       └── execute_tool lookupOrderStatus
+└── invoke_agent gpt-4o-mini (summarizes tool result)
+    └── step 1
+        └── chat gpt-4o-mini
 ```
 
 **FAQ Query:**
 
 ```
 support-agent (AGENT)
-├── ai.generateText (classification → "faq")
-├── ai.embed (query embedding)
-└── ai.generateText (RAG generation)
+├── invoke_agent gpt-4o-mini (classification → "faq")
+├── embeddings text-embedding-ada-002 (query embedding)
+└── invoke_agent gpt-4o-mini (RAG generation)
 ```
+
+Each `invoke_agent` span is one AI SDK `generateText` call. Its `step 1` and `chat` child spans are left out of the FAQ tree.
 
 ### Annotations (Chapter 2)
 
