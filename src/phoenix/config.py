@@ -153,6 +153,14 @@ ENV_PHOENIX_WORKING_DIR = "PHOENIX_WORKING_DIR"
 The directory in which to save, load, and export datasets. This directory must
 be accessible by both the Phoenix server and the notebook environment.
 """
+ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS = "PHOENIX_WEBHOOKS_ALLOWED_HOSTS"
+"""
+A comma-separated list of host names, IP addresses and CIDR ranges that webhooks may send to
+even though they are not public, such as `receiver.internal,10.0.0.0/8`. A webhook may send to
+a private address when its URL's host is listed or the address is listed, and may use a plain
+http URL only for a listed host or address. Cloud metadata addresses stay blocked even when
+listed. Without this setting, webhooks send only to https URLs on public addresses.
+"""
 ENV_PHOENIX_PROJECT_NAME = "PHOENIX_PROJECT_NAME"
 """
 The project name to use when logging traces and evals. defaults to 'default'.
@@ -3855,6 +3863,29 @@ def get_env_webhooks_enabled() -> bool:
 
 def get_env_mcp_code_mode() -> bool:
     return _bool_val(ENV_PHOENIX_ENABLE_MCP_CODE_MODE, True)
+
+
+def get_env_webhooks_allowed_hosts() -> list[
+    Union[str, ipaddress.IPv4Network, ipaddress.IPv6Network]
+]:
+    """
+    Gets the hosts in PHOENIX_WEBHOOKS_ALLOWED_HOSTS: each IP address or CIDR range as a
+    network, and each host name in lowercase without a trailing dot.
+    """
+    allowed_hosts: list[Union[str, ipaddress.IPv4Network, ipaddress.IPv6Network]] = []
+    for entry in getenv(ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS, "").split(","):
+        if not (host := entry.strip().lower().rstrip(".")):
+            continue
+        try:
+            allowed_hosts.append(ipaddress.ip_network(host, strict=False))
+        except ValueError:
+            if urlparse(f"https://{host}").hostname != host:
+                raise ValueError(
+                    f"The environment variable `{ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS}` contains "
+                    f"an invalid host name, IP address or CIDR range: {entry.strip()}"
+                )
+            allowed_hosts.append(host)
+    return allowed_hosts
 
 
 def get_env_agents_mcp_code_mode() -> bool:
