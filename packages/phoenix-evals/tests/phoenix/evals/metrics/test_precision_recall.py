@@ -1,3 +1,4 @@
+import warnings
 from typing import Any, Dict, List, Mapping
 
 import pytest
@@ -257,5 +258,8 @@ def test_subclass_can_return_more_scores() -> None:
             support = Score(name="support", score=len(eval_input["expected"]))
             return [*super()._evaluate(eval_input), support]
 
-    scores = PrecisionRecallWithSupport().evaluate({"expected": ["a", "b"], "output": ["a", "b"]})
+    evaluator = PrecisionRecallWithSupport()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        scores = evaluator.evaluate({"expected": ["a", "b"], "output": ["a", "b"]})
     assert [score.name for score in scores] == ["precision", "recall", "f1", "support"]
