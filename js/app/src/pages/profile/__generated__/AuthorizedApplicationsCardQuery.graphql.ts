@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ab47a17a558145fe80f84c974c9e9b04>>
+ * @generated SignedSource<<ae7a9be1209156b894147b4e115149be>>
  * @lightSyntaxTransform
  */
 
@@ -123,13 +123,6 @@ return {
                     "alias": null,
                     "args": null,
                     "kind": "ScalarField",
-                    "name": "isFirstParty",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
                     "name": "scopes",
                     "storageKey": null
                   },
@@ -167,16 +160,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "029d10852e516034e8112cb4dcd46584",
+    "cacheID": "a1afdc2fc3adc2c5692b07843e1972cd",
     "id": null,
     "metadata": {},
     "name": "AuthorizedApplicationsCardQuery",
     "operationKind": "query",
-    "text": "query AuthorizedApplicationsCardQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ...AuthorizedApplicationsCardFragment\n    id\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    isFirstParty\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n"
+    "text": "query AuthorizedApplicationsCardQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ...AuthorizedApplicationsCardFragment\n    id\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "38f9e9e768ac7af283995fb1258ad34c";
+(node as any).hash = "03ca6762e1d50753ec8023f9c5f7006a";
 
 export default node;

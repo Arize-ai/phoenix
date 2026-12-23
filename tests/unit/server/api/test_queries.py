@@ -4434,3 +4434,31 @@ async def test_get_by_otel_id_finds_rows_whose_id_is_zero(
         "getSpanByOtelId": {"id": str(GlobalID("Span", "0"))},
         "getTraceByOtelId": {"id": str(GlobalID("Trace", "0"))},
     }
+
+
+async def test_oauth2_client_name_requires_an_authenticated_user(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        session.add(
+            models.OAuth2Client(
+                client_id="px_dcr_unit_test_client",
+                name="Unit test client",
+                redirect_uris=["http://127.0.0.1/callback"],
+                grant_types=["authorization_code", "refresh_token"],
+                token_endpoint_auth_method="none",
+                is_first_party=False,
+            )
+        )
+
+    response = await gql_client.execute(
+        query="query ($clientId: String!) { oauth2ClientName(clientId: $clientId) }",
+        variables={"clientId": "px_dcr_unit_test_client"},
+    )
+
+    assert response.data == {"oauth2ClientName": None}
+    assert response.errors
+    assert [error.message for error in response.errors] == [
+        "Authentication is required to perform this action"
+    ]

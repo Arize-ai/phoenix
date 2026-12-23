@@ -41,7 +41,7 @@ from phoenix.db.types.prompts import PromptMessageRole
 from phoenix.server.agents.config import AgentsEnvConfig
 from phoenix.server.agents.github import GITHUB_PAT_SECRET_KEY, decrypt_workspace_secret
 from phoenix.server.api.agent_helpers import get_agent_session_owner_filter
-from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsNotViewer
+from phoenix.server.api.auth import MSG_ADMIN_ONLY, IsAdmin, IsAuthenticated, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound, Unauthorized
 from phoenix.server.api.extensions import RequireForwardPaginationExtension
@@ -1309,6 +1309,20 @@ class Query:
         if isinstance(user, UnauthenticatedUser):
             return None
         return User(id=int(user.identity))
+
+    @strawberry.field(
+        permission_classes=[IsAuthenticated],
+        description=(
+            "The registered name of the OAuth2 client with the given client ID, "
+            "or null if no such client is registered."
+        ),
+    )  # type: ignore
+    async def oauth2_client_name(
+        self,
+        info: Info[Context, None],
+        client_id: str,
+    ) -> Optional[str]:
+        return await info.context.data_loaders.oauth2_client_names.load(client_id)
 
     @strawberry.field(
         extensions=[RequireForwardPaginationExtension()],

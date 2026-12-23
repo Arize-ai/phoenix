@@ -7,21 +7,18 @@ import { Logo } from "@phoenix/components/nav/Logo";
 
 export interface OAuth2ConsentCardProps {
   /**
-   * Human-readable name of the application requesting access
+   * The name the application registered with the server, or null when the
+   * server has no client registered under the client identifier
    */
-  clientName: string;
+  clientName: string | null;
   /**
-   * The OAuth2 client identifier. Shown (truncated) for third-party clients.
+   * The OAuth2 client identifier
    */
   clientId?: string | null;
   /**
    * The email or username of the signed-in user
    */
   signedInAs: string;
-  /**
-   * Whether the client is a first-party (Phoenix-verified) application
-   */
-  isFirstParty?: boolean;
   /**
    * The redirect URI the browser will be sent to after a decision
    */
@@ -259,25 +256,22 @@ function formatHostedRedirectDestination(redirectUri: string) {
   }
 }
 
-function getClientIdSuffix(clientId: string) {
-  return clientId.length > 8 ? clientId.slice(-8) : clientId;
-}
-
 function OAuthConsentAlerts({
-  isFirstParty,
+  isUnknownClient,
   errorMessage,
   isMissingRequiredParams,
-}: Pick<
-  OAuth2ConsentCardProps,
-  "isFirstParty" | "errorMessage" | "isMissingRequiredParams"
->) {
-  if (isFirstParty && !errorMessage && !isMissingRequiredParams) return null;
+}: Pick<OAuth2ConsentCardProps, "errorMessage" | "isMissingRequiredParams"> & {
+  isUnknownClient: boolean;
+}) {
+  if (!isUnknownClient && !errorMessage && !isMissingRequiredParams) {
+    return null;
+  }
   return (
     <div css={alertsCSS}>
-      {!isFirstParty ? (
-        <Alert variant="warning" title="Unverified application">
-          This application is not verified by Phoenix. Only approve if you
-          recognize it and started this authorization flow.
+      {isUnknownClient ? (
+        <Alert variant="danger">
+          This application is not registered with this Phoenix server, so it
+          cannot be authorized.
         </Alert>
       ) : null}
       {errorMessage ? <Alert variant="danger">{errorMessage}</Alert> : null}
@@ -295,9 +289,8 @@ function OAuthConsentMetadata({
   isPrivateUse,
   isLoopback,
   redirectDestination,
-  isFirstParty,
   clientId,
-}: Pick<OAuth2ConsentCardProps, "redirectUri" | "isFirstParty" | "clientId"> & {
+}: Pick<OAuth2ConsentCardProps, "redirectUri" | "clientId"> & {
   isPrivateUse: boolean;
   isLoopback: boolean;
   redirectDestination: string | null;
@@ -323,9 +316,9 @@ function OAuthConsentMetadata({
       <Text size="XS" color="text-500">
         Revoke anytime in Settings
       </Text>
-      {!isFirstParty && clientId ? (
+      {clientId ? (
         <Text size="XS" color="text-500">
-          Client ID: <code css={monoCSS}>{getClientIdSuffix(clientId)}</code>
+          Client ID: <code css={monoCSS}>{clientId}</code>
         </Text>
       ) : null}
     </div>
@@ -340,7 +333,6 @@ export function OAuth2ConsentCard({
   clientName,
   clientId,
   signedInAs,
-  isFirstParty = false,
   redirectUri,
   errorMessage,
   isMissingRequiredParams = false,
@@ -356,15 +348,13 @@ export function OAuth2ConsentCard({
       : isLoopback
         ? formatLoopbackRedirectDestination(redirectUri)
         : formatHostedRedirectDestination(redirectUri);
-  const isActionDisabled = isSubmitting || isMissingRequiredParams;
+  const isUnknownClient = clientName == null && clientId != null;
+  const isActionDisabled =
+    isSubmitting || isMissingRequiredParams || clientName == null;
   return (
     <div>
       <div css={handoffCSS} aria-hidden="true">
-        <OAuth2ClientIcon
-          clientName={clientName}
-          isFirstParty={isFirstParty}
-          size="L"
-        />
+        <OAuth2ClientIcon clientName={clientName ?? ""} size="L" />
         <div css={handoffWireCSS}>
           <div css={handoffBadgeCSS}>
             <Icon svg={<Icons.Link2 />} />
@@ -375,14 +365,14 @@ export function OAuth2ConsentCard({
         </div>
       </div>
       <Heading level={1} css={titleCSS}>
-        Connect {clientName}
+        {clientName != null ? `Connect ${clientName}` : "Unknown application"}
       </Heading>
       <Text elementType="p" size="S" color="text-700" css={subtitleCSS}>
         to your Phoenix workspace ·{" "}
         <span css={signedInAsCSS}>{signedInAs}</span>
       </Text>
       <OAuthConsentAlerts
-        isFirstParty={isFirstParty}
+        isUnknownClient={isUnknownClient}
         errorMessage={errorMessage}
         isMissingRequiredParams={isMissingRequiredParams}
       />
@@ -440,7 +430,6 @@ export function OAuth2ConsentCard({
         isPrivateUse={isPrivateUse}
         isLoopback={isLoopback}
         redirectDestination={redirectDestination}
-        isFirstParty={isFirstParty}
         clientId={clientId}
       />
     </div>
