@@ -103,6 +103,7 @@ export function ChatMessageToolCallsEditor({
       case "TOGETHER":
       case "ZAI":
       case "META":
+      case "OPENROUTER":
         return openAIToolCallsJSONSchema as JSONSchema7;
       case "ANTHROPIC":
         return anthropicToolCallsJSONSchema as JSONSchema7;

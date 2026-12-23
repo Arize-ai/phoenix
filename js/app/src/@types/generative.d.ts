@@ -17,6 +17,7 @@ declare type ModelProvider =
   | "TOGETHER"
   | "ZAI"
   | "META"
+  | "OPENROUTER"
   | "TYPESAFE";
 
 /**
