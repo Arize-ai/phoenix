@@ -1045,6 +1045,7 @@
           {
             "group": "12.2026",
             "pages": [
+              "docs/phoenix/release-notes/12-2026/12-18-2026-python-gemini-decision-models",
               "docs/phoenix/release-notes/12-2026/12-12-2026-python-multi-criteria-evaluators",
               "docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions",
               "docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators"

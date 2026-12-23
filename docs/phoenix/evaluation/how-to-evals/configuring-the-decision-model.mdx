@@ -14,7 +14,7 @@ The Phoenix evals Python package wraps decision-provider SDKs with a `DecisionMo
 Client configuration parameters (e.g., `api_key`, `base_url`) are passed as `**kwargs` when creating the `DecisionModel`. These configure the client itself.
 
 When creating a `DecisionModel`, specify:
-- `provider`: The decision provider name (e.g., `"openai"`, `"typesafe"`)
+- `provider`: The decision provider name (e.g., `"openai"`, `"typesafe"`, `"google"`)
 - `model`: The model identifier
 - `client` (optional): Which client SDK to use if multiple are registered for the provider
 - `initial_per_second_request_rate` (optional): The initial per-second request rate for rate limiting
@@ -39,6 +39,7 @@ Provider | Status      | Client   | Dependencies
 ------------------------------------------------
 openai   | ✓ Available | openai   | openai
 typesafe | ✓ Available | typesafe | typesafe-sdk
+google   | ✓ Available | google   | google-genai
 ```
 
 Each row's `status` reads "Available" only if that provider's dependency is installed in the active Python environment (for example, `typesafe` requires `typesafe-sdk`). The minimum `openai` version for the Decisions API is enforced when the client is created, not reflected in this table — see the OpenAI Decision Adapter below.
@@ -76,6 +77,21 @@ decision_model = DecisionModel(
     provider="typesafe",
     model="jev-latest",
     api_key="your-api-key",
+)
+```
+
+### Google Gemini Decision Adapter
+
+**Client**: `google.genai.Client()`
+**Invocation**: `client.decisions` (the Gemini Decisions API)
+**Requirements**: `arize-phoenix-evals>=5.1.0` and `google-genai>=3.2`. Set `GEMINI_API_KEY` or `GOOGLE_API_KEY`, or pass `api_key` explicitly.
+
+```python
+from phoenix.evals import DecisionModel
+
+decision_model = DecisionModel(
+    provider="google",
+    model="gemini-decision-1",
 )
 ```
 
