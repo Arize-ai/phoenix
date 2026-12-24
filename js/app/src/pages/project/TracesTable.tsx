@@ -13,7 +13,7 @@ import React, {
   useState,
 } from "react";
 import { graphql, readInlineData, usePaginationFragment } from "react-relay";
-import { useNavigate, useResolvedPath, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import type { GraphQLResponse, Observable } from "relay-runtime";
 
 import {
@@ -21,7 +21,6 @@ import {
   Heading,
   Icon,
   Icons,
-  Link,
   OverflowRow,
   Text,
   View,
@@ -61,6 +60,7 @@ import { TableExpandButton } from "@phoenix/components/table/TableExpandButton";
 import type {
   CellContext,
   ColumnDef,
+  Row,
   Table,
 } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
@@ -83,7 +83,6 @@ import { MetadataTableCell } from "@phoenix/pages/project/MetadataTableCell";
 import { useTracePagination } from "@phoenix/pages/trace/TracePaginationContext";
 import { withFilterConditionParam } from "@phoenix/utils/filterConditionUtils";
 import { getTraceSelectionSlots } from "@phoenix/utils/traceSelectionUtils";
-import { getTraceDetailsPath } from "@phoenix/utils/urlUtils";
 
 import type {
   TracesTable_descendants$data,
@@ -102,6 +101,7 @@ import {
   SpanOutputValueTooltipCell,
 } from "./IOValueTooltipCell";
 import { ProjectTableEmpty } from "./ProjectTableEmpty";
+import { ProjectTableRow } from "./ProjectTableRow";
 import { RetrievalEvaluationLabel } from "./RetrievalEvaluationLabel";
 import { SpanColumnSelector } from "./SpanColumnSelector";
 import { SpanSelectionToolbar } from "./SpanSelectionToolbar";
@@ -116,11 +116,13 @@ import {
   normalizeAnnotationColumnOrder,
   TRACE_ANNOTATIONS_COLUMN_ID,
 } from "./tableUtils";
+import { TraceDetailsLink } from "./TraceDetailsLink";
 import type { TraceFilterValidConditionArgs } from "./TraceFilterConditionField";
 import { TraceFilterConditionFieldWithVocabulary } from "./TraceFilterConditionField";
 import { useTraceFilters } from "./TraceFiltersContext";
 import { useDeferredPayloadStatus } from "./useDeferredPayloadStatus";
 import { useLoadNextPage } from "./useLoadNextPage";
+import { useNavigateToTraceDetails } from "./useNavigateToTraceDetails";
 import { useSpanAnnotationNames } from "./useSpanAnnotationNames";
 
 type TracesTableProps = {
@@ -240,14 +242,19 @@ const TableBody = <
   table: Table<T>;
   selectedRowId?: string;
 }) => {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const basePath = useResolvedPath(".").pathname;
+  const navigateToTraceDetails = useNavigateToTraceDetails();
+  const onRowClick = useCallback(
+    (row: Row<T>) =>
+      navigateToTraceDetails({ traceId: row.original.trace.traceId }),
+    [navigateToTraceDetails]
+  );
   // the caller passes the viewed trace, since its route param name varies
   const selectedTraceSlots = getTraceSelectionSlots({
     routeTraceId: selectedRowId,
     searchParams,
   });
+  const visibleColumns = table.getVisibleLeafColumns();
   return (
     <tbody>
       {table.getRowModel().rows.map((row) => {
@@ -270,42 +277,18 @@ const TableBody = <
           );
         }
         return (
-          <tr
+          <ProjectTableRow
             key={row.id}
-            onClick={() =>
-              navigate(
-                getTraceDetailsPath({
-                  basePath,
-                  traceId: row.original.trace.traceId,
-                  searchParams,
-                })
-              )
-            }
-            data-is-additional-row={row.original.__additionalRow}
-            data-selected={isSelected}
-            css={css(trCSS)}
-          >
-            {row.getVisibleCells().map((cell) => {
-              const colSizeVar = `--col-${cell.column.id}-size`;
-              return (
-                <td
-                  key={cell.id}
-                  className={TABLE_DATA_CELL_CLASS}
-                  style={{
-                    ...getCommonPinningStyles(cell.column),
-                    width: `calc(var(${colSizeVar}) * 1px)`,
-                    maxWidth: `calc(var(${colSizeVar}) * 1px)`,
-                    userSelect:
-                      cell.column.id === CHECKBOX_COLUMN_ID
-                        ? "none"
-                        : undefined,
-                  }}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              );
-            })}
-          </tr>
+            row={row}
+            visibleColumns={visibleColumns}
+            isSelected={isSelected}
+            isChecked={row.getIsSelected()}
+            isSomeChecked={row.getIsSomeSelected()}
+            isExpanded={row.getIsExpanded()}
+            onRowClick={onRowClick}
+            isAdditionalRow={row.original.__additionalRow}
+            rowCSS={trCSS}
+          />
         );
       })}
     </tbody>
@@ -362,8 +345,7 @@ function spanTreeToNestedSpanTableRows<TSpan extends ISpanItem>(params: {
 
 export function TracesTable(props: TracesTableProps) {
   const { filterCondition: providerFilterCondition } = useTraceFilters();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const basePath = useResolvedPath(".").pathname;
+  const [, setSearchParams] = useSearchParams();
   const ownsUrl = props.seed !== undefined;
   //we need a reference to the scrolling element for logic down below
   const isFirstRender = useRef(true);
@@ -843,16 +825,9 @@ export function TracesTable(props: TracesTableProps) {
           const { traceId } = row.original.trace;
           const spanId = row.original.__additionalRow ? null : row.original.id;
           return (
-            <Link
-              to={getTraceDetailsPath({
-                basePath,
-                traceId,
-                spanNodeId: spanId,
-                searchParams,
-              })}
-            >
+            <TraceDetailsLink traceId={traceId} spanNodeId={spanId}>
               <Truncate maxWidth="100%">{getValue() as string}</Truncate>
-            </Link>
+            </TraceDetailsLink>
           );
         },
       },
@@ -1023,7 +998,7 @@ export function TracesTable(props: TracesTableProps) {
         },
       },
     ],
-    [annotationColumns, basePath, searchParams, selectRow]
+    [annotationColumns, selectRow]
   );
 
   useEffect(() => {
@@ -1239,6 +1214,7 @@ export function TracesTable(props: TracesTableProps) {
                       {headerGroup.headers.map((header) => (
                         <ColumnHeaderCell
                           key={header.id}
+                          align={header.column.columnDef.meta?.textAlign}
                           columnId={header.column.id}
                           // Only the top header group is reorderable; sub-headers
                           // of a group column move with it

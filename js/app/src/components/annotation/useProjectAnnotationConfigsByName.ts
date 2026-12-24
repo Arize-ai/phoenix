@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { graphql, readInlineData, useFragment } from "react-relay";
 
 import { getProjectEvaluatorResultAnnotations } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
@@ -107,5 +108,15 @@ export function useProjectAnnotationConfigsByName(
     }
     configsByName.set(config.name, optimizationConfig);
   });
-  return configsByName;
+  // A refetch reads the project into a new object even when no config changed.
+  // Keyed on the content, the map keeps its identity across such refetches, so
+  // consumers that close over it, such as table columns, are not rebuilt.
+  const signature = JSON.stringify([...configsByName]);
+  return useMemo(
+    () =>
+      new Map<string, AnnotationOptimizationConfig>(
+        JSON.parse(signature) as [string, AnnotationOptimizationConfig][]
+      ),
+    [signature]
+  );
 }
