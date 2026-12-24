@@ -32,8 +32,10 @@ def _is_problem_detail(body: Any) -> bool:
         return False
     # isinstance(dict) does not supply key and value types, so name them before reading fields.
     payload = cast(dict[str, Any], body)
+    status = payload.get("status")
     return (
-        isinstance(payload.get("status"), int)
+        isinstance(status, int)
+        and not isinstance(status, bool)
         and isinstance(payload.get("code"), str)
         and isinstance(payload.get("detail"), str)
     )
@@ -44,7 +46,7 @@ def raise_for_problem(response: httpx.Response) -> None:
     if response.is_success:
         return
     problem: Optional[dict[str, Any]] = None
-    if response.headers.get("content-type", "").startswith("application/problem+json"):
+    if response.headers.get("content-type", "").lower().startswith("application/problem+json"):
         try:
             body = response.json()
         except ValueError:
