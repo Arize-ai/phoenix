@@ -554,6 +554,7 @@ async def test_mcp_server_mounts_and_lifespan_starts(
     """With the flag on, the MCP app is mounted, its lifespan starts, and its
     tools are generated from the /v1 REST routes."""
     monkeypatch.setattr("phoenix.server.app.get_env_enable_mcp_server", lambda: True)
+    monkeypatch.setattr("phoenix.server.app.get_env_disable_agent_assistant", lambda: False)
     # Code mode is the default and replaces the per-endpoint surface; pin it off
     # so the generated tools are the ones under test.
     monkeypatch.setattr("phoenix.server.mcp_server.get_env_mcp_code_mode", lambda: False)
@@ -597,6 +598,25 @@ async def test_mcp_server_mounts_and_lifespan_starts(
 
             tools = {t.name: t for t in await client.list_tools()}
             assert tools, "expected MCP tools generated from the /v1 REST API"
+
+            for name in ("createAgentSession", "patchAgentSession"):
+                schema = tools[name].input_schema
+                assert "title" not in schema.get("required", [])
+                title = schema["properties"]["title"]
+                assert title["type"] == "string"
+                assert "title" not in title
+
+            get_schema = tools["getAgentSession"].output_schema
+            list_schema = tools["listAgentSessions"].output_schema
+            assert get_schema is not None and list_schema is not None
+            for session in (
+                get_schema["properties"]["data"],
+                list_schema["properties"]["data"]["items"],
+            ):
+                assert "title" in session["required"]
+                title = session["properties"]["title"]
+                assert title["type"] == "string"
+                assert "title" not in title
 
             # Every tool advertises its read/write nature so a client can gate calls.
             for name, tool in tools.items():
