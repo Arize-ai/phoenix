@@ -1,5 +1,5 @@
 import random
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 import pytest
@@ -167,6 +167,63 @@ def test_unflatten_separator(
     assert actual == desired
     actual = dict(unflatten(reversed(key_value_pairs), separator=separator))
     assert actual == desired
+
+
+@pytest.mark.parametrize(
+    "separator,prefix_exclusions,key_value_pairs,desired",
+    [
+        pytest.param(
+            ".",
+            ("llm.token_count.prompt", "llm.token_count", "metadata"),
+            (
+                ("llm.token_count", 3),
+                ("llm.token_count.prompt", 1),
+                ("llm.token_count.total.x", 2),
+                ("metadataX.a", 4),
+                ("metadata.", 5),
+                ("", 6),
+            ),
+            {
+                "llm.token_count": 3,
+                "llm.token_count.prompt": 1,
+                "llm.token_count.total": {"x": 2},
+                "metadataX": {"a": 4},
+                "metadata": 5,
+                "": 6,
+            },
+            id="key-equals-prefix-and-longest-prefix-wins",
+        ),
+        pytest.param(".", ("a.",), (("a..b", 1),), {"a.": {"b": 1}}, id="prefix-ends-in-separator"),
+        pytest.param(".", ("a",), (("a..b", 1),), {"a": {"b": 1}}, id="empty-segment"),
+        pytest.param(
+            "$$", ("a$",), (("a$$$$b", 1),), {"a$": {"$b": 1}}, id="overlapping-separator"
+        ),
+    ],
+)
+def test_unflatten_prefix_exclusions(
+    separator: str,
+    prefix_exclusions: tuple[str, ...],
+    key_value_pairs: tuple[tuple[str, Any], ...],
+    desired: dict[str, Any],
+) -> None:
+    actual = unflatten(key_value_pairs, prefix_exclusions=prefix_exclusions, separator=separator)
+    assert actual == desired
+
+
+def test_unflatten_scans_prefix_exclusions_once_per_call() -> None:
+    class CountingExclusions(list[str]):
+        num_scans = 0
+
+        def __iter__(self) -> Iterator[str]:
+            self.num_scans += 1
+            return super().__iter__()
+
+    prefix_exclusions = CountingExclusions(["llm.token_count", "llm"])
+    unflatten(
+        [("llm.token_count.total", 1), ("llm.model_name", "gpt-4o"), ("metadata.user", "u1")],
+        prefix_exclusions=prefix_exclusions,
+    )
+    assert prefix_exclusions.num_scans == 1
 
 
 @pytest.mark.parametrize(
