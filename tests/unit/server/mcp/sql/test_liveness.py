@@ -728,18 +728,12 @@ async def test_cancelling_a_query_stops_the_worker(
     db, db_path = analytics_sqlite_db
     controller = StatementAdmissionController("sqlite")
     db.analytics_sql_admission = controller
-    statement_started = threading.Event()
-    close_started = threading.Event()
+    loop = asyncio.get_running_loop()
+    statement_started = asyncio.Event()
+    close_started = asyncio.Event()
     allow_close = threading.Event()
     sqlean_module = execute_module.sqlean  # type: ignore[attr-defined]
     real_connect = sqlean_module.connect
-
-    async def wait_for_event(event: threading.Event) -> None:
-        for _ in range(100):
-            if event.is_set():
-                return
-            await asyncio.sleep(0.01)
-        raise AssertionError("timed out waiting for SQLite worker")
 
     class GatedConnection:
         def __init__(self, connection: Any) -> None:
@@ -749,12 +743,12 @@ async def test_cancelling_a_query_stops_the_worker(
             return getattr(self._connection, name)
 
         def set_authorizer(self, *args: Any) -> None:
-            statement_started.set()
+            loop.call_soon_threadsafe(statement_started.set)
             self._connection.set_authorizer(*args)
 
         def close(self) -> None:
-            close_started.set()
-            allow_close.wait(timeout=1)
+            loop.call_soon_threadsafe(close_started.set)
+            allow_close.wait()
             self._connection.close()
 
     monkeypatch.setattr(
@@ -797,18 +791,21 @@ async def test_cancelling_a_query_stops_the_worker(
     task = asyncio.create_task(
         execute_analytics_sql(db, ExecuteParams(sql=expensive), sqlite_db_path=db_path)
     )
+    # Each wait below is on the event it needs, with no deadline of its own: a
+    # loaded CI runner can stall this process past any fixed budget, and
+    # pytest-timeout bounds a hang.
     try:
         # The authorizer is installed in the SQLite worker, so this guarantees
         # cancellation reaches a live worker rather than only earlier setup.
-        await wait_for_event(statement_started)
+        await statement_started.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
 
-        # Hold cleanup briefly so this assertion cannot race the worker's done
-        # callback. The timeout and finally prevent a test failure from
-        # stranding a worker thread or its admission permit.
-        await wait_for_event(close_started)
+        # Hold cleanup until this assertion has run, so it cannot race the
+        # worker's done callback. The finally lets cleanup go, so a test failure
+        # cannot strand a worker thread or its admission permit.
+        await close_started.wait()
         assert controller._permits.locked()
     finally:
         allow_close.set()
