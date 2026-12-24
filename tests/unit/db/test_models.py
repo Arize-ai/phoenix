@@ -2228,6 +2228,22 @@ async def test_a_delivery_status_must_be_known(db: DbSessionFactory) -> None:
             )
 
 
+@pytest.mark.parametrize(
+    "event_id",
+    ["not-a-uuid", "0190f0e2-7a4b-7c3d-8e9f", "0190f0e27a4b7c3d8e9fa0b1c2d3e4f5"],
+)
+async def test_an_event_id_must_be_a_uuid(db: DbSessionFactory, event_id: str) -> None:
+    with pytest.raises((IntegrityError, SQLiteIntegrityError), match="valid_event_id"):
+        async with db() as session:
+            session.add(
+                models.EventLog(
+                    event_id=event_id,
+                    type=EventType.PROMPT_VERSION_TAG_UPDATED,
+                    payload="{}",
+                )
+            )
+
+
 async def test_a_delivery_attempt_error_type_must_be_known(db: DbSessionFactory) -> None:
     async with db() as session:
         destination = await _add_destination(session)
