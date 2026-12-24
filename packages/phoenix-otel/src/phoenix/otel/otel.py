@@ -170,7 +170,10 @@ def register(
             headers = headers.copy()  # Don't modify the original dict
         headers["authorization"] = f"Bearer {api_key}"
 
-    tracer_provider = TracerProvider(protocol=protocol, **tracer_provider_kwargs)
+    if endpoint is None and headers:
+        warn_if_using_file_endpoint_with_credentials(credential_source="explicit arguments")
+
+    tracer_provider = TracerProvider(endpoint=endpoint, protocol=protocol, **tracer_provider_kwargs)
     span_processor: SpanProcessor
     if batch:
         span_processor = BatchSpanProcessor(endpoint=endpoint, headers=headers, protocol=protocol)
@@ -807,6 +810,8 @@ def _default_exporter(
     protocol: Optional[Literal["http/protobuf", "grpc"]],
     headers: Optional[Dict[str, str]] = None,
 ) -> SpanExporter:
+    if endpoint is None and headers:
+        warn_if_using_file_endpoint_with_credentials(credential_source="explicit arguments")
     inferred = _infer_protocol(endpoint, OTLPTransportProtocol(protocol))
     use_http = inferred == OTLPTransportProtocol.HTTP_PROTOBUF
     _, url = _normalized_endpoint(endpoint, use_http=use_http)
