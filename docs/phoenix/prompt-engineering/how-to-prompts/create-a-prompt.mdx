@@ -109,61 +109,7 @@ In the **Create Prompt from Template** dialog, the **Metadata** field sets promp
 
 To edit prompt metadata, open the prompt details and click the settings button beside **Metadata**. In the **Edit Prompt Details** dialog, edit the **Metadata** field and click **Save**. The prompt details page shows prompt metadata in the **Metadata** section. The prompt version details page shows prompt version metadata in the **Metadata** card.
 
-To set metadata in code:
-
-<Tabs>
-
-  <Tab title="Python" icon="python">
-
-    To set prompt metadata, pass `prompt_metadata` to `prompts.create()`. To set prompt version metadata, pass `metadata` to `PromptVersion()`. `prompts.create()` sets `prompt_metadata` only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `prompts.update()`.
-
-    ```python
-    from phoenix.client import Client
-    from phoenix.client.types import PromptVersion
-
-    content = "Summarize the following article: {{ article }}"
-
-    prompt_version = Client().prompts.create(
-        name="article-bullet-summarizer",
-        prompt_metadata={"team": "docs", "use_case": "article-summary"},
-        version=PromptVersion(
-            [{"role": "user", "content": content}],
-            model_name="gpt-4o-mini",
-            metadata={"agent": "support", "dependencies": ["retriever"]},
-        ),
-    )
-    print(prompt_version.metadata)
-    ```
-
-  </Tab>
-
-  <Tab title="TypeScript" icon="js">
-
-    To set prompt metadata, pass `metadata` to `createPrompt()`. To set prompt version metadata, pass `metadata` to `promptVersion()`. `createPrompt()` sets prompt metadata only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `updatePrompt()`.
-
-    ```typescript
-    import { createPrompt, promptVersion } from "@arizeai/phoenix-client/prompts";
-
-    const version = await createPrompt({
-      name: "article-bullet-summarizer",
-      metadata: { team: "docs", use_case: "article-summary" },
-      version: promptVersion({
-        modelProvider: "OPENAI",
-        modelName: "gpt-5.6-terra",
-        metadata: { agent: "support", dependencies: ["retriever"] },
-        template: [
-          {
-            role: "user",
-            content: "Summarize the following article: {{ article }}",
-          },
-        ],
-      }),
-    });
-    ```
-
-  </Tab>
-
-</Tabs>
+To set metadata in code, see [Using the Phoenix Client](#using-the-phoenix-client).
 
 ## Using the Phoenix Client
 
@@ -182,6 +128,7 @@ The Python and TypeScript phoenix-client packages are in early development. Some
 
     This example prompt summarizes articles as bullet points. Use the Phoenix client to store the prompt in the Phoenix server. The prompt name is an identifier. It can contain lowercase alphanumeric characters, hyphens, and underscores, and no spaces.
 
+    {/* snippet: examples/docs/quickstarts/python/create_prompt.py#create */}
     ```python
     from phoenix.client import Client
     from phoenix.client.types import PromptVersion
@@ -205,6 +152,8 @@ The Python and TypeScript phoenix-client packages are in early development. Some
     )
     ```
 
+    Pass `prompt_metadata` to `prompts.create()` for prompt metadata, and pass `metadata` to `PromptVersion()` for prompt version metadata. `prompts.create()` sets `prompt_metadata` only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `prompts.update()`.
+
     To get a stored prompt, use its name. By default, the client gets the latest version. To get a specific version, use a version ID or a tag.
 
     ```python
@@ -223,6 +172,7 @@ The Python and TypeScript phoenix-client packages are in early development. Some
 
     This example prompt summarizes articles as bullet points. Use the Phoenix client to store the prompt in the Phoenix server. The prompt name is an identifier. It can contain lowercase alphanumeric characters, hyphens, and underscores, and no spaces.
 
+    {/* snippet: js/examples/docs/quickstarts/createPrompt.ts#create */}
     ```typescript
     import { createPrompt, promptVersion } from "@arizeai/phoenix-client/prompts";
 
@@ -233,7 +183,7 @@ The Python and TypeScript phoenix-client packages are in early development. Some
     {{ article }}
     `;
 
-    const version = await createPrompt({
+    await createPrompt({
       name: "article-bullet-summarizer",
       metadata: { team: "docs", use_case: "article-summary" },
       version: promptVersion({
@@ -249,6 +199,8 @@ The Python and TypeScript phoenix-client packages are in early development. Some
       }),
     });
     ```
+
+    Pass `metadata` to `createPrompt()` for prompt metadata, and pass `metadata` to `promptVersion()` for prompt version metadata. `createPrompt()` sets prompt metadata only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `updatePrompt()`.
 
     To get a stored prompt, use its name. By default, the client gets the latest version. To get a specific version, use a version ID or a tag.
 
