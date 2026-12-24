@@ -65,6 +65,20 @@ CREATE TABLE eval_work_leases (
 );
 
 
+-- Table: event_log
+-- ----------------
+CREATE TABLE event_log (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    event_id VARCHAR NOT NULL
+        CONSTRAINT "ck_event_log_`valid_event_id`"
+        CHECK (event_id GLOB '[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]'),
+    type VARCHAR NOT NULL,
+    payload VARCHAR NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT uq_event_log_event_id UNIQUE (event_id)
+);
+
+
 -- Table: generative_models
 -- ------------------------
 CREATE TABLE generative_models (
@@ -758,6 +772,82 @@ CREATE INDEX ix_decisions_decision_labels_decision_id ON decisions_decision_labe
     (decision_id);
 
 
+-- Table: destinations
+-- -------------------
+CREATE TABLE destinations (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR NOT NULL,
+    type VARCHAR NOT NULL,
+    enabled BOOLEAN DEFAULT true NOT NULL,
+    config BLOB NOT NULL,
+    user_id INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT uq_destinations_name UNIQUE (name),
+    CONSTRAINT fk_destinations_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES users (id)
+        ON DELETE SET NULL
+);
+
+CREATE INDEX ix_destinations_user_id ON destinations (user_id);
+
+
+-- Table: deliveries
+-- -----------------
+CREATE TABLE deliveries (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    event_log_id INTEGER NOT NULL,
+    destination_id INTEGER NOT NULL,
+    status VARCHAR DEFAULT 'pending' NOT NULL
+        CONSTRAINT "ck_deliveries_`valid_status`"
+        CHECK (status IN ('pending', 'delivered', 'failed')),
+    num_attempts INTEGER DEFAULT '0' NOT NULL,
+    next_attempt_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT uq_deliveries_event_log_id_destination_id
+        UNIQUE (event_log_id, destination_id),
+    CONSTRAINT fk_deliveries_destination_id_destinations
+        FOREIGN KEY (destination_id)
+        REFERENCES destinations (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_deliveries_event_log_id_event_log
+        FOREIGN KEY (event_log_id)
+        REFERENCES event_log (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_deliveries_destination_id ON deliveries (destination_id);
+CREATE INDEX ix_deliveries_pending_next_attempt_at ON deliveries (next_attempt_at)
+    WHERE status = 'pending';
+
+
+-- Table: delivery_attempts
+-- ------------------------
+CREATE TABLE delivery_attempts (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    delivery_id INTEGER NOT NULL,
+    started_at TIMESTAMP NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    status_code INTEGER,
+    error_type VARCHAR
+        CONSTRAINT "ck_delivery_attempts_`valid_error_type`"
+CHECK (error_type IN (
+            'timeout',
+            'connection_error',
+            'tls_error',
+            'blocked_address',
+            'http_error'
+        )),
+    CONSTRAINT fk_delivery_attempts_delivery_id_deliveries
+        FOREIGN KEY (delivery_id)
+        REFERENCES deliveries (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_delivery_attempts_delivery_id ON delivery_attempts (delivery_id);
+
+
 -- Table: document_annotations
 -- ---------------------------
 CREATE TABLE document_annotations (
@@ -886,6 +976,23 @@ CREATE INDEX ix_dataset_evaluators_project_id ON dataset_evaluators (project_id)
 CREATE INDEX ix_dataset_evaluators_tombstoned ON dataset_evaluators (deleted_at, id)
     WHERE deleted_at IS NOT NULL;
 CREATE INDEX ix_dataset_evaluators_user_id ON dataset_evaluators (user_id);
+
+
+-- Table: event_routes
+-- -------------------
+CREATE TABLE event_routes (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    destination_id INTEGER NOT NULL,
+    event_type VARCHAR NOT NULL,
+    CONSTRAINT uq_event_routes_destination_id_event_type
+        UNIQUE (destination_id, event_type),
+    CONSTRAINT fk_event_routes_destination_id_destinations
+        FOREIGN KEY (destination_id)
+        REFERENCES destinations (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_event_routes_event_type ON event_routes (event_type);
 
 
 -- Table: experiments
