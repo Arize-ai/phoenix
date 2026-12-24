@@ -10,6 +10,7 @@ The module supports template rendering with variable substitution using either
 mustache ({{variable}}) or f-string ({variable}) syntax.
 """
 
+import json
 import re
 import warnings
 from abc import ABC, abstractmethod
@@ -17,7 +18,27 @@ from collections.abc import Mapping, Sequence
 from enum import Enum
 from string import Formatter
 from textwrap import dedent
-from typing import Any, Dict, List, Literal, Optional, Protocol, TypedDict, Union
+from types import (
+    AsyncGeneratorType,
+    CodeType,
+    CoroutineType,
+    FrameType,
+    GeneratorType,
+    ModuleType,
+    TracebackType,
+)
+from typing import (
+    Any,
+    Dict,
+    List,
+    Literal,
+    NamedTuple,
+    Optional,
+    Protocol,
+    TypedDict,
+    Union,
+    cast,
+)
 
 import pystache  # type: ignore
 from opentelemetry.trace import Tracer
@@ -28,7 +49,22 @@ from pystache.parser import (  # type: ignore[import-untyped]
     _SectionNode,
 )
 
-from phoenix.evals.exceptions import PhoenixTemplateMappingError
+from phoenix.evals.exceptions import PhoenixTemplateMappingError, PhoenixTemplateRenderError
+
+__all__ = [
+    "ContentPart",
+    "Message",
+    "MessageRole",
+    "MessageTemplate",
+    "PromptLike",
+    "PromptTemplate",
+    "PromptVersionDumpable",
+    "PromptVersionInput",
+    "Template",
+    "TemplateFormat",
+    "TextContentPart",
+    "phoenix_prompt_to_prompt_template",
+]
 
 
 class TemplateFormat(str, Enum):
@@ -230,6 +266,21 @@ class Message(TypedDict):
 PromptLike = Union[str, List[Dict[str, Any]], List[Message]]
 
 
+def serialize_variable_value(value: Any) -> str:
+    """Returns the text that a template variable's value renders as.
+
+    A string renders as is. Any other value renders as JSON, so a dict reaches
+    the prompt as `{"key": "value"}` rather than as a Python repr. A value that
+    JSON can't represent renders with `str()`.
+    """
+    if isinstance(value, str):
+        return value
+    try:
+        return json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return str(value)
+
+
 class TemplateFormatter(ABC):
     """Abstract base class for template formatters."""
 
@@ -263,8 +314,10 @@ class TemplateFormatter(ABC):
     ) -> Dict[str, Literal["string", "section"]]:
         """Extract variable names with type info from a template.
 
-        Default implementation treats all variables as "string" type.
-        Override in subclasses for richer type information (e.g., Mustache sections).
+        A "string" variable renders as text, and a non-string value is
+        JSON-serialized. A "section" variable keeps its value as is, because the
+        template reads into it or formats it. The default implementation treats
+        all variables as "string".
 
         Args:
             template (str): The template string to analyze.
@@ -273,6 +326,13 @@ class TemplateFormatter(ABC):
             Dict mapping variable names to "string" or "section".
         """
         return {var: "string" for var in self.extract_variables(template)}
+
+
+def _list_parse_tree_nodes(parsed: Any) -> List[Any]:
+    """Returns the top-level nodes of a template that pystache parsed."""
+    if isinstance(parsed, list):
+        return parsed
+    return list(getattr(parsed, "_parse_tree", []))
 
 
 class MustacheFormatter(TemplateFormatter):
@@ -286,7 +346,7 @@ class MustacheFormatter(TemplateFormatter):
 
     def __init__(self) -> None:
         # Renderer with HTML escaping disabled — matches the server-side formatter.
-        self._renderer = pystache.Renderer(escape=lambda x: x)
+        self._renderer = pystache.Renderer(escape=lambda x: x, partials={})
 
     def render(self, template: str, variables: Dict[str, Any]) -> str:
         """Render a mustache template with variables.
@@ -296,9 +356,15 @@ class MustacheFormatter(TemplateFormatter):
             variables (Dict[str, Any]): The variables to substitute.
 
         Returns:
-            str: The rendered template. Values are **not** HTML-escaped.
+            str: The rendered template. Values are **not** HTML-escaped, and a
+            non-string value of a "string" variable is JSON-serialized.
         """
-        return self._renderer.render(template, variables)  # type: ignore
+        variable_types = self.extract_variables_with_types(template)
+        serialized_variables = {
+            name: serialize_variable_value(value) if variable_types.get(name) == "string" else value
+            for name, value in variables.items()
+        }
+        return self._renderer.render(template, serialized_variables)  # type: ignore
 
     def extract_variables(self, template: str) -> List[str]:
         """Extract variable names from a mustache template.
@@ -323,7 +389,9 @@ class MustacheFormatter(TemplateFormatter):
         and should accept any Python value (list, dict, etc.) so pystache can
         iterate or conditionally render them. All other variables (``{{var}}``,
         ``{{{var}}}``) are typed as ``"string"`` and will be JSON-serialized if
-        they are not already strings.
+        they are not already strings. Variables inside an inverted section are
+        top-level variables, but variables inside a section are read from each
+        item and aren't included.
 
         When the same variable name appears as both a section and a string node
         (uncommon but valid), ``"section"`` takes precedence.
@@ -335,44 +403,227 @@ class MustacheFormatter(TemplateFormatter):
             Dict mapping each top-level variable name to ``"string"`` or
             ``"section"``.
         """
-        parsed = pystache.parse(template)
-        parse_tree: List[Any] = []
-        if hasattr(parsed, "_parse_tree"):
-            parse_tree = parsed._parse_tree
-        elif isinstance(parsed, list):
-            parse_tree = parsed
-
         variables: Dict[str, Literal["string", "section"]] = {}
-        for node in parse_tree:
-            if isinstance(node, (_SectionNode, _InvertedNode)):
-                key = getattr(node, "key", None)
-                if key and isinstance(key, str):
-                    root = key if key == "." else key.split(".")[0]
-                    variables[root] = "section"
-            elif isinstance(node, (_EscapeNode, _LiteralNode)):
-                key = getattr(node, "key", None)
-                if key and isinstance(key, str):
-                    root = key if key == "." else key.split(".")[0]
-                    # Dotted lookups (e.g. {{user.name}}) require the root
-                    # object to remain structured so Mustache can traverse it.
-                    if "." in key and key != ".":
+        # An inverted section renders only when its key is empty, against the
+        # same context as the rest of the template, so its variables are
+        # top-level variables. A section's variables are read from each item.
+        pending_parse_trees = [_list_parse_tree_nodes(pystache.parse(template))]
+        while pending_parse_trees:
+            for node in pending_parse_trees.pop():
+                if isinstance(node, (_SectionNode, _InvertedNode)):
+                    key = getattr(node, "key", None)
+                    if key and isinstance(key, str):
+                        root = key if key == "." else key.split(".")[0]
                         variables[root] = "section"
-                    else:
-                        variables.setdefault(root, "string")
+                    if isinstance(node, _InvertedNode):
+                        pending_parse_trees.append(_list_parse_tree_nodes(node.parsed_section))
+                elif isinstance(node, (_EscapeNode, _LiteralNode)):
+                    key = getattr(node, "key", None)
+                    if key and isinstance(key, str):
+                        root = key if key == "." else key.split(".")[0]
+                        # Dotted lookups (e.g. {{user.name}}) require the root
+                        # object to remain structured so Mustache can traverse it.
+                        if "." in key and key != ".":
+                            variables[root] = "section"
+                        else:
+                            variables.setdefault(root, "string")
         return variables
 
 
-class FStringFormatter(TemplateFormatter):
-    """Formatter for f-string style templates using standard Python string formatting."""
+# Larger values let a short template build an arbitrarily long string.
+_MAX_FORMAT_SPEC_WIDTH = 1_000
 
-    class _DotKeyFormatter(Formatter):
-        def get_field(self, field_name: str, args: Sequence[Any], kwargs: Mapping[str, Any]) -> Any:
-            if args and isinstance(args[0], dict) and field_name in args[0]:
-                return args[0][field_name], field_name
-            return super().get_field(field_name, args, kwargs)
+# The width and precision of Python's standard format spec:
+# [[fill]align][sign]["z"]["#"]["0"][width][grouping]["." precision][type]
+_FORMAT_SPEC_SIZE_PATTERN = re.compile(
+    r"(?:.?[<>=^])?[-+ ]?z?#?0?(?P<width>\d*)[,_]?(?:\.(?P<precision>\d+))?",
+    re.DOTALL,
+)
+
+_FIELD_ROOT_PATTERN = re.compile(r"[^.\[]*")
+_FIELD_STEP_PATTERN = re.compile(r"\.(?P<attribute>[^.\[]+)|\[(?P<index>[^\]]+)\]")
+
+_CODE_AND_INTERPRETER_TYPES = (
+    type,
+    ModuleType,
+    CodeType,
+    FrameType,
+    TracebackType,
+    GeneratorType,
+    CoroutineType,
+    AsyncGeneratorType,
+)
+
+
+def _is_code_or_interpreter_state(value: Any) -> bool:
+    return callable(value) or isinstance(value, _CODE_AND_INTERPRETER_TYPES)
+
+
+class _FieldStep(NamedTuple):
+    is_attribute: bool
+    key: Union[str, int]
+
+
+def _list_field_steps(*, field_name: str, root_name: str) -> List[_FieldStep]:
+    """Splits the lookups after a field's variable name the way `str.format` does.
+
+    `.name` is an attribute lookup, and `[key]` is an index lookup whose key is
+    an int when it's all digits.
+    """
+    steps: List[_FieldStep] = []
+    position = len(root_name)
+    while position < len(field_name):
+        match = _FIELD_STEP_PATTERN.match(field_name, position)
+        if match is None:
+            raise PhoenixTemplateRenderError(
+                f"Template field '{field_name}' isn't a valid field name"
+            )
+        attribute, index = match.group("attribute"), match.group("index")
+        if attribute is not None:
+            steps.append(_FieldStep(is_attribute=True, key=attribute))
+        else:
+            steps.append(
+                _FieldStep(is_attribute=False, key=int(index) if index.isdecimal() else index)
+            )
+        position = match.end()
+    return steps
+
+
+def _resolve_f_string_field(*, field_name: str, variables: Mapping[str, Any]) -> Any:
+    """Returns the value that a replacement field names.
+
+    A field reads a variable, then optionally steps into it with attribute
+    (`.name`) and index (`[key]`) lookups. An attribute lookup on a mapping
+    reads the key of that name. A step can't name anything that starts with
+    `_` and can't start from or land on code or interpreter state, so a
+    template can only read data out of the variables it's given.
+
+    Raises:
+        KeyError: If the variable the field starts from doesn't exist.
+        PhoenixTemplateRenderError: If the field is positional, takes a step
+            that isn't allowed, or names a path that doesn't exist.
+    """
+    if field_name in variables:
+        # Variable names can contain dots, so the full name is looked up first.
+        return variables[field_name]
+    root_name = cast(re.Match[str], _FIELD_ROOT_PATTERN.match(field_name)).group(0)
+    if root_name not in variables:
+        if not root_name or root_name.isdecimal():
+            raise PhoenixTemplateRenderError(
+                f"Positional field '{{{field_name}}}' isn't supported in templates. "
+                "Use a variable name instead."
+            )
+        raise KeyError(root_name)
+    steps = _list_field_steps(field_name=field_name, root_name=root_name)
+    value = variables[root_name]
+    if steps and _is_code_or_interpreter_state(value):
+        raise PhoenixTemplateRenderError(
+            f"Template field '{field_name}' can only read into data values"
+        )
+    for is_attribute, key in steps:
+        if isinstance(key, str) and key.startswith("_"):
+            raise PhoenixTemplateRenderError(
+                f"Template field '{field_name}' can't read '{key}': names that start "
+                "with '_' aren't allowed in templates"
+            )
+        try:
+            if is_attribute and not isinstance(value, Mapping):
+                value = getattr(value, str(key))
+            else:
+                value = value[key]
+        except (AttributeError, IndexError, KeyError, TypeError):
+            raise PhoenixTemplateRenderError(
+                f"Template field '{field_name}' could not be resolved"
+            ) from None
+        if _is_code_or_interpreter_state(value):
+            raise PhoenixTemplateRenderError(
+                f"Template field '{field_name}' can only read into data values"
+            )
+    return value
+
+
+def _check_format_spec_size(*, field_name: str, format_spec: str, rendered_spec: str) -> None:
+    """Rejects a width or precision above `_MAX_FORMAT_SPEC_WIDTH` in `rendered_spec`.
+
+    The error quotes `format_spec`, the spec as written in the template, because
+    `rendered_spec` can hold a variable's value.
+    """
+    match = cast(re.Match[str], _FORMAT_SPEC_SIZE_PATTERN.match(rendered_spec))
+    for size in (match.group("width"), match.group("precision")):
+        if size and int(size) > _MAX_FORMAT_SPEC_WIDTH:
+            raise PhoenixTemplateRenderError(
+                f"Format spec ':{format_spec}' on template field '{field_name}' sets a width "
+                f"or precision larger than {_MAX_FORMAT_SPEC_WIDTH}"
+            )
+
+
+def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_depth: int) -> str:
+    """Renders an f-string template the way `str.format` does, with field limits.
+
+    `nesting_depth` is 0 for a template and 1 for a format spec inside it. Errors
+    quote fields and specs as written in the template, never a substituted value.
+    """
+    formatter = Formatter()
+    rendered_parts: List[str] = []
+    for literal_text, field_name, format_spec, conversion in formatter.parse(template):
+        rendered_parts.append(literal_text)
+        if field_name is None:
+            continue
+        if nesting_depth > 1:
+            # Same limit as str.format: a format spec can hold fields, but theirs can't.
+            raise PhoenixTemplateRenderError(
+                f"Template field '{field_name}' is nested too deeply in a format spec"
+            )
+        value = _resolve_f_string_field(field_name=field_name, variables=variables)
+        if conversion is None and not format_spec:
+            rendered_parts.append(serialize_variable_value(value))
+            continue
+        try:
+            value = formatter.convert_field(value, conversion)
+        except ValueError:
+            raise PhoenixTemplateRenderError(
+                f"Conversion '!{conversion}' on template field '{field_name}' isn't supported"
+            ) from None
+        rendered_spec = (
+            _render_f_string(
+                template=format_spec, variables=variables, nesting_depth=nesting_depth + 1
+            )
+            if format_spec
+            else ""
+        )
+        _check_format_spec_size(
+            field_name=field_name, format_spec=format_spec or "", rendered_spec=rendered_spec
+        )
+        if getattr(type(value), "__format__", None) is object.__format__:
+            # Values such as dicts, lists, and None accept no format spec, so the
+            # spec applies to the JSON text they render as without one.
+            value = serialize_variable_value(value)
+        try:
+            rendered_parts.append(format(value, rendered_spec))
+        except (TypeError, ValueError):
+            # The built-in message quotes the rendered spec, which can hold a value.
+            raise PhoenixTemplateRenderError(
+                f"Format spec ':{format_spec}' isn't supported for the value of template "
+                f"field '{field_name}'"
+            ) from None
+    return "".join(rendered_parts)
+
+
+class FStringFormatter(TemplateFormatter):
+    """Formatter for f-string style templates.
+
+    Fields support attribute and index lookups, such as `{user.name}` and
+    `{items[0]}`. Positional fields, names that start with `_`, and lookups
+    that reach code or interpreter state raise `PhoenixTemplateRenderError`.
+
+    A field without a format spec or conversion renders a non-string value as
+    JSON. A field with one, such as `{score:.2f}`, formats the value as
+    `str.format` does, except that a value with no format spec support, such
+    as a dict or `None`, is formatted as its JSON text.
+    """
 
     def render(self, template: str, variables: Dict[str, Any]) -> str:
-        """Use Python's built-in Formatter for f-string-like behavior.
+        """Render an f-string template with variables.
 
         Args:
             template (str): The f-string template.
@@ -380,10 +631,14 @@ class FStringFormatter(TemplateFormatter):
 
         Returns:
             str: The rendered template.
+
+        Raises:
+            KeyError: If a field names a variable that doesn't exist.
+            PhoenixTemplateRenderError: If a field, conversion, or format spec
+                isn't allowed, or a format spec sets a width or precision above
+                1,000.
         """
-        formatter = self._DotKeyFormatter()
-        safe_kwargs = {k: v for k, v in variables.items() if "." not in k}
-        return formatter.vformat(template, (variables,), safe_kwargs)
+        return _render_f_string(template=template, variables=variables, nesting_depth=0)
 
     def extract_variables(self, template: str) -> List[str]:
         """Extract variable names from template using Python's string formatter.
@@ -403,9 +658,61 @@ class FStringFormatter(TemplateFormatter):
 
         return field_names
 
+    def extract_variables_with_types(
+        self, template: str
+    ) -> Dict[str, Literal["string", "section"]]:
+        """Extract variable names with type info from an f-string template.
+
+        A variable with a format spec or a conversion, such as `{score:.2f}` or
+        `{doc!r}`, is typed as "section" so that it keeps its value for the spec
+        or conversion to format. All other variables are typed as "string".
+
+        Args:
+            template (str): The f-string template to analyze.
+
+        Returns:
+            Dict mapping each variable name to "string" or "section".
+        """
+        variable_types: Dict[str, Literal["string", "section"]] = {}
+        for _, field_name, format_spec, conversion in Formatter().parse(template):
+            if field_name is None:
+                continue
+            if format_spec or conversion:
+                variable_types[field_name] = "section"
+            else:
+                variable_types.setdefault(field_name, "string")
+        return variable_types
+
+
+# Matches a `str.format` replacement field: a name, `.attr` and `[index]`
+# lookups, a conversion, and a standard format spec. Names accept anything
+# `str.format` accepts, such as `{user-name}`, except quotes and commas, which
+# keep JSON such as `{"key": "value"}` from matching.
+_DETECTABLE_F_STRING_FIELD_PATTERN = re.compile(
+    r"(?P<name>[^.\[\]!:'\",{}]+)"
+    r"(?:\.[^.\[\]!:'\",{}]+|\[[^\[\]{}]+\])*"
+    r"(?:![rsa])?"
+    r"(?::(?:.?[<>=^])?[-+ ]?z?#?0?\d*[,_]?(?:\.\d+)?[bcdeEfFgGnosxX%]?)?"
+)
+
+
+def _is_literal_field_name(name: str) -> bool:
+    """Checks whether a field name reads as a number or a Python constant."""
+    if name in ("True", "False", "None"):
+        return True
+    try:
+        float(name)
+    except ValueError:
+        return False
+    return True
+
 
 def detect_template_format(template: str) -> TemplateFormat:
     """Detect whether a template uses mustache ({{variable}}) or f-string ({variable}) format.
+
+    A single-brace field counts as an f-string variable when it's a valid
+    replacement field, such as `{user.name}`, `{items[0]}`, or `{score:.2f}`.
+    JSON objects such as `{"key": "value"}` don't count.
 
     **Note**: Escaped JSON in f-strings ({{...}}) looks identical to mustache variables.
     Use explicit template_format parameter for ambiguous cases.
@@ -436,16 +743,8 @@ def detect_template_format(template: str) -> TemplateFormat:
     for match in fstring_matches:
         content = match.strip()
 
-        if any(char in content for char in ['"', "'", ":", ",", "[", "]"]):
-            continue
-
-        try:
-            float(content)
-            continue
-        except ValueError:
-            pass
-
-        if content in ["True", "False", "None"]:
+        field_match = _DETECTABLE_F_STRING_FIELD_PATTERN.fullmatch(content)
+        if field_match is None or _is_literal_field_name(field_match.group("name")):
             continue
 
         clear_fstring_vars.append(content)
@@ -989,9 +1288,11 @@ class PromptTemplate:
 
         Section variables (``{{#var}}``, ``{{^var}}``) are classified as
         ``"section"`` and accept any Python value (list, dict, bool, etc.) so
-        pystache can iterate or conditionally render them.  All other variables
-        are classified as ``"string"`` and will be JSON-serialised when a
-        non-string value is supplied.
+        pystache can iterate or conditionally render them. The roots of dotted
+        Mustache lookups (``{{user.name}}``) and f-string variables with a format
+        spec (``{score:.2f}``) are also ``"section"``, so they keep their value.
+        All other variables are classified as ``"string"`` and will be
+        JSON-serialised when a non-string value is supplied.
 
         When the same variable appears in multiple messages or content parts,
         ``"section"`` takes precedence over ``"string"``.

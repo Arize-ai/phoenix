@@ -5,11 +5,11 @@ import {
   hasEvaluationDelay,
   MIN_EVALUATION_DELAY_SECONDS,
   PROJECT_EVALUATOR_TARGETS,
-  type ProjectEvaluatorRecordKind,
   type ProjectEvaluatorScope,
   type ProjectEvaluatorTarget,
   toEvaluatorRecordKind,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 
 /**
  * Input for `evaluators.project.scope.edit`: a partial scope. Fields left out

@@ -1,15 +1,18 @@
+import asyncio
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from typing import Any, Optional
 
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import delete, insert
 from strawberry.relay import GlobalID
 
 from phoenix.config import PLAYGROUND_PROJECT_NAME
 from phoenix.db import models
-from phoenix.db.models import SandboxBackendType
+from phoenix.db.models import SandboxBackendType, UserRoleName
 from phoenix.db.types.annotation_configs import (
     CategoricalAnnotationValue,
     CategoricalOutputConfig,
@@ -28,11 +31,31 @@ from phoenix.db.types.prompts import (
 from phoenix.server.api.dataloaders import (
     project_evaluator_queues as project_evaluator_queues_module,
 )
+from phoenix.server.api.dataloaders.dataset_evaluators_by_id import (
+    DatasetEvaluatorsByIdDataLoader,
+)
+from phoenix.server.api.dataloaders.evaluator_by_id import EvaluatorByIdDataLoader
+from phoenix.server.api.dataloaders.project_evaluator_by_id import (
+    ProjectEvaluatorByIdDataLoader,
+)
+from phoenix.server.bearer_auth import PhoenixUser
+from phoenix.server.cleanup.lifecycle import (
+    tombstone_dataset_evaluators,
+    tombstone_project_evaluators,
+)
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.online_eval import current_queue
 from phoenix.server.redaction import Redactor
 from phoenix.server.sandbox import SANDBOX_ADAPTER_METADATA
-from phoenix.server.types import DbSessionFactory
+from phoenix.server.types import (
+    AccessTokenAttributes,
+    AccessTokenClaims,
+    AccessTokenId,
+    DbSessionFactory,
+    RefreshTokenId,
+    UserId,
+)
+from phoenix.utilities.template_formatters import TemplateFormatter
 from tests.unit._helpers import _add_project, _add_project_session, _add_span, _add_trace
 from tests.unit.graphql import AsyncGraphQLClient
 from tests.unit.server.online_eval.test_span_producer import _seed_criteria
@@ -105,7 +128,7 @@ async def test_projects_omits_experiment_projects(
 ) -> None:
     query = """
       query {
-        projects {
+        projects(first: 50) {
           edges {
             project: node {
               id
@@ -137,7 +160,7 @@ async def test_projects_omits_dataset_evaluator_projects(
 ) -> None:
     query = """
       query {
-        projects {
+        projects(first: 50) {
           edges {
             project: node {
               id
@@ -170,7 +193,7 @@ async def test_prompts_filter_by_name(
     """Test that prompts can be filtered by name using partial matching."""
     query = """
       query ($filter: PromptFilter) {
-        prompts(filter: $filter) {
+        prompts(first: 50, filter: $filter) {
           edges {
             prompt: node {
               id
@@ -238,7 +261,7 @@ async def test_prompts_without_filter(
     """Test that prompts query returns all prompts by most recent creation."""
     query = """
       query {
-        prompts {
+        prompts(first: 50) {
           edges {
             prompt: node {
               id
@@ -319,7 +342,7 @@ async def test_compare_experiments_returns_expected_comparisons(
     comparison_experiments: Any,
 ) -> None:
     query = """
-      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int, $after: String) {
+      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int!, $after: String) {
         compareExperiments(
           baseExperimentId: $baseExperimentId
           compareExperimentIds: $compareExperimentIds
@@ -495,7 +518,7 @@ async def test_compare_experiments_validation_errors(
     expected_error: str,
 ) -> None:
     query = """
-      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int, $after: String) {
+      query ($baseExperimentId: ID!, $compareExperimentIds: [ID!]!, $first: Int!, $after: String) {
         compareExperiments(
           baseExperimentId: $baseExperimentId
           compareExperimentIds: $compareExperimentIds
@@ -853,7 +876,7 @@ async def test_project_evaluators(
         await session.flush()
 
     query = """query ($filter: ProjectEvaluatorFilter, $projectId: ID) {
-        projectEvaluators(filter: $filter, projectId: $projectId) {
+        projectEvaluators(first: 100, filter: $filter, projectId: $projectId) {
             edges { node { name project { name } } }
         }
     }"""
@@ -933,7 +956,7 @@ async def test_dataset_evaluators(
             await session.flush()
 
     query = """query (
-        $first: Int, $after: String, $sort: DatasetEvaluatorSort, $filter: DatasetEvaluatorFilter
+        $first: Int!, $after: String, $sort: DatasetEvaluatorSort, $filter: DatasetEvaluatorFilter
     ) {
         datasetEvaluators(first: $first, after: $after, sort: $sort, filter: $filter) {
             edges { node { name dataset { name } } }
@@ -942,7 +965,7 @@ async def test_dataset_evaluators(
     }"""
 
     async def page(**variables: Any) -> tuple[list[tuple[str, str]], dict[str, Any]]:
-        response = await gql_client.execute(query, variables)
+        response = await gql_client.execute(query, {"first": 100, **variables})
         assert not response.errors and response.data
         connection = response.data["datasetEvaluators"]
         return [
@@ -989,7 +1012,7 @@ async def test_dataset_evaluators(
 
     newest = await gql_client.execute(
         """query {
-            datasetEvaluators(sort: {col: createdAt, dir: desc}) {
+            datasetEvaluators(first: 100, sort: {col: createdAt, dir: desc}) {
                 edges { node { name createdAt } }
             }
         }"""
@@ -1010,7 +1033,7 @@ async def test_dataset_evaluators(
     dataset_query = """query ($id: ID!, $filter: DatasetEvaluatorFilter) {
         node(id: $id) {
             ... on Dataset {
-                datasetEvaluators(filter: $filter) { edges { node { name } } }
+                datasetEvaluators(first: 50, filter: $filter) { edges { node { name } } }
             }
         }
     }"""
@@ -1027,6 +1050,105 @@ async def test_dataset_evaluators(
     assert await dataset_page(alpha) == ["relevance", "toxicity"]
     assert await dataset_page(beta) == ["accuracy", "relevance"]
     assert await dataset_page(alpha, filter={"col": "name", "value": "alpha"}) == []
+
+
+async def test_evaluator_lists_survive_a_delete_during_the_request(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        dataset = models.Dataset(name=f"dataset-{uuid.uuid4().hex[:8]}", metadata_={})
+        project = await _add_project(session)
+        session.add(dataset)
+        await session.flush()
+        evaluators: list[models.LLMEvaluator] = []
+        for _ in range(2):
+            prompt = models.Prompt(name=Identifier(f"prompt-{uuid.uuid4().hex[:8]}"), metadata_={})
+            session.add(prompt)
+            await session.flush()
+            evaluator = models.LLMEvaluator(
+                name=Identifier(f"evaluator-{uuid.uuid4().hex[:8]}"),
+                metadata_={},
+                prompt_id=prompt.id,
+                output_configs=[],
+            )
+            session.add(evaluator)
+            evaluators.append(evaluator)
+        await session.flush()
+        dataset_evaluator = models.DatasetEvaluators(
+            dataset_id=dataset.id,
+            evaluator_id=evaluators[0].id,
+            name=Identifier("dataset-binding"),
+            input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+            project=models.Project(name=f"dataset-evaluator-{uuid.uuid4().hex}"),
+        )
+        project_evaluator = models.ProjectEvaluator(
+            project_id=project.id,
+            evaluator_id=evaluators[1].id,
+            trace_project=models.Project(name=f"project-evaluator-{uuid.uuid4().hex}"),
+            name=Identifier("project-binding"),
+            evaluation_target="SPAN",
+            filter_condition="",
+            sampling_rate=1.0,
+        )
+        session.add_all([dataset_evaluator, project_evaluator])
+        await session.flush()
+
+    # Deletes after the lists are read, before any row field loads.
+    deleted = False
+
+    async def delete_bindings() -> None:
+        nonlocal deleted
+        if deleted:
+            return
+        deleted = True
+        async with db() as session:
+            for tombstone, binding_id in (
+                (tombstone_dataset_evaluators, dataset_evaluator.id),
+                (tombstone_project_evaluators, project_evaluator.id),
+            ):
+                await tombstone(
+                    session,
+                    binding_ids=[binding_id],
+                    collect_unused_evaluator=True,
+                    delete_associated_prompt_or_decision=True,
+                )
+
+    for loader_class in (
+        DatasetEvaluatorsByIdDataLoader,
+        ProjectEvaluatorByIdDataLoader,
+        EvaluatorByIdDataLoader,
+    ):
+
+        async def load_after_delete(
+            self: Any, keys: list[int], load: Any = loader_class._load_fn
+        ) -> Any:
+            await delete_bindings()
+            return await load(self, keys)
+
+        monkeypatch.setattr(loader_class, "_load_fn", load_after_delete)
+
+    response = await gql_client.execute(
+        """query {
+            projectEvaluators(first: 100) {
+                edges { node { name evaluator { kind } } }
+            }
+            datasetEvaluators(first: 100, sort: {col: createdAt, dir: desc}) {
+                edges { node { name evaluator { kind } } }
+            }
+        }"""
+    )
+
+    assert not response.errors and response.data
+    assert response.data == {
+        "projectEvaluators": {
+            "edges": [{"node": {"name": "project-binding", "evaluator": {"kind": "LLM"}}}]
+        },
+        "datasetEvaluators": {
+            "edges": [{"node": {"name": "dataset-binding", "evaluator": {"kind": "LLM"}}}]
+        },
+    }
 
 
 async def test_agents_config_returns_env_values(
@@ -1391,7 +1513,7 @@ async def test_projects_omits_project_evaluator_trace_projects(
 ) -> None:
     query = """
       query {
-        projects {
+        projects(first: 50) {
           edges {
             project: node {
               name
@@ -1476,7 +1598,7 @@ async def test_projects_filters_by_kind(
 ) -> None:
     query = """
       query ($filter: ProjectFilter) {
-        projects(filter: $filter) {
+        projects(first: 50, filter: $filter) {
           edges {
             project: node {
               name
@@ -1499,7 +1621,7 @@ async def test_projects_filters_dataset_evaluator_projects_as_evaluators(
 ) -> None:
     query = """
       query {
-        projects(filter: {kinds: [EVALUATOR]}) {
+        projects(first: 50, filter: {kinds: [EVALUATOR]}) {
           edges {
             project: node {
               name
@@ -2129,7 +2251,7 @@ async def test_secrets_pagination(
 ) -> None:
     """Test that secrets query supports pagination and keys filter correctly."""
     query = """
-      query ($first: Int, $after: String, $keys: [String!]) {
+      query ($first: Int!, $after: String, $keys: [String!]) {
         secrets(first: $first, after: $after, keys: $keys) {
           edges {
             secret: node {
@@ -3316,6 +3438,14 @@ class TestApplyChatTemplate:
                 "Format spec ':d' is not supported for the value of template variable 'score'",
                 id="unsupported-format-spec",
             ),
+            pytest.param(
+                "Answer: {answer:>{width}}",
+                {"answer": "42", "width": 100_000_000},
+                None,
+                "Format spec ':>{width}' on template variable 'answer' sets a width or "
+                "precision above 1,000",
+                id="width-above-limit",
+            ),
         ],
     )
     async def test_apply_invalid_f_string_template_returns_client_error(
@@ -3352,6 +3482,129 @@ class TestApplyChatTemplate:
         response = await gql_client.execute(query=query, variables=variables)
         assert response.errors is not None
         assert [error.message for error in response.errors] == [expected_message]
+
+    @pytest.mark.parametrize(
+        "messages, template_variables",
+        [
+            pytest.param(
+                # Three nested passes over 300 items would render 27 million characters.
+                [
+                    {
+                        "role": "USER",
+                        "content": [{"text": {"text": "{{#items}}" * 3 + "x" + "{{/items}}" * 3}}],
+                    }
+                ],
+                {"items": list(range(300))},
+                id="nested-sections",
+            ),
+            pytest.param(
+                [
+                    {"role": "SYSTEM", "content": [{"text": {"text": "{{text}}" * 6}}]},
+                    {"role": "USER", "content": [{"text": {"text": "{{text}}" * 6}}]},
+                ],
+                {"text": "a" * 1_000_000},
+                id="limit-spans-every-message",
+            ),
+        ],
+    )
+    async def test_template_past_render_limit_returns_client_error(
+        self,
+        gql_client: AsyncGraphQLClient,
+        messages: list[dict[str, Any]],
+        template_variables: dict[str, Any],
+    ) -> None:
+        variables = {
+            "template": {"messages": messages},
+            "templateOptions": {"format": "MUSTACHE", "variables": template_variables},
+        }
+        response = await gql_client.execute(query=_APPLY_CHAT_TEMPLATE_QUERY, variables=variables)
+        assert response.errors is not None
+        assert [error.message for error in response.errors] == [
+            "Rendered template exceeds the maximum length of 10,000,000 characters"
+        ]
+
+    async def test_templates_render_off_the_event_loop(
+        self,
+        gql_client: AsyncGraphQLClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        threads_with_running_loop: list[bool] = []
+        original_format = TemplateFormatter.format
+
+        def recording_format(self: TemplateFormatter, template: str, **variables: Any) -> str:
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                threads_with_running_loop.append(False)
+            else:
+                threads_with_running_loop.append(True)
+            return original_format(self, template, **variables)
+
+        monkeypatch.setattr(TemplateFormatter, "format", recording_format)
+        variables = {
+            "template": {
+                "messages": [{"role": "USER", "content": [{"text": {"text": "Hi {{name}}"}}]}]
+            },
+            "templateOptions": {"format": "MUSTACHE", "variables": {"name": "Ada"}},
+        }
+        response = await gql_client.execute(query=_APPLY_CHAT_TEMPLATE_QUERY, variables=variables)
+        assert not response.errors
+        assert response.data == {"applyChatTemplate": {"messages": [{"role": "USER"}]}}
+        assert threads_with_running_loop == [False]
+
+    @pytest.mark.parametrize(
+        "auth_enabled, role, expected_errors",
+        [
+            pytest.param(True, "VIEWER", ["Viewers cannot perform this action"], id="viewer"),
+            pytest.param(True, "MEMBER", [], id="member"),
+            pytest.param(True, "ADMIN", [], id="admin"),
+            pytest.param(False, None, [], id="authentication-disabled"),
+        ],
+    )
+    async def test_viewers_cannot_render_templates(
+        self,
+        app: FastAPI,
+        auth_enabled: bool,
+        role: Optional[UserRoleName],
+        expected_errors: list[str],
+    ) -> None:
+        user = _phoenix_user(role) if role is not None else None
+        result = await app.state.graphql_schema.execute(
+            _APPLY_CHAT_TEMPLATE_QUERY,
+            variable_values={
+                "template": {
+                    "messages": [{"role": "USER", "content": [{"text": {"text": "Hi {{name}}"}}]}]
+                },
+                "templateOptions": {"format": "MUSTACHE", "variables": {"name": "Ada"}},
+            },
+            context_value=SimpleNamespace(auth_enabled=auth_enabled, user=user),
+        )
+        assert [error.message for error in result.errors or []] == expected_errors
+        if not expected_errors:
+            assert result.data == {"applyChatTemplate": {"messages": [{"role": "USER"}]}}
+
+
+_APPLY_CHAT_TEMPLATE_QUERY = """
+  query ($template: PromptChatTemplateInput!, $templateOptions: PromptTemplateOptions!) {
+    applyChatTemplate(template: $template, templateOptions: $templateOptions) {
+      messages {
+        role
+      }
+    }
+  }
+"""
+
+
+def _phoenix_user(role: UserRoleName) -> PhoenixUser:
+    user_id = UserId(1)
+    return PhoenixUser(
+        user_id,
+        AccessTokenClaims(
+            subject=user_id,
+            token_id=AccessTokenId(1),
+            attributes=AccessTokenAttributes(user_role=role, refresh_token_id=RefreshTokenId(1)),
+        ),
+    )
 
 
 @pytest.fixture
@@ -3448,7 +3701,7 @@ class TestEvaluatorsQuery:
 
     _EVALUATORS_QUERY = """
       query {
-        evaluators {
+        evaluators(first: 50) {
           edges {
             evaluator: node {
               id
@@ -3564,7 +3817,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be filtered by name."""
         query = """
           query ($filter: EvaluatorFilter) {
-            evaluators(filter: $filter) {
+            evaluators(first: 50, filter: $filter) {
               edges {
                 evaluator: node {
                   name
@@ -3597,7 +3850,7 @@ class TestEvaluatorsQuery:
     ) -> None:
         query = """
           query ($kinds: [EvaluatorKind!]) {
-            evaluators(kinds: $kinds, sort: { col: name, dir: asc }) {
+            evaluators(first: 50, kinds: $kinds, sort: { col: name, dir: asc }) {
               edges {
                 evaluator: node {
                   name
@@ -3684,7 +3937,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be sorted by name."""
         query = """
           query ($sort: EvaluatorSort) {
-            evaluators(sort: $sort) {
+            evaluators(first: 50, sort: $sort) {
               edges {
                 evaluator: node {
                   name
@@ -3721,7 +3974,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be sorted by kind."""
         query = """
           query ($sort: EvaluatorSort) {
-            evaluators(sort: $sort) {
+            evaluators(first: 50, sort: $sort) {
               edges {
                 evaluator: node {
                   name
@@ -3748,7 +4001,7 @@ class TestEvaluatorsQuery:
         """Test that evaluators can be sorted by updatedAt without errors."""
         query = """
           query ($sort: EvaluatorSort) {
-            evaluators(sort: $sort) {
+            evaluators(first: 50, sort: $sort) {
               edges {
                 evaluator: node {
                   name
@@ -3787,7 +4040,7 @@ class TestEvaluatorsQuery:
     ) -> None:
         """Test that evaluators query supports pagination."""
         query = """
-          query ($first: Int, $after: String) {
+          query ($first: Int!, $after: String) {
             evaluators(first: $first, after: $after) {
               edges {
                 cursor

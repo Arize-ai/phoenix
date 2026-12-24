@@ -145,6 +145,13 @@ async function resolvePendingOperations({
   }
 }
 
+function getStatusValueElement(): Element | null {
+  const heading = Array.from(container.querySelectorAll("h3")).find(
+    (element) => element.textContent === "Status"
+  );
+  return heading?.parentElement?.nextElementSibling ?? null;
+}
+
 function getStatValue(label: string): string | undefined {
   const heading = Array.from(container.querySelectorAll("h3")).find(
     (element) => element.textContent === label
@@ -170,6 +177,7 @@ describe("ProjectEvaluationQueueStrip", () => {
       "Evaluation cost",
     ]);
     expect(getStatValue("Status")).toBe("Healthy");
+    expect(getStatusValueElement()?.querySelector(".badge")).toBeNull();
     expect(getStatValue("In queue")).toBe("120");
     expect(getStatValue("Added per hour")).toBe("180");
     expect(getStatValue("Completed per hour")).toBe("60");

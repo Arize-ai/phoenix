@@ -1,13 +1,81 @@
 ---
 title: "DeepSeek"
-sidebarTitle: "Overview"
-description: "DeepSeek provides reasoning and chat models through an OpenAI-compatible API. Use Phoenix tracing to observe every request your app sends to DeepSeek."
+description: "Trace calls to DeepSeek's reasoning and chat models through the OpenAI SDK, which works with DeepSeek's OpenAI-compatible API."
 ---
 
-<Card title="DeepSeek" href="https://www.deepseek.com/" icon="globe" horizontal>
-  [](https://www.deepseek.com/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[DeepSeek](https://www.deepseek.com/) serves its models through an [API](https://api-docs.deepseek.com/) in the OpenAI format. Set the OpenAI client's `base_url` to `https://api.deepseek.com`, and the OpenAI instrumentor traces each call. You do not need a DeepSeek-specific instrumentor.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/deepseek/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Get a DeepSeek API key from the [DeepSeek platform](https://platform.deepseek.com/). Set it and your Phoenix connection details as environment variables:
+
+        ```bash
+        export DEEPSEEK_API_KEY="<your-deepseek-api-key>"
+        export PHOENIX_COLLECTOR_ENDPOINT="<your-phoenix-collector-endpoint>"  # use http://localhost:6006 for local Phoenix
+        export PHOENIX_API_KEY="<your-phoenix-api-key>"  # required if your Phoenix has authentication on
+        ```
+
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. Call `register` before you create the OpenAI client.
+
+        {/* snippet: examples/docs/deepseek/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "deepseek-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Create the OpenAI client with DeepSeek's base URL, `https://api.deepseek.com`, and your DeepSeek API key. An OpenAI key gets a `401` from DeepSeek. If your account does not have `deepseek-v4-pro`, replace it with a model that it has.
+
+        {/* snippet: examples/docs/deepseek/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://api.deepseek.com",
+            api_key=os.environ["DEEPSEEK_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="deepseek-v4-pro",
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Explain how tracing helps evaluate an AI agent.",
+                },
+            ],
+        )
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+
+        If no traces appear, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_API_KEY`, if your Phoenix needs one) in the shell that runs your app. If the DeepSeek spans are missing, call `register` before you create the client, and make sure `openinference-instrumentation-openai` is installed so that `auto_instrument=True` finds it.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="DeepSeek Tracing" href="/docs/phoenix/integrations/llm-providers/deepseek/deepseek-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
 </Columns>

@@ -281,7 +281,7 @@ class TestDatasetExamplesResolver:
       query ($datasetId: ID!, $datasetVersionId: ID = null, $revisionDatasetVersionId: ID = null, $filter: String = null) {
         node(id: $datasetId) {
           ... on Dataset {
-            examples(datasetVersionId: $datasetVersionId, filter: $filter) {
+            examples(first: 50, datasetVersionId: $datasetVersionId, filter: $filter) {
               edges {
                 node {
                   id
@@ -565,7 +565,7 @@ class TestDatasetExamplesResolver:
       query ($datasetId: ID!, $filterIds: [ID!]) {
         node(id: $datasetId) {
           ... on Dataset {
-            examples(filterIds: $filterIds) {
+            examples(first: 50, filterIds: $filterIds) {
               edges {
                 node {
                   id
@@ -694,7 +694,7 @@ async def test_versions_resolver_returns_versions_in_correct_order(
       query ($datasetId: ID!, $dir: SortDir!, $col: DatasetVersionColumn!) {
         dataset: node(id: $datasetId) {
           ... on Dataset {
-            versions(sort: {dir: $dir, col: $col}) {
+            versions(first: 50, sort: {dir: $dir, col: $col}) {
               edges {
                 version: node {
                   id
@@ -819,7 +819,7 @@ class TestDatasetExperimentsResolver:
       query ($datasetId: ID!) {
         node(id: $datasetId) {
           ... on Dataset {
-            experiments {
+            experiments(first: 50) {
               edges {
                 node {
                   sequenceNumber
@@ -857,7 +857,7 @@ class TestDatasetExperimentsSortAndSequenceFilter:
       query ($datasetId: ID!, $sequenceNumbers: [Int!], $sort: ExperimentSort) {
         node(id: $datasetId) {
           ... on Dataset {
-            experiments(sequenceNumbers: $sequenceNumbers, sort: $sort) {
+            experiments(first: 50, sequenceNumbers: $sequenceNumbers, sort: $sort) {
               edges {
                 node {
                   sequenceNumber
@@ -1206,7 +1206,7 @@ async def test_experiments_filter_by_search_term(
       query ($datasetId: ID!, $filterCondition: String) {
         node(id: $datasetId) {
           ... on Dataset {
-            experiments(filterCondition: $filterCondition) {
+            experiments(first: 50, filterCondition: $filterCondition) {
               edges {
                 node {
                   id
@@ -1255,6 +1255,7 @@ class TestDatasetExperimentsFilterCondition:
         node(id: $datasetId) {
           ... on Dataset {
             experiments(
+              first: 50
               experimentFilterCondition: $experimentFilterCondition
               filterCondition: $filterCondition
             ) {
@@ -1814,7 +1815,7 @@ async def test_experiments_filter_by_description_search(
       query ($datasetId: ID!, $filterCondition: String) {
         node(id: $datasetId) {
           ... on Dataset {
-            experiments(filterCondition: $filterCondition) {
+            experiments(first: 50, filterCondition: $filterCondition) {
               edges {
                 node {
                   id
@@ -1866,7 +1867,7 @@ async def test_experiments_without_filter(
       query ($datasetId: ID!) {
         node(id: $datasetId) {
           ... on Dataset {
-            experiments {
+            experiments(first: 50) {
               edges {
                 node {
                   id
@@ -1898,7 +1899,7 @@ async def test_experiments_excludes_ephemeral_by_default(
       query ($datasetId: ID!) {
         node(id: $datasetId) {
           ... on Dataset {
-            experiments {
+            experiments(first: 50) {
               edges {
                 node {
                   name
@@ -1928,7 +1929,7 @@ async def test_experiments_includes_ephemeral_when_true(
       query ($datasetId: ID!, $includeEphemeral: Boolean = false) {
         node(id: $datasetId) {
           ... on Dataset {
-            experiments(includeEphemeral: $includeEphemeral) {
+            experiments(first: 50, includeEphemeral: $includeEphemeral) {
               edges {
                 node {
                   name
@@ -1971,7 +1972,7 @@ class TestDatasetsEvaluatorsResolver:
           query ($datasetId: ID!) {
             node(id: $datasetId) {
               ... on Dataset {
-                datasetEvaluators {
+                datasetEvaluators(first: 50) {
                   edges {
                     node {
                       id
@@ -2551,7 +2552,7 @@ async def test_dataset_filter(
     """Test dataset filtering capabilities."""
     query = """
         query ($filter: DatasetFilter) {
-            datasets(filter: $filter) {
+            datasets(first: 50, filter: $filter) {
                 edges {
                     node {
                         name
@@ -2597,7 +2598,7 @@ async def test_dataset_filter_and_sort(
     """Test combining dataset filtering and sorting."""
     query = """
         query ($sort: DatasetSort, $filter: DatasetFilter) {
-            datasets(sort: $sort, filter: $filter) {
+            datasets(first: 50, sort: $sort, filter: $filter) {
                 edges {
                     node {
                         name
@@ -2671,7 +2672,7 @@ async def test_dataset_created_by_is_its_owner_and_updated_by_is_its_latest_vers
 ) -> None:
     query = """
       query {
-        datasets {
+        datasets(first: 50) {
           edges {
             node {
               name

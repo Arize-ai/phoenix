@@ -35,8 +35,7 @@ only reason about, not run, burns a session and ends `manual`.
   both
 - it carries `agent-in-progress`, `good-agent-issue`, `blocked`, `needs
   information`, `cannot reproduce`, `duplicate`, or `stale`
-- it carries `good first issue` or `good student issue` — those are kept for
-  people
+- it carries `good first issue` — those are kept for people
 - it needs a product or design decision first: choosing between approaches,
   naming a public API, or changing default behavior
 - a fix would change `.github/`, `.cursor/`, `.claude/`, `.agents/`, `factory/`,

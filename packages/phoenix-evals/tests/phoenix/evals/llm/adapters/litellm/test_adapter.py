@@ -15,8 +15,8 @@ pytest.importorskip("litellm")
 from litellm import BadRequestError as LiteLLMBadRequestError
 from litellm import RateLimitError as LiteLLMRateLimitError
 
-from phoenix.evals.llm.adapters.litellm.adapter import LiteLLMAdapter
-from phoenix.evals.llm.adapters.litellm.client import LiteLLMClient
+from phoenix.evals.llm._adapters.litellm.adapter import LiteLLMAdapter
+from phoenix.evals.llm._adapters.litellm.client import LiteLLMClient
 from phoenix.evals.llm.types import ObjectGenerationMethod
 
 SIMPLE_SCHEMA = {

@@ -1312,7 +1312,7 @@ await invokeLLM([{ role: "user", content: "Hello, world!" }], "gpt-5.6-luna", 0.
 </Tab>
 
 <Tab title="Go" icon="golang">
-For SDKs with OpenInference Go auto-instrumentation, see [OpenAI Go SDK](/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk) and [Anthropic SDK Go](/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go) — no manual span code required. For SDKs without auto-instrumentation, attach model and token attributes directly using `semconv`:
+For SDKs with OpenInference Go auto-instrumentation, see [OpenAI Go SDK](/docs/phoenix/integrations/llm-providers/openai) and [Anthropic SDK Go](/docs/phoenix/integrations/llm-providers/anthropic) — no manual span code required. For SDKs without auto-instrumentation, attach model and token attributes directly using `semconv`:
 
 ```go
 import (

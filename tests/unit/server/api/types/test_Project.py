@@ -1759,15 +1759,13 @@ async def test_project_spans(
     start_cursor = cursor_at_span_position(start_cursor)
     end_cursor = cursor_at_span_position(end_cursor)
     query = """
-      query ($projectId: ID!, $after: String = null, $before: String = null, $filterCondition: String = null, $first: Int!, $last: Int = null, $sort: SpanSort = null) {
+      query ($projectId: ID!, $after: String = null, $filterCondition: String = null, $first: Int!, $sort: SpanSort = null) {
         node(id: $projectId) {
           ... on Project {
             spans(
               after: $after
-              before: $before
               filterCondition: $filterCondition
               first: $first
-              last: $last
               sort: $sort
             ) {
               edges {
@@ -2651,7 +2649,7 @@ class TestProject:
             )
 
         annotation_configs = await self._node(
-            'annotationConfigs(names: ["relevance", "other-project-only"]) '
+            'annotationConfigs(first: 50, names: ["relevance", "other-project-only"]) '
             "{edges{node{... on AnnotationConfigBase{name}}}}",
             project,
             httpx_client,
@@ -5189,7 +5187,7 @@ async def test_project_sort(
 
     query = """
         query ($sort: ProjectSort) {
-            projects(sort: $sort) {
+            projects(first: 50, sort: $sort) {
                 edges {
                     node {
                         name
@@ -5249,7 +5247,7 @@ async def test_project_filter(
 
     query = """
         query ($filter: ProjectFilter) {
-            projects(filter: $filter) {
+            projects(first: 50, filter: $filter) {
                 edges {
                     node {
                         name
@@ -5302,7 +5300,7 @@ async def test_project_filter_and_sort(
 
     query = """
         query ($sort: ProjectSort, $filter: ProjectFilter) {
-            projects(sort: $sort, filter: $filter) {
+            projects(first: 50, sort: $sort, filter: $filter) {
                 edges {
                     node {
                         name

@@ -385,19 +385,22 @@ Unwrap exposes the client timeout, or nil when absent.
 type SandboxTerminalStateError struct {
 	// SDKError is the underlying conflict error.
 	SDKError *Error
+	// SandboxID identifies the sandbox, including after an accepted create failed.
+	SandboxID string
 	// State is the terminal state observed.
 	State SandboxState
-	// RawState is the server status verbatim.
+	// RawState is the server status verbatim, or empty when unknown.
 	RawState string
 	// Reason is the server's explanation, when reported.
 	Reason string
-	// Operation names the call whose wait ended: start, stop, pause, resume,
-	// restart, delete or wait.
+	// Operation names the call that observed the terminal state: start, stop,
+	// pause, resume, restart, delete, wait or create.
 	Operation string
 }
 ```
 
-SandboxTerminalStateError reports a terminal state reached before a wait target.
+SandboxTerminalStateError reports a terminal state reached before a wait target
+or returned by a create response, even when no wait was requested.
 State can be one the operation fell back to rather than its target: a Pause
 that fails reports started, and a Resume that cannot finish reports stopped.
 Either way, the operation did not complete, and the message reads
@@ -409,7 +412,7 @@ Either way, the operation did not complete, and the message reads
 func (e *SandboxTerminalStateError) Error() string
 ```
 
-Error describes the failed wait, even when SDKError is nil.
+Error describes the call that observed the terminal state, even when SDKError is nil.
 
 #### SandboxTerminalStateError.Unwrap
 
@@ -600,6 +603,7 @@ Every error code in the generated catalog (`codes_catalog_N.go`), with the const
 | `KEY_SYNC_NOT_APPLICABLE` | `CodeKeySyncNotApplicable` | `ErrKeySyncNotApplicable` | 409 |
 | `LIMIT_EXCEEDED` | `CodeLimitExceeded` | `ErrLimitExceeded` | 429 |
 | `MAC_DISK_FULL` | `CodeMacDiskFull` | `ErrMacDiskFull` | 409 |
+| `MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP` | `CodeMacosOutboundProxyRemovalRequiresStop` | `ErrMacosOutboundProxyRemovalRequiresStop` | 409 |
 | `MANAGEMENT_PLANE_ELSEWHERE` | `CodeManagementPlaneElsewhere` | `ErrManagementPlaneElsewhere` | 501 |
 | `MEMBERSHIP_EDITS_FROZEN` | `CodeMembershipEditsFrozen` | `ErrMembershipEditsFrozen` | 409 |
 | `METHOD_NOT_ALLOWED` | `CodeMethodNotAllowed` |  |  |
@@ -664,6 +668,7 @@ Every error code in the generated catalog (`codes_catalog_N.go`), with the const
 | `SNAPSHOT_TOO_LARGE` | `CodeSnapshotTooLarge` | `ErrSnapshotTooLarge` | 409 |
 | `SOURCE_AMBIGUOUS` | `CodeSourceAmbiguous` | `ErrSourceAmbiguous` | 409 |
 | `STALE_NETWORK_POLICY_REVISION` | `CodeStaleNetworkPolicyRevision` | `ErrStaleNetworkPolicyRevision` | 412 |
+| `STALE_PROCESS_EXIT_ACTION` | `CodeStaleProcessExitAction` | `ErrStaleProcessExitAction` | 412 |
 | `STALE_SECRETS_REVISION` | `CodeStaleSecretsRevision` | `ErrStaleSecretsRevision` | 412 |
 | `STDIN_CLOSED` | `CodeStdinClosed` | `ErrStdinClosed` | 409 |
 | `STDIN_UNAVAILABLE` | `CodeStdinUnavailable` | `ErrStdinUnavailable` | 409 |

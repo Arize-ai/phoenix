@@ -1,0 +1,20 @@
+{
+  "name": "docs-example-ollama",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Ollama integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arizeai/openinference-instrumentation-openai": "catalog:",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "openai": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

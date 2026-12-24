@@ -40,7 +40,7 @@ The kickoff message names the issue. Use the screened discussion supplied in the
 - Run every code block you add or change before you send it for review: write a temporary script under `/tmp` that exercises it, against a Phoenix server started the way the bootstrap report describes when the block talks to Phoenix, as `factory/agents/docs-reviewer.md` § Verify every code block describes. Fix the page, not the script, when they disagree.
 - Keep pages simple and uniform with their neighbors. Link to source-of-truth files instead of copying details that will drift.
 - Use `phoenix.example.com` for example hostnames.
-- When you add or move a page, update `docs.json` and `llms.txt`. Run `make check-docs-snippets` when you touch code blocks that come from `examples/quickstarts`.
+- When you add or move a page, update `docs.json` and `llms.txt`. Run `make check-docs-snippets` when you touch code blocks that come from a docs example (`examples/docs/`, `js/examples/docs/`).
 - If the issue actually describes a code bug rather than a docs gap, or asks for something other than docs (a talk, a post, a workshop), comment on the issue saying so and stop.
 
 Before you commit, send the changed paths and a one-sentence summary of the change to phoenix-docs-reviewer. Verify each finding against the page and the code before acting on it, fix the real ones, and send the fixes back to it. Stop after two rounds, then quote its final report, findings and risk line, verbatim in your own message so the transcript shows it. List a blocking finding you still dispute in the PR body; drop disputed non-blocking ones.

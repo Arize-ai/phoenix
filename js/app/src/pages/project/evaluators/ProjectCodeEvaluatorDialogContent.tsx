@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import type { EvaluatorPreviewInlineCode } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
-import {
-  ProjectCodeEvaluatorFormSections,
-  ProjectEvaluatorInputMappingDock,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
+import { ProjectCodeEvaluatorFormSections } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
   type ProjectEvaluatorSubmitGateInput,
@@ -34,6 +32,7 @@ export const ProjectCodeEvaluatorDialogContent = ({
   onSubmit,
   isSubmitting,
   error,
+  banner,
   mode = "create",
   canDescribeInputs,
 }: {
@@ -60,6 +59,7 @@ export const ProjectCodeEvaluatorDialogContent = ({
   onSubmit: () => void;
   isSubmitting: boolean;
   error?: string;
+  banner?: ReactNode;
   mode?: "create" | "update";
   /**
    * Off when adding an existing evaluator: input descriptions belong to its
@@ -77,12 +77,12 @@ export const ProjectCodeEvaluatorDialogContent = ({
       isSubmitDisabled={gate.isSubmitDisabled}
       submitHint={gate.submitHint}
       error={error}
+      banner={banner}
       errorTitle={
         mode === "create"
           ? "Failed to add evaluator"
           : "Failed to update evaluator"
       }
-      contentGap="var(--global-dimension-size-100)"
       renderInputVariables={(form) => (
         <EvaluatorInputVariablesProvider variables={variables}>
           {form}
@@ -101,7 +101,7 @@ export const ProjectCodeEvaluatorDialogContent = ({
         />
       }
       leftDock={
-        <ProjectEvaluatorInputMappingDock
+        <EvaluatorRecordInputMappingDock
           recordKind={toEvaluatorRecordKind(scope.targetType)}
           requiredVariables={requiredVariables}
           evaluatorKind="code"

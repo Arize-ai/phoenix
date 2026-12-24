@@ -309,6 +309,14 @@ spelling_evaluator.evaluate(
 >>> [Score(name='spelling_evaluator', score=2, label=None, explanation="There is one grammatical error ('There are is') and one typo ('typo' instead of 'typos'), which roughly represents 20% of the 10 words in the document.", metadata={'model': 'gpt-6-luna'}, kind='llm', direction='minimize')]
 ```
 
+#### Return several scores
+
+The `score_names` property lists the names of the scores that an evaluator returns, in order. By default, it contains only the evaluator's name.
+
+If your `_evaluate` method returns several scores, or a score with another name, override `score_names` with a method that has the `@property` decorator and returns every name. If the returned scores don't match `score_names`, the evaluator issues a `UserWarning`.
+
+`evaluate_dataframe` uses `score_names` to [clear the scores of an earlier run](/docs/phoenix/evaluation/how-to-evals/batch-evaluations).
+
 #### Improving your Custom Evals
 
 As with all evals, it is important to test that your custom evaluators are working as expected before trusting them at scale. When testing an eval, you use many of the same techniques used for testing your application:

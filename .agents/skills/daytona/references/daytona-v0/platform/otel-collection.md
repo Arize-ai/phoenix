@@ -20,7 +20,7 @@ Daytona supports two independent telemetry paths:
 
 You can enable one or both. SDK tracing covers the control path from your application into Daytona. Sandbox telemetry covers what runs inside the sandbox. Together they provide end-to-end visibility across both sides.
 
-To trace the LLM calls and tool calls of an agent running in a sandbox, see [agent tracing](https://www.daytona.io/docs/en/observability/agent-tracing).
+To trace the LLM calls and tool calls of an agent running in a sandbox, see [agent tracing](./agent-tracing.md).
 > **Note: Sandbox telemetry data retention**
 > Daytona retains sandbox telemetry data for **3 days**. To keep data longer, connect your own OTLP-compatible collector using the [sandbox collection configuration](#configure-sandbox-collection).
 

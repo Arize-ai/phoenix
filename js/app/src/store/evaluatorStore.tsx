@@ -3,6 +3,7 @@ import invariant from "tiny-invariant";
 import { createStore } from "zustand";
 import { devtools } from "zustand/middleware";
 
+import { dropOtherRecordKindPathMappings } from "@phoenix/components/evaluators/evaluatorBoundVariables";
 import { DEFAULT_EVALUATOR_TEMPLATE } from "@phoenix/components/evaluators/templates/defaultEvaluatorTemplate";
 import type {
   ClassificationChoice,
@@ -34,6 +35,8 @@ export type EvaluatorMappingSourceState = {
   [TRecordKind in EvaluatorRecordKind]: {
     recordKind: TRecordKind;
     source: EvaluatorMappingSource<TRecordKind>;
+    /** Set while the source stands in for a record that isn't loaded. */
+    isPlaceholder?: boolean;
   };
 }[EvaluatorRecordKind];
 
@@ -152,6 +155,8 @@ export type EvaluatorStoreActions = {
     source: EvaluatorMappingSource<TRecordKind>;
     /** The bench row the source was bound from; omitted for any other source. */
     recordKey?: string | null;
+    /** Set when the source stands in for a record that isn't loaded. */
+    isPlaceholder?: boolean;
   }) => void;
   /**
    * Replaces the test payload, as PXI does. On a dataset bench the payload
@@ -166,13 +171,10 @@ export type EvaluatorStoreActions = {
     value: Record<string, unknown>;
   }) => void;
   /**
-   * Switches which kind of record the mapping source describes, resetting it to
-   * that record kind's default.
-   *
-   * Span and session sources are structurally identical, so no setter can infer
-   * the record kind from a source. Callers that change the evaluated target
-   * must say so explicitly, or mapping vocabulary silently keeps naming the old
-   * record.
+   * Sets the record kind and resets the mapping source to its default. Span
+   * and session sources look alike, so callers that change the evaluated
+   * target must call this. Switching between span, trace and session also
+   * drops paths into metadata the new kind doesn't have.
    */
   setEvaluatorRecordKind: (recordKind: EvaluatorRecordKind) => void;
   /** Sets a single field of the evaluator mapping source. */
@@ -690,10 +692,17 @@ export const createEvaluatorStore = (
               "setDatasetId"
             );
           },
-          setEvaluatorMappingSource({ recordKey = null, ...source }) {
+          setEvaluatorMappingSource({
+            recordKey = null,
+            isPlaceholder,
+            ...source
+          }) {
+            const evaluatorMappingSource = readEvaluatorMappingSource(source);
             set(
               {
-                evaluatorMappingSource: readEvaluatorMappingSource(source),
+                evaluatorMappingSource: isPlaceholder
+                  ? { ...evaluatorMappingSource, isPlaceholder }
+                  : evaluatorMappingSource,
                 evaluatorMappingSourceRecordKey: recordKey,
               },
               undefined,
@@ -771,10 +780,21 @@ export const createEvaluatorStore = (
             if (get().evaluatorMappingSource.recordKind === recordKind) {
               return;
             }
+            const { evaluator } = get();
             set(
               {
                 evaluatorMappingSource:
                   defaultEvaluatorMappingSourceState(recordKind),
+                evaluator: {
+                  ...evaluator,
+                  inputMapping:
+                    recordKind === "dataset"
+                      ? evaluator.inputMapping
+                      : dropOtherRecordKindPathMappings({
+                          inputMapping: evaluator.inputMapping,
+                          recordKind,
+                        }),
+                },
               },
               undefined,
               "setEvaluatorRecordKind"

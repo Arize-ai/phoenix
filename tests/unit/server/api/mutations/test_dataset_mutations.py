@@ -189,7 +189,7 @@ async def test_add_span_to_dataset(
         addSpansToDataset(input: {datasetId: $datasetId, spanIds: $spanIds}) {
           dataset {
             id
-            examples {
+            examples(first: 50) {
               edges {
                 example: node {
                   revision {

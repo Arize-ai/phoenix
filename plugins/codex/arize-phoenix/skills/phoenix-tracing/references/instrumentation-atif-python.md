@@ -144,7 +144,7 @@ ATIF v1.7 files can embed `subagent_trajectories`; those are picked up automatic
 
 ## Continuations
 
-When an agent's context fills up, Harbor splits the session across files. Upload them together: a `session_id` ending in `-cont-N` joins the original trace, with a root named `<agent> (continuation N)` that has `metadata.is_continuation = True` and `metadata.continuation_index = N`. The helper does not open `continued_trajectory_ref` files for you.
+When an agent's context fills up, Harbor splits the session across files. Upload them together: a `session_id` ending in `-cont-N` joins the original trace, with a root named `<agent> (continuation)` that has `metadata.is_continuation = True`. The Harbor plugin also records the continuation's position, so its roots are named `<agent> (continuation N)` and carry `metadata.continuation_index = N`. A subagent embedded in a continuation file inherits its `-cont-N` session ID but stays a subagent under its caller, not a continuation. The helper does not open `continued_trajectory_ref` files for you.
 
 ## Attribute Mapping
 

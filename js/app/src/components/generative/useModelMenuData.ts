@@ -209,7 +209,7 @@ export function useModelMenuData({
   const data = useLazyLoadQuery<useModelMenuDataQuery>(
     graphql`
       query useModelMenuDataQuery($includeDecisionModels: Boolean!) {
-        generativeModelCustomProviders {
+        generativeModelCustomProviders(first: 1000) {
           edges {
             node {
               id

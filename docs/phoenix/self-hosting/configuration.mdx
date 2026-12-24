@@ -124,6 +124,8 @@ To see whether the queue keeps up, see [Monitor project evaluators](/docs/phoeni
 
 ### Logging
 
+* **PHOENIX\_LOGGING\_MODE:** The format of the server's logs on stdout and stderr. Use `default` for text or `structured` for one JSON object per log record. Defaults to `default`. In text mode, libraries without an explicit log level inherit `WARNING`. In structured mode, these libraries inherit `PHOENIX_LOGGING_LEVEL`. Set `PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_HTTP_ENDPOINT` or `PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_GRPC_ENDPOINT` to enable server tracing. Logs written during HTTP, GraphQL, or gRPC requests then include `trace_id` and `span_id`.
+
 * **PHOENIX\_LOG\_SQL:** Whether to log all SQL statements to stdout. Useful for debugging database queries. Defaults to `false`. Available since version 13.4.0.
 
 ## Client Connection Settings

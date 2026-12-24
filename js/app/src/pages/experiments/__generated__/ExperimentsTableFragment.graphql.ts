@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<671a656b91112834d21527ed856c64ae>>
+ * @generated SignedSource<<d951471d600e07c2edeeba796d95a4e6>>
  * @lightSyntaxTransform
  */
 
@@ -589,7 +589,13 @@ return {
                 },
                 {
                   "alias": null,
-                  "args": null,
+                  "args": [
+                    {
+                      "kind": "Literal",
+                      "name": "first",
+                      "value": 50
+                    }
+                  ],
                   "concreteType": "DatasetSplitConnection",
                   "kind": "LinkedField",
                   "name": "datasetSplits",
@@ -627,7 +633,7 @@ return {
                       "storageKey": null
                     }
                   ],
-                  "storageKey": null
+                  "storageKey": "datasetSplits(first:50)"
                 },
                 {
                   "alias": null,
@@ -814,6 +820,6 @@ return {
 };
 })();
 
-(node as any).hash = "5f94a1d828f4d0f13931f906b88a5a0b";
+(node as any).hash = "2d6f29e384896d11e415a92a9b776f49";
 
 export default node;

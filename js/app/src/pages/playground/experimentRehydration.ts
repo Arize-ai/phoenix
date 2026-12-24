@@ -40,7 +40,7 @@ const EXPERIMENT_REHYDRATION_QUERY = graphql`
         dataset {
           id
         }
-        datasetSplits {
+        datasetSplits(first: 1000) {
           edges {
             node {
               id
@@ -49,7 +49,7 @@ const EXPERIMENT_REHYDRATION_QUERY = graphql`
         }
         job {
           maxConcurrency
-          datasetEvaluators {
+          datasetEvaluators(first: 1000) {
             edges {
               node {
                 id

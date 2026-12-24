@@ -8,12 +8,8 @@ import { useOwnedPreloadedQuery } from "@phoenix/hooks";
 import type { datasetEvaluatorsTabLoaderQuery } from "@phoenix/pages/evaluators/dataset-evaluators/__generated__/datasetEvaluatorsTabLoaderQuery.graphql";
 import type { DatasetEvaluatorsTabLoaderType } from "@phoenix/pages/evaluators/dataset-evaluators/datasetEvaluatorsTabLoader";
 import { datasetEvaluatorsTabLoaderGql } from "@phoenix/pages/evaluators/dataset-evaluators/datasetEvaluatorsTabLoader";
-import {
-  DatasetEvaluatorsTabColumnSelector,
-  DatasetEvaluatorsTabTable,
-} from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTable";
+import { DatasetEvaluatorsTabTable } from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTable";
 import { DatasetEvaluatorsTabTableProvider } from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTableContext";
-import { DatasetEvaluatorsFilterBar } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterBar";
 import { DatasetEvaluatorsFilterProvider } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
 import { SearchBarSkeleton } from "@phoenix/pages/evaluators/SearchBarSkeleton";
 
@@ -31,16 +27,9 @@ export function DatasetEvaluatorsTab() {
   return (
     <DatasetEvaluatorsFilterProvider>
       <DatasetEvaluatorsTabTableProvider>
-        <Flex direction="column" height="100%">
-          <DatasetEvaluatorsFilterBar
-            padding="size-100"
-            placeholder="Search evaluators or datasets"
-            extraActions={<DatasetEvaluatorsTabColumnSelector />}
-          />
-          <Suspense fallback={<TableSkeleton rowCount="fill" />}>
-            <DatasetEvaluatorsTabTable query={query} />
-          </Suspense>
-        </Flex>
+        <Suspense fallback={<DatasetEvaluatorsTabSkeleton />}>
+          <DatasetEvaluatorsTabTable query={query} />
+        </Suspense>
       </DatasetEvaluatorsTabTableProvider>
     </DatasetEvaluatorsFilterProvider>
   );

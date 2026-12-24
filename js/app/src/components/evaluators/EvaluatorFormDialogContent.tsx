@@ -18,7 +18,6 @@ export const EvaluatorFormDialogContent = ({
   title,
   submitLabel,
   cancelLabel = "Cancel",
-  onCancel,
   onSubmit,
   isSubmitting,
   isSubmitDisabled = false,
@@ -31,16 +30,10 @@ export const EvaluatorFormDialogContent = ({
   right,
   renderInputVariables,
   submitButtonProps,
-  contentGap = "var(--global-dimension-size-200)",
 }: {
   title: string;
   submitLabel: string;
   cancelLabel?: string;
-  /**
-   * Replaces closing the dialog on Cancel and on the close button, e.g. to
-   * confirm discarding unsaved changes first.
-   */
-  onCancel?: () => void;
   onSubmit: () => void;
   isSubmitting: boolean;
   isSubmitDisabled?: boolean;
@@ -54,18 +47,13 @@ export const EvaluatorFormDialogContent = ({
   right: ReactNode;
   renderInputVariables: (form: ReactNode) => ReactNode;
   submitButtonProps?: { [key: `data-${string}`]: string };
-  contentGap?: string;
 }) => {
   return (
     <DialogContent>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogTitleExtra>
-          {onCancel ? (
-            <DialogCloseButton isDisabled={isSubmitting} onPress={onCancel} />
-          ) : (
-            <DialogCloseButton isDisabled={isSubmitting} />
-          )}
+          <DialogCloseButton isDisabled={isSubmitting} />
         </DialogTitleExtra>
       </DialogHeader>
       <fieldset
@@ -76,7 +64,7 @@ export const EvaluatorFormDialogContent = ({
           flex-direction: column;
           flex: 1;
           min-height: 0;
-          gap: ${contentGap};
+          gap: var(--global-dimension-size-200);
           overflow: auto;
         `}
       >
@@ -96,15 +84,9 @@ export const EvaluatorFormDialogContent = ({
             {submitHint}
           </Text>
         ) : null}
-        {onCancel ? (
-          <Button isDisabled={isSubmitting} onPress={onCancel}>
-            {cancelLabel}
-          </Button>
-        ) : (
-          <Button slot="close" isDisabled={isSubmitting}>
-            {cancelLabel}
-          </Button>
-        )}
+        <Button slot="close" isDisabled={isSubmitting}>
+          {cancelLabel}
+        </Button>
         <Button
           {...submitButtonProps}
           variant="primary"

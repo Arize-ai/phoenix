@@ -20,7 +20,7 @@ class TestPromptMutations:
           description
           metadata
           createdAt
-          promptVersions {
+          promptVersions(first: 50) {
             edges {
               promptVersion: node {
                 id
@@ -127,7 +127,7 @@ class TestPromptMutations:
           id
           name
           description
-          promptVersions {
+          promptVersions(first: 50) {
             edges {
               promptVersion: node {
                 id
@@ -235,7 +235,7 @@ class TestPromptMutations:
           description
           metadata
           createdAt
-          promptVersions {
+          promptVersions(first: 50) {
             edges {
               promptVersion: node {
                 id
@@ -2037,7 +2037,7 @@ class TestPromptMutations:
       mutation DeletePromptMutation($input: DeletePromptInput!) {
         deletePrompt(input: $input) {
           query {
-            prompts {
+            prompts(first: 50) {
               edges {
                 node {
                   id

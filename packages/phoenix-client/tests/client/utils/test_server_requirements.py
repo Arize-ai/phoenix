@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
     CREATE_DATASET_EVALUATOR,
     CREATE_EVALUATOR,
     CREATE_EVALUATOR_VERSION,
@@ -30,7 +30,7 @@ from phoenix.client.constants.server_requirements import (
 from phoenix.client.exceptions import PhoenixException
 from phoenix.client.resources.prompts import AsyncPrompts, Prompts
 from phoenix.client.types import PromptVersion
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._server_requirements import (
     CapabilityRequirement,
     ParameterRequirement,
     RouteRequirement,

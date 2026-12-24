@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { getEvaluationRunners } from "../../src/experiments/evaluationRunners";
 import type { EvaluatorParams } from "../../src/types/experiments";
 import { createCriteriaEvaluator } from "./criteriaEvaluatorFixture";
+import { createDecisionCriteriaEvaluator } from "./decisionEvaluatorFixture";
 
 /**
  * A label-list classification evaluator: its `choices` is an array of plain
@@ -69,5 +70,22 @@ describe("getEvaluationRunners", () => {
 
     expect(runners).toHaveLength(1);
     expect(runners[0]?.evaluationNames).toEqual(["sentiment", "toxicity"]);
+  });
+
+  it("records one evaluation per criterion with the DECISION kind for a decision-model criteria evaluator", async () => {
+    const runners = getEvaluationRunners([createDecisionCriteriaEvaluator()]);
+
+    expect(runners).toHaveLength(1);
+    const [runner] = runners;
+    expect(runner?.kind).toBe("DECISION");
+    expect(runner?.evaluationNames).toEqual(["sentiment", "toxicity"]);
+
+    const params: EvaluatorParams = { input: {}, output: "Hello there" };
+    const results = await runner?.evaluate(params);
+
+    expect(results?.map((evaluation) => evaluation.name)).toEqual([
+      "sentiment",
+      "toxicity",
+    ]);
   });
 });

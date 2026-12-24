@@ -175,13 +175,11 @@ def get_offset_with_default(cursor: Optional[CursorString], default_offset: int)
 @dataclass(frozen=True)
 class ConnectionArgs:
     """
-    Arguments common to all connections
+    Forward pagination arguments common to all connections
     """
 
-    first: Optional[int] = UNSET
+    first: int
     after: Optional[CursorString] = UNSET
-    last: Optional[int] = UNSET
-    before: Optional[CursorString] = UNSET
 
 
 def connection_from_list(
@@ -222,20 +220,9 @@ def connection_from_list_slice(
     if 0 <= after_offset < list_length:
         start_offset = max(start_offset, after_offset + 1)
 
-    before_offset = get_offset_with_default(args.before, end_offset)
-
-    if 0 <= before_offset < list_length:
-        end_offset = min(end_offset, before_offset)
-
-    if isinstance(args.first, int):
-        if args.first < 0:
-            raise Exception('Argument "first" must be a non-negative int')
-        end_offset = min(end_offset, start_offset + args.first)
-
-    if isinstance(args.last, int):
-        if args.last < 0:
-            raise Exception('Argument "last" must be a non-negative int')
-        start_offset = max(start_offset, end_offset - args.last)
+    if args.first < 0:
+        raise Exception('Argument "first" must be a non-negative int')
+    end_offset = min(end_offset, start_offset + args.first)
 
     # If supplied slice is too large, trim it down before mapping over it.
     slice = list_slice[start_offset - slice_start : end_offset - slice_start]
@@ -248,16 +235,14 @@ def connection_from_list_slice(
     has_edges = len(edges) > 0
     first_edge = edges[0] if has_edges else None
     last_edge = edges[-1] if has_edges else None
-    lower_bound = after_offset + 1 if args.after is not None else 0
-    upper_bound = before_offset if args.before is not None else list_length
 
     return Connection(
         edges=edges,
         page_info=PageInfo(
             start_cursor=first_edge.cursor if first_edge else None,
             end_cursor=last_edge.cursor if last_edge else None,
-            has_previous_page=start_offset > lower_bound if isinstance(args.last, int) else False,
-            has_next_page=end_offset < upper_bound if isinstance(args.first, int) else False,
+            has_previous_page=False,
+            has_next_page=end_offset < list_length,
         ),
     )
 

@@ -24,7 +24,6 @@
 - [ComputerUseReadyStatus](#computerusereadystatus)
 - [ComputerUseFailedStatus](#computerusefailedstatus)
 - [ComputerUseUnknownStatus](#computeruseunknownstatus)
-- [ComputerUseResolution](#computeruseresolution)
 - [ComputerUseRestartResponse](#computeruserestartresponse)
 - [ComputerUseProcessStatus](#computeruseprocessstatus)
 - [ComputerUseProcessRunningStatus](#computeruseprocessrunningstatus)
@@ -35,6 +34,7 @@
 - [ComputerUseAccessibilityBounds](#computeruseaccessibilitybounds)
 - [ComputerUseAccessibilityNode](#computeruseaccessibilitynode)
 - [ComputerUseRecording](#computeruserecording)
+- [ComputerUseResolution](#computeruseresolution)
 - [ComputerUseMouseButton](#computerusemousebutton)
 - [ComputerUseScrollDirection](#computerusescrolldirection)
 - [ComputerUseScreenshotFormat](#computerusescreenshotformat)
@@ -1096,20 +1096,6 @@ attached to the unrecognized state, when it sent one.
 - `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
-## ComputerUseResolution
-
-```python
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ComputerUseResolution()
-```
-
-A desktop resolution in pixels: 1024x768, 1280x720 or 1920x1080.
-
-**Attributes**:
-
-- `width` _int_
-- `height` _int_
-
 ## ComputerUseRestartResponse
 
 ```python
@@ -1267,6 +1253,25 @@ class ComputerUseRecording()
 - `end_time` _Optional\[datetime\] = None_
 - `duration_seconds` _Optional\[float\] = None_
 - `size_bytes` _Optional\[int\] = None_
+
+## ComputerUseResolution
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ComputerUseResolution()
+```
+
+A desktop resolution in pixels: 1024x768, 1280x720 or 1920x1080.
+
+The running desktop's size, which `computer_use.start()` / `restart()`
+take; the settings a sandbox is created with are `DesktopConfig` /
+`DesktopResolution`. `DesktopConfig` also takes it as its
+`resolution`.
+
+**Attributes**:
+
+- `width` _int_
+- `height` _int_
 
 #### parse\_computer\_use\_status
 

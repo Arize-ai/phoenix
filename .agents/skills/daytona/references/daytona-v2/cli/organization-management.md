@@ -30,8 +30,8 @@ This page documents the following commands. Global flags that apply to every com
 | [`daytona key`](#daytona-key) | Project API keys: mint, list, revoke |
 | [`daytona member`](#daytona-member) | Organization members: list, change roles, remove |
 | [`daytona org`](#daytona-org) | Organizations: list, select, create, rename, delete, leave, limits, regions |
-| [`daytona org-key`](#daytona-org-key) | Organization API keys: mint, list, revoke |
-| [`daytona project`](#daytona-project) | Projects in the selected organization: list, select, create, rename, delete, budget |
+| [`daytona org-key`](#daytona-org-key) | Organization API keys: mint, list, get, revoke |
+| [`daytona project`](#daytona-project) | Projects in the selected organization: list, search, select, create, rename, delete, budget |
 | [`daytona registry`](#daytona-registry) | Project registries: set, list, get, delete |
 | [`daytona role`](#daytona-role) | Organization roles: list the catalog, manage custom roles |
 | [`daytona secret`](#daytona-secret) | Project secrets: set, list, get, delete |
@@ -699,8 +699,6 @@ daytona invite revoke <id>
 
 Project API keys: mint, list, revoke
 
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
-
 ```shell
 daytona key
 ```
@@ -716,8 +714,6 @@ __Commands__
 ### daytona key list
 
 List project API keys
-
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona key list [flags]
@@ -735,8 +731,6 @@ __Flags__
 
 Mint a project API key
 
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
-
 ```shell
 daytona key mint [flags]
 ```
@@ -746,6 +740,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--expires` |  | `DURATION\|RFC3339` |  | expiry as a whole-second Go duration (e.g. 720h) or an RFC3339 timestamp |
+| `--expires-at` |  | `RFC3339\|DURATION` |  | same as --expires: an RFC3339 timestamp or a whole-second Go duration from now |
 | `--name` |  | `string` |  | key name |
 | `--permission` |  | `strings` |  | project permission (required, at least one; repeatable or comma-separated) |
 | `--service-account` |  | `string` |  | service account id or name to mint this key for |
@@ -753,8 +748,6 @@ __Flags__
 ### daytona key revoke
 
 Revoke a project API key
-
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona key revoke <id>
@@ -1388,7 +1381,7 @@ daytona org use [id|name]
 
 ## daytona org-key
 
-Organization API keys: mint, list, revoke
+Organization API keys: mint, list, get, revoke
 
 Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
@@ -1400,9 +1393,20 @@ __Commands__
 
 | Command | Description |
 | :------ | :---------- |
+| [`daytona org-key get`](#daytona-org-key-get) | Show one organization API key |
 | [`daytona org-key list`](#daytona-org-key-list) | List organization API keys |
 | [`daytona org-key mint`](#daytona-org-key-mint) | Mint an organization API key |
 | [`daytona org-key revoke`](#daytona-org-key-revoke) | Revoke an organization API key |
+
+### daytona org-key get
+
+Show one organization API key
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona org-key get <id>
+```
 
 ### daytona org-key list
 
@@ -1436,9 +1440,12 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
+| `--assignable-project-permissions` |  | `strings` |  | with --service-account: the project permissions the key may grant to the project API keys it creates (required, at least one; repeatable or comma-separated) |
 | `--expires` |  | `DURATION\|RFC3339` |  | expiry as a whole-second Go duration (e.g. 720h) or an RFC3339 timestamp |
+| `--expires-at` |  | `RFC3339\|DURATION` |  | same as --expires: an RFC3339 timestamp or a whole-second Go duration from now |
 | `--name` |  | `string` |  | key name |
 | `--permission` |  | `strings` |  | organization permission (required, at least one; repeatable or comma-separated) |
+| `--service-account` |  | `string` |  | service account id or name that owns the key; needs --assignable-project-permissions and an expiry (--expires or --expires-at, at most 365 days out) |
 
 ### daytona org-key revoke
 
@@ -1447,14 +1454,18 @@ Revoke an organization API key
 Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
-daytona org-key revoke <id>
+daytona org-key revoke <id> [flags]
 ```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--revoke-minted-keys` |  | `bool` |  | also revoke every active project API key this key created (only for a key a service account owns; works on a key already revoked or expired) |
 
 ## daytona project
 
-Projects in the selected organization: list, select, create, rename, delete, budget
-
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+Projects in the selected organization: list, search, select, create, rename, delete, budget
 
 ```shell
 daytona project
@@ -1471,6 +1482,7 @@ __Commands__
 | [`daytona project lifecycle`](#daytona-project-lifecycle) | Get or replace project lifecycle defaults |
 | [`daytona project list`](#daytona-project-list) | List the projects you can reach in the selected organization |
 | [`daytona project member`](#daytona-project-member) | Project membership: list, add, remove |
+| [`daytona project search`](#daytona-project-search) | Search the projects you can reach in the selected organization |
 | [`daytona project service-account`](#daytona-project-service-account) | Project service-account membership: list, add, remove |
 | [`daytona project update`](#daytona-project-update) | Rename a project |
 | [`daytona project use`](#daytona-project-use) | Select the project for following commands (remembered per organization) |
@@ -1550,8 +1562,6 @@ Create a project in the selected organization
 The name is 1 to 64 characters after trimming, with no
 control characters; `default` is reserved.
 
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
-
 ```shell
 daytona project create <name>
 ```
@@ -1569,8 +1579,6 @@ daytona project delete <id|name>
 ### daytona project get
 
 Show one project (default: the selected one)
-
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project get [id|name]
@@ -1656,8 +1664,6 @@ __Flags__
 
 List the projects you can reach in the selected organization
 
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
-
 ```shell
 daytona project list [flags]
 ```
@@ -1732,6 +1738,46 @@ Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one 
 daytona project member remove <user>
 ```
 
+### daytona project search
+
+Search the projects you can reach in the selected organization
+
+The query is optional: filters alone select a set.
+The query matches a word of the project name, a phrase prefix, or any part of the name, case-insensitively. --name matches the exact name; --name-prefix is case-sensitive.
+Results are sorted by name (case-insensitive) unless --sort says otherwise.
+Search is eventually consistent: a project just created, renamed or deleted can show its old state for a few seconds.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
+```shell
+daytona project search [query] [flags]
+```
+
+__Examples__
+
+```shell
+daytona project search web
+daytona project search --name-prefix team- --sort created_at --order desc
+daytona project search --id <id> --id <id>
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--all` |  | `bool` |  | follow every page until exhausted |
+| `--created-end-at` |  | `string` |  | exclusive creation-time upper bound (RFC3339) |
+| `--created-start-at` |  | `string` |  | inclusive creation-time lower bound (RFC3339) |
+| `--cursor` |  | `string` |  | opaque continuation token |
+| `--id` |  | `strings` |  | match these project ids (repeatable or comma-separated; at most 50 distinct ids) |
+| `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
+| `--name` |  | `string` |  | match this exact project name |
+| `--name-prefix` |  | `string` |  | match names starting with this case-sensitive prefix |
+| `--order` |  | `string` |  | sort order: asc (default) or desc |
+| `--sort` |  | `string` |  | sort field: name (default), created_at or updated_at |
+| `--updated-end-at` |  | `string` |  | exclusive update-time upper bound (RFC3339) |
+| `--updated-start-at` |  | `string` |  | inclusive update-time lower bound (RFC3339) |
+
 ### daytona project service-account
 
 Project service-account membership: list, add, remove
@@ -1796,8 +1842,6 @@ The name is 1 to 64 characters after trimming, with no control characters, and
 not `default`; a rename to the current name is sent and left to the API (the default project
 cannot be renamed).
 
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
-
 ```shell
 daytona project update <id|name> --name <new> [flags]
 ```
@@ -1811,8 +1855,6 @@ __Flags__
 ### daytona project use
 
 Select the project for following commands (remembered per organization)
-
-Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project use [id|name]

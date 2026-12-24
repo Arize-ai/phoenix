@@ -7,9 +7,9 @@ import {
 } from "react-relay";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
-import { Alert, LinkButton } from "@phoenix/components";
 import { useTimeRange } from "@phoenix/components/datetime";
 import { CodeAuthoringFields } from "@phoenix/components/evaluators/CodeAuthoringFields";
+import { CodeEvaluatorFormBanners } from "@phoenix/components/evaluators/CodeEvaluatorFormBanners";
 import { mapSandboxConfigOptions } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import {
   getDefaultCodeEvaluatorSource,
@@ -18,21 +18,24 @@ import {
 } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { commitAsync } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
+import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
+import {
+  type EvaluatorFormDirtyCheck,
+  useEvaluatorFormDirtyCheck,
+} from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import {
   buildInputSchemaInput,
   buildOutputConfigsInput,
   getOutputConfigValidationErrors,
 } from "@phoenix/components/evaluators/utils";
+import { EVALUATOR_VALIDATION_MESSAGE } from "@phoenix/constants";
 import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
 import type { CreateProjectCodeEvaluatorDialogContentMutation } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentMutation.graphql";
 import type { CreateProjectCodeEvaluatorDialogContentQuery } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentQuery.graphql";
-import {
-  ProjectCodeEvaluatorFormSections,
-  ProjectEvaluatorInputMappingDock,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
+import { ProjectCodeEvaluatorFormSections } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
   getProjectEvaluatorSubmitRefusal,
@@ -46,10 +49,6 @@ import {
   type ProjectEvaluatorScope,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
-import {
-  type EvaluatorFormDirtyCheck,
-  useEvaluatorFormDirtyCheck,
-} from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { useProjectCodeEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectCodeEvaluatorDraftRegistration";
 import type { CodeEvaluatorLanguage } from "@phoenix/types";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
@@ -144,6 +143,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
   const [validationMessage, setValidationMessage] = useState<
     string | undefined
   >();
+  const [showValidationError, setShowValidationError] = useState(false);
   const filterValidity = useProjectEvaluatorFilterValidity();
 
   const variables = extractCodeEvaluatorVariables({ language, sourceCode });
@@ -210,28 +210,27 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       return refusal;
     }
     const state = store.getState();
-    // Lets the name field show its own empty error beside the message below.
-    void state.validateAll();
+    const isValid = await state.validateAll();
     const name = state.evaluator.globalName.trim();
     const outputConfigErrors = getOutputConfigValidationErrors(
       state.outputConfigs
     );
-    const nextValidationMessage = !name
-      ? "Evaluator name is required."
-      : sourceCode.trim().length === 0
+    const nextValidationMessage =
+      sourceCode.trim().length === 0
         ? "Source code is required."
         : selectedSandboxConfigId == null
           ? "Please select a sandbox configuration."
           : outputConfigErrors.length
             ? outputConfigErrors.join("\n")
             : undefined;
-    if (nextValidationMessage || selectedSandboxConfigId == null) {
-      const message =
-        nextValidationMessage ?? "Please select a sandbox configuration.";
-      setValidationMessage(message);
-      return { ok: false, error: message };
+    setShowValidationError(!isValid);
+    setValidationMessage(nextValidationMessage);
+    if (!isValid || nextValidationMessage || selectedSandboxConfigId == null) {
+      return {
+        ok: false,
+        error: nextValidationMessage ?? EVALUATOR_VALIDATION_MESSAGE,
+      };
     }
-    setValidationMessage(undefined);
     try {
       const response = await commitAsync(createEvaluator, {
         input: {
@@ -298,45 +297,24 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       submitHint={gate.submitHint}
       error={error}
       errorTitle="Failed to create evaluator"
-      contentGap="var(--global-dimension-size-100)"
       banner={
-        <>
-          {hasNoSandboxConfigs ? (
-            <Alert
-              variant="warning"
-              banner
-              extra={
-                <LinkButton size="S" to="/settings/sandboxes">
-                  Configure a sandbox
-                </LinkButton>
-              }
-            >
-              No sandboxes configured. Configure a sandbox before creating a
-              code evaluator.
-            </Alert>
-          ) : null}
-          {isInitialSandboxUnavailable &&
-          selectedSandboxConfigId == null &&
-          !hasNoSandboxConfigs ? (
-            <Alert variant="warning" banner>
-              The original evaluator&apos;s sandbox is unavailable. Select a
-              sandbox before creating this evaluator.
-            </Alert>
-          ) : null}
-          {validationMessage ? (
-            <Alert
-              variant="danger"
-              title="Invalid code evaluator configuration"
-            >
-              {validationMessage}
-            </Alert>
-          ) : null}
-        </>
+        <CodeEvaluatorFormBanners
+          showValidationError={showValidationError}
+          configError={validationMessage}
+          hasNoSandboxConfigs={hasNoSandboxConfigs}
+          unavailableSandboxMessage={
+            isInitialSandboxUnavailable &&
+            selectedSandboxConfigId == null &&
+            !hasNoSandboxConfigs
+              ? "The original evaluator's sandbox is unavailable. Select a sandbox before creating this evaluator."
+              : undefined
+          }
+        />
       }
       renderInputVariables={(form) => (
-        <CodeEvaluatorInputVariablesProvider variables={variables}>
+        <EvaluatorInputVariablesProvider variables={variables}>
           {form}
-        </CodeEvaluatorInputVariablesProvider>
+        </EvaluatorInputVariablesProvider>
       )}
       left={
         <ProjectCodeEvaluatorFormSections
@@ -369,7 +347,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
         />
       }
       leftDock={
-        <ProjectEvaluatorInputMappingDock
+        <EvaluatorRecordInputMappingDock
           recordKind={toEvaluatorRecordKind(scope.targetType)}
           requiredVariables={requiredVariables}
           evaluatorKind="code"

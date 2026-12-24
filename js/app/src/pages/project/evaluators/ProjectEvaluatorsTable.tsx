@@ -34,6 +34,7 @@ import { PythonSVG, TypeScriptSVG } from "@phoenix/components/core/icon/Icons";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import type { TimeRangeISOStrings } from "@phoenix/components/datetime";
 import { useTimeRange } from "@phoenix/components/datetime";
+import type { EvaluatorDuplicateKind } from "@phoenix/components/evaluators/evaluatorDuplicate";
 import { EvaluatorKindToken } from "@phoenix/components/evaluators/EvaluatorKindToken";
 import { GenerativeProviderIcon } from "@phoenix/components/generative";
 import { SandboxConfigLabel } from "@phoenix/components/sandbox/SandboxConfigLabel";
@@ -85,7 +86,10 @@ import {
   ProjectEvaluatorMeanScoreHeader,
   ProjectEvaluatorResultsCell,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorMeanScoreCell";
-import { useProjectEvaluatorPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
+import {
+  useProjectEvaluatorCreationPaths,
+  useProjectEvaluatorPaths,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueCell";
 import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import type { EvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
@@ -549,6 +553,12 @@ export function ProjectEvaluatorsTable({
     (projectEvaluatorId: string) => navigate(paths.edit(projectEvaluatorId)),
     [navigate, paths]
   );
+  const creationPaths = useProjectEvaluatorCreationPaths();
+  const openDuplicateSlideover = useCallback(
+    (args: { projectEvaluatorId: string; kind: EvaluatorDuplicateKind }) =>
+      navigate(creationPaths.duplicate(args)),
+    [navigate, creationPaths]
+  );
   const { selectRow } = useShiftClickRowSelection<TableRow>({
     resetKey: tableData,
   });
@@ -593,6 +603,38 @@ export function ProjectEvaluatorsTable({
         cell: ({ row }) => (
           <ProjectEvaluatorStatusCell projectEvaluator={row.original} />
         ),
+      },
+      {
+        id: "results",
+        // The header reads the score window from context so the column def —
+        // and with it the cell component identity tanstack renders — stays
+        // stable when the window changes. A def that closed over the window
+        // would remount every cell on each live-range re-anchor.
+        header: () => <ProjectEvaluatorMeanScoreHeader />,
+        // Room for the widest common pill and change (a label row's
+        // "positive 50% ▼ 8.6 pts") beside the fixed-width chart every row
+        // shares, so the charts line up.
+        size: 352,
+        cell: ({ row }) => {
+          const annotations = getProjectEvaluatorResultAnnotations({
+            name: row.original.name,
+            outputConfigs: row.original.evaluator.outputConfigs,
+          });
+          return (
+            <Suspense
+              fallback={
+                <ProjectEvaluatorMeanScoreCellSkeleton
+                  annotations={annotations}
+                />
+              }
+            >
+              <ProjectEvaluatorResultsCell
+                annotations={annotations}
+                projectEvaluator={row.original.scores}
+              />
+            </Suspense>
+          );
+        },
       },
       {
         id: "queue",
@@ -646,38 +688,6 @@ export function ProjectEvaluatorsTable({
         cell: ({ row }) => (
           <EvaluatorKindToken kind={row.original.evaluator.kind} />
         ),
-      },
-      {
-        id: "results",
-        // The header reads the score window from context so the column def —
-        // and with it the cell component identity tanstack renders — stays
-        // stable when the window changes. A def that closed over the window
-        // would remount every cell on each live-range re-anchor.
-        header: () => <ProjectEvaluatorMeanScoreHeader />,
-        // Room for the widest common pill and change (a label row's
-        // "positive 50% ▼ 8.6 pts") beside the fixed-width chart every row
-        // shares, so the charts line up.
-        size: 352,
-        cell: ({ row }) => {
-          const annotations = getProjectEvaluatorResultAnnotations({
-            name: row.original.name,
-            outputConfigs: row.original.evaluator.outputConfigs,
-          });
-          return (
-            <Suspense
-              fallback={
-                <ProjectEvaluatorMeanScoreCellSkeleton
-                  annotations={annotations}
-                />
-              }
-            >
-              <ProjectEvaluatorResultsCell
-                annotations={annotations}
-                projectEvaluator={row.original.scores}
-              />
-            </Suspense>
-          );
-        },
       },
       {
         id: "prompt",
@@ -845,6 +855,7 @@ export function ProjectEvaluatorsTable({
             evaluatorName={row.original.name}
             connectionIds={[connectionId]}
             onEdit={openEditSlideover}
+            onDuplicate={openDuplicateSlideover}
             onDeleted={countDeletion}
           />
         ),
@@ -854,6 +865,7 @@ export function ProjectEvaluatorsTable({
       projectId,
       connectionId,
       openEditSlideover,
+      openDuplicateSlideover,
       paths,
       selectRow,
       countDeletion,

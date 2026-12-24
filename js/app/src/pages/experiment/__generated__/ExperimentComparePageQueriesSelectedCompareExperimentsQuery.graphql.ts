@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<43ee2e392d357486b133a3e9b272ac88>>
+ * @generated SignedSource<<dc57c3bc211a6dae3f556c9134adf70c>>
  * @lightSyntaxTransform
  */
 
@@ -108,6 +108,11 @@ return {
                   },
                   {
                     "kind": "Literal",
+                    "name": "first",
+                    "value": 1000
+                  },
+                  {
+                    "kind": "Literal",
                     "name": "includeEphemeral",
                     "value": true
                   }
@@ -175,12 +180,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "dc3d9c1ce6d47fca9075572550ccf512",
+    "cacheID": "d316fdcf96e70b91c34fd2c21a8925ea",
     "id": null,
     "metadata": {},
     "name": "ExperimentComparePageQueriesSelectedCompareExperimentsQuery",
     "operationKind": "query",
-    "text": "query ExperimentComparePageQueriesSelectedCompareExperimentsQuery(\n  $datasetId: ID!\n  $experimentIds: [ID!]!\n) {\n  ...ExperimentComparePage_selectedCompareExperiments_3xL6z4\n}\n\nfragment ExperimentComparePage_selectedCompareExperiments_3xL6z4 on Query {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      experiments(filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            sequenceNumber\n            name\n            isBaseline\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ExperimentComparePageQueriesSelectedCompareExperimentsQuery(\n  $datasetId: ID!\n  $experimentIds: [ID!]!\n) {\n  ...ExperimentComparePage_selectedCompareExperiments_3xL6z4\n}\n\nfragment ExperimentComparePage_selectedCompareExperiments_3xL6z4 on Query {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      experiments(first: 1000, filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            sequenceNumber\n            name\n            isBaseline\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();

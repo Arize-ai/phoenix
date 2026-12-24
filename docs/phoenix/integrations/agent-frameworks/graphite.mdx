@@ -1,0 +1,144 @@
+---
+title: "Graphite"
+description: "Trace the assistants, workflows, nodes and tools of your Graphite app, and the OpenAI calls they make."
+---
+
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | Assistant, workflow, node, tool and LLM spans | Graphite's OpenTelemetry tracing and [OpenInference for OpenAI](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[Graphite](https://binome-dev.github.io/graphite/) is an open-source, event-driven Python framework for designing and orchestrating multi-agent LLM workflows from nodes, topics and tools. Its package is `grafi`. Graphite records a span for each assistant, workflow, node and tool that runs, with the tracer you give its runtime. The OpenInference OpenAI instrumentor records the OpenAI calls.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/graphite/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai grafi
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here.
+
+        Give the tracer to a `GrafiRuntime`, and invoke your assistants through that runtime. The runtime's default tracer discards spans.
+
+        {/* snippet: examples/docs/graphite/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from grafi.runtime import ExecutionServices, GrafiRuntime
+        from opentelemetry import trace
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "graphite-app"),
+            auto_instrument=True,
+        )
+        runtime = GrafiRuntime(ExecutionServices(tracer=trace.get_tracer("grafi")))
+        ```
+      </Step>
+      <Step title="Run your app">
+        The example builds an assistant with one node that calls OpenAI, and invokes it through the runtime. Set `OPENAI_API_KEY`.
+
+        {/* snippet: examples/docs/graphite/python/app.py#run */}
+        ```python app.py
+        import asyncio
+        import uuid
+
+        from grafi.assistants.assistant import Assistant
+        from grafi.common.events.topic_events.publish_to_topic_event import PublishToTopicEvent
+        from grafi.common.models.async_result import async_func_wrapper
+        from grafi.common.models.invoke_context import InvokeContext
+        from grafi.common.models.message import Message
+        from grafi.nodes.node import Node
+        from grafi.tools.llms.impl.openai_tool import OpenAITool
+        from grafi.topics.expressions.subscription_builder import SubscriptionBuilder
+        from grafi.topics.topic_impl.input_topic import InputTopic
+        from grafi.topics.topic_impl.output_topic import OutputTopic
+        from grafi.workflows.impl.event_driven_workflow import EventDrivenWorkflow
+
+        input_topic = InputTopic(name="agent_input_topic")
+        output_topic = OutputTopic(name="agent_output_topic")
+
+        llm_node = (
+            Node.builder()
+            .name("OpenAINode")
+            .subscribe(SubscriptionBuilder().subscribed_to(input_topic).build())
+            .tool(
+                OpenAITool.builder()
+                .name("OpenAITool")
+                .api_key(os.environ["OPENAI_API_KEY"])
+                .model("gpt-5.6-terra")
+                .build()
+            )
+            .publish_to(output_topic)
+            .build()
+        )
+
+        assistant = Assistant(
+            name="MyAssistant",
+            workflow=EventDrivenWorkflow.builder().name("my_workflow").node(llm_node).build(),
+        )
+
+
+        async def main() -> None:
+            invoke_context = InvokeContext(
+                conversation_id="conversation_id",
+                invoke_id=uuid.uuid4().hex,
+                assistant_request_id=uuid.uuid4().hex,
+            )
+            input_data = PublishToTopicEvent(
+                invoke_context=invoke_context,
+                data=[Message(role="user", content="Hello!")],
+            )
+            output = await async_func_wrapper(runtime.invoke(assistant, input_data))
+            print(output[0].data[0].content)
+
+
+        asyncio.run(main())
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each invocation is a trace. The `MyAssistant.run` span holds a `<name>.invoke` span for the workflow, the node and the tool, and an LLM span for the OpenAI call. Graphite puts the component type in the `oi_span_type` attribute, not in the OpenInference span kind, so Phoenix shows its own spans with the unknown span kind.
+      </Step>
+    </Steps>
+
+    ### Use Graphite's setup_tracing
+
+    Graphite also has its own `setup_tracing` function. It sends spans over gRPC without TLS and turns on the OpenAI instrumentor. It does not read the `PHOENIX_*` environment variables.
+
+    | `tracing_options` | Behavior |
+    | --- | --- |
+    | `TracingOptions.OTLP` | Sends spans to the collector. Raises `ValueError` if the collector does not accept a connection within 0.1 seconds. |
+    | `TracingOptions.AUTO` (default) | Sends spans to the collector if it accepts a connection within 0.1 seconds. If not, discards spans and logs a warning. |
+    | `TracingOptions.IN_MEMORY` | Discards spans. Use it for tests and offline work. |
+
+    Graphite reads its collector from its own environment variables, a bare host and a port. They default to Phoenix's local gRPC endpoint, and they override the `collector_endpoint` and `collector_port` arguments. The `project_name` argument sets `service.name`, which Phoenix does not read. To choose the Phoenix project, set the `openinference.project.name` resource attribute. If your Phoenix has authentication on, send your API key in a header:
+
+    ```bash
+    export OTEL_COLLECTOR_ENDPOINT="localhost"
+    export OTEL_COLLECTOR_PORT="4317"
+    export OTEL_RESOURCE_ATTRIBUTES="openinference.project.name=graphite-app"
+    export OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer%20<your-phoenix-api-key>"
+    ```
+
+    Then give the tracer that `setup_tracing` returns to the runtime:
+
+    {/* snippet: examples/docs/graphite/python/setup_tracing.py#setup-tracing */}
+    ```python setup_tracing.py
+    from grafi.common.instrumentations.tracing import TracingOptions, setup_tracing
+    from grafi.runtime import ExecutionServices, GrafiRuntime
+
+    # Reads OTEL_COLLECTOR_ENDPOINT and OTEL_COLLECTOR_PORT (default localhost:4317).
+    tracer = setup_tracing(tracing_options=TracingOptions.OTLP)
+    runtime = GrafiRuntime(ExecutionServices(tracer=tracer))
+    ```
+  </Tab>
+</Tabs>
+
+## Related
+
+<Columns cols={2}>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+</Columns>

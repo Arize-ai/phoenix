@@ -61,7 +61,10 @@ kernel is provisioned, while
 `daytona.v2.errors.KernelUnavailableError` (503) means a
 supported language's kernel failed to install or start (see
 `run` for what the first use of a language installs). `cwd`
-and `env` apply to every run in the context.
+and `env` apply to every run in the context and are fixed for its
+life: a run cannot change them. Code run in the context can read
+`env`; pass credentials for HTTPS APIs as project secrets attached to
+the sandbox instead.
 
 #### InterpreterService.delete\_context
 
@@ -97,7 +100,24 @@ Without `context` (or `isolated`) runs share kernel state per
 context by handle, `to_json()` identity or id; an id needs
 `language`. `isolated=True` runs in a throwaway context. `env`
 applies to context-free and isolated runs; a context takes its
-environment when it is created. For a context-free or isolated run, an
+environment when it is created. The language's shared context keeps
+the environment of the run that started it: a later context-free run
+with a different non-empty `env` raises
+`daytona.v2.errors.UnsupportedOperationError` (400) and the
+code does not run. The code can read `env`; pass credentials for
+HTTPS APIs as project secrets attached to the sandbox instead.
+
+A context's working directory is fixed when it is created, like its
+environment: `cwd` sets it for an isolated run's throwaway context,
+and for a context-free run only when that run starts the language's
+shared context (the language's first context-free run). Against a context that
+already exists, `cwd` must be omitted or name that context's
+directory: a different one raises
+`daytona.v2.errors.UnsupportedOperationError` (400) and the
+code does not run. For another directory, create a context with
+`create_context(cwd=...)`.
+
+For a context-free or isolated run, an
 unsupported `language` raises
 `daytona.v2.errors.UnsupportedOperationError`, as in
 `create_context`. With a context handle or `to_json()`
@@ -110,16 +130,20 @@ a bare context id takes `language` as the context's language. A
 A rehydrated `kind='code'` process handle can still replay logs and
 wait/kill, but it does not reconstruct this decomposed result on
 another worker. A vanished explicit context surfaces the API's typed
-`SESSION_NOT_FOUND` error; callers decide whether to recreate the
+`SESSION_NOT_FOUND` error
+(`daytona.v2.errors.SessionNotFoundError`, 404), and one whose
+kernel exited raises `SESSION_ENDED`
+(`daytona.v2.errors.SessionEndedError`, 410) until it is
+deleted and created again; callers decide whether to recreate the
 context and what to rerun.
 
 **Timeout.** `timeout` is the caller wait budget in seconds; `0`
 waits unbounded. It is enforced client-side and covers the whole run:
 
-- Time queued behind another run in the same context counts. A run
-  whose budget runs out while queued returns a result with
-  `process.reason == "timed_out"` without starting, and nothing is
-  interrupted.
+- Time queued in the SDK behind another run of this client in the same
+  context counts. A run whose budget runs out while queued in the SDK
+  returns a result with `process.reason == "timed_out"` without
+  being submitted, and nothing is interrupted.
 - The setup requests (creating an `isolated=True` run's throwaway
   context, then submitting the code) are bounded by the budget left.
   One that outlives it raises
@@ -130,11 +154,19 @@ waits unbounded. It is enforced client-side and covers the whole run:
   `REQUEST_TIMEOUT`) without running the code. The throwaway context
   is deleted (best effort) either way.
 - When the budget runs out during the run, the SDK interrupts the
-  kernel (like ^C) and waits up to about 10 more seconds for the run
+  kernel (like ^C) and waits up to about 15 more seconds for the run
   to stop before returning the interrupted result, so a run can take
-  up to about 10 seconds longer than `timeout` (up to about 20 when
-  the sandbox cannot take the interrupt at once and the SDK keeps
-  retrying it).
+  up to about 15 seconds longer than `timeout` (up to about 25 when
+  an older sandbox cannot take the interrupt at once and the SDK keeps
+  retrying it). A run already submitted to the sandbox that has not
+  reached its kernel yet (the kernel is still starting, or the run
+  waits in the sandbox behind a run from another client) ends at once
+  with `process.reason == "signaled"` and does not run. A TypeScript or
+  JavaScript kernel that has not stopped the run 10 seconds after the
+  interrupt is killed by the sandbox: the run normally ends
+  `signaled` (it can still return `timed_out` when the sandbox is
+  slow to clean up the killed kernel), the kernel's state is lost, and
+  its context follows the rule for a kernel that stopped (below).
 
 **First run of a language.** The sandbox starts the language's kernel
 on its first run, installing it when the image does not ship it:
@@ -149,14 +181,16 @@ install the kernel: allow those domains, or use an image that ships
 code reaches a kernel (most often a kernel that could not be installed
 or started), this raises
 `daytona.v2.errors.KernelUnavailableError` (503, source
-`SDK`) carrying the sandbox's setup diagnostic. The sandbox reports
-no error code for such a run: a context that is already gone when the
-run is submitted raises `SESSION_NOT_FOUND` as above, but one
-deleted while the run waits behind another run in it ends the run
-this way and raises this error. A kernel that stops
+`SDK`) carrying the sandbox's setup diagnostic. A run that waited
+behind another run in an explicit context that ended meanwhile (its
+kernel exited, or the context was deleted) raises
+`daytona.v2.errors.SessionEndedError` (410, source `SDK`)
+carrying the sandbox's diagnostic instead. A kernel that stops
 during the run returns the output produced so far with
-`process.reason == "lost"`; its state is gone and the next run starts
-a new kernel.
+`process.reason == "lost"`; its state is gone. Context-free runs
+start a new kernel on the next run; an explicit context has ended, and
+every later run in it raises `SESSION_ENDED` until it is deleted and
+created again.
 
 ## AsyncInterpreterService
 
@@ -191,7 +225,10 @@ kernel is provisioned, while
 `daytona.v2.errors.KernelUnavailableError` (503) means a
 supported language's kernel failed to install or start (see
 `run` for what the first use of a language installs). `cwd`
-and `env` apply to every run in the context.
+and `env` apply to every run in the context and are fixed for its
+life: a run cannot change them. Code run in the context can read
+`env`; pass credentials for HTTPS APIs as project secrets attached to
+the sandbox instead.
 
 #### AsyncInterpreterService.connect\_context
 
@@ -242,7 +279,24 @@ Without `context` (or `isolated`) runs share kernel state per
 context by handle, `to_json()` identity or id; an id needs
 `language`. `isolated=True` runs in a throwaway context. `env`
 applies to context-free and isolated runs; a context takes its
-environment when it is created. For a context-free or isolated run, an
+environment when it is created. The language's shared context keeps
+the environment of the run that started it: a later context-free run
+with a different non-empty `env` raises
+`daytona.v2.errors.UnsupportedOperationError` (400) and the
+code does not run. The code can read `env`; pass credentials for
+HTTPS APIs as project secrets attached to the sandbox instead.
+
+A context's working directory is fixed when it is created, like its
+environment: `cwd` sets it for an isolated run's throwaway context,
+and for a context-free run only when that run starts the language's
+shared context (the language's first context-free run). Against a context that
+already exists, `cwd` must be omitted or name that context's
+directory: a different one raises
+`daytona.v2.errors.UnsupportedOperationError` (400) and the
+code does not run. For another directory, create a context with
+`create_context(cwd=...)`.
+
+For a context-free or isolated run, an
 unsupported `language` raises
 `daytona.v2.errors.UnsupportedOperationError`, as in
 `create_context`. With a context handle or `to_json()`
@@ -255,16 +309,20 @@ a bare context id takes `language` as the context's language. A
 A rehydrated `kind='code'` process handle can still replay logs and
 wait/kill, but it does not reconstruct this decomposed result on
 another worker. A vanished explicit context surfaces the API's typed
-`SESSION_NOT_FOUND` error; callers decide whether to recreate the
+`SESSION_NOT_FOUND` error
+(`daytona.v2.errors.SessionNotFoundError`, 404), and one whose
+kernel exited raises `SESSION_ENDED`
+(`daytona.v2.errors.SessionEndedError`, 410) until it is
+deleted and created again; callers decide whether to recreate the
 context and what to rerun.
 
 **Timeout.** `timeout` is the caller wait budget in seconds; `0`
 waits unbounded. It is enforced client-side and covers the whole run:
 
-- Time queued behind another run in the same context counts. A run
-  whose budget runs out while queued returns a result with
-  `process.reason == "timed_out"` without starting, and nothing is
-  interrupted.
+- Time queued in the SDK behind another run of this client in the same
+  context counts. A run whose budget runs out while queued in the SDK
+  returns a result with `process.reason == "timed_out"` without
+  being submitted, and nothing is interrupted.
 - The setup requests (creating an `isolated=True` run's throwaway
   context, then submitting the code) are bounded by the budget left.
   One that outlives it raises
@@ -275,11 +333,19 @@ waits unbounded. It is enforced client-side and covers the whole run:
   `REQUEST_TIMEOUT`) without running the code. The throwaway context
   is deleted (best effort) either way.
 - When the budget runs out during the run, the SDK interrupts the
-  kernel (like ^C) and waits up to about 10 more seconds for the run
+  kernel (like ^C) and waits up to about 15 more seconds for the run
   to stop before returning the interrupted result, so a run can take
-  up to about 10 seconds longer than `timeout` (up to about 20 when
-  the sandbox cannot take the interrupt at once and the SDK keeps
-  retrying it).
+  up to about 15 seconds longer than `timeout` (up to about 25 when
+  an older sandbox cannot take the interrupt at once and the SDK keeps
+  retrying it). A run already submitted to the sandbox that has not
+  reached its kernel yet (the kernel is still starting, or the run
+  waits in the sandbox behind a run from another client) ends at once
+  with `process.reason == "signaled"` and does not run. A TypeScript or
+  JavaScript kernel that has not stopped the run 10 seconds after the
+  interrupt is killed by the sandbox: the run normally ends
+  `signaled` (it can still return `timed_out` when the sandbox is
+  slow to clean up the killed kernel), the kernel's state is lost, and
+  its context follows the rule for a kernel that stopped (below).
 
 **First run of a language.** The sandbox starts the language's kernel
 on its first run, installing it when the image does not ship it:
@@ -294,14 +360,16 @@ install the kernel: allow those domains, or use an image that ships
 code reaches a kernel (most often a kernel that could not be installed
 or started), this raises
 `daytona.v2.errors.KernelUnavailableError` (503, source
-`SDK`) carrying the sandbox's setup diagnostic. The sandbox reports
-no error code for such a run: a context that is already gone when the
-run is submitted raises `SESSION_NOT_FOUND` as above, but one
-deleted while the run waits behind another run in it ends the run
-this way and raises this error. A kernel that stops
+`SDK`) carrying the sandbox's setup diagnostic. A run that waited
+behind another run in an explicit context that ended meanwhile (its
+kernel exited, or the context was deleted) raises
+`daytona.v2.errors.SessionEndedError` (410, source `SDK`)
+carrying the sandbox's diagnostic instead. A kernel that stops
 during the run returns the output produced so far with
-`process.reason == "lost"`; its state is gone and the next run starts
-a new kernel.
+`process.reason == "lost"`; its state is gone. Context-free runs
+start a new kernel on the next run; an explicit context has ended, and
+every later run in it raises `SESSION_ENDED` until it is deleted and
+created again.
 
 ## InterpreterContext
 
@@ -362,21 +430,30 @@ def run(code: str,
 
 Execute code inside this interpreter context.
 
-Environment variables are set when the context is created. If the
-context vanished, the API's typed `SESSION_NOT_FOUND` error surfaces
-unchanged so the caller can recreate the context and decide what code,
-if any, is safe to rerun. A run the sandbox ended before the code
-reached a kernel raises
-`daytona.v2.errors.KernelUnavailableError`, as
-`InterpreterService.run` describes. `timeout` is the
-caller wait budget in seconds; `0` waits unbounded. A run whose
-budget runs out while queued behind another run in this context
-returns a result with `process.reason == "timed_out"` without
-starting; a code submission that outlives the budget left raises
+The working directory and environment variables are set when the
+context is created. `cwd` cannot change the directory: omit it, or
+pass the context's own directory; a different one raises
+`daytona.v2.errors.UnsupportedOperationError` (400) and the
+code does not run. If the context vanished, the API's typed
+`SESSION_NOT_FOUND` error surfaces unchanged, and once its kernel
+exited (the run that was executing ends with
+`process.reason == "lost"`) every later run raises
+`daytona.v2.errors.SessionEndedError` (`SESSION_ENDED`,
+410) until the context is deleted and created again, so the caller can
+recreate the context and decide what code, if any, is safe to rerun. A
+run the sandbox ended before the code reached a kernel raises
+`daytona.v2.errors.KernelUnavailableError`, or
+`daytona.v2.errors.SessionEndedError` when the context ended
+while the run waited, as `InterpreterService.run`
+describes. `timeout` is the caller wait budget in seconds; `0`
+waits unbounded. A run whose budget runs out while queued behind
+another run in this context returns a result with
+`process.reason == "timed_out"` without starting; a code submission
+that outlives the budget left raises
 `daytona.v2.errors.ClientTimeoutError` (408,
 `REQUEST_TIMEOUT`); a run whose budget runs out while it runs is
-interrupted, and the SDK waits up to about 10 more seconds (up to
-about 20 when the interrupt has to be retried) for it to stop, as
+interrupted, and the SDK waits up to about 15 more seconds (up to
+about 25 when the interrupt has to be retried) for it to stop, as
 `InterpreterService.run` describes.
 
 #### InterpreterContext.to\_json
@@ -425,21 +502,30 @@ async def run(code: str,
 
 Execute code inside this interpreter context.
 
-Environment variables are set when the context is created. If the
-context vanished, the API's typed `SESSION_NOT_FOUND` error surfaces
-unchanged so the caller can recreate the context and decide what code,
-if any, is safe to rerun. A run the sandbox ended before the code
-reached a kernel raises
-`daytona.v2.errors.KernelUnavailableError`, as
-`AsyncInterpreterService.run` describes. `timeout` is the
-caller wait budget in seconds; `0` waits unbounded. A run whose
-budget runs out while queued behind another run in this context
-returns a result with `process.reason == "timed_out"` without
-starting; a code submission that outlives the budget left raises
+The working directory and environment variables are set when the
+context is created. `cwd` cannot change the directory: omit it, or
+pass the context's own directory; a different one raises
+`daytona.v2.errors.UnsupportedOperationError` (400) and the
+code does not run. If the context vanished, the API's typed
+`SESSION_NOT_FOUND` error surfaces unchanged, and once its kernel
+exited (the run that was executing ends with
+`process.reason == "lost"`) every later run raises
+`daytona.v2.errors.SessionEndedError` (`SESSION_ENDED`,
+410) until the context is deleted and created again, so the caller can
+recreate the context and decide what code, if any, is safe to rerun. A
+run the sandbox ended before the code reached a kernel raises
+`daytona.v2.errors.KernelUnavailableError`, or
+`daytona.v2.errors.SessionEndedError` when the context ended
+while the run waited, as `AsyncInterpreterService.run`
+describes. `timeout` is the caller wait budget in seconds; `0`
+waits unbounded. A run whose budget runs out while queued behind
+another run in this context returns a result with
+`process.reason == "timed_out"` without starting; a code submission
+that outlives the budget left raises
 `daytona.v2.errors.ClientTimeoutError` (408,
 `REQUEST_TIMEOUT`); a run whose budget runs out while it runs is
-interrupted, and the SDK waits up to about 10 more seconds (up to
-about 20 when the interrupt has to be retried) for it to stop, as
+interrupted, and the SDK waits up to about 15 more seconds (up to
+about 25 when the interrupt has to be retried) for it to stop, as
 `AsyncInterpreterService.run` describes.
 
 #### AsyncInterpreterContext.close

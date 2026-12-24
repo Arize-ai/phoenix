@@ -16,7 +16,12 @@ import {
   useState,
 } from "react";
 import { graphql, usePaginationFragment } from "react-relay";
-import { useNavigate, useParams, useResolvedPath } from "react-router";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useResolvedPath,
+} from "react-router";
 import { useStore } from "zustand";
 
 import {
@@ -303,6 +308,7 @@ export function ExamplesTable({
   } = useExamplesFilterContext();
   const navigate = useNavigate();
   const basePath = useResolvedPath(".").pathname;
+  const { search } = useLocation();
   const { exampleId: selectedExampleId } = useParams();
   const latestVersion = useDatasetContext((state) => state.latestVersion);
   // Bumped by the dataset store when rows must be re-read without a version
@@ -549,7 +555,7 @@ export function ExamplesTable({
               controls={<CopyToClipboardButton text={displayId} />}
             >
               <Link
-                to={`${basePath}/${exampleId}`}
+                to={{ pathname: `${basePath}/${exampleId}`, search }}
                 css={css`
                   width: 100%;
                 `}
@@ -623,7 +629,7 @@ export function ExamplesTable({
       });
     }
     return cols;
-  }, [basePath, editStore, isEditing, selectRow]);
+  }, [basePath, editStore, isEditing, search, selectRow]);
 
   const table = useTable({
     features: appTableFeatures,
@@ -810,7 +816,11 @@ export function ExamplesTable({
                   onClick={
                     isEditing
                       ? undefined
-                      : () => navigate(`${basePath}/${row.original.id}`)
+                      : () =>
+                          navigate({
+                            pathname: `${basePath}/${row.original.id}`,
+                            search,
+                          })
                   }
                 >
                   {row.getVisibleCells().map((cell) => {

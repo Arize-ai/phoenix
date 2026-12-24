@@ -40,7 +40,7 @@ Help me set up Daytona in this project. Before writing any Daytona code, verify 
     Go: `go get github.com/daytona/clients/sdk-go`
     Java: add the `io.daytona:sdk` dependency to `build.gradle.kts` or `pom.xml`
 
-2. Check DAYTONA_API_KEY in the shell environment or in environment files. If not set, tell the user they need an API key and point them to https://app.daytona.io/dashboard/keys to create one.
+2. Check that DAYTONA_API_KEY is set in the shell environment. Do not open environment files. If not set, tell the user they need an API key and point them to https://app.daytona.io/dashboard/keys to create one.
 
 3. Write a script that initializes the Daytona client, creates a sandbox, runs a "Hello World" program inside it, captures the output, and deletes the sandbox. In Python and TypeScript, call every client method through the `v0` namespace, for example `daytona.v0.create()`.
 

@@ -100,6 +100,12 @@ export const PROJECT_EVALUATOR_COMPARE_PARAM = "evaluatorId";
 export const PROJECT_EVALUATOR_COMPARE_SELECTION_PARAM = "compareSelection";
 
 /**
+ * Opens the versions aside on a dataset's examples tab when `true`. Closing
+ * the aside drops it, since the aside otherwise starts closed.
+ */
+export const OPEN_VERSIONS_PARAM = "openVersions";
+
+/**
  * The dataset example open in the experiment compare slideover. Absent means
  * the slideover is closed.
  */

@@ -1955,6 +1955,46 @@ def test_sqlite_cast_datetime_becomes_datetime_function() -> None:
     assert "AS DATETIME" not in rendered.upper()
 
 
+def test_sqlite_cast_date_becomes_date_function() -> None:
+    ctx, rendered = _rewritten("SELECT CAST(start_time AS DATE) FROM spans", dialect="sqlite")
+    assert "sqlite_casts" in ctx.applied
+    assert "DATE(start_time)" in rendered
+
+
+@pytest.mark.parametrize(
+    "dialect,sql",
+    [
+        (
+            "postgresql",
+            "SELECT ROUND(AVG(EXTRACT(EPOCH FROM end_time - start_time)), 2) FROM spans",
+        ),
+        ("postgresql", "SELECT MIN(attributes -> '$.llm.token_count.total') FROM spans"),
+        ("sqlite", "SELECT attributes -> 'llm' ->> 'model_name' FROM spans"),
+        ("sqlite", "SELECT * FROM ((SELECT id FROM spans LIMIT 5) LIMIT 3)"),
+        ("sqlite", "SELECT * FROM (SELECT id FROM spans OFFSET 5) AS q"),
+    ],
+)
+def test_render_verification_accepts_syntax_the_generator_adds(
+    dialect: SupportedSQLDialectName, sql: str
+) -> None:
+    _rewritten(sql, dialect=dialect)
+
+
+@pytest.mark.parametrize(
+    "sql,call",
+    [
+        ("SELECT date(start_time, '+1 day') FROM spans", "DATE(start_time, '+1 day')"),
+        ("SELECT date('now')", "DATE('now')"),
+        ("SELECT strftime('%Y-%m-%d', 'now')", "STRFTIME('%Y-%m-%d', 'now')"),
+        ("SELECT max(id, 0) FROM spans", "MAX(id, 0)"),
+        ("SELECT min(id, 0) FROM spans", "MIN(id, 0)"),
+    ],
+)
+def test_sqlite_scalar_calls_render_as_written(sql: str, call: str) -> None:
+    _, rendered = _rewritten(sql, dialect="sqlite")
+    assert call in rendered
+
+
 def test_sqlite_timestamp_vs_unixepoch_wraps_the_column() -> None:
     ctx, rendered = _rewritten(
         "SELECT COUNT(*) FROM spans WHERE start_time < unixepoch('now')",

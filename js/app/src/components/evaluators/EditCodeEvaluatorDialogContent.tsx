@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAgentContext";
 import { createEvaluatorHostSubmit } from "@phoenix/agent/tools/approval";
@@ -28,28 +21,29 @@ import {
   readCodeEvaluatorDraftOperation,
   submitCodeEvaluatorDraftOperation,
 } from "@phoenix/agent/uiOperations/operations/codeEvaluatorDraft";
-import {
-  Alert,
-  Flex,
-  LinkButton,
-  List,
-  ListItem,
-  Text,
-  View,
-} from "@phoenix/components";
 import { CodeAuthoringFields } from "@phoenix/components/evaluators/CodeAuthoringFields";
+import {
+  CodeEvaluatorFormBanners,
+  UNAVAILABLE_SAVED_SANDBOX_MESSAGE,
+} from "@phoenix/components/evaluators/CodeEvaluatorFormBanners";
 import type { SandboxConfigOption } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import {
   extractCodeEvaluatorVariables,
   extractRequiredCodeEvaluatorVariables,
 } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
+import { useDatasetEvaluatorDialogTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
-import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
+import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
-import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
-import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
+import type { RegisterDirtyCheck } from "@phoenix/components/evaluators/EvaluatorSlideover";
+import {
+  type EvaluatorSubmitGateInput,
+  getEvaluatorSubmitRefusal,
+  useEvaluatorSubmitGate,
+} from "@phoenix/components/evaluators/evaluatorSubmitGate";
+import { useEvaluatorFormDirtyCheck } from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import { useAgentStore } from "@phoenix/contexts/AgentContext";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import type { AnnotationConfig } from "@phoenix/store/evaluatorStore";
@@ -57,8 +51,7 @@ import type { CodeEvaluatorLanguage } from "@phoenix/types";
 
 export const EditCodeEvaluatorDialogContent = ({
   onSubmit,
-  onCancel,
-  onDirtyChange,
+  registerDirtyCheck,
   isSubmitting,
   mode,
   error,
@@ -73,15 +66,7 @@ export const EditCodeEvaluatorDialogContent = ({
     sourceCode: string;
     sandboxConfigId?: string | null;
   }) => Promise<EvaluatorSubmitResult>;
-  /**
-   * Called when the user clicks Cancel. Parent overlays can use this to
-   * centralize close behavior such as unsaved-change confirmation.
-   */
-  onCancel?: () => void;
-  /**
-   * Called whenever the dirty state changes (has unsaved changes vs. not).
-   */
-  onDirtyChange?: (isDirty: boolean) => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   isSubmitting: boolean;
   mode: "create" | "update";
   error?: string;
@@ -104,88 +89,11 @@ export const EditCodeEvaluatorDialogContent = ({
     string | undefined
   >();
 
-  // Track initial store state for dirty checking
-  const initialStoreStateRef = useRef<{
-    name: string;
-    globalName: string;
-    description: string;
-    outputConfigs: string;
-    inputMapping: string;
-    evaluatorMappingSource: string;
-  } | null>(null);
-
-  // Track last reported dirty state to avoid redundant callbacks
-  const lastDirtyRef = useRef(false);
-
-  useEffect(() => {
-    // Capture initial store state on mount for dirty comparison
-    const state = store.getState();
-    initialStoreStateRef.current = {
-      name: state.evaluator.name,
-      globalName: state.evaluator.globalName,
-      description: state.evaluator.description,
-      outputConfigs: JSON.stringify(state.outputConfigs),
-      inputMapping: JSON.stringify(state.evaluator.inputMapping),
-      evaluatorMappingSource: JSON.stringify(
-        state.evaluatorMappingSource.source
-      ),
-    };
-  }, [store]);
-
-  const reportDirtyState = useEffectEvent((isDirty: boolean) => {
-    onDirtyChange?.(isDirty);
+  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
+    registerDirtyCheck,
+    localState: { sourceCode, language, sandboxConfigId },
   });
-
-  const checkForDirtyChanges = useEffectEvent(() => {
-    const initial = initialStoreStateRef.current;
-    if (!initial) {
-      return;
-    }
-
-    const state = store.getState();
-    const codeChanged = sourceCode !== initialSourceCode;
-    const languageChanged = language !== initialLanguage;
-    const sandboxChanged = sandboxConfigId !== (initialSandboxConfigId ?? null);
-    const nameChanged = state.evaluator.name !== initial.name;
-    const globalNameChanged = state.evaluator.globalName !== initial.globalName;
-    const descriptionChanged =
-      state.evaluator.description !== initial.description;
-    const outputConfigsChanged =
-      JSON.stringify(state.outputConfigs) !== initial.outputConfigs;
-    const inputMappingChanged =
-      JSON.stringify(state.evaluator.inputMapping) !== initial.inputMapping;
-    const evaluatorMappingSourceChanged =
-      JSON.stringify(state.evaluatorMappingSource.source) !==
-      initial.evaluatorMappingSource;
-
-    const isDirty =
-      codeChanged ||
-      languageChanged ||
-      sandboxChanged ||
-      nameChanged ||
-      globalNameChanged ||
-      descriptionChanged ||
-      outputConfigsChanged ||
-      inputMappingChanged ||
-      evaluatorMappingSourceChanged;
-
-    if (isDirty !== lastDirtyRef.current) {
-      lastDirtyRef.current = isDirty;
-      reportDirtyState(isDirty);
-    }
-  });
-
-  // Notify parent of dirty state changes from local state
-  useEffect(() => {
-    checkForDirtyChanges();
-  }, [sourceCode, language, sandboxConfigId]);
-
-  // Subscribe to store changes to notify parent of dirty state
-  useEffect(() => {
-    return store.subscribe(() => {
-      checkForDirtyChanges();
-    });
-  }, [store]);
+  trackStoreForDirtyCheck(store);
 
   const agentStore = useAgentStore();
 
@@ -211,9 +119,11 @@ export const EditCodeEvaluatorDialogContent = ({
     return index;
   }, [sandboxConfigs]);
   const sandboxConfigIndexRef = useRef(sandboxConfigIndex);
+  const sandboxConfigsRef = useRef(sandboxConfigs);
   useEffect(() => {
     sandboxConfigIndexRef.current = sandboxConfigIndex;
-  }, [sandboxConfigIndex]);
+    sandboxConfigsRef.current = sandboxConfigs;
+  }, [sandboxConfigIndex, sandboxConfigs]);
 
   const draftHostRef = useRef<CodeEvaluatorDraftHost | null>(null);
   const isDraftMounted = useCallback(() => draftHostRef.current != null, []);
@@ -242,6 +152,12 @@ export const EditCodeEvaluatorDialogContent = ({
         inputMapping: state.evaluator.inputMapping,
         testPayload: state.evaluatorMappingSource.source,
         outputConfigs: toOutputConfigDrafts(state.outputConfigs),
+        availableSandboxConfigs: sandboxConfigsRef.current.map((config) => ({
+          id: config.id,
+          name: config.name,
+          language: config.language,
+          backendType: config.backendType,
+        })),
       };
     };
 
@@ -301,16 +217,11 @@ export const EditCodeEvaluatorDialogContent = ({
         state.setOutputConfigs(next.outputConfigs.map(fromOutputConfigDraft));
       }
       if (
-        JSON.stringify(next.inputMapping.pathMapping) !==
-        JSON.stringify(current.inputMapping.pathMapping)
+        JSON.stringify(next.inputMapping) !==
+        JSON.stringify(current.inputMapping)
       ) {
-        state.setPathMapping(next.inputMapping.pathMapping);
-      }
-      if (
-        JSON.stringify(next.inputMapping.literalMapping) !==
-        JSON.stringify(current.inputMapping.literalMapping)
-      ) {
-        state.setLiteralMapping(next.inputMapping.literalMapping);
+        // Replaced, not set, so the mapping rows rebuild from it.
+        state.replaceInputMapping(next.inputMapping);
       }
       if (
         JSON.stringify(next.testPayload) !== JSON.stringify(current.testPayload)
@@ -374,10 +285,6 @@ export const EditCodeEvaluatorDialogContent = ({
     };
   }, [agentStore, store, mode, codeEvaluatorNodeId]);
 
-  const handleCancel = () => {
-    onCancel?.();
-  };
-
   const variables = useMemo(
     () => extractCodeEvaluatorVariables({ language, sourceCode }),
     [language, sourceCode]
@@ -386,6 +293,13 @@ export const EditCodeEvaluatorDialogContent = ({
     language,
     sourceCode,
   });
+  const gateInput: EvaluatorSubmitGateInput = {
+    recordKind: "dataset",
+    variables,
+    requiredVariables,
+    submitLabel: mode,
+  };
+  const gate = useEvaluatorSubmitGate(gateInput);
 
   const compatibleSandboxConfigs = useMemo(
     () =>
@@ -403,13 +317,9 @@ export const EditCodeEvaluatorDialogContent = ({
   const hasUnavailableSandboxSelection =
     sandboxConfigId != null && selectedSandboxConfigId == null;
   const unavailableSandboxSelectionMessage = hasUnavailableSandboxSelection
-    ? "The previously selected sandbox is no longer available. Save to keep the existing sandbox, or choose a new one to update it."
+    ? UNAVAILABLE_SAVED_SANDBOX_MESSAGE
     : undefined;
   const hasNoSandboxConfigs = sandboxConfigs.length === 0;
-  const selectedSandboxConfig =
-    sandboxConfigs.find(
-      (sandboxConfig) => sandboxConfig.id === selectedSandboxConfigId
-    ) ?? null;
 
   const handleSubmit = async (): Promise<EvaluatorSubmitResult> => {
     const isValid = await store.getState().validateAll();
@@ -430,6 +340,10 @@ export const EditCodeEvaluatorDialogContent = ({
     }
     setShowValidationError(false);
     setLocalValidationError(undefined);
+    const refusal = getEvaluatorSubmitRefusal({ gate: gateInput, store });
+    if (refusal) {
+      return refusal;
+    }
     const hasSandboxChanged =
       sandboxConfigId !== (initialSandboxConfigId ?? null);
     const nextSandboxConfigId =
@@ -446,16 +360,16 @@ export const EditCodeEvaluatorDialogContent = ({
   };
   // eslint-disable-next-line react/refs
   handleSubmitRef.current = handleSubmit;
+  const title = useDatasetEvaluatorDialogTitle({ mode, kindLabel: "code" });
 
   return (
     <EvaluatorFormDialogContent
-      title={
-        mode === "create" ? "Create Code Evaluator" : "Edit Code Evaluator"
-      }
+      title={title}
       submitLabel={mode === "create" ? "Create" : "Update"}
-      onCancel={onCancel ? handleCancel : undefined}
       onSubmit={() => void handleSubmit()}
       isSubmitting={isSubmitting}
+      isSubmitDisabled={gate.isSubmitDisabled}
+      submitHint={gate.submitHint}
       error={error}
       errorTitle={
         mode === "create"
@@ -463,41 +377,18 @@ export const EditCodeEvaluatorDialogContent = ({
           : "Failed to update evaluator"
       }
       banner={
-        <>
-          {showValidationError ? <EvaluatorValidationBanner /> : null}
-          {localValidationError ? (
-            <Alert
-              variant="danger"
-              title="Invalid code evaluator configuration"
-            >
-              {localValidationError}
-            </Alert>
-          ) : null}
-          {hasNoSandboxConfigs ? (
-            <Alert
-              variant="warning"
-              banner
-              extra={
-                <LinkButton size="S" to="/settings/sandboxes">
-                  Configure a sandbox
-                </LinkButton>
-              }
-            >
-              No sandboxes configured. Configure a sandbox before creating,
-              testing, or executing a code evaluator.
-            </Alert>
-          ) : null}
-          {unavailableSandboxSelectionMessage ? (
-            <Alert variant="warning" banner>
-              {unavailableSandboxSelectionMessage}
-            </Alert>
-          ) : null}
-        </>
+        <CodeEvaluatorFormBanners
+          showValidationError={showValidationError}
+          configError={localValidationError}
+          hasNoSandboxConfigs={hasNoSandboxConfigs}
+          unavailableSandboxMessage={unavailableSandboxSelectionMessage}
+          sharedMappingScope={mode === "update" ? "dataset" : undefined}
+        />
       }
       renderInputVariables={(form) => (
-        <CodeEvaluatorInputVariablesProvider variables={variables}>
+        <EvaluatorInputVariablesProvider variables={variables}>
           {form}
-        </CodeEvaluatorInputVariablesProvider>
+        </EvaluatorInputVariablesProvider>
       )}
       left={
         <>
@@ -525,10 +416,15 @@ export const EditCodeEvaluatorDialogContent = ({
                 : null
             }
           />
-          <SandboxConfigSection selectedSandboxConfig={selectedSandboxConfig} />
         </>
       }
-      leftDock={<DatasetEvaluatorInputMappingDock evaluatorKind="code" />}
+      leftDock={
+        <EvaluatorRecordInputMappingDock
+          recordKind="dataset"
+          requiredVariables={requiredVariables}
+          evaluatorKind="code"
+        />
+      }
       right={
         <DatasetEvaluatorTestBench
           requiredVariables={requiredVariables}
@@ -543,107 +439,6 @@ export const EditCodeEvaluatorDialogContent = ({
     />
   );
 };
-
-/** The selected sandbox's execution settings, to review before saving. */
-const SandboxConfigSection = ({
-  selectedSandboxConfig,
-}: {
-  selectedSandboxConfig: SandboxConfigOption | null;
-}) => (
-  <View marginTop="size-200" flex="none">
-    <Flex direction="column" gap="size-100">
-      <EvaluatorSectionHeader
-        title="Sandbox Config"
-        description="How the selected sandbox runs this evaluator."
-      />
-      <SandboxConfigSummary selectedSandboxConfig={selectedSandboxConfig} />
-    </Flex>
-  </View>
-);
-
-const SandboxConfigSummary = ({
-  selectedSandboxConfig,
-}: {
-  selectedSandboxConfig: SandboxConfigOption | null;
-}) => {
-  if (selectedSandboxConfig == null) {
-    return (
-      <View padding="size-200">
-        <Text color="text-500" size="XS">
-          Choose a sandbox to review its configured execution settings.
-        </Text>
-      </View>
-    );
-  }
-  return (
-    <List size="M">
-      <SandboxConfigRow label="Name" value={selectedSandboxConfig.name} />
-      {selectedSandboxConfig.timeout != null ? (
-        <SandboxConfigRow
-          label="Timeout"
-          value={`${selectedSandboxConfig.timeout} seconds`}
-        />
-      ) : null}
-      <SandboxConfigRow
-        label="Environment variables"
-        value={getSandboxEnvVarsLabel(selectedSandboxConfig.config)}
-      />
-      <SandboxConfigRow
-        label="Internet access"
-        value={getSandboxInternetAccessConfigLabel(
-          selectedSandboxConfig.config
-        )}
-      />
-      <SandboxConfigRow
-        label="Dependencies"
-        value={getSandboxDependenciesConfigLabel(selectedSandboxConfig.config)}
-      />
-    </List>
-  );
-};
-
-const SandboxConfigRow = ({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) => {
-  return (
-    <ListItem>
-      <View paddingStart="size-100" paddingEnd="size-100">
-        <Flex direction="row" justifyContent="space-between" gap="size-200">
-          <Text size="S" color="text-700">
-            {label}
-          </Text>
-          <Text size="S">{value}</Text>
-        </Flex>
-      </View>
-    </ListItem>
-  );
-};
-
-type SandboxConfigForLabels = {
-  readonly envVars: ReadonlyArray<{ readonly name: string }>;
-  readonly internetAccess: { readonly mode: "ALLOW" | "DENY" } | null;
-  readonly dependencies: { readonly packages: ReadonlyArray<string> } | null;
-};
-
-function getSandboxEnvVarsLabel(config: SandboxConfigForLabels) {
-  const names = config.envVars.map((ev) => ev.name);
-  return names.length > 0 ? names.join(", ") : "none";
-}
-
-function getSandboxInternetAccessConfigLabel(config: SandboxConfigForLabels) {
-  if (config.internetAccess == null) return "not configured";
-  return config.internetAccess.mode === "ALLOW" ? "allow" : "deny";
-}
-
-function getSandboxDependenciesConfigLabel(config: SandboxConfigForLabels) {
-  if (config.dependencies == null) return "none";
-  const packages = config.dependencies.packages;
-  return packages.length > 0 ? packages.join(", ") : "none";
-}
 
 // Validation helper
 const getCodeEvaluatorValidationError = ({

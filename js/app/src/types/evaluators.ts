@@ -224,6 +224,12 @@ export type TraceEvaluatorMappingSource = {
 
 export type EvaluatorRecordKind = "dataset" | "span" | "trace" | "session";
 
+/** A project evaluator runs on a record, never on a dataset example. */
+export type ProjectEvaluatorRecordKind = Exclude<
+  EvaluatorRecordKind,
+  "dataset"
+>;
+
 export type EvaluatorMappingSourceByRecordKind = {
   dataset: DatasetEvaluatorMappingSource;
   span: SpanEvaluatorMappingSource;

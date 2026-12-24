@@ -34,13 +34,13 @@ Default to **including** every published `.mdx` page that exists in `docs.json` 
 - Quick start guides (Python and TypeScript)
 - Server-side evaluation pages
 - Pre-built evaluation metrics — list each metric page (faithfulness, toxicity, hallucination, RAG relevance, etc.) so agents can find them by name
-- Evaluation integrations — list each provider's evals page (Ragas, Cleanlab, UQLM, MLflow, OpenAI evals, Anthropic evals, etc.); these are real docs pages with usable code
+- Evaluation integrations — list each provider's evals page (Ragas, Cleanlab, UQLM, OpenAI evals, Anthropic evals, etc.); these are real docs pages with usable code
 - Release notes — list each individual release note. Group by year under a `## Release Notes` section with `### YYYY` subsections so the section stays scannable
 
 **Include as individual entries under Integrations:**
 - All LLM provider pages (OpenAI, Anthropic, Bedrock, Google GenAI, etc.) and their tracing/evals sub-pages
 - All framework integration pages (LangChain, LlamaIndex, Vercel AI SDK, etc.) and their tracing sub-pages
-- All platform integration pages (Dify, Flowise, LangFlow, etc.)
+- All platform integration pages (Dify, LangFlow, etc.)
 - Developer tools (Coding Agents, MCP Server)
 - Vector databases (each provider page)
 

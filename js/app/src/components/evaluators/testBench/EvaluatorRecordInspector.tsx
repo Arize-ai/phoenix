@@ -21,6 +21,7 @@ import {
   truncateSingleCSS,
 } from "@phoenix/components";
 import { ProgressCircle } from "@phoenix/components/core/progress/ProgressCircle";
+import { getEvaluatorRecordNoun } from "@phoenix/components/evaluators/evaluatorContext";
 import { AnnotationPreviewPopoverButton } from "@phoenix/components/evaluators/EvaluatorOutputPreview";
 import {
   getRowTestBlocker,
@@ -34,6 +35,7 @@ import {
   shortenRecordId,
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { LatencyText } from "@phoenix/components/trace/LatencyText";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 import { prependBasename } from "@phoenix/utils/routingUtils";
 import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
@@ -43,7 +45,7 @@ import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
  */
 export function EvaluatorRecordInspector({
   entry,
-  recordNoun,
+  recordKind,
   recordToken,
   details,
   isRunnable,
@@ -51,8 +53,7 @@ export function EvaluatorRecordInspector({
   onRun,
 }: {
   entry: RecordedRunEntry;
-  /** The record's noun for UI text, e.g. "span" or "example". */
-  recordNoun: string;
+  recordKind: EvaluatorRecordKind;
   /** A token showing the record's kind, before its name. */
   recordToken: ReactNode;
   /** The record's details, shown below the header. */
@@ -62,13 +63,14 @@ export function EvaluatorRecordInspector({
   runBlocker: string | null;
   onRun: () => void;
 }) {
+  const recordNoun = getEvaluatorRecordNoun(recordKind);
   const { row, run, resultState } = entry;
   // Includes a re-test in progress, so the label doesn't change mid-run.
   const hasResult =
     run != null && (run.status !== "running" || run.previous != null);
   const testBlocker = getRowTestBlocker({
     entry,
-    recordNoun,
+    recordKind,
     isRunnable,
     runBlocker,
   });
@@ -91,7 +93,10 @@ export function EvaluatorRecordInspector({
               <span className="record-inspector__id">
                 <IDBadge
                   id={row.recordId}
-                  label={shortenRecordId(row.recordId)}
+                  label={shortenRecordId({
+                    recordId: row.recordId,
+                    recordKind,
+                  })}
                   variant="quiet"
                   tooltipText={`Copy ${upperFirst(recordNoun)} ID`}
                 />

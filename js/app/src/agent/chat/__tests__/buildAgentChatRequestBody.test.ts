@@ -307,6 +307,44 @@ describe("buildAgentChatRequestBody", () => {
     expect(body.lastMessageId).toBe("assistant-1");
   });
 
+  it("strips steering-message parts the server schema does not model", () => {
+    const steeredUserMessage: AgentUIMessage = {
+      id: "user-2",
+      role: "user",
+      parts: [
+        { type: "text", text: "follow-up" },
+        {
+          type: "steering-message",
+          id: "steering-1",
+          parts: [{ type: "text", text: "focus on errors" }],
+        },
+      ],
+    };
+
+    const body = buildAgentChatRequestBody({
+      body: undefined,
+      id: "session-1",
+      messages: [steeredUserMessage],
+      capabilities: createDefaultAgentCapabilities(),
+      observability: {
+        storeLocalTraces: false,
+        exportRemoteTraces: false,
+        attachUserId: false,
+        acknowledgedTraceConsent: null,
+      },
+      agentsConfig,
+      permissions: { edits: "manual" },
+      contexts: [],
+      modelSelection: {
+        providerType: "builtin",
+        provider: "OPENAI",
+        modelName: "gpt-4o-mini",
+      },
+    });
+
+    expect(body.message?.parts).toEqual([{ type: "text", text: "follow-up" }]);
+  });
+
   it("omits lastMessageId on a session's first message", () => {
     const body = buildAgentChatRequestBody({
       body: undefined,

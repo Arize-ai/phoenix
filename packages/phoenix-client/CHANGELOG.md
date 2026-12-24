@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.1.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v5.1.0...arize-phoenix-client-v5.1.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **client:** keep nested ATIF subagents in the parent trace across files ([#18826](https://github.com/Arize-ai/phoenix/issues/18826)) ([622acee](https://github.com/Arize-ai/phoenix/commit/622aceeb94fcbdb95a70ad235eba62291c0a992c))
+* **client:** redact values in invalid env header warnings ([#18926](https://github.com/Arize-ai/phoenix/issues/18926)) ([1ec900d](https://github.com/Arize-ai/phoenix/commit/1ec900de3bb79642270fcd3b6673e6dab749c0d5))
+
+## [5.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v5.0.0...arize-phoenix-client-v5.1.0) (2026-12-17)
+
+
+### Features
+
+* **api:** define webhook event schemas in OpenAPI ([#18778](https://github.com/Arize-ai/phoenix/issues/18778)) ([7b780dd](https://github.com/Arize-ai/phoenix/commit/7b780dd2b42fea371d751ab06a667e00b5351837))
+* **api:** expose opt-in project costs on existing REST routes ([#18441](https://github.com/Arize-ai/phoenix/issues/18441)) ([3074529](https://github.com/Arize-ai/phoenix/commit/3074529afcecb6234cd42c75bd0e4ff0b1cdbb9d))
+
+
+### Bug Fixes
+
+* **client:** insert mustache prompt variable values verbatim ([#17748](https://github.com/Arize-ai/phoenix/issues/17748)) ([c62c9b0](https://github.com/Arize-ai/phoenix/commit/c62c9b06ec5c7b3ed71e0e8bf96ac04fafc78852))
+* **evals,client:** restrict f-string template fields to data ([#18910](https://github.com/Arize-ai/phoenix/issues/18910)) ([dfc1593](https://github.com/Arize-ai/phoenix/commit/dfc15936f90cb4242c176d2111247dd793a036c9))
+
 ## [5.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v4.0.0...arize-phoenix-client-v5.0.0) (2026-12-11)
 
 

@@ -13,6 +13,9 @@ import {
   MenuHeaderTitle,
   MenuItem,
   SearchField,
+  Tooltip,
+  TooltipArrow,
+  TooltipTrigger,
   useFilter,
 } from "@phoenix/components";
 import { CompactEmptyState } from "@phoenix/components/core/empty";
@@ -68,7 +71,7 @@ function DatasetsList(props: {
       fragment DatasetSelectorPopoverContent_datasets on Query
       @refetchable(queryName: "DatasetSelectorPopoverContentDatasetsQuery")
       @argumentDefinitions(search: { type: "String!" }) {
-        datasets(filter: { col: name, value: $search }) {
+        datasets(first: 50, filter: { col: name, value: $search }) {
           edges {
             dataset: node {
               id
@@ -96,9 +99,19 @@ function DatasetsList(props: {
       <MenuHeader>
         <MenuHeaderTitle
           trailingContent={
-            <IconButton size="S" onPress={onCreateNewDataset}>
-              <Icon svg={<Icons.Plus />} />
-            </IconButton>
+            <TooltipTrigger>
+              <IconButton
+                size="S"
+                aria-label="Create a new dataset"
+                onPress={onCreateNewDataset}
+              >
+                <Icon svg={<Icons.Plus />} />
+              </IconButton>
+              <Tooltip>
+                <TooltipArrow />
+                Create a new dataset
+              </Tooltip>
+            </TooltipTrigger>
           }
         >
           Add to Dataset

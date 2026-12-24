@@ -173,15 +173,8 @@ function CompareChartsStrip({
 }: CompareChartsProps & { keys: ExperimentMetricChartKey[] }) {
   const charts = getExperimentMetricCharts(keys);
   return (
-    // The strip owns no outer spacing, so this edge-to-edge placement above
-    // the compare grid supplies its own gutters.
-    <View
-      paddingStart="size-200"
-      paddingEnd="size-200"
-      paddingTop="size-100"
-      height="100%"
-    >
-      <ChartPanelStrip chartCount={charts.length}>
+    <View paddingTop="size-100" height="100%">
+      <ChartPanelStrip chartCount={charts.length} hasPageGutters>
         {charts.map((chart) => (
           <DeferredExperimentMetricPanel
             key={chart.key}

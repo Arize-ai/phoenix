@@ -87,3 +87,23 @@ def test_single_score_returns_one_evaluation() -> None:
     assert isinstance(result, dict)
     assert result.get("name") == "sentiment"
     assert result.get("label") == "positive"
+
+
+def test_llm_evaluator_is_recorded_as_llm_kind() -> None:
+    evaluator = _FakeEvalsEvaluator(
+        name="sentiment",
+        source="llm",
+        scores=_FakeScore(name="sentiment", score=1, label="positive"),
+    )
+
+    assert wrap_phoenix_evals_evaluator(evaluator).kind == "LLM"
+
+
+def test_decision_model_evaluator_is_recorded_as_decision_kind() -> None:
+    evaluator = _FakeEvalsEvaluator(
+        name="sentiment",
+        source="decision",
+        scores=_FakeScore(name="sentiment", score=1, label="positive", source="decision"),
+    )
+
+    assert wrap_phoenix_evals_evaluator(evaluator).kind == "DECISION"
