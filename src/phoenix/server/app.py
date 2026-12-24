@@ -61,6 +61,7 @@ from typing_extensions import TypeAlias, override
 from phoenix.config import (
     DEFAULT_PROJECT_NAME,
     ENV_PHOENIX_CSRF_TRUSTED_ORIGINS,
+    ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS,
     SERVER_DIR,
     OAuth2ClientConfig,
     get_env_agents_mcp_code_mode,
@@ -86,6 +87,8 @@ from phoenix.config import (
     get_env_phoenix_agents_disable_bash,
     get_env_port,
     get_env_support_email,
+    get_env_webhooks_allowed_hosts,
+    get_env_webhooks_enabled,
     verify_server_environment_variables,
 )
 from phoenix.db import models
@@ -98,6 +101,7 @@ from phoenix.server.api.auth_messages import AUTH_ERROR_MESSAGES, AuthErrorCode
 from phoenix.server.api.context import Context, build_context
 from phoenix.server.api.dataloaders import CacheForDataLoaders
 from phoenix.server.api.dataloaders.batch import install_cancellation_tracking_batch
+from phoenix.server.api.events.recorder import EventRecorder
 from phoenix.server.api.extensions.node_limit import GraphQLNodeLimitExtension
 from phoenix.server.api.redaction import RedactingOpenTelemetryExtension
 from phoenix.server.api.routers import (
@@ -134,6 +138,9 @@ from phoenix.server.daemons.experiment_sweeper import ExperimentSweeper
 from phoenix.server.daemons.generative_model_store import GenerativeModelStore
 from phoenix.server.daemons.model_cost_manifest_fetcher import ModelCostManifestFetcher
 from phoenix.server.daemons.system_settings import SystemSettings
+from phoenix.server.deliveries.senders.webhook import WebhookSender
+from phoenix.server.deliveries.url_guard import AllowedHost
+from phoenix.server.deliveries.worker import DeliveryWorker
 from phoenix.server.deployment_secret import (
     OAUTH2_LOGIN_CONTEXT_KEY_PURPOSE,
     REDACTION_KEY_PURPOSE,
@@ -704,6 +711,7 @@ def _lifespan(
     db: DbSessionFactory,
     bulk_inserter: BulkInserter,
     dml_event_handler: DmlEventHandler,
+    event_recorder: EventRecorder,
     trace_data_sweeper: Optional[TraceDataSweeper],
     agent_session_sweeper: AgentSessionSweeper,
     experiment_sweeper: ExperimentSweeper,
@@ -721,6 +729,7 @@ def _lifespan(
     online_eval_session_producer: Optional[SessionEvaluationProducer] = None,
     online_eval_trace_producer: Optional[TraceEvaluationProducer] = None,
     cleanup_worker: Optional[CleanupWorker] = None,
+    delivery_worker: Optional[DeliveryWorker] = None,
     token_store: Optional[TokenStore] = None,
     tracer_provider: Optional["TracerProvider"] = None,
     lifespan_telemetry: Optional[LifespanServerTelemetry] = None,
@@ -846,6 +855,8 @@ def _lifespan(
                     await stack.enter_async_context(online_eval_trace_producer)
                 if cleanup_worker is not None:
                     await stack.enter_async_context(cleanup_worker)
+                if delivery_worker is not None:
+                    await stack.enter_async_context(delivery_worker)
                 if docs_mcp_server is not None:
                     # The docs MCP server connects to an external host during
                     # startup. Never let its initialization (which can hang until a
@@ -896,6 +907,7 @@ def _lifespan(
                         logger.exception("Failed to render the startup banner")
                 lifespan_state: dict[str, Any] = {
                     "event_queue": dml_event_handler,
+                    "event_recorder": event_recorder,
                     "enqueue_annotations": enqueue_annotations,
                     "enqueue_span": enqueue_span,
                     "enqueue_operation": enqueue_operation,
@@ -983,6 +995,8 @@ def create_graphql_router(
     decrypt: Callable[[bytes], bytes],
     cache_for_dataloaders: Optional[CacheForDataLoaders] = None,
     event_queue: CanPutItem[DmlEvent],
+    event_recorder: EventRecorder,
+    webhooks_allowed_hosts: Sequence[AllowedHost],
     read_only: bool = False,
     secret: Optional[SecretStr] = None,
     token_store: Optional[TokenStore] = None,
@@ -997,6 +1011,9 @@ def create_graphql_router(
         authentication_enabled (bool): Whether authentication is enabled.
         span_cost_calculator (SpanCostCalculator): The span cost calculator for calculating costs.
         event_queue (CanPutItem[DmlEvent]): The event queue for DML events.
+        event_recorder (EventRecorder): Records events for destinations.
+        webhooks_allowed_hosts (Sequence[AllowedHost]): The hosts in
+            PHOENIX_WEBHOOKS_ALLOWED_HOSTS, which webhooks may send to though they are not public.
         cache_for_dataloaders (Optional[CacheForDataLoaders], optional): GraphQL data loaders.
         read_only (bool, optional): Marks the app as read-only. Defaults to False.
         secret (Optional[Secret], optional): The application secret for auth. Defaults to None.
@@ -1022,6 +1039,8 @@ def create_graphql_router(
             cache_for_dataloaders=cache_for_dataloaders,
             last_updated_at=last_updated_at,
             event_queue=event_queue,
+            event_recorder=event_recorder,
+            webhooks_allowed_hosts=webhooks_allowed_hosts,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,
@@ -1221,6 +1240,9 @@ def create_app(
         cache_for_dataloaders=cache_for_dataloaders,
         last_updated_at=last_updated_at,
     )
+    webhooks_enabled = get_env_webhooks_enabled()
+    webhooks_allowed_hosts = get_env_webhooks_allowed_hosts() if webhooks_enabled else []
+    event_recorder = EventRecorder(enabled=webhooks_enabled)
     trace_data_sweeper = TraceDataSweeper(
         db=db,
         dml_event_handler=dml_event_handler,
@@ -1310,6 +1332,21 @@ def create_app(
         online_eval_session_producer = SessionEvaluationProducer(db)
         online_eval_trace_producer = TraceEvaluationProducer(db)
     cleanup_worker: Optional[CleanupWorker] = None if read_only else CleanupWorker(db)
+    delivery_worker: Optional[DeliveryWorker] = None
+    if webhooks_enabled and not read_only:
+        if any(
+            not isinstance(allowed_host, str) and allowed_host.prefixlen == 0
+            for allowed_host in webhooks_allowed_hosts
+        ):
+            logger.warning(
+                f"`{ENV_PHOENIX_WEBHOOKS_ALLOWED_HOSTS}` allows every address, so webhooks can "
+                "send to any private address this server can reach."
+            )
+        delivery_worker = DeliveryWorker(
+            db,
+            decrypt=encryption_service.decrypt,
+            sender=WebhookSender(allowed_hosts=webhooks_allowed_hosts),
+        )
     experiment_sweeper = ExperimentSweeper(db, event_queue=dml_event_handler)
     graphql_schema = build_graphql_schema(graphql_schema_extensions)
     graphql_router = create_graphql_router(
@@ -1319,6 +1356,8 @@ def create_app(
         authentication_enabled=authentication_enabled,
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
+        event_recorder=event_recorder,
+        webhooks_allowed_hosts=webhooks_allowed_hosts,
         cache_for_dataloaders=cache_for_dataloaders,
         read_only=read_only,
         secret=secret,
@@ -1355,6 +1394,7 @@ def create_app(
             initial_annotation_precursors=startup_annotation_precursors,
             bulk_inserter=bulk_inserter,
             dml_event_handler=dml_event_handler,
+            event_recorder=event_recorder,
             trace_data_sweeper=trace_data_sweeper,
             agent_session_sweeper=agent_session_sweeper,
             experiment_sweeper=experiment_sweeper,
@@ -1372,6 +1412,7 @@ def create_app(
             online_eval_session_producer=online_eval_session_producer,
             online_eval_trace_producer=online_eval_trace_producer,
             cleanup_worker=cleanup_worker,
+            delivery_worker=delivery_worker,
             grpc_interceptors=grpc_interceptors,
             token_store=token_store,
             tracer_provider=tracer_provider,
@@ -1634,6 +1675,8 @@ def create_app(
         cache_for_dataloaders=cache_for_dataloaders,
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
+        event_recorder=event_recorder,
+        webhooks_allowed_hosts=webhooks_allowed_hosts,
         allowed_provider_names=allowed_provider_names,
         read_only=read_only,
         authentication_enabled=authentication_enabled,
@@ -1743,6 +1786,8 @@ def _get_build_graphql_context_function(
     cache_for_dataloaders: Optional[CacheForDataLoaders],
     last_updated_at: CanGetLastUpdatedAt,
     event_queue: CanPutItem[DmlEvent],
+    event_recorder: EventRecorder,
+    webhooks_allowed_hosts: Sequence[AllowedHost],
     allowed_provider_names: Optional[frozenset[str]],
     read_only: bool,
     authentication_enabled: bool,
@@ -1772,6 +1817,8 @@ def _get_build_graphql_context_function(
             cache_for_dataloaders=cache_for_dataloaders,
             last_updated_at=last_updated_at,
             event_queue=event_queue,
+            event_recorder=event_recorder,
+            webhooks_allowed_hosts=webhooks_allowed_hosts,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,

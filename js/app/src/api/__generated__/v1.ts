@@ -3525,7 +3525,7 @@ export interface webhooks {
         patch?: never;
         trace?: never;
     };
-    "webhook.test": {
+    "destination.test": {
         parameters: {
             query?: never;
             header?: never;
@@ -3535,10 +3535,10 @@ export interface webhooks {
         get?: never;
         put?: never;
         /**
-         * Webhook test
+         * Destination test
          * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
          */
-        post: operations["webhookTest"];
+        post: operations["destinationTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5829,6 +5829,49 @@ export interface components {
              */
             session_identifiers: string[];
         };
+        /**
+         * DestinationTestEvent
+         * @description A test event, sent to check that a receiver verifies signatures.
+         */
+        DestinationTestEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "destination.test";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "destination";
+            /**
+             * Action
+             * @constant
+             */
+            action: "test";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DestinationTestEventData"];
+        };
+        /**
+         * DestinationTestEventData
+         * @description Empty: a test event carries no resource.
+         */
+        DestinationTestEventData: Record<string, unknown>;
         /**
          * DynamicToolApprovalRequestedPart
          * @description Dynamic tool part in approval-requested state (awaiting user decision).
@@ -10558,49 +10601,6 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
-        /**
-         * WebhookTestEvent
-         * @description A test event, sent to check that a receiver verifies signatures.
-         */
-        WebhookTestEvent: {
-            /**
-             * Id
-             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
-             */
-            id: string;
-            /**
-             * Type
-             * @constant
-             */
-            type: "webhook.test";
-            /**
-             * Resource Type
-             * @constant
-             */
-            resource_type: "webhook";
-            /**
-             * Action
-             * @constant
-             */
-            action: "test";
-            /**
-             * Timestamp
-             * Format: date-time
-             * @description The time the change occurred.
-             */
-            timestamp: string;
-            /**
-             * Actor
-             * @description Who made the change. Omitted when authentication is disabled.
-             */
-            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
-            data: components["schemas"]["WebhookTestEventData"];
-        };
-        /**
-         * WebhookTestEventData
-         * @description Empty: a test event carries no resource.
-         */
-        WebhookTestEventData: Record<string, unknown>;
         /**
          * DynamicToolInputStreamingPart
          * @description Dynamic tool part in input-streaming state.
@@ -22298,7 +22298,7 @@ export interface operations {
             };
         };
     };
-    webhookTest: {
+    destinationTest: {
         parameters: {
             query?: never;
             header?: never;
@@ -22307,11 +22307,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WebhookTestEvent"] & {
+                "application/json": components["schemas"]["DestinationTestEvent"] & {
                     /** @constant */
-                    type: "webhook.test";
+                    type: "destination.test";
                     /** @constant */
-                    resource_type: "webhook";
+                    resource_type: "destination";
                     /** @constant */
                     action: "test";
                 };

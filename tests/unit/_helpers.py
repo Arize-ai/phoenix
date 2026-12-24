@@ -1,3 +1,5 @@
+import json
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from functools import singledispatch
 from secrets import token_hex
@@ -7,16 +9,31 @@ from uuid import UUID, uuid5
 import httpx2
 from sqlalchemy import Result, Row, Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 from strawberry.relay import GlobalID
 from typing_extensions import TypeAlias
 
+from phoenix import config
+from phoenix.auth import DEFAULT_SYSTEM_USERNAME
 from phoenix.db import models
+from phoenix.db.types.destinations import WebhookDestinationConfig
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.model_provider import ModelProvider
+from phoenix.db.types.prompts import (
+    PromptChatTemplate,
+    PromptMessage,
+    PromptOpenAIInvocationParameters,
+    PromptOpenAIInvocationParametersContent,
+    PromptTemplateFormat,
+    PromptTemplateType,
+)
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.types.node import from_global_id
 from phoenix.server.api.types.ProjectSession import ProjectSession
 from phoenix.server.api.types.Span import Span
 from phoenix.server.dml_event import DmlEvent
+from phoenix.server.encryption import EncryptionService
+from phoenix.server.types import DbSessionFactory
 
 _MESSAGE_ID_NAMESPACE = UUID("6f1a7f5e-3f4d-4a5b-8c9d-0e1f2a3b4c5d")
 
@@ -45,6 +62,138 @@ def _message_uuid(label: str) -> str:
     same id every time, so a test can still refer to a message by its label.
     """
     return str(uuid5(_MESSAGE_ID_NAMESPACE, label))
+
+
+PROMPT_VERSION_TAG_EVENT_TYPES = [
+    EventType.PROMPT_VERSION_TAG_CREATED,
+    EventType.PROMPT_VERSION_TAG_UPDATED,
+    EventType.PROMPT_VERSION_TAG_DELETED,
+]
+
+
+async def _add_destination(
+    db: DbSessionFactory,
+    *,
+    event_types: Sequence[EventType] = PROMPT_VERSION_TAG_EVENT_TYPES,
+    enabled: bool = True,
+) -> int:
+    """Add a webhook destination with an event route for each event type, and return its ID."""
+    destination_config = WebhookDestinationConfig(
+        type="webhook",
+        url="https://receiver.example.com/webhooks",
+        signing_secret=f"whsec_{token_hex(16)}",
+    )
+    async with db() as session:
+        destination = models.Destination(
+            name=f"receiver-{token_hex(4)}",
+            type="webhook",
+            enabled=enabled,
+            config=EncryptionService().encrypt(destination_config.model_dump_json().encode()),
+        )
+        session.add(destination)
+        await session.flush()
+        session.add_all(
+            models.EventRoute(destination_id=destination.id, event_type=event_type)
+            for event_type in event_types
+        )
+    return destination.id
+
+
+async def _add_prompt(db: DbSessionFactory) -> models.Prompt:
+    """A prompt with two versions."""
+    prompt = models.Prompt(
+        name=Identifier.model_validate(f"prompt-{token_hex(4)}"),
+        metadata_={},
+        prompt_versions=[
+            models.PromptVersion(
+                template_type=PromptTemplateType.CHAT,
+                template_format=PromptTemplateFormat.MUSTACHE,
+                template=PromptChatTemplate(
+                    type="chat", messages=[PromptMessage(role="user", content="{{question}}")]
+                ),
+                invocation_parameters=PromptOpenAIInvocationParameters(
+                    type="openai", openai=PromptOpenAIInvocationParametersContent()
+                ),
+                model_provider=ModelProvider.OPENAI,
+                model_name="gpt-4o-mini",
+                metadata_={},
+            )
+            for _ in range(2)
+        ],
+    )
+    async with db() as session:
+        session.add(prompt)
+    return prompt
+
+
+async def _add_tag(db: DbSessionFactory) -> models.PromptVersionTag:
+    """A tag on the first of a prompt's two versions."""
+    prompt = await _add_prompt(db)
+    async with db() as session:
+        tag = models.PromptVersionTag(
+            name=Identifier.model_validate("production"),
+            prompt=prompt,
+            prompt_version=prompt.prompt_versions[0],
+        )
+        session.add(tag)
+    return tag
+
+
+async def _get_delivered_payloads(
+    db: DbSessionFactory, *, destination_id: int
+) -> list[dict[str, Any]]:
+    """The payloads of a destination's deliveries, without the `id` and `timestamp` each
+    event gets, sorted so that tests do not depend on an order Phoenix does not promise."""
+    async with db() as session:
+        payloads: list[dict[str, Any]] = [
+            json.loads(payload)
+            for payload in await session.scalars(
+                select(models.EventLog.payload)
+                .join(models.Delivery, models.Delivery.event_log_id == models.EventLog.id)
+                .where(models.Delivery.destination_id == destination_id)
+            )
+        ]
+    for payload in payloads:
+        del payload["id"], payload["timestamp"]
+    return _unordered(payloads)
+
+
+def _unordered(payloads: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(payloads, key=lambda payload: json.dumps(payload, sort_keys=True))
+
+
+async def _get_user(db: DbSessionFactory, *, role: models.UserRoleName) -> models.User:
+    async with db() as session:
+        role_id = await session.scalar(select(models.UserRole.id).filter_by(name=role))
+        if role != "SYSTEM":
+            session.add(
+                models.LocalUser(
+                    email=f"{token_hex(4)}@example.com",
+                    username=f"user-{token_hex(4)}",
+                    password_hash=b"hash",
+                    password_salt=b"salt",
+                    reset_password=False,
+                    user_role_id=role_id,
+                )
+            )
+        user = await session.scalar(
+            select(models.User)
+            .where(models.User.user_role_id == role_id)
+            .options(joinedload(models.User.role))
+            .order_by(models.User.id.desc())
+            .limit(1)
+        )
+    assert user is not None
+    return user
+
+
+def _admin_secret_actor() -> dict[str, Any]:
+    """The actor of a change made with the admin secret: the system user."""
+    return {
+        "type": "user",
+        "id": str(GlobalID("User", str(config.SYSTEM_USER_ID))),
+        "username": DEFAULT_SYSTEM_USERNAME,
+    }
 
 
 def _agent_session_model_kwargs() -> dict[str, Any]:

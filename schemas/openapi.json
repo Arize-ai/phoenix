@@ -16658,30 +16658,30 @@
         }
       }
     },
-    "webhook.test": {
+    "destination.test": {
       "post": {
         "tags": [
           "webhooks"
         ],
-        "summary": "Webhook test",
+        "summary": "Destination test",
         "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
-        "operationId": "webhookTest",
+        "operationId": "destinationTest",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "allOf": [
                   {
-                    "$ref": "#/components/schemas/WebhookTestEvent"
+                    "$ref": "#/components/schemas/DestinationTestEvent"
                   },
                   {
                     "type": "object",
                     "properties": {
                       "type": {
-                        "const": "webhook.test"
+                        "const": "destination.test"
                       },
                       "resource_type": {
-                        "const": "webhook"
+                        "const": "destination"
                       },
                       "action": {
                         "const": "test"
@@ -22240,6 +22240,79 @@
           "session_identifiers"
         ],
         "title": "DeleteSessionsRequestBody"
+      },
+      "DestinationTestEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "destination.test",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "destination",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "test",
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DestinationTestEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "DestinationTestEvent",
+        "description": "A test event, sent to check that a receiver verifies signatures."
+      },
+      "DestinationTestEventData": {
+        "properties": {},
+        "type": "object",
+        "title": "DestinationTestEventData",
+        "description": "Empty: a test event carries no resource."
       },
       "DynamicToolApprovalRequestedPart": {
         "properties": {
@@ -33598,79 +33671,6 @@
         ],
         "title": "WebAccessContext",
         "description": "User's per-turn request to expose web search / fetch tools."
-      },
-      "WebhookTestEvent": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
-          },
-          "type": {
-            "type": "string",
-            "const": "webhook.test",
-            "title": "Type"
-          },
-          "resource_type": {
-            "type": "string",
-            "const": "webhook",
-            "title": "Resource Type"
-          },
-          "action": {
-            "type": "string",
-            "const": "test",
-            "title": "Action"
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
-          "actor": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/UserActor"
-              },
-              {
-                "$ref": "#/components/schemas/SystemApiKeyActor"
-              },
-              {
-                "$ref": "#/components/schemas/SystemActor"
-              }
-            ],
-            "title": "Actor",
-            "description": "Who made the change. Omitted when authentication is disabled.",
-            "discriminator": {
-              "propertyName": "type",
-              "mapping": {
-                "system": "#/components/schemas/SystemActor",
-                "system_api_key": "#/components/schemas/SystemApiKeyActor",
-                "user": "#/components/schemas/UserActor"
-              }
-            }
-          },
-          "data": {
-            "$ref": "#/components/schemas/WebhookTestEventData"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "type",
-          "resource_type",
-          "action",
-          "timestamp",
-          "data"
-        ],
-        "title": "WebhookTestEvent",
-        "description": "A test event, sent to check that a receiver verifies signatures."
-      },
-      "WebhookTestEventData": {
-        "properties": {},
-        "type": "object",
-        "title": "WebhookTestEventData",
-        "description": "Empty: a test event carries no resource."
       },
       "phoenix__db__types__data_stream_protocol__request_types__DynamicToolInputStreamingPart": {
         "properties": {

@@ -33,6 +33,8 @@ from .dataset_examples_and_versions_by_experiment_run import (
 from .dataset_label_usage_counts import DatasetLabelUsageCountsDataLoader
 from .dataset_labels import DatasetLabelsDataLoader
 from .datasets_by_evaluator import DatasetsByEvaluatorDataLoader
+from .deliveries_by_destination import DeliveriesByDestinationDataLoader
+from .delivery_attempts_by_delivery import DeliveryAttemptsByDeliveryDataLoader
 from .document_evaluation_summaries import (
     DocumentEvaluationSummaryCache,
     DocumentEvaluationSummaryDataLoader,
@@ -45,6 +47,7 @@ from .evaluation_queues import (
     EvaluationQueueRatesDataLoader,
 )
 from .evaluator_by_id import EvaluatorByIdDataLoader
+from .event_types_by_destination import EventTypesByDestinationDataLoader
 from .experiment_annotation_label_fractions import ExperimentAnnotationLabelFractionsDataLoader
 from .experiment_annotation_summaries import ExperimentAnnotationSummaryDataLoader
 from .experiment_baseline_tags import ExperimentBaselineTagsDataLoader
@@ -226,6 +229,8 @@ class DataLoaders:
     decision_label_fields: TableFieldsDataLoader
     decision_version_fields: TableFieldsDataLoader
     decision_version_tag_fields: TableFieldsDataLoader
+    deliveries_by_destination: DeliveriesByDestinationDataLoader
+    delivery_attempts_by_delivery: DeliveryAttemptsByDeliveryDataLoader
     document_annotation_fields: TableFieldsDataLoader
     document_evaluation_summaries: DocumentEvaluationSummaryDataLoader
     document_evaluations: DocumentEvaluationsDataLoader
@@ -234,6 +239,8 @@ class DataLoaders:
     evaluation_queue_projects: EvaluationQueueProjectsDataLoader
     evaluation_queue_rates: EvaluationQueueRatesDataLoader
     evaluator_by_id: EvaluatorByIdDataLoader
+    event_log_fields: TableFieldsDataLoader
+    event_types_by_destination: EventTypesByDestinationDataLoader
     experiment_annotation_label_fractions: ExperimentAnnotationLabelFractionsDataLoader
     experiment_annotation_summaries: ExperimentAnnotationSummaryDataLoader
     experiment_baseline_tags: ExperimentBaselineTagsDataLoader
@@ -416,6 +423,8 @@ def build_data_loaders(
         decision_label_fields=TableFieldsDataLoader(db, models.DecisionLabel),
         decision_version_fields=TableFieldsDataLoader(db, models.DecisionVersion),
         decision_version_tag_fields=TableFieldsDataLoader(db, models.DecisionVersionTag),
+        deliveries_by_destination=DeliveriesByDestinationDataLoader(db),
+        delivery_attempts_by_delivery=DeliveryAttemptsByDeliveryDataLoader(db),
         document_evaluation_summaries=DocumentEvaluationSummaryDataLoader(
             db,
             cache_map=(
@@ -429,6 +438,8 @@ def build_data_loaders(
         evaluation_queue_projects=EvaluationQueueProjectsDataLoader(db, project_evaluator_queues),
         evaluation_queue_rates=EvaluationQueueRatesDataLoader(db),
         evaluator_by_id=EvaluatorByIdDataLoader(db),
+        event_log_fields=TableFieldsDataLoader(db, models.EventLog),
+        event_types_by_destination=EventTypesByDestinationDataLoader(db),
         experiment_annotation_label_fractions=ExperimentAnnotationLabelFractionsDataLoader(db),
         annotation_summaries=AnnotationSummaryDataLoader(
             db,
