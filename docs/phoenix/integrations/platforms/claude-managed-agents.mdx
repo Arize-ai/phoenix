@@ -27,7 +27,7 @@ To trace a session from your application, register an OpenTelemetry tracer provi
   <Tab title="Python" icon="python">
     <Steps>
       <Step title="Install">
-        You need Python 3.10 or later, and an `ANTHROPIC_API_KEY` from the [Claude Console](https://platform.claude.com/) in a workspace that sends spans to Phoenix.
+        You need Python 3.11 or later, and an `ANTHROPIC_API_KEY` from the [Claude Console](https://platform.claude.com/) in a workspace that sends spans to Phoenix.
 
         [Install or upgrade the Claude SDK](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk#install-the-sdk) to a version that emits spans, `anthropic` 1.14.0 or later. The SDK emits a span for each request and sends the trace context that joins the API's spans to yours. With an older SDK, the API's spans still reach Phoenix from the Console destination, in traces of their own.
 

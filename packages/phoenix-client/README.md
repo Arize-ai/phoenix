@@ -36,6 +36,8 @@ Phoenix Client provides an interface for interacting with the Phoenix platform v
 
 ## Installation
 
+Phoenix Client requires Python 3.11 or later (`>=3.11, <3.16`). On Python 3.10 or earlier, `pip` installs the last compatible release instead of the newest one.
+
 Install the Phoenix Client with pip:
 
 ```bash

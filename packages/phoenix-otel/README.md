@@ -52,6 +52,8 @@ These defaults are aware of environment variables you may have set to configure 
 
 ## Installation
 
+Phoenix OTEL requires Python 3.11 or later (`>=3.11, <3.16`). On Python 3.10 or earlier, `pip` installs the last compatible release instead of the newest one.
+
 Install via `pip`:
 
 ```shell
