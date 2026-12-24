@@ -748,8 +748,8 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.1,<3" },
     { name = "sqlglot", specifier = "==30.40.0" },
     { name = "starlette", specifier = ">=0.37.0" },
-    { name = "strawberry-graphql", specifier = "==0.341.2" },
-    { name = "strawberry-graphql", extras = ["opentelemetry"], marker = "extra == 'container'", specifier = "==0.341.2" },
+    { name = "strawberry-graphql", specifier = "==0.347.0" },
+    { name = "strawberry-graphql", extras = ["opentelemetry"], marker = "extra == 'container'", specifier = "==0.347.0" },
     { name = "tqdm" },
     { name = "types-aiobotocore-bedrock-runtime", marker = "extra == 'aws'", specifier = ">=3.6.0" },
     { name = "types-aiobotocore-bedrock-runtime", marker = "extra == 'container'", specifier = ">=3.6.0" },
@@ -836,7 +836,7 @@ dev = [
     { name = "respx", specifier = ">=0.22.0" },
     { name = "ruff", specifier = ">=0.15.2" },
     { name = "scikit-learn" },
-    { name = "strawberry-graphql", extras = ["opentelemetry", "cli"], specifier = "==0.341.2" },
+    { name = "strawberry-graphql", extras = ["opentelemetry", "cli"], specifier = "==0.347.0" },
     { name = "syrupy" },
     { name = "tenacity" },
     { name = "tiktoken" },
@@ -8094,7 +8094,7 @@ wheels = [
 
 [[package]]
 name = "strawberry-graphql"
-version = "0.341.2"
+version = "0.347.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cross-web" },
@@ -8103,9 +8103,9 @@ dependencies = [
     { name = "python-dateutil" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/91/4c9344b92f3a8b24b6b34394de0bc32a96c2cfec08a89612e8ad15e63885/strawberry_graphql-0.341.2.tar.gz", hash = "sha256:8073fae26510fb25394a6ea9dd0f4e23da6bc303312fff684f6a884d59eedb72", size = 299246, upload-time = "2026-11-07T16:26:56.992Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6d/2c/23f1c2d233875b95d8dceb8481682833c24c5616ecafd47ffabb2e494cf4/strawberry_graphql-0.347.0.tar.gz", hash = "sha256:a3f2d8763c1e52bc3e30e62632a3d28e09ea10238a2ef588362b8b43276b454a", size = 293467, upload-time = "2026-12-17T23:22:09.515Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/a8/46312ba316ff70cda1fb8052572f2b488d117a96fa74c3ab29f58cd570c0/strawberry_graphql-0.341.2-py3-none-any.whl", hash = "sha256:73e9c4cf5e2fddd522d2741491a6fbba70f940d945ab0a40152b2fadf26d9a89", size = 396061, upload-time = "2026-11-07T16:26:54.835Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/28/4d3407ed105159b8c3a8d7dca303c562968d64a754a8e85b437f8626bc65/strawberry_graphql-0.347.0-py3-none-any.whl", hash = "sha256:d8a3088109f6f545f9674c8d6f37a55eb3bfec59a29fbb69a64fef9f91dca042", size = 408113, upload-time = "2026-12-17T23:22:08.423Z" },
 ]
 
 [package.optional-dependencies]
