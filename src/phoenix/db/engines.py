@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import weakref
 from enum import Enum
 from sqlite3 import Connection
 from threading import Thread
 from typing import Any, Callable, Literal, Mapping, Optional
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
 import aiosqlite
 import numpy as np
@@ -14,6 +15,7 @@ import orjson
 import sqlean
 from sqlalchemy import URL, NullPool, event, make_url
 from sqlalchemy.engine import Connection as SAConnection
+from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 from typing_extensions import assert_never
@@ -170,11 +172,7 @@ def sqlite_connection_factory(
         # `mode` is a URI query parameter, so it only applies when the target is
         # parsed as a URI. Appended to a plain path it becomes part of the
         # filename instead.
-        if uri:
-            separator = "&" if "?" in database else "?"
-            target = f"file:{database}{separator}mode={mode}"
-        else:
-            target = database
+        target = _sqlite_connection_target(database, mode=mode, uri=uri)
         conn = aiosqlite.Connection(
             lambda: sqlean.connect(target, uri=uri),
             iter_chunk_size=iter_chunk_size,
@@ -186,6 +184,43 @@ def sqlite_connection_factory(
         return conn
 
     return connect
+
+
+def _sqlite_connection_target(
+    database: str,
+    *,
+    mode: SQLiteAccessMode,
+    uri: bool,
+) -> str:
+    if not uri:
+        return database
+    separator = "&" if "?" in database else "?"
+    return f"file:{database}{separator}mode={mode}"
+
+
+def _is_shared_memory_sqlite_target(database: str) -> bool:
+    if not database.startswith(":memory:"):
+        return False
+    query = database.split("?", 1)[1] if "?" in database else ""
+    return parse_qs(query).get("cache") == ["shared"]
+
+
+def _anchor_shared_memory_sqlite_database(engine: AsyncEngine, database: str) -> None:
+    """Keep a shared-cache `:memory:` database alive for the engine's lifetime.
+
+    SQLite destroys an in-memory database when its last connection closes. The
+    write pool holds a single connection, so invalidating that connection would
+    otherwise drop every table. The anchor uses the same URI as the pool.
+    """
+    target = _sqlite_connection_target(database, mode="rwc", uri=True)
+    # Dispose can run on a different thread than the one that created the engine.
+    anchor = sqlean.connect(target, uri=True, check_same_thread=False)
+    close_anchor = weakref.finalize(engine.sync_engine, anchor.close)
+
+    def _close_anchor_on_dispose(_engine: Engine) -> None:
+        close_anchor()
+
+    event.listen(engine.sync_engine, "engine_disposed", _close_anchor_on_dispose)
 
 
 def set_sqlite_read_pragma(connection: Connection, _: Any) -> None:
@@ -332,6 +367,8 @@ def aio_sqlite_engine(
     )
     event.listen(engine.sync_engine, "connect", set_sqlite_pragma)
     configure_sqlite_transactions(engine)
+    if _is_shared_memory_sqlite_target(database):
+        _anchor_shared_memory_sqlite_database(engine, database)
     if not migrate:
         return engine
     if database.startswith(":memory:"):
