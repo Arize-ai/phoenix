@@ -180,6 +180,8 @@ async def create_project_llm_evaluator(
                 description=input.description,
                 input_schema=input.input_schema,
                 binding_name=values["name"],
+                event_bus=context.event_bus,
+                principal=context.principal,
             )
             project_evaluator = await bind_project_evaluator(session, project, evaluator, values)
     except (PostgreSQLIntegrityError, SQLiteIntegrityError) as error:
@@ -252,6 +254,8 @@ async def update_project_llm_evaluator(
                 user_id=context.user_id,
                 shared_evaluator_changed=shared_evaluator_changed,
                 input_schema=input.input_schema,
+                event_bus=context.event_bus,
+                principal=context.principal,
             )
             project_evaluator = await apply_project_evaluator_patch(
                 session, project_evaluator, input
@@ -998,6 +1002,8 @@ async def delete_project_evaluators(
             binding_ids=project_evaluator_ids,
             collect_unused_evaluator=True,
             delete_associated_prompt_or_decision=input.delete_associated_prompt_or_decision,
+            event_bus=context.event_bus,
+            principal=context.principal,
         )
     if delete_result.tombstoned_project_ids and context.event_queue is not None:
         tombstoned_ids = tuple(delete_result.tombstoned_project_ids)
