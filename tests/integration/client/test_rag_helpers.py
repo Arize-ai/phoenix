@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from secrets import token_hex
 from typing import Any, Optional, cast
 
+import httpx
 import pandas as pd
 import pytest
 from openinference.semconv.trace import DocumentAttributes, SpanAttributes
@@ -17,6 +18,7 @@ from phoenix.client.helpers.spans.rag import (
     get_input_output_context,
     get_retrieved_documents,
 )
+from strawberry.relay import GlobalID
 
 from .._helpers import (  # pyright: ignore[reportPrivateUsage]
     _AppInfo,
@@ -455,3 +457,107 @@ class TestEvaluationHelpersRag:
         assert row["input"] == "late in time"  # pyright: ignore[reportGeneralTypeIssues]
         assert row["output"] == "late out"  # pyright: ignore[reportGeneralTypeIssues]
         assert "late doc" in row["context"]
+
+    @pytest.mark.parametrize("is_async", [True, False])
+    async def test_project_id_returns_the_same_results_as_the_project_name(
+        self,
+        is_async: bool,
+        _existing_project: _ExistingProject,
+        _app: _AppInfo,
+    ) -> None:
+        api_key = _app.admin_secret
+        project_name = _existing_project.name
+        project_id = str(_existing_project.id)
+
+        trace_id = f"trace_project_id_{token_hex(8)}"
+        root_span_id = f"root_{token_hex(8)}"
+        retriever_span_id = f"retr_{token_hex(8)}"
+        root = _create_root_span(
+            trace_id=trace_id,
+            span_id=root_span_id,
+            input_text="Which project holds this trace?",
+            output_text="The one the ID identifies",
+        )
+        retriever = _create_retriever_span(
+            trace_id=trace_id,
+            span_id=retriever_span_id,
+            parent_id=root_span_id,
+            documents=[_doc("A trace belongs to one project.", score=0.9)],
+        )
+
+        docs_by_name: pd.DataFrame
+        docs_by_id: pd.DataFrame
+        qa_by_name: Optional[pd.DataFrame]
+        qa_by_id: Optional[pd.DataFrame]
+        if is_async:
+            client_async = AsyncClient(base_url=_app.base_url, api_key=api_key)
+            create_result = await client_async.spans.log_spans(
+                project_identifier=project_name, spans=[root, retriever]
+            )
+            assert create_result["total_queued"] == 2
+            await _until_spans_exist(_app, [root_span_id, retriever_span_id])
+            docs_by_name = await async_get_retrieved_documents(
+                client_async, project_name=project_name
+            )
+            docs_by_id = await async_get_retrieved_documents(
+                client_async, project_identifier=project_id
+            )
+            qa_by_name = await async_get_input_output_context(
+                client_async, project_name=project_name
+            )
+            qa_by_id = await async_get_input_output_context(
+                client_async, project_identifier=project_id
+            )
+        else:
+            client_sync = SyncClient(base_url=_app.base_url, api_key=api_key)
+            create_result = client_sync.spans.log_spans(
+                project_identifier=project_name, spans=[root, retriever]
+            )
+            assert create_result["total_queued"] == 2
+            await _until_spans_exist(_app, [root_span_id, retriever_span_id])
+            docs_by_name = get_retrieved_documents(client_sync, project_name=project_name)
+            docs_by_id = get_retrieved_documents(client_sync, project_identifier=project_id)
+            qa_by_name = get_input_output_context(client_sync, project_name=project_name)
+            qa_by_id = get_input_output_context(client_sync, project_identifier=project_id)
+
+        assert docs_by_name.index.get_level_values(0).tolist() == [retriever_span_id]
+        pd.testing.assert_frame_equal(docs_by_id, docs_by_name)
+        assert qa_by_name is not None
+        assert qa_by_name.index.tolist() == [root_span_id]
+        assert qa_by_id is not None
+        pd.testing.assert_frame_equal(qa_by_id, qa_by_name)
+
+    @pytest.mark.parametrize("is_async", [True, False])
+    async def test_project_id_of_no_project_raises_not_found(
+        self,
+        is_async: bool,
+        _app: _AppInfo,
+    ) -> None:
+        api_key = _app.admin_secret
+        unknown_project_id = str(GlobalID("Project", "999999"))
+
+        with pytest.raises(httpx.HTTPStatusError) as docs_error:
+            if is_async:
+                await async_get_retrieved_documents(
+                    AsyncClient(base_url=_app.base_url, api_key=api_key),
+                    project_identifier=unknown_project_id,
+                )
+            else:
+                get_retrieved_documents(
+                    SyncClient(base_url=_app.base_url, api_key=api_key),
+                    project_identifier=unknown_project_id,
+                )
+        assert docs_error.value.response.status_code == 404
+
+        with pytest.raises(httpx.HTTPStatusError) as qa_error:
+            if is_async:
+                await async_get_input_output_context(
+                    AsyncClient(base_url=_app.base_url, api_key=api_key),
+                    project_identifier=unknown_project_id,
+                )
+            else:
+                get_input_output_context(
+                    SyncClient(base_url=_app.base_url, api_key=api_key),
+                    project_identifier=unknown_project_id,
+                )
+        assert qa_error.value.response.status_code == 404
