@@ -15,6 +15,12 @@ from phoenix.db.helpers import (
     exclude_experiment_projects,
     exclude_project_evaluator_trace_projects,
 )
+from phoenix.server.api.dataloaders.span_cost_detail_summary_entries_by_project import (
+    SpanCostDetailSummaryEntriesByProjectDataLoader,
+)
+from phoenix.server.api.dataloaders.span_cost_summary_by_project import (
+    SpanCostSummaryByProjectDataLoader,
+)
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
@@ -204,6 +210,71 @@ async def get_project(
         project = await get_project_by_identifier(session, project_identifier)
     data = _to_project_response(project)
     return GetProjectResponseBody(data=data)
+
+
+class ProjectCostBreakdown(V1RoutesBaseModel):
+    tokens: Optional[float] = Field(description="Token count in recorded span costs.")
+    cost: Optional[float] = Field(description="Cost in USD.")
+
+
+class ProjectCostDetail(ProjectCostBreakdown):
+    token_type: str
+    is_prompt: bool
+
+
+class ProjectCost(V1RoutesBaseModel):
+    prompt: ProjectCostBreakdown
+    completion: ProjectCostBreakdown
+    total: ProjectCostBreakdown
+    details: list[ProjectCostDetail]
+
+
+class GetProjectCostResponseBody(ResponseBody[ProjectCost]):
+    pass
+
+
+@router.get(
+    "/projects/{project_identifier}/cost",
+    operation_id="getProjectCost",
+    summary="Get project cost",
+    description=(
+        "Get token counts and costs in USD across the project's recorded span costs. "
+        "Details are grouped by token type and whether they belong to the prompt or completion. "
+        "Projects without cost records return null counts and costs and an empty details list."
+    ),
+    response_model_by_alias=True,
+    response_model_exclude_unset=True,
+    response_model_exclude_defaults=True,
+    responses=add_errors_to_responses([404, 422]),
+)
+async def get_project_cost(
+    request: Request,
+    project_identifier: str = Path(description="Project ID or project name without /, ?, or #."),
+) -> GetProjectCostResponseBody:
+    db = request.app.state.db
+    async with db() as session:
+        project = await get_project_by_identifier(session, project_identifier)
+        project_rowid = project.id
+    summary = await SpanCostSummaryByProjectDataLoader(db).load((project_rowid, None, None, None))
+    details = await SpanCostDetailSummaryEntriesByProjectDataLoader(db).load(project_rowid)
+    return GetProjectCostResponseBody(
+        data=ProjectCost(
+            prompt=ProjectCostBreakdown.model_validate(summary.prompt, from_attributes=True),
+            completion=ProjectCostBreakdown.model_validate(
+                summary.completion, from_attributes=True
+            ),
+            total=ProjectCostBreakdown.model_validate(summary.total, from_attributes=True),
+            details=[
+                ProjectCostDetail(
+                    token_type=entry.token_type,
+                    is_prompt=entry.is_prompt,
+                    tokens=entry.value.tokens,
+                    cost=entry.value.cost,
+                )
+                for entry in details
+            ],
+        )
+    )
 
 
 @router.post(
