@@ -66,7 +66,7 @@ class TestParseVersion:
         resp = httpx.Response(200, text="1.2.3.4")
         assert _parse_version(resp) == Version(1, 2, 3)
 
-    @pytest.mark.parametrize("text", ["", "abc", "1.2"])
+    @pytest.mark.parametrize("text", ["", "abc", "1.2", "-1.0.0", "1.-2.3", "+1.2.3", "١.٢.٣"])
     def test_unparseable_text_raises(self, text: str) -> None:
         with pytest.raises(PhoenixException, match="could not be determined"):
             _parse_version(httpx.Response(200, text=text))
