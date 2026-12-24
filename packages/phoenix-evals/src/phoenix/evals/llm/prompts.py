@@ -609,6 +609,36 @@ def _render_f_string(*, template: str, variables: Mapping[str, Any], nesting_dep
     return "".join(rendered_parts)
 
 
+def _extract_f_string_variables_with_types(
+    template: str,
+    *,
+    nesting_depth: int = 0,
+) -> Dict[str, Literal["string", "section"]]:
+    """Extract variable names and types from an f-string template, including format specs.
+
+    Mirrors `_render_f_string`'s nesting limit: fields inside a format spec are
+    extracted, and deeper nesting stops.
+    """
+    if nesting_depth > 1:
+        return {}
+    variable_types: Dict[str, Literal["string", "section"]] = {}
+    for _, field_name, format_spec, conversion in Formatter().parse(template):
+        if field_name is None:
+            continue
+        if format_spec or conversion:
+            variable_types[field_name] = "section"
+        else:
+            variable_types.setdefault(field_name, "string")
+        if format_spec:
+            nested = _extract_f_string_variables_with_types(
+                format_spec, nesting_depth=nesting_depth + 1
+            )
+            for nested_name, nested_type in nested.items():
+                if nested_type == "section" or nested_name not in variable_types:
+                    variable_types[nested_name] = nested_type
+    return variable_types
+
+
 class FStringFormatter(TemplateFormatter):
     """Formatter for f-string style templates.
 
@@ -649,14 +679,7 @@ class FStringFormatter(TemplateFormatter):
         Returns:
             List[str]: A list of unique variable names found in the template.
         """
-        formatter = Formatter()
-        field_names = []
-
-        for _, field_name, _, _ in formatter.parse(template):
-            if field_name is not None and field_name not in field_names:
-                field_names.append(field_name)
-
-        return field_names
+        return list(self.extract_variables_with_types(template).keys())
 
     def extract_variables_with_types(
         self, template: str
@@ -666,6 +689,8 @@ class FStringFormatter(TemplateFormatter):
         A variable with a format spec or a conversion, such as `{score:.2f}` or
         `{doc!r}`, is typed as "section" so that it keeps its value for the spec
         or conversion to format. All other variables are typed as "string".
+        Variables referenced inside a format spec (such as `{width}` in
+        `{value:{width}.2f}`) are also extracted.
 
         Args:
             template (str): The f-string template to analyze.
@@ -673,15 +698,7 @@ class FStringFormatter(TemplateFormatter):
         Returns:
             Dict mapping each variable name to "string" or "section".
         """
-        variable_types: Dict[str, Literal["string", "section"]] = {}
-        for _, field_name, format_spec, conversion in Formatter().parse(template):
-            if field_name is None:
-                continue
-            if format_spec or conversion:
-                variable_types[field_name] = "section"
-            else:
-                variable_types.setdefault(field_name, "string")
-        return variable_types
+        return _extract_f_string_variables_with_types(template)
 
 
 # Matches a `str.format` replacement field: a name, `.attr` and `[index]`
