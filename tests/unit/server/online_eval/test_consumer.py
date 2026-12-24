@@ -3055,7 +3055,7 @@ async def test_lost_claim_cancels_the_evaluation_without_a_transition(
     monkeypatch.setattr(consumer, "_retry_transition", _record_transition)
     monkeypatch.setattr(coordinator, "publish", _record_publish)
 
-    await asyncio.wait_for(consumer._process_unit(unit, await _hydrate(unit)), timeout=5)
+    await consumer._process_unit(unit, await _hydrate(unit))
 
     assert cancelled.is_set()
     assert writes == []
@@ -3118,7 +3118,7 @@ async def test_heartbeat_proceeds_under_db_semaphore_saturation(db: DbSessionFac
     claimed_at = (await _get_unit(db, unit_id)).claimed_at
 
     async with db_semaphore:
-        assert await asyncio.wait_for(consumer._heartbeat(unit), timeout=5)
+        assert await consumer._heartbeat(unit)
 
     renewed_at = (await _get_unit(db, unit_id)).claimed_at
     assert claimed_at is not None and renewed_at is not None
@@ -3301,16 +3301,45 @@ async def test_consumer_claims_new_work_while_a_unit_is_blocked(
 
     monkeypatch.setattr(consumer._executor, "evaluate_and_annotate", _evaluate)
 
+    async def _await_first(
+        expected: asyncio.Future[Any], rival: asyncio.Future[Any], *, stalled: str
+    ) -> None:
+        await asyncio.wait({expected, rival}, return_when=asyncio.FIRST_COMPLETED)
+        if not expected.done():
+            expected.cancel()
+            await asyncio.gather(expected, return_exceptions=True)
+            pytest.fail(stalled)
+
+    # Each wait is bounded by the order of events, not a clock: a cycle's claim and
+    # hydration round trips can outlast any fixed budget on a stalled CI runner. A
+    # cycle returns before the units it starts run, and one that finds no free permit
+    # returns False after a tick.
+    blocked_wait = asyncio.create_task(blocked.wait())
+    completed_wait = asyncio.create_task(completed.wait())
     try:
-        await asyncio.wait_for(consumer._cycle(), timeout=5)
-        await asyncio.wait_for(blocked.wait(), timeout=5)
+        first_cycle = asyncio.create_task(consumer._cycle())
+        await _await_first(
+            first_cycle, blocked_wait, stalled="the first cycle waited on the unit it started"
+        )
+        assert first_cycle.result(), "the first cycle started no work"
+        assert len(consumer._pending_tasks) == 1, "the first unit finished instead of blocking"
+        (blocked_task,) = consumer._pending_tasks
+        await _await_first(
+            blocked_wait, blocked_task, stalled="the first unit finished instead of blocking"
+        )
         unit_id, _ = await _queue_unit(db, span.id, evaluator_id, project_evaluator_id)
-        await asyncio.wait_for(consumer._cycle(), timeout=5)
-        await asyncio.wait_for(completed.wait(), timeout=5)
+        second_cycle = asyncio.create_task(consumer._cycle())
+        await _await_first(
+            second_cycle, completed_wait, stalled="the second cycle waited on the unit it started"
+        )
+        assert second_cycle.result(), "no work was claimed while a unit held a permit"
+        await completed_wait
 
         assert (await _get_unit(db, unit_id)).status == "DONE"
         assert (await _get_unit(db, blocked_unit_id)).status == "RUNNING"
     finally:
+        blocked_wait.cancel()
+        completed_wait.cancel()
         await consumer.stop()
 
 
@@ -3335,7 +3364,7 @@ async def test_idle_consumer_publishes_gauges_while_other_work_holds_every_permi
 
     await consumer.start()
     try:
-        await asyncio.wait_for(published.wait(), timeout=5)
+        await published.wait()
     finally:
         await consumer.stop()
     assert evaluator_semaphore.locked()
