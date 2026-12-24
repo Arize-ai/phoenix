@@ -233,6 +233,19 @@ EvalWorkStatus: TypeAlias = Literal[
     "SAMPLED_OUT",
 ]
 EvaluationTarget = TypeAliasType("EvaluationTarget", Literal["SPAN", "TRACE", "SESSION"])
+DestinationType: TypeAlias = Literal["webhook"]
+DeliveryStatus: TypeAlias = Literal["pending", "delivered", "failed"]
+_DELIVERY_STATUSES_SQL = ", ".join(f"'{status}'" for status in get_args(DeliveryStatus))
+DeliveryAttemptErrorType: TypeAlias = Literal[
+    "timeout",
+    "connection_error",
+    "tls_error",
+    "blocked_address",
+    "http_error",
+]
+_DELIVERY_ATTEMPT_ERROR_TYPES_SQL = ", ".join(
+    f"'{error_type}'" for error_type in get_args(DeliveryAttemptErrorType)
+)
 CleanupTargetKind: TypeAlias = Literal["PROJECT", "PROJECT_EVALUATOR", "DATASET_EVALUATOR"]
 
 # Quiet period before a trace or session is evaluated. Spans are evaluated as they arrive
@@ -4751,3 +4764,113 @@ class EvalTraceWorkUnit(HasId):
         ),
         dict(sqlite_autoincrement=True),
     )
+
+
+class Destination(HasId):
+    __tablename__ = "destinations"
+    name: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    type: Mapped[DestinationType] = mapped_column(String, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    config: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcTimeStamp, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (dict(sqlite_autoincrement=True),)
+
+
+@event.listens_for(Destination, "before_insert")
+@event.listens_for(Destination, "before_update")
+def validate_destination_config(_: Any, __: Any, target: Destination) -> None:
+    if not is_encrypted(target.config):
+        raise ValueError("Config is not encrypted")
+
+
+class EventRoute(HasId):
+    __tablename__ = "event_routes"
+    destination_id: Mapped[int] = mapped_column(
+        ForeignKey("destinations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    event_type: Mapped[str] = mapped_column(String, nullable=False, index=True)
+
+    __table_args__ = (
+        UniqueConstraint("destination_id", "event_type"),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class EventLog(HasId):
+    __tablename__ = "event_log"
+    event_id: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    type: Mapped[str] = mapped_column(String, nullable=False)
+    payload: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(matches_uuid_format("event_id"), name="valid_event_id"),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class Delivery(HasId):
+    __tablename__ = "deliveries"
+    event_log_id: Mapped[int] = mapped_column(
+        ForeignKey("event_log.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    destination_id: Mapped[int] = mapped_column(
+        ForeignKey("destinations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    status: Mapped[DeliveryStatus] = mapped_column(
+        String,
+        CheckConstraint(f"status IN ({_DELIVERY_STATUSES_SQL})", name="valid_status"),
+        nullable=False,
+        default="pending",
+        server_default="pending",
+    )
+    num_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    next_attempt_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("event_log_id", "destination_id"),
+        Index(
+            "ix_deliveries_pending_next_attempt_at",
+            "next_attempt_at",
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'"),
+        ),
+        dict(sqlite_autoincrement=True),
+    )
+
+
+class DeliveryAttempt(HasId):
+    __tablename__ = "delivery_attempts"
+    delivery_id: Mapped[int] = mapped_column(
+        ForeignKey("deliveries.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    started_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    status_code: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    error_type: Mapped[Optional[DeliveryAttemptErrorType]] = mapped_column(
+        String,
+        CheckConstraint(
+            f"error_type IN ({_DELIVERY_ATTEMPT_ERROR_TYPES_SQL})", name="valid_error_type"
+        ),
+        nullable=True,
+    )
+
+    __table_args__ = (dict(sqlite_autoincrement=True),)

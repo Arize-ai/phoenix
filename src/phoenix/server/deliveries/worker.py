@@ -1,0 +1,282 @@
+"""Sends due deliveries. Every replica runs a worker, and the database decides which worker
+sends each delivery."""
+
+import logging
+from asyncio import Event, Task, create_task, wait, wait_for
+from collections import Counter
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from datetime import datetime, timedelta
+from functools import partial
+from time import monotonic
+from typing import Any
+
+from sqlalchemy import insert, select, tuple_, update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlean.dbapi2 import Error as SQLiteError  # type: ignore[import-untyped]
+from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError
+
+from phoenix.db import models
+from phoenix.db.helpers import SupportedSQLDialect, current_database_time
+from phoenix.db.types.destinations import DestinationConfig
+from phoenix.server.api.events.event_types import EventType
+from phoenix.server.deliveries.backoff import compute_retry_delay
+from phoenix.server.deliveries.senders.base import (
+    ClaimedDelivery,
+    DeliveryAttemptResult,
+    DestinationSender,
+)
+from phoenix.server.deliveries.senders.webhook import REQUEST_TIMEOUT_SECONDS
+from phoenix.server.types import DaemonTask, DbSessionFactory
+
+logger = logging.getLogger(__name__)
+
+MAX_REQUESTS_IN_FLIGHT = 32
+MAX_REQUESTS_IN_FLIGHT_PER_DESTINATION = 4
+"""Smaller than MAX_REQUESTS_IN_FLIGHT, so a slow receiver leaves room for the others."""
+
+LEASE = timedelta(seconds=4 * REQUEST_TIMEOUT_SECONDS)
+"""How long a claim lasts. It outlasts the request, so a delivery becomes due again only when
+the worker that claimed it has stopped."""
+
+_POLL_SECONDS = 1.0
+
+DatabaseTime = Callable[[AsyncSession, SupportedSQLDialect], Awaitable[datetime]]
+
+
+class DeliveryWorker(DaemonTask):
+    def __init__(
+        self,
+        db: DbSessionFactory,
+        *,
+        decrypt: Callable[[bytes], bytes],
+        sender: DestinationSender[Any, Any],
+        database_time: DatabaseTime = current_database_time,
+    ) -> None:
+        super().__init__()
+        self._db = db
+        self._decrypt = decrypt
+        self._sender = sender
+        self._database_time = database_time
+        self._num_in_flight_by_destination: Counter[int] = Counter()
+        self._unreadable_destination_ids: set[int] = set()
+        self._sending: set[Task[None]] = set()
+        self._slot_freed = Event()
+
+    async def _run(self) -> None:
+        while self._running:
+            self._slot_freed.clear()
+            try:
+                await self.claim_due_deliveries()
+            except (SQLAlchemyError, SQLiteError):
+                logger.exception("Failed to claim due deliveries")
+            with suppress(TimeoutError):
+                await wait_for(self._slot_freed.wait(), timeout=_POLL_SECONDS)
+
+    async def stop(self) -> None:
+        await super().stop()
+        sending = list(self._sending)
+        for task in sending:
+            task.cancel()
+        if sending:
+            await wait(sending)
+
+    async def claim_due_deliveries(self) -> list[Task[None]]:
+        """Claims due deliveries while there is capacity for them, and starts sending each one
+        without waiting for it."""
+        tasks: list[Task[None]] = []
+        while deliveries := await self._claim():
+            tasks.extend(self._start(delivery) for delivery in deliveries)
+        return tasks
+
+    async def _claim(self) -> list[ClaimedDelivery]:
+        num_free = MAX_REQUESTS_IN_FLIGHT - self._num_in_flight_by_destination.total()
+        if num_free <= 0:
+            return []
+        num_in_flight_by_destination = Counter(self._num_in_flight_by_destination)
+        busy_destination_ids = [
+            destination_id
+            for destination_id, num_in_flight in num_in_flight_by_destination.items()
+            if num_in_flight >= MAX_REQUESTS_IN_FLIGHT_PER_DESTINATION
+        ]
+        async with self._db() as session:
+            now = await self._database_time(session, self._db.dialect)
+            is_due = (models.Delivery.status == "pending") & (
+                models.Delivery.next_attempt_at <= now
+            )
+            due = (
+                select(
+                    models.Delivery.id,
+                    models.Delivery.destination_id,
+                    models.Delivery.num_attempts,
+                )
+                .where(is_due, models.Delivery.destination_id.not_in(busy_destination_ids))
+                .order_by(models.Delivery.next_attempt_at, models.Delivery.id)
+                .limit(num_free)
+            )
+            if self._db.dialect is SupportedSQLDialect.POSTGRESQL:
+                due = due.with_for_update(skip_locked=True)
+            chosen: list[tuple[int, int]] = []
+            for delivery_id, destination_id, num_attempts in await session.execute(due):
+                if num_in_flight_by_destination[destination_id] < (
+                    MAX_REQUESTS_IN_FLIGHT_PER_DESTINATION
+                ):
+                    num_in_flight_by_destination[destination_id] += 1
+                    chosen.append((delivery_id, num_attempts))
+            if not chosen:
+                return []
+            claimed_ids = list(
+                await session.scalars(
+                    update(models.Delivery)
+                    .where(
+                        tuple_(models.Delivery.id, models.Delivery.num_attempts).in_(chosen),
+                        is_due,
+                    )
+                    .values(
+                        num_attempts=models.Delivery.num_attempts + 1,
+                        next_attempt_at=now + LEASE,
+                    )
+                    .returning(models.Delivery.id)
+                )
+            )
+            if not claimed_ids:
+                return []
+            claimed = await session.execute(
+                select(
+                    models.Delivery.id,
+                    models.Delivery.destination_id,
+                    models.Destination.name,
+                    models.Delivery.num_attempts,
+                    models.EventLog.event_id,
+                    models.EventLog.type,
+                    models.EventLog.payload,
+                    models.Destination.config,
+                )
+                .join(models.EventLog, models.EventLog.id == models.Delivery.event_log_id)
+                .join(models.Destination, models.Destination.id == models.Delivery.destination_id)
+                .where(models.Delivery.id.in_(claimed_ids))
+            )
+            deliveries: list[ClaimedDelivery] = []
+            unreadable_delivery_ids: list[int] = []
+            for (
+                delivery_id,
+                destination_id,
+                destination_name,
+                num_attempts,
+                event_id,
+                event_type,
+                payload,
+                encrypted_config,
+            ) in claimed:
+                try:
+                    destination_config = DestinationConfig.model_validate_json(
+                        self._decrypt(encrypted_config)
+                    ).root
+                except ValueError:
+                    # A validation error can quote the signing secret, so the error stays out of
+                    # the log.
+                    unreadable_delivery_ids.append(delivery_id)
+                    if destination_id not in self._unreadable_destination_ids:
+                        self._unreadable_destination_ids.add(destination_id)
+                        logger.error(
+                            "Failed to read the config of destination %s; its deliveries wait "
+                            "until it can be read",
+                            destination_id,
+                        )
+                    continue
+                deliveries.append(
+                    ClaimedDelivery(
+                        delivery_id=delivery_id,
+                        destination_id=destination_id,
+                        destination_name=destination_name,
+                        num_attempts=num_attempts,
+                        claimed_at=now,
+                        event_id=event_id,
+                        event_type=event_type,
+                        payload=payload,
+                        destination_config=destination_config,
+                    )
+                )
+            if unreadable_delivery_ids:
+                # The claim keeps its lease, so these deliveries are read again once it lapses.
+                await session.execute(
+                    update(models.Delivery)
+                    .where(models.Delivery.id.in_(unreadable_delivery_ids))
+                    .values(num_attempts=models.Delivery.num_attempts - 1)
+                )
+            return deliveries
+
+    def _start(self, delivery: ClaimedDelivery) -> Task[None]:
+        self._num_in_flight_by_destination[delivery.destination_id] += 1
+        task = create_task(self._send(delivery))
+        self._sending.add(task)
+        task.add_done_callback(partial(self._finish, destination_id=delivery.destination_id))
+        return task
+
+    def _finish(self, task: Task[None], *, destination_id: int) -> None:
+        self._sending.discard(task)
+        self._num_in_flight_by_destination[destination_id] -= 1
+        if not self._num_in_flight_by_destination[destination_id]:
+            del self._num_in_flight_by_destination[destination_id]
+        self._slot_freed.set()
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logger.error("Failed to send a delivery", exc_info=error)
+
+    async def _send(self, delivery: ClaimedDelivery) -> None:
+        request = self._sender.build_request(delivery=delivery)
+        started_at = monotonic()
+        response = await self._sender.send_request(request=request)
+        duration_ms = round((monotonic() - started_at) * 1000)
+        result = self._sender.classify_result(response=response)
+        with suppress(IntegrityError, SQLiteIntegrityError):
+            await self._record(delivery=delivery, result=result, duration_ms=duration_ms)
+
+    async def _record(
+        self, *, delivery: ClaimedDelivery, result: DeliveryAttemptResult, duration_ms: int
+    ) -> None:
+        """Records the attempt, and writes its result to the delivery unless a later claim has
+        taken the delivery over. A delivery deleted meanwhile fails the insert with an integrity
+        error."""
+        async with self._db() as session:
+            await session.execute(
+                insert(models.DeliveryAttempt).values(
+                    delivery_id=delivery.delivery_id,
+                    started_at=delivery.claimed_at,
+                    duration_ms=duration_ms,
+                    status_code=result.status_code,
+                    error_type=result.error_type,
+                )
+            )
+            next_state: dict[str, Any]
+            if result.status != "pending":
+                next_state = {"status": result.status}
+            elif (
+                delivery.event_type == EventType.WEBHOOK_TEST
+                or (retry_delay := compute_retry_delay(num_attempts=delivery.num_attempts)) is None
+            ):
+                next_state = {"status": "failed"}
+            else:
+                now = await self._database_time(session, self._db.dialect)
+                next_state = {"next_attempt_at": now + retry_delay}
+            updated_delivery_id = await session.scalar(
+                update(models.Delivery)
+                .where(
+                    models.Delivery.id == delivery.delivery_id,
+                    models.Delivery.num_attempts == delivery.num_attempts,
+                )
+                .values(**next_state)
+                .returning(models.Delivery.id)
+            )
+        if updated_delivery_id is not None and next_state.get("status") == "failed":
+            logger.warning(
+                "Failed to deliver event %s (%s) to destination %s (%r), and it will not be "
+                "retried. Last attempt: %s",
+                delivery.event_id,
+                delivery.event_type,
+                delivery.destination_id,
+                delivery.destination_name,
+                f"status code {result.status_code}"
+                if result.status_code is not None
+                else result.error_type,
+            )
