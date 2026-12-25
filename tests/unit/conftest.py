@@ -694,15 +694,17 @@ def _memoized_fastapi_dependants(request: FixtureRequest, monkeypatch: pytest.Mo
 def _widened_app_lifespan_budgets(monkeypatch: pytest.MonkeyPatch) -> None:
     """asgi_lifespan's default five-second budgets are routinely exceeded by
     app startup under full worker contention: setups measure eight seconds and
-    more at the tail of the suite. Several test modules construct
-    LifespanManager directly, so the default is widened once here; explicit
-    arguments still win, and the per-test timeout bounds a genuine hang."""
+    more at the tail of the suite. On stalled macOS CI runners (#18916) a
+    startup that does complete has taken up to 64 seconds, so the budgets sit
+    well above that. Several test modules construct LifespanManager directly,
+    so the default is widened once here; explicit arguments still win, and the
+    per-test timeout (360 seconds in CI) bounds a genuine hang."""
     original = LifespanManager.__init__
 
     def widened(self: Any, app: Any, *args: Any, **kwargs: Any) -> None:
         if not args:
-            kwargs.setdefault("startup_timeout", 30)
-            kwargs.setdefault("shutdown_timeout", 30)
+            kwargs.setdefault("startup_timeout", 120)
+            kwargs.setdefault("shutdown_timeout", 120)
         original(self, app, *args, **kwargs)
 
     monkeypatch.setattr(LifespanManager, "__init__", widened)
