@@ -22,6 +22,7 @@ from strawberry.relay import GlobalID
 from typing_extensions import assert_never
 
 from phoenix.db import models
+from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.model_provider import ModelProvider
 from phoenix.db.types.prompts import (
@@ -1495,10 +1496,11 @@ class TestPromptRestContract:
         listed = (await httpx_client.get("v1/prompts/qa/versions")).json()["data"]
         assert [v["version_number"] for v in listed] == [3, 2, 1]
 
-    @pytest.mark.postgres_only
     async def test_create_appends_to_a_prompt_created_concurrently(
         self, httpx_client: httpx2.AsyncClient, db: DbSessionFactory
     ) -> None:
+        if db.dialect is not SupportedSQLDialect.POSTGRESQL:
+            pytest.skip("needs PostgreSQL row locks")
         body = {"prompt": {"name": "qa"}, "version": self._version()}
         async with db() as session:
             prompt = models.Prompt(name=Identifier("qa"), metadata_={})
