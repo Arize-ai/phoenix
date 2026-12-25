@@ -1,4 +1,4 @@
-import math
+import re
 import warnings
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Iterator, Literal, Optional, cast
@@ -79,50 +79,71 @@ def normalize_datetime(
 
 def _local_timezone() -> tzinfo:
     """Return the local timezone of the process, as the operating system reports it."""
-    return datetime.now().astimezone().tzinfo
+    local_timezone = datetime.now().astimezone().tzinfo
+    if local_timezone is None:
+        return timezone.utc
+    return local_timezone
 
 
-def _parse_timestamp(value: Any) -> Timestamp:
-    """Parse one timestamp value, localizing it if it carries no timezone."""
-    if value is None or value is pd.NaT or (isinstance(value, float) and math.isnan(value)):
-        return cast(Timestamp, pd.NaT)
-    parsed = to_datetime(value)
-    if parsed.tzinfo is None:
-        parsed = parsed.tz_localize(_local_timezone())
-    return cast(Timestamp, parsed)
+_ISO8601_OFFSET_SUFFIX = re.compile(r"(?:Z|[+-]\d{2}:?\d{2})$")
+"""Matches an ISO8601 timestamp string that ends in an explicit UTC offset."""
+
+
+def _has_only_offset_aware_strings(timestamps: "pd.Series[Any]") -> bool:
+    """
+    Whether every non-missing value is a string ending in an explicit UTC offset.
+
+    Only then is converting the column with `utc=True` free of side effects: there
+    are no timezone-naive values whose meaning would change, and no non-string
+    values such as numbers, which pandas reads as nanoseconds.
+    """
+    try:
+        strings = timestamps.astype("string")
+        matches_offset = strings.str.contains(_ISO8601_OFFSET_SUFFIX, regex=True, na=False)
+    except (TypeError, ValueError):
+        return False
+    return bool((matches_offset | strings.isna()).all())
 
 
 def _parse_timestamps(timestamps: "pd.Series[Any]") -> "pd.Series[Any]":
     """
-    Parse a column of timestamp values into timezone-aware timestamps.
+    Parse a column of timestamp values into timestamps that carry a timezone.
 
     `to_datetime` infers one format and one UTC offset for the whole column, so a
     column mixing offsets or ISO8601 precisions raises (pandas>=2) or comes back
-    as an object column (pandas<2) rather than parsing. When that happens, parse
-    each value on its own so every value resolves its own offset and precision.
+    as an object column (pandas<2) instead of parsing. Such a column is retried
+    with `format="ISO8601"`, which resolves each value's own offset and precision,
+    but only when every value is an offset-aware string, so that timezone-naive
+    values keep their local meaning and numbers are not read as nanoseconds.
+    Any other column keeps the error the first parse raised.
     """
-    parsed: Optional[pd.Series[Any]]
+    parse_error: Optional[Exception] = None
+    parsed: Optional[pd.Series[Any]] = None
     try:
         with warnings.catch_warnings():
-            # A column mixing UTC offsets comes back as an object column on
-            # pandas 2.x, which warns that a future version will raise instead.
-            # Both outcomes are handled below, so the warning would only reach
-            # the caller as noise about a case this function already resolves.
+            # pandas 2.x returns an object column for mixed offsets and warns that a
+            # future version will raise instead; the retry below handles that case.
             warnings.filterwarnings(
                 "ignore",
                 message="In a future version of pandas, parsing datetimes with mixed time zones",
                 category=FutureWarning,
             )
             parsed = to_datetime(timestamps)
-    except (TypeError, ValueError):
-        parsed = None
-    if parsed is None or not is_datetime64_any_dtype(parsed):
-        values = [_parse_timestamp(value) for value in timestamps]
-        parsed = to_datetime(
-            pd.Series(values, index=timestamps.index, name=timestamps.name),
-            utc=True,
-        )
-    return parsed
+    except (TypeError, ValueError) as error:
+        parse_error = error
+    if parsed is not None and is_datetime64_any_dtype(parsed):
+        return parsed
+    if _has_only_offset_aware_strings(timestamps):
+        try:
+            return to_datetime(timestamps, utc=True, format="ISO8601")
+        except (TypeError, ValueError) as error:
+            parse_error = parse_error or error
+    if parse_error is not None:
+        raise parse_error
+    raise ValueError(
+        "When provided, input timestamp column must contain timestamps in a single "
+        f"format and timezone, but found {timestamps.dtype} values that mix them."
+    )
 
 
 def normalize_timestamps(
