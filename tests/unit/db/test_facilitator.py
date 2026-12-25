@@ -783,3 +783,34 @@ class TestEnsureUserFeedbackAnnotationConfig:
 
         assert len(annotation_configs) == 1
         assert isinstance(annotation_configs[0].config, FreeformAnnotationConfig)
+
+
+async def test_default_project_read_policies(db: DbSessionFactory) -> None:
+    await Facilitator(db=db)()
+    await Facilitator(db=db)()
+    async with db() as session:
+        grants = await session.execute(
+            select(
+                models.UserRole.name, models.PermissionSet.name, models.PermissionSetItem.permission
+            )
+            .select_from(models.AccessPolicy)
+            .join(models.UserRole, models.UserRole.id == models.AccessPolicy.user_role_id)
+            .join(
+                models.PermissionSet,
+                models.PermissionSet.id == models.AccessPolicy.permission_set_id,
+            )
+            .join(
+                models.PermissionSetItem,
+                models.PermissionSetItem.permission_set_id == models.PermissionSet.id,
+            )
+            .where(
+                models.AccessPolicy.resource_type == models.Project.__tablename__,
+                models.AccessPolicy.project_id.is_(None),
+                models.AccessPolicy.resource_attribute_key.is_(None),
+            )
+            .order_by(models.UserRole.name)
+        )
+        assert grants.all() == [
+            ("ADMIN", "Resource Viewer", "read"),
+            ("SYSTEM", "Resource Viewer", "read"),
+        ]
