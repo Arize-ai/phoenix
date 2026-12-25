@@ -463,12 +463,20 @@ async def create_prompt(
     version_orm = _version_to_orm(version, user_id=user_id)
     async with request.app.state.db() as session:
         await _validate_custom_provider(session, version_orm)
-        if not (prompt_orm := await session.scalar(select(models.Prompt).filter_by(name=name))):
+        prompt_stmt = select(models.Prompt).filter_by(name=name)
+        if not (prompt_orm := await session.scalar(prompt_stmt)):
             prompt_orm = models.Prompt(
                 name=name,
                 description=prompt.description,
                 metadata_=prompt.metadata or {},
             )
+            try:
+                async with session.begin_nested():
+                    session.add(prompt_orm)
+            except (PostgreSQLIntegrityError, SQLiteIntegrityError):
+                # A concurrent request created it first: add the version to that one.
+                if not (prompt_orm := await session.scalar(prompt_stmt)):
+                    raise
         version_orm.prompt = prompt_orm
         session.add(version_orm)
         await session.flush()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import string
 from contextlib import AbstractContextManager, nullcontext
 from enum import Enum
@@ -49,6 +50,9 @@ from phoenix.server.api.types.Prompt import Prompt
 from phoenix.server.api.types.PromptVersion import PromptVersion
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.types import DbSessionFactory
+from tests.unit.server.evaluators.services.test_concurrent_edit_and_delete import (
+    _wait_until_lock_wait_or_done,
+)
 
 fake = Faker()
 
@@ -1490,6 +1494,23 @@ class TestPromptRestContract:
         assert (third["version_number"], third["tag_names"]) == (3, ["prod"])
         listed = (await httpx_client.get("v1/prompts/qa/versions")).json()["data"]
         assert [v["version_number"] for v in listed] == [3, 2, 1]
+
+    @pytest.mark.postgres_only
+    async def test_create_appends_to_a_prompt_created_concurrently(
+        self, httpx_client: httpx2.AsyncClient, db: DbSessionFactory
+    ) -> None:
+        body = {"prompt": {"name": "qa"}, "version": self._version()}
+        async with db() as session:
+            prompt = models.Prompt(name=Identifier("qa"), metadata_={})
+            session.add(prompt)
+            await session.flush()
+            # The request does not see this uncommitted prompt, so it inserts its own, which
+            # waits until this transaction ends.
+            request = asyncio.create_task(httpx_client.post("v1/prompts", json=body))
+            await _wait_until_lock_wait_or_done(db, request, "INSERT INTO prompts")
+        response = await request
+        assert response.status_code == 201, response.text
+        assert response.json()["data"]["prompt_id"] == str(GlobalID("Prompt", str(prompt.id)))
 
     async def test_tag_writes_return_the_tag(self, httpx_client: httpx2.AsyncClient) -> None:
         body = {"prompt": {"name": "qa"}, "version": self._version()}
