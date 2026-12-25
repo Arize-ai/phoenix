@@ -60,14 +60,20 @@ function buildTextFormatter({
     case "MUSTACHE":
       return (text) => renderMustache({ template: text, variables });
     case "F_STRING": {
-      const replacements = Object.entries(variables).map(
-        ([key, value]) =>
-          [
-            new RegExp(`(?<!\\{)\\{\\s*${key}\\s*\\}(?!\\})`, "g"),
-            String(value),
-          ] satisfies [RegExp, string]
+      const variableNames = Object.keys(variables);
+      if (variableNames.length === 0) {
+        return (text) => text;
+      }
+      // One pass over the template, so a placeholder inside a variable's
+      // value is kept as text instead of being filled by a later variable
+      const placeholderPattern = new RegExp(
+        `(?<!\\{)\\{\\s*(${variableNames.map(escapeRegExp).join("|")})\\s*\\}(?!\\})`,
+        "g"
       );
-      return (text) => applyReplacements(text, replacements);
+      return (text) =>
+        text.replace(placeholderPattern, (_placeholder, variableName: string) =>
+          String(variables[variableName])
+        );
     }
     case "NONE":
       return (text) => text;
@@ -185,19 +191,7 @@ function insertValueUnescaped(value: unknown): string {
   return String(value);
 }
 
-/**
- * Apply a list of replacements to a string
- * @param text - The text to apply the replacements to
- * @param replacements - The replacements to apply
- * @returns The text with the replacements applied
- */
-function applyReplacements(
-  text: string,
-  replacements: [RegExp, string][]
-): string {
-  let newText = text;
-  for (const [key, value] of replacements) {
-    newText = newText.replaceAll(key, () => value);
-  }
-  return newText;
+/** Escape a variable name so it matches itself literally in a RegExp */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
