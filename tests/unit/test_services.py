@@ -57,3 +57,11 @@ def test_stop_any_force_kills_recorded_pids(tmp_path: Path, monkeypatch: MonkeyP
         if sleeping_child.poll() is None:
             sleeping_child.kill()
             sleeping_child.wait()
+
+
+def test_service_environment_has_no_inherited_variables() -> None:
+    """The process should not inherit stray environment variables from its caller."""
+    import os
+
+    inherited = dict(os.environ)
+    assert inherited == {}, inherited
