@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Iterator, Literal, Optional, cast
 
@@ -75,6 +76,59 @@ def normalize_datetime(
     return dt.astimezone(timezone.utc)
 
 
+def _local_timezone() -> tzinfo:
+    """Return the local timezone of the process, as the operating system reports it."""
+    local_timezone = datetime.now().astimezone().tzinfo
+    if local_timezone is None:
+        return timezone.utc
+    return local_timezone
+
+
+_ISO8601_OFFSET_SUFFIX = re.compile(r"(?:Z|[+-]\d{2}:?\d{2})$")
+"""Matches an ISO8601 timestamp string that ends in an explicit UTC offset."""
+
+
+def _has_only_offset_aware_strings(timestamps: "pd.Series[Any]") -> bool:
+    """
+    Whether every non-missing value is a string ending in an explicit UTC offset.
+
+    Only then is converting the column with `utc=True` free of side effects: there
+    are no timezone-naive values whose meaning would change, and no non-string
+    values such as numbers, which pandas reads as nanoseconds.
+    """
+    try:
+        strings = timestamps.astype("string")
+        matches_offset = strings.str.contains(_ISO8601_OFFSET_SUFFIX, regex=True, na=False)
+    except (TypeError, ValueError):
+        return False
+    return bool((matches_offset | strings.isna()).all())
+
+
+def _parse_timestamps(timestamps: "pd.Series[Any]") -> "pd.Series[Any]":
+    """
+    Parse a column of timestamp values into timestamps that carry a timezone.
+
+    `to_datetime` infers one format and one UTC offset for the whole column, so a
+    column mixing offsets or ISO8601 precisions raises (pandas>=2) or comes back
+    as an object column (pandas<2) instead of parsing. A column whose values all
+    end in an explicit UTC offset is therefore parsed with `format="ISO8601"` and
+    `utc=True` from the start, which resolves each value's own offset and
+    precision in one vectorised pass and never reaches the inferring call that
+    warns about mixed offsets.
+
+    The check is deliberately narrow: `utc=True` would change what a
+    timezone-naive value means, and pandas reads a number as nanoseconds, so a
+    column containing either takes the plain parse below and keeps its behaviour.
+    """
+    if _has_only_offset_aware_strings(timestamps):
+        try:
+            return to_datetime(timestamps, utc=True, format="ISO8601")
+        except (TypeError, ValueError):
+            # pandas<2 has no ISO8601 format; fall back to the plain parse.
+            pass
+    return to_datetime(timestamps)
+
+
 def normalize_timestamps(
     timestamps: "pd.Series[Any]",
 ) -> "pd.Series[Timestamp]":
@@ -98,13 +152,16 @@ def normalize_timestamps(
             ),
         )
     if is_object_dtype(timestamps) or is_string_dtype(timestamps):
-        timestamps = to_datetime(timestamps)
-        if timestamps.dt.tz is None:
-            timestamps = timestamps.dt.tz_localize(
-                datetime.now().astimezone().tzinfo,
+        parsed = _parse_timestamps(timestamps)
+        if parsed.dt.tz is None:
+            parsed = parsed.dt.tz_localize(
+                _local_timezone(),
             )
-        return timestamps.dt.tz_convert(
-            timezone.utc,
+        return cast(
+            "pd.Series[Timestamp]",
+            parsed.dt.tz_convert(
+                timezone.utc,
+            ),
         )
     raise ValueError(
         "When provided, input timestamp column must have numeric or datetime dtype, "
