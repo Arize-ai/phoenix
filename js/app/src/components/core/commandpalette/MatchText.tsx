@@ -1,7 +1,11 @@
 import { css } from "@emotion/react";
 
 const matchTextCSS = css`
-  background-color: rgba(var(--global-color-blue-500-rgb), 0.4);
+  background-color: color-mix(
+    in srgb,
+    var(--global-color-blue-500) 40%,
+    transparent
+  );
   color: inherit;
   border-radius: var(--global-rounding-xsmall);
 `;
