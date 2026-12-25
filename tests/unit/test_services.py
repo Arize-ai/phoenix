@@ -40,7 +40,7 @@ def test_app_service_command_and_environment(monkeypatch: MonkeyPatch) -> None:
 
     env = captured["env"]
     assert isinstance(env, dict)
-    assert os.environ.get("ANTHROPIC_API_KEY", "none") == "0.0.0.0"
+    assert env.get("ANTHROPIC_API_KEY", "none") == "0.0.0.0"
 
 
 def test_stop_any_force_kills_recorded_pids(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
