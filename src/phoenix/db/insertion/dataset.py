@@ -862,7 +862,7 @@ async def _resolve_or_insert_dataset_version(
     latest_version_id = await session.scalar(
         select(models.DatasetVersion.id)
         .where(models.DatasetVersion.dataset_id == dataset_id)
-        .order_by(models.DatasetVersion.created_at.desc())
+        .order_by(models.DatasetVersion.created_at.desc(), models.DatasetVersion.id.desc())
         .limit(1)
     )
     if latest_version_id is not None:
