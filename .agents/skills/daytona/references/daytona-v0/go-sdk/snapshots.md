@@ -121,6 +121,10 @@ Default snapshots include pre-installed Python and Node.js packages.
 
 Create a snapshot.
 
+Keep third-party credentials out of Dockerfiles, image environment variables, copied `.env` files, and snapshot contents. For runtime HTTPS header authentication, [provision named Secrets with exact allowed hosts](./secrets.md#create-a-secret) before creating sandboxes. Mount their names in each [sandbox create request](./sandboxes.md#environment-variables), rather than baking their values into the snapshot.
+
+Provisioning requires `manage:secrets`; mounting an existing name requires `write:sandboxes`, not `manage:secrets`. Runtime Secrets do not authenticate image builds or registry pulls. Configure [private registries](#snapshots-from-private-registries) separately.
+
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click <Button>Create Snapshot</Button>
 3. Enter the snapshot **`name`** and **`image`** of any publicly accessible image or container registry
@@ -325,6 +329,8 @@ func main() {
 
 Create a snapshot from a running or stopped sandbox.
 
+Do not capture raw credentials in files or, for hot snapshots, process memory. Use [runtime Secrets](./secrets.md#use-a-secret-in-a-sandbox) for supported HTTPS authentication and mount the required names when creating each new sandbox.
+
 **Container:**
 
 Container sandboxes capture filesystem state only (**cold snapshot**):
@@ -355,6 +361,12 @@ err := sandbox.CreateSnapshot(ctx, "my-snapshot")
 if err != nil {
     return err
 }
+
+// Hot snapshot (filesystem and memory, sandbox running)
+err = sandbox.CreateSnapshotWithTimeout(ctx, "my-vm-snapshot", 5*time.Minute, options.WithIncludeMemory(true))
+if err != nil {
+    return err
+}
 ```
 
 **Windows:**
@@ -372,6 +384,12 @@ err := sandbox.CreateSnapshot(ctx, "my-snapshot")
 if err != nil {
     return err
 }
+
+// Hot snapshot (filesystem and memory, sandbox running)
+err = sandbox.CreateSnapshotWithTimeout(ctx, "my-vm-snapshot", 5*time.Minute, options.WithIncludeMemory(true))
+if err != nil {
+    return err
+}
 ```
 
 <a id="using-images-from-private-registries"></a>
@@ -380,6 +398,8 @@ if err != nil {
 ## Snapshots from private registries
 
 Create a snapshot from images from private container registries.
+
+Registry credentials configure Daytona's image pull, not requests from running sandbox code. Sandbox [Secrets](./secrets.md) do not replace these registry settings or supply build-time credentials.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.io/dashboard/registries)
 2. Click <Button>Add Registry</Button> and select your provider:
@@ -573,6 +593,13 @@ Daytona v0 snapshots automatically become inactive after 2 weeks of not being us
 2. Click the three dots at the end of the row for the snapshot you want to activate
 3. Click <Button>Activate</Button>
 
+```go
+snapshot, err := client.Snapshot.Activate(ctx, "my-awesome-snapshot")
+if err != nil {
+    return err
+}
+fmt.Printf("Snapshot %s: %s\n", snapshot.Name, snapshot.State)
+```
 
 ## Deactivate snapshots
 
@@ -583,6 +610,14 @@ Deactivated snapshots are not available for new sandboxes. Deactivating a snapsh
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the three dots at the end of the row for the snapshot you want to deactivate
 3. Click <Button>Deactivate</Button>
+
+**API:**
+
+```bash
+curl 'https://app.daytona.io/api/snapshots/{snapshotId}/deactivate' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
 
 ## Delete snapshots
 

@@ -582,7 +582,13 @@ func main() {
 | `position.X` | Sets the horizontal coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `position.Y` | Sets the vertical coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `Button` | Sets the mouse button.<br />**Default:** `daytona.ComputerUseMouseButtonLeft`<br />**Value:** `daytona.ComputerUseMouseButtonLeft`, `daytona.ComputerUseMouseButtonRight`, or `daytona.ComputerUseMouseButtonMiddle` |
+| `Clicks` | Sets the number of clicks and overrides `Double`.<br />**Default:** `1`, or `2` when `Double` is `true`<br />**Minimum:** `1`<br />**Maximum:** `10` |
 | `Double` | Makes the click a double click.<br />**Default:** `false` |
+| `Modifiers` | Sets the modifier keys to hold during the clicks.<br />**Value:** `daytona.ComputerUseModifierCtrl`, `daytona.ComputerUseModifierAlt`, `daytona.ComputerUseModifierShift`, or `daytona.ComputerUseModifierCmd` |
+
+> **Notes:**
+>
+> - **Effects:** The request releases a mouse button that a [hold](#hold-a-button) keeps down before it clicks. A modifier key that a [held key](#hold-a-key) keeps down stays down after the clicks.
 
 ### Move
 
@@ -681,10 +687,121 @@ func main() {
 | `gesture.Start` | Sets the start point in screen pixels.<br />**Required**<br />**Format:** a ComputerUsePoint whose X and Y are screen pixels from -32768 to 32767 |
 | `gesture.End` | Sets the end point in screen pixels.<br />**Required**<br />**Format:** a ComputerUsePoint whose X and Y are screen pixels from -32768 to 32767 |
 | `Button` | Sets the mouse button to hold.<br />**Default:** `daytona.ComputerUseMouseButtonLeft`<br />**Value:** `daytona.ComputerUseMouseButtonLeft`, `daytona.ComputerUseMouseButtonRight`, or `daytona.ComputerUseMouseButtonMiddle` |
+| `Modifiers` | Sets the modifier keys to hold during the drag.<br />**Value:** `daytona.ComputerUseModifierCtrl`, `daytona.ComputerUseModifierAlt`, `daytona.ComputerUseModifierShift`, or `daytona.ComputerUseModifierCmd` |
+
+> **Notes:**
+>
+> - **Effects:** The request releases a mouse button that a [hold](#hold-a-button) keeps down before it drags. A modifier key that a [held key](#hold-a-key) keeps down stays down after the drag.
+
+### Hold a button
+
+Hold a button to press a mouse button and keep it down across later operations. Programs use a held button to build a drag from separate moves, or to press on an element for as long as an application needs.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	sandbox, err := client.Create(ctx, "", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err = sandbox.ComputerUse().Start(ctx, nil); err != nil {
+		log.Fatal(err)
+	}
+
+	result, err := sandbox.ComputerUse().Mouse().Down(ctx, &daytona.ComputerUseMouseButtonOptions{ // [!code highlight] [!code word:ComputerUse().Mouse().Down:1]
+		Button:   daytona.ComputerUseMouseButtonLeft, // [!code highlight]
+		Position: &daytona.ComputerUsePoint{X: 100, Y: 200}, // [!code highlight]
+	}) // [!code highlight]
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Button held at %d, %d\n", result.X, result.Y)
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Button` | Sets the mouse button to hold.<br />**Default:** `daytona.ComputerUseMouseButtonLeft`<br />**Value:** `daytona.ComputerUseMouseButtonLeft`, `daytona.ComputerUseMouseButtonRight`, or `daytona.ComputerUseMouseButtonMiddle` |
+| `Position` | Sets the point in screen pixels to move the pointer to first.<br />**Default:** the current pointer position<br />**Format:** a ComputerUsePoint whose X and Y are screen pixels |
+
+> **Notes:**
+>
+> - **Effects:** The button stays down until a [release](#release-a-button), or until the desktop stops or restarts. Holding a button that is already down does nothing.
+
+### Release a button
+
+Release a button to let go of a mouse button that a hold keeps down. A hold and a release at two points make a drag from separate operations.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	sandbox, err := client.Create(ctx, "", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err = sandbox.ComputerUse().Start(ctx, nil); err != nil {
+		log.Fatal(err)
+	}
+
+	result, err := sandbox.ComputerUse().Mouse().Up(ctx, &daytona.ComputerUseMouseButtonOptions{ // [!code highlight] [!code word:ComputerUse().Mouse().Up:1]
+		Button:   daytona.ComputerUseMouseButtonLeft, // [!code highlight]
+		Position: &daytona.ComputerUsePoint{X: 150, Y: 250}, // [!code highlight]
+	}) // [!code highlight]
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Button released at %d, %d\n", result.X, result.Y)
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Button` | Sets the mouse button to release.<br />**Default:** `daytona.ComputerUseMouseButtonLeft`<br />**Value:** `daytona.ComputerUseMouseButtonLeft`, `daytona.ComputerUseMouseButtonRight`, or `daytona.ComputerUseMouseButtonMiddle` |
+| `Position` | Sets the point in screen pixels to move the pointer to first.<br />**Default:** the current pointer position<br />**Format:** a ComputerUsePoint whose X and Y are screen pixels |
+
+> **Notes:**
+>
+> - **Effects:** Releasing a button that is not held does nothing.
 
 ### Scroll
 
-Scroll to turn the mouse wheel over a point on the screen. The application under the pointer decides how far one turn of the wheel moves its content.
+Scroll to turn the mouse wheel over a point on the screen, vertically or horizontally. The application under the pointer decides how far one turn of the wheel moves its content.
 
 **main.go:**
 
@@ -730,8 +847,13 @@ func main() {
 | --- | --- |
 | `gesture` | Sets the point and the direction of the scroll.<br />**Required** |
 | `gesture.Position` | Sets the point to scroll at in screen pixels.<br />**Required**<br />**Format:** a ComputerUsePoint whose X and Y are screen pixels from -32768 to 32767 |
-| `gesture.Direction` | Sets the scroll direction.<br />**Required**<br />**Value:** `daytona.ComputerUseScrollUp` or `daytona.ComputerUseScrollDown` |
+| `gesture.Direction` | Sets the scroll direction.<br />**Required**<br />**Value:** `daytona.ComputerUseScrollUp`, `daytona.ComputerUseScrollDown`, `daytona.ComputerUseScrollLeft`, or `daytona.ComputerUseScrollRight` |
 | `Amount` | Sets the number of wheel ticks.<br />**Default:** `1`<br />**Minimum:** `0`<br />**Maximum:** `100` |
+| `Modifiers` | Sets the modifier keys to hold during the scroll.<br />**Value:** `daytona.ComputerUseModifierCtrl`, `daytona.ComputerUseModifierAlt`, `daytona.ComputerUseModifierShift`, or `daytona.ComputerUseModifierCmd` |
+
+> **Notes:**
+>
+> - **Effects:** A modifier key that a [held key](#hold-a-key) keeps down stays down after the scroll.
 
 ### Get position
 
@@ -866,6 +988,10 @@ func main() {
 | `key` | Sets the key to press.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name |
 | `Modifiers` | Sets the modifier keys to hold during the press, in order.<br />**Value:** `daytona.ComputerUseModifierCtrl`, `daytona.ComputerUseModifierAlt`, `daytona.ComputerUseModifierShift`, or `daytona.ComputerUseModifierCmd` |
 
+> **Notes:**
+>
+> - **Effects:** A modifier key that a [held key](#hold-a-key) keeps down stays down after the press.
+
 ### Press a hotkey
 
 Press a hotkey to send a combination of keys as one command. A hotkey, such as Ctrl+C, is a chord of modifier keys and one key, pressed together.
@@ -909,13 +1035,109 @@ func main() {
 | --- | --- |
 | `keys` | Sets the key combination to press.<br />**Required**<br />**Format:** [supported key](#supported-keys) names joined by plus signs, with the key last |
 
+### Hold a key
+
+Hold a key to press a key and keep it down across later operations. A held modifier key, such as Shift, changes the clicks, drags, scrolls, and key presses that follow it.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	sandbox, err := client.Create(ctx, "", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err = sandbox.ComputerUse().Start(ctx, nil); err != nil {
+		log.Fatal(err)
+	}
+
+	err = sandbox.ComputerUse().Keyboard().Down(ctx, "shift") // [!code highlight] [!code word:ComputerUse().Keyboard().Down:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `key` | Sets the key to hold.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name |
+
+> **Notes:**
+>
+> - **Compatibility:** On macOS, a character works only when the US keyboard layout has a key for it.
+> - **Effects:** The key stays down until a [release](#release-a-key), or until the desktop stops or restarts. Holding a key that is already down does nothing.
+
+### Release a key
+
+Release a key to let go of a key that a hold keeps down. A held modifier key changes the key presses and mouse operations that follow it until its release.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	sandbox, err := client.Create(ctx, "", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err = sandbox.ComputerUse().Start(ctx, nil); err != nil {
+		log.Fatal(err)
+	}
+
+	err = sandbox.ComputerUse().Keyboard().Up(ctx, "shift") // [!code highlight] [!code word:ComputerUse().Keyboard().Up:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `key` | Sets the key to release.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name |
+
+> **Notes:**
+>
+> - **Compatibility:** On macOS, a character works only when the US keyboard layout has a key for it.
+> - **Effects:** Releasing a key that is not held does nothing.
+
 ### Supported keys
 
 Key names are the words that identify keys in keyboard input, such as enter for the Enter key. A key name stands for a physical key, while a single character stands for the key that produces it.
 
 The key names of a sandbox desktop are the vocabulary that its key presses and hotkeys share, so one name presses the same key in both. The application with focus receives a named key as it would a key from a physical keyboard.
 
-Use these names for the key of a [press](#press) and for each key of a [hotkey](#press-a-hotkey). For a character outside the keymap of the display, use [type](#type) instead.
+Use these names for the key of a [press](#press), a [hold](#hold-a-key), or a [release](#release-a-key), and for each key of a [hotkey](#press-a-hotkey). For a character outside the keymap of the display, use [type](#type) instead.
 
 | **Category**  | **Keys**                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |

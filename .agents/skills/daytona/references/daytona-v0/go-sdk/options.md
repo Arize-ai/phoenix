@@ -32,6 +32,7 @@
 - func WithFindLinks
 - func WithForce
 - func WithGroup
+- func WithIncludeMemory
 - func WithIndexURL
 - func WithInitialBranch
 - func WithInsecureSkipTLS
@@ -69,6 +70,7 @@
 - type CreateFolder
 - type CreatePty
 - type CreateSandbox
+- type CreateSnapshot
 - type ExecuteCommand
 - type FromDockerfilePath
 - type GitAuthenticate
@@ -148,6 +150,7 @@ opts := options.Apply(
 - [func WithFindLinks\(links ...string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithFindLinks>)
 - [func WithForce\(force bool\) func\(\*GitDeleteBranch\)](https://www.daytona.io/docs/en<#WithForce>)
 - [func WithGroup\(group string\) func\(\*SetFilePermissions\)](https://www.daytona.io/docs/en<#WithGroup>)
+- [func WithIncludeMemory\(includeMemory bool\) func\(\*CreateSnapshot\)](https://www.daytona.io/docs/en<#WithIncludeMemory>)
 - [func WithIndexURL\(url string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithIndexURL>)
 - [func WithInitialBranch\(initialBranch string\) func\(\*GitInit\)](https://www.daytona.io/docs/en<#WithInitialBranch>)
 - [func WithInsecureSkipTLS\(insecureSkipTLS bool\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithInsecureSkipTLS>)
@@ -185,6 +188,7 @@ opts := options.Apply(
 - [type CreateFolder](https://www.daytona.io/docs/en<#CreateFolder>)
 - [type CreatePty](https://www.daytona.io/docs/en<#CreatePty>)
 - [type CreateSandbox](https://www.daytona.io/docs/en<#CreateSandbox>)
+- [type CreateSnapshot](https://www.daytona.io/docs/en<#CreateSnapshot>)
 - [type ExecuteCommand](https://www.daytona.io/docs/en<#ExecuteCommand>)
 - [type FromDockerfilePath](https://www.daytona.io/docs/en<#FromDockerfilePath>)
 - [type GitAuthenticate](https://www.daytona.io/docs/en<#GitAuthenticate>)
@@ -493,8 +497,8 @@ These variables are available to the code during execution.
 Example:
 
 ```
-channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['API_KEY'])",
-    options.WithEnv(map[string]string{"API_KEY": "secret"}),
+channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['APP_MODE'])",
+    options.WithEnv(map[string]string{"APP_MODE": "development"}),
 )
 ```
 
@@ -614,6 +618,15 @@ err := sandbox.FileSystem.SetFilePermissions(ctx, "/home/user/file.txt",
     options.WithGroup("users"),
 )
 ```
+
+<a name="WithIncludeMemory"></a>
+## func WithIncludeMemory
+
+```go
+func WithIncludeMemory(includeMemory bool) func(*CreateSnapshot)
+```
+
+WithIncludeMemory controls whether the snapshot also captures the Sandbox's memory. Memory snapshots require a running Windows or Linux VM Sandbox without a GPU. It defaults to false: a filesystem\-only snapshot, for which a VM Sandbox generally has to be stopped first.
 
 <a name="WithIndexURL"></a>
 ## func WithIndexURL
@@ -1030,7 +1043,7 @@ WithSetUpstream records the pushed branch as the upstream tracking branch \(git 
 func WithStrictContext() func(*FromDockerfilePath)
 ```
 
-WithStrictContext rejects a COPY source that resolves outside the Dockerfile's directory instead of reading it.
+WithStrictContext rejects a COPY source that resolves outside the Dockerfile's directory instead of reading it. The Dockerfile itself is covered too: a Dockerfile that resolves outside its own directory, for example a symbolic link to a file elsewhere, is rejected before it is read.
 
 Sources that legitimately live elsewhere belong in \[daytona.DockerImage.AddLocalFile\] or \[daytona.DockerImage.AddLocalDir\].
 
@@ -1148,6 +1161,17 @@ type CreateSandbox struct {
 }
 ```
 
+<a name="CreateSnapshot"></a>
+## type CreateSnapshot
+
+CreateSnapshot holds optional parameters for \[daytona.Sandbox.CreateSnapshot\] and \[daytona.Sandbox.CreateSnapshotWithTimeout\].
+
+```go
+type CreateSnapshot struct {
+    IncludeMemory bool
+}
+```
+
 <a name="ExecuteCommand"></a>
 ## type ExecuteCommand
 
@@ -1168,7 +1192,7 @@ FromDockerfilePath holds optional parameters for \[daytona.FromDockerfilePath\].
 
 ```go
 type FromDockerfilePath struct {
-    StrictContext bool // Reject COPY sources that resolve outside the build context
+    StrictContext bool // Reject COPY sources, and the Dockerfile itself, when they resolve outside the build context
 }
 ```
 

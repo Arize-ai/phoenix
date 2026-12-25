@@ -645,6 +645,7 @@ Represents metadata for a file download operation.
 - `errorDetails?` _FileDownloadErrorDetails_ - Structured error metadata for a failed download item.
 - `result?` _string \| Uint8Array\<ArrayBufferLike\> \| Buffer\<ArrayBufferLike\>_ - The download result - file path (if destination provided in the request)
     or bytes content (if no destination in the request), undefined if failed or no data received.
+
 ## DownloadStreamOptions
 
 Options for streaming file downloads.
@@ -663,6 +664,7 @@ Options for streaming file downloads.
     - `void`
 - `signal?` _AbortSignal_ - AbortSignal for cancelling the download.
 - `timeout?` _number_ - Timeout in seconds. 0 means no timeout. Default is 30 minutes.
+
 ## FileDownloadErrorDetails
 
 Structured error metadata for a failed bulk file download item.
@@ -674,6 +676,7 @@ Structured error metadata for a failed bulk file download item.
 - `message` _string_ - Human-readable error message.
 - `source?` _string_ - Originating service from the wire envelope (e.g. DAYTONA_DAEMON).
 - `statusCode?` _number_ - HTTP-style status code for the per-file failure.
+
 ## FileDownloadRequest
 
 Represents a request to download a single file from the Sandbox.
@@ -684,6 +687,7 @@ Represents a request to download a single file from the Sandbox.
     streamed to. If not provided, the file will be downloaded in the bytes buffer (might cause memory issues if the file is large).
 - `source` _string_ - Source path in the Sandbox. Relative paths are resolved based on the user's
     root directory.
+
 ## FileDownloadResponse
 
 Represents the response to a single file download request.
@@ -695,6 +699,7 @@ Represents the response to a single file download request.
 - `result?` _string \| Buffer\<ArrayBufferLike\>_ - The download result - file path (if destination provided in the request)
     or bytes content (if no destination in the request), undefined if failed or no data received.
 - `source` _string_ - The original source path requested for download.
+
 ## FilePermissionsParams
 
 Parameters for setting file permissions in the Sandbox.
@@ -705,8 +710,6 @@ Parameters for setting file permissions in the Sandbox.
 - `mode?` _string_ - File mode/permissions in octal format (e.g. "644")
 - `owner?` _string_ - User owner of the file
 
-
-
 **Example:**
 
 ```ts
@@ -716,6 +719,7 @@ const permissions: FilePermissionsParams = {
   group: 'users'
 };
 ```
+
 ## FileUpload
 
 Represents a file to be uploaded to the Sandbox.
@@ -725,6 +729,7 @@ Represents a file to be uploaded to the Sandbox.
 - `destination` _string_ - Absolute destination path in the Sandbox. Relative paths are resolved based on the sandbox working directory.
 - `source` _string \| Buffer\<ArrayBufferLike\>_ - File to upload. If a Buffer, it is interpreted as the file content which is loaded into memory.
     Make sure it fits into memory, otherwise use the local file path which content will be streamed to the Sandbox.
+
 ## UploadStreamOptions
 
 Options for streaming file uploads.
@@ -743,14 +748,8 @@ Options for streaming file uploads.
     - `void`
 - `signal?` _AbortSignal_ - AbortSignal for cancelling the upload.
 - `timeout?` _number_ - Timeout in seconds. 0 means no timeout. Default is 30 minutes.
+
 ## DownloadProgress
-
-**Properties**:
-
-- `bytesReceived` _number_ - Cumulative bytes received so far.
-- `totalBytes?` _number_ - Total bytes expected, if known. Undefined if unavailable.
-
-
 
 ```ts
 type DownloadProgress = {
@@ -758,19 +757,24 @@ type DownloadProgress = {
   totalBytes?: number;
 };
 ```
-## UploadProgress
 
 **Properties**:
 
-- `bytesSent` _number_ - Cumulative bytes sent so far.
+- `bytesReceived` _number_ - Cumulative bytes received so far.
+- `totalBytes?` _number_ - Total bytes expected, if known. Undefined if unavailable.
 
-
+## UploadProgress
 
 ```ts
 type UploadProgress = {
   bytesSent: number;
 };
 ```
+
+**Properties**:
+
+- `bytesSent` _number_ - Cumulative bytes sent so far.
+
 ## UploadSource
 
 ```ts

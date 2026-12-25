@@ -1,7 +1,22 @@
 
 ## Secret
 
-Initialize secret from DTO
+Organization-scoped Secret metadata. Sandbox environment variables hold opaque placeholders,
+not the plaintext value. Substitution applies only to HTTPS request headers to allowed hosts.
+Send the literal placeholder. For HTTP Basic authentication, Base64-encode `username:password`
+with the literal placeholder in either field, then send `Authorization: Basic <encoded credentials>`.
+The proxy substitutes placeholders in the decoded credentials before forwarding the HTTPS request.
+
+Secrets created with omitted or empty `hosts` permit any HTTPS destination. Set a narrow
+list of exact provider hostnames for every Secret. Allowed hosts do not limit API actions or charges.
+
+On connections the egress proxy terminates, it returns HTTP 502 for placeholders remaining in
+URL/query strings. This also applies to headers containing placeholders for Secrets disallowed
+at the destination. Plain HTTP requests with header or URL placeholders are refused: HTTP 502
+with an explicit proxy, dropped connections with the transparent proxy.
+
+Request bodies and WebSocket frames pass through with literal placeholders unchanged.
+Substitution does not support SSH, native database or raw TCP traffic, local signing, or inbound verification.
 
 ### Constructors
 
@@ -69,7 +84,9 @@ def placeholder()
 **Returns**:
 
 - `String` - Opaque placeholder token injected as the env var value in Sandboxes. The
-placeholder is resolved to the real plaintext value only for the secret's allowed hosts.
+placeholder is substituted only in HTTPS request headers to the secret's allowed hosts.
+Secrets created with omitted or empty `hosts` permit any HTTPS destination; set a narrow
+list of exact provider hostnames.
 
 #### hosts()
 
@@ -81,7 +98,7 @@ def hosts()
 **Returns**:
 
 - `Array\<String\>` - Allowed hosts this secret may be sent to. Accepts exact hostnames
-and +*.+ wildcards (no ports).
+and `*.` wildcards (no ports); `*` permits any host. An empty list is unrestricted.
 
 #### created_at()
 

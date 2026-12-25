@@ -1561,10 +1561,19 @@ Create a project in the selected organization
 
 The name is 1 to 64 characters after trimming, with no
 control characters; `default` is reserved.
+--region runs the project in one of the organization's own (BYOC) regions: it then creates only there, no other
+project can use that region, and the region cannot change later. It also needs permission to manage the
+organization's regions. Without it the project uses Daytona's regions.
 
 ```shell
-daytona project create <name>
+daytona project create <name> [flags]
 ```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--region` |  | `REGION` |  | an organization's own (BYOC) region the project runs in; fixed once set (default: Daytona's regions) |
 
 ### daytona project delete
 

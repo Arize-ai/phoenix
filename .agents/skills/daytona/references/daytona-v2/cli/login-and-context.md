@@ -33,7 +33,15 @@ or '-', excluding '.' and '..'.
 
 Default at a terminal: opens your browser (authorization code + PKCE on a
 loopback redirect) and prints the URL too — nothing to type, approve and you
-are done. Without a terminal (agents, CI) or inside an SSH session (where a
+are done. The URL is a one-time link on 127.0.0.1 that sends the browser on to
+the identity provider. The login can be completed only with the cookie that
+the link gives to the first client that opens it; if the link is opened again
+without that cookie before the CLI saves the sign-in, the login stops and saves
+nothing. On Linux, where the system's socket tables were readable when the
+login started, requests from other users' processes are refused. Another
+process can still make the login fail or wait; run the login again then, or
+use --device (also the safer choice on a shared machine).
+Without a terminal (agents, CI) or inside an SSH session (where a
 browser on your machine cannot reach this host's loopback redirect) the CLI
 switches to the device flow automatically; --device forces it — you open a URL
 on any device and enter a short code.

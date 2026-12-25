@@ -8,6 +8,10 @@ Daytona joins a sandbox to a private network through a VPN client that runs as a
 
 Use VPN connections to test applications against services in a private network, or to reach resources behind a corporate firewall. To make a service in a sandbox reachable from the internet without a VPN, use a [preview URL](./preview.md) instead.
 
+> **VPN credentials remain accessible to the client:**
+>
+> The auth-key and setup-key examples pass raw enrollment credentials to commands inside the sandbox. The OpenVPN examples write private keys into its filesystem. Use browser login when possible, and treat these sandboxes as credential-bearing devices. [Project secrets](./secrets.md#substitution-scope) substitute credentials in supported outbound HTTPS requests; they are not a replacement for VPN private keys or native tunnel authentication. No placeholder compatibility is assumed for the VPN clients below.
+
 ## Contents
 
 - [Tailscale](#tailscale)

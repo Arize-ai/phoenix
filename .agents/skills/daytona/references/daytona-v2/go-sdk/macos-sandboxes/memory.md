@@ -2,7 +2,7 @@
 
 The memory of macOS sandboxes.
 
-Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the machine stops. A virtual machine sees its share of the memory of its host as its own physical memory, sized in gibibytes.
+Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the sandbox stops. A sandbox sees its share of the memory of its host as its own physical memory, sized in gibibytes.
 
 Daytona gives each macOS sandbox memory of its own, where macOS and its apps hold their working data while it runs. Code inside the sandbox sees that memory as the physical memory of its Mac.
 
@@ -16,6 +16,8 @@ Use macOS memory to give a large build or a simulator the room it needs, or to f
 | **Apple M4 Pro** | `m4pro-12c-48g` | 24 GiB | 4 GiB | 48 GiB |
 | **Apple M5 Pro** | `m5pro-15c-24g` | 12 GiB | 4 GiB | 24 GiB |
 | **Apple M5 Pro** | `m5pro-15c-48g` | 24 GiB | 4 GiB | 48 GiB |
+| **Apple M5 Pro** | `m5pro-18c-48g-512g` | 24 GiB | 4 GiB | 48 GiB |
+| **Apple M6** | `m6-12c-32g` | 16 GiB | 4 GiB | 32 GiB |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -61,4 +63,4 @@ func main() {
 > **Notes:**
 >
 > - **Limits:** The sandboxes on one Mac hold at most the memory of its Mac model together.
-> - **Effects:** The memory stays fixed for the life of the sandbox.
+> - **Effects:** The memory stays fixed until a [resize](../lifecycle.md#resize) of the stopped sandbox.

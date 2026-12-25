@@ -237,7 +237,7 @@ const sandbox = await daytona.v2.create('private-runtime')
 
 > **Notes:**
 >
-> - **Prerequisites:** A credential must be stored for the registry host in the image reference, as [Add registries](#add-registries) shows.
+> - **Prerequisites:** A credential must be stored for the registry host in the image reference, as [add registries](#add-registries) shows.
 > - **Effects:** The import picks the credential by the registry host in the image reference, and a reference without a registry host uses the credential stored for `docker.io`.
 
 ## Operations
@@ -302,7 +302,7 @@ console.log(registry.kind, registry.username)
 
 > **Notes:**
 >
-> - **Compatibility:** Daytona Cloud does not serve this request yet, so it does not find a stored credential. Use [List registries](#list-registries) to read it.
+> - **Compatibility:** Daytona Cloud does not serve this request yet, so it does not find a stored credential. Use [list registries](#list-registries) to read it.
 > - **Effects:** The response holds the host, kind, username, description, and creation and update times of the credential, never the password.
 
 ### Delete a registry
@@ -331,9 +331,9 @@ await daytona.v2.registries.delete('ghcr.io') // [!code highlight] [!code word:r
 
 ## Permissions
 
-Registry credentials are scoped to a project. Three permissions govern access to them, which you can grant to an [organization role](./organizations.md#roles) or to an [API key](./api-keys.md).
+Registry credentials are scoped to a project. Three permissions govern access to the stored credentials, not the pulls that use them. You can grant these permissions to an [organization role](./organizations.md#roles) or to an [API key](./api-keys.md).
 
-Pulling a private image and creating a sandbox from it also require the permissions to write images and sandboxes. The [audit logs](./audit-logs.md) record credential stores, updates, and deletes.
+Pulling a private image requires the permission to write images, and creating a sandbox from it requires the permission to write sandboxes. Neither requires a registries permission, because the pull uses the credential that the project stores for the registry host. The [audit logs](./audit-logs.md) record credential stores, updates, and deletes.
 
 | **Permission**          | **Grants**                            |
 | ----------------------- | ------------------------------------- |

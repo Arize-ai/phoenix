@@ -27,12 +27,29 @@ External storage is mounted using FUSE. Daytona supports two approaches, and eac
 - **Runtime install** — launch a default sandbox and `apt-get install` the FUSE tool when the sandbox starts. Adds time to sandbox startup, but you don't manage snapshots. Best for quick experiments.
 
 Both approaches end with the same mount command and the same usage — the only difference is when the FUSE tool gets installed.
+> **Caution: Credentials used for local signing**
+> The `mount-s3` examples for S3-compatible providers sign requests locally with the secret access key. Daytona [Secrets](./secrets.md#substitution-scope) substitute placeholders in HTTPS headers; they cannot supply keys for local SigV4 signing. Do not replace these signing keys with Secret placeholders.
+>
+> These examples expose storage credentials to sandbox code. Use narrowly scoped, short-lived provider credentials where available, and avoid baking them into snapshots or build commands. For services that accept credentials directly in HTTPS headers, prefer named Secrets with exact allowed hosts instead.
+>
+> The other authentication flows also need separate consideration:
+>
+> | **Client or credential** | **Secret placeholder boundary** |
+> | ------------------------ | ------------------------------- |
+> | **`gcsfuse` service account JSON** | The client uses the private key to sign an OAuth assertion locally. A placeholder cannot replace that key. |
+> | **`blobfuse2` account key** | The client signs Azure requests locally. A placeholder cannot replace the account key. |
+> | **Box Mount JWT or refreshing OAuth** | JWT requires local signing. OAuth refresh sends credentials in a request body and stores rotated tokens locally. Mounting Secrets does not replace either flow. |
+> | **Archil** | The mount uses native connections, including port `8100`, rather than only HTTPS headers. Do not substitute its mount token with a placeholder. |
+> | **Mesa CLI** | The examples configure a plaintext credential store. Compatibility of the mount's authentication transport with Daytona Secrets is unverified. |
+> | **TiDB Cloud CLI** | The CLI decodes the filesystem token locally to identify the filesystem. An opaque placeholder fails that token parsing. |
+>
+> Keep `DAYTONA_API_KEY` on the trusted host. Credentials passed to these mount clients remain accessible to sandbox code. For untrusted agents, prefer credential-dependent storage operations in a trusted application and transfer only the required files.
 
 ## Mount an Amazon S3 bucket
 
 Mount an S3 bucket using [Mountpoint for Amazon S3 ↗](https://github.com/awslabs/mountpoint-s3) — AWS's official FUSE client, optimized for high throughput on S3.
 
-**Credentials** — set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in your local environment. The snippets below pass them into the sandbox via `envVars`, and `mount-s3` reads them from there.
+**Credentials** — set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in your local environment. The snippets below pass them into the sandbox via `envVars`, and `mount-s3` reads them from there. If you use temporary AWS credentials, also forward `AWS_SESSION_TOKEN` in the sandbox environment.
 
 ### Pre-built snapshot
 
@@ -731,7 +748,7 @@ public class App {
 
 Mount a GCS bucket using [gcsfuse ↗](https://github.com/GoogleCloudPlatform/gcsfuse) — Google's official FUSE client.
 
-**Credentials** — `gcsfuse` reads a service account JSON key file. The snippets below read the key from a local path on your host and upload it into the sandbox via `sandbox.fs`.
+**Credentials** — `gcsfuse` reads a service account JSON key file. The snippets below read the full JSON from `GCS_SERVICE_ACCOUNT_KEY` on your host and upload it into the sandbox via `sandbox.fs`.
 > **Note:**
 > Daytona's base image is Debian Trixie, but Google has not published a Trixie-specific gcsfuse repository yet. The `gcsfuse-bookworm` repo packages run cleanly on Trixie, so we use them in the snippets below.
 
@@ -867,7 +884,7 @@ public class App {
 
 Mount an Azure Blob container using [blobfuse2 ↗](https://github.com/Azure/azure-storage-fuse) — Microsoft's official FUSE client.
 
-**Credentials** — set `AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_CONTAINER`, and `AZURE_STORAGE_ACCOUNT_KEY` in your local environment. The snippets below pass them into the sandbox via `envVars`, and `blobfuse2` reads them from its YAML config.
+**Credentials** — set `AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_CONTAINER`, and `AZURE_STORAGE_ACCOUNT_KEY` in your local environment. The snippets below build a credential-bearing YAML config on the host, upload it into the sandbox, and pass its path to `blobfuse2`.
 > **Caution:**
 > Daytona's base image is Debian Trixie. Microsoft's `blobfuse2` Bookworm binary links against `libfuse3.so.3`, but Trixie's `fuse3` package bumped the SONAME to `.4`, so `libfuse3.so.3` is missing on disk. The snapshot recipe below creates a compatibility symlink. Without it, `blobfuse2` fails with `libfuse3.so.3: cannot open shared object file`.
 
@@ -1121,6 +1138,8 @@ JWT is the recommended mode for sandboxes: authentication is fully non-interacti
 **Credentials** — create a [Platform App with JWT authentication ↗](https://developer.box.com/guides/authentication/jwt/jwt-setup/) in the Box Developer Console — select **JWT**, not the Client Credentials Grant the console recommends, because Box Mount supports OAuth and JWT only. Go to **Configuration** → **Add and Manage Public Keys**, and click **Generate a Public/Private Keypair** — this downloads the app's config JSON (keypair generation requires 2FA on your Box account). Then have a Box admin [authorize the app ↗](https://developer.box.com/guides/authorization/) for your enterprise. Set `BOX_CONFIG_JSON` in your local environment to the full contents of that JSON file. The snippets below upload it into the sandbox via `sandbox.fs` and point Box Mount at it with the `BOX_AUTH_TYPE` and `BOX_JWT_CONFIG_PATH` environment variables.
 > **Note:**
 > A JWT app authenticates as a [service account ↗](https://developer.box.com/platform/user-types/) with its own content tree — it does not see any user's files by default. To mount an existing folder, invite the service account's email address (shown in the Developer Console under **General Settings**) as a collaborator on that folder, and pass the folder's ID — the number at the end of its Box URL — to `box-mount mount`.
+
+These examples run Box Mount as the `daytona` user and expose its credentials to code running as that user. Do not use this layout for an untrusted agent. See Box's [credential isolation guidance ↗](https://developer.box.com/guides/box-mount#secure-your-credentials); file permissions do not protect credentials from code with the same user or root access.
 
 ```java
 import io.daytona.sdk.Daytona;

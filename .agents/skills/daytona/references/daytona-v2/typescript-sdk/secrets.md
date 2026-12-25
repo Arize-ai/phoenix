@@ -6,7 +6,7 @@ Secrets are sensitive values, such as API keys and passwords, that are stored ap
 
 Daytona keeps the plaintext of a secret outside the sandbox, which holds an opaque placeholder in its place. A secret is an encrypted credential of one project, and its real value reaches only the services that the secret allows.
 
-Use secrets to give a sandbox an LLM API key or a database password that the code in it must never read. The code then authenticates with the credential, while the value stays out of its files and logs.
+Use secrets for model-provider keys and other supported outbound HTTPS credentials instead of copying their values into sandbox files or environment variables. Limit the allowed hosts and provider permissions. Sandbox code can still use the credential on an approved host.
 
 ## Contents
 
@@ -25,17 +25,17 @@ Use secrets to give a sandbox an LLM API key or a database password that the cod
 
 ## Use cases
 
-Secrets let sandbox code use a credential for an HTTPS service it cannot read.
+Secrets let sandbox code authenticate to an HTTPS service without receiving the credential as an ordinary environment variable.
 
-- **Model provider keys for agents.** An agent calls a model API with a key it cannot read. The proxy substitutes the key only for the provider's host, so the agent cannot send it anywhere else.
+- **Model provider keys for agents.** An agent calls a model API using a placeholder instead of the plaintext key. Substitution occurs only for allowed hosts. Response scrubbing covers the forms described below.
 
-- **Third-party HTTPS APIs.** Tokens for source control, payment, or other APIs are substituted in each request. The plaintext stays out of files, environment variables, process arguments, and logs.
+- **Third-party HTTPS APIs.** A sandbox calls source-control or payment APIs with a placeholder credential. The proxy substitutes it in eligible HTTPS request lines, header values, and bodies, subject to the limits below.
 
 - **Untrusted code.** Code from users or agents uses a credential, and the host allowlist limits where the value can go. A request to any other host carries only the placeholder.
 
 - **Credentials outside images and snapshots.** The sandbox holds only a placeholder, so source code, images, and snapshots carry no plaintext.
 
-- **Shared credentials without shared values.** A member with the secrets read permission attaches a secret to a sandbox but never sees its value.
+- **Shared credentials without shared values.** A member needs both the secrets read permission and the sandbox write permission to attach a secret. The API returns metadata, never the stored value.
 
 ## Substitution scope
 
@@ -49,18 +49,21 @@ Send the placeholder over HTTPS wherever the destination service expects the cre
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Request parts**                    | Placeholders are replaced in the request line and query string, in every header, and in the body. Substitution is a literal replacement, so send the placeholder unmodified. |
 | **Cleartext HTTP**                   | A plain `http://` destination cannot be authenticated, so the placeholder is forwarded intact, even to an allowed host.                                       |
-| **Bodies over 1 MiB**                | The body streams through, and placeholders past the first 1 MiB are not replaced.                                                                             |
+| **Bodies over 1 MiB**                | The entire request body passes through without substitution, including placeholders within its first 1 MiB. Request-line and header substitution still apply. |
 | **Transformed placeholders**         | A placeholder that a tool encodes before sending is not replaced. The exception is the Base64 credentials of a Basic `Authorization` or `Proxy-Authorization` header, which the proxy decodes before it replaces placeholders, as in [HTTP Basic Auth](#http-basic-auth). |
 | **Hosts outside the allowlist**      | Once a sandbox has a secret attached, its traffic on ports 80 and 443 to every host passes through the proxy, not only traffic to the allowed hosts of its secrets. Interception starts with the first attached secret, stops when the last one is detached, and cannot be limited to the allowed hosts. A [network policy](./network-limits.md) with a domain allow list routes the same traffic through the proxy without secrets. |
 | **Requests to an allowed host**     | The allowlist limits where the value goes, not what the code sends to an allowed host. The code can put the placeholder in any header, including one that the host logs, and can send other credentials to that host. |
 | **Other ports**                      | Traffic on any port other than 80 and 443, such as 8443, does not pass through the proxy and carries the placeholder as-is.                                    |
-| **Responses**                        | Responses from an allowed host carry the placeholder in place of the real value, and of its Base64 and hex forms, in the status line, headers, body, and trailers. A response body in a content encoding other than gzip returns `502`. |
+| **Responses**                        | For allowed hosts, the proxy replaces literal values and recognized URL-encoded or JSON-escaped forms with placeholders in HTTP status, headers, bodies, and trailers. Recognized Base64 and hex forms are redacted. Body matching of these encodings requires a value of at least 16 bytes. Unsupported body content encodings return `502`. |
+| **Response scrubbing limits**        | Scrubbing does not cover arbitrary transformations or values split across separate responses. Git smart HTTP response bodies pass through unscrubbed when the request carried no substituted secret. An allowed service can still disclose a credential in a form the scrubber does not recognize. |
 | **HTTP/2**                           | The proxy speaks HTTP/1.1 and does not offer `h2` during ALPN, so a client that offers HTTP/1.1 and HTTP/2 negotiates HTTP/1.1, and a client that offers only HTTP/2, such as a gRPC client, fails the handshake. Set such a client to HTTP/1.1, or run it in a sandbox that has neither secrets nor a domain allow list. |
 | **Certificate-pinned clients**       | A client that pins a different certificate or public key rejects the leaf of the proxy, so the handshake fails and the request does not reach the destination. Run such a client in a sandbox that has neither secrets nor a domain allow list. |
 | **Encrypted Client Hello**           | A client that uses Encrypted Client Hello is not supported, and its request does not reach the destination.                                                   |
 | **HTTP/3**                           | A sandbox with secrets blocks UDP port 443, so HTTP/3 clients fall back to TLS over TCP and are substituted normally. A client that requires HTTP/3 works only in a sandbox that has neither secrets nor a domain allow list. |
 | **Another host on a TLS connection** | A request for a host other than the SNI host of its TLS connection returns `403`.                                                                             |
 | **Headers the code does not send**   | The proxy replaces placeholders only in the request the code sends and never adds a header, so the code sets the header that carries the secret. |
+| **WebSockets**                       | Substitution and response scrubbing cover the HTTP upgrade handshake, not the WebSocket frames that follow it. |
+| **Local signing and other protocols** | Native database protocols, SSH, and local HMAC or JWT signing cannot use placeholder substitution. Keep credentials for these operations on a trusted backend. |
 
 ## Certificate trust
 
@@ -97,8 +100,9 @@ List only the hosts that a secret requires when you [create a secret](#create-a-
 | **Hosts only**          | Use hostnames of up to 253 characters made of letters, digits, dots, and hyphens, with at least two labels, such as `example.com`; entries with a scheme, path, port, whitespace, a leading dot, or an empty label, single-label hosts such as `localhost`, and IP addresses are rejected with `400`. |
 | **Wildcards supported** | Prefix a host with `*.` to allow its subdomains. The base domain itself does not match, and the part after `*.` cannot be a public suffix such as `com` or `co.uk`.                 |
 | **Any host alone**      | `*` must be the only entry. A list that combines `*` with other entries is rejected with `400`.                                                                                     |
-| **Case-insensitive**    | Entries are stored in lowercase, duplicates are removed, and host matching ignores letter case.                                                                                       |
+| **Normalization**       | Entries are stored in lowercase, one trailing dot is removed, and duplicates are removed in input order. Host matching ignores letter case and one trailing dot. |
 | **Scope tightly**       | List only the hosts the secret requires. A wildcard that allows every host also allows a host that code in the sandbox controls.                                                                                                                                             |
+| **Provider permissions** | An allowed host does not restrict API operations or charges. Set the provider's credential scopes and spending limits separately. |
 
 | **Valid example**  | **Value**                                                     |
 | ------------------ | ------------------------------------------------------------- |
@@ -144,7 +148,7 @@ await daytona.v2.secrets.set('MY_API_KEY', 'secret-value', { // [!code highlight
 
 ## Use a secret in a sandbox
 
-Use a secret in a sandbox to let its code authenticate with the credential without holding the value. Attaching a secret to a sandbox makes the credential available to the code that runs in it.
+Use a secret in a sandbox to let its code authenticate with a placeholder instead of the stored value. Each attachment names a secret in the same project and can select the environment variable that holds its placeholder.
 
 | **Case**                                         | **Attached secrets**                                                                                                     |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
@@ -171,7 +175,7 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `secrets` | Attaches project secrets by name at sandbox create.<br />**Maximum:** 64 secrets<br />**Format:** secret names, or objects with a name and an optional env, the environment variable that the secret is injected under, which defaults to the name<br />**Only with:** an env for each name that holds a hyphen |
+| `secrets` | Attaches project secrets by name at sandbox create.<br />**Maximum:** 64 secrets<br />**Format:** secret names, or objects with a name and an optional env, the environment variable that the secret is injected under, which defaults to the name<br />**Only with:** an env for each name that holds a hyphen, or that starts with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
 
 > **Notes:**
 >
@@ -215,7 +219,7 @@ console.log(updated.status) // pending until the sandbox applies the change
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `secrets` | Sets the full list of project secret names attached to the sandbox.<br />**Required**<br />**Maximum:** 64 secrets<br />**Format:** names without duplicates<br />**Value:** `[]` for no secrets<br />**Only with:** an env for each newly attached name that holds a hyphen |
+| `secrets` | Sets the full list of project secrets attached to the sandbox.<br />**Required**<br />**Maximum:** 64 secrets<br />**Format:** secret names without duplicates, or objects with a name and an optional env, the environment variable that the secret is injected under, which keeps an existing alias or defaults to the name, and only the current alias for a secret that is already attached<br />**Value:** `[]` for no secrets<br />**Only with:** an env for each newly attached name that holds a hyphen, or that starts with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
 | `ifMatch` | Sets the revision tag from the last read.<br />**Required**<br />**Format:** the etag of the last getSecrets() or replaceSecrets() result |
 
 > **Notes:**
@@ -249,7 +253,7 @@ console.log(response.output) // 200 proves substitution works
 | **Parameter** | **Description** |
 | --- | --- |
 | `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `['*']` for any verified host |
-| `secrets` | Attaches project secrets by name at sandbox create.<br />**Maximum:** 64 secrets<br />**Format:** secret names, or objects with a name and an optional env, the environment variable that the secret is injected under, which defaults to the name<br />**Only with:** an env for each name that holds a hyphen |
+| `secrets` | Attaches project secrets by name at sandbox create.<br />**Maximum:** 64 secrets<br />**Format:** secret names, or objects with a name and an optional env, the environment variable that the secret is injected under, which defaults to the name<br />**Only with:** an env for each name that holds a hyphen, or that starts with RLP_ or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START |
 
 > **Notes:**
 >
@@ -257,7 +261,7 @@ console.log(response.output) // 200 proves substitution works
 
 ## HTTP Basic Auth
 
-HTTP Basic Auth is an authentication scheme in which a request from a sandbox carries a Base64-encoded username and password in its Authorization header. The server decodes the header to read the credential, so only HTTPS keeps it private.
+HTTP Basic Auth carries a Base64-encoded username and password in an Authorization header. Daytona decodes Basic credentials in Authorization and Proxy-Authorization, substitutes allowed placeholders, and re-encodes them. The examples store an entire pre-encoded credential as another supported option.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -430,7 +434,7 @@ await daytona.v2.secrets.set('MY_API_KEY', 'new-secret-value', { // [!code highl
 
 > **Notes:**
 >
-> - **Effects:** Running sandboxes that have the secret attached use the new value and hosts without a restart.
+> - **Effects:** Running sandboxes that have the secret attached use the new value and hosts without a restart. A running sandbox that uses the secret for its [proxy credentials](./network-limits.md#proxy-with-credentials) keeps the previous value until its next start, resume, or network policy update.
 
 ##### Update part of a secret
 
@@ -458,7 +462,7 @@ curl 'https://api.daytona.com/secrets/MY_API_KEY' \
 
 > **Notes:**
 >
-> - **Effects:** Running sandboxes that have the secret attached use the new value and hosts without a restart.
+> - **Effects:** Running sandboxes that have the secret attached use the new value and hosts without a restart. A running sandbox that uses the secret for its [proxy credentials](./network-limits.md#proxy-with-credentials) keeps the previous value until its next start, resume, or network policy update.
 
 ### Delete a secret
 

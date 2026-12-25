@@ -15,10 +15,13 @@
 
 Service for managing organization-scoped Daytona Secrets.
 
-This service provides methods to create, list, get, update, and delete Secrets. Secrets can be
-mounted into Sandboxes as environment variables by referencing them via the `secrets` field on
-the create-sandbox parameters. The Sandbox only ever sees the Secret's opaque placeholder; the
-real value is substituted at the network egress layer for the Secret's allowed hosts.
+This service provides methods to create, list, get, update, and delete Secrets.
+Provision Secrets from a trusted host or the dashboard, and keep Daytona client credentials
+on the trusted host, not in the Sandbox. Mount existing organization Secret names through
+the create-sandbox `secrets` field. The Sandbox receives opaque placeholders, substituted
+only in HTTPS request headers to allowed hosts. Secrets created with omitted or empty `hosts`
+permit any HTTPS destination. Set a narrow list of exact provider hostnames for every Secret.
+See Secret for supported transports and host restrictions.
 
 ### Constructors
 
@@ -189,7 +192,7 @@ If the Secret does not exist
 const daytona = new Daytona();
 const secret = await daytona.secret.update("secret-id", {
   value: "sk-ant-new-value",
-  hosts: ["api.anthropic.com", "*.anthropic.com"],
+  hosts: ["api.anthropic.com"],
 });
 ```
 
@@ -200,15 +203,19 @@ const secret = await daytona.secret.update("secret-id", {
 
 Parameters for creating a new Secret.
 
+Provision Secrets from a trusted host or the dashboard. Keep Daytona client credentials
+on the trusted host, not in the Sandbox. See Secret for supported transports.
+
 **Properties**:
 
 - `description?` _string_ - Optional description of the Secret
-- `hosts?` _string\[\]_ - Hosts the Secret value may be sent to. Each entry is a hostname
-    (`api.example.com`) or a `*.` wildcard (`*.example.com`); ports are not supported. Omit to leave
-    the Secret unrestricted.
+- `hosts?` _string\[\]_ - Hosts the Secret value may be sent to. Entries are hostnames
+    (`api.example.com`), `*.` wildcards (`*.example.com`), or `*` (any host); ports are not supported.
+    Omitted or empty hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames.
 - `name` _string_ - Name of the Secret. Must match `^[a-zA-Z_][a-zA-Z0-9_-]*$` and be
     unique within the organization.
 - `value` _string_ - The plaintext Secret value. Stored encrypted and never returned by the API.
+
 ## ListSecretsQuery
 
 Query parameters for listing Secrets with pagination.
@@ -220,6 +227,7 @@ Query parameters for listing Secrets with pagination.
 - `name?` _string_ - Filters the results to Secrets whose name partially matches the value
 - `order?` _ListSecretsPaginatedOrderEnum_ - Direction to sort by. Defaults to `desc`.
 - `sort?` _ListSecretsPaginatedSortEnum_ - Field to sort by. Defaults to `createdAt`.
+
 ## ListSecretsResponse
 
 Represents a paginated list of Daytona Secrets.
@@ -233,10 +241,10 @@ Represents a paginated list of Daytona Secrets.
 
     - _Inherited from_: `ListSecretsResponseDto.total`
 
-
 **Extends:**
 
 - `Omit`\<`ListSecretsResponseDto`, `"items"`\>
+
 ## UpdateSecretParams
 
 Parameters for updating an existing Secret. Omitted fields are left unchanged.
@@ -245,8 +253,9 @@ Parameters for updating an existing Secret. Omitted fields are left unchanged.
 
 - `description?` _string_ - Optional description of the Secret
 - `hosts?` _string\[\]_ - Hosts the Secret value may be sent to. Same constraints as
-    CreateSecretParams.hosts.
+    CreateSecretParams.hosts. Omit to leave unchanged; an empty list removes host restrictions.
 - `value?` _string_ - Replaces the stored Secret value when present
+
 ## Secret
 
 ```ts
@@ -259,8 +268,22 @@ Represents an organization-scoped Secret.
 
 The plaintext `value` is write-only and is never returned by the API. When a Secret is
 referenced from a Sandbox, the injected environment variable holds the opaque
-Secret.placeholder token, not the real value. The real value is substituted
-transparently on outbound requests to the Secret's allowed Secret.hosts.
+Secret.placeholder token, not the real value. Substitution applies only to HTTPS
+request headers sent to allowed Secret.hosts. Send the literal placeholder.
+For HTTP Basic authentication, Base64-encode `username:password` with the literal placeholder
+in either field, then send `Authorization: Basic <encoded credentials>`. The proxy substitutes
+placeholders in the decoded credentials before forwarding the HTTPS request.
+
+Secrets created with omitted or empty `hosts` permit any HTTPS destination. Set a narrow
+list of exact provider hostnames for every Secret. Allowed hosts do not limit API actions or charges.
+
+On connections the egress proxy terminates, it returns HTTP 502 for placeholders remaining in
+URL/query strings. This also applies to headers containing placeholders for Secrets disallowed
+at the destination. Plain HTTP requests with header or URL placeholders are refused: HTTP 502
+with an explicit proxy, dropped connections with the transparent proxy.
+
+Request bodies and WebSocket frames pass through with literal placeholders unchanged.
+Substitution does not support SSH, native database or raw TCP traffic, local signing, or inbound verification.
 
 ### Type Declaration
 

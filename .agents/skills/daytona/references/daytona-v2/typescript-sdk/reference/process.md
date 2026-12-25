@@ -11,9 +11,6 @@
 - [SessionRunOptions](#sessionrunoptions)
 - [SessionStartOptions](#sessionstartoptions)
 - [SessionJSON](#sessionjson)
-- [ProcessExitAction](#processexitaction)
-- [ProcessExitActionKind](#processexitactionkind)
-- [ProcessExitActionStatus](#processexitactionstatus)
 - [ProcessHandleJSON](#processhandlejson)
 - [ProcessKind](#processkind)
 - [ProcessReportedKind](#processreportedkind)
@@ -460,8 +457,10 @@ outlives that window is waited for in further rounds of at most 30
 seconds each until `timeoutSeconds`, and larger output is read in further
 calls. The start request itself is never retried: a failed start may
 still have started the process.
-Output is bounded by per-process retention; a timed-out result collects
-only the first few log pages rather than chasing a live writer.
+Output is bounded by per-process retention; a timed-out result reads at
+most eight log pages rather than chasing a live writer. Once the
+process has ended, a log that does not end after 4,096 pages or 256 MiB
+of frame data throws `PayloadTooLargeError` rather than return part of it.
 
 Strings (or `{ cmd }`) use the sandbox shell (`bash`, else `sh`; override
 with `shell`). Quote globs and brackets (`pip install -e '.[test]'`).
@@ -704,7 +703,10 @@ Read the shell process, including its current working directory.
 run(command: string, options: SessionRunOptions = {}): Promise<ProcessResult>;
 ```
 
-Run in this shell, wait, and collect output using the process run path.
+Run in this shell, wait, and collect output using the process run path:
+a result that timed out reads at most eight log pages, and once the
+command has ended a log that does not end after 4,096 pages or 256 MiB
+of frame data throws `PayloadTooLargeError`.
 
 **Parameters**:
 
@@ -853,47 +855,6 @@ A shell session's serialized identity (`session.toJSON()`), the same shape the P
 
 - `sandboxId` _string_
 - `sessionId` _string_
-
-***
-
-## ProcessExitAction
-
-A sandbox's process exit action. Every field but `status` / `rawStatus` is
-absent when `status` is `unset`.
-
-**Properties**:
-
-- `status` _ProcessExitActionStatus_
-- `rawStatus` _string_
-- `id?` _string_ - Pass it as `ifMatch` to `cancelProcessExitAction()`.
-- `pid?` _number_
-- `action?` _ProcessExitActionKind \| 'unknown'_
-- `rawAction?` _string_
-- `delaySeconds?` _number_
-- `createdAt?` _string_ - RFC 3339; absent for an action armed in another sandbox whose memory this one was restored from.
-
-***
-
-## ProcessExitActionKind
-
-```ts
-type ProcessExitActionKind = 'delete' | 'stop' | 'pause'
-```
-
-What a process exit action does to the sandbox once the process exits.
-
-***
-
-## ProcessExitActionStatus
-
-```ts
-type ProcessExitActionStatus = 'unset' | 'armed' | 'fired' | 'unknown'
-```
-
-`unset`: nothing is armed. `armed`: the process runs, or it has exited and
-the delay has not elapsed yet. `fired`: the process exited and the delay
-elapsed; the action is being run. `unknown`: a status this release does not
-know (the wire value is on `rawStatus`).
 
 ***
 

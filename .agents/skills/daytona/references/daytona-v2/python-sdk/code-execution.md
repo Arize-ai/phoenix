@@ -32,7 +32,7 @@ Code execution is used when an application runs code that it did not write or do
 
 ## Run code
 
-Run code to execute a piece of source code and get its result. A run sends code to an interpreter, which executes it and returns what the code printed or raised.
+Run code to execute a piece of source code and get its result. A run sends code to an interpreter, which executes it and returns what the code printed or raised. For supported outbound HTTPS credentials, [attach project secrets](./secrets.md#use-a-secret-in-a-sandbox) instead of passing plaintext into the kernel environment.
 
 ```python
 from daytona import Daytona
@@ -54,7 +54,7 @@ print(response.logs.stdout)
 | --- | --- |
 | `code` | Sets the code to run.<br />**Required** |
 | `context` | Runs the code in an [interpreter context](#interpreter-contexts).<br />**Format:** a context handle, a saved to_json() dict, or a context ID<br />**Only with:** language for a context ID, and no env or isolated |
-| `cwd` | Sets the working directory of the shared kernel when this run starts it.<br />**Default:** the sandbox's default working directory |
+| `cwd` | Sets the working directory of the shared kernel when this run starts it.<br />**Default:** the sandbox's default working directory<br />**Only with:** the same directory once the shared kernel runs, and the directory of context when both are set |
 | `env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values<br />**Only with:** no context, and the same variables once the shared kernel runs |
 | `isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `False`<br />**Only with:** no context |
 | `language` | Sets the language of the code.<br />**Default:** `"python"`, or the language of context<br />**Value:** `python`, `typescript`, or `javascript`, the same as the language of context when both are set |
@@ -62,7 +62,8 @@ print(response.logs.stdout)
 
 > **Notes:**
 >
-> - **Prerequisites:** A sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for Python, or `dl.deno.land` for TypeScript and JavaScript, unless its image ships ipykernel or Deno.
+> - **Prerequisites:** A macOS sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for the first Python run, unless the image's Python has ipykernel and the venv module. It must reach `dl.deno.land` for the first TypeScript or JavaScript run, unless `deno` is on the image's PATH. A Linux sandbox with network limits must reach `pypi.org` and `files.pythonhosted.org` only for a Python other than a standard build of CPython 3.9 to 3.14 on glibc, or 3.11 to 3.13 on musl.
+> - **Compatibility:** Python code runs only on an image that includes Python. TypeScript and JavaScript on a musl-based image, such as Alpine, need a `deno` built for musl in the image, because the Deno that Daytona provides needs glibc.
 > - **Effects:** When timeout ends during the run, the call interrupts the kernel and returns the output so far, so the call can take about 15 seconds longer than timeout.
 
 ### Artifacts
@@ -159,8 +160,8 @@ finally:
 
 > **Notes:**
 >
-> - **Prerequisites:** A sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for Python, or `dl.deno.land` for TypeScript and JavaScript, unless its image ships ipykernel or Deno.
-> - **Compatibility:** Runs in the context cannot set env, so set every variable that the context needs when you create it.
+> - **Prerequisites:** A macOS sandbox with [network limits](./network-limits.md) must reach `pypi.org` and `files.pythonhosted.org` for the first Python run, unless the image's Python has ipykernel and the venv module. It must reach `dl.deno.land` for the first TypeScript or JavaScript run, unless `deno` is on the image's PATH. A Linux sandbox with network limits must reach `pypi.org` and `files.pythonhosted.org` only for a Python other than a standard build of CPython 3.9 to 3.14 on glibc, or 3.11 to 3.13 on musl.
+> - **Compatibility:** Python code runs only on an image that includes Python. TypeScript and JavaScript on a musl-based image, such as Alpine, need a `deno` built for musl in the image, because the Deno that Daytona provides needs glibc. Runs in the context cannot set env, so set every variable that the context needs when you create it.
 > - **Effects:** The kernel of the context uses memory even while idle, so delete the context when you no longer need it.
 
 ### List contexts

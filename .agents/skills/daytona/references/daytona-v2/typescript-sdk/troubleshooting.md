@@ -125,6 +125,7 @@ Catch the class of a status to handle a whole group of failures, and the class o
 | **Connection failure**   | `ConnectionError`                               | `daytona.ErrConnection`                        |
 | **Client timeout**       | `ClientTimeoutError`                            | `daytona.ErrClientTimeout`, which also matches `daytona.ErrTimeout` |
 | **Closed client**        | `ClientClosedError`                             | `daytona.ErrClientClosed`                      |
+| **Terminal state before a create or a lifecycle call finishes** | `SandboxTerminalStateError`, a child of `ConflictError` | `*daytona.SandboxTerminalStateError`, which also matches `daytona.ErrConflict` |
 
 ## Handle errors
 
@@ -157,7 +158,7 @@ try {
 > **Notes:**
 >
 > - **Compatibility:** An error code that the client release does not know keeps its value and takes the error class of its HTTP status.
-> - **Recovery:** If the error carries a retry hint, wait that many seconds, then send the same request again.
+> - **Recovery:** If the error carries a retry hint, wait that many seconds, then send the same request again. The SDK retries a create, start, or resume that is refused for capacity or for rate on its own, within the wait time of the call.
 
 ## Error codes
 

@@ -9,7 +9,7 @@ The [audit logs](../../python-sdk/audit-logs.md) record sandbox creates and dele
 | **Permission**           | **Grants**                                                                                                                       |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | **`read:sandboxes`**     | Get sandboxes, and list and get Mac reservations                                                                                 |
-| **`write:sandboxes`**    | Create, stop, start, pause, resume, and fork sandboxes, use the toolbox and SSH, and reserve, renew, and update Mac reservations |
+| **`write:sandboxes`**    | Create, stop, start, pause, resume, resize, and fork sandboxes, use the toolbox and SSH, and reserve, renew, and update Mac reservations |
 | **`delete:sandboxes`**   | Delete sandboxes                                                                                                                 |
 | **`read:images`**        | List the images that sandboxes start from                                                                                        |
 | **`write:images`**       | Capture filesystem snapshots as images, together with `write:sandboxes`                                                          |

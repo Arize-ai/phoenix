@@ -1,4 +1,4 @@
-# MCP Server
+# MCP Server (Go SDK)
 
 Give AI agents tools for sandboxes through the Model Context Protocol.
 
@@ -16,6 +16,8 @@ Use the MCP server to give a coding agent or a chat assistant its own sandboxes 
 - [Use another project](#use-another-project)
 - [Limit the server to one sandbox](#limit-the-server-to-one-sandbox)
 - [Allow API writes](#allow-api-writes)
+- [Leave out the API tools](#leave-out-the-api-tools)
+- [Create a sandbox MCP endpoint](#create-a-sandbox-mcp-endpoint)
 
 ## Use cases
 
@@ -149,7 +151,7 @@ Limit the server to one sandbox to keep an agent inside an environment that you 
 > **Notes:**
 >
 > - **Prerequisites:** The sandbox must be in the project of the connection. For a sandbox in [another project](#use-another-project), add project to the URL of a sign-in connection, or connect with an API key of that project.
-> - **Compatibility:** sandbox cannot be combined with api_writes.
+> - **Compatibility:** sandbox cannot be combined with api or api_writes.
 > - **Effects:** The setting limits the tools that the agent gets, not the credential of the client, so the client can still reconnect without it.
 
 ## Allow API writes
@@ -174,5 +176,84 @@ Allow API writes to let an agent change the resources that the sandbox tools do 
 
 > **Notes:**
 >
-> - **Compatibility:** api_writes cannot be combined with sandbox. The API tools cannot call operations that create credentials, read secret values, or make purchases.
+> - **Prerequisites:** To start a stopped or paused macOS sandbox with the write tool, the organization must hold a pending or active [Mac reservation](./macos-sandboxes/reservations.md) in the region of the sandbox. A reservation with [automatic renewal](./macos-sandboxes/reservations.md#automatic-renewal) keeps renewing while a macOS sandbox on its Mac is running or paused.
+> - **Compatibility:** api_writes cannot be combined with sandbox, or with api set to `0`. The API tools cannot call operations that create credentials, read secret values, or make purchases.
 > - **Effects:** The write tool is always marked destructive, so an approval given to the read tool does not cover it. The setting does not change the sandbox tools, which create, change, and delete sandboxes without it.
+
+## Leave out the API tools
+
+Leave out the API tools to give an agent only the tools that act on sandboxes. The API tools are the tools that search the Daytona API and send requests to it.
+
+**API:**
+
+```json
+{
+  "mcpServers": {
+    "daytona": {
+      "url": "https://mcp.daytona.com/mcp?api=0"
+    }
+  }
+}
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `api` | Keeps or removes the tools that search and read the API.<br />**Default:** `1`<br />**Value:** `0`, `1` |
+
+> **Notes:**
+>
+> - **Compatibility:** api cannot be combined with sandbox, and api set to `0` cannot be combined with api_writes set to `1`.
+> - **Effects:** The setting does not change the sandbox tools.
+
+## Create a sandbox MCP endpoint
+
+Create a sandbox MCP endpoint to connect an agent that you run from code to one sandbox. An MCP endpoint is the URL of an MCP server together with the credential that a client sends to it. The credential reaches only that sandbox, so the agent cannot act on any other.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	sandbox, err := client.Create(ctx, "", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	endpoint, err := sandbox.MCPEndpoint(ctx, &daytona.MCPEndpointOptions{ // [!code highlight] [!code word:sandbox.MCPEndpoint:1]
+		TTL: 30 * time.Minute, // [!code highlight]
+	}) // [!code highlight]
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Pass endpoint.URL, endpoint.Headers, and endpoint.RecommendedTimeout to the MCP client of your agent
+	fmt.Println(endpoint.URL, endpoint.ExpiresAt)
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `TTL` | Sets the lifetime of the credential.<br />**Default:** `time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `time.Hour`<br />**Format:** a time.Duration in whole seconds |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must be a project API key with the `write:sandboxes` permission. The sandbox must be running when the agent calls a tool, because the credential cannot start or resume it.
+> - **Limits:** The credential cannot be refreshed, so create a new endpoint before it expires.
+> - **Effects:** The agent gets only the [tools](#tools) that run commands, manage processes, and work with files. The headers hold the credential, so keep them out of logs.

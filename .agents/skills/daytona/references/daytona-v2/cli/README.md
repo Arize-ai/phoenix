@@ -53,6 +53,81 @@ irm https://github.com/daytona/clients/releases/latest/download/install.ps1 | ie
 | `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v |
 | `DAYTONA_INSTALL_DIR` | Sets the directory to install to.<br />**Default:** %LOCALAPPDATA%\Daytona\bin |
 
+### Check the version
+
+Check the version to confirm an installation and to report it with a problem. A version is the number that identifies one release of a program.
+
+**CLI:**
+
+```bash
+# Version of the CLI, and of the API when it answers
+daytona version
+
+# Version of the CLI only
+daytona --version
+```
+
+### Set up shell completion
+
+Set up shell completion to complete commands and flags with the Tab key. Shell completion is a script that a shell loads to suggest the rest of a command while a person types it.
+
+**Bash:**
+
+```bash
+# Current session
+source <(daytona completion bash)
+
+# Every new session on Linux
+daytona completion bash | sudo tee /etc/bash_completion.d/daytona > /dev/null
+
+# Every new session on macOS
+daytona completion bash > $(brew --prefix)/etc/bash_completion.d/daytona
+```
+
+> **Notes:**
+>
+> - **Prerequisites:** The `bash-completion` package must be installed.
+> - **Effects:** A saved script applies from the next shell that you start.
+
+**Zsh:**
+
+```bash
+# Current session
+source <(daytona completion zsh)
+
+# Every new session on Linux
+daytona completion zsh > "${fpath[1]}/_daytona"
+
+# Every new session on macOS
+daytona completion zsh > $(brew --prefix)/share/zsh/site-functions/_daytona
+```
+
+> **Notes:**
+>
+> - **Prerequisites:** Completion must be enabled in Zsh. To enable it, add `autoload -U compinit; compinit` to `~/.zshrc`.
+> - **Effects:** A saved script applies from the next shell that you start.
+
+**Fish:**
+
+```bash
+# Current session
+daytona completion fish | source
+
+# Every new session
+daytona completion fish > ~/.config/fish/completions/daytona.fish
+```
+
+> **Notes:**
+>
+> - **Effects:** A saved script applies from the next shell that you start.
+
+**PowerShell:**
+
+```powershell
+# Current session; add this line to the file at $PROFILE for every new session
+daytona completion powershell | Out-String | Invoke-Expression
+```
+
 ## Sections
 
 The reference groups commands into the following sections. Global flags that apply to every command are listed under [`daytona`](#daytona).

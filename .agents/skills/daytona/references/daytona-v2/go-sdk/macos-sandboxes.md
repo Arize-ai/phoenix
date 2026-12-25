@@ -24,7 +24,7 @@ Sandboxes are used wherever code must run in a real environment, but you cannot 
 
 ## Create a macOS sandbox
 
-Create a macOS sandbox to get a macOS virtual machine on a reserved Mac. Creation boots a virtual machine from an image and gives it a fixed share of the hardware of its host.
+Create a macOS sandbox to run macOS on a reserved Mac. Creation boots the sandbox from an image and gives it a fixed share of the hardware of its host.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -62,6 +62,7 @@ func main() {
 | --- | --- |
 | `image` | Sets the macOS image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID |
 | `AutoRenew` | Turns on [automatic renewal](./macos-sandboxes/reservations.md#automatic-renewal) of the reservation that the create buys.<br />**Default:** the organization's auto-reserve setting<br />**Only with:** Reservation `"new"` |
+| `CACertificates` | Adds CA certificates that the processes started in the sandbox and its egress proxy trust for TLS, but not the apps that use the macOS system trust store.<br />**Maximum:** 4 certificates<br />**Format:** PEM-encoded X.509 certificates of at most 16384 characters each |
 | `CreateTimeout` | Sets how long the sandbox has to reach running before it is deleted.<br />**Default:** `time.Hour`, or `24*time.Hour` for an image captured on an earlier version of macOS sandboxes<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
 | `Env` | Sets environment variables inside the sandbox.<br />**Format:** names of 1 to 256 letters, digits, and underscores that do not start with a digit, RLP_, or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START, and values of at most 64 KiB |
 | `IdempotencyKey` | Makes a retried create return the same sandbox and buy no second reservation until the sandbox is deleted.<br />**Default:** a key derived from Name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
@@ -71,14 +72,16 @@ func main() {
 | `LifecyclePolicy.OnTimeout` | Sets the action when the timeout elapses.<br />**Default:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox |
 | `LifecyclePolicy.IdleExpiry` | Sets the time without activity before the idle action fires.<br />**Minimum:** `time.Minute`<br />**Maximum:** `2147483647*time.Second`<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.NoTimeout` for no idle timeout |
 | `LifecyclePolicy.OnIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox |
+| `Model` | Sets the [Mac model](./macos-sandboxes/mac-models.md) of the reservation that the create buys.<br />**Default:** the cheapest available model that fits<br />**Format:** a Mac model ID, in any letter case<br />**Only with:** Reservation `"new"` |
 | `Name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb- |
 | `NetworkPolicy` | Sets the outbound network policy. |
 | `NetworkPolicy.BlockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with AllowDomains, otherwise `false`<br />**Format:** a pointer to a bool |
 | `NetworkPolicy.AllowCIDRs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `nil`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format) |
 | `NetworkPolicy.AllowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** a pointer to a list in the [domain allow list format](./network-limits.md#domain-allow-list-format) |
+| `NetworkPolicy.PassthroughDomains` | Relays HTTPS connections on port 443 to allowed domains without [HTTPS interception](./network-limits.md#https-interception).<br />**Default:** `nil`<br />**Format:** entries of AllowDomains<br />**Only with:** AllowDomains |
 | `Persistent` | Keeps the disk across stop and start.<br />**Default:** `false`<br />**Format:** a pointer to a bool |
 | `Ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping values with a Port from `1` to `65535` and a Protocol of `"tcp"` or `"udp"`, which defaults to `"tcp"` |
-| `Region` | Sets the region.<br />**Default:** the region of the named reservation, otherwise the only region with Macs, otherwise the project's or organization's default region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `Region` | Sets the region.<br />**Default:** the region of the named reservation, otherwise the only region with Macs, otherwise the project's or organization's default region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
 | `Reservation` | Sets the [reservation](./macos-sandboxes/reservations.md#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `new` for a new reservation of the cheapest model that fits |
 | `Resources` | Sets the CPU cores, memory, and disk of the sandbox.<br />**Default:** the default resources of the Mac model |
 | `Resources.CPU` | Sets the number of CPU cores.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the cores of the [Mac model](./macos-sandboxes/mac-models.md) |

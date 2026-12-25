@@ -4,7 +4,7 @@ Run sandboxes on machines in your own cloud account or data center.
 
 Bring your own compute (BYOC) is the running of sandboxes on machines that an organization owns, in its own cloud account or data center. It keeps sandboxes, their data, and their network traffic on infrastructure that the organization controls.
 
-Daytona runs the sandboxes of a BYOC region as virtual machines on the hosts of the organization. A BYOC region belongs to one organization and sits inside a parent region.
+Daytona runs the sandboxes of a BYOC region on the hosts of the organization. A BYOC region belongs to one organization and sits inside a parent region.
 
 Use BYOC when data or network rules require sandboxes to run on your own hardware. To run sandboxes in a chosen location on shared hosts instead, pick one of the [regions](./regions.md). Code then treats a BYOC region like any other region.
 
@@ -623,7 +623,7 @@ daytona org region delete {regionId} --yes
 
 > **Notes:**
 >
-> - **Prerequisites:** The region must have no hosts, and every sandbox in it must be deleted.
+> - **Prerequisites:** The region must have no hosts, every sandbox in it must be deleted, and no [project](./projects.md#create-projects-in-a-byoc-region) may run in it.
 > - **Effects:** The request revokes every registration token and proxy token of the region, and frees its preview domain for other regions.
 
 **API:**
@@ -636,7 +636,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}' \
 
 > **Notes:**
 >
-> - **Prerequisites:** The region must have no hosts, and every sandbox in it must be deleted.
+> - **Prerequisites:** The region must have no hosts, every sandbox in it must be deleted, and no [project](./projects.md#create-projects-in-a-byoc-region) may run in it.
 > - **Effects:** The request revokes every registration token and proxy token of the region, and frees its preview domain for other regions.
 
 ### List registration tokens

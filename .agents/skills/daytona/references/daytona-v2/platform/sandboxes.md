@@ -24,7 +24,7 @@ Use sandboxes to run code written by an agent, or to spin up thousands of identi
 
 ## Create sandboxes
 
-Create sandboxes to get isolated virtual machines that run code. A create reserves resources on a host for a new sandbox and boots it from an image.
+Create sandboxes from the dashboard or programmatically.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -74,13 +74,6 @@ Virtualization is the running of virtual machines directly on server processors,
 
 [Nested virtualization](../python-sdk/linux-sandboxes/virtualization.md#nested-virtualization) is the running of virtual machines inside a virtual machine, which passes the virtualization instructions of the processor on to its guest. It lets a sandbox run software that needs a hypervisor of its own, such as a device emulator.
 
-| **Sandbox** | **Nested virtualization** |
-| ----------- | ------------------------- |
-| **Linux**   | ✓                         |
-| **Windows** | ✗                         |
-| **macOS**   | ✗                         |
-| **GPU**     | ✗                         |
-
 ### CPU architectures
 
 [CPU architectures](../python-sdk/linux-sandboxes/cpu-architectures.md) are the instruction sets that processors run, and a program compiled for one architecture does not run natively in a sandbox of another, only through slower emulation. A sandbox has the architecture of the processor of its host.
@@ -94,18 +87,18 @@ Virtualization is the running of virtual machines directly on server processors,
 
 [CPU types](../python-sdk/linux-sandboxes/cpu-types.md) are the processor models that the hosts of sandboxes are built with. Models of the same architecture run the same base instructions but differ in speed and in optional instructions, which some programs need.
 
-| **CPU type**                      | **CPU architecture** |
-| --------------------------------- | -------------------- |
-| **AMD Zen 3**                     | amd64                |
-| **AMD Zen 4**                     | amd64                |
-| **AMD Zen 5**                     | amd64                |
-| **AMD Zen 5c**                    | amd64                |
-| **AWS Graviton3**                 | arm64                |
-| **AWS Graviton4**                 | arm64                |
-| **Graviton**                      | arm64                |
-| **Intel Granite Rapids**          | amd64                |
-| **Intel Ice Lake**                | amd64                |
-| **Intel Sapphire/Emerald Rapids** | amd64                |
+| **CPU type**                                                                                      | **CPU architecture** |
+| ------------------------------------------------------------------------------------------------- | -------------------- |
+| [**AMD Zen 3**](../python-sdk/linux-sandboxes/cpu-types.md#amd-zen-3)                                        | amd64                |
+| [**AMD Zen 4**](../python-sdk/linux-sandboxes/cpu-types.md#amd-zen-4)                                        | amd64                |
+| [**AMD Zen 5**](../python-sdk/linux-sandboxes/cpu-types.md#amd-zen-5)                                        | amd64                |
+| [**AMD Zen 5c**](../python-sdk/linux-sandboxes/cpu-types.md#amd-zen-5c)                                      | amd64                |
+| [**AWS Graviton3**](../python-sdk/linux-sandboxes/cpu-types.md#aws-graviton3)                                | arm64                |
+| [**AWS Graviton4**](../python-sdk/linux-sandboxes/cpu-types.md#aws-graviton4)                                | arm64                |
+| [**Graviton**](../python-sdk/linux-sandboxes/cpu-types.md#graviton)                                          | arm64                |
+| [**Intel Granite Rapids**](../python-sdk/linux-sandboxes/cpu-types.md#intel-granite-rapids)                  | amd64                |
+| [**Intel Ice Lake**](../python-sdk/linux-sandboxes/cpu-types.md#intel-ice-lake)                              | amd64                |
+| [**Intel Sapphire/Emerald Rapids**](../python-sdk/linux-sandboxes/cpu-types.md#intel-sapphireemerald-rapids) | amd64                |
 
 ### Capacity
 
@@ -125,25 +118,35 @@ Capacity is the hardware that is kept ready to run sandboxes, measured in the re
 
 ### GPU models
 
-GPU models are the types of GPU, defined by their chip and memory. A model decides how fast a sandbox runs GPU work, such as training and inference, and how large a model fits in its memory.
+[GPU models](../python-sdk/gpu-sandboxes/gpu-types.md) are the types of GPU, defined by their chip and memory. A model decides how fast a sandbox runs GPU work, such as training and inference, and how large a model fits in its memory.
 
-| **Vendor** | **GPU models**                                                                   |
-| ---------- | -------------------------------------------------------------------------------- |
-| **NVIDIA** | GB10 (DGX Spark), RTX 4090, RTX 5090, L40S, RTX PRO 6000, H100, H200, B200, B300 |
-| **AMD**    | MI355X                                                                           |
+| **Model**                                                             | **Vendor** |
+| --------------------------------------------------------------------- | ---------- |
+| [**GB10 (DGX Spark)**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-gb10)     | NVIDIA     |
+| [**RTX 4090**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-rtx-4090)         | NVIDIA     |
+| [**RTX 5090**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-rtx-5090)         | NVIDIA     |
+| [**L40S**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-l40s)                 | NVIDIA     |
+| [**RTX PRO 6000**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-rtx-pro-6000) | NVIDIA     |
+| [**H100**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-h100)                 | NVIDIA     |
+| [**H200**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-h200)                 | NVIDIA     |
+| [**B200**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-b200)                 | NVIDIA     |
+| [**B300**](../python-sdk/gpu-sandboxes/gpu-types.md#nvidia-b300)                 | NVIDIA     |
+| [**MI355X**](../python-sdk/gpu-sandboxes/gpu-types.md#amd-mi355x)                | AMD        |
 
 ### Mac models
 
 [Mac models](../python-sdk/macos-sandboxes/mac-models.md) are the types of Mac, defined by their chip, memory, and disk. A model decides how much hardware a Mac offers to the sandboxes that run on it.
 
-| **Model**        | **CPU cores** | **Memory** | **Disk**   |
-| ---------------- | --------- | ---------- | ---------- |
-| **Apple M4**     | 10        | 16 GiB     | 80 GiB     |
-| **Apple M4**     | 10        | 24 GiB     | 335 GiB    |
-| **Apple M4 Pro** | 12        | 24 GiB     | 276 GiB    |
-| **Apple M4 Pro** | 12        | 48 GiB     | 236 GiB    |
-| **Apple M5 Pro** | 15        | 24 GiB     | 287 GiB    |
-| **Apple M5 Pro** | 15        | 48 GiB     | 236 GiB    |
+| **Model**                                                                                  | **CPU cores** | **Memory** | **Disk** |
+| ------------------------------------------------------------------------------------------ | ------------- | ---------- | -------- |
+| [**Apple M4**](../python-sdk/macos-sandboxes/mac-models.md#apple-m4-with-16-gib)                      | 10            | 16 GiB     | 80 GiB   |
+| [**Apple M4**](../python-sdk/macos-sandboxes/mac-models.md#apple-m4-with-24-gib)                      | 10            | 24 GiB     | 335 GiB  |
+| [**Apple M4 Pro**](../python-sdk/macos-sandboxes/mac-models.md#apple-m4-pro-with-24-gib)              | 12            | 24 GiB     | 276 GiB  |
+| [**Apple M4 Pro**](../python-sdk/macos-sandboxes/mac-models.md#apple-m4-pro-with-48-gib)              | 12            | 48 GiB     | 236 GiB  |
+| [**Apple M5 Pro**](../python-sdk/macos-sandboxes/mac-models.md#apple-m5-pro-with-24-gib)              | 15            | 24 GiB     | 287 GiB  |
+| [**Apple M5 Pro**](../python-sdk/macos-sandboxes/mac-models.md#apple-m5-pro-with-15-cores-and-48-gib) | 15            | 48 GiB     | 236 GiB  |
+| [**Apple M5 Pro**](../python-sdk/macos-sandboxes/mac-models.md#apple-m5-pro-with-18-cores-and-48-gib) | 18            | 48 GiB     | 236 GiB  |
+| [**Apple M6**](../python-sdk/macos-sandboxes/mac-models.md#apple-m6-with-32-gib)                      | 12            | 32 GiB     | 252 GiB  |
 
 ## Software
 
@@ -199,7 +202,7 @@ Base images are general-purpose images that combine an operating system with the
 
 ## CPU cores
 
-A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a virtual machine sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill virtual machines in cores or in vCPUs.
+A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a sandbox sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill sandboxes in cores or in vCPUs.
 
 | **CPU cores** | **Linux** | **Windows** | **macOS** | **GPU** |
 | --- | --- | --- | --- | --- |
@@ -210,7 +213,7 @@ A CPU core is one processing unit of a processor, which runs its own stream of i
 
 ## Memory
 
-Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the machine stops. A virtual machine gets a share of the memory of its host, which its guest sees as its own physical memory. Cloud platforms size and bill virtual machines in gibibytes of memory.
+Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the sandbox stops. A sandbox gets a share of the memory of its host, which its guest sees as its own physical memory. Cloud platforms size and bill sandboxes in gibibytes of memory.
 
 | **Memory** | **Linux** | **Windows** | **macOS** | **GPU** |
 | --- | --- | --- | --- | --- |
@@ -220,7 +223,7 @@ Memory is the working storage that a processor reads and writes while programs r
 
 ## Storage
 
-Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. A disk on the host belongs to one virtual machine, while network storage can keep files beyond any one virtual machine and be shared between them.
+Storage is the disk space that a sandbox reads and writes, on a disk of its host or on storage that outlives the sandbox. A disk on the host belongs to one sandbox, while network storage can keep files beyond any one sandbox and be shared between them.
 
 | **Storage**                                                   | **Linux** | **Windows** | **macOS** | **GPU** |
 | ------------------------------------------------------------- | --------- | ----------- | --------- | ------- |
@@ -234,7 +237,7 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 
 ## Regions
 
-[Regions](../python-sdk/regions.md) are geographic or logical areas in which sandboxes run. The region of a sandbox sets the physical distance between the sandbox and its users and data, and with it the latency between them. The region also sets where data is stored and processed.
+[Regions](../python-sdk/regions.md) are geographic or logical areas in which sandboxes run. The region of a sandbox sets the physical distance between the sandbox and its users and data, and with it the latency between them.
 
 | **Region**                                                                   | **Multiplier** |
 | ---------------------------------------------------------------------------- | -------------- |
@@ -242,15 +245,19 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 | `├─` **United States**       | 1.15×          |
 | `│  ├─` **US East**          | 1.75×          |
 | `│  │  ├─` **Ashburn**       | 2.0×           |
+| `│  │  ├─` **Birmingham**    | 2.0×           |
 | `│  │  ├─` **Boston**        | 2.0×           |
 | `│  │  ├─` **N. Virginia**   | 2.0×           |
 | `│  │  ├─` **N. Virginia 2** | 2.0×           |
+| `│  │  ├─` **Richmond**      | 2.0×           |
 | `│  │  └─` **Wharton**       | 2.0×           |
 | `│  └─` **US West**          |                |
-| `│     └─` **Fremont 2**     | 2.0×           |
+| `│     ├─` **Fremont 2**     | 2.0×           |
+| `│     └─` **Santa Clara**   | 2.0×           |
 | `└─` **Europe**              | 1.15×          |
 | `   └─` **EU Central**       | 1.75×          |
-| `      └─` **Frankfurt**     | 2.0×           |
+| `      ├─` **Frankfurt**     | 2.0×           |
+| `      └─` **Dublin**        | 2.0×           |
 
 ## Network
 
@@ -261,7 +268,7 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 | [**Block all egress**](../python-sdk/network-limits.md#block-all-egress) | ✓ | ✓ | ✓ | ✓ |
 | [**Allow IPv4 ranges**](../python-sdk/network-limits.md#allow-ipv4-ranges) | ✓ | ✓ | ✓ | ✓ |
 | [**Allow domains**](../python-sdk/network-limits.md#allow-domains) | ✓ | ✓ | ✓ | ✓ |
-| [**Outbound proxy**](../python-sdk/network-limits.md#route-egress-through-a-proxy) | ✓ | ✓ | ✓ | ✓ |
+| [**Outbound proxy**](../python-sdk/network-limits.md#outbound-proxy) | ✓ | ✓ | ✓ | ✓ |
 
 ## Toolbox
 

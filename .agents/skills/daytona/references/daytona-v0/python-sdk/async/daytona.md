@@ -392,6 +392,9 @@ async def start(sandbox: AsyncSandbox, timeout: float = 60) -> None
 
 Starts a Sandbox and waits for it to be ready.
 
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the
+default 60-second timeout. Pass a longer timeout for VM Sandboxes.
+
 **Arguments**:
 
 - `sandbox` _Sandbox_ - The Sandbox to start.
@@ -402,6 +405,14 @@ Starts a Sandbox and waits for it to be ready.
 **Raises**:
 
 - `DaytonaError` - If timeout is negative; If Sandbox fails to start or times out
+
+
+**Example**:
+
+```python
+sandbox = await daytona.get("my-sandbox-id")
+await daytona.start(sandbox, timeout=300)  # VM Sandboxes can take minutes to resume
+```
 
 #### AsyncDaytona.stop
 
@@ -526,9 +537,12 @@ Base parameters for creating a new Sandbox.
 - `volumes` _list[VolumeMount] | None_ - List of volumes mounts to attach to the Sandbox.
 - `secrets` _dict[str, str] | None_ - Map of environment variable name to the name of an existing
   organization Secret to mount into the Sandbox. The env var is set to the Secret's opaque
-  placeholder, not the plaintext; the real value is substituted transparently on outbound
-  requests to the Secret's allowed hosts. Every referenced Secret name must already exist
-  in the organization.
+  placeholder, substituted only in HTTPS request headers to allowed hosts. Every referenced
+  Secret name must already exist in the organization. Provision Secrets from a trusted host
+  or the dashboard before mounting their names. Secrets created with omitted or empty
+  ``hosts`` permit any HTTPS destination. Set a narrow list of exact provider hostnames for
+  every Secret. Keep Daytona client credentials on the trusted host, not in the Sandbox.
+  See ``Secret`` for supported transports and host restrictions.
 - `network_block_all` _bool | None_ - Whether to block all network access for the Sandbox.
 - `kvm` _bool | None_ - Expose KVM (/dev/kvm) inside the sandbox via nested virtualization.
   linux-vm snapshots only. Requires the sandbox_kvm feature for the organization.

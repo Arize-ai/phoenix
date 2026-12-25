@@ -452,30 +452,16 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/usage' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
-### Update experimental configuration
+### Legacy telemetry configuration
 
-Update the experimental configuration for an organization.
+The experimental configuration endpoint rejects the `otel` field. Use [Update OTEL configuration](#update-otel-configuration) to configure collector endpoints and authentication headers.
 
-**API:**
-
-```bash
-curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/experimental-config' \
-  --request PUT \
-  --header 'Content-Type: application/json' \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --data '{
-  "otel": {
-    "endpoint": "http://otel-collector:4317",
-    "headers": {
-      "api-key": "XXX"
-    }
-  }
-}'
-```
 
 ## OpenTelemetry configuration
 
 Manage the OpenTelemetry (OTEL) configuration for an organization. The configuration consists of a collector endpoint and optional headers sent with each export request.
+
+Use a public HTTPS collector endpoint and put credentials in headers, not in the endpoint URL. Configure these values from a trusted administrative environment. Daytona's telemetry exporter uses these credentials; sandbox [Secrets](../python-sdk/secrets.md) do not resolve secret names or placeholders in this configuration.
 
 ### Get OTEL configuration
 
@@ -501,7 +487,17 @@ curl 'https://app.daytona.io/api/organizations/otel-config/by-sandbox-auth-token
 
 ### Update OTEL configuration
 
-Update the OTEL configuration for an organization. `endpoint` is required; `headers` is optional.
+Update the OTEL configuration for an organization. `endpoint` is required; `headers` and the sandbox signal fields are optional.
+
+| **Field**                   | **Description**                                                                                                                                             |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`endpoint`**              | Collector endpoint that receives the telemetry.                                                                                                             |
+| **`headers`**               | Headers sent with each export request.                                                                                                                      |
+| **`sandboxMetricsEnabled`** | Whether metrics reported by the organization's sandboxes are forwarded to the endpoint. Organization-level metrics are forwarded regardless. Default: `true`. |
+| **`sandboxTracesEnabled`**  | Whether traces reported by the organization's sandboxes are forwarded to the endpoint. Default: `true`.                                                       |
+| **`sandboxLogsEnabled`**    | Whether logs reported by the organization's sandboxes are forwarded to the endpoint. Default: `true`.                                                         |
+
+When a sandbox signal field is omitted on update, the current value is kept.
 
 **API:**
 
@@ -511,10 +507,13 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/otel-config' \
   --header 'Content-Type: application/json' \
   --header 'Authorization: Bearer YOUR_API_KEY' \
   --data '{
-  "endpoint": "http://otel-collector:4317",
+  "endpoint": "https://otel-collector.example.com:4318",
   "headers": {
-    "x-api-key": "my-api-key"
-  }
+    "x-api-key": "YOUR_COLLECTOR_API_KEY"
+  },
+  "sandboxMetricsEnabled": true,
+  "sandboxTracesEnabled": true,
+  "sandboxLogsEnabled": true
 }'
 ```
 

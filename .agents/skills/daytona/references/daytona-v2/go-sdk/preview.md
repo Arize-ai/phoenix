@@ -35,7 +35,7 @@ Preview URLs make a service in a sandbox reachable over HTTP from outside the sa
 
 ## Expose ports
 
-Expose ports to make a service in a sandbox reachable from outside it. Exposing a port gives a service in a sandbox an outside address that routes requests to the port.
+Expose ports to make a service in a sandbox reachable from outside it. Anyone who can use an exposed agent UI can exercise its attached credentials. Use a private preview and narrowly scoped provider keys. Outbound [secrets](./secrets.md) do not authenticate incoming preview requests.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox

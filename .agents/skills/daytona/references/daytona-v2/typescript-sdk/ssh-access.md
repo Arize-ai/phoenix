@@ -78,7 +78,7 @@ daytona sandbox ssh {sandboxId} -L 8080:localhost:8080
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<sandbox-id>` | Sets the sandbox to connect to.<br />**Required**<br />**Format:** a sandbox ID |
+| `<sandbox-id>` | Sets the sandbox to connect to.<br />**Required**<br />**Format:** a sandbox ID, or a name that only one sandbox has |
 | `[command]` | Sets the command to run in the sandbox instead of an interactive shell.<br />**Format:** a command and its arguments |
 | `-L` | Forwards a local port to an address that resolves inside the sandbox.<br />**Format:** LOCAL_PORT:HOST:PORT |
 
@@ -249,7 +249,7 @@ ssh -p 2222 -o ServerAliveInterval=3 -o ServerAliveCountMax=2 '<sandboxId>#<toke
 
 > **Notes:**
 >
-> - **Effects:** The gateway closes the connection when the sandbox stops or pauses, and the session cannot resume.
+> - **Effects:** The gateway closes the connection when the sandbox stops or pauses, and the session cannot resume. The gateway also closes a session opened with an API key within about 40 seconds after the key is revoked or rotated.
 > - **Recovery:** On a dropped connection, connect again to start a new session.
 
 ## Host keys
@@ -268,7 +268,7 @@ Getting the sandbox to connect to requires the sandbox read permission, and a to
 
 > **Warning:**
 >
-> Anyone with the SSH command can access the sandbox while its credential is valid. Treat it like a secret. A sandbox access token stays valid until it expires and cannot be revoked. To cut off access through an API key, revoke or rotate the key on the [API keys](./api-keys.md) page.
+> Anyone with the SSH command can access the sandbox while its credential is valid. Treat it like a secret. A sandbox access token stays valid until it expires and cannot be revoked. To cut off access through an API key, revoke or rotate the key on the [API keys](./api-keys.md) page, which also ends the open sessions of the key.
 
 | **Permission**        | **Grants**                                                     |
 | --------------------- | -------------------------------------------------------------- |

@@ -2,11 +2,11 @@
 
 Geographic locations where sandboxes run.
 
-Regions are geographic or logical areas in which sandboxes run. The region of a sandbox sets the physical distance between the sandbox and its users and data, and with it the latency between them. The region also sets where data is stored and processed.
+Regions are geographic or logical areas in which sandboxes run. The region of a sandbox sets the physical distance between the sandbox and its users and data, and with it the latency between them.
 
 Daytona runs every sandbox in a **region**. Regions nest, so a broad region covers narrower ones. A sandbox created in a broad region runs in one of the narrower regions inside it.
 
-Use a region to place sandboxes close to their users and data, or to keep data in one jurisdiction. To run sandboxes on your own hosts, use a [bring-your-own-compute](./bring-your-own-compute.md) region instead.
+Use a region to place sandboxes close to their users and data. To run sandboxes on your own hosts, use [bring your own compute](./bring-your-own-compute.md).
 
 | **Region**                                                                   | **ID**             | **Multiplier** |
 | ---------------------------------------------------------------------------- | ------------------ | -------------- |
@@ -14,47 +14,34 @@ Use a region to place sandboxes close to their users and data, or to keep data i
 | `├─` **United States**       | `us`               | 1.15×          |
 | `│  ├─` **US East**          | `us-east`          | 1.75×          |
 | `│  │  ├─` **Ashburn**       | `us-east-ash-1`    | 2.0×           |
+| `│  │  ├─` **Birmingham**    | `us-east-bhm-1`    | 2.0×           |
 | `│  │  ├─` **Boston**        | `us-east-bos-1`    | 2.0×           |
 | `│  │  ├─` **N. Virginia**   | `us-east-iad-1`    | 2.0×           |
 | `│  │  ├─` **N. Virginia 2** | `us-east-iad-2`    | 2.0×           |
+| `│  │  ├─` **Richmond**      | `us-east-ric-1`    | 2.0×           |
 | `│  │  └─` **Wharton**       | `us-east-wha-1`    | 2.0×           |
 | `│  └─` **US West**          | `us-west`          |                |
-| `│     └─` **Fremont 2**     | `us-west-fre-2`    | 2.0×           |
+| `│     ├─` **Fremont 2**     | `us-west-fre-2`    | 2.0×           |
+| `│     └─` **Santa Clara**   | `us-west-scl-2`    | 2.0×           |
 | `└─` **Europe**              | `eu`               | 1.15×          |
 | `   └─` **EU Central**       | `eu-central`       | 1.75×          |
-| `      └─` **Frankfurt**     | `eu-central-fra-1` | 2.0×           |
+| `      ├─` **Frankfurt**     | `eu-central-fra-1` | 2.0×           |
+| `      └─` **Dublin**        | `eu-west-dub-1`    | 2.0×           |
 
 ## Contents
 
-- [Use cases](#use-cases)
-- [Create sandboxes in a region](#create-sandboxes-in-a-region)
+- [Earth](#earth)
 - [Operations](#operations)
 - [Permissions](#permissions)
 
-## Use cases
+## Earth
 
-Regions are chosen when the place where a sandbox runs matters for its users, its data, or its price.
-
-- **Low latency for users.** A sandbox that serves users or agents in one area runs in a region close to them. The region sets the physical distance between the sandbox and its users, and with it the latency.
-
-- **Data residency.** Data that must stay in one jurisdiction is processed in a sandbox in a region there. The region sets where the data of the sandbox is stored and processed.
-
-- **Location-independent work.** Work that does not depend on where it runs goes to the broadest region. A broad region leaves the choice of location to the platform.
-
-- **Your own hosts.** An organization runs sandboxes on its own hosts in a bring-your-own-compute (BYOC) region.
-
-## Create sandboxes in a region
-
-Create sandboxes in a region to run them in a chosen geographic area. Placement is the choice of the host that a new sandbox starts and runs on.
+Earth is the broadest region, with every other region inside it.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
 3. Select the region in **Region**
 4. Click **Create Sandbox**
-
-### Earth
-
-Earth is the broadest region, with every other region inside it.
 
 **main.go:**
 
@@ -87,7 +74,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
@@ -95,7 +82,7 @@ func main() {
 
 ### United States
 
-The United States is a country region inside Earth, with US East inside it.
+The United States is a country region inside Earth, with US East and US West inside it.
 
 **main.go:**
 
@@ -128,13 +115,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
 > - **Effects:** The sandbox runs in one narrower region inside the United States, and its region ID names that region, not `us`.
 
-### US East
+#### US East
 
 US East is the region of the eastern United States, with its city regions inside it.
 
@@ -169,13 +156,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
 > - **Effects:** The sandbox runs in one narrower region inside US East, and its region ID names that region, not `us-east`.
 
-### Ashburn
+##### Ashburn
 
 Ashburn is a city region in Virginia, inside US East.
 
@@ -210,9 +197,46 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
-### Boston
+##### Birmingham
+
+Birmingham is a city region in Alabama, inside US East.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Create a sandbox in Birmingham
+	// [!code word:us-east-bhm-1:1]
+	_, err = client.Create(ctx, "", &daytona.CreateOptions{Region: "us-east-bhm-1"}) // [!code highlight] [!code word:Region:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+
+##### Boston
 
 Boston is a city region in Massachusetts, inside US East.
 
@@ -247,9 +271,9 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
-### N. Virginia
+##### N. Virginia
 
 N. Virginia is a city region in northern Virginia, inside US East.
 
@@ -284,9 +308,9 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
-### N. Virginia 2
+##### N. Virginia 2
 
 N. Virginia 2 is a second city region in northern Virginia, inside US East.
 
@@ -321,7 +345,159 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+
+##### Richmond
+
+Richmond is a city region in Virginia, inside US East.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Create a sandbox in Richmond
+	// [!code word:us-east-ric-1:1]
+	_, err = client.Create(ctx, "", &daytona.CreateOptions{Region: "us-east-ric-1"}) // [!code highlight] [!code word:Region:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+
+##### Wharton
+
+Wharton is a city region inside US East.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Create a sandbox in Wharton
+	// [!code word:us-east-wha-1:1]
+	_, err = client.Create(ctx, "", &daytona.CreateOptions{Region: "us-east-wha-1"}) // [!code highlight] [!code word:Region:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+
+#### US West
+
+US West is the region of the western United States, with its city regions inside it.
+
+##### Fremont 2
+
+Fremont 2 is a city region in California, inside US West.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Create a sandbox in Fremont 2
+	// [!code word:us-west-fre-2:1]
+	_, err = client.Create(ctx, "", &daytona.CreateOptions{Region: "us-west-fre-2"}) // [!code highlight] [!code word:Region:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+
+##### Santa Clara
+
+Santa Clara is a city region in California, inside US West.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Create a sandbox in Santa Clara
+	// [!code word:us-west-scl-2:1]
+	_, err = client.Create(ctx, "", &daytona.CreateOptions{Region: "us-west-scl-2"}) // [!code highlight] [!code word:Region:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ### Europe
 
@@ -358,15 +534,15 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
 > - **Effects:** The sandbox runs in one narrower region inside Europe, and its region ID names that region, not `eu`.
 
-### EU Central
+#### EU Central
 
-EU Central is the region of central Europe, with Frankfurt inside it.
+EU Central is the region of central Europe, with its city regions inside it.
 
 **main.go:**
 
@@ -399,13 +575,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 > **Notes:**
 >
 > - **Effects:** The sandbox runs in one narrower region inside EU Central, and its region ID names that region, not `eu-central`.
 
-### Frankfurt
+##### Frankfurt
 
 Frankfurt is a city region in Germany, inside EU Central.
 
@@ -440,7 +616,44 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+
+##### Dublin
+
+Dublin is a city region in Ireland, inside EU Central.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Create a sandbox in Dublin
+	// [!code word:eu-west-dub-1:1]
+	_, err = client.Create(ctx, "", &daytona.CreateOptions{Region: "eu-west-dub-1"}) // [!code highlight] [!code word:Region:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ## Operations
 

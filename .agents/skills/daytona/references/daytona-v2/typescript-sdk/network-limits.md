@@ -6,14 +6,17 @@ Network limits are rules that decide which network destinations a sandbox can re
 
 Daytona applies network limits to the outbound traffic of each sandbox, so code inside it reaches only the destinations that its policy allows. The policy belongs to one sandbox, so other sandboxes of the project keep their own limits.
 
-Use network limits to keep untrusted code or an agent from reaching hosts it was not given. Code from users and agents then runs with only the network access that its task needs.
+Use network limits to keep untrusted code or an agent from reaching hosts it was not given. A [secret host allowlist](./secrets.md#host-allowlist) controls credential substitution, not network access. Use both when code needs a credential and restricted destinations.
 
 ## Contents
 
 - [Use cases](#use-cases)
+- [Default network access](#default-network-access)
 - [Create sandboxes with network restrictions](#create-sandboxes-with-network-restrictions)
+- [Outbound proxy](#outbound-proxy)
 - [Network allow list format](#network-allow-list-format)
 - [Domain allow list format](#domain-allow-list-format)
+- [HTTPS interception](#https-interception)
 - [Operations](#operations)
 - [Permissions](#permissions)
 
@@ -32,6 +35,16 @@ Network limits are used when code in a sandbox must not reach arbitrary hosts.
 - **Restrict after setup.** A sandbox installs its dependencies with open egress, and its policy is updated to block all egress before untrusted code runs. The sandbox stays in place through the update.
 
 - **Corporate egress gateways.** A sandbox sends its web traffic through a forward proxy that the organization runs, so its requests leave from the proxy. The proxy credentials stay in a project secret and never enter the sandbox.
+
+## Default network access
+
+Default network access is the traffic that a sandbox can send and receive before a policy or an exposed port changes it. It is part of the [network isolation](./isolation.md#network-isolation) of the sandbox. A sandbox reaches a private network through a [VPN connection](./vpn-connections.md).
+
+| **Direction**           | **Default**                    | **Controls**                                                                                                                                              |
+| ----------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sandbox to internet** | Open egress                    | [Network policy](#create-sandboxes-with-network-restrictions)                                                                                             |
+| **Internet to sandbox** | Closed until a port is exposed | [Preview URLs](./preview.md) (token-authenticated unless an endpoint is made public) and [SSH](./ssh-access.md)                                         |
+| **Sandbox to sandbox**  | No shared network              | None. Sandboxes reach each other only through exposed endpoints.                                                                                          |
 
 ## Create sandboxes with network restrictions
 
@@ -152,13 +165,42 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 | --- | --- |
 | `networkPolicy.allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](#domain-allow-list-format)<br />**Only with:** blockAll `true` or not set |
 
-### Route egress through a proxy
+### Pass through domains
 
-Route egress through a proxy to send the web traffic of a sandbox through a forward proxy, such as a corporate gateway. A forward proxy makes each request on behalf of its client, so the destination sees the address of the proxy instead of the address of the client.
+Pass through domains to let clients that pin certificates or require HTTP/2 reach allowed hosts without [HTTPS interception](#https-interception).
 
-#### Proxy without credentials
+```typescript
+import { Daytona } from '@daytona/sdk'
 
-Route egress through a proxy without credentials when the proxy accepts every request from the sandbox.
+const daytona = new Daytona()
+
+// Relay HTTPS to api.example.com without interception
+const sandbox = await daytona.v2.create({ // [!code highlight]
+  networkPolicy: { // [!code highlight]
+    allowDomains: ['pypi.org', 'api.example.com'], // [!code highlight]
+    passthroughDomains: ['api.example.com'], // [!code highlight] [!code word:passthroughDomains:1]
+  }, // [!code highlight]
+}) // [!code highlight]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `networkPolicy.allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](#domain-allow-list-format)<br />**Only with:** blockAll `true` or not set |
+| `networkPolicy.passthroughDomains` | Relays HTTPS connections on port 443 to allowed domains without HTTPS interception.<br />**Default:** `[]`, which intercepts every allowed domain<br />**Format:** entries of allowDomains, written as there<br />**Only with:** allowDomains |
+
+> **Notes:**
+>
+> - **Compatibility:** Passthrough domains work on every sandbox type except Windows.
+> - **Limits:** A passthrough domain cannot overlap the allowed domains of a secret attached to the sandbox, and a secret that overlaps a passthrough domain cannot be attached later.
+> - **Effects:** The proxy relays each connection by its server name without decrypting it, so it neither checks its HTTP requests nor substitutes secrets in it. Code in the sandbox can then reach other hosts that share the TLS endpoint of a passthrough domain.
+
+## Outbound proxy
+
+An outbound proxy is a forward proxy, such as a corporate gateway, that the web traffic of a sandbox passes through. It makes each request on behalf of the sandbox, so the destination sees the address of the proxy instead of the address of the sandbox.
+
+### Proxy without credentials
+
+Use an outbound proxy without credentials when the proxy accepts every request from the sandbox.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -178,9 +220,9 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 >
 > - **Effects:** Traffic from a sandbox to addresses on the network allow list skips the proxy.
 
-#### Proxy with credentials
+### Proxy with credentials
 
-Route egress through a proxy with credentials when the proxy asks for a username and password.
+Use an outbound proxy with credentials when the proxy asks for a username and password.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -207,6 +249,7 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 > **Notes:**
 >
 > - **Prerequisites:** The secret that credentialsSecret names must list the proxy host in its allowed domains, or `["*"]` for a proxy at an IP address.
+> - **Limits:** After you [update the secret](./secrets.md#update-a-secret), a running sandbox keeps the previous credentials until its next start or resume. To apply the new credentials sooner, send the current policy again with [update network policy](#update-network-policy), which can interrupt open connections.
 > - **Effects:** The proxy credentials never enter the sandbox. Traffic from a sandbox to addresses on the network allow list skips the proxy.
 
 ## Network allow list format
@@ -255,12 +298,8 @@ Use the domain allow list to let a sandbox reach only the services it names. For
 | **Case-insensitive**      | Entries are lowercased before matching.                                                                                                                    |
 | **Whitespace is ignored** | Entries are trimmed, and an empty entry returns `400`.                                                                                                     |
 | **Empty list**            | An empty domain allow list also turns blocking on.                                                                                                         |
-| **Proxy protocol**        | The proxy handles HTTP/1.1 on ports 80 and 443, so a client that requires HTTP/2 fails.                                                                   |
-| **Proxy certificates**    | The proxy terminates TLS with a certificate authority installed in the sandbox, which clients that read the files and variables under [certificate trust](./secrets.md#certificate-trust) trust without configuration. |
-| **Certificate issuer**    | HTTPS responses through the proxy carry a certificate issued by its certificate authority instead of the destination's, so a client that pins certificates or trusts only its own store fails.                                   |
+| **HTTPS interception**    | A domain allow list turns on [HTTPS interception](#https-interception) for the web traffic of the sandbox.                                                |
 | **Requests by address**   | An HTTP request to an IP address returns status 403, even when the address is on the network allow list, and an HTTPS request to an IP address fails the TLS handshake. |
-| **UDP on port 443**       | The sandbox blocks UDP traffic on port 443 whenever its web traffic passes through the proxy.                                                             |
-| **Proxy without domains** | A policy without a domain allow list routes ports 80 and 443 through the proxy only when the sandbox has [secrets](./secrets.md) or the policy has an outbound proxy. |
 | **Max 128 entries**       | The two allow lists hold at most 128 entries combined, and duplicate entries count toward the limit as sent but are stored once.                          |
 
 | **Example**          | **Value**                                           |
@@ -268,6 +307,30 @@ Use the domain allow list to let a sandbox reach only the services it names. For
 | **Single domain**    | `example.com`                                       |
 | **Wildcard domain**  | `*.daytona.io`                                      |
 | **Multiple domains** | `["example.com", "*.daytona.io", "api.openai.com"]` |
+
+## HTTPS interception
+
+HTTPS interception is the decryption of HTTPS traffic by a proxy between a client and its destination. The proxy ends the encrypted connection of the client, reads each request, and opens a second encrypted connection to the destination.
+
+The HTTPS interception of a sandbox is the work of an interception proxy that runs outside the sandbox. The proxy checks the hostname of each request against the domain allow list, and replaces the placeholders of [secrets](./secrets.md) with their values.
+
+Plan for HTTPS interception when code in a sandbox uses a client that pins certificates or requires HTTP/2. To restrict destinations without it, use a [network allow list](#network-allow-list-format) in a sandbox that has no secrets, or [pass the domain through](#pass-through-domains). Each client then keeps its own encrypted connection to the destination.
+
+| **Configuration**       | **Intercepted** | **Description**                                                                                                                  |
+| ----------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Domain allow list**   | ✓               | The proxy decrypts HTTPS traffic to check the hostname of each request.                                                          |
+| **Secrets**             | ✓               | The proxy decrypts HTTPS traffic to every host, not only to the allowed hosts of the secrets.                                    |
+| **Outbound proxy only** | ✗               | HTTPS traffic reaches the [outbound proxy](#outbound-proxy) without decryption, so TLS stays end to end.                         |
+| **Passthrough domains** | ✗               | HTTPS traffic on port 443 to a [passthrough domain](#pass-through-domains) is relayed by its server name without decryption.     |
+| **Network allow list only** | ✗           | HTTPS traffic goes directly to the allowed addresses.                                                                            |
+
+| **Rule**               | **Description**                                                                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ports**              | The interception proxy handles traffic on ports 80 and 443 only.                                                                                                                               |
+| **HTTP/2**             | The interception proxy speaks HTTP/1.1, so a client that also offers HTTP/1.1 uses it, and a client that offers only HTTP/2 fails.                                                             |
+| **Certificate issuer** | HTTPS responses carry a certificate from the certificate authority of the interception proxy instead of the destination's, so a client that pins certificates or trusts only its own store fails. |
+| **Certificate trust**  | The certificate authority is installed in the sandbox, and clients that read the files and variables under [certificate trust](./secrets.md#certificate-trust) trust it without configuration. |
+| **UDP on port 443**    | The sandbox blocks UDP traffic on port 443, which HTTP/3 uses, under interception and also with an outbound proxy only.                                                                       |
 
 ## Operations
 
@@ -313,8 +376,8 @@ console.log(updated.status) // pending until the sandbox applies it
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `networkPolicy` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** blockAll, allowDomains, allowCidrs, and outboundProxy, as at [create](#create-sandboxes-with-network-restrictions) |
-| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** url and credentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy) |
+| `networkPolicy` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** blockAll, allowDomains, allowCidrs, outboundProxy, and passthroughDomains, as at [create](#create-sandboxes-with-network-restrictions) |
+| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** url and credentialsSecret, as in [outbound proxy](#outbound-proxy) |
 | `ifMatch` | Sets the revision token of the policy that the update replaces.<br />**Required**<br />**Format:** the etag field of the last get or update |
 
 > **Notes:**
@@ -391,7 +454,7 @@ python3 -c "import urllib.request as u; print(u.urlopen('https://example.com', t
 
 Network policies belong to a sandbox and use the sandbox permissions of its project. Two permissions govern access, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A policy that names a secret for the [proxy credentials](#route-egress-through-a-proxy) also needs the secrets read permission, except in an update that keeps the secret and proxy address of the current policy. The [audit logs](./audit-logs.md) record network policy updates.
+A policy that names a secret for the [proxy credentials](#outbound-proxy) also needs the secrets read permission, except in an update that keeps the secret and proxy address of the current policy. An update that sets [passthrough domains](#pass-through-domains) on a sandbox with secrets also needs it. The [audit logs](./audit-logs.md) record network policy updates.
 
 | **Permission**        | **Grants**                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------- |

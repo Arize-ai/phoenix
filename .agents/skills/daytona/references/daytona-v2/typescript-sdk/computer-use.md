@@ -318,7 +318,13 @@ await sandbox.computerUse.mouse.click({ x: 100, y: 200 }); // [!code highlight] 
 | `x` | Sets the horizontal coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `y` | Sets the vertical coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `button` | Sets the mouse button.<br />**Default:** `'left'`<br />**Value:** `left`, `right`, or `middle` |
+| `clicks` | Sets the number of clicks and overrides `double`.<br />**Default:** `1`, or `2` when `double` is `true`<br />**Minimum:** `1`<br />**Maximum:** `10` |
 | `double` | Makes the click a double click.<br />**Default:** `false` |
+| `modifiers` | Sets the modifier keys to hold during the clicks.<br />**Value:** `ctrl`, `alt`, `shift`, or `cmd` |
+
+> **Notes:**
+>
+> - **Effects:** The request releases a mouse button that a [hold](#hold-a-button) keeps down before it clicks. A modifier key that a [held key](#hold-a-key) keeps down stays down after the clicks.
 
 ### Move
 
@@ -368,10 +374,65 @@ console.log(`Drag ended at ${result.x}, ${result.y}`);
 | `endX` | Sets the horizontal end coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `endY` | Sets the vertical end coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `button` | Sets the mouse button to hold.<br />**Default:** `'left'`<br />**Value:** `left`, `right`, or `middle` |
+| `modifiers` | Sets the modifier keys to hold during the drag.<br />**Value:** `ctrl`, `alt`, `shift`, or `cmd` |
+
+> **Notes:**
+>
+> - **Effects:** The request releases a mouse button that a [hold](#hold-a-button) keeps down before it drags. A modifier key that a [held key](#hold-a-key) keeps down stays down after the drag.
+
+### Hold a button
+
+Hold a button to press a mouse button and keep it down across later operations. Programs use a held button to build a drag from separate moves, or to press on an element for as long as an application needs.
+
+```typescript
+import { Daytona } from '@daytona/sdk';
+
+const daytona = new Daytona();
+const sandbox = await daytona.v2.create();
+await sandbox.computerUse.start();
+
+const result = await sandbox.computerUse.mouse.down({ x: 100, y: 200, button: 'left' }); // [!code highlight] [!code word:computerUse.mouse.down:1]
+console.log(`Button held at ${result.x}, ${result.y}`);
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `button` | Sets the mouse button to hold.<br />**Default:** `'left'`<br />**Value:** `left`, `right`, or `middle` |
+| `x` | Sets the horizontal coordinate in screen pixels to move the pointer to first.<br />**Default:** the current pointer position<br />**Only with:** `y` |
+| `y` | Sets the vertical coordinate in screen pixels to move the pointer to first.<br />**Default:** the current pointer position<br />**Only with:** `x` |
+
+> **Notes:**
+>
+> - **Effects:** The button stays down until a [release](#release-a-button), or until the desktop stops or restarts. Holding a button that is already down does nothing.
+
+### Release a button
+
+Release a button to let go of a mouse button that a hold keeps down. A hold and a release at two points make a drag from separate operations.
+
+```typescript
+import { Daytona } from '@daytona/sdk';
+
+const daytona = new Daytona();
+const sandbox = await daytona.v2.create();
+await sandbox.computerUse.start();
+
+const result = await sandbox.computerUse.mouse.up({ x: 150, y: 250, button: 'left' }); // [!code highlight] [!code word:computerUse.mouse.up:1]
+console.log(`Button released at ${result.x}, ${result.y}`);
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `button` | Sets the mouse button to release.<br />**Default:** `'left'`<br />**Value:** `left`, `right`, or `middle` |
+| `x` | Sets the horizontal coordinate in screen pixels to move the pointer to first.<br />**Default:** the current pointer position<br />**Only with:** `y` |
+| `y` | Sets the vertical coordinate in screen pixels to move the pointer to first.<br />**Default:** the current pointer position<br />**Only with:** `x` |
+
+> **Notes:**
+>
+> - **Effects:** Releasing a button that is not held does nothing.
 
 ### Scroll
 
-Scroll to turn the mouse wheel over a point on the screen. The application under the pointer decides how far one turn of the wheel moves its content.
+Scroll to turn the mouse wheel over a point on the screen, vertically or horizontally. The application under the pointer decides how far one turn of the wheel moves its content.
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
@@ -388,8 +449,13 @@ console.log(result.success);
 | --- | --- |
 | `x` | Sets the horizontal coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
 | `y` | Sets the vertical coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767` |
-| `direction` | Sets the scroll direction.<br />**Required**<br />**Value:** `up` or `down` |
+| `direction` | Sets the scroll direction.<br />**Required**<br />**Value:** `up`, `down`, `left`, or `right` |
 | `amount` | Sets the number of wheel ticks.<br />**Default:** `1`<br />**Minimum:** `0`<br />**Maximum:** `100` |
+| `modifiers` | Sets the modifier keys to hold during the scroll.<br />**Value:** `ctrl`, `alt`, `shift`, or `cmd` |
+
+> **Notes:**
+>
+> - **Effects:** A modifier key that a [held key](#hold-a-key) keeps down stays down after the scroll.
 
 ### Get position
 
@@ -448,6 +514,10 @@ await sandbox.computerUse.keyboard.key({ key: 'enter' }); // [!code highlight] [
 | `key` | Sets the key to press.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name |
 | `modifiers` | Sets the modifier keys to hold during the press, in order.<br />**Value:** `ctrl`, `alt`, `shift`, or `cmd` |
 
+> **Notes:**
+>
+> - **Effects:** A modifier key that a [held key](#hold-a-key) keeps down stays down after the press.
+
 ### Press a hotkey
 
 Press a hotkey to send a combination of keys as one command. A hotkey, such as Ctrl+C, is a chord of modifier keys and one key, pressed together.
@@ -466,13 +536,59 @@ await sandbox.computerUse.keyboard.hotkey({ keys: 'ctrl+c' }); // [!code highlig
 | --- | --- |
 | `keys` | Sets the key combination to press.<br />**Required**<br />**Format:** [supported key](#supported-keys) names joined by plus signs, with the key last |
 
+### Hold a key
+
+Hold a key to press a key and keep it down across later operations. A held modifier key, such as Shift, changes the clicks, drags, scrolls, and key presses that follow it.
+
+```typescript
+import { Daytona } from '@daytona/sdk';
+
+const daytona = new Daytona();
+const sandbox = await daytona.v2.create();
+await sandbox.computerUse.start();
+
+await sandbox.computerUse.keyboard.down({ key: 'shift' }); // [!code highlight] [!code word:computerUse.keyboard.down:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `key` | Sets the key to hold.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name |
+
+> **Notes:**
+>
+> - **Compatibility:** On macOS, a character works only when the US keyboard layout has a key for it.
+> - **Effects:** The key stays down until a [release](#release-a-key), or until the desktop stops or restarts. Holding a key that is already down does nothing.
+
+### Release a key
+
+Release a key to let go of a key that a hold keeps down. A held modifier key changes the key presses and mouse operations that follow it until its release.
+
+```typescript
+import { Daytona } from '@daytona/sdk';
+
+const daytona = new Daytona();
+const sandbox = await daytona.v2.create();
+await sandbox.computerUse.start();
+
+await sandbox.computerUse.keyboard.up({ key: 'shift' }); // [!code highlight] [!code word:computerUse.keyboard.up:1]
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `key` | Sets the key to release.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name |
+
+> **Notes:**
+>
+> - **Compatibility:** On macOS, a character works only when the US keyboard layout has a key for it.
+> - **Effects:** Releasing a key that is not held does nothing.
+
 ### Supported keys
 
 Key names are the words that identify keys in keyboard input, such as enter for the Enter key. A key name stands for a physical key, while a single character stands for the key that produces it.
 
 The key names of a sandbox desktop are the vocabulary that its key presses and hotkeys share, so one name presses the same key in both. The application with focus receives a named key as it would a key from a physical keyboard.
 
-Use these names for the key of a [press](#press) and for each key of a [hotkey](#press-a-hotkey). For a character outside the keymap of the display, use [type](#type) instead.
+Use these names for the key of a [press](#press), a [hold](#hold-a-key), or a [release](#release-a-key), and for each key of a [hotkey](#press-a-hotkey). For a character outside the keymap of the display, use [type](#type) instead.
 
 | **Category**  | **Keys**                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |

@@ -349,7 +349,9 @@ the context, are not uploaded.
 - `path` - str | Path: The path to the Dockerfile.
 - `strict_context` - bool: When True, a COPY source that resolves outside the Dockerfile's
   directory is rejected instead of read. Sources that legitimately live elsewhere
-  belong in add_local_file or add_local_dir.
+  belong in add_local_file or add_local_dir. The Dockerfile itself is covered too:
+  a Dockerfile that resolves outside its own directory, for example a symbolic link
+  to a file elsewhere, is rejected before it is read.
 
 
 **Returns**:

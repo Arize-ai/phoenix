@@ -124,17 +124,8 @@ puts content # done
 
 A memory snapshot, also called a hot snapshot, saves the filesystem and memory of a started Windows sandbox. A sandbox created from a memory snapshot starts with its processes and open applications already running.
 
-**API:**
-
-```bash
-curl 'https://app.daytona.io/api/sandbox/{sandboxIdOrName}/snapshot' \
-  --request POST \
-  --header 'Content-Type: application/json' \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --data '{
-  "name": "my-windows-hot-snapshot",
-  "includeMemory": true
-}'
+```ruby
+sandbox.create_snapshot(name: 'my-windows-hot-snapshot', timeout: 300, include_memory: true)
 ```
 
 ## Filesystem persistence
@@ -294,11 +285,13 @@ Pause and resume a sandbox.
 
 The filesystem and memory state are preserved, and CPU is no longer consumed.
 
+Resuming a Windows sandbox can take minutes, longer than the default start timeout of 60 seconds. Pass a longer timeout when you start a paused sandbox.
+
 ```ruby
 sandbox.pause
 
 # Resume the paused sandbox
-sandbox.start
+sandbox.start(300)
 ```
 
 ### Fork
