@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     TOOL_RESPONSE_HANDLING_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -93,14 +93,14 @@ class ToolResponseHandlingEvaluator(ClassificationEvaluator):
     DIRECTION = TOOL_RESPONSE_HANDLING_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class ToolResponseHandlingInputSchema(BaseModel):
-        input: str = Field(description="The user query or conversation context.")
-        tool_call: str = Field(
+        input: SmartString = Field(description="The user query or conversation context.")
+        tool_call: SmartString = Field(
             description="The tool invocation(s) made by the agent, including arguments."
         )
-        tool_result: str = Field(
+        tool_result: SmartString = Field(
             description="The tool's response (data, errors, or partial results)."
         )
-        output: str = Field(
+        output: SmartString = Field(
             description="The agent's handling after receiving the tool result "
             "(may include retries, follow-ups, or final response)."
         )

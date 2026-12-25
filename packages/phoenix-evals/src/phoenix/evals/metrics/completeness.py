@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     COMPLETENESS_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -70,7 +70,7 @@ class CompletenessEvaluator(ClassificationEvaluator):
     DIRECTION = COMPLETENESS_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class CompletenessInputSchema(BaseModel):
-        conversation: str = Field(
+        conversation: SmartString = Field(
             description=(
                 "The full conversation record to judge, including turns, "
                 "tool calls, and tool results. Include tools for agent traces "

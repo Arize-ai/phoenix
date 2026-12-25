@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     RETRIEVAL_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -81,8 +81,8 @@ class RetrievalRelevanceEvaluator(ClassificationEvaluator):
     DIRECTION = RETRIEVAL_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class RetrievalRelevanceInputSchema(BaseModel):
-        input: str = Field(description="The request the retrieval was serving.")
-        context: str = Field(
+        input: SmartString = Field(description="The request the retrieval was serving.")
+        context: SmartString = Field(
             description="The external information retrieved during the step, all items joined."
         )
 

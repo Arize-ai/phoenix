@@ -7,9 +7,13 @@ Covers:
 - kwargs forwarding (e.g. temperature)
 """
 
+import json
+
 import pytest
+from pydantic import ValidationError
 
 from phoenix.evals._criteria import ClassificationResponse, ClassificationResult
+from phoenix.evals.evaluators import bind_evaluator
 from phoenix.evals.llm.prompts import PromptTemplate
 from phoenix.evals.metrics.completeness import CompletenessEvaluator
 from phoenix.evals.metrics.conciseness import ConcisenessEvaluator
@@ -25,6 +29,7 @@ from phoenix.evals.metrics.sentiment import SentimentEvaluator
 from phoenix.evals.metrics.tool_invocation import ToolInvocationEvaluator
 from phoenix.evals.metrics.tool_response_handling import ToolResponseHandlingEvaluator
 from phoenix.evals.metrics.tool_selection import ToolSelectionEvaluator
+from phoenix.evals.metrics.toxicity import ToxicityEvaluator
 from phoenix.evals.metrics.user_friction import UserFrictionEvaluator
 
 # ---------------------------------------------------------------------------
@@ -319,3 +324,121 @@ def test_document_relevance_evaluator_warns_with_migration_guidance() -> None:
     assert "unrelated" in message
     assert "irrelevant" in message
     assert "next major release" in message
+
+
+# ---------------------------------------------------------------------------
+# Tests: SmartString coercion on built-in ClassificationEvaluator schemas
+# ---------------------------------------------------------------------------
+
+ALL_CLASSIFICATION_EVALUATORS = [
+    *ALL_EVALUATORS,
+    pytest.param(
+        ToxicityEvaluator,
+        {"text": "Hello world"},
+        id="ToxicityEvaluator",
+    ),
+]
+
+
+class _FirstLabelRecordingLLM:
+    """Stub LLM that returns the first choice label and records the rendered prompt."""
+
+    def __init__(self) -> None:
+        self.provider = "openai"
+        self.model = "test-model"
+        self.last_prompt = None
+
+    def generate_classifications(self, prompt, criteria, include_explanation=True, method=None):
+        self.last_prompt = prompt
+        return ClassificationResponse(
+            results={
+                name: ClassificationResult(
+                    label=next(iter(criterion["labels"])),
+                    explanation="mock explanation",
+                )
+                for name, criterion in criteria.items()
+            }
+        )
+
+    async def async_generate_classifications(
+        self, prompt, criteria, include_explanation=True, method=None
+    ):
+        return self.generate_classifications(prompt, criteria, include_explanation, method)
+
+
+class TestSmartStringInputSchema:
+    """Built-in ClassificationEvaluator input schemas accept dict/list values via SmartString."""
+
+    @pytest.mark.parametrize("EvaluatorClass,eval_input", ALL_CLASSIFICATION_EVALUATORS)
+    def test_evaluate_accepts_dict_values_sync(self, EvaluatorClass, eval_input) -> None:
+        """All built-in classification evaluators coerce dict values (e.g. create_dataset rows)."""
+        llm = _FirstLabelRecordingLLM()
+        ev = EvaluatorClass(llm=llm)
+        dict_input = {k: {k: v} for k, v in eval_input.items()}
+
+        scores = ev.evaluate(dict_input)
+
+        assert len(scores) >= 1
+        assert llm.last_prompt is not None
+        prompt_text = "\n".join(message["content"] for message in llm.last_prompt)
+        for k, v in eval_input.items():
+            assert json.dumps({k: v}, ensure_ascii=False) in prompt_text
+
+    @pytest.mark.parametrize("EvaluatorClass,eval_input", ALL_CLASSIFICATION_EVALUATORS)
+    async def test_async_evaluate_accepts_dict_values(self, EvaluatorClass, eval_input) -> None:
+        """Async evaluation also coerces dict values to JSON strings."""
+        llm = _FirstLabelRecordingLLM()
+        ev = EvaluatorClass(llm=llm)
+        dict_input = {k: {k: v} for k, v in eval_input.items()}
+
+        scores = await ev.async_evaluate(dict_input)
+
+        assert len(scores) >= 1
+        assert llm.last_prompt is not None
+        prompt_text = "\n".join(message["content"] for message in llm.last_prompt)
+        for k, v in eval_input.items():
+            assert json.dumps({k: v}, ensure_ascii=False) in prompt_text
+
+    def test_hallucination_nested_dict_and_list_values(self) -> None:
+        """HallucinationEvaluator accepts nested dict/list inputs without ValidationError."""
+        llm = _FirstLabelRecordingLLM()
+        ev = HallucinationEvaluator(llm=llm)
+        nested_input = {
+            "input": {"question": "What is our refund window?", "history": ["User: Hi"]},
+            "output": {"answer": "30 days from delivery."},
+        }
+
+        scores = ev.evaluate(nested_input)
+
+        assert len(scores) == 1
+        assert llm.last_prompt is not None
+        prompt_text = "\n".join(message["content"] for message in llm.last_prompt)
+        assert json.dumps(nested_input["input"], ensure_ascii=False) in prompt_text
+        assert json.dumps(nested_input["output"], ensure_ascii=False) in prompt_text
+
+    def test_bind_evaluator_explicit_input_mapping_still_works(self) -> None:
+        """Explicit input_mapping via bind_evaluator continues to extract nested string fields."""
+        llm = _FirstLabelRecordingLLM()
+        bound = bind_evaluator(
+            evaluator=HallucinationEvaluator(llm=llm),
+            input_mapping={"input": "input.question", "output": "output.answer"},
+        )
+        dataset_row = {
+            "input": {"question": "What is our refund window?"},
+            "output": {"answer": "30 days from delivery."},
+        }
+
+        scores = bound.evaluate(dataset_row)
+
+        assert len(scores) == 1
+        assert llm.last_prompt is not None
+        prompt_text = "\n".join(message["content"] for message in llm.last_prompt)
+        assert "What is our refund window?" in prompt_text
+        assert "30 days from delivery." in prompt_text
+
+    def test_missing_required_field_still_raises_validation_error(self) -> None:
+        """Required fields remain required after switching to SmartString."""
+        ev = HallucinationEvaluator(llm=MockLLM())
+        assert ev.input_schema is not None
+        with pytest.raises(ValidationError):
+            ev.input_schema.model_validate({})
