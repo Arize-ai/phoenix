@@ -24,7 +24,7 @@ Sandboxes are used wherever code must run in a real environment, but you cannot 
 
 ## Create a Linux sandbox
 
-Create a Linux sandbox to get a Linux machine of its own for running code. A new virtual machine boots a guest kernel with a root filesystem from an image, as a server boots from its disk.
+Create a Linux sandbox to get a Linux machine of its own for running code. For supported outbound HTTPS credentials, [attach project secrets](./secrets.md#use-a-secret-in-a-sandbox) instead of putting raw keys in its environment or files. Keep the Daytona API key on the trusted host that creates the sandbox.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -62,12 +62,12 @@ const sandbox = await daytona.v2.create() // [!code highlight] [!code word:creat
 | `networkPolicy.outboundProxy.credentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 | `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `false` |
 | `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp` |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `'earth'`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `'earth'`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the CPU limit |
-| `resources.memoryMib` | Sets the guaranteed memory in MiB.<br />**Default:** `1024`<br />**Minimum:** `512`<br />**Maximum:** the memory limit, or 8 GiB per core of the CPU limit when that is smaller |
+| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `resources.memoryMib` | Sets the guaranteed memory in MiB.<br />**Default:** `1024`<br />**Minimum:** `512`<br />**Maximum:** the memory limit |
 | `resources.diskMib` | Sets the guaranteed writable disk in MiB.<br />**Default:** `512`, or `10240` when the CPU or memory guarantee is set<br />**Minimum:** `10240`<br />**Maximum:** the disk limit |
-| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
 | `resources.memoryMaxMib` | Sets the memory limit in MiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `256`, or `512` with resources.memoryMib<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
 | `resources.diskMaxMib` | Sets the writable disk limit in MiB.<br />**Default:** `262144`, or the disk guarantee when that is larger<br />**Minimum:** `512`, or `10240` with resources.diskMib<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
 | `secrets` | Attaches project secrets by name at sandbox create.<br />**Maximum:** 64 secrets<br />**Format:** secret names, or objects with a name and an optional env, the environment variable that the secret is injected under, which defaults to the name |

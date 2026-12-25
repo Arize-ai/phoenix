@@ -29,6 +29,8 @@ A PTY (Pseudo Terminal) is a virtual terminal interface that allows programs to 
 
 Create an interactive terminal session that can execute commands and handle user input.
 
+Use `envs` for non-sensitive terminal settings such as `TERM` and `LANG`. For external API credentials, [attach named Secrets when creating the sandbox](./secrets.md#use-a-secret-in-a-sandbox), before opening the PTY. Commands can read the inherited placeholder and send it in HTTPS request headers to the Secret's allowed hosts. Do not paste raw keys into `sendInput`, `send_input`, or shell commands. Secrets do not authenticate SSH connections or protocols outside the [substitution scope](./secrets.md#substitution-scope).
+
 ```go
 // Create a PTY session with custom configuration
 handle, err := sandbox.Process.CreatePty(ctx, "my-interactive-session",

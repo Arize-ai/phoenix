@@ -23,6 +23,10 @@ Create a declarative image by defining the dependencies for the sandbox.
 
 Declarative images are cached for 24 hours, and are automatically reused when running the same script. Thus, subsequent runs on the same runner will be almost instantaneous.
 
+Keep runtime credentials out of builder `env()`, Dockerfile `ENV` and `ARG`, build commands, and copied files. These can become part of image layers or build logs. Use builder environment variables only for non-sensitive configuration.
+
+For runtime HTTPS header authentication, [provision a named Secret with exact allowed hosts](./secrets.md#create-a-secret), then mount it when [creating the sandbox](./sandboxes.md#environment-variables). Provisioning requires `manage:secrets`; mounting an existing name requires `write:sandboxes`. Runtime Secrets do not provide credentials to image builds or private registry pulls. Configure [private registry authentication](./snapshots.md#snapshots-from-private-registries) separately.
+
 **Container:**
 
 Create a container sandbox from a declarative image.
@@ -126,7 +130,7 @@ Daytona provides an option to define images programmatically. Chain the methods 
 
 4. **Configure environment**
 
-    Set environment variables and the working directory with `env()` and `workdir()`.
+    Set non-sensitive environment variables and the working directory with `env()` and `workdir()`. Mount runtime credentials through [Secrets](./secrets.md), not builder environment variables.
 
 5. **Install system packages**
 
@@ -179,9 +183,31 @@ Image image = Image.debianSlim("3.12")
     .cmd("/bin/bash");
 ```
 
+### Dependency files
+
+Install Python packages from a `requirements.txt` or `pyproject.toml` file on your machine. For a `pyproject.toml` file, Daytona installs the dependencies of the `[project]` section and the optional dependency groups you select.
+
+
 ### Dockerfile integration
 
 Integrate Dockerfiles and custom Dockerfile commands.
+
+```java
+// Use an existing Dockerfile
+Image image = Image.fromDockerfile("Dockerfile");
+
+// Extend an existing Dockerfile
+image = Image.fromDockerfile("app/Dockerfile").pipInstall("numpy");
+```
+
+### Generated Dockerfile
+
+Get the Dockerfile that Daytona generates from an image definition. Use it to review the build instructions before you create a snapshot or a sandbox from the image.
+
+```java
+Image image = Image.debianSlim("3.12").pipInstall("requests");
+System.out.println(image.getDockerfile());
+```
 
 ## See Also
 - [Python SDK - declarative-builder](../python-sdk/declarative-builder.md)

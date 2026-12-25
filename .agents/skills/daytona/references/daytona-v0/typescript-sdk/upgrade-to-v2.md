@@ -362,7 +362,14 @@ curl 'https://api.daytona.com/migration/v0/sandboxes/{v0SandboxId}/import' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
-The response contains the ID of the Daytona v2 sandbox, the settings that could not be imported, and the names of environment variables that were sandbox secrets on Daytona v0. Set those variables on the imported sandbox.
+The response contains the ID of the Daytona v2 sandbox, the settings that could not be imported, and the names of environment variables that were sandbox secrets on Daytona v0. Before running the imported workload:
+
+1. Recreate each compatible credential as a [Daytona v2 Secret](https://www.daytona.com/docs/secrets#create-a-secret) in the destination project. Use the original environment-variable name as the Secret name and set exact provider hosts as its allowed domains.
+2. [Update the imported sandbox's Secrets](https://www.daytona.com/docs/secrets#update-secrets-in-a-sandbox) using the v2 attachment flow and the revision tag from its last read. The update replaces the full attachment list, so include every Secret the sandbox needs.
+3. Poll the sandbox's Secrets until their status is `applied`, then start new application processes. The update accepts the desired state asynchronously. Already-running processes keep their previous environment.
+4. Confirm the application's authentication flow matches [Daytona v2's substitution scope](https://www.daytona.com/docs/secrets#substitution-scope).
+
+Do not restore these credentials as plaintext environment variables. Daytona v0's organization-scoped Secret names and environment-variable mappings are not imported as Daytona v2 project Secrets.
 
 | **Field**                 | **Description**                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------- |

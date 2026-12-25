@@ -182,7 +182,13 @@ System.out.println(response.getResult());
 
 ### Environment variables
 
-Create a sandbox with environment variables. Use [secrets](./secrets.md) for API keys, tokens, and passwords.
+Use environment variables for non-sensitive configuration, such as log levels and service URLs. For credentials sent in HTTPS headers, mount [named Secrets](./secrets.md) instead of passing raw values through environment variables. Keep the Daytona API key used to create sandboxes on your trusted host, not in sandbox configuration.
+
+Before using the Python or TypeScript example below, provision `github-api-token` in the same organization with `hosts=["api.github.com"]`. Use the [dashboard or a trusted provisioning script](./secrets.md#create-a-secret), which requires `manage:secrets`. The application creating the sandbox needs `write:sandboxes`, but not `manage:secrets`, to mount that existing name.
+
+The Python and TypeScript examples combine ordinary configuration with a map from the sandbox variable `GITHUB_TOKEN` to the stored secret name. That variable contains a placeholder, not the token. Send it unchanged in an HTTPS header to `api.github.com`. Secrets do not resolve in request bodies, query strings, native database connections, or local signing; see [substitution scope](./secrets.md#substitution-scope).
+
+For ordinary configuration through the dashboard:
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click <Button>Create Sandbox</Button>
@@ -205,6 +211,14 @@ public class App {
         }
     }
 }
+```
+
+#### Update environment variables
+
+Set or remove environment variables in a running sandbox. Processes, sessions, and PTY sessions started after the update inherit the change. Processes that are already running keep their environment.
+
+```java
+sandbox.updateEnv(Map.of("LOG_LEVEL", "debug"), List.of("OLD_VAR"));
 ```
 
 ### Regions
@@ -620,6 +634,11 @@ List sandboxes.
 for (Sandbox sandbox : daytona.list()) {
     System.out.println(sandbox.getId());
 }
+
+// Iterate as a stream
+try (Stream<Sandbox> stream = daytona.listStream()) {
+    stream.forEach(sandbox -> System.out.println(sandbox.getId()));
+}
 ```
 
 ### Get sandbox
@@ -628,6 +647,35 @@ Get a sandbox by ID or name.
 
 ```java
 Sandbox sandbox = daytona.get("my-sandbox-id-or-name");
+```
+
+### Refresh sandbox data
+
+Refresh a sandbox object with the current data from Daytona. A sandbox object holds the data from the moment it was created, retrieved, or last refreshed, so its state and other properties can be out of date when the sandbox changes outside your code.
+
+```java
+sandbox.refreshData();
+System.out.println(sandbox.getState());
+```
+
+### Get sandbox directories
+
+Get the home directory of the sandbox user and the working directory of the sandbox. The working directory is the default directory for running commands. It is the `WORKDIR` of the image the sandbox was created from, or the home directory of the sandbox user if the image does not set one.
+
+```java
+String homeDir = sandbox.getUserHomeDir();
+String workDir = sandbox.getWorkDir();
+```
+
+### Get sandbox resource usage
+
+Get the current CPU, memory, and disk usage of a running sandbox. The usage is read directly from the sandbox and is a single current sample. For usage over a period of time, see [collected data](../platform/otel-collection.md#collected-data).
+
+```java
+SandboxMetrics metrics = sandbox.getMetricsLatest();
+System.out.println("CPU: " + metrics.getCpuUsedPct() + "%");
+System.out.println("Memory: " + metrics.getMemUsed() + " of " + metrics.getMemTotal() + " bytes");
+System.out.println("Disk: " + metrics.getDiskUsed() + " of " + metrics.getDiskTotal() + " bytes");
 ```
 
 ### Label sandboxes
@@ -964,6 +1012,9 @@ public class App {
             // Disables the auto-stop feature - default is 15 minutes
             params.setAutoStopInterval(0);
             Sandbox sandbox = daytona.create(params);
+
+            // Update the auto-stop interval on an existing sandbox
+            sandbox.setAutostopInterval(60);
         }
     }
 }
@@ -1104,6 +1155,12 @@ public class App {
             // Auto-archive after a sandbox has been stopped for 1 hour
             params.setAutoArchiveInterval(60);
             Sandbox sandbox = daytona.create(params);
+
+            // Update the auto-archive interval on an existing sandbox
+            sandbox.setAutoArchiveInterval(120);
+
+            // Use the maximum interval
+            sandbox.setAutoArchiveInterval(0);
         }
     }
 }

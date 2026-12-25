@@ -8,6 +8,7 @@
 - [MacModel](#macmodel)
 - [MacResources](#macresources)
 - [MacPrice](#macprice)
+- [MacTermPrice](#mactermprice)
 - [MacCatalogModel](#maccatalogmodel)
 - [MacCatalogRegion](#maccatalogregion)
 - [MacReservation](#macreservation)
@@ -128,6 +129,22 @@ The price of reserving one Mac for a period.
 - `periodCents` _number_
 - `periodSeconds` _number_
 - `currency` _string_
+- `termPrices?` _readonly MacTermPrice\[\]_ - The price of each term on sale for the model (`termDays` on a reservation create); absent when no term is on sale.
+
+***
+
+## MacTermPrice
+
+The price of one reservation term of a Mac model, in its price's currency:
+`days` is the term length (1 or 30), `termCents` the price of one term for
+one Mac rounded up to a whole cent, and `centsPerHour` the term's hourly
+rate (a term bills 24 hours per day).
+
+**Properties**:
+
+- `days` _number_
+- `centsPerHour` _number_
+- `termCents` _number_
 
 ***
 
@@ -185,6 +202,9 @@ A dedicated-Mac reservation. Timestamps are RFC 3339 strings.
 - `rawEndReason?` _string_
 - `origin` _MacReservationOrigin_
 - `rawOrigin` _string_
+- `termDays?` _number_ - The term length in days (1 or 30) the reservation was bought with;
+  automatic renewal adds one term of this length. Absent for a reservation
+  bought with periods.
 
 ***
 

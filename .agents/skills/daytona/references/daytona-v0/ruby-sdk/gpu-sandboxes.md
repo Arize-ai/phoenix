@@ -55,7 +55,7 @@ Daytona provides **GPU sandboxes** for agents doing GPU-accelerated work, such a
 
 GPU sandboxes are on-demand. See [spot GPU sandboxes](#spot) for preemptible GPU capacity. Use the [GPU capacity](#gpu-capacity) endpoint to check available GPU units before creating a sandbox. When no GPU capacity is available, a GPU sandbox waits until capacity frees up.
 
-GPU sandboxes on shared regions run in the [earth region](./regions.md#earth-region). Daytona selects the shared region, ignores the requested target, and reports `earth` as the sandbox `target`. GPU sandboxes on [dedicated](./regions.md#dedicated-regions) and [custom](./regions.md#custom-regions) regions keep their real region ID. To run GPU sandboxes in a specific geographic location, contact [support@daytona.io](mailto:support@daytona.io).
+GPU sandboxes on shared regions report the [earth region](./regions.md#earth-region) as their `target`. When the requested target is omitted or `earth`, Daytona selects a shared region with GPU quota. Explicit shared targets such as `us` and `eu` do not guarantee GPU placement in that geography. GPU sandboxes on [dedicated](./regions.md#dedicated-regions) and [custom](./regions.md#custom-regions) regions keep their real region ID and can be requested by that ID.
 
 **Default:**
 
@@ -196,7 +196,7 @@ If no GPU capacity is available, an on-demand GPU sandbox waits in the **Pending
 
 ### Regions
 
-GPU sandboxes on shared regions run in the [earth region](./regions.md#earth-region). Daytona selects the shared region, ignores the requested target, and reports the earth region as the sandbox target. GPU sandboxes on [dedicated](./regions.md#dedicated-regions) and [custom](./regions.md#custom-regions) regions keep their real region ID. To run GPU sandboxes in a specific geographic location, contact [support@daytona.io](mailto:support@daytona.io).
+GPU sandboxes on shared regions report the [earth region](./regions.md#earth-region) as their `target`. When the requested target is omitted or `earth`, Daytona selects a shared region with GPU quota. Another explicit target requests that region instead. GPU sandboxes on [dedicated](./regions.md#dedicated-regions) and [custom](./regions.md#custom-regions) regions keep their real region ID.
 
 ### Credits
 

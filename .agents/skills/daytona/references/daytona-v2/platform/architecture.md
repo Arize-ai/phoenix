@@ -81,7 +81,7 @@ The sandbox daemon is an agent that runs inside each sandbox so that clients can
 
 The daemon of a sandbox runs as its init process, so every other process in the sandbox starts under it. It is not part of the image, so every sandbox has the same daemon whatever image it starts from.
 
-Call the daemon through the [Toolbox](../api/README.md#toolbox-api) to work with the files and processes of a running sandbox. Each Toolbox area has its own page, from [file system operations](../python-sdk/file-system-operations.md) to [computer use](../python-sdk/computer-use.md). Programs then work inside a sandbox without opening a session in it.
+Call the daemon through the [toolbox](../api/README.md#toolbox-api) to work with the files and processes of a running sandbox. Each toolbox area has its own page, from [file system operations](../python-sdk/file-system-operations.md) to [computer use](../python-sdk/computer-use.md). Programs then work inside a sandbox without opening a session in it.
 
 ### Proxy
 

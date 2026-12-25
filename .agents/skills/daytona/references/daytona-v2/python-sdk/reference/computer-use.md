@@ -545,6 +545,15 @@ Synchronous KeyboardService.
 def __init__() -> None
 ```
 
+#### KeyboardService.down
+
+```python
+def down(*, key: str) -> None
+```
+
+Press `key` (a modifier included) and hold it until `up`, or until the
+desktop stops or restarts. Pressing a key that is already held does nothing.
+
 #### KeyboardService.hotkey
 
 ```python
@@ -566,6 +575,14 @@ def type(*, text: str, delay: float | None = None) -> None
 ```
 
 Type `text`; `delay` is the pause between key presses in seconds.
+
+#### KeyboardService.up
+
+```python
+def up(*, key: str) -> None
+```
+
+Release a `key` held by `down`; releasing one that is not held does nothing.
 
 ## AsyncKeyboardService
 
@@ -595,6 +612,23 @@ async def key(*,
               modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> None
 ```
 
+#### AsyncKeyboardService.down
+
+```python
+async def down(*, key: str) -> None
+```
+
+Press `key` (a modifier included) and hold it until `up`, or until the
+desktop stops or restarts. Pressing a key that is already held does nothing.
+
+#### AsyncKeyboardService.up
+
+```python
+async def up(*, key: str) -> None
+```
+
+Release a `key` held by `down`; releasing one that is not held does nothing.
+
 #### AsyncKeyboardService.hotkey
 
 ```python
@@ -622,8 +656,29 @@ def click(*,
           x: int,
           y: int,
           button: ComputerUseMouseButton | None = None,
-          double: bool | None = None) -> ComputerUsePoint
+          double: bool | None = None,
+          clicks: int | None = None,
+          modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Click at `x`, `y`.
+
+`clicks` (1 to 10) wins over `double`; `modifiers` are held for the
+clicks and released afterwards, except one already held by `keyboard.down()`.
+
+#### MouseService.down
+
+```python
+def down(*,
+         x: int | None = None,
+         y: int | None = None,
+         button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Press `button` and hold it until `up`, or until the desktop stops or restarts.
+
+With `x` and `y` (both or neither), the pointer moves there first. Pressing a
+button that is already held does nothing.
 
 #### MouseService.drag
 
@@ -633,8 +688,12 @@ def drag(*,
          start_y: int,
          end_x: int,
          end_y: int,
-         button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+         button: ComputerUseMouseButton | None = None,
+         modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Drag from the start point to the end point; `modifiers` are held for the drag
+and released afterwards, except one already held by `keyboard.down()`.
 
 #### MouseService.move
 
@@ -655,8 +714,27 @@ def scroll(*,
            x: int,
            y: int,
            direction: ComputerUseScrollDirection,
-           amount: int | None = None) -> ComputerUseScrollResponse
+           amount: int | None = None,
+           modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUseScrollResponse
 ```
+
+Scroll at `x`, `y`: `up` / `down`, or `left` / `right` horizontally.
+
+`modifiers` are held for the scroll and released afterwards, except one already
+held by `keyboard.down()`.
+
+#### MouseService.up
+
+```python
+def up(*,
+       x: int | None = None,
+       y: int | None = None,
+       button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Release a `button` held by `down`; releasing one that is not held does nothing.
+
+With `x` and `y` (both or neither), the pointer moves there first.
 
 ## AsyncMouseService
 
@@ -689,8 +767,42 @@ async def click(*,
                 x: int,
                 y: int,
                 button: ComputerUseMouseButton | None = None,
-                double: bool | None = None) -> ComputerUsePoint
+                double: bool | None = None,
+                clicks: int | None = None,
+                modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Click at `x`, `y`.
+
+`clicks` (1 to 10) wins over `double`; `modifiers` are held for the
+clicks and released afterwards, except one already held by `keyboard.down()`.
+
+#### AsyncMouseService.down
+
+```python
+async def down(*,
+               x: int | None = None,
+               y: int | None = None,
+               button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Press `button` and hold it until `up`, or until the desktop stops or restarts.
+
+With `x` and `y` (both or neither), the pointer moves there first. Pressing a
+button that is already held does nothing.
+
+#### AsyncMouseService.up
+
+```python
+async def up(*,
+             x: int | None = None,
+             y: int | None = None,
+             button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Release a `button` held by `down`; releasing one that is not held does nothing.
+
+With `x` and `y` (both or neither), the pointer moves there first.
 
 #### AsyncMouseService.drag
 
@@ -700,8 +812,12 @@ async def drag(*,
                start_y: int,
                end_x: int,
                end_y: int,
-               button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+               button: ComputerUseMouseButton | None = None,
+               modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Drag from the start point to the end point; `modifiers` are held for the drag
+and released afterwards, except one already held by `keyboard.down()`.
 
 #### AsyncMouseService.scroll
 
@@ -710,8 +826,14 @@ async def scroll(*,
                  x: int,
                  y: int,
                  direction: ComputerUseScrollDirection,
-                 amount: int | None = None) -> ComputerUseScrollResponse
+                 amount: int | None = None,
+                 modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUseScrollResponse
 ```
+
+Scroll at `x`, `y`: `up` / `down`, or `left` / `right` horizontally.
+
+`modifiers` are held for the scroll and released afterwards, except one already
+held by `keyboard.down()`.
 
 ## RecordingService
 
@@ -1298,7 +1420,7 @@ ComputerUseMouseButton = Literal['left', 'right', 'middle']
 ## ComputerUseScrollDirection
 
 ```python
-ComputerUseScrollDirection = Literal['up', 'down']
+ComputerUseScrollDirection = Literal['up', 'down', 'left', 'right']
 ```
 
 ## ComputerUseScreenshotFormat

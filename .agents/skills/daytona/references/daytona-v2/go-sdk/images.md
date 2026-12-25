@@ -8,13 +8,19 @@ Daytona keeps images in a project, each as the filesystem that a sandbox boots f
 
 Use images to preinstall software once for many sandboxes, or to turn a configured sandbox into a template. To start sandboxes with processes already running, use a [snapshot](./snapshots.md) instead. A change that a sandbox makes to its files stays in that sandbox and never reaches the image.
 
+| **Image**                          | **Created by**                                                                                    | **Kept**                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Named**                          | A pull, build, or capture with a name, or the [promotion](#promote-images) of an anonymous image | Until it is deleted                                                                                                           |
+| **[Anonymous](#anonymous-images)** | A pull, build, or capture without a name                                                          | Until its idle expiry, 7 days by default, passes without a sandbox create from it, unless a [promotion](#promote-images) names it |
+| **Platform**                       | Daytona, which publishes it for every project, such as the [Linux base image](#linux-base-image) | For as long as Daytona publishes it                                                                                           |
+
 ## Contents
 
 - [Use cases](#use-cases)
-- [Create sandboxes from images](#create-sandboxes-from-images)
 - [Pull images](#pull-images)
 - [Build images](#build-images)
 - [Capture images](#capture-images)
+- [Create sandboxes from images](#create-sandboxes-from-images)
 - [Anonymous images](#anonymous-images)
 - [Operations](#operations)
 - [Permissions](#permissions)
@@ -32,267 +38,6 @@ Images are used when many sandboxes need the same software, files, or configurat
 - **Environments written by agents.** An agent writes a Dockerfile, builds it, and boots sandboxes from the result, without access to your build infrastructure.
 
 - **Evaluation and reinforcement learning (RL).** Each test case or episode starts in a new sandbox from the same image, so results do not depend on another run.
-
-## Create sandboxes from images
-
-Create a sandbox from an image to give it the image's filesystem and start it with the image's configuration. Every sandbox booted from the same image starts in the same state every time.
-
-1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Click **Create**
-3. Select the image in **Source**
-4. Click **Create Sandbox**
-
-### Linux base image
-
-A Linux base image is a general-purpose image that combines a language runtime with the command-line tools that agents and scripts call most often. One shared base saves each team from building the same image, and gives every sandbox the same tools.
-
-| **Tool**                 | **Package**                | **Commands**                                  |
-| ------------------------ | -------------------------- | --------------------------------------------- |
-| **Process tools**        | `procps`                   | `ps`, `free`, `top`, `pgrep`, `pkill`, `kill` |
-| **HTTP clients**         | `curl`, `wget`             | `curl`, `wget`                                |
-| **JSON processor**       | `jq`                       | `jq`                                          |
-| **Text search**          | `ripgrep`                  | `rg`                                          |
-| **Pager**                | `less`                     | `less`                                        |
-| **Terminal multiplexer** | `tmux`                     | `tmux`                                        |
-| **File type detection**  | `file`                     | `file`                                        |
-| **Archives**             | `unzip`, `zip`, `xz-utils` | `unzip`, `zip`, `xz`                          |
-| **Privilege escalation** | `sudo`                     | `sudo`                                        |
-
-1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
-2. Click **Create sandbox** next to the Linux base image
-3. Click **Create Sandbox**
-
-**main.go:**
-
-```go
-package main
-
-import (
-	"context"
-	"log"
-
-	"go.daytona.com/sdk/v2"
-)
-
-func main() {
-	ctx := context.Background()
-	client, err := daytona.New()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer client.Close()
-
-	// Boots from the Linux base image, the default when a create names no image
-	// [!code word:daytona-base:1]
-	_, err = client.Create(ctx, "daytona-base", nil) // [!code highlight] [!code word:Create:1]
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `image` | Sets the image that Create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID |
-
-### Registry image
-
-A registry image is an image that a container registry stores under a reference made of a name and a tag. Any machine with access to the registry pulls the image by that reference.
-
-1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
-2. Click **Create Image**
-3. Enter the name in **Image Name**
-4. Enter the image reference in **Registry Reference**
-5. Click **Create**
-6. Wait until the image shows **Ready**
-7. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-8. Click **Create**
-9. Select the image in **Source**
-10. Click **Create Sandbox**
-
-**main.go:**
-
-```go
-package main
-
-import (
-	"context"
-	"log"
-
-	"go.daytona.com/sdk/v2"
-)
-
-func main() {
-	ctx := context.Background()
-	client, err := daytona.New()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer client.Close()
-
-	// Register python:3.12-slim under the name python-3.12; Pull waits until the image
-	// is ready, and a failed pull returns ImageBuildFailedError
-	_, err = client.Images().Pull(ctx, "python:3.12-slim", &daytona.PullImageOptions{ // [!code highlight] [!code word:Images().Pull:1]
-		BuildImageOptions: daytona.BuildImageOptions{Name: "python-3.12"}, // [!code highlight]
-	}) // [!code highlight]
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	_, err = client.Create(ctx, "python-3.12", nil) // [!code highlight] [!code word:Create:1]
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `ref` | Sets the registry reference that Pull() registers.<br />**Required**<br />**Format:** an OCI image reference |
-| `image` | Sets the image that Create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID |
-| `Name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
-| `Timeout` | Sets how long Pull() waits in total for the image to be ready or failed.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
-| `Wait` | Waits until the image is ready or failed.<br />**Default:** `true` |
-
-### Inline Dockerfile
-
-An inline Dockerfile is Dockerfile text sent with a request instead of read from a file. It keeps a short build in the same code that starts the sandbox.
-
-**main.go:**
-
-```go
-package main
-
-import (
-	"context"
-	"log"
-
-	"go.daytona.com/sdk/v2"
-)
-
-func main() {
-	ctx := context.Background()
-	client, err := daytona.New()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer client.Close()
-
-	// Builds an anonymous image from the Dockerfile, then creates the sandbox from it
-	_, err = client.CreateFromBuild(ctx, // [!code highlight] [!code word:CreateFromBuild:1]
-		daytona.ImageFromDockerfile("FROM python:3.12-slim\nRUN pip install requests\n"), // [!code highlight] [!code word:ImageFromDockerfile:1]
-		nil, // [!code highlight]
-	) // [!code highlight]
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
-| `BuildTimeout` | Sets how long CreateFromBuild() waits for the build.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
-| `CPUArch` | Sets the CPU architecture of the build and the sandbox.<br />**Default:** the region's default architecture, or `"amd64"` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
-| `IdleExpiry` | Sets how long an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `time.Second`<br />**Maximum:** the server maximum of 7 days<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
-| `Region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
-| `Wait` | Sets how long the create waits for the sandbox to start.<br />**Default:** `time.Minute`<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
-
-> **Notes:**
->
-> - **Effects:** The request creates no sandbox when the build fails or outlasts the build timeout, and a build that outlasts it keeps running.
-
-### Declarative image
-
-A declarative image is an image described in code, as a chain of [build steps](#declarative-builds), instead of as a Dockerfile.
-
-**main.go:**
-
-```go
-package main
-
-import (
-	"context"
-	"log"
-
-	"go.daytona.com/sdk/v2"
-)
-
-func main() {
-	ctx := context.Background()
-	client, err := daytona.New()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer client.Close()
-
-	builder := daytona.NewImageBuilder("python:3.12-slim"). // [!code highlight] [!code word:NewImageBuilder:1]
-		PipInstall("requests", "numpy>=1.26"). // [!code highlight] [!code word:PipInstall:1]
-		EnvVars(map[string]string{"LOG_LEVEL": "debug"}). // [!code highlight] [!code word:EnvVars:1]
-		Workdir("/app") // [!code highlight] [!code word:Workdir:1]
-
-	// Builds an anonymous image from the steps, then creates the sandbox from it
-	_, err = client.CreateFromBuild(ctx, builder, nil) // [!code highlight] [!code word:CreateFromBuild:1]
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-| **Parameter** | **Description** |
-| --- | --- |
-| `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
-| `NewImageBuilder` | Starts the image from a registry image, rendered as FROM.<br />**Format:** an OCI image reference |
-| `PipInstall` | Adds Python packages as one RUN python -m pip install step.<br />**Format:** one or more pip requirement specifiers |
-| `EnvVars` | Sets environment variables as one ENV step per variable.<br />**Format:** a map of names to values |
-| `Workdir` | Sets the working directory, rendered as WORKDIR. A sandbox from an image that sets none, or sets the root directory, starts in the user's home directory. |
-
-> **Notes:**
->
-> - **Effects:** The request creates no sandbox when the build fails or outlasts the build timeout, and a build that outlasts it keeps running.
-
-### Windows images
-
-Windows images are images that hold a Windows operating system together with its tools and files. A virtual machine booted from one starts in that operating system.
-
-1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Click **Create**
-3. Select **Windows**
-4. Enter the image name in **Windows image**
-5. Click **Create Sandbox**
-
-**API:**
-
-```bash
-curl 'https://api.daytona.com/sandboxes/windows' \
-  --request POST \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --header 'Content-Type: application/json' \
-  --data '{ "image": "win2022" }'
-```
-
-| **Field** | **Description** |
-| --- | --- |
-| `image` | Sets the Windows image that the sandbox starts from.<br />**Format:** an image name or ID |
-
-### macOS images
-
-macOS images are images that hold a macOS operating system together with its tools and files. A Mac booted from one starts in that operating system.
-
-| **Property**         | **Value**                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Image**            | `base-macos`                                                                                                                    |
-| **Operating system** | macOS 26.6.2                                                                                                                    |
-| **Tools**            | Xcode 26.6 and its iPhone simulator, Homebrew (with git, Node.js 24, Ruby, CocoaPods, fastlane, gh and jq) and Python 3.14     |
-| **User**             | `lume`, with home `/Users/lume`                                                                                                 |
-| **Password**         | `lume`                                                                                                                          |
-| **Display**          | 1280x800                                                                                                                        |
-
-1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Click **Create**
-3. Select **macOS**
-4. Select the image under **macOS image**
-5. Click **Create Sandbox**
 
 ## Pull images
 
@@ -339,13 +84,14 @@ func main() {
 | `CPUArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `"amd64"` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
 | `IdleExpiry` | Sets how long an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `time.Second`<br />**Maximum:** the server maximum of 7 days<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum<br />**Only with:** no Name |
 | `Name` | Sets the image name. A repeat pull under the name returns the existing image only if it shares the region and CPU architecture and did not fail; after a failed pull, the name starts a new pull.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
-| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for the default region |
+| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for the default region |
 | `Timeout` | Sets how long Pull() waits in total.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 | `Wait` | Waits until the image is ready or failed.<br />**Default:** `true` |
 
 > **Notes:**
 >
 > - **Prerequisites:** A private image must have a [registry credential](./registries.md) stored for its host in the project.
+> - **Compatibility:** An arm64 image is pulled only in a region that builds arm64 images. Pull the image for a DGX Spark without a CPU architecture set.
 
 ## Build images
 
@@ -399,16 +145,17 @@ func main() {
 | `CPUArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `"amd64"` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
 | `IdleExpiry` | Sets how long an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `time.Second`<br />**Maximum:** the server maximum of 7 days<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum<br />**Only with:** no Name |
 | `Name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
-| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `local` for the default region |
+| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or `local` for the default region |
 | `Timeout` | Sets how long BuildAndWait waits for the image to be ready after the build is submitted. The build keeps running when it runs out.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 
 > **Notes:**
 >
 > - **Prerequisites:** A private base image must have a [registry credential](./registries.md) stored for its host in the project. The project must not be on a [budget](./projects.md#project-budgets) hold, and the organization must not be [suspended](../platform/billing.md#suspension).
+> - **Compatibility:** An arm64 image is built only in a region that builds arm64 images.
 
 ### Build context
 
-A build context is a set of files sent along with a Dockerfile. The instructions in the Dockerfile that copy local files read those files from the build context.
+A build context is a set of files sent along with a Dockerfile. The Dockerfile reads local files from this context. Keep credential files, including .env files and private keys, out of it. Sandbox code can read files copied into the image. Use [project secrets](./secrets.md) for supported runtime HTTPS credentials instead.
 
 1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
 2. Click **Create Image**
@@ -536,7 +283,7 @@ curl 'https://api.daytona.com/images' \
 | `context_upload_id` | Sets the verified upload that the build uses.<br />**Format:** the upload ID that the declare request returned |
 | `dockerfile` | Sets the path of the Dockerfile inside the context, in the declare request.<br />**Default:** `"Dockerfile"` |
 | `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
-| `region_id` | Sets the region of the upload in the declare and complete requests.<br />**Required** in the complete request<br />**Default:** in the declare request, the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region_id` | Sets the region of the upload in the declare and complete requests.<br />**Required** in the complete request<br />**Default:** in the declare request, the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
 
 > **Notes:**
 >
@@ -590,7 +337,7 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `CPUArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `"amd64"` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
-| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `local` for the default region |
+| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or `local` for the default region |
 
 ### Declarative builds
 
@@ -638,9 +385,9 @@ func main() {
 | `Cmd` | Sets the image command, or the default arguments of the entrypoint, rendered as CMD in exec form. |
 | `Entrypoint` | Sets the image entrypoint, rendered as ENTRYPOINT in exec form. |
 | `Env` | Sets one environment variable as an ENV step.<br />**Format:** a name and a value |
-| `EnvVars` | Sets environment variables as one ENV step per variable.<br />**Format:** a map of names to values |
+| `EnvVars` | Sets literal environment variables as one ENV step per variable, not [secret attachments](./secrets.md#use-a-secret-in-a-sandbox).<br />**Format:** a map of names to values |
 | `NewImageBuilder` | Starts the image from a registry image, rendered as FROM.<br />**Format:** an OCI image reference |
-| `PipInstall` | Adds Python packages as one RUN python -m pip install step.<br />**Format:** one or more pip requirement specifiers |
+| `PipInstall` | Adds Python packages as one RUN python -m pip install -- step.<br />**Format:** one or more pip requirement specifiers, not pip options |
 | `RunCommands` | Adds shell commands as one RUN step per command. |
 | `User` | Sets the user for the steps that follow and for sandboxes from the image, rendered as USER. |
 | `Workdir` | Sets the working directory, rendered as WORKDIR. A sandbox from an image that sets none, or sets the root directory, starts in the user's home directory. |
@@ -729,7 +476,7 @@ func main() {
 	}
 	fmt.Print(dockerfile)
 	// FROM python:3.12-slim
-	// RUN python -m pip install requests
+	// RUN python -m pip install -- requests
 }
 ```
 
@@ -896,6 +643,273 @@ func main() {
 > - **Prerequisites:** The sandbox must be persistent and stopped.
 > - **Effects:** A sandbox created from the image keeps the user settings of the source, including a changed password.
 
+## Create sandboxes from images
+
+Create a sandbox from an image to give it the image's filesystem and start it with the image's configuration. Every sandbox booted from the same image starts in the same state every time.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the image in **Source**
+4. Click **Create Sandbox**
+
+### Linux base image
+
+A Linux base image is a general-purpose image that combines a language runtime with the command-line tools that agents and scripts call most often. One shared base saves each team from building the same image, and gives every sandbox the same tools.
+
+| **Tool**                 | **Package**                | **Commands**                                  |
+| ------------------------ | -------------------------- | --------------------------------------------- |
+| **Process tools**        | `procps`                   | `ps`, `free`, `top`, `pgrep`, `pkill`, `kill` |
+| **HTTP clients**         | `curl`, `wget`             | `curl`, `wget`                                |
+| **JSON processor**       | `jq`                       | `jq`                                          |
+| **Text search**          | `ripgrep`                  | `rg`                                          |
+| **Pager**                | `less`                     | `less`                                        |
+| **Terminal multiplexer** | `tmux`                     | `tmux`                                        |
+| **File type detection**  | `file`                     | `file`                                        |
+| **Archives**             | `unzip`, `zip`, `xz-utils` | `unzip`, `zip`, `xz`                          |
+| **Privilege escalation** | `sudo`                     | `sudo`                                        |
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Open the **Platform** tab
+3. Open the actions menu of the Linux base image
+4. Click **Create sandbox**
+5. Click **Create Sandbox**
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Boots from the Linux base image, the default when a create names no image
+	// [!code word:daytona-base:1]
+	_, err = client.Create(ctx, "daytona-base", nil) // [!code highlight] [!code word:Create:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `image` | Sets the image that Create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID |
+
+> **Notes:**
+>
+> - **Effects:** A create by name boots the project's own image when that image has the name of a platform image. A Linux create without an image boots the platform default, whatever the project's images are named.
+
+### Registry image
+
+A registry image is an image that a container registry stores under a reference made of a name and a tag. Any machine with access to the registry pulls the image by that reference.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Enter the name in **Image Name**
+4. Enter the image reference in **Registry Reference**
+5. Click **Create**
+6. Wait until the image shows **Ready**
+7. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+8. Click **Create**
+9. Select the image in **Source**
+10. Click **Create Sandbox**
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Register python:3.12-slim under the name python-3.12; Pull waits until the image
+	// is ready, and a failed pull returns ImageBuildFailedError
+	_, err = client.Images().Pull(ctx, "python:3.12-slim", &daytona.PullImageOptions{ // [!code highlight] [!code word:Images().Pull:1]
+		BuildImageOptions: daytona.BuildImageOptions{Name: "python-3.12"}, // [!code highlight]
+	}) // [!code highlight]
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	_, err = client.Create(ctx, "python-3.12", nil) // [!code highlight] [!code word:Create:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `ref` | Sets the registry reference that Pull() registers.<br />**Required**<br />**Format:** an OCI image reference |
+| `image` | Sets the image that Create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID |
+| `Name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
+| `Timeout` | Sets how long Pull() waits in total for the image to be ready or failed.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
+| `Wait` | Waits until the image is ready or failed.<br />**Default:** `true` |
+
+### Inline Dockerfile
+
+An inline Dockerfile is Dockerfile text sent with a request instead of read from a file. It keeps a short build in the same code that starts the sandbox.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Builds an anonymous image from the Dockerfile, then creates the sandbox from it
+	_, err = client.CreateFromBuild(ctx, // [!code highlight] [!code word:CreateFromBuild:1]
+		daytona.ImageFromDockerfile("FROM python:3.12-slim\nRUN pip install requests\n"), // [!code highlight] [!code word:ImageFromDockerfile:1]
+		nil, // [!code highlight]
+	) // [!code highlight]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
+| `BuildTimeout` | Sets how long CreateFromBuild() waits for the build.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
+| `CPUArch` | Sets the CPU architecture of the build and the sandbox.<br />**Default:** the region's default architecture, or `"amd64"` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
+| `IdleExpiry` | Sets how long an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `time.Second`<br />**Maximum:** the server maximum of 7 days<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
+| `Region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
+| `Wait` | Sets how long the create waits for the sandbox to start.<br />**Default:** `time.Minute`<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
+
+> **Notes:**
+>
+> - **Effects:** The request creates no sandbox when the build fails or outlasts the build timeout, and a build that outlasts it keeps running. A [create timeout](./lifecycle.md#create-timeout) set on the request also covers the time that the image waits for a builder.
+
+### Declarative image
+
+A declarative image is an image described in code, as a chain of [build steps](#declarative-builds), instead of as a Dockerfile.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	builder := daytona.NewImageBuilder("python:3.12-slim"). // [!code highlight] [!code word:NewImageBuilder:1]
+		PipInstall("requests", "numpy>=1.26"). // [!code highlight] [!code word:PipInstall:1]
+		EnvVars(map[string]string{"LOG_LEVEL": "debug"}). // [!code highlight] [!code word:EnvVars:1]
+		Workdir("/app") // [!code highlight] [!code word:Workdir:1]
+
+	// Builds an anonymous image from the steps, then creates the sandbox from it
+	_, err = client.CreateFromBuild(ctx, builder, nil) // [!code highlight] [!code word:CreateFromBuild:1]
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `builder` | Sets the Dockerfile or the steps to build.<br />**Required**<br />**Format:** an ImageBuilder |
+| `NewImageBuilder` | Starts the image from a registry image, rendered as FROM.<br />**Format:** an OCI image reference |
+| `PipInstall` | Adds Python packages as one RUN python -m pip install -- step.<br />**Format:** one or more pip requirement specifiers, not pip options |
+| `EnvVars` | Sets literal environment variables as one ENV step per variable, not [secret attachments](./secrets.md#use-a-secret-in-a-sandbox).<br />**Format:** a map of names to values |
+| `Workdir` | Sets the working directory, rendered as WORKDIR. A sandbox from an image that sets none, or sets the root directory, starts in the user's home directory. |
+
+> **Notes:**
+>
+> - **Effects:** The request creates no sandbox when the build fails or outlasts the build timeout, and a build that outlasts it keeps running. A [create timeout](./lifecycle.md#create-timeout) set on the request also covers the time that the image waits for a builder.
+
+### Windows images
+
+Windows images are images that hold a Windows operating system together with its tools and files. A sandbox booted from one starts in that operating system.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select **Windows**
+4. Enter the image name in **Windows image**
+5. Click **Create Sandbox**
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/sandboxes/windows' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_API_KEY' \
+  --header 'Content-Type: application/json' \
+  --data '{ "image": "win2022" }'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `image` | Sets the Windows image that the sandbox starts from.<br />**Format:** an image name or ID |
+
+### macOS images
+
+macOS images are images that hold a macOS operating system together with its tools and files. A Mac booted from one starts in that operating system.
+
+| **Property**         | **Value**                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Image**            | `base-macos`                                                                                                                    |
+| **Operating system** | macOS 26.6.2                                                                                                                    |
+| **Tools**            | Xcode 26.6 and its iPhone simulator, Homebrew (with git, Node.js 24, Ruby, CocoaPods, fastlane, gh and jq) and Python 3.14     |
+| **User**             | `lume`, with home `/Users/lume`                                                                                                 |
+| **Password**         | `lume`                                                                                                                          |
+| **Display**          | 1280x800                                                                                                                        |
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select **macOS**
+4. Select the image under **macOS image**
+5. Click **Create Sandbox**
+
 ## Anonymous images
 
 Anonymous images are images without a name, made by one-off builds and captures. Removing them once they go unused keeps such images from filling storage.
@@ -1005,7 +1019,8 @@ func main() {
 | `bytes`           | Size of the converted image in bytes; `null` until the build completes                                                                                                                          |
 | `billed_bytes`    | Size that the image is billed at in bytes, which adds the captured disk data of an image with the origin `capture`; `null` when no size is recorded |
 | `layer_count`     | Number of layers in the converted image                                                                                                                                                         |
-| `disk_mib`        | Disk size in MiB of a macOS sandbox created from the image without `disk_mib`, and the smallest disk such a create accepts; set for images captured from a macOS sandbox, `null` otherwise      |
+| `disk_mib`        | Disk size in MiB of a macOS sandbox created from the image without `disk_mib`, and the smallest disk such a create accepts unless a smaller size is `ready` in `disk_sizes`; set for images captured from a macOS sandbox, `null` otherwise      |
+| `disk_sizes`      | Disk sizes [prepared](#prepare-image-disk-sizes) for a macOS image, smallest first, each with its `disk_mib`, `status`, and `error`; `null` for platform images and for images of other classes |
 | `format_version`  | Storage format of the image: `1` for images registered by the migration from Daytona v0, `2` for the current format                                                                             |
 | `format_outdated` | `true` when `format_version` is below the current format; [convert](#convert-images) the image before use outside Linux sandboxes                                                               |
 | `imported_from`   | Source platform and resource ID of an image imported by the [migration from Daytona v0](../platform/migrate-from-v0.md), as `{"platform": "v0", "id": "..."}`; absent for an image created on Daytona v2 |
@@ -1076,7 +1091,7 @@ curl 'https://api.daytona.com/images/search?q=my-declared-image' \
 | `origin` | Filters by how the image was created.<br />**Format:** a comma-separated list<br />**Value:** `registry`, `dockerfile`, `capture`, `windows`, or `macos` |
 | `platform` | Returns the images of the project, of the platform, or both.<br />**Default:** `false`<br />**Value:** `true` for platform images only, `false` for the project's images only, or `any` for both |
 | `q` | Matches free text against any part of the name, ignoring letter case, or one image ID exactly. |
-| `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `sandbox_id` | Filters by the sandbox that the image was captured from.<br />**Format:** a sandbox ID |
 | `sort` | Sets the sort field.<br />**Default:** `"created_at"`<br />**Value:** `created_at`, `updated_at`, `name`, or `bytes` |
 | `status` | Filters by build status.<br />**Format:** a comma-separated list<br />**Value:** `pending`, `building`, `ready`, or `failed` |
@@ -1123,12 +1138,16 @@ func main() {
 | --- | --- |
 | `id` | Identifies the image.<br />**Required**<br />**Format:** an image ID, or the name of an image of the project |
 
+> **Notes:**
+>
+> - **Compatibility:** A platform image is read by its ID only, and not by its name.
+
 ### Promote images
 
 Promote an image to give a temporary, unnamed image a name so that it is kept. Unnamed images are removed once they go unused, and named images stay until they are deleted.
 
 1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
-2. Turn on **Anonymous only**
+2. Open the **Anonymous** tab
 3. Open the actions menu of the image
 4. Click **Promote to named image**
 5. Enter the name in **Image Name**
@@ -1197,6 +1216,48 @@ curl 'https://api.daytona.com/images/{imageId}?wait=ready&timeout_ms=60000' \
 >
 > - **Effects:** The request leaves an image already in the current format unchanged. A repeated request returns the conversion in progress instead of starting another.
 
+### Prepare image disk sizes
+
+Prepare a disk size of a macOS image to boot sandboxes at that size without a change to the disk. A disk image has a size of its own, and a sandbox with a larger disk grows the image during its first boot.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/images/{imageId}/disk-sizes' \
+  --request POST \
+  --header 'Content-Type: application/json' \
+  --header 'Authorization: Bearer YOUR_API_KEY' \
+  --data '{ "disk_mib": 98304 }'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `disk_mib` | Sets the disk size to prepare in MiB, macOS included.<br />**Required**<br />**Minimum:** `81920`<br />**Maximum:** the largest sandbox disk space of the [Mac models](./macos-sandboxes/mac-models.md)<br />**Format:** a size other than the disk size of the image |
+
+**Response:**
+
+```json
+{
+  "id": "img_7fJk2mQpXv9dLc3RtY",
+  "disk_mib": 98304,
+  "status": "preparing",
+  "error": null
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `id` | The ID of the image. |
+| `disk_mib` | The disk size in MiB. |
+| `status` | The state of the disk size.<br />**Value:** `preparing`, `ready`, or `failed` |
+| `error` | The reason that the preparation failed.<br />**Optional** |
+
+> **Notes:**
+>
+> - **Prerequisites:** The image must be a `ready` macOS image of the project, and the API key must have the `write:images` and `write:sandboxes` permissions. The organization must have a [Mac reservation](./macos-sandboxes/reservations.md) with room for one more sandbox in the region where a sandbox from the image starts.
+> - **Effects:** The preparation boots the image once on a reserved Mac, and its result adds to the storage of the image. In a region other than the region of the image, the first boot at a larger size can still grow the disk.
+> - **Recovery:** On a `failed` status in the disk_sizes field of the [image](#get-an-image), send the request again. When the files of the image do not fit a smaller size, the error names the smallest size that fits.
+
 ### Delete images
 
 Delete an image to remove it from the project. Deletion removes a resource permanently, together with the data stored only in it.
@@ -1238,7 +1299,7 @@ func main() {
 
 > **Notes:**
 >
-> - **Prerequisites:** Every sandbox and snapshot that uses the image must be deleted first.
+> - **Prerequisites:** Every sandbox and snapshot that uses the image must be deleted first, and no [disk size](#prepare-image-disk-sizes) of the image may be in preparation.
 > - **Recovery:** If sandboxes that used the image are still being deleted, repeat the request once their deletion finishes.
 
 ### Build logs
@@ -1481,10 +1542,10 @@ func main() {
 
 Images are scoped to a project. Three permissions govern access to images, and you can grant each of them to an [organization role](./organizations.md#roles) or to an [API key](./api-keys.md).
 
-Creating a sandbox from an image requires the permission to create sandboxes, and capturing an image of a sandbox requires the permission to write sandboxes as well as images. The [audit logs](./audit-logs.md) record image builds, captures, promotions, conversions, and deletes.
+Creating a sandbox from an image requires the permission to create sandboxes, and capturing an image of a sandbox or preparing a disk size requires the permission to write sandboxes as well as images. The [audit logs](./audit-logs.md) record image builds, captures, promotions, conversions, disk size preparations, and deletes.
 
 | **Permission**      | **Grants**                                        |
 | ------------------- | ------------------------------------------------- |
 | **`read:images`**   | List and get images, and read their builds and build logs |
-| **`write:images`**  | Build, pull, capture, promote, and convert images |
+| **`write:images`**  | Build, pull, capture, promote, and convert images, and prepare their disk sizes |
 | **`delete:images`** | Delete images                                     |

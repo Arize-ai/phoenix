@@ -12,7 +12,6 @@
 - [AsyncPtyService](#asyncptyservice)
 - [Session](#session)
 - [AsyncSession](#asyncsession)
-- [ProcessExitAction](#processexitaction)
 - [TerminalSize](#terminalsize)
 - [ProcessInfo](#processinfo)
 - [ProcessHandleJSON](#processhandlejson)
@@ -37,8 +36,6 @@
 - [ProcessStdinMode](#processstdinmode)
 - [ProcessReason](#processreason)
 - [ProcessSignal](#processsignal)
-- [ProcessExitActionKind](#processexitactionkind)
-- [ProcessExitActionStatus](#processexitactionstatus)
 - [StreamLogEvent](#streamlogevent)
 
 ## ProcessHandle
@@ -673,8 +670,9 @@ have started the process.
 
 The result holds the output available when the call returns:
 its per-process log is bounded, so very large output loses its oldest
-frames, and a result that timed out collects only the first few log
-pages.
+frames, and a result that timed out reads at most eight log pages. Once the process has ended, a log that does not end after
+4,096 pages or 256 MiB of frame data raises `PayloadTooLargeError`
+rather than return part of it.
 
 **Shell selection.** A string `command` runs through the sandbox shell
 (`bash`, else `sh`; pin another with `shell=`). Quote globs and brackets
@@ -897,8 +895,9 @@ have started the process.
 
 The result holds the output available when the call returns:
 its per-process log is bounded, so very large output loses its oldest
-frames, and a result that timed out collects only the first few log
-pages.
+frames, and a result that timed out reads at most eight log pages. Once the process has ended, a log that does not end after
+4,096 pages or 256 MiB of frame data raises `PayloadTooLargeError`
+rather than return part of it.
 
 **Shell selection.** A string `command` runs through the sandbox shell
 (`bash`, else `sh`; pin another with `shell=`). Quote globs and brackets
@@ -1250,7 +1249,11 @@ command that has not stopped 5 s after its timeout (the shell could
 not interrupt it and it runs no process to kill) ends the session
 instead. In dash, BusyBox `sh` and mksh an interrupt leaves only the
 innermost shell function or sourced file, as it does in bash older than
-4.4 (macOS's `/bin/bash`) when a DEBUG trap is set.
+4.4 (macOS's `/bin/bash`) when a DEBUG trap is set. The output is
+collected as `process.run()` collects it: a result that timed out
+reads at most eight log pages, and once the command has ended a log
+that does not end after 4,096 pages or 256 MiB of frame data raises
+`PayloadTooLargeError`.
 
 #### Session.start
 
@@ -1335,7 +1338,11 @@ command that has not stopped 5 s after its timeout (the shell could
 not interrupt it and it runs no process to kill) ends the session
 instead. In dash, BusyBox `sh` and mksh an interrupt leaves only the
 innermost shell function or sourced file, as it does in bash older than
-4.4 (macOS's `/bin/bash`) when a DEBUG trap is set.
+4.4 (macOS's `/bin/bash`) when a DEBUG trap is set. The output is
+collected as `process.run()` collects it: a result that timed out
+reads at most eight log pages, and once the command has ended a log
+that does not end after 4,096 pages or 256 MiB of frame data raises
+`PayloadTooLargeError`.
 
 #### AsyncSession.start
 
@@ -1372,32 +1379,6 @@ async def delete() -> None
 ```
 
 End this shell and remove it and all its commands.
-
-## ProcessExitAction
-
-```python
-@dataclass(frozen=True, kw_only=True)
-class ProcessExitAction()
-```
-
-A sandbox's process exit action, as `create_process_exit_action()` and
-`get_process_exit_action()` report it.
-
-Every field but `status` / `raw_status` is `None` when `status` is
-`unset`. Pass `id` as `if_match` to `cancel_process_exit_action()`.
-`created_at` is `None` for an action armed in another sandbox whose
-memory this one was restored from.
-
-**Attributes**:
-
-- `status` _ProcessExitActionStatus_
-- `raw_status` _str_
-- `id` _Optional\[str\] = None_
-- `pid` _Optional\[int\] = None_
-- `action` _Optional\[Literal\[ProcessExitActionKind, 'unknown'\]\] = None_
-- `raw_action` _Optional\[str\] = None_
-- `delay_seconds` _Optional\[int\] = None_
-- `created_at` _Optional\[datetime\] = None_
 
 ## TerminalSize
 
@@ -1701,25 +1682,6 @@ ProcessReason = Literal['exited', 'signaled', 'timed_out', 'lost', 'failed', 'un
 ```python
 ProcessSignal = Literal['TERM', 'KILL', 'INT', 'HUP', 'QUIT', 'USR1', 'USR2']
 ```
-
-## ProcessExitActionKind
-
-```python
-ProcessExitActionKind = Literal['delete', 'stop', 'pause']
-```
-
-What a process exit action does to the sandbox once the process exits.
-
-## ProcessExitActionStatus
-
-```python
-ProcessExitActionStatus = Literal['unset', 'armed', 'fired', 'unknown']
-```
-
-`unset`: nothing is armed. `armed`: the process runs, or it has exited
-and the delay has not elapsed yet. `fired`: the process exited and the delay
-elapsed; the action is being run. `unknown`: a status this release does not
-know (the wire value is on `raw_status`).
 
 ## StreamLogEvent
 

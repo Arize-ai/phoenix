@@ -459,6 +459,9 @@ async def start(timeout: float | None = 60)
 
 Starts the Sandbox and waits for it to be ready.
 
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the
+default 60-second timeout. Pass a longer timeout for VM Sandboxes.
+
 **Arguments**:
 
 - `timeout` _float | None_ - Maximum time to wait in seconds. 0 means no timeout. Default is 60 seconds.
@@ -472,8 +475,8 @@ Starts the Sandbox and waits for it to be ready.
 **Example**:
 
 ```python
-sandbox = daytona.get("my-sandbox-id")
-sandbox.start(timeout=40)  # Wait up to 40 seconds
+sandbox = await daytona.get("my-sandbox-id")
+await sandbox.start(timeout=300)  # VM Sandboxes can take minutes to resume
 print("Sandbox started successfully")
 ```
 
@@ -893,14 +896,22 @@ async def update_secrets(secrets: dict[str, str]) -> None
 
 Updates the set of vault secrets mounted in the Sandbox, replacing the previously mounted set.
 
-Attached, detached and rotated secrets take effect for outbound requests within seconds.
+The Sandbox receives placeholders, substituted only in HTTPS request headers to allowed
+hosts. Secrets created with omitted or empty ``hosts`` permit any HTTPS destination.
+Set a narrow list of exact provider hostnames for every Secret. See ``Secret`` for supported
+transports and host restrictions. Provision Secrets from a trusted host or the dashboard
+before mounting their names.
+
+Live environment updates are best-effort. If the runner cannot apply an update, restart
+the Sandbox to apply the persisted changes.
 New environment variables only become visible to processes spawned after the update, and a
 Sandbox created without any secrets must be restarted for newly attached secrets to work.
 
 **Arguments**:
 
 - `secrets` _dict[str, str]_ - Map of environment variable name to the name of an existing
-  organization Secret. Pass an empty dict to detach all secrets.
+  organization Secret. Every referenced Secret name must already exist in the
+  organization. Pass an empty dict to detach all secrets.
 
 
 **Example**:
@@ -1262,19 +1273,27 @@ print(f"Forked sandbox: {forked.id}")
 @intercept_errors(message_prefix="Failed to create snapshot: ")
 @with_timeout()
 @with_instrumentation()
-async def create_snapshot(name: str, timeout: float | None = 60) -> None
+async def create_snapshot(name: str,
+                          timeout: float | None = 60,
+                          include_memory: bool = False) -> None
 ```
 
 Creates a snapshot from the current state of the Sandbox.
 
-This captures the Sandbox's filesystem into a reusable snapshot that can be
-used to create new Sandboxes. The Sandbox will temporarily enter a
-'snapshotting' state and return to its previous state when complete.
+The snapshot captures the Sandbox's filesystem and can be used to create new
+Sandboxes. The Sandbox temporarily enters the 'snapshotting' state and
+returns to its previous state when complete.
+
+Set `include_memory=True` to also capture memory. This requires a running
+Windows or Linux VM Sandbox without a GPU. Container Sandboxes do not
+support memory snapshots. For a filesystem-only snapshot (the default),
+a VM Sandbox generally has to be stopped first.
 
 **Arguments**:
 
 - `name` _str_ - Name for the new snapshot.
 - `timeout` _float | None_ - Maximum time to wait in seconds. 0 means no timeout. Default is 60 seconds.
+- `include_memory` _bool_ - Whether to also capture the Sandbox's memory. Defaults to False.
 
 
 **Raises**:
@@ -1288,6 +1307,9 @@ used to create new Sandboxes. The Sandbox will temporarily enter a
 sandbox = await daytona.get("my-sandbox")
 await sandbox.create_snapshot("my-snapshot")
 print("Snapshot created successfully")
+
+# Running VM Sandbox, with memory
+await sandbox.create_snapshot("my-memory-snapshot", timeout=300, include_memory=True)
 ```
 
 #### AsyncSandbox.pause

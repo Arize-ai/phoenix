@@ -314,8 +314,8 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
   - [func NewSandbox\(client \*Client, toolboxClient \*toolbox.APIClient, dto sandboxDTO, language types.CodeLanguage, subscriptionManager \*common.EventSubscriptionManager\) \*Sandbox](https://www.daytona.io/docs/en<#NewSandbox>)
   - [func \(s \*Sandbox\) Archive\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Archive>)
   - [func \(s \*Sandbox\) CreateLspServer\(languageID types.LspLanguageID, pathToProject string\) \*LspServerService](https://www.daytona.io/docs/en<#Sandbox.CreateLspServer>)
-  - [func \(s \*Sandbox\) CreateSnapshot\(ctx context.Context, name string\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>)
-  - [func \(s \*Sandbox\) CreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshotWithTimeout>)
+  - [func \(s \*Sandbox\) CreateSnapshot\(ctx context.Context, name string, opts ...func\(\*options.CreateSnapshot\)\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>)
+  - [func \(s \*Sandbox\) CreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration, opts ...func\(\*options.CreateSnapshot\)\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshotWithTimeout>)
   - [func \(s \*Sandbox\) Delete\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Delete>)
   - [func \(s \*Sandbox\) DeleteAndWait\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>)
   - [func \(s \*Sandbox\) DeleteWithTimeout\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.DeleteWithTimeout>)
@@ -949,8 +949,8 @@ if result.Error != nil {
 }
 
 // With options
-channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['API_KEY'])",
-    options.WithEnv(map[string]string{"API_KEY": "secret"}),
+channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['APP_MODE'])",
+    options.WithEnv(map[string]string{"APP_MODE": "development"}),
     options.WithInterpreterTimeout(30*time.Second),
 )
 ```
@@ -1301,7 +1301,7 @@ Unlike [FromDockerfile](https://www.daytona.io/docs/en<#FromDockerfile>), which 
 
 Optional parameters can be configured using functional options:
 
-- \[options.WithStrictContext\]: Reject COPY sources that resolve outside the build context
+- \[options.WithStrictContext\]: Reject COPY sources, and the Dockerfile itself, when they resolve outside the build context
 
 Example:
 
@@ -4851,12 +4851,14 @@ defer lsp.Stop(ctx)
 ### func \(\*Sandbox\) CreateSnapshot
 
 ```go
-func (s *Sandbox) CreateSnapshot(ctx context.Context, name string) error
+func (s *Sandbox) CreateSnapshot(ctx context.Context, name string, opts ...func(*options.CreateSnapshot)) error
 ```
 
 CreateSnapshot creates a snapshot from the current state of the sandbox with a default timeout of 60 seconds.
 
-This captures the sandbox's filesystem into a reusable snapshot that can be used to create new sandboxes. The sandbox will temporarily enter a 'snapshotting' state and return to its previous state when complete.
+The snapshot captures the Sandbox's filesystem and can be used to create new Sandboxes. The Sandbox temporarily enters the "snapshotting" state and returns to its previous state when complete.
+
+By default, the snapshot captures only the filesystem, and a VM Sandbox generally needs to be stopped first. Set \[options.WithIncludeMemory\] to true to also capture memory. This requires a running Windows or Linux VM Sandbox without a GPU. Container Sandboxes do not support memory snapshots.
 
 Example:
 
@@ -4871,15 +4873,26 @@ if err != nil {
 ### func \(\*Sandbox\) CreateSnapshotWithTimeout
 
 ```go
-func (s *Sandbox) CreateSnapshotWithTimeout(ctx context.Context, name string, timeout time.Duration) error
+func (s *Sandbox) CreateSnapshotWithTimeout(ctx context.Context, name string, timeout time.Duration, opts ...func(*options.CreateSnapshot)) error
 ```
 
 CreateSnapshotWithTimeout creates a snapshot from the current state of the sandbox with a custom timeout. 0 means no timeout.
+
+As with [Sandbox.CreateSnapshot](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>), memory is excluded by default. Use \[options.WithIncludeMemory\] only for a running Windows or Linux VM Sandbox without a GPU.
 
 Example:
 
 ```
 err := sandbox.CreateSnapshotWithTimeout(ctx, "my-snapshot", 2*time.Minute)
+if err != nil {
+    return err
+}
+
+// Running VM Sandbox, with memory
+err = sandbox.CreateSnapshotWithTimeout(ctx, "with-memory", 5*time.Minute, options.WithIncludeMemory(true))
+if err != nil {
+    return err
+}
 ```
 
 <a name="Sandbox.Delete"></a>
@@ -5410,7 +5423,7 @@ func (s *Sandbox) Start(ctx context.Context) error
 
 Start starts the sandbox with a default timeout of 60 seconds.
 
-If the sandbox is already running, this is a no\-op. For custom timeout, use [Sandbox.StartWithTimeout](https://www.daytona.io/docs/en<#Sandbox.StartWithTimeout>).
+If the sandbox is already running, this is a no\-op. Resuming a Windows or Linux VM Sandbox can take minutes, longer than the 60\-second default. Use [Sandbox.StartWithTimeout](https://www.daytona.io/docs/en<#Sandbox.StartWithTimeout>) with a longer timeout for VMs.
 
 Example:
 
@@ -5431,12 +5444,13 @@ func (s *Sandbox) StartWithTimeout(ctx context.Context, timeout time.Duration) e
 
 StartWithTimeout starts the sandbox with a custom timeout.
 
-The method blocks until the sandbox reaches the "started" state or the timeout is exceeded. 0 means no timeout.
+The method blocks until the sandbox reaches the "started" state or the timeout is exceeded. 0 means no timeout. Resuming a Windows or Linux VM Sandbox can take minutes, so pass a longer timeout than the 60\-second default of [Sandbox.Start](https://www.daytona.io/docs/en<#Sandbox.Start>).
 
 Example:
 
 ```
-err := sandbox.StartWithTimeout(ctx, 2*time.Minute)
+// VM Sandboxes can take minutes to resume.
+err := sandbox.StartWithTimeout(ctx, 5*time.Minute)
 if err != nil {
     return err
 }
@@ -5518,7 +5532,9 @@ UpdateSecrets replaces the set of vault secrets mounted in this sandbox.
 
 Each key is an environment variable name and each value is the name of an existing organization secret \(see the Secrets field on \[types.SandboxBaseParams\]\). Pass an empty map to detach all secrets; a nil map is rejected so an uninitialized map can't detach them by accident.
 
-Attached, detached, and rotated secrets take effect for outbound requests within seconds. New environment variables only become visible to processes spawned after the update, and a sandbox created without any secrets must be restarted before newly attached secrets work.
+The sandbox receives placeholders, substituted only in HTTPS request headers to allowed hosts. Secrets created with omitted or empty Hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames for every secret. See \[types.Secret\] for supported transports and restrictions. Provision secrets from a trusted host or the dashboard before mounting them. Every referenced secret name must already exist in the organization.
+
+Live environment updates are best\-effort. If the runner cannot apply an update, restart the sandbox to apply the persisted changes. New environment variables only become visible to processes spawned after the update, and a sandbox created without any secrets must be restarted before newly attached secrets work.
 
 <a name="Sandbox.UploadURL"></a>
 ### func \(\*Sandbox\) UploadURL
@@ -5901,7 +5917,7 @@ Returns \[types.ScreenshotResponse\] with the captured image.
 
 SecretService provides organization\-scoped secret management operations.
 
-SecretService enables creating, listing, retrieving, updating, and deleting secrets. A secret stores a write\-only plaintext value that is never returned by the API. Secrets can be referenced when creating a sandbox \(see the Secrets field on \[types.SandboxBaseParams\]\); the env var injected into the sandbox holds the secret's opaque placeholder, which is resolved to the real value only for the secret's allowed hosts. Access through [Client.Secret](https://www.daytona.io/docs/en<#Client>).
+SecretService enables creating, listing, retrieving, updating, and deleting secrets. A secret stores a write\-only plaintext value that is never returned by the API. Provision secrets from a trusted host or the dashboard, and keep Daytona client credentials on the trusted host, not in the sandbox. Reference existing secret names through \[types.SandboxBaseParams.Secrets\]. The sandbox receives opaque placeholders, substituted only in HTTPS request headers to allowed hosts. Secrets created with omitted or empty Hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames for every secret. See \[types.Secret\] for supported transports and host restrictions. Access through [Client.Secret](https://www.daytona.io/docs/en<#Client>).
 
 Example:
 
@@ -6082,7 +6098,7 @@ Example:
 newValue := "sk-ant-rotated-..."
 secret, err := client.Secret.Update(ctx, secretID, &types.UpdateSecretParams{
     Value: &newValue,
-    Hosts: []string{"api.anthropic.com", "*.anthropic.com"},
+    Hosts: []string{"api.anthropic.com"},
 })
 if err != nil {
     return err

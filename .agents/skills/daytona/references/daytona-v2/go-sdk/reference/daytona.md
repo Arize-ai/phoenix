@@ -898,6 +898,24 @@ type CreateMacOSOptions struct {
 	Reservation string
 	// AutoRenew applies only when Reservation is "new"; nil uses the account default.
 	AutoRenew *bool
+	// Model is the ID of the Mac model to buy (MacModels().List; case and
+	// surrounding spaces are ignored), only when Reservation is "new". Empty
+	// omits it, which buys the cheapest available model that fits (Go's zero
+	// value; Python and TypeScript refuse a blank model, which the API refuses
+	// as not a model ID). A non-empty blank one is ErrBadRequest. The API
+	// returns
+	// ErrBadRequest when the sandbox cannot fit it and ErrNoMacAvailable when
+	// it is unavailable.
+	Model string
+	// CACertificates lists CA certificates to trust for TLS in the sandbox,
+	// each one PEM-encoded X.509 certificate, at most 4. Processes the
+	// sandbox's daemon starts trust them through the usual CA bundle
+	// environment variables (SSL_CERT_FILE, REQUESTS_CA_BUNDLE,
+	// NODE_EXTRA_CA_CERTS and others), and the platform's egress proxy trusts
+	// them for this sandbox's upstream connections; apps that use the macOS
+	// system trust store do not. Nil omits it and an empty slice sends [].
+	// The API validates the certificates.
+	CACertificates []string
 	// NetworkPolicy configures egress policy; nil leaves the policy unspecified.
 	NetworkPolicy *NetworkPolicySpec
 	// ClearNetworkPolicy sends explicit null. It cannot accompany NetworkPolicy.
@@ -1009,9 +1027,6 @@ type IfMatchOptions struct {
 
 IfMatchOptions requires an exact ETag from the last read. Nil options or an
 empty IfMatch return ErrBadRequest; no unconditional update is performed.
-CancelProcessExitAction is the exception: with nil options or an empty
-IfMatch it reads the armed action's ID and cancels it; a non-empty IfMatch is
-sent as given.
 
 ## ImageBuildLimits
 
@@ -1156,6 +1171,9 @@ type NetworkPolicy struct {
 	AllowDomains []string
 	// OutboundProxy is nil when egress is not proxied.
 	OutboundProxy *OutboundProxy
+	// PassthroughDomains are the allowed domains relayed without TLS
+	// termination; empty when every allowed domain is terminated.
+	PassthroughDomains []string
 }
 ```
 
@@ -1203,6 +1221,13 @@ type NetworkPolicySpec struct {
 	// OutboundProxy sends web egress through an HTTP or HTTPS forward proxy;
 	// nil leaves egress unproxied.
 	OutboundProxy *OutboundProxySpec
+	// PassthroughDomains lists entries of AllowDomains whose TCP 443
+	// connections are relayed by SNI without TLS termination: HTTP is not
+	// inspected there, and secrets are never substituted on them. Nil or empty
+	// omits the field, so every allowed domain is terminated. The API checks
+	// that each entry is in AllowDomains and overlaps no attached secret's
+	// allowed domains.
+	PassthroughDomains []string
 }
 ```
 

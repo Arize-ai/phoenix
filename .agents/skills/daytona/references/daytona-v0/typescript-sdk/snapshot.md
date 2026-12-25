@@ -204,6 +204,7 @@ Use `list(query)` with a ListSnapshotsQuery object instead.
 - `limit?` _number_ - Maximum number of items per page
 - `page?` _number_ - Page number for pagination (starting from 1)
 - `sourceSandboxId?` _string_ - Filter by the ID of the sandbox the snapshot was created from
+
 ## PaginatedSnapshots
 
 Represents a paginated list of Daytona Snapshots.
@@ -219,10 +220,10 @@ Represents a paginated list of Daytona Snapshots.
 
     - _Inherited from_: `PaginatedSnapshotsDto.totalPages`
 
-
 **Extends:**
 
 - `Omit`\<`PaginatedSnapshotsDto`, `"items"`\>
+
 ## CreateSnapshotParams
 
 ```ts
@@ -236,6 +237,8 @@ type CreateSnapshotParams = {
 };
 ```
 
+Parameters for creating a new snapshot.
+
 **Properties**:
 
 - `entrypoint?` _string\[\]_ - Entrypoint of the snapshot.
@@ -246,9 +249,6 @@ type CreateSnapshotParams = {
 - `resources?` _Resources_ - Resources of the snapshot.
 - `sandboxClass?` _SandboxClass_ - Target sandbox class. Determines which runners can host sandboxes created from this snapshot.
 
-
-
-Parameters for creating a new snapshot.
 ## Snapshot
 
 ```ts

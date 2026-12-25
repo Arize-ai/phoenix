@@ -178,6 +178,10 @@ without that access, so an organization can stop a reservation renewing. Fails w
 - `idempotencyKey?` _string_ - Reuse this key on retries to avoid reserving and charging for a second Mac.
 - `autoRenew?` _boolean_ - Omitted uses the organization's auto-reserve setting at purchase time.
 - `periods?` _number_ - How many 24-hour periods to buy per Mac, 1 to 30 (default 1).
+- `termDays?` _1 \| 30_ - Buy one term per Mac instead of periods: 1 (24 hours) or 30 (30 days), the
+  terms the catalog prices (`MacPrice.termPrices`). Automatic renewal then
+  adds one term of the same length. Leave `periods` out; the API refuses both.
+  Any other value, `null` included, is refused before the request.
 - `autoRenewWhenEmpty?` _boolean_ - With auto-renew on, also renew when no sandbox uses the Mac (default false).
 
 ***
@@ -191,6 +195,10 @@ without that access, so an organization can stop a reservation renewing. Fails w
 - `idempotencyKey?` _string_ - Reuse this key on retries to avoid reserving and charging for a second Mac.
 - `autoRenew?` _boolean_ - Omitted uses the organization's auto-reserve setting at purchase time.
 - `periods?` _number_ - How many 24-hour periods to buy per Mac, 1 to 30 (default 1).
+- `termDays?` _1 \| 30_ - Buy one term per Mac instead of periods: 1 (24 hours) or 30 (30 days), the
+  terms the catalog prices (`MacPrice.termPrices`). Automatic renewal then
+  adds one term of the same length. Leave `periods` out; the API refuses both.
+  Any other value, `null` included, is refused before the request.
 - `autoRenewWhenEmpty?` _boolean_ - With auto-renew on, also renew when no sandbox uses the Mac (default false).
 - `count` _number_ - How many Macs to reserve, 1 to 100.
 - `minCount?` _number_ - The fewest Macs to accept, 1 to count. Omitted means all or nothing.

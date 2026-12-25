@@ -2,7 +2,7 @@
 
 The disk guarantee and limit of GPU sandboxes.
 
-Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on network storage. A host disk belongs to one virtual machine, while network storage can outlive it and be shared between virtual machines.
+Storage is the disk space that a sandbox reads and writes, on a disk of its host or on network storage. A host disk belongs to one sandbox, while network storage can outlive it and be shared between sandboxes.
 
 Daytona gives each GPU sandbox a writable disk of its own, which holds the files of its programs while it runs. Code inside the sandbox sees that disk as the storage of its machine.
 
@@ -15,7 +15,7 @@ Use GPU storage to hold the datasets and checkpoints of a GPU job while it runs.
 
 ## Disk guarantee
 
-A disk guarantee is the disk space reserved for a virtual machine, which it always gets whatever other machines on its host use.
+A disk guarantee is the disk space reserved for a sandbox, which it always gets whatever other sandboxes on its host use.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -34,7 +34,7 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { // [!code highlight]
 
 ## Disk limit
 
-A disk limit is the most disk space that a virtual machine can use, even when its host has space to spare.
+A disk limit is the most disk space that a sandbox can use, even when its host has space to spare.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -53,7 +53,7 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { // [!code highlight]
 
 ## Fixed disk
 
-A fixed disk is a disk whose guarantee and limit are equal, so a virtual machine always has a disk of the same size.
+A fixed disk is a disk whose guarantee and limit are equal, so a sandbox always has a disk of the same size.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

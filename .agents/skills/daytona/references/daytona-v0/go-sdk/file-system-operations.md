@@ -78,6 +78,10 @@ if err != nil {
 
 Daytona provides methods to upload a single or multiple files in sandboxes.
 
+Do not upload raw third-party API keys in `.env`, JSON configuration, or credential files. File permissions do not hide values from code running as the same sandbox user.
+
+For credentials sent in HTTPS headers, [provision a named Secret with exact allowed hosts](./secrets.md#create-a-secret), then mount its name when [creating the sandbox](./sandboxes.md#environment-variables). Provisioning requires `manage:secrets`; mounting an existing name requires `write:sandboxes`, not `manage:secrets`. Ordinary configuration can remain in files or environment variables. Secrets do not substitute credentials in native database connections or local signing; see [supported uses](./secrets.md#choose-secrets-or-configuration).
+
 #### Upload a single file
 
 Upload a single file by providing the content to upload and the path to the file to upload it to.
@@ -230,6 +234,79 @@ if err != nil {
 err = sandbox.FileSystem.DeleteFile(ctx, "workspace/old_dir", true)
 if err != nil {
 	log.Fatal(err)
+}
+```
+
+### Pre-signed file URLs
+
+Daytona provides pre-signed URLs for downloading and uploading a single file without sending authentication headers. Use a pre-signed URL to give a browser, a script, or another service access to one file path in a sandbox without sharing an API key.
+
+A pre-signed URL is valid for 3600 seconds (1 hour) by default. A value of zero or less creates a URL that does not expire. The sandbox must be running when the URL is used.
+
+#### Create a download URL
+
+Create a pre-signed URL for downloading a file by providing the path to the file. The URL stays valid across sandbox restarts until it expires.
+
+```go
+// Valid for 1 hour (default)
+url, err := sandbox.DownloadURL(ctx, "workspace/report.pdf", nil)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(url)
+
+// Valid for 10 minutes
+ttlSeconds := 600
+url, err = sandbox.DownloadURL(ctx, "workspace/report.pdf", &ttlSeconds)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(url)
+```
+
+Download the file with any HTTP client:
+
+```bash
+curl "$url" --output report.pdf
+```
+
+#### Create an upload URL
+
+Create a pre-signed URL for uploading a file by providing the destination path in the sandbox.
+
+```go
+// Valid for 1 hour (default)
+url, err := sandbox.UploadURL(ctx, "workspace/data.bin", nil)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(url)
+
+// Valid for 10 minutes
+ttlSeconds := 600
+url, err = sandbox.UploadURL(ctx, "workspace/data.bin", &ttlSeconds)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(url)
+```
+
+Upload the file by sending a `POST` request with the file as `multipart/form-data`:
+
+```bash
+curl "$url" \
+  --request POST \
+  --form 'file=@data.bin'
+```
+
+#### Rotate the signing key
+
+Rotate the signing key of a sandbox to invalidate all pre-signed URLs created before the rotation. Each SDK client caches the signing key for up to 15 seconds, so a client that did not rotate the key can create URLs that are rejected until its cache refreshes.
+
+```go
+err := sandbox.RotateSigningKey(ctx)
+if err != nil {
+    log.Fatal(err)
 }
 ```
 

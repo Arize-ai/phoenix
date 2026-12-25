@@ -1,5 +1,6 @@
 ## Contents
 
+- Use Secrets for private GitHub repositories
 - Basic operations
 - Branch operations
 - Stage changes
@@ -12,7 +13,35 @@
 
 Git operations are available through the `git` module of a sandbox. Operations run through the Daytona API, so your application works with repositories in a sandbox directly, without installing Git clients or executing shell commands inside it.
 
-The `git` module covers cloning repositories, checking status, managing branches, staging and committing changes, pushing and pulling with authentication, and inspecting commit history. Private repositories authenticate with personal access tokens passed per operation.
+The `git` module covers cloning repositories, checking status, managing branches, staging and committing changes, pushing and pulling with authentication, and inspecting commit history. For private GitHub repositories, prefer [named Secrets with Git over HTTPS](#use-secrets-for-private-github-repositories) instead of passing raw tokens to Git operations.
+
+## Use Secrets for private GitHub repositories
+
+Before creating the sandbox, [provision `github-token`](./secrets.md#create-a-secret) in the same organization. Set exact allowed hosts to `github.com` for Git and `api.github.com` for the GitHub CLI. Provisioning requires `manage:secrets`; mounting an existing name requires `write:sandboxes`, not `manage:secrets`.
+
+The following example mounts the secret as `GH_TOKEN`, installs the GitHub CLI, and configures its Git credential helper. Replace `OWNER/REPO` with a repository the token can access. Use a repository-scoped token with only the GitHub permissions your workflow requires.
+
+```python
+from daytona import Daytona
+from daytona.v0 import CreateSandboxFromSnapshotParams
+
+daytona = Daytona()
+sandbox = daytona.v0.create(CreateSandboxFromSnapshotParams(
+    secrets={"GH_TOKEN": "github-token"},
+))
+
+response = sandbox.process.exec(
+    "sudo apt-get update -qq && sudo apt-get install -y -qq gh "
+    "&& gh auth setup-git "
+    "&& git clone https://github.com/OWNER/REPO.git workspace/repo",
+    timeout=120,
+)
+print(response.result)
+```
+
+`GH_TOKEN` contains a placeholder, not the real token. Git sends it through HTTPS Basic authentication; Daytona substitutes it at the allowed host. Subsequent `git pull` and `git push` commands use the same helper. This does not support SSH, and it does not restrict which GitHub actions the token authorizes. See [HTTP Basic Auth](./secrets.md#http-basic-auth) and the [Flue example](https://www.daytona.io/docs/en/guides/flue/flue-autonomous-bug-fix-agent).
+
+The SDK Git methods below are separate API operations. Passing a raw token as their `password` sends that value into sandbox Git tooling; it does not mount or resolve a named Secret. Their credential parameters are not a substitute for the mounted-placeholder workflow above.
 
 ## Basic operations
 
@@ -22,7 +51,7 @@ Git operations assume you are operating in the sandbox user's home directory (e.
 
 ### Clone repositories
 
-Clone a Git repository into a sandbox by providing the URL and path to clone it to. You can clone public or private repositories, specific branches or commits, and authenticate using personal access tokens.
+Clone a Git repository into a sandbox by providing the URL and path to clone it to. You can clone public or private repositories, specific branches or commits. The authentication examples below show the credential-exposing API alternative; prefer the [Secrets workflow](#use-secrets-for-private-github-repositories) for private repositories.
 
 ```python
 # Basic clone
@@ -157,10 +186,10 @@ Daytona provides methods to work with remote repositories in Git. You can push a
 
 ### Push changes
 
-Push changes to a remote repository by providing the path to the repository and the username and password to authenticate.
+Push changes to a remote repository by providing its path. For named Secrets, run `git push` inside the sandbox after configuring the [HTTPS credential helper](#use-secrets-for-private-github-repositories). The API authentication examples below pass the supplied credential into sandbox Git tooling.
 
 ```python
-# Push without authentication (for public repos or SSH)
+# Push using existing authentication; no credentials supplied in this call
 sandbox.git.push("workspace/repo")
 
 # Push with authentication
@@ -173,7 +202,7 @@ sandbox.git.push(
 
 ### Pull changes
 
-Pull changes from a remote repository by providing the path to the repository and the username and password to authenticate.
+Pull changes from a remote repository by providing its path. For named Secrets, run `git pull` inside the sandbox after configuring the [HTTPS credential helper](#use-secrets-for-private-github-repositories). The API authentication examples below pass the supplied credential into sandbox Git tooling.
 
 ```python
 # Pull without authentication
@@ -321,20 +350,9 @@ sandbox.git.configure_user(
 
 ### Authenticate credentials
 
-Persist Git credentials globally via the credential store by providing the host, protocol, username, and password. Subsequent operations against the host authenticate automatically, without passing credentials per operation. Credentials are stored in plaintext on disk.
+The `dangerously_authenticate` / `dangerouslyAuthenticate` methods persist the supplied credential globally through Git's credential store. Credentials are written in plaintext on disk. Do not use these methods to store raw third-party tokens in a sandbox or snapshot.
+
+For GitHub, use the [named Secrets workflow](#use-secrets-for-private-github-repositories) instead. Its GitHub CLI credential helper reads the mounted placeholder without storing the real token.
 
 - **Host**: defaults to **`github.com`**
 - **Protocol**: defaults to **`https`**
-
-```python
-# Persist credentials for github.com over https
-sandbox.git.dangerously_authenticate("git", "personal_access_token")
-
-# Persist credentials for another host
-sandbox.git.dangerously_authenticate(
-    username="git",
-    password="personal_access_token",
-    host="gitlab.com",
-    protocol="https"
-)
-```

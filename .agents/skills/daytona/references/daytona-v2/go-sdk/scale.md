@@ -69,8 +69,8 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `Resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `Resources.CPU` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the CPU limit |
-| `Resources.MemoryMiB` | Sets the guaranteed memory in MiB.<br />**Default:** `1024`<br />**Minimum:** `512`<br />**Maximum:** the memory limit, or 8 GiB per core of the CPU limit when that is smaller |
+| `Resources.CPU` | Sets the guaranteed CPU in cores.<br />**Default:** `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `Resources.MemoryMiB` | Sets the guaranteed memory in MiB.<br />**Default:** `1024`<br />**Minimum:** `512`<br />**Maximum:** the memory limit |
 | `Resources.DiskMiB` | Sets the guaranteed writable disk in MiB.<br />**Default:** `512`, or `10240` when the CPU or memory guarantee is set<br />**Minimum:** `10240`<br />**Maximum:** the disk limit |
 
 > **Notes:**
@@ -114,9 +114,9 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Resources.CPU` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the CPU limit |
-| `Resources.CPUMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
-| `Resources.MemoryMiB` | Sets the guaranteed memory in MiB.<br />**Default:** `1024`<br />**Minimum:** `512`<br />**Maximum:** the memory limit, or 8 GiB per core of the CPU limit when that is smaller |
+| `Resources.CPU` | Sets the guaranteed CPU in cores.<br />**Default:** `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `Resources.CPUMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `Resources.MemoryMiB` | Sets the guaranteed memory in MiB.<br />**Default:** `1024`<br />**Minimum:** `512`<br />**Maximum:** the memory limit |
 | `Resources.MemoryMaxMiB` | Sets the memory limit in MiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `256`, or `512` with Resources.MemoryMiB<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
 
 > **Notes:**
@@ -296,7 +296,7 @@ Capacity is the amount of compute a system can hand out, and throughput is the r
 | **Control**                                   | **What it limits**                                                            | **Scope**    |
 | --------------------------------------------- | ----------------------------------------------------------------------------- | ------------ |
 | [**Resources**](./linux-sandboxes/cpu-cores.md) | Maximum cores, memory, and disk of a single sandbox                           | Sandbox      |
-| [**Concurrent sandboxes**](./limits.md#organization-limits) | Sandboxes in every [state](./lifecycle.md) except `stopped`, `paused`, `destroyed`, and `error` | Organization |
+| [**Concurrent sandboxes**](./limits.md#organization-limits) | Linux, Windows, and GPU sandboxes outside [BYOC regions](./bring-your-own-compute.md) in every [state](./lifecycle.md) except `stopped`, `paused`, `destroyed`, and `error` | Organization |
 | [**Credits**](../platform/billing.md)               | Spending across sandboxes; creates are rejected when the balance is exhausted | Organization |
 
 ### Reclaim capacity

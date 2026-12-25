@@ -14,12 +14,18 @@ def initialize(api_key: nil, jwt_token: nil, api_url: nil, organization_id: nil,
 
 Initializes a new Daytona::Config object.
 
+The credential is resolved as one unit from the first source that supplies an API key or a
+JWT: these arguments, then the process environment, then .env.local / .env in the working
+directory. A file credential is used only when neither of the first two supplies one. Within
+a source the API key is preferred, and only one of api_key / jwt_token is kept.
+
 **Parameters**:
 
 - `api_key` _String, nil_ - Daytona API key. Defaults to ENV['DAYTONA_API_KEY'].
 - `jwt_token` _String, nil_ - Daytona JWT token. Defaults to ENV['DAYTONA_JWT_TOKEN'].
 - `api_url` _String, nil_ - Daytona API URL. Defaults to ENV['DAYTONA_API_URL'] or Daytona::Config::API_URL.
-- `organization_id` _String, nil_ - Daytona organization ID. Defaults to ENV['DAYTONA_ORGANIZATION_ID'].
+- `organization_id` _String, nil_ - Daytona organization ID. Defaults to ENV['DAYTONA_ORGANIZATION_ID'];
+read from the dotenv files only when the credential came from them too.
 - `target` _String, nil_ - Default region for Sandboxes and Snapshots; a per-call `target:` / `region_id:`
 overrides it. Defaults to ENV['DAYTONA_TARGET'].
 - `otel_enabled` _Boolean, nil_ - Enable OpenTelemetry tracing for SDK operations.
@@ -255,9 +261,9 @@ def read_env(name)
 
 ```
 
-Reads a DAYTONA_-prefixed environment variable using the same precedence
-as the Config initializer: runtime ENV first, then .env.local, then .env.
-Only names starting with DAYTONA_ are accepted.
+Reads a DAYTONA_-prefixed environment variable: runtime ENV first, then .env.local,
+then .env. Only names starting with DAYTONA_ are accepted. The credential variables are
+not resolved this way by the initializer; see #initialize.
 
 **Parameters**:
 
@@ -270,6 +276,20 @@ Only names starting with DAYTONA_ are accepted.
 **Raises**:
 
 - `ArgumentError` - If name does not start with DAYTONA_.
+
+#### jwt_auth?()
+
+```ruby
+def jwt_auth?()
+
+```
+
+Whether requests authenticate with the JWT: a JWT is set and no API key is.
+X-Daytona-Organization-ID is sent only then.
+
+**Returns**:
+
+- `Boolean`
 
 ## See Also
 - [Java SDK - config](../java-sdk/config.md)

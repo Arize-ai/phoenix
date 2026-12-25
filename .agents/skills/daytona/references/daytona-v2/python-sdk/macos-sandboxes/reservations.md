@@ -53,16 +53,17 @@ print(reservation.id, reservation.status)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
 | `auto_renew` | Turns on [automatic renewal](#automatic-renewal).<br />**Default:** the organization's auto-reserve setting |
 | `auto_renew_when_empty` | Extends automatic renewal to the periods when no sandbox on the Mac is running or paused.<br />**Default:** `False` |
 | `idempotency_key` | Makes a retried purchase return the same reservation.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
-| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4-10c-24g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, or `m5pro-15c-48g` |
+| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4-10c-24g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, `m5pro-15c-48g`, `m5pro-18c-48g-512g`, or `m6-12c-32g` |
 | `periods` | Sets how many periods to buy.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** the period limit of the region, up to `30` |
+| `term_days` | Buys one term instead of periods, of 24 hours or 30 days.<br />**Value:** `1` or `30`, the term lengths that the [catalog](./mac-models.md) prices for the model<br />**Only with:** periods not set |
 
 > **Notes:**
 >
-> - **Effects:** The request charges every period at once, and the reservation serves every project of the organization. A sandbox created while the reservation waits for a Mac starts once a Mac takes it.
+> - **Effects:** The request charges every period, or the term, at once, and the reservation serves every project of the organization. A sandbox created while the reservation waits for a Mac starts once a Mac takes it.
 
 ### Reserve many Macs
 
@@ -93,17 +94,18 @@ ids = [r.id for r in batch.reservations]
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
 | `count` | Sets how many Macs to reserve.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `auto_renew_when_empty` | Extends automatic renewal to the periods when no sandbox on the Mac is running or paused.<br />**Default:** `False` |
 | `idempotency_key` | Makes a retried purchase return the same reservations.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
 | `min_count` | Sets the fewest Macs to accept when fewer than the count are available.<br />**Default:** the count<br />**Minimum:** `1`<br />**Maximum:** the count |
-| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4-10c-24g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, or `m5pro-15c-48g` |
+| `model` | Sets the Mac [model](./mac-models.md) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4-10c-24g`, `m4pro-12c-24g`, `m4pro-12c-48g`, `m5pro-15c-24g`, `m5pro-15c-48g`, `m5pro-18c-48g-512g`, or `m6-12c-32g` |
 | `periods` | Sets how many periods to buy for each Mac.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** the period limit of the region, up to `30` |
+| `term_days` | Buys one term for each Mac instead of periods, of 24 hours or 30 days.<br />**Value:** `1` or `30`, the term lengths that the [catalog](./mac-models.md) prices for the model<br />**Only with:** periods not set |
 
 > **Notes:**
 >
-> - **Effects:** Each Mac gets its own reservation, charged for every period at once. A reservation whose charge failed is still returned with status `failed`, so check the status of each reservation.
+> - **Effects:** Each Mac gets its own reservation, charged for every period, or the term, at once. A reservation whose charge failed is still returned with status `failed`, so check the status of each reservation.
 
 ## List reservations
 
@@ -205,7 +207,7 @@ daytona.v2.reservations.renew(reservation.id, idempotency_key=f"renew-{reservati
 > **Notes:**
 >
 > - **Prerequisites:** The reservation must be `active`, and the project that bought it must be within its monthly budget.
-> - **Effects:** The renewal extends the same reservation on the same Mac, so its model stays the same.
+> - **Effects:** The renewal extends the same reservation on the same Mac, so its model stays the same. It adds 24-hour periods, also to a reservation bought with a term.
 
 ## Automatic renewal
 
@@ -230,7 +232,7 @@ daytona.v2.reservations.update(reservation.id, auto_renew=False)  # [!code highl
 
 > **Notes:**
 >
-> - **Effects:** Automatic renewal buys one period near period_end. With it off, the reservation ends at period_end, and its paused persistent sandboxes are stopped before then.
+> - **Effects:** Automatic renewal buys one period near period_end, or one term of the same length for a reservation bought with a term. With it off, the reservation ends at period_end, and its paused persistent sandboxes are stopped before then.
 > - **Recovery:** If renewal_error is set, [renew the reservation](#renew-a-reservation) before period_end, or it ends then.
 
 ### Renew an empty Mac

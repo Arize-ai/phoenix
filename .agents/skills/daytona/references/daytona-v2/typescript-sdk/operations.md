@@ -6,7 +6,7 @@ Operations are the reads and changes made on sandboxes that already exist, after
 
 Daytona runs operations on existing sandboxes without changing their state, so a stopped sandbox stays stopped. Each operation acts on the sandboxes of one project, and a change that it makes, such as a new label, lasts until the next change.
 
-Use operations to find a sandbox and read its current state, or to label it for later lookup. To create a sandbox, see [Sandboxes](../platform/sandboxes.md#create-sandboxes), and to change its state, see [Lifecycle](./lifecycle.md).
+Use operations to find a sandbox and read its current state, or to label it for later lookup. To create a sandbox, see [sandboxes](../platform/sandboxes.md#create-sandboxes), and to change its state, see [lifecycle](./lifecycle.md).
 
 ## Contents
 
@@ -15,6 +15,7 @@ Use operations to find a sandbox and read its current state, or to label it for 
 - [Get a sandbox](#get-a-sandbox)
 - [Find sandboxes by name](#find-sandboxes-by-name)
 - [Create an access token](#create-an-access-token)
+- [Sign an access URL](#sign-an-access-url)
 - [Label sandboxes](#label-sandboxes)
 - [Logs](#logs)
 - [Metrics](#metrics)
@@ -183,7 +184,7 @@ const sandbox = found[0] ?? (await daytona.v2.create({ name: 'my-sandbox' }))
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Matches the sandbox name exactly.<br />**Required** |
-| `region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for every region |
+| `region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for every region |
 
 > **Notes:**
 >
@@ -216,6 +217,54 @@ console.log(token.accessToken, token.expiresAt)
 > - **Prerequisites:** The API key must have the `write:sandboxes` permission.
 > - **Compatibility:** A token that grants `toolbox:git` without `toolbox:exec` cannot write the git configuration.
 > - **Limits:** The token reaches only this sandbox and cannot be refreshed, so create a new token before it expires.
+
+## Sign an access URL
+
+Sign an access URL to open a terminal or desktop connection to one sandbox from a browser. A signed URL carries a signature and an expiry time in its address, so a client that cannot send an authorization header can use it.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/sandboxes/{sandboxId}/access/sign' \
+  --request POST \
+  --header 'Content-Type: application/json' \
+  --header 'Authorization: Bearer YOUR_API_KEY' \
+  --data '{ "operation": "desktop" }'
+
+# WebSocket URL for the desktop operation
+# wss://{proxyHost}/vnc/{sandboxId}?signature={signature}&expires={expires}
+
+# WebSocket URL for the process_attach operation
+# {toolboxWebSocketUrl}/{sandboxId}/processes/{processId}/attach?signature={signature}&expires={expires}
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `operation` | Sets the connection that the signature opens.<br />**Required**<br />**Value:** `desktop` for the [desktop](./vnc-access.md#connect-your-own-vnc-client), or `process_attach` for a [PTY session](./pty.md#connect-to-pty-session) or another process |
+
+**Response:**
+
+```json
+{
+  "operation": "desktop",
+  "signature": "v1_IreUy_iuKycKcsT45J7qoEz02gQqg8Ua2F1qivDfHns",
+  "expires": 1788220830,
+  "expires_at": "2026-09-01T00:00:30Z"
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `operation` | The connection that the signature opens.<br />**Value:** `desktop` or `process_attach` |
+| `signature` | The value of the signature query parameter. |
+| `expires` | The value of the expires query parameter.<br />**Format:** a Unix time in seconds |
+| `expires_at` | The same expiry time as a timestamp.<br />**Format:** an RFC 3339 timestamp |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must have the `write:sandboxes` permission.
+> - **Limits:** The signature expires 30 seconds after signing, or sooner when the API key expires first. Until then, it can open more than one connection.
+> - **Effects:** A connection that opens before the signature expires stays open after it.
 
 ## Label sandboxes
 
@@ -262,7 +311,7 @@ daytona sandbox logs {sandboxId} --follow
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<id>` | Sets the sandbox whose logs to read.<br />**Required**<br />**Format:** a sandbox ID |
+| `<id>` | Sets the sandbox whose logs to read.<br />**Required**<br />**Format:** a sandbox ID, or a name that only one sandbox has |
 | `--entrypoint` | Reads the entrypoint log instead of the serial console log. |
 | `--follow` | Polls for new log output until interrupted. |
 

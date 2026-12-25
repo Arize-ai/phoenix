@@ -19,10 +19,12 @@
 - [ComputerUseA11yTreeResponse](#computerusea11ytreeresponse)
 - [ComputerUseDisplayInfoResponse](#computerusedisplayinforesponse)
 - [ComputerUseDisplayWindowsResponse](#computerusedisplaywindowsresponse)
+- [ComputerUseKeyboardHoldRequest](#computerusekeyboardholdrequest)
 - [ComputerUseKeyboardHotkeyRequest](#computerusekeyboardhotkeyrequest)
 - [ComputerUseKeyboardKeyRequest](#computerusekeyboardkeyrequest)
 - [ComputerUseKeyboardTypeRequest](#computerusekeyboardtyperequest)
 - [ComputerUseLifecycleResponse](#computeruselifecycleresponse)
+- [ComputerUseMouseButtonRequest](#computerusemousebuttonrequest)
 - [ComputerUseMouseClickRequest](#computerusemouseclickrequest)
 - [ComputerUseMouseDragRequest](#computerusemousedragrequest)
 - [ComputerUseMouseMoveRequest](#computerusemousemoverequest)
@@ -274,6 +276,14 @@ Window inventory response.
 |-------|------|----------|-------------|
 | `windows` | array of [ComputerUseWindow](#computerusewindow) | Yes | The current top-level window list. |
 
+## ComputerUseKeyboardHoldRequest
+
+Keyboard key press (`keyboard/down`) or release (`keyboard/up`) request.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `key` | string | Yes | The key name, as for `keyboard/key`; modifiers (`shift`, `ctrl`, `alt`, `cmd`) included. |
+
 ## ComputerUseKeyboardHotkeyRequest
 
 Keyboard hotkey request (`ctrl+shift+p`).
@@ -309,6 +319,16 @@ The response returned when starting or stopping the desktop.
 | `message` | string | Yes | Stable success text. |
 | `status` | [ComputerUseProcessStatusMap](#computeruseprocessstatusmap) | Yes | The post-operation process inventory. |
 
+## ComputerUseMouseButtonRequest
+
+Mouse button press (`mouse/down`) or release (`mouse/up`) request.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `button` | string | No | Button name (`left`, `middle`, `right`). Omitted = `left`. |
+| `x` | integer (int64) \| null | No | X coordinate in desktop pixels to move to first. Requires `y`; omit both to use the current pointer position. |
+| `y` | integer (int64) \| null | No | Y coordinate in desktop pixels to move to first. Requires `x`. |
+
 ## ComputerUseMouseClickRequest
 
 Mouse click request.
@@ -316,7 +336,9 @@ Mouse click request.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `button` | string | No | Button name (`left`, `middle`, `right`). Omitted = `left`. |
-| `double` | boolean | No | Whether to double-click instead of single-clicking. |
+| `clicks` | integer (int64) \| null | No | Number of clicks, 1 to 10 (3 selects a line in most applications). Takes precedence over `double`. Omitted = 2 when `double` is true, otherwise 1. |
+| `double` | boolean | No | Whether to double-click instead of single-clicking. Ignored when `clicks` is set. |
+| `modifiers` | array of string | No | Modifier key names held down during the clicks and released afterwards, with the same names as `keyboard/key` modifiers. A modifier already held through `keyboard/down` stays held. |
 | `x` | integer (int64) | Yes | Target X coordinate in desktop pixels. |
 | `y` | integer (int64) | Yes | Target Y coordinate in desktop pixels. |
 
@@ -329,6 +351,7 @@ Mouse drag request.
 | `button` | string | No | Button name (`left`, `middle`, `right`). Omitted = `left`. |
 | `endX` | integer (int64) | Yes | Drag end X coordinate in desktop pixels. |
 | `endY` | integer (int64) | Yes | Drag end Y coordinate in desktop pixels. |
+| `modifiers` | array of string | No | Modifier key names held down during the drag and released afterwards, with the same names as `keyboard/key` modifiers. A modifier already held through `keyboard/down` stays held. |
 | `startX` | integer (int64) | Yes | Drag start X coordinate in desktop pixels. |
 | `startY` | integer (int64) | Yes | Drag start Y coordinate in desktop pixels. |
 
@@ -348,7 +371,8 @@ Mouse scroll request.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `amount` | integer (int64) \| null | No | Number of wheel steps. Omitted = `1`. |
-| `direction` | string | Yes | Scroll direction (`up` or `down`). |
+| `direction` | string | Yes | Scroll direction (`up`, `down`, `left` or `right`). |
+| `modifiers` | array of string | No | Modifier key names held down during the scroll and released afterwards, with the same names as `keyboard/key` modifiers. A modifier already held through `keyboard/down` stays held. |
 | `x` | integer (int64) | Yes | Target X coordinate in desktop pixels. |
 | `y` | integer (int64) | Yes | Target Y coordinate in desktop pixels. |
 

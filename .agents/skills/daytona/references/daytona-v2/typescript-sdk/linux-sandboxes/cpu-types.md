@@ -8,18 +8,18 @@ Daytona runs each Linux sandbox on a host built with one CPU type, whose process
 
 Use Linux CPU types when a program needs instructions or speed that only some processor models have. To choose by instruction set alone, see [Linux CPU architectures](./cpu-architectures.md). A matching type runs a program with the instructions it was built for.
 
-| **CPU type**                      | **ID**          | **CPU architecture** |
-| --------------------------------- | --------------- | -------------------- |
-| **AMD Zen 3**                     | `zen3`          | amd64                |
-| **AMD Zen 4**                     | `zen4`          | amd64                |
-| **AMD Zen 5**                     | `zen5`          | amd64                |
-| **AMD Zen 5c**                    | `zen5c`         | amd64                |
-| **AWS Graviton3**                 | `graviton3`     | arm64                |
-| **AWS Graviton4**                 | `graviton4`     | arm64                |
-| **Graviton**                      | `graviton`      | arm64                |
-| **Intel Granite Rapids**          | `graniterapids` | amd64                |
-| **Intel Ice Lake**                | `icelake`       | amd64                |
-| **Intel Sapphire/Emerald Rapids** | `rapids`        | amd64                |
+| **CPU type**                                                       | **ID**          | **CPU architecture** |
+| ------------------------------------------------------------------ | --------------- | -------------------- |
+| [**AMD Zen 3**](#amd-zen-3)                                        | `zen3`          | amd64                |
+| [**AMD Zen 4**](#amd-zen-4)                                        | `zen4`          | amd64                |
+| [**AMD Zen 5**](#amd-zen-5)                                        | `zen5`          | amd64                |
+| [**AMD Zen 5c**](#amd-zen-5c)                                      | `zen5c`         | amd64                |
+| [**AWS Graviton3**](#aws-graviton3)                                | `graviton3`     | arm64                |
+| [**AWS Graviton4**](#aws-graviton4)                                | `graviton4`     | arm64                |
+| [**Graviton**](#graviton)                                          | `graviton`      | arm64                |
+| [**Intel Granite Rapids**](#intel-granite-rapids)                  | `graniterapids` | amd64                |
+| [**Intel Ice Lake**](#intel-ice-lake)                              | `icelake`       | amd64                |
+| [**Intel Sapphire/Emerald Rapids**](#intel-sapphireemerald-rapids) | `rapids`        | amd64                |
 
 ## Contents
 
@@ -106,7 +106,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'zen3' }) // [!code highlight
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## AMD Zen 4
 
@@ -132,7 +132,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'zen4' }) // [!code highlight
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## AMD Zen 5
 
@@ -158,7 +158,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'zen5' }) // [!code highlight
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## AMD Zen 5c
 
@@ -184,7 +184,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'zen5c' }) // [!code highligh
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## Graviton
 
@@ -210,7 +210,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'graviton' }) // [!code highl
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## AWS Graviton3
 
@@ -236,7 +236,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'graviton3' }) // [!code high
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## AWS Graviton4
 
@@ -262,7 +262,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'graviton4' }) // [!code high
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## Intel Ice Lake
 
@@ -288,7 +288,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'icelake' }) // [!code highli
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## Intel Sapphire/Emerald Rapids
 
@@ -314,7 +314,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'rapids' }) // [!code highlig
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.
 
 ## Intel Granite Rapids
 
@@ -340,4 +340,4 @@ const sandbox = await daytona.v2.create({ cpuType: 'graniterapids' }) // [!code 
 
 > **Notes:**
 >
-> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available.
+> - **Compatibility:** An image captured from a sandbox, or registered for one CPU architecture, boots only on that architecture. A create with a CPU type works only in a region where the CPU type is available, and any other region refuses the create.

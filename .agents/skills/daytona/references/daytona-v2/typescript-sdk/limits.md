@@ -57,11 +57,11 @@ console.log(limits.sandboxes.concurrent.usage, limits.sandboxes.concurrent.limit
 > **Notes:**
 >
 > - **Compatibility:** A read with an API key cannot return the member counts.
-> - **Effects:** The concurrent sandbox usage counts every sandbox that is not in a resting or final [state](./lifecycle.md#states), so a stopped or paused sandbox does not count.
+> - **Effects:** The concurrent sandbox usage counts every sandbox that is not in a resting or final [state](./lifecycle.md#states), so a stopped or paused sandbox does not count. A macOS sandbox never counts, because a [Mac reservation](./macos-sandboxes/reservations.md) covers it, and neither does a sandbox in a [BYOC region](./bring-your-own-compute.md).
 
 ## Project limits
 
-[Project limits](./projects.md#project-limits) cap the number of sandboxes that a group of users can run, and the number of images it can build, at one time. Each limit is a ceiling, not a reservation: reaching it refuses new work, but nothing is set aside.
+[Project limits](./projects.md#project-limits) cap the number of sandboxes that a group of users can run, the number of images it can build, and the number of Macs it can reserve, at one time. Each limit is a ceiling, not a reservation: reaching it refuses new work, but nothing is set aside.
 
 ## Rate limits
 
@@ -71,7 +71,7 @@ Rate limits are caps on how many requests a client can send within a time window
 
 Rate limit headers are response headers that report how much of a rate limit a client has left. A client reads them to slow down before the server starts to reject its requests.
 
-The rate limit headers of a response report the request rate limit of the project that sent it. They show how much of that limit the project has left when the response is sent.
+The rate limit headers of a response report the request rate limit of the project that sent it, and the total that its organization shares across every project. They show how much of each limit is left when the response is sent.
 
 Pace requests by what the headers report, and slow down before the remaining budget runs out. To react to a rejected request, read its [error](#rate-limit-errors) instead. Paced requests keep a busy application within its limit instead of waiting on rejections.
 
@@ -80,6 +80,9 @@ Pace requests by what the headers report, and slow down before the remaining bud
 | `X-RateLimit-Limit-authenticated`      | Maximum number of requests allowed in the 60-second time window              |
 | `X-RateLimit-Remaining-authenticated`  | Number of requests remaining in the current window                           |
 | `X-RateLimit-Reset-authenticated`      | Time in seconds until the rate limit window resets                           |
+| `X-RateLimit-Limit-organization`       | Maximum number of requests allowed across every project of the organization in the time window, 10 times the project limit |
+| `X-RateLimit-Remaining-organization`   | Number of requests remaining for the organization in the current window      |
+| `X-RateLimit-Reset-organization`       | Time in seconds until the organization's rate limit window resets            |
 | `Retry-After`                          | Time in seconds to wait before retrying. Sent on `429` responses except `LIMIT_EXCEEDED`, and on some `503` responses |
 
 ### Rate limit errors
@@ -144,8 +147,8 @@ try {
 
 > **Notes:**
 >
-> - **Limits:** Every API key of a project counts against the same request rate limit, and other credentials count against limits of their own.
-> - **Recovery:** On a rate limit error that [allows a retry](#rate-limit-errors), wait for the seconds that it carries, then send the request again. The SDK retries a refused create on its own within the wait time of the create, so the error reaches your code only after that time.
+> - **Limits:** Every API key of a project counts against the same request rate limit, and other credentials count against limits of their own. Every request of a project also counts against the total of its organization, and a request is refused when either limit is reached.
+> - **Recovery:** On a rate limit error that [allows a retry](#rate-limit-errors), wait for the seconds that it carries, then send the request again. The SDK retries a refused create, start, or resume on its own within the wait time of the call, so the error reaches your code only after that time.
 
 ## Permissions
 

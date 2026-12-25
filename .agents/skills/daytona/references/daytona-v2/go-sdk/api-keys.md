@@ -116,13 +116,17 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 
 [Bearer credentials](./authentication.md#credentials) are tokens that grant access to any party that presents them with a request. Possession alone is enough to use one, so each must be kept secret.
 
+> **Keep orchestration credentials outside sandboxes:**
+>
+> Keep API keys and user session tokens in your trusted client or backend, not in sandbox environment variables or files. For supported outbound HTTPS request credentials, attach named project [secrets](./secrets.md). Keep credentials for local signing or unsupported protocols on a trusted backend.
+
 ## Scopes
 
 A scope is a permission that a credential carries, and it allows one kind of action, such as read, write, or delete, on one kind of resource. Scopes keep a credential to the access that its program needs, so a leaked credential reaches no more than that.
 
 The scopes of a project API key are the actions that it may perform. Together they make up the whole access of the key, and a request outside them is refused whoever sends it.
 
-Select the scopes of a key when you [create it](#create-an-api-key), for only the resources and actions that its program needs. A key with narrow scopes keeps a mistake or a leak in its program to the resources that the program works with.
+Select the scopes of a key when you [create it](#create-an-api-key), for only the resources and actions that its program needs. A key with narrow scopes keeps a mistake or a leak in its program to the resources that the program works with. For a key synced from Daytona v0, see [how its permissions translate](../platform/migrate-from-v0.md#api-key-permissions).
 
 | **Resource**       | **Scope**               | **Description**                                                    |
 | ------------------ | ----------------------- | ------------------------------------------------------------------ |
@@ -141,7 +145,7 @@ Select the scopes of a key when you [create it](#create-an-api-key), for only th
 | Registries         | **`read:registries`**   | View [registries](./registries.md)                             |
 |                    | **`write:registries`**  | Create/modify registries                                           |
 |                    | **`delete:registries`** | Delete registries                                                  |
-| Secrets            | **`read:secrets`**      | View [secrets](./secrets.md)                                   |
+| Secrets            | **`read:secrets`**      | View [secret metadata](./secrets.md), never values; attaching secrets also requires `write:sandboxes` |
 |                    | **`write:secrets`**     | Create/modify secrets                                              |
 |                    | **`delete:secrets`**    | Delete secrets                                                     |
 | Spending           | **`read:spending`**     | View project spending                                              |

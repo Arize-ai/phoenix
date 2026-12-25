@@ -26,7 +26,7 @@ Sandboxes are used wherever code must run in a real environment, but you cannot 
 
 ## Create a GPU sandbox
 
-Create a GPU sandbox to run GPU work in a virtual machine with dedicated GPUs. A dedicated GPU belongs to one virtual machine while it runs, so no other machine shares its memory or its compute.
+Create a GPU sandbox to run GPU work on dedicated GPUs. A dedicated GPU belongs to one sandbox while it runs, so no other sandbox shares its memory or its compute.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**

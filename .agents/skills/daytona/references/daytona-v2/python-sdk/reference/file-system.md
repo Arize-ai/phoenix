@@ -252,6 +252,15 @@ only a 200 multipart body reaches the parser. The limits are those of
 `read_bytes`; `max_response_bytes` applies to the whole
 multipart body.
 
+Each path is read once, and the result holds one entry per path, in
+`files` or in `errors`, under the path as it was passed (a Windows
+sandbox's backslash spelling is mapped back to it). A file that fails
+while it is sent is in `errors` only. A response that answers a path
+that was not asked for, answers a path twice (other than a file
+followed by its error), leaves one out, has a part without a name or
+with malformed headers, or carries data after its end raises
+`BadRequestError`.
+
 #### FileSystemService.read\_text
 
 ```python
@@ -567,6 +576,15 @@ Non-200 responses raise the typed SDK error inside the transport;
 only a 200 multipart body reaches the parser. The limits are those of
 `read_bytes`; `max_response_bytes` applies to the whole
 multipart body.
+
+Each path is read once, and the result holds one entry per path, in
+`files` or in `errors`, under the path as it was passed (a Windows
+sandbox's backslash spelling is mapped back to it). A file that fails
+while it is sent is in `errors` only. A response that answers a path
+that was not asked for, answers a path twice (other than a file
+followed by its error), leaves one out, has a part without a name or
+with malformed headers, or carries data after its end raises
+`BadRequestError`.
 
 #### AsyncFileSystemService.list
 

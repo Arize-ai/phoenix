@@ -27,6 +27,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/sandboxes/{sandbox_id}` | [Get a sandbox](./sandboxes.md#get-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `DELETE` | `/sandboxes/{sandbox_id}` | [Delete a sandbox](./sandboxes.md#delete-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/access-token` | [Mint a sandbox access token](./sandboxes.md#mint-a-sandbox-access-token) | [sandboxes](./sandboxes.md) |
+| `POST` | `/sandboxes/{sandbox_id}/access/sign` | [Sign a sandbox access URL](./sandboxes.md#sign-a-sandbox-access-url) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}/build-logs-url` | [Get a sandbox's build logs URL](./sandboxes.md#get-a-sandboxs-build-logs-url) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}/console-logs` | [Get sandbox console logs](./sandboxes.md#get-sandbox-console-logs) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/files/sign` | [Sign a sandbox file URL](./sandboxes.md#sign-a-sandbox-file-url) | [sandboxes](./sandboxes.md) |
@@ -43,6 +44,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `POST` | `/sandboxes/{sandbox_id}/process-exit-action` | [Create a sandbox process exit action](./sandboxes.md#create-a-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
 | `DELETE` | `/sandboxes/{sandbox_id}/process-exit-action` | [Delete the sandbox process exit action](./sandboxes.md#delete-the-sandbox-process-exit-action) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/reset-idle-timer` | [Reset a sandbox idle timer](./sandboxes.md#reset-a-sandbox-idle-timer) | [sandboxes](./sandboxes.md) |
+| `POST` | `/sandboxes/{sandbox_id}/resize` | [Resize a sandbox](./sandboxes.md#resize-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/restart` | [Restart a sandbox](./sandboxes.md#restart-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `POST` | `/sandboxes/{sandbox_id}/resume` | [Resume a sandbox](./sandboxes.md#resume-a-sandbox) | [sandboxes](./sandboxes.md) |
 | `GET` | `/sandboxes/{sandbox_id}/secrets` | [Get the sandbox secrets](./sandboxes.md#get-the-sandbox-secrets) | [sandboxes](./sandboxes.md) |
@@ -61,6 +63,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/images/{id}/build-logs-url` | [Get an image's build logs URL](./images.md#get-an-images-build-logs-url) | [images](./images.md) |
 | `GET` | `/images/{id}/builds` | [List an image's builds](./images.md#list-an-images-builds) | [images](./images.md) |
 | `POST` | `/images/{id}/convert` | [Change an image format](./images.md#change-an-image-format) | [images](./images.md) |
+| `POST` | `/images/{id}/disk-sizes` | [Create an image disk size](./images.md#create-an-image-disk-size) | [images](./images.md) |
 | `POST` | `/orgs/{org_id}/image-copies` | [Create a one-time image copy in another project](./images.md#create-a-one-time-image-copy-in-another-project) | [images](./images.md) |
 | `GET` | `/orgs/{org_id}/image-copies/{image_id}` | [Get an image copy](./images.md#get-an-image-copy) | [images](./images.md) |
 | `POST` | `/sandboxes/{sandbox_id}/images` | [Create an image from a sandbox](./images.md#create-an-image-from-a-sandbox) | [images](./images.md) |
@@ -121,6 +124,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `POST` | `/orgs/{org_id}/regions/{region_id}/runners/{runner_id}/uncordon` | [Uncordon a region runner](./regions.md#uncordon-a-region-runner) | [regions](./regions.md) |
 | `GET` | `/regions` | [List regions](./regions.md#list-regions) | [regions](./regions.md) |
 | `GET` | `/cpu-catalog` | [Get the CPU catalog](./catalog.md#get-the-cpu-catalog) | [catalog](./catalog.md) |
+| `GET` | `/gpu-catalog` | [Get the GPU catalog](./catalog.md#get-the-gpu-catalog) | [catalog](./catalog.md) |
 | `GET` | `/mac-catalog` | [Get the Mac catalog](./catalog.md#get-the-mac-catalog) | [catalog](./catalog.md) |
 | `GET` | `/mac-models` | [List Mac models](./catalog.md#list-mac-models) | [catalog](./catalog.md) |
 | `GET` | `/sandboxes/{sandbox_id}/usage` | [Get current sandbox usage](./usage.md#get-current-sandbox-usage) | [usage](./usage.md) |
@@ -313,14 +317,18 @@ curl '{toolboxProxyUrl}/{sandboxId}/system/metrics' \
 | `GET` | `/computeruse/a11y/tree` | [Accessibility tree](./toolbox-computer-use.md#accessibility-tree) | [computer-use](./toolbox-computer-use.md) |
 | `GET` | `/computeruse/display/info` | [Display inventory](./toolbox-computer-use.md#display-inventory) | [computer-use](./toolbox-computer-use.md) |
 | `GET` | `/computeruse/display/windows` | [Window inventory](./toolbox-computer-use.md#window-inventory) | [computer-use](./toolbox-computer-use.md) |
+| `POST` | `/computeruse/keyboard/down` | [Press and hold a key](./toolbox-computer-use.md#press-and-hold-a-key) | [computer-use](./toolbox-computer-use.md) |
 | `POST` | `/computeruse/keyboard/hotkey` | [Press a hotkey](./toolbox-computer-use.md#press-a-hotkey) | [computer-use](./toolbox-computer-use.md) |
 | `POST` | `/computeruse/keyboard/key` | [Press one key](./toolbox-computer-use.md#press-one-key) | [computer-use](./toolbox-computer-use.md) |
 | `POST` | `/computeruse/keyboard/type` | [Type text](./toolbox-computer-use.md#type-text) | [computer-use](./toolbox-computer-use.md) |
+| `POST` | `/computeruse/keyboard/up` | [Release a held key](./toolbox-computer-use.md#release-a-held-key) | [computer-use](./toolbox-computer-use.md) |
 | `POST` | `/computeruse/mouse/click` | [Click the mouse](./toolbox-computer-use.md#click-the-mouse) | [computer-use](./toolbox-computer-use.md) |
+| `POST` | `/computeruse/mouse/down` | [Press and hold a mouse button](./toolbox-computer-use.md#press-and-hold-a-mouse-button) | [computer-use](./toolbox-computer-use.md) |
 | `POST` | `/computeruse/mouse/drag` | [Drag the mouse](./toolbox-computer-use.md#drag-the-mouse) | [computer-use](./toolbox-computer-use.md) |
 | `POST` | `/computeruse/mouse/move` | [Move the mouse](./toolbox-computer-use.md#move-the-mouse) | [computer-use](./toolbox-computer-use.md) |
 | `GET` | `/computeruse/mouse/position` | [Mouse position](./toolbox-computer-use.md#mouse-position) | [computer-use](./toolbox-computer-use.md) |
 | `POST` | `/computeruse/mouse/scroll` | [Scroll the mouse wheel](./toolbox-computer-use.md#scroll-the-mouse-wheel) | [computer-use](./toolbox-computer-use.md) |
+| `POST` | `/computeruse/mouse/up` | [Release a held mouse button](./toolbox-computer-use.md#release-a-held-mouse-button) | [computer-use](./toolbox-computer-use.md) |
 | `GET` | `/computeruse/process-status` | [Desktop process inventory](./toolbox-computer-use.md#desktop-process-inventory) | [computer-use](./toolbox-computer-use.md) |
 | `GET` | `/computeruse/process/{name}/errors` | [One desktop process stderr](./toolbox-computer-use.md#one-desktop-process-stderr) | [computer-use](./toolbox-computer-use.md) |
 | `GET` | `/computeruse/process/{name}/logs` | [One desktop process stdout](./toolbox-computer-use.md#one-desktop-process-stdout) | [computer-use](./toolbox-computer-use.md) |

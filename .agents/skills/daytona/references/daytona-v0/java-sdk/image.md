@@ -84,12 +84,14 @@ Creates an image definition from an existing Dockerfile.
 Like `#fromDockerfile(String)`. With `strictContext`, a `COPY` source that
 resolves outside the Dockerfile's directory is rejected instead of read. Sources that
 legitimately live elsewhere belong in `#addLocalFile(String, String)` or
-`#addLocalDir(String, String)`.
+`#addLocalDir(String, String)`. The Dockerfile itself is covered too: a Dockerfile that
+resolves outside its own directory, for example a symbolic link to a file elsewhere, is
+rejected before it is read.
 
 **Parameters**:
 
 - `path` _String_ - path to the Dockerfile; a leading `~` is expanded to the user home
-- `strictContext` _boolean_ - whether to reject `COPY` sources outside the build context
+- `strictContext` _boolean_ - whether to reject the Dockerfile and `COPY` sources that resolve outside the build context
 
 **Returns**:
 
@@ -98,7 +100,7 @@ legitimately live elsewhere belong in `#addLocalFile(String, String)` or
 **Throws**:
 
 - `DaytonaNotFoundException` - if the Dockerfile does not exist
-- `IllegalArgumentException` - if `path` exists but is not a regular file, or `strictContext` is set and a source lies outside the build context
+- `IllegalArgumentException` - if `path` exists but is not a regular file, or `strictContext` is set and the Dockerfile or a source lies outside the build context
 
 #### pipInstall()
 ```java

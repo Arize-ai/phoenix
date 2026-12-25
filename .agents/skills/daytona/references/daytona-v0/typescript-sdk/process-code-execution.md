@@ -1,5 +1,6 @@
 ## Contents
 
+- Use credentials in code and commands
 - Code execution
 - Command execution
 - Session operations
@@ -13,6 +14,28 @@
 Process and code execution are available through the `process` module of a sandbox. Code and commands run inside the sandbox, so untrusted or generated code executes in isolation from your application.
 
 The `process` module covers running code snippets in Python, JavaScript, and TypeScript, with stateless execution or a persistent interpreter context, executing shell commands, and sessions: independent shells whose state persists across commands and that run long-lived processes in the background. For interactive terminal sessions, see [Pseudo Terminal (PTY)](./pty.md). For real-time log streaming from long-running session commands, see [Log Streaming](./log-streaming.md).
+
+## Use credentials in code and commands
+
+Use execution environment options for non-sensitive configuration. Do not pass raw third-party keys in command strings, `argv`, code snippets, `code_run` environment parameters, or session commands.
+
+For HTTPS header authentication, [provision a named Secret](./secrets.md#create-a-secret) before creating the sandbox. The following example expects `github-api-token` in the same organization, restricted to `hosts=["api.github.com"]`. Provisioning requires `manage:secrets`; mounting an existing name requires `write:sandboxes`, not `manage:secrets`.
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v0.create({
+  secrets: { GITHUB_TOKEN: 'github-api-token' },
+})
+
+const response = await sandbox.process.executeCommand(
+  'curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/user'
+)
+console.log(response.result)
+```
+
+The sandbox expands `GITHUB_TOKEN` to a placeholder. Daytona substitutes the real token only in HTTPS headers to its allowed host. Sandbox code can use the GitHub permissions granted to that token. Native database protocols, request bodies, query strings, WebSocket messages, and local signing do not support substitution. See [Secrets](./secrets.md#substitution-scope).
 
 ## Code execution
 
@@ -152,8 +175,8 @@ const response2 = await sandbox.process.executeCommand("sleep 3", "workspace/src
 console.log(response2.result);
 
 // Passing environment variables
-const response3 = await sandbox.process.executeCommand("echo $CUSTOM_SECRET", ".", {
-        "CUSTOM_SECRET": "DAYTONA"
+const response3 = await sandbox.process.executeCommand("echo $APP_MODE", ".", {
+        "APP_MODE": "development"
     }
 );
 console.log(response3.result);
@@ -218,6 +241,8 @@ await sandbox.process.getEntrypointLogs(
 ### Execute interactive commands
 
 Execute interactive commands in sessions. You can send input to running commands that expect user interaction, such as confirmations or interactive tools like database CLIs and package managers.
+
+Interactive input reaches the sandbox process unchanged. Secret placeholders do not resolve in stdin or native database authentication. Keep credential-dependent operations in a trusted application instead of sending raw passwords to a session.
 
 ```typescript
 const sessionId = 'interactive-session'

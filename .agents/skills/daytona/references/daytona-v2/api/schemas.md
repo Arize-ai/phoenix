@@ -30,6 +30,7 @@
 - [CreateBuildContextUploadRequest](#createbuildcontextuploadrequest)
 - [CreateGpuSandboxRequest](#creategpusandboxrequest)
 - [CreateImageCopyRequest](#createimagecopyrequest)
+- [CreateImageDiskSizeRequest](#createimagedisksizerequest)
 - [CreateImageMultipartRequest](#createimagemultipartrequest)
 - [CreateImageRequest](#createimagerequest)
 - [CreateInvitationRequest](#createinvitationrequest)
@@ -64,12 +65,14 @@
 - [ExchangeTokenRequest](#exchangetokenrequest)
 - [ForkSandboxOperation](#forksandboxoperation)
 - [ForkSandboxRequest](#forksandboxrequest)
+- [GpuCatalog](#gpucatalog)
 - [GpuTypeSelector](#gputypeselector)
 - [Health](#health)
 - [Image](#image)
 - [ImageBuildPage](#imagebuildpage)
 - [ImageConversion](#imageconversion)
 - [ImageCopy](#imagecopy)
+- [ImageDiskSizeOperation](#imagedisksizeoperation)
 - [ImageOrigin](#imageorigin)
 - [ImagePage](#imagepage)
 - [ImagePlatformFilter](#imageplatformfilter)
@@ -154,10 +157,12 @@
 - [Registry](#registry)
 - [RegistryPage](#registrypage)
 - [ReservationPage](#reservationpage)
+- [ResizeSandboxRequest](#resizesandboxrequest)
 - [RoleChangeImpact](#rolechangeimpact)
 - [RoleList](#rolelist)
 - [RotateRegionProxyTokenRequest](#rotateregionproxytokenrequest)
 - [Sandbox](#sandbox)
+- [SandboxAccessOperation](#sandboxaccessoperation)
 - [SandboxAccessToken](#sandboxaccesstoken)
 - [SandboxClass](#sandboxclass)
 - [SandboxCreateOperation](#sandboxcreateoperation)
@@ -196,9 +201,11 @@
 - [SetSandboxPortRequest](#setsandboxportrequest)
 - [SetSandboxSecretsRequest](#setsandboxsecretsrequest)
 - [SetSecretRequest](#setsecretrequest)
+- [SignSandboxAccessUrlRequest](#signsandboxaccessurlrequest)
 - [SignSandboxFileUrlRequest](#signsandboxfileurlrequest)
 - [SignedFileUrl](#signedfileurl)
 - [SignedPreviewUrl](#signedpreviewurl)
+- [SignedSandboxAccessUrl](#signedsandboxaccessurl)
 - [Snapshot](#snapshot)
 - [SnapshotKind](#snapshotkind)
 - [SnapshotPage](#snapshotpage)
@@ -266,11 +273,14 @@
 - [DesktopEnvironment](#desktopenvironment)
 - [DesktopResolution](#desktopresolution)
 - [ApiErrorCode](#apierrorcode)
+- [GpuCatalogRegion](#gpucatalogregion)
 - [GpuType](#gputype)
 - [ImageBuild](#imagebuild)
+- [ImageDiskSize](#imagedisksize)
 - [ImageRetention](#imageretention)
 - [ImageSourceValue](#imagesourcevalue)
 - [ImportedFrom](#importedfrom)
+- [ImageDiskSizeStatus](#imagedisksizestatus)
 - [ImageListItem](#imagelistitem)
 - [SearchTotalRelation](#searchtotalrelation)
 - [Invitation](#invitation)
@@ -306,6 +316,7 @@
 - [EffectiveLifecyclePolicies](#effectivelifecyclepolicies)
 - [ProjectLifecycleDefaults](#projectlifecycledefaults)
 - [ProjectImageBuildLimits](#projectimagebuildlimits)
+- [ProjectMacReservationLimits](#projectmacreservationlimits)
 - [ProjectSandboxLimits](#projectsandboxlimits)
 - [ProjectMember](#projectmember)
 - [ProjectServiceAccount](#projectserviceaccount)
@@ -344,6 +355,8 @@
 - [ChargeStatus](#chargestatus)
 - [OidcProvider](#oidcprovider)
 - [CpuArchitecture](#cpuarchitecture)
+- [GpuCatalogStatus](#gpucatalogstatus)
+- [GpuCatalogType](#gpucatalogtype)
 - [ImageBuildCause](#imagebuildcause)
 - [ImageBuildChargeStatus](#imagebuildchargestatus)
 - [ImageBuildStatus](#imagebuildstatus)
@@ -368,6 +381,7 @@
 - [UsagePeriodStatus](#usageperiodstatus)
 - [MacPrice](#macprice)
 - [EffectiveLifecyclePolicy](#effectivelifecyclepolicy)
+- [MacTermPrice](#mactermprice)
 - [TimeoutSource](#timeoutsource)
 
 ## AcceptInvitationRequest
@@ -629,7 +643,7 @@ Settings for creating a GPU sandbox from an image.
 | `name` | string \| null | No | Sandbox name. A name is generated when omitted. |
 | `network_policy` | null \| [SetSandboxNetworkPolicyRequest](#setsandboxnetworkpolicyrequest) | No | Outbound network rules applied to the sandbox. |
 | `ports` | array of [PortMapping](#portmapping) | No | Ports exposed when the sandbox starts. |
-| `region_id` | string \| null | No | The region to create the sandbox in. Any listed region, including `earth` (anywhere). When omitted: the project's default region, then the organization's, then `earth`. |
+| `region_id` | string \| null | No | The region to create the sandbox in. Any listed region, including `earth` (anywhere). When omitted: the project's own region if it has one, else `earth`. Where region-less GPU creates are not placed across regions, an omitted region is the project's default region, then the organization's, then `earth`. |
 | `secrets` | array of [SandboxSecretAttachment](#sandboxsecretattachment) | No | Project secrets to attach. Each is a secret name, injected under an environment variable of the same name, or an object that names the variable: `{"name": "tenant-a-openai", "env": "OPENAI_API_KEY"}`. |
 | `user` | string \| null | No | Default operating-system user. |
 | `volumes` | array of [VolumeMount](#volumemount) | No | Bucket volumes to mount before the sandbox's entrypoint starts. A disk volume is a 400. |
@@ -644,6 +658,14 @@ Settings for creating a GPU sandbox from an image.
 | `region_id` | string | Yes | The source image's home region ID. |
 | `source_image_id` | string | Yes | The source image ID. Image names are not accepted. |
 | `source_project_id` | string (uuid) | Yes | The project that owns the source image. |
+
+## CreateImageDiskSizeRequest
+
+The disk size to prepare a macOS image at.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `disk_mib` | integer (int32) | Yes | The disk size in MiB: other than the image's `disk_mib`. A larger size is at most the largest `sandbox_disk_mib` of the Mac models (`GET /mac-models`); a smaller one is at least 81920. |
 
 ## CreateImageMultipartRequest
 
@@ -685,23 +707,25 @@ Settings for creating a macOS sandbox.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `auto_renew` | boolean \| null | No | With `reservation: "new"` only: whether the bought reservation renews itself while a sandbox is active on it. Defaults to the organization's auto-reserve setting. |
+| `ca_certificates` | array of string | No | CA certificates to trust for TLS in this sandbox, each one PEM-encoded X.509 certificate. Processes the sandbox's daemon starts trust them through `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`, `GIT_SSL_CAINFO` and `DENO_CERT`, and the platform's egress proxy trusts them for this sandbox's upstream connections. Apps that use the macOS system trust store do not trust them. At most 4. |
 | `cores` | integer (int32) \| null | No | CPU cores for this sandbox, at least 4. A Mac core is one CPU of the Mac (Apple Silicon has no SMT). Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). |
 | `create_timeout_seconds` | integer (int64) \| null | No | Seconds the sandbox can take to reach `running`: 3600 by default, or 86400 for an image captured on an earlier version of macOS sandboxes. `-1` uses the maximum, 86400. After this time, the platform deletes the sandbox. The time includes the wait for a Mac. A reservation that this create bought stays bought and charged after that delete. |
-| `disk_mib` | integer (int32) \| null | No | Disk for this sandbox in MiB, macOS included, at least 81920. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). For a create from a captured image, omitted or null uses the image's `disk_mib`, and a smaller value returns 400. The disk and the disk volumes must fit the disk space of the sandbox's Mac (`sandbox_disk_mib` in `GET /mac-models`). |
+| `disk_mib` | integer (int32) \| null | No | Disk for this sandbox in MiB, macOS included, at least 81920. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). For a create from a captured image, omitted or null uses the image's `disk_mib`, and a smaller value returns 400 unless image disk sizes are enabled for the organization and the image's `disk_sizes` lists that size `ready`; a smaller size prepared for the image may be unavailable in a region other than the image's, where the 400 names the image's region. When the organization has image disk sizes and the Mac supports them, a create at a size listed `ready` in the image's `disk_sizes` boots without changing the disk; in a region other than the image's, the first boot at a larger size may still expand the disk. The disk and the disk volumes must fit the disk space of the sandbox's Mac (`sandbox_disk_mib` in `GET /mac-models`). |
 | `env` | map of string | No | Sandbox-specific environment variables. Names must be valid environment variable names. |
 | `idempotency_key` | string \| null | No | Idempotency key; the `Idempotency-Key` header wins if both are set. It also covers a reservation the create buys: a retry never buys two. |
 | `identity` | null \| [SandboxIdentitySettings](#sandboxidentitysettings) | No | The sandbox's identity token fetch endpoint (`fetch`), as on the Linux create. Requires permission to read the project's secrets when set. |
 | `identity_tokens` | array of [SandboxIdentityToken](#sandboxidentitytoken) | No | Identity token bindings, as on the Linux create: each puts a placeholder in an environment variable of the sandbox, which a request to one of the binding's `allowed_domains` carries replaced by a short-lived identity token. Requires permission to read the project's secrets. |
-| `image` | string | Yes | The macOS image, by name or `img_…` id: a platform macOS image, typically `base-macos`, or a macOS image of this project in the request's region, such as an image captured from a macOS sandbox. |
+| `image` | string | Yes | The name or `img_…` ID of a platform macOS image such as `base-macos`, or a macOS image in this project. You can also use a named project image from another eligible region when regional sharing is enabled. |
 | `labels` | map of string | No | User-defined labels. Not visible inside the sandbox. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](#updatesandboxlifecyclepolicyrequest) | No | Sandbox lifecycle policy: idle stop and delete timeouts and a wall-clock deadline. Use `POST /sandboxes/{id}/pause` to pause a macOS sandbox. Project lifecycle defaults do not apply to macOS: omitted fields use platform defaults. |
 | `memory_mib` | integer (int32) \| null | No | Memory for this sandbox in MiB, at least 4096. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). |
+| `model` | string \| null | No | With `reservation: "new"`, the ID of the Mac model to buy from `GET /mac-models`. Case and surrounding spaces are ignored. The sandbox starts on the Mac you buy. The API returns `400` if the sandbox cannot fit and `409 NO_MAC_AVAILABLE` if the model is unavailable. Omit `model` or pass null to buy the cheapest available model that fits. |
 | `name` | string \| null | No | Optional sandbox name (defaults to `sandbox-<short-id>`). |
 | `network_policy` | null \| [SetSandboxNetworkPolicyRequest](#setsandboxnetworkpolicyrequest) | No | Egress policy, as on the Linux create: enforced from the sandbox's first boot. Change it later with `PUT /sandboxes/{id}/network-policy`. |
 | `persistent` | boolean | No | Keep the sandbox's disk and machine across stop and start, and its memory across pause and resume. A start can run on any Mac of the organization. After a start on a different Mac, iCloud asks the user to sign in again. A reservation end or a Mac failure stops a sandbox that has started and never deletes it. |
 | `ports` | array of [PortMapping](#portmapping) | No | Ports exposed when the sandbox starts. |
 | `region_id` | string \| null | No | The region to create the sandbox in. When omitted: the named reservation's region. Otherwise, when Macs are offered in exactly one region, that region; when they are offered in several, the project's or organization's default region if it is one of them, else `region_id` is required (`400 BAD_REQUEST`). With no Mac region offered, the project's default region, then the organization's, then `earth`. |
-| `reservation` | string \| null | No | Omitted uses any Mac reservation of the organization in the region that fits this size. "new" buys a reservation of the cheapest available Mac model that fits this size. A reservation ID uses only that reservation. An accepted create can wait for space on a Mac until `create_timeout_seconds`. |
+| `reservation` | string \| null | No | Pass a reservation ID to use only that Mac. Pass `"new"` to buy a new reservation. If omitted, the API uses a reservation that fits or follows the organization's auto-reserve setting. An accepted create can wait for space until `create_timeout_seconds`. |
 | `secrets` | array of [SandboxSecretAttachment](#sandboxsecretattachment) | No | Project secrets to attach. Each is a secret name, injected under an environment variable of the same name, or an object that names the variable: `{"name": "tenant-a-openai", "env": "OPENAI_API_KEY"}`. Secret values are used only for requests to their allowed hosts. |
 | `volumes` | array of [VolumeMount](#volumemount) | No | Disk volumes to attach, as on Linux: at most 8, each read-write. Each volume uses its `size_gib` (100 GiB when omitted) of disk space on the sandbox's Mac, beside the sandbox's disk. A sandbox with volumes cannot be persistent. A bucket volume returns 400. |
 | `wait_seconds` | integer (int64) \| null | No | Seconds to hold the response until the sandbox is `running`, capped at 3 by default. Omitted uses the cap, `0` returns immediately, and a negative value returns 400. The response carries the status reached when the wait ends. |
@@ -757,6 +781,7 @@ The body of an organization-region create.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | The project name: at most 64 characters after trimming, with no control characters. `default` is reserved. |
+| `region_id` | string \| null | No | The region the project runs in: one of the organization's BYOC (Bring Your Own Cloud) regions. The project then creates only in that region, no other project can use it, and it cannot change later. Absent means the project uses Daytona's regions. Setting it also requires permission to manage the organization's regions. |
 
 ## CreateRegionProxyTokenRequest
 
@@ -792,11 +817,12 @@ POST /reservations body.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `auto_renew` | boolean \| null | No | Automatically add one period near the reservation's end. Defaults to the organization's auto-reserve setting. |
+| `auto_renew` | boolean \| null | No | Automatically add one period, or one term when you set `term_days`, near the reservation's end. Defaults to the organization's auto-reserve setting. |
 | `auto_renew_when_empty` | boolean | No | With `auto_renew` on, renew even when no sandbox is using the Mac. Defaults to false. This setting has no effect when auto-renew is off. |
 | `model` | string \| null | No | Mac model slug from GET /mac-models. Omitted, null, or blank uses the region's default model, initially m4-10c-16g. If that model is unavailable, the purchase fails; it never upgrades to another model. |
 | `periods` | integer (int32) \| null | No | Number of periods to buy for this Mac, from 1 to 30. Defaults to 1. |
 | `region_id` | string | Yes | Region slug whose Macs to reserve. Blank or `local` names no region: when this API serves exactly one region with Macs, the reservation is made there; otherwise the project, organization, then platform default applies. |
+| `term_days` | integer (int32): `1`, `30` | No | Buy a 24-hour term (1) or a 30-day term (30). Automatic renewal buys another term of the same length. Omit `periods` when you set `term_days`. |
 
 ## CreateReservationsBulkRequest
 
@@ -804,13 +830,14 @@ POST /reservations/bulk body.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `auto_renew` | boolean \| null | No | Automatically add one period near each reservation's end. Defaults to the organization's auto-reserve setting. |
+| `auto_renew` | boolean \| null | No | Automatically add one period, or one term when you set `term_days`, near each reservation's end. Defaults to the organization's auto-reserve setting. |
 | `auto_renew_when_empty` | boolean | No | With `auto_renew` on, renew even when no sandbox is using the Mac. Defaults to false. This setting has no effect when auto-renew is off. |
 | `count` | integer (int32) | Yes | How many Macs to reserve, 1 to 100. |
-| `min_count` | integer (int32) \| null | No | The fewest Macs to accept, 1 to `count`. Omitted means `count`: all or nothing. With fewer than `count` Macs free, or fewer left under the organization's Mac reservation limit, but at least `min_count`, the request reserves as many as it can. |
+| `min_count` | integer (int32) \| null | No | The fewest Macs to accept, 1 to `count`. Omitted means `count`: all or nothing. With fewer than `count` Macs free, or fewer left under the organization's or the project's Mac reservation limit, but at least `min_count`, the request reserves as many as it can. |
 | `model` | string \| null | No | Mac model slug from GET /mac-models. Omitted, null, or blank uses the region's default model, initially m4-10c-16g. If that model is unavailable, the purchase fails; it never upgrades to another model. |
 | `periods` | integer (int32) \| null | No | Number of periods to buy for each Mac, from 1 to 30. Defaults to 1. |
 | `region_id` | string | Yes | Region slug whose Macs to reserve. Blank or `local` names no region: when this API serves exactly one region with Macs, the reservations are made there; otherwise the project, organization, then platform default applies. |
+| `term_days` | integer (int32): `1`, `30` | No | Buy a 24-hour term (1) or a 30-day term (30) for each Mac. Automatic renewal buys another term of the same length. Omit `periods` when you set `term_days`. |
 
 ## CreateSandboxFromSnapshotRequest
 
@@ -1003,7 +1030,7 @@ The result of forking a sandbox. A Windows child counts toward the organization'
 |-------|------|----------|-------------|
 | `forked_from` | string | Yes | The ID of the source sandbox. |
 | `id` | string | Yes | The ID of the new fork. |
-| `status` | string | Yes | On the first acceptance, `pending`. On an idempotent replay, the fork's current status. A successful Windows fork goes directly to `running` with its own identity; a Windows child left `stopped` does not start automatically. On Linux and macOS, a child of a running source starts or resumes automatically; a child of a paused or stopped source stays `paused` if memory was copied, otherwise `stopped`. |
+| `status` | string | Yes | On the first acceptance, `pending`. On an idempotent replay, the fork's current status. A Windows child of a running source either goes directly to `running` with its own identity, or lands `paused` and resumes automatically, depending on the source host; a Windows child of a paused source stays `paused`. A Windows child left `stopped` does not start automatically. On Linux and macOS, a child of a running source starts or resumes automatically; a child of a paused or stopped source stays `paused` if memory was copied, otherwise `stopped`. |
 | `toolbox_proxy_url` | string | Yes | The fork’s toolbox base URL in its source region, also returned by `GET /sandboxes/{id}`. |
 
 ## ForkSandboxRequest
@@ -1013,6 +1040,14 @@ The result of forking a sandbox. A Windows child counts toward the organization'
 | `idempotency_key` | string \| null | No | Key used to replay the same fork safely. Must agree with `Idempotency-Key` if both are set. |
 | `memory` | boolean \| null | No | Whether to copy memory so the child can continue the source's running processes. On Linux, the default is `true`; `false` copies only the disk, and a stopped source is always copied disk-only. On Windows, omit this field or pass `true` for a live memory fork; `false` is unsupported. On macOS, omit this field or pass `false` for a disk-only fork; `true` is unsupported. |
 | `name` | string \| null | No | Name for the new sandbox. Defaults to `<source>-fork` if that is a valid name, otherwise a generated name. |
+
+## GpuCatalog
+
+`GET /gpu-catalog` body.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `regions` | array of [GpuCatalogRegion](#gpucatalogregion) | Yes | The included regions, in the order `GET /regions` lists them. |
 
 ## GpuTypeSelector
 
@@ -1036,14 +1071,15 @@ API health and build identity.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `anonymous` | boolean | Yes | Whether the image has no permanent name. |
-| `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
+| `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`, with any global `ARG` default substituted. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
 | `billed_bytes` | integer (int64) \| null | No | The storage size the image is billed at, in bytes: its own recorded size plus, for an image captured from a sandbox (`origin` is `capture`), the measured data of the captured disk it boots from. A missing part counts as 0, and the sum saturates at the largest 64-bit value. Null when neither part is recorded; `bytes` can still show a size then, summed from the image's layers, which is not billed. This is the size an image is charged at, not whether it is charged: for example, platform images, images that are not `ready`, and images in a region your organization runs are not charged. |
 | `bytes` | integer (int64) \| null | No | The image size in bytes, or null until the build completes. |
 | `class` | string | Yes | The sandbox class supported by the image. |
 | `created_at` | string (date-time) | Yes | When the image was created. |
 | `default` | boolean | Yes | Whether this is the image a sandbox create without `image` boots. |
 | `deprecated` | boolean | Yes | Whether this platform image is deprecated. A deprecated image is not listed and cannot be used by name, but its ID still resolves. |
-| `disk_mib` | integer (int64) \| null | No | The disk size in MiB that a macOS sandbox created from this image gets when the create omits `disk_mib`; a create cannot ask for less. Set for images captured from a macOS sandbox; null for other images. |
+| `disk_mib` | integer (int64) \| null | No | The disk size in MiB that a macOS sandbox created from this image gets when the create omits `disk_mib`. A create can ask for less only at a size listed `ready` in `disk_sizes`, when the organization has image disk sizes. Set for images captured from a macOS sandbox; null for other images. |
+| `disk_sizes` | array of [ImageDiskSize](#imagedisksize) \| null | No | The disk sizes, larger or smaller than `disk_mib`, prepared for a macOS image with `POST /images/{id}/disk-sizes`, smallest first. When the organization has image disk sizes and the Mac supports them, a create at a size that is `ready` boots without changing the disk; in a region other than the image's, the first boot at a larger size may still expand the disk, and a smaller size may be unavailable (the create returns 400). An empty array for a macOS image with none; null for other images, platform images included. |
 | `error` | string \| null | No | Build failure reason; null unless `status` is `failed`. |
 | `expires_at` | string (date-time) \| null | No | When an anonymous image expires, or null for a permanent image. |
 | `format_outdated` | boolean | Yes | `format_version` is below the current format. Such an image converts on its first Linux sandbox create (which waits `queued` meanwhile) or ahead of time with `POST /images/{id}/convert`; other operations refuse it with `IMAGE_FORMAT_OUTDATED` until then. |
@@ -1090,6 +1126,17 @@ An image format conversion result.
 | `error` | string \| null | No | The reason a copy failed, or null. |
 | `id` | string | Yes | The destination image ID. |
 | `status` | string | Yes | The copy status, pending, ready or failed. |
+
+## ImageDiskSizeOperation
+
+A disk size of an image being prepared, or already prepared.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `disk_mib` | integer (int32) | Yes | The disk size in MiB. |
+| `error` | string \| null | No | Why the preparation failed; null unless `status` is `failed`. |
+| `id` | string | Yes | The image ID. |
+| `status` | [ImageDiskSizeStatus](#imagedisksizestatus) | Yes | `preparing` while a Mac of the organization prepares the size, `ready` once the size is available in the image's region, or `failed`. |
 
 ## ImageOrigin
 
@@ -1213,7 +1260,7 @@ A Mac reservation.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `activated_at` | string (date-time) \| null | No | When the reservation became active. |
-| `auto_renew` | boolean | Yes | The reservation automatically adds one period near `period_end` if a macOS sandbox is using the Mac or `auto_renew_when_empty` is true. |
+| `auto_renew` | boolean | Yes | The reservation automatically adds one period, or one term for a reservation bought with `term_days`, near `period_end` if a macOS sandbox is using the Mac or `auto_renew_when_empty` is true. |
 | `auto_renew_when_empty` | boolean | No | Whether automatic renewal also applies when no sandbox is using the Mac. Has no effect if `auto_renew` is false. |
 | `capacity` | null \| [MacResources](#macresources) | No | The cores, memory and disk space for sandboxes of this reservation's Mac, set at purchase. Null when unknown; such a reservation accepts no new sandbox. |
 | `created_at` | string (date-time) | Yes | When the reservation was created. |
@@ -1228,14 +1275,15 @@ A Mac reservation.
 | `period_n` | integer (int32) | Yes | The charge sequence. Starts at 1 for the purchase and increases by 1 for each confirmed renewal, even when a charge buys several periods. |
 | `period_seconds` | integer (int64) | Yes | The configured length of one rental period in seconds. A purchase or renewal can buy several periods at once. |
 | `period_started_at` | string (date-time) \| null | No | When the first paid period started. Renewals do not change it. |
-| `project_id` | string (uuid) | Yes | The project whose key bought the reservation. The reservation serves every project of the organization; this project's monthly budget gates its renewals, manual and automatic, which answer `PROJECT_BUDGET_EXCEEDED` while the project is held. |
+| `project_id` | string (uuid) | Yes | The project whose key bought the reservation. The reservation serves every project of the organization, unless the organization ties reservations to their project; then it serves only this one. This project's monthly budget gates its renewals, manual and automatic, which answer `PROJECT_BUDGET_EXCEEDED` while the project is held. |
 | `region_id` | string | Yes | The reservation region. |
 | `reissued_at` | string (date-time) \| null | No | Set when the reservation moved to another Mac after a Mac failure. |
 | `renewal_error` | string \| null | No | Why the next renewal failed (billing refused it, or the balance was too low). The reservation ends at `period_end` unless renewed manually. Null when no renewal has failed. |
 | `renewal_pending` | boolean | Yes | A renewal charge is still waiting for billing's answer. |
 | `resources_used` | [MacResources](#macresources) | Yes | The cores, memory and disk space in use on this reservation's Mac. Paused sandboxes and sandboxes with status `deleting` count. |
-| `slots_used` | integer (int64) | Yes | macOS sandboxes currently occupying this reservation's Mac. |
+| `slots_used` | integer (int64) | Yes | macOS sandboxes currently occupying this reservation's Mac, including the preparation of an image at another disk size (`POST /images/{id}/disk-sizes`). |
 | `status` | [MacReservationStatus](#macreservationstatus) | Yes | The reservation status. |
+| `term_days` | integer (int32) \| null | No | The length of the term the reservation was bought with, in days: 1 or 30. Automatic renewal adds one term of this length. Manual renewals add 24-hour periods. Not set for reservations bought with `periods`. |
 
 ## MacReservationBatch
 
@@ -1253,10 +1301,11 @@ An organization's macOS settings.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `macos_auto_reserve` | boolean | Yes | Whether a macOS create or start buys a Mac reservation when the organization has none in the region. On unless an admin turns it off. |
+| `macos_auto_reserve` | boolean | Yes | Whether a macOS create or start buys a Mac reservation when the organization has none in the region. While reservations are tied to their project, a create also buys one when the sandbox's project has none; a start does not. On unless an admin turns it off. |
 | `macos_auto_reserve_disabled_at` | string (date-time) \| null | No | When an admin last turned auto-reserve off; null while it is on. |
 | `macos_auto_reserve_disabled_by` | string (uuid) \| null | No | The admin who last turned auto-reserve off; null while it is on, or when no admin was recorded. |
 | `macos_auto_reserve_max_reservations` | integer (int32) | Yes | The most live auto-created reservations the org may hold at once. |
+| `macos_reservation_project_binding` | boolean | Yes | Whether each Mac reservation runs only sandboxes of the project that bought it. A reservation whose project was deleted runs sandboxes of every project. Off by default: sandboxes of every project in the organization can run on every reservation. |
 
 ## MemberRemovalPreview
 
@@ -1414,6 +1463,7 @@ A region an organization created on its own infrastructure.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `available_for_new_project` | boolean \| null | No | Whether a new project can be given this region: no project runs in it and it is not the default region of the organization or of a project. Returned only by the region list. |
 | `created_at` | string (date-time) | Yes | When the region was created. |
 | `id` | string | Yes | The region ID. Generated when the region is created; pass it as the region of a sandbox create. |
 | `name` | string | Yes | The display name. |
@@ -1646,6 +1696,7 @@ Type: string: `delete`, `stop`, `pause`
 | `id` | string (uuid) | Yes | The project ID. |
 | `name` | string | Yes | The project name. |
 | `org_id` | string (uuid) | Yes | The organization ID. |
+| `region_id` | string \| null | No | The region the project runs in, or `null` when it uses Daytona's regions. |
 | `updated_at` | string (date-time) | Yes | When the project was last updated. |
 
 ## ProjectApiKey
@@ -1729,12 +1780,14 @@ A project's data policy.
 
 ## ProjectLimits
 
-The project's own limits on sandboxes and image builds, each with the
-project's current usage against it.
+The project's own limits on sandboxes, image builds and Mac reservations;
+the sandbox and image-build limits with the project's current usage
+against them.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `image_builds` | [ProjectImageBuildLimits](#projectimagebuildlimits) | Yes | The project's image-build limits. |
+| `mac_reservations` | [ProjectMacReservationLimits](#projectmacreservationlimits) | Yes | The project's Mac reservation limit. |
 | `sandboxes` | [ProjectSandboxLimits](#projectsandboxlimits) | Yes | The project's sandbox counts. Only the concurrent count can carry a project limit. |
 
 ## ProjectMemberList
@@ -1894,6 +1947,15 @@ GET /reservations response.
 | `next_cursor` | string \| null | No | The cursor for the next page, or null on the last page. |
 | `reservations` | array of [MacReservationListItem](#macreservationlistitem) | Yes | The reservations in this page. |
 
+## ResizeSandboxRequest
+
+A new size for a sandbox.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `cores` | integer (int32) \| null | No | CPU cores, at least 4 and at most the cores of the largest Mac model. Omitted or null keeps the current cores. |
+| `memory_mib` | integer (int32) \| null | No | Memory in MiB, at least 4096 and at most the memory of the largest Mac model. Omitted or null keeps the current memory. |
+
 ## RoleChangeImpact
 
 | Field | Type | Required | Description |
@@ -1927,6 +1989,7 @@ A sandbox and its current configuration.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `ca_certificate_fingerprints` | array of string | No | Lowercase hex SHA-256 fingerprints of this macOS sandbox's CA certificates, in request order without duplicates. Omitted when empty. |
 | `class` | [SandboxClass](#sandboxclass) | Yes | Sandbox class. |
 | `cores_max` | number (double) | Yes | Maximum CPU, in cores (1 core = 2 vCPUs): the size the sandbox boots at, a multiple of 0.5. |
 | `cpu` | number (double) | Yes | Reserved CPU, in cores (1 core = 2 vCPUs). |
@@ -1970,6 +2033,12 @@ A sandbox and its current configuration.
 | `toolbox_proxy_url` | string \| null | No | Base URL for sandbox tools. |
 | `updated_at` | string (date-time) \| null | No | When the sandbox was last updated. |
 | `user` | string \| null | No | Default operating-system user. |
+
+## SandboxAccessOperation
+
+What a signature authorizes. Each value is one proxy door.
+
+Type: string: `process_attach`, `desktop`
 
 ## SandboxAccessToken
 
@@ -2040,6 +2109,7 @@ identity token for one of `audiences` from `http://169.254.255.1:15082`
 | `audiences` | array of [SandboxIdentityFetchAudience](#sandboxidentityfetchaudience) | Yes | The audiences the sandbox may fetch a token for: 1 to 5, each listed once. |
 | `claim_labels` | array of string | No | Up to 5 sandbox label keys whose current values the tokens carry in their `labels` claim. |
 | `expiration_seconds` | integer (int64) | No | The tokens' lifetime in seconds, 60 to 900. |
+| `hop_limit` | integer (int64) | No | How many routing hops inside the sandbox a session response may travel, 1 to 64, as AWS IMDSv2's hop limit. 1 stops a caller whose traffic the sandbox's kernel forwards, such as a container on a Docker bridge; 2 lets it through. A container whose network a userspace process in the sandbox proxies (rootless Docker, Podman) is not stopped. |
 
 ## SandboxIdentitySettings
 
@@ -2299,6 +2369,7 @@ Request body for `PUT /sandboxes/{id}/labels`: the full replacement label set.
 | `allow_domains` | array of string \| null | No | ASCII hostnames (at least two LDH labels) or leading `*.` wildcards, lowercased, with one trailing dot removed and duplicates removed in input order. Null means domain filtering is not configured; a non-null list implies `block_all: true` when that field is omitted or null. |
 | `block_all` | boolean \| null | No | Default-deny toggle. With a non-null `allow_domains`, omitted or null normalizes to `true`, and an explicit `false` is rejected with `400 NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`. With `allow_domains` null, omitted or null normalizes to `false`. |
 | `outbound_proxy` | null \| [OutboundProxySettings](#outboundproxysettings) | No | Sends the sandbox's web egress through this HTTP or HTTPS forward proxy. Omitted or null means egress is not proxied. Combines with every other rule in the policy; destinations inside `allow_cidrs` are still reached directly. |
+| `passthrough_domains` | array of string | No | Domain entries from `allow_domains` whose TCP 443 connections are relayed by SNI without TLS termination. Each entry must also appear in `allow_domains`; a `*.` entry matches subdomains only, as it does there. Omitted or empty means every allowed domain is terminated. Passthrough does not inspect HTTP, so a destination that shares a TLS endpoint with other tenants can be used for domain fronting, and secrets are never substituted on these connections. An entry that overlaps the `allowed_domains` of a secret attached to the sandbox (`["*"]` overlaps every entry) is rejected. When no capacity in the region supports passthrough yet, the request is refused with `503`. |
 
 ## SetSandboxPortRequest
 
@@ -2322,6 +2393,14 @@ write-only.
 | `allowed_domains` | array of string | No | Required per-secret egress scope: hostnames or `*.` wildcards, or `["*"]` for any verified host. Hostnames must be ASCII with at least two LDH labels (1..63 characters each, no leading/trailing hyphen; at most 253 characters total). IP literals and public-suffix wildcards are rejected. Entries are lowercased, one trailing dot is removed, and duplicates are removed in input order on create and update. Empty or omitted is rejected. Existing stored rows are not migrated. |
 | `description` | string \| null | No | An optional user-facing description. |
 | `value` | string | Yes | The secret value (max 64 KiB). Write-only — never echoed back. |
+
+## SignSandboxAccessUrlRequest
+
+A request to sign a sandbox access URL.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `operation` | [SandboxAccessOperation](#sandboxaccessoperation) | Yes | The connection the signature authorizes. |
 
 ## SignSandboxFileUrlRequest
 
@@ -2354,6 +2433,17 @@ A signed preview link.
 | `expires_at` | string (date-time) | Yes | When the link stops resolving (natural expiry), to the second. |
 | `token` | string | Yes | The link's signed token, as it appears in `url`. |
 | `url` | string | Yes | Host-based preview URL, `<scheme>://<port>-<token>.<domain>/` — the token stands in the hostname where the sandbox ID otherwise would. |
+
+## SignedSandboxAccessUrl
+
+The signed query of a sandbox access URL.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `expires` | integer (int64) | Yes | The value of the URL's `expires` query parameter: the expiry as a Unix time in seconds. |
+| `expires_at` | string (date-time) | Yes | The same expiry (RFC 3339). |
+| `operation` | [SandboxAccessOperation](#sandboxaccessoperation) | Yes | The connection the signature authorizes. |
+| `signature` | string (password) | Yes | The value of the URL's `signature` query parameter. Pass it back unchanged. |
 
 ## Snapshot
 
@@ -2469,8 +2559,9 @@ The macOS settings to change: any non-empty subset of the fields.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `macos_auto_reserve` | boolean \| null | No | Whether a macOS create or start buys a Mac reservation when the organization has none in the region. |
+| `macos_auto_reserve` | boolean \| null | No | Whether a macOS create or start buys a Mac reservation when the organization has none in the region. While reservations are tied to their project, a create also buys one when the sandbox's project has none; a start does not. |
 | `macos_auto_reserve_max_reservations` | integer (int32) \| null | No | Maximum number of automatically created reservations. |
+| `macos_reservation_project_binding` | boolean \| null | No | Whether each Mac reservation runs only sandboxes of the project that bought it. A reservation whose project was deleted runs sandboxes of every project. |
 
 ## UpdateMemberRequest
 
@@ -2551,6 +2642,7 @@ are refused.
 |-------|------|----------|-------------|
 | `max_concurrent_builds` | integer (int64) \| null | No | The most image builds the project may run at once, or null for no project limit. |
 | `max_concurrent_vms` | integer (int64) \| null | No | The most sandboxes the project may run at once, or null for no project limit. |
+| `max_mac_reservations` | integer (int64) \| null | No | The most Mac reservations the project may hold at once in each parent region that sells Macs, or null for no project limit. Each such region (for example, US East) counts the project's reservations in the regions under it on its own, so a project may hold up to this many in each. The organization's Mac reservation limit still applies to the total. Renewals of reservations the project already holds are not refused. |
 | `max_persistent_vms` | integer (int64) \| null | No | Cannot be set on a project: projects do not limit their persistent sandbox count. Send null or omit it; an integer is refused. |
 | `max_total_vms` | integer (int64) \| null | No | Cannot be set on a project: projects do not limit their total sandbox count. Send null or omit it; an integer is refused. |
 
@@ -2566,7 +2658,7 @@ PATCH /reservations/{id} body.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `auto_renew` | boolean \| null | No | Automatically add one period near the reservation's end. Omit to keep the current setting. |
+| `auto_renew` | boolean \| null | No | Automatically add one period, or one term for a reservation bought with `term_days`, near the reservation's end. Omit to keep the current setting. |
 | `auto_renew_when_empty` | boolean \| null | No | With `auto_renew` on, renew even when no sandbox is using the Mac. Omit to keep the current setting. |
 
 ## UpdateSandboxLifecyclePolicyRequest
@@ -2952,6 +3044,7 @@ CPU defaults for one included region.
 | `automatic_placement` | boolean | Yes | Whether a create can be placed in this region without naming it: one that names no region (when no default region is pinned) or names a region that contains this one. `false`: only a create that names this region lands here. Not a health or capacity signal. |
 | `default_arch` | [CpuArchitecture](#cpuarchitecture) | Yes | Default CPU architecture for an unhinted create. |
 | `default_type` | string \| null | No | Default CPU type for an unhinted create, when configured. |
+| `dgx_spark` | boolean \| null | No | Whether a DGX Spark host is live in this region, so a GPU create with `gpu_type` `gb10` can run here. A Spark host builds no images: an image for such a create is imported in another region of the same macro region. If this field is absent, DGX Spark availability is unknown. |
 | `id` | string | Yes | Region identifier. |
 
 ## CpuType
@@ -2991,11 +3084,24 @@ when `source` is `DAYTONA_API`.
 
 Type: string: `ORG_SUSPENDED`, `SANDBOX_ABUSE_HOLD`, `PROJECT_BUDGET_EXCEEDED`, `FEATURE_NOT_ENABLED`, `ENTITLEMENT_REQUIRED`, `EMAIL_ACCESS_DENIED`, `GPU_ACCESS_UNDER_REVIEW`, `SIGNUP_NOT_INVITED`, `USER_SUSPENDED`, `OVERLOADED`, `DELETE_LOCK_TIMEOUT`, `RATE_LIMITED`, `LIMIT_EXCEEDED`, `IMAGE_TOO_LARGE`, `SNAPSHOT_TOO_LARGE`, `IF_MATCH_REQUIRED`, `STALE_SECRETS_REVISION`, `SECRETS_TRANSITION_IN_PROGRESS`, `STALE_NETWORK_POLICY_REVISION`, `STALE_PROCESS_EXIT_ACTION`, `SECRET_ALREADY_EXISTS`, `NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`, `NETWORK_POLICY_TRANSITION_IN_PROGRESS`, `MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`, `SANDBOX_TRANSITION_IN_PROGRESS`, `BILLING_DISABLED`, `BILLING_UNREACHABLE`, `BILLING_UNAVAILABLE`, `BILLING_NOT_PROVISIONED`, `CHARGE_NOT_FOUND`, `INVOICE_NOT_FOUND`, `COUPON_NOT_FOUND`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`, `COUPON_ALREADY_REDEEMED`, `INVOICE_NOT_FINALIZED`, `INVOICE_NOT_PAYABLE`, `CHARGE_NOT_SUCCEEDED`, `PLAN_UNCHANGED`, `PLAN_CHANGE_PENDING`, `PLAN_MANAGED_BY_OPERATOR`, `PAYMENT_METHOD_REQUIRED`, `BILLING_ACCOUNT_CONFLICT`, `UNKNOWN_PLAN`, `PLAN_REQUIRES_SALES`, `AUTOMATIC_TOP_UP_NOT_AVAILABLE`, `SEARCH_NOT_CONFIGURED`, `SEARCH_UNAVAILABLE`, `WEBHOOKS_NOT_CONFIGURED`, `WEBHOOKS_NOT_INITIALIZED`, `WEBHOOKS_PROVIDER_UNAVAILABLE`, `UNSUPPORTED_VOLUME_TYPE`, `BUCKET_CREATE_FAILED`, `BUCKET_DELETE_FAILED`, `BUCKET_NOT_EMPTY`, `ORIGIN_IMPORT_ONLY`, `READ_ONLY_UNSUPPORTED`, `VOLUME_NOT_FOUND`, `WORKLOAD_PLANE_ELSEWHERE`, `MANAGEMENT_PLANE_ELSEWHERE`, `NOT_SUPPORTED_FOR_CLASS`, `INVALID_FOR_SOURCE`, `ROLE_IN_USE`, `MEMBERSHIP_EDITS_FROZEN`, `USAGE_UNAVAILABLE`, `BAD_RANGE`, `BAD_RESOLUTION`, `BILLING_FORBIDDEN`, `BILLING_ERROR`, `PLACEMENT_UNAVAILABLE`, `REGION_UNAVAILABLE`, `SOURCE_AMBIGUOUS`, `CREATE_BODY_TOO_LARGE`, `NO_ACTIVE_RESERVATION`, `NO_FREE_SLOT`, `RESERVATION_NOT_FOUND`, `NO_MAC_AVAILABLE`, `MAC_DISK_FULL`, `DISK_NOT_READY`, `AUTO_RESERVE_LIMIT_REACHED`, `IDEMPOTENCY_KEY_REUSED`, `INSUFFICIENT_BALANCE`, `CHARGE_FAILED`, `ECR_CREDENTIALS_INVALID`, `ECR_ACCOUNT_MISMATCH`, `ECR_OWNERSHIP_UNVERIFIABLE`, `BUCKET_ROLE_INVALID`, `BUCKET_ROLE_UNVERIFIABLE`, `IMAGE_NOT_FOUND`, `IMAGE_NOT_READY`, `IMAGE_BUILD_FAILED`, `DEFAULT_IMAGE_NOT_CONFIGURED`, `IMAGE_FORMAT_OUTDATED`, `IMAGE_CLASS_MISMATCH`, `IMAGE_NAME_TAKEN`, `IMAGE_NAME_RESERVED`, `IDLE_OUT_OF_RANGE`, `CREATE_TTL_OUT_OF_RANGE`, `SNAPSHOT_NOT_FOUND`, `SNAPSHOT_NOT_READY`, `SNAPSHOT_CLASS_MISMATCH`, `SNAPSHOT_IN_PROGRESS`, `IMPORTED_KEY_ALWAYS_SYNCED`, `KEY_SYNC_NOT_APPLICABLE`, `V0_BRIDGE_UNAVAILABLE`, `V0_SANDBOX_NOT_FOUND`, `V0_SANDBOX_NOT_IMPORTABLE`, `V0_BACKUP_REGISTRY_UNCONFIGURED`, `V0_MIGRATION_DEFAULT_PROJECT_ONLY`, `INVALID_PARENT_REGION`, `INVALID_SANDBOX_CIDR`, `INVALID_PREVIEW_DOMAIN`, `INVALID_TOOLBOX_PROXY_URL`, `REGION_NOT_FOUND`, `REGION_LIMIT_REACHED`, `REGION_NOT_EMPTY`, `REGION_SUBNETS_EXHAUSTED`, `RUNNER_HAS_SANDBOXES`, `NOT_FOUND`, `UNAUTHORIZED`, `FORBIDDEN`, `BAD_REQUEST`, `PAYMENT_REQUIRED`, `METHOD_NOT_ALLOWED`, `REQUEST_TIMEOUT`, `CONFLICT`, `GONE`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UNPROCESSABLE_ENTITY`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `NOT_IMPLEMENTED`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `INTERNAL_SERVER_ERROR`
 
+## GpuCatalogRegion
+
+One region's GPU types.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `automatic_placement` | boolean | Yes | Whether a create can land here without naming it. |
+| `gpu_status` | [GpuCatalogStatus](#gpucatalogstatus) | Yes | How recent this region's GPU figures are. |
+| `gpu_types` | array of [GpuCatalogType](#gpucatalogtype) | Yes | Every GPU type a create may name here, by ID. |
+| `id` | string | Yes | Region ID. |
+| `observed_at` | string (date-time) \| null | No | When the figures were observed; null when the region has not reported them. |
+| `parent_region_ids` | array of string | Yes | The regions this one is inside, outermost first, as `GET /regions` lists them. |
+
 ## GpuType
 
-A GPU type the platform offers: `gb10` (an NVIDIA DGX Spark, the whole host) or `h100` (NVIDIA H100). More types may be added: `gpu_type` also accepts, and a sandbox's `gpu_type` may report, a type that is not listed here.
+A GPU type the platform offers: `gb10` (an NVIDIA DGX Spark, the whole host), `h100` (NVIDIA H100) or `rtx-pro-6000` (NVIDIA RTX PRO 6000). More types may be added: `gpu_type` also accepts, and a sandbox's `gpu_type` may report, a type that is not listed here.
 
-Type: string: `gb10`, `h100`
+Type: string: `gb10`, `h100`, `rtx-pro-6000`
 
 ## ImageBuild
 
@@ -3019,6 +3125,16 @@ One build of an image: one run of its Dockerfile on a dedicated builder.
 | `status` | [ImageBuildStatus](#imagebuildstatus) | Yes | The build status. |
 | `updated_at` | string (date-time) | Yes | When the build was last updated. |
 
+## ImageDiskSize
+
+One prepared disk size of a macOS image.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `disk_mib` | integer (int32) | Yes | The disk size in MiB. |
+| `error` | string \| null | No | Why the preparation failed; null unless `status` is `failed`. |
+| `status` | [ImageDiskSizeStatus](#imagedisksizestatus) | Yes | `preparing`, `ready`, or `failed`. |
+
 ## ImageRetention
 
 Type: string: `permanent`, `idle`
@@ -3036,6 +3152,12 @@ The source platform and resource ID of an imported resource.
 | `id` | string | Yes | The resource's ID on the source platform. |
 | `platform` | string | Yes | The source platform. `v0` (Daytona v0) is the only value. |
 
+## ImageDiskSizeStatus
+
+The state of one prepared size.
+
+Type: string: `preparing`, `ready`, `failed`
+
 ## ImageListItem
 
 An image with its pagination cursor.
@@ -3043,7 +3165,7 @@ An image with its pagination cursor.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `anonymous` | boolean | Yes | Whether the image has no permanent name. |
-| `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
+| `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`, with any global `ARG` default substituted. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
 | `billed_bytes` | integer (int64) \| null | No | The storage size the image is billed at, in bytes: its own recorded size plus, for an image captured from a sandbox (`origin` is `capture`), the measured data of the captured disk it boots from. A missing part counts as 0, and the sum saturates at the largest 64-bit value. Null when neither part is recorded; `bytes` can still show a size then, summed from the image's layers, which is not billed. This is the size an image is charged at, not whether it is charged: for example, platform images, images that are not `ready`, and images in a region your organization runs are not charged. |
 | `bytes` | integer (int64) \| null | No | The image size in bytes, or null until the build completes. |
 | `class` | string | Yes | The sandbox class supported by the image. |
@@ -3051,7 +3173,8 @@ An image with its pagination cursor.
 | `cursor` | string | Yes | Opaque continuation token for the next image in the list. |
 | `default` | boolean | Yes | Whether this is the image a sandbox create without `image` boots. |
 | `deprecated` | boolean | Yes | Whether this platform image is deprecated. A deprecated image is not listed and cannot be used by name, but its ID still resolves. |
-| `disk_mib` | integer (int64) \| null | No | The disk size in MiB that a macOS sandbox created from this image gets when the create omits `disk_mib`; a create cannot ask for less. Set for images captured from a macOS sandbox; null for other images. |
+| `disk_mib` | integer (int64) \| null | No | The disk size in MiB that a macOS sandbox created from this image gets when the create omits `disk_mib`. A create can ask for less only at a size listed `ready` in `disk_sizes`, when the organization has image disk sizes. Set for images captured from a macOS sandbox; null for other images. |
+| `disk_sizes` | array of [ImageDiskSize](#imagedisksize) \| null | No | The disk sizes, larger or smaller than `disk_mib`, prepared for a macOS image with `POST /images/{id}/disk-sizes`, smallest first. When the organization has image disk sizes and the Mac supports them, a create at a size that is `ready` boots without changing the disk; in a region other than the image's, the first boot at a larger size may still expand the disk, and a smaller size may be unavailable (the create returns 400). An empty array for a macOS image with none; null for other images, platform images included. |
 | `error` | string \| null | No | Build failure reason; null unless `status` is `failed`. |
 | `expires_at` | string (date-time) \| null | No | When an anonymous image expires, or null for a permanent image. |
 | `format_outdated` | boolean | Yes | `format_version` is below the current format. Such an image converts on its first Linux sandbox create (which waits `queued` meanwhile) or ahead of time with `POST /images/{id}/convert`; other operations refuse it with `IMAGE_FORMAT_OUTDATED` until then. |
@@ -3199,7 +3322,8 @@ A Mac core is one CPU of the Mac (Apple Silicon has no SMT).
 | `allow_domains` | array of string \| null | No | Domain names allowed by the policy, or null when domain filtering is not configured. |
 | `block_all` | boolean | Yes | Whether traffic is denied unless an allow rule matches. |
 | `outbound_proxy` | [OutboundProxy](#outboundproxy) | No | The forward proxy the sandbox's egress is sent through, or omitted when egress is not proxied. |
-| `version` | integer (int32) | Yes | Policy format version: `4` when `outbound_proxy.identity` is true, `3` when `outbound_proxy` is set otherwise, else `2`. |
+| `passthrough_domains` | array of string | No | Allowed domains whose TCP 443 connections are relayed by SNI without TLS termination. Empty when every allowed domain is terminated. Passthrough does not inspect HTTP, so domain fronting on a shared TLS endpoint is possible, and secrets are never substituted on these connections. |
+| `version` | integer (int32) | Yes | Policy format version: `4` when `outbound_proxy.identity` is true, `3` when `outbound_proxy` is set otherwise, else `2`; `3` more (`7`, `6` or `5`) when `passthrough_domains` is not empty. |
 
 ## GpuLimits
 
@@ -3366,6 +3490,17 @@ The project's concurrent image-build limit and current usage.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `concurrent` | [UsageLimit](#usagelimit) | Yes | The project's concurrent image-build limit and current usage. |
+
+## ProjectMacReservationLimits
+
+The project's Mac reservation limit. It is counted on its own in each parent region that sells
+Macs, so this read reports the limit only. GET /reservations lists the organization's
+reservations with each one's project_id and region_id, from which the project's count in each
+region can be made.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `limit` | integer (int64) \| null | Yes | The most Mac reservations the project may hold at once in each parent region that sells Macs, or null for no project limit. |
 
 ## ProjectSandboxLimits
 
@@ -3697,6 +3832,26 @@ Type: string: `oidc`, `workos`
 
 Type: string: `amd64`, `arm64`
 
+## GpuCatalogStatus
+
+How recent a region's GPU figures are.
+
+Type: string: `reported`, `stale`, `unreported`
+
+## GpuCatalogType
+
+One GPU type in one region.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `accepted_counts` | array of integer (int32) | Yes | Every `gpu` a create naming only this type is accepted for here. |
+| `free_counts` | array of integer (int32) \| null | No | Every `gpu` that recently could start with default resources; null unless `gpu_status` is `reported`. |
+| `id` | string | Yes | The `gpu_type` value to send, for example `h100`, or `gb10` for a DGX Spark. |
+| `max_accepted` | integer (int32) | Yes | The largest `gpu` a create naming only this type is accepted for here; 0 when the region has no machine of the type. |
+| `max_free` | integer (int32) \| null | No | The largest `gpu` that recently could start with default resources; 0 when none could; null unless `gpu_status` is `reported`. |
+| `name` | string | Yes | Display name. |
+| `vram_mib` | integer (int64) \| null | No | Per-card memory in MiB, a catalog value. |
+
 ## ImageBuildCause
 
 Who caused a failed image build: the Dockerfile's build command, the
@@ -3840,6 +3995,7 @@ One reservation's price.
 | `currency` | string | Yes | The lowercase ISO 4217 currency code. |
 | `period_cents` | integer (int64) | Yes | Price of one reservation period in cents, rounded up to a whole cent. A purchase or renewal charges for all the periods it buys. |
 | `period_seconds` | integer (int64) | Yes | The reservation period in seconds. |
+| `term_prices` | array of [MacTermPrice](#mactermprice) \| null | No | The price of each reservation term on sale for this model. Not set when no term is on sale. |
 
 ## EffectiveLifecyclePolicy
 
@@ -3852,6 +4008,16 @@ One reservation's price.
 | `timeout_seconds` | integer (int64) \| null | Yes | The effective maximum lifetime in seconds. |
 | `timeout_source` | [TimeoutSource](#timeoutsource) | Yes | Where the effective maximum lifetime came from. |
 | `wake_on_request` | boolean | Yes | Whether an incoming request may wake a stopped sandbox. |
+
+## MacTermPrice
+
+The price of one reservation term, in the price's currency.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `cents_per_hour` | number (double) | Yes | The hourly rate of one Mac in cents for this term, which can be fractional. A term bills 24 hours per day. Multiply the rate by the hours of all the terms you buy and round up once to a whole cent to find the balance required. |
+| `days` | integer (int32) | Yes | The term length in days: 1 or 30. |
+| `term_cents` | integer (int64) | Yes | Price of one term for one Mac in cents, rounded up to a whole cent. |
 
 ## TimeoutSource
 

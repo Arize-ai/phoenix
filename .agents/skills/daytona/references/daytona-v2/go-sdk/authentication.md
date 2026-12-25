@@ -45,6 +45,10 @@ Environment variables are named values that a process inherits from the process 
 | **`DAYTONA_YES`**         | Confirms the CLI commands that ask first, as `--yes` does, when set to `1` or `true`. <br /> Optional |
 | **`DAYTONA_CONFIG_DIR`**  | The directory where the CLI keeps profiles, credentials, and settings. <br /> Optional; defaults to `$XDG_CONFIG_HOME/daytona` when `XDG_CONFIG_HOME` is an absolute path, otherwise `~/.config/daytona` |
 
+> **Host credentials and sandbox credentials:**
+>
+> These variables configure the SDK or CLI on your trusted host. Do not copy the Daytona API key or user token into the sandbox. For supported outbound HTTPS credentials used by sandbox code, attach project [secrets](./secrets.md) instead. Keep credentials for local signing on a trusted backend.
+
 **.env:**
 
 ```dotenv
@@ -151,7 +155,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-wha-1`, `us-west-fre-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `"earth"`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `WithAPIKey` | Sets the API key that authenticates the client.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `WithJWTToken` | Sets the OIDC token of a signed-in user in place of an API key.<br />**Default:** the DAYTONA_JWT_TOKEN environment variable |
 | `WithProjectID` | Sets the project that the JWT is scoped to.<br />**Default:** the DAYTONA_PROJECT_ID environment variable |
@@ -240,7 +244,7 @@ daytona sandbox create --api-key YOUR_API_KEY --api-url https://api.daytona.com
 | `--api-key` | Sends a static credential in place of the saved login.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `--api-url` | Sets the API base URL.<br />**Default:** the DAYTONA_V2_API_URL environment variable, then the URL saved in the profile, then `https://api.daytona.com` |
 | `--browser` | Signs in through the browser inside an SSH session.<br />**Only with:** a callback port forwarded over SSH, and no --device or --token |
-| `--device` | Signs in with a device code on a host without a browser. |
+| `--device` | Signs in with a device code on a host without a browser or on a shared computer. |
 | `--profile` | Selects a saved profile other than the active one.<br />**Default:** the DAYTONA_PROFILE environment variable, then the active profile, then the profile named default<br />**Format:** 1 to 64 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period |
 | `--token` | Stores a static credential in the profile in place of a sign-in. |
 
@@ -248,6 +252,7 @@ daytona sandbox create --api-key YOUR_API_KEY --api-url https://api.daytona.com
 >
 > - **Compatibility:** Without a terminal or inside an SSH session, `daytona login` signs in with a device code on its own. The commands that manage the organization, such as billing, members, projects, and keys, need a sign-in or a sign-in access token, not an API key stored with `--token`.
 > - **Effects:** The first browser or device sign-in selects your personal organization and its default project. `daytona logout` attempts to revoke the project keys that the sign-in created and the CLI still holds, not a credential stored with `--token`.
+> - **Recovery:** On a browser sign-in that fails or waits because another local process opened its link, run `daytona login` again or sign in with `--device`.
 
 ### Profiles
 
@@ -279,6 +284,7 @@ daytona profile delete work
 
 > **Notes:**
 >
+> - **Compatibility:** The saved credential of a profile works only with the API URL that it was saved for. For another API URL, pass `--api-key`, or sign in to that URL with `--api-url` and `--profile`.
 > - **Effects:** Deleting a profile attempts to revoke the project keys that its sign-ins created. Deleting the active profile makes the profile named `default` active when it exists, otherwise no profile.
 
 ### Confirmation prompts
@@ -333,5 +339,6 @@ Bearer credentials are tokens that grant access to any party that presents them 
 | [**Sandbox access token**](./operations.md#create-an-access-token)             | One sandbox              | Grants only the toolbox, desktop, SSH, and lifecycle operations it was created with, for up to 24 hours.                         |
 | [**Preview token**](./preview.md#authenticate-requests)                        | One sandbox              | Opens the private preview URLs of the sandbox, sent in a header with each request.                                               |
 | [**Signed preview URL**](./preview.md#create-signed-preview-urls)              | One port of one sandbox  | Carries its own token in the address, so anyone with the link reaches the port until it expires or is revoked.                   |
+| [**Signed access URL**](./operations.md#sign-an-access-url)                    | One sandbox              | Opens the desktop or a process stream of the sandbox from a browser, with a signature that expires within seconds.               |
 | [**Registration token**](./bring-your-own-compute.md#create-a-registration-token) | One BYOC region       | Lets a host join the region and receive credentials of its own.                                                                  |
 | [**Proxy token**](./bring-your-own-compute.md#create-a-proxy-token)            | One BYOC region          | Authenticates the proxy of the region to the platform.                                                                           |

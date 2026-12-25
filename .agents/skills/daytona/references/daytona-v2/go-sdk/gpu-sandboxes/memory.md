@@ -2,7 +2,7 @@
 
 The memory of GPU sandboxes.
 
-Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the machine stops. A virtual machine sees its share of the memory of its host as its own physical memory, sized in gibibytes.
+Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the sandbox stops. A sandbox sees its share of the memory of its host as its own physical memory, sized in gibibytes.
 
 Daytona gives each GPU sandbox memory of its own, which its programs and their data share while it runs. Code inside the sandbox sees that memory as the physical memory of its machine.
 
@@ -15,7 +15,7 @@ Use GPU memory to hold the datasets and model weights that a job loads before it
 
 ## Memory guarantee
 
-A memory guarantee is the memory reserved for a virtual machine, which it always gets whatever other machines on its host use.
+A memory guarantee is the memory reserved for a sandbox, which it always gets whatever other sandboxes on its host use.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**

@@ -55,7 +55,7 @@ for event in handle.stream_logs():  # [!code highlight] [!code word:stream_logs:
 > **Notes:**
 >
 > - **Effects:** The stream ends after the eof event, once the process has exited and every frame is delivered.
-> - **Recovery:** If the stream ends before the eof event, start it again from the cursor of the last event, as [Resume a stream](#resume-a-stream) shows.
+> - **Recovery:** If the stream ends before the eof event, start it again from the cursor of the last event, as [resume a stream](#resume-a-stream) shows.
 
 **Python (async):**
 
@@ -82,7 +82,7 @@ asyncio.run(main())
 > **Notes:**
 >
 > - **Effects:** The stream ends after the eof event, once the process has exited and every frame is delivered.
-> - **Recovery:** If the stream ends before the eof event, start it again from the cursor of the last event, as [Resume a stream](#resume-a-stream) shows.
+> - **Recovery:** If the stream ends before the eof event, start it again from the cursor of the last event, as [resume a stream](#resume-a-stream) shows.
 
 ### Stream events
 

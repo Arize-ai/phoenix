@@ -150,7 +150,13 @@ print(response.result)
 
 ### Environment variables
 
-Create a sandbox with environment variables. Use [secrets](./secrets.md) for API keys, tokens, and passwords.
+Use environment variables for non-sensitive configuration, such as log levels and service URLs. For credentials sent in HTTPS headers, mount [named Secrets](./secrets.md) instead of passing raw values through environment variables. Keep the Daytona API key used to create sandboxes on your trusted host, not in sandbox configuration.
+
+Before using the Python or TypeScript example below, provision `github-api-token` in the same organization with `hosts=["api.github.com"]`. Use the [dashboard or a trusted provisioning script](./secrets.md#create-a-secret), which requires `manage:secrets`. The application creating the sandbox needs `write:sandboxes`, but not `manage:secrets`, to mount that existing name.
+
+The Python and TypeScript examples combine ordinary configuration with a map from the sandbox variable `GITHUB_TOKEN` to the stored secret name. That variable contains a placeholder, not the token. Send it unchanged in an HTTPS header to `api.github.com`. Secrets do not resolve in request bodies, query strings, native database connections, or local signing; see [substitution scope](./secrets.md#substitution-scope).
+
+For ordinary configuration through the dashboard:
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click <Button>Create Sandbox</Button>
@@ -164,7 +170,16 @@ from daytona.v0 import CreateSandboxFromSnapshotParams
 daytona = Daytona()
 sandbox = daytona.v0.create(CreateSandboxFromSnapshotParams(
     env_vars={"DEBUG": "true", "LOG_LEVEL": "info"},
+    secrets={"GITHUB_TOKEN": "github-api-token"},
 ))
+```
+
+#### Update environment variables
+
+Set or remove environment variables in a running sandbox. Processes, sessions, and PTY sessions started after the update inherit the change. Processes that are already running keep their environment.
+
+```python
+sandbox.update_env({"LOG_LEVEL": "debug"}, unset=["OLD_VAR"])
 ```
 
 ### Regions
@@ -529,6 +544,35 @@ Get a sandbox by ID or name.
 sandbox = daytona.v0.get("my-sandbox-id-or-name")
 ```
 
+### Refresh sandbox data
+
+Refresh a sandbox object with the current data from Daytona. A sandbox object holds the data from the moment it was created, retrieved, or last refreshed, so its state and other properties can be out of date when the sandbox changes outside your code.
+
+```python
+sandbox.refresh_data()
+print(sandbox.state)
+```
+
+### Get sandbox directories
+
+Get the home directory of the sandbox user and the working directory of the sandbox. The working directory is the default directory for running commands. It is the `WORKDIR` of the image the sandbox was created from, or the home directory of the sandbox user if the image does not set one.
+
+```python
+home_dir = sandbox.get_user_home_dir()
+work_dir = sandbox.get_work_dir()
+```
+
+### Get sandbox resource usage
+
+Get the current CPU, memory, and disk usage of a running sandbox. The usage is read directly from the sandbox and is a single current sample. For usage over a period of time, see [collected data](../platform/otel-collection.md#collected-data).
+
+```python
+metrics = sandbox.get_metrics_latest()
+print(f"CPU: {metrics.cpu_used_pct}%")
+print(f"Memory: {metrics.mem_used} of {metrics.mem_total} bytes")
+print(f"Disk: {metrics.disk_used} of {metrics.disk_total} bytes")
+```
+
 ### Label sandboxes
 
 Set sandbox labels.
@@ -881,6 +925,9 @@ sandbox = daytona.v0.create(CreateSandboxFromSnapshotParams(
     # Disables the auto-stop feature - default is 15 minutes
     auto_stop_interval=0,
 ))
+
+# Update the auto-stop interval on an existing sandbox
+sandbox.set_autostop_interval(60)
 ```
 
 The system differentiates between "internal processes" and "active user interaction". Merely having a script or background task running is not sufficient to keep the sandbox alive.
@@ -997,6 +1044,12 @@ sandbox = daytona.v0.create(CreateSandboxFromSnapshotParams(
     # Auto-archive after a sandbox has been stopped for 1 hour
     auto_archive_interval=60,
 ))
+
+# Update the auto-archive interval on an existing sandbox
+sandbox.set_auto_archive_interval(120)
+
+# Use the maximum interval
+sandbox.set_auto_archive_interval(0)
 ```
 
 <div id="auto-delete-interval"></div>

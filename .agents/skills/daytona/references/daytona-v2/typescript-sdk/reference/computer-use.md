@@ -37,12 +37,14 @@
 - [ComputerUseDisplay](#computerusedisplay)
 - [ComputerUseDisplayInfoResponse](#computerusedisplayinforesponse)
 - [ComputerUseDisplayWindowsResponse](#computerusedisplaywindowsresponse)
+- [ComputerUseKeyboardHoldRequest](#computerusekeyboardholdrequest)
 - [ComputerUseKeyboardHotkeyRequest](#computerusekeyboardhotkeyrequest)
 - [ComputerUseKeyboardKeyRequest](#computerusekeyboardkeyrequest)
 - [ComputerUseKeyboardModifier](#computerusekeyboardmodifier)
 - [ComputerUseKeyboardTypeRequest](#computerusekeyboardtyperequest)
 - [ComputerUseLifecycleResponse](#computeruselifecycleresponse)
 - [ComputerUseMouseButton](#computerusemousebutton)
+- [ComputerUseMouseButtonRequest](#computerusemousebuttonrequest)
 - [ComputerUseMouseClickRequest](#computerusemouseclickrequest)
 - [ComputerUseMouseDragRequest](#computerusemousedragrequest)
 - [ComputerUseMouseMoveRequest](#computerusemousemoverequest)
@@ -445,6 +447,23 @@ Built by the SDK: get it from `sandbox.computerUse`.
 
 ### Methods
 
+#### down()
+
+```ts
+down(request: ComputerUseKeyboardHoldRequest): Promise<void>;
+```
+
+Presses `key` (a modifier included) and holds it until `up`, or until the desktop
+stops or restarts. Pressing a held key does nothing.
+
+**Parameters**:
+
+- `request` _ComputerUseKeyboardHoldRequest_
+
+**Returns**:
+
+- `Promise<void>`
+
 #### hotkey()
 
 ```ts
@@ -487,6 +506,22 @@ type(request: ComputerUseKeyboardTypeRequest): Promise<void>;
 
 - `Promise<void>`
 
+#### up()
+
+```ts
+up(request: ComputerUseKeyboardHoldRequest): Promise<void>;
+```
+
+Releases a `key` held by `down`; releasing one that is not held does nothing.
+
+**Parameters**:
+
+- `request` _ComputerUseKeyboardHoldRequest_
+
+**Returns**:
+
+- `Promise<void>`
+
 ***
 
 ## MouseService
@@ -518,9 +553,28 @@ Built by the SDK: get it from `sandbox.computerUse`.
 click(request: ComputerUseMouseClickRequest): Promise<ComputerUsePoint>;
 ```
 
+Clicks at `x`, `y`: `clicks` (1 to 10) wins over `double`, and `modifiers` are held for the clicks (see `ComputerUseMouseClickRequest`).
+
 **Parameters**:
 
 - `request` _ComputerUseMouseClickRequest_
+
+**Returns**:
+
+- `Promise<ComputerUsePoint>`
+
+#### down()
+
+```ts
+down(request: ComputerUseMouseButtonRequest = {}): Promise<ComputerUsePoint>;
+```
+
+Presses `button` and holds it until `up`, or until the desktop stops or restarts.
+With `x` and `y` (both or neither), the pointer moves there first. Pressing a held button does nothing.
+
+**Parameters**:
+
+- `request` _ComputerUseMouseButtonRequest = \{\}_
 
 **Returns**:
 
@@ -577,6 +631,23 @@ scroll(request: ComputerUseMouseScrollRequest): Promise<ComputerUseScrollRespons
 **Returns**:
 
 - `Promise<ComputerUseScrollResponse>`
+
+#### up()
+
+```ts
+up(request: ComputerUseMouseButtonRequest = {}): Promise<ComputerUsePoint>;
+```
+
+Releases a `button` held by `down`; releasing one that is not held does nothing.
+With `x` and `y` (both or neither), the pointer moves there first.
+
+**Parameters**:
+
+- `request` _ComputerUseMouseButtonRequest = \{\}_
+
+**Returns**:
+
+- `Promise<ComputerUsePoint>`
 
 ***
 
@@ -1124,6 +1195,16 @@ type ComputerUseA11yScope = 'focused' | 'pid' | 'all'
 
 ***
 
+## ComputerUseKeyboardHoldRequest
+
+`keyboard.down()` / `keyboard.up()`: a `keyboard.key()` name, modifiers included.
+
+**Properties**:
+
+- `key` _string_
+
+***
+
 ## ComputerUseKeyboardHotkeyRequest
 
 **Properties**:
@@ -1175,6 +1256,18 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 
 ***
 
+## ComputerUseMouseButtonRequest
+
+`mouse.down()` / `mouse.up()`: with `x` and `y` (both or neither), the pointer moves there first.
+
+**Properties**:
+
+- `button?` _ComputerUseMouseButton_ - Default `'left'`.
+- `x?` _number_
+- `y?` _number_
+
+***
+
 ## ComputerUseMouseClickRequest
 
 **Properties**:
@@ -1183,6 +1276,8 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 - `y` _number_
 - `button?` _ComputerUseMouseButton_
 - `double?` _boolean_
+- `clicks?` _number_ - Number of clicks, 1 to 10; wins over `double`.
+- `modifiers?` _ComputerUseKeyboardModifier\[\]_ - Held for the clicks and released afterwards, except one already held by `keyboard.down()`.
 
 ***
 
@@ -1195,6 +1290,7 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 - `endX` _number_
 - `endY` _number_
 - `button?` _ComputerUseMouseButton_ - Default `'left'`.
+- `modifiers?` _ComputerUseKeyboardModifier\[\]_ - Held for the drag and released afterwards, except one already held by `keyboard.down()`.
 
 ***
 
@@ -1213,8 +1309,9 @@ type ComputerUseMouseButton = 'left' | 'right' | 'middle'
 
 - `x` _number_
 - `y` _number_
-- `direction` _ComputerUseScrollDirection_
+- `direction` _ComputerUseScrollDirection_ - `'up'` / `'down'`, or `'left'` / `'right'` to scroll horizontally.
 - `amount?` _number_
+- `modifiers?` _ComputerUseKeyboardModifier\[\]_ - Held for the scroll and released afterwards, except one already held by `keyboard.down()`.
 
 ***
 
@@ -1398,7 +1495,7 @@ any of `format` / `quality` / `scale` returns a compressed image.
 ## ComputerUseScrollDirection
 
 ```ts
-type ComputerUseScrollDirection = 'up' | 'down'
+type ComputerUseScrollDirection = 'up' | 'down' | 'left' | 'right'
 ```
 
 ***
