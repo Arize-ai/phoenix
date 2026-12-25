@@ -30,6 +30,11 @@ class SpanIOValue:
                 "SpanIOValue must be initialized with either 'cached_value' or "
                 "'truncated_value' and 'id_' and 'attr'."
             )
+        else:
+            # The field is documented as truncated, but a loader hands over a value it
+            # read from the database. Hold the contract here too, so a megabyte-scale
+            # payload can never reach a table through a caller that does not truncate.
+            self.truncated_value = truncate_value(self.truncated_value)
 
     @strawberry.field
     async def value(

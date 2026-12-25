@@ -13,9 +13,11 @@ from strawberry.relay import GlobalID
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.server.api.types.MimeType import MimeType
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Project import Project
 from phoenix.server.api.types.Span import Span
+from phoenix.server.api.types.SpanIOValue import SpanIOValue
 from phoenix.server.api.types.Trace import Trace
 from phoenix.server.online_eval.executor import span_eval_context
 from phoenix.server.types import DbSessionFactory
@@ -1413,3 +1415,27 @@ async def test_cumulative_cost_detail_summary_entries_terminates_on_parent_cycle
 
     entries = await _cumulative_entries(gql_client, first.id)
     assert entries == {("input", True): (4 + 6, pytest.approx(0.04 + 0.06))}
+
+
+def test_span_io_value_always_truncates_a_supplied_truncated_value() -> None:
+    """A loader hands `SpanIOValue` a value read from the database, which must still
+    obey the field's documented 100-character limit so a megabyte-scale payload cannot
+    reach a table even if the caller forgets to truncate it."""
+    value = SpanIOValue(
+        span_rowid=1,
+        attr=models.Span.input_value,
+        truncated_value="a" * 1_500_000,
+        mime_type=MimeType.text,
+    )
+    assert value.truncated_value == "a" * 97 + "..."
+    assert len(value.truncated_value) == 100
+
+
+def test_span_io_value_keeps_a_short_truncated_value() -> None:
+    value = SpanIOValue(
+        span_rowid=1,
+        attr=models.Span.input_value,
+        truncated_value="a" * 100,
+        mime_type=MimeType.text,
+    )
+    assert value.truncated_value == "a" * 100
