@@ -1,6 +1,7 @@
 import random
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -9,7 +10,7 @@ import pytest
 from phoenix.client.__generated__ import v1
 from phoenix.client.resources.datasets import Dataset
 from phoenix.client.resources.experiments import AsyncExperiments, Experiments
-from phoenix.client.resources.experiments.types import _dry_run_id
+from phoenix.client.resources.experiments.types import ExperimentEvaluationRun
 
 _DATASET_ID = "RGF0YXNldDox"
 _NUM_EXAMPLES = 10
@@ -59,16 +60,17 @@ def _dataset() -> Dataset:
     return Dataset(dataset_info=_DATASET_INFO, examples_data=_EXAMPLES_DATA)
 
 
-def _task(seen_inputs: list[Any]) -> Any:
+def _task(seen_inputs: list[str]) -> Callable[[Any], str]:
     def task(input: Any) -> str:
-        seen_inputs.append(input["question"])
-        return input["question"]
+        question = str(input["question"])
+        seen_inputs.append(question)
+        return question
 
     return task
 
 
 def test_dry_run_preserves_caller_random_state() -> None:
-    seen_inputs: list[Any] = []
+    seen_inputs: list[str] = []
     with httpx.Client(
         base_url="http://127.0.0.1:9", transport=httpx.MockTransport(_no_requests)
     ) as http_client:
@@ -87,7 +89,7 @@ def test_dry_run_preserves_caller_random_state() -> None:
 
 
 async def test_async_dry_run_preserves_caller_random_state() -> None:
-    seen_inputs: list[Any] = []
+    seen_inputs: list[str] = []
     async with httpx.AsyncClient(
         base_url="http://127.0.0.1:9", transport=httpx.MockTransport(_no_requests)
     ) as http_client:
@@ -108,5 +110,13 @@ async def test_async_dry_run_preserves_caller_random_state() -> None:
 def test_dry_run_id_preserves_caller_random_state() -> None:
     random.seed(1234)
     state_before = random.getstate()
-    assert _dry_run_id().startswith("DRY_RUN_")
+    run = ExperimentEvaluationRun(
+        experiment_run_id="run-1",
+        start_time=datetime.now(timezone.utc),
+        end_time=datetime.now(timezone.utc),
+        name="evaluator",
+        annotator_kind="CODE",
+        error="dry run",
+    )
+    assert run.id.startswith("DRY_RUN_")
     assert random.getstate() == state_before
