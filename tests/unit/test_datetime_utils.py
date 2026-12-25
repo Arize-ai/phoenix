@@ -1,9 +1,15 @@
-from datetime import datetime, timezone
+import warnings
+from datetime import datetime, timedelta, timezone
 from typing import List, Literal
 
+import pandas as pd
 import pytest
 
-from phoenix.datetime_utils import get_timestamp_range, is_timezone_aware
+from phoenix.datetime_utils import (
+    get_timestamp_range,
+    is_timezone_aware,
+    normalize_timestamps,
+)
 
 
 class TestIsTimezoneAware:
@@ -427,3 +433,63 @@ class TestGetTimestampRangeWithUnitsPerBin:
         end_time = datetime(2024, 6, 1, tzinfo=timezone.utc)
         with pytest.raises(ValueError):
             list(get_timestamp_range(start_time, end_time, stride, 0, units_per_bin))
+
+
+class TestNormalizeTimestamps:
+    def test_mixed_utc_offsets_normalize_to_the_same_instant(self) -> None:
+        timestamps = pd.Series(["2026-01-01T00:00:00+00:00", "2026-01-01T05:30:00+05:30"])
+        normalized = normalize_timestamps(timestamps)
+        assert str(normalized.dt.tz) == "UTC"
+        assert list(normalized) == [pd.Timestamp("2026-01-01T00:00:00Z")] * 2
+
+    def test_mixed_fractional_second_precision_preserves_values(self) -> None:
+        timestamps = pd.Series(["2026-01-01T00:00:00.123456+00:00", "2026-01-01T00:00:01+00:00"])
+        normalized = normalize_timestamps(timestamps)
+        assert str(normalized.dt.tz) == "UTC"
+        assert list(normalized) == [
+            pd.Timestamp("2026-01-01T00:00:00.123456Z"),
+            pd.Timestamp("2026-01-01T00:00:01Z"),
+        ]
+
+    def test_mixed_offsets_and_precision_with_missing_value(self) -> None:
+        timestamps = pd.Series(
+            ["2026-01-01T00:00:00.5+00:00", None, "2026-01-01T05:30:00+05:30"],
+            index=[7, 8, 9],
+            name="start_time",
+        )
+        normalized = normalize_timestamps(timestamps)
+        assert list(normalized.index) == [7, 8, 9]
+        assert normalized.name == "start_time"
+        assert normalized.iloc[0] == pd.Timestamp("2026-01-01T00:00:00.5Z")
+        assert pd.isna(normalized.iloc[1])
+        assert normalized.iloc[2] == pd.Timestamp("2026-01-01T00:00:00Z")
+
+    def test_naive_timestamps_are_localized_to_the_local_timezone(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "phoenix.datetime_utils._local_timezone",
+            lambda: timezone(timedelta(hours=5, minutes=30)),
+        )
+        normalized = normalize_timestamps(pd.Series(["2026-01-01T00:00:00"]))
+        assert list(normalized) == [pd.Timestamp("2025-12-31T18:30:00Z")]
+
+    def test_homogeneous_offsets_are_unchanged(self) -> None:
+        normalized = normalize_timestamps(
+            pd.Series(["2026-01-01T00:00:00+00:00", "2026-01-01T00:00:01+00:00"])
+        )
+        assert list(normalized) == [
+            pd.Timestamp("2026-01-01T00:00:00Z"),
+            pd.Timestamp("2026-01-01T00:00:01Z"),
+        ]
+
+    def test_mixed_offsets_do_not_emit_a_warning(self) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            normalize_timestamps(
+                pd.Series(["2026-01-01T00:00:00+00:00", "2026-01-01T05:30:00+05:30"])
+            )
+
+    def test_invalid_value_still_raises(self) -> None:
+        with pytest.raises(ValueError):
+            normalize_timestamps(pd.Series(["2026-01-01T00:00:00+00:00", "not a timestamp"]))
