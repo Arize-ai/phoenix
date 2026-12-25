@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T13:03:55Z",
-  "models_sha256": "12f7ea42790aaadc6cb4cb78404918ff072b5b2e09793e1ce5c4e1273a9e62ae",
+  "generated_at": "2026-12-25T13:03:55Z",
+  "models_sha256": "c065dc64e09624b94c39ac8288b69dc62a516a45a82165516dd4e5c46b24e750",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -10147,6 +10147,33 @@
       ]
     },
     {
+      "name": "in.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "name_pattern": "in\\.anthropic\\.claude-haiku-4-5-20251001-v1:0",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.1e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 5.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.1e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 1.375e-6,
+          "is_prompt": true,
+          "token_type": "cache_write"
+        }
+      ]
+    },
+    {
       "name": "in.anthropic.claude-haiku-5-5",
       "name_pattern": "in\\.anthropic\\.claude-haiku-5-5",
       "source": "litellm",
@@ -15118,29 +15145,6 @@
     {
       "name": "mistral/deepseek-v4-1-flash-1017",
       "name_pattern": "deepseek-v4-1-flash-1017",
-      "source": "litellm",
-      "provider": "mistralai",
-      "token_prices": [
-        {
-          "base_rate": 3e-7,
-          "is_prompt": true,
-          "token_type": "input"
-        },
-        {
-          "base_rate": 1.2e-6,
-          "is_prompt": false,
-          "token_type": "output"
-        },
-        {
-          "base_rate": 7e-9,
-          "is_prompt": true,
-          "token_type": "cache_read"
-        }
-      ]
-    },
-    {
-      "name": "mistral/deepseek-v4-1-flash-1214",
-      "name_pattern": "deepseek-v4-1-flash-1214",
       "source": "litellm",
       "provider": "mistralai",
       "token_prices": [
