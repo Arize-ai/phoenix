@@ -971,3 +971,54 @@ async def test_action_update_can_patch_pre_upsert_example_by_global_id(
         assert latest_revision is not None
         assert latest_revision.content_hash is not None
         assert latest_revision.output == {"y": 100}
+
+
+async def test_unchanged_upload_reuses_latest_version_when_created_at_ties(
+    db: DbSessionFactory,
+) -> None:
+    """When multiple versions of a dataset share the same created_at timestamp
+    (e.g. whole-second CURRENT_TIMESTAMP precision on SQLite), an unchanged
+    re-upload must reuse the newest version by id rather than an older tied one."""
+    name = "same-second-unchanged-upload"
+    ex_a = ExampleContent(input={"q": "a"}, output={"answer": "A"})
+    ex_b = ExampleContent(input={"q": "b"}, output={"answer": "B"})
+
+    async with db() as session:
+        first_event = await add_dataset_examples(
+            session=session,
+            examples=_hash_examples([ex_a]),
+            name=name,
+            action=DatasetAction.CREATE,
+        )
+
+    async with db() as session:
+        second_event = await add_dataset_examples(
+            session=session,
+            examples=_hash_examples([ex_b]),
+            name=name,
+            action=DatasetAction.APPEND,
+        )
+
+    assert second_event.dataset_version_id > first_event.dataset_version_id
+
+    shared_created_at = datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
+    async with db() as session:
+        await session.execute(
+            update(models.DatasetVersion)
+            .where(models.DatasetVersion.dataset_id == first_event.dataset_id)
+            .values(created_at=shared_created_at)
+        )
+        await session.commit()
+
+    async with db() as session:
+        unchanged_event = await add_dataset_examples(
+            session=session,
+            examples=_hash_examples([ex_a, ex_b]),
+            name=name,
+            action=DatasetAction.UPDATE,
+        )
+
+    assert unchanged_event.num_created_examples == 0
+    assert unchanged_event.num_patched_examples == 0
+    assert unchanged_event.num_deleted_examples == 0
+    assert unchanged_event.dataset_version_id == second_event.dataset_version_id
