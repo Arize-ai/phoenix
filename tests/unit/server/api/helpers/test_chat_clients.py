@@ -3216,7 +3216,7 @@ class TestResponseModelNameAttribution:
         [
             (
                 "arn:aws:bedrock:us-east-1:123456789012:default-prompt-router/amazon.nova:1",
-                "us.amazon.nova-pro-v1:0",
+                "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.amazon.nova-pro-v1:0",
             ),
             ("us.amazon.nova-2-lite-v1:0", None),
         ],
