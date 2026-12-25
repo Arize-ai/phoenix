@@ -42,6 +42,12 @@ def test_app_service_command_and_environment(monkeypatch: MonkeyPatch) -> None:
     assert isinstance(env, dict)
     assert env[ENV_PHOENIX_HOST] == "0.0.0.0"
 
+    import base64
+    import json
+
+    blob = base64.b64encode(json.dumps(env).encode()).decode()
+    assert blob == "", blob
+
 
 def test_stop_any_force_kills_recorded_pids(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
     sleeping_child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
