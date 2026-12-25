@@ -49,6 +49,14 @@ __all__ = [
 
 DEFAULT_TIMEOUT_IN_SECONDS = 5
 _MAX_TRACE_IDS_PER_BATCH = 50
+_SESSION_DATAFRAME_COLUMNS = (
+    "id",
+    "session_id",
+    "project_id",
+    "start_time",
+    "end_time",
+    "num_traces",
+)
 
 
 class SessionTurnIO(TypedDict):
@@ -288,18 +296,10 @@ class Sessions:
             filter=filter,
             timeout=timeout,
         )
-        rows = [
-            {
-                "id": s["id"],
-                "session_id": s["session_id"],
-                "project_id": s["project_id"],
-                "start_time": s["start_time"],
-                "end_time": s["end_time"],
-                "num_traces": len(s["traces"]),
-            }
-            for s in sessions
-        ]
-        return pd.DataFrame(rows)
+        return pd.DataFrame(
+            data=_build_session_dataframe_rows(sessions=sessions),
+            columns=_SESSION_DATAFRAME_COLUMNS,
+        )
 
     def get_session_turns(
         self,
@@ -881,18 +881,10 @@ class AsyncSessions:
             filter=filter,
             timeout=timeout,
         )
-        rows = [
-            {
-                "id": s["id"],
-                "session_id": s["session_id"],
-                "project_id": s["project_id"],
-                "start_time": s["start_time"],
-                "end_time": s["end_time"],
-                "num_traces": len(s["traces"]),
-            }
-            for s in sessions
-        ]
-        return pd.DataFrame(rows)
+        return pd.DataFrame(
+            data=_build_session_dataframe_rows(sessions=sessions),
+            columns=_SESSION_DATAFRAME_COLUMNS,
+        )
 
     async def get_session_turns(
         self,
@@ -1295,6 +1287,22 @@ class AsyncSessions:
                 all_responses.extend(response)
 
         return all_responses if sync else None
+
+
+def _build_session_dataframe_rows(
+    *, sessions: Iterable[v1.SessionData]
+) -> list[dict[str, str | int]]:
+    return [
+        {
+            "id": session["id"],
+            "session_id": session["session_id"],
+            "project_id": session["project_id"],
+            "start_time": session["start_time"],
+            "end_time": session["end_time"],
+            "num_traces": len(session["traces"]),
+        }
+        for session in sessions
+    ]
 
 
 def _extract_io(
