@@ -47,7 +47,7 @@ description: "Trace every call your app makes to Claude through the Anthropic SD
         message = client.messages.create(
             model="claude-sonnet-4-6",
             max_tokens=1000,
-            messages=[{"role": "user", "content": "Why is the ocean salty?"}],
+            messages=[{"role": "user", "content": "Why is the sea salty?"}],
         )
         print(message.content)
         ```
