@@ -6,7 +6,7 @@ from ..__generated__.classification_evaluator_configs import (
     SENTIMENT_CLASSIFICATION_EVALUATOR_CONFIG,
 )
 from ..decision import DecisionModel
-from ..evaluators import ClassificationEvaluator
+from ..evaluators import ClassificationEvaluator, SmartString
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
 
@@ -81,8 +81,10 @@ class SentimentEvaluator(ClassificationEvaluator):
     DIRECTION = SENTIMENT_CLASSIFICATION_EVALUATOR_CONFIG.optimization_direction
 
     class SentimentInputSchema(BaseModel):
-        conversation: str = Field(description="The conversation before the target user message.")
-        user_message: str = Field(description="The latest user message to classify.")
+        conversation: SmartString = Field(
+            description="The conversation before the target user message."
+        )
+        user_message: SmartString = Field(description="The latest user message to classify.")
 
     def __init__(self, llm: Union[LLM, DecisionModel], **kwargs: Any):
         super().__init__(
