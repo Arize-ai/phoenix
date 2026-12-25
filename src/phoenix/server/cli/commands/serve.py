@@ -158,50 +158,29 @@ def _add_server_args(parser: ArgumentParser) -> None:
 
 
 def register(subparsers: _SubParsersAction[ArgumentParser]) -> None:
-    serve_parser = subparsers.add_parser("serve")
+    serve_parser = subparsers.add_parser("serve", help="Start the Phoenix server.")
     serve_parser.set_defaults(func=run)
     _add_server_args(serve_parser)
+    # Internal flags for seeding a dev server with fixtures. `help=SUPPRESS` keeps them out of
+    # both the usage line and the options list of `phoenix serve --help`; they still parse.
+    # Comma-separated trace fixture names, spaces ignored: "fixture1, fixture2".
     serve_parser.add_argument(
-        "--with-trace-fixtures",
-        type=str,
-        required=False,
-        default="",
-        help=(
-            "Comma separated list of tracing fixture names (spaces are ignored). "
-            "Example: 'fixture1, fixture2'"
-        ),
+        "--with-trace-fixtures", type=str, required=False, default="", help=SUPPRESS
     )
+    # Comma-separated project names, spaces ignored: "project1, project2".
     serve_parser.add_argument(
-        "--with-projects",
-        type=str,
-        required=False,
-        default="",
-        help=(
-            "Comma separated list of project names (spaces are ignored). "
-            "Example: 'project1, project2'"
-        ),
+        "--with-projects", type=str, required=False, default="", help=SUPPRESS
     )
+    # Add the fixtures even if the database isn't new (by default they're only added to a new one).
     serve_parser.add_argument(
-        "--force-fixture-ingestion",
-        action="store_true",
-        required=False,
-        help=(
-            "Whether or not to check the database age before adding the fixtures. "
-            "Default is False, i.e., fixtures will only be added if the "
-            "database is new."
-        ),
+        "--force-fixture-ingestion", action="store_true", required=False, help=SUPPRESS
     )
+    # Also add the datasets defined in the given projects or trace fixtures.
     serve_parser.add_argument(
-        "--scaffold-datasets",
-        action="store_true",
-        required=False,
-        help=(
-            "Whether or not to add any datasets defined in "
-            "the inputted project or trace fixture. "
-            "Default is False. "
-        ),
+        "--scaffold-datasets", action="store_true", required=False, help=SUPPRESS
     )
 
+    # No `help=`, so argparse leaves this internal command out of `phoenix --help`.
     trace_fixture_parser = subparsers.add_parser("trace-fixture")
     trace_fixture_parser.set_defaults(func=run)
     _add_server_args(trace_fixture_parser)
