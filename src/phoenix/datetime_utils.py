@@ -1,3 +1,5 @@
+import math
+import warnings
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Iterator, Literal, Optional, cast
 
@@ -75,6 +77,54 @@ def normalize_datetime(
     return dt.astimezone(timezone.utc)
 
 
+def _local_timezone() -> tzinfo:
+    """Return the local timezone of the process, as the operating system reports it."""
+    return datetime.now().astimezone().tzinfo
+
+
+def _parse_timestamp(value: Any) -> Timestamp:
+    """Parse one timestamp value, localizing it if it carries no timezone."""
+    if value is None or value is pd.NaT or (isinstance(value, float) and math.isnan(value)):
+        return cast(Timestamp, pd.NaT)
+    parsed = to_datetime(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.tz_localize(_local_timezone())
+    return cast(Timestamp, parsed)
+
+
+def _parse_timestamps(timestamps: "pd.Series[Any]") -> "pd.Series[Any]":
+    """
+    Parse a column of timestamp values into timezone-aware timestamps.
+
+    `to_datetime` infers one format and one UTC offset for the whole column, so a
+    column mixing offsets or ISO8601 precisions raises (pandas>=2) or comes back
+    as an object column (pandas<2) rather than parsing. When that happens, parse
+    each value on its own so every value resolves its own offset and precision.
+    """
+    parsed: Optional[pd.Series[Any]]
+    try:
+        with warnings.catch_warnings():
+            # A column mixing UTC offsets comes back as an object column on
+            # pandas 2.x, which warns that a future version will raise instead.
+            # Both outcomes are handled below, so the warning would only reach
+            # the caller as noise about a case this function already resolves.
+            warnings.filterwarnings(
+                "ignore",
+                message="In a future version of pandas, parsing datetimes with mixed time zones",
+                category=FutureWarning,
+            )
+            parsed = to_datetime(timestamps)
+    except (TypeError, ValueError):
+        parsed = None
+    if parsed is None or not is_datetime64_any_dtype(parsed):
+        values = [_parse_timestamp(value) for value in timestamps]
+        parsed = to_datetime(
+            pd.Series(values, index=timestamps.index, name=timestamps.name),
+            utc=True,
+        )
+    return parsed
+
+
 def normalize_timestamps(
     timestamps: "pd.Series[Any]",
 ) -> "pd.Series[Timestamp]":
@@ -98,13 +148,16 @@ def normalize_timestamps(
             ),
         )
     if is_object_dtype(timestamps) or is_string_dtype(timestamps):
-        timestamps = to_datetime(timestamps)
-        if timestamps.dt.tz is None:
-            timestamps = timestamps.dt.tz_localize(
-                datetime.now().astimezone().tzinfo,
+        parsed = _parse_timestamps(timestamps)
+        if parsed.dt.tz is None:
+            parsed = parsed.dt.tz_localize(
+                _local_timezone(),
             )
-        return timestamps.dt.tz_convert(
-            timezone.utc,
+        return cast(
+            "pd.Series[Timestamp]",
+            parsed.dt.tz_convert(
+                timezone.utc,
+            ),
         )
     raise ValueError(
         "When provided, input timestamp column must have numeric or datetime dtype, "
