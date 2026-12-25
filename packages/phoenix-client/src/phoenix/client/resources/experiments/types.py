@@ -125,7 +125,7 @@ class AnnotatorKind(Enum):
 
 
 def _dry_run_id() -> str:
-    suffix = random.getrandbits(24).to_bytes(3, "big").hex()
+    suffix = random.SystemRandom().getrandbits(24).to_bytes(3, "big").hex()
     return f"{DRY_RUN}_{suffix}"
 
 
