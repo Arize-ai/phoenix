@@ -618,6 +618,138 @@ class TestSpanExporters:
             f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."
         ]
 
+    @pytest.mark.parametrize("batch", [False, True], ids=["simple", "batch"])
+    @pytest.mark.parametrize(
+        "file_endpoint, expected_endpoint",
+        [
+            pytest.param("http://file-host:6006", "file-host:4317", id="grpc-file-endpoint"),
+            pytest.param(
+                "http://file-host:6006/v1/traces",
+                "http://file-host:6006/v1/traces",
+                id="http-file-endpoint",
+            ),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "cred_kwargs",
+        [
+            pytest.param({"api_key": "explicit-token"}, id="api-key"),
+            pytest.param({"headers": {"Authorization": "Bearer explicit-token"}}, id="headers"),
+        ],
+    )
+    def test_register_explicit_credentials_with_file_endpoint_warns(
+        self,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+        batch: bool,
+        file_endpoint: str,
+        expected_endpoint: str,
+        cred_kwargs: dict[str, Any],
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text(f"PHOENIX_COLLECTOR_ENDPOINT={file_endpoint}\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {}, clear=True):
+            with caplog.at_level("WARNING"):
+                tracer_provider = register(
+                    batch=batch,
+                    verbose=False,
+                    set_global_tracer_provider=False,
+                    **cred_kwargs,
+                )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processor)
+            assert exporter is not None
+            assert getattr(exporter, "_endpoint", None) == expected_endpoint
+        finally:
+            tracer_provider.shutdown()
+
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
+            "Credentials from explicit arguments will be sent to "
+            f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."
+        ]
+
+    @pytest.mark.parametrize(
+        "processor_cls",
+        [SimpleSpanProcessor, BatchSpanProcessor],
+        ids=["simple", "batch"],
+    )
+    def test_span_processor_explicit_headers_with_file_endpoint_warns(
+        self,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+        processor_cls: Type[Union[SimpleSpanProcessor, BatchSpanProcessor]],
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text("PHOENIX_COLLECTOR_ENDPOINT=http://file-host:6006/v1/traces\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {}, clear=True):
+            with caplog.at_level("WARNING"):
+                processor = processor_cls(headers={"Authorization": "Bearer explicit-token"})
+        try:
+            exporter = _get_exporter_from_processor(processor)
+            assert isinstance(exporter, HTTPSpanExporter)
+            assert exporter._endpoint == "http://file-host:6006/v1/traces"
+        finally:
+            processor.shutdown()
+
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
+            "Credentials from explicit arguments will be sent to "
+            f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."
+        ]
+
+    def test_register_explicit_endpoint_does_not_warn_for_file_endpoint(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text("PHOENIX_COLLECTOR_ENDPOINT=http://file-host:6006\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {"PHOENIX_API_KEY": "env-secret"}, clear=True):
+            with caplog.at_level("WARNING"):
+                tracer_provider = register(
+                    endpoint="http://explicit-host:6006/v1/traces",
+                    verbose=False,
+                    set_global_tracer_provider=False,
+                )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processor)
+            assert isinstance(exporter, HTTPSpanExporter)
+            assert exporter._endpoint == "http://explicit-host:6006/v1/traces"
+        finally:
+            tracer_provider.shutdown()
+
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == []
+
+    def test_register_explicit_credentials_override_process_warning_source(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text("PHOENIX_COLLECTOR_ENDPOINT=http://file-host:6006\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {"PHOENIX_API_KEY": "env-secret"}, clear=True):
+            with caplog.at_level("WARNING"):
+                tracer_provider = register(
+                    api_key="explicit-token",
+                    verbose=False,
+                    set_global_tracer_provider=False,
+                )
+        tracer_provider.shutdown()
+
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
+            "Credentials from explicit arguments will be sent to "
+            f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."
+        ]
+
 
 class TestEndpointNormalization:
     def test_normalized_endpoint_http_explicit(self) -> None:
