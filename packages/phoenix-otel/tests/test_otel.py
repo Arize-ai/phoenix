@@ -134,6 +134,78 @@ class TestRegister:
 
         assert "authorization" in [h[0].lower() for h in exporter._headers]
 
+    @pytest.mark.parametrize(
+        "endpoint",
+        [
+            "http://localhost:6006/v1/traces",
+            "http://localhost:4317",
+        ],
+    )
+    def test_register_with_api_key_preserves_env_client_headers(
+        self, endpoint: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("PHOENIX_CLIENT_HEADERS", "x-custom-tenant=acme")
+
+        tracer_provider = register(
+            endpoint=endpoint,
+            api_key="my-secret-key",
+            verbose=False,
+            set_global_tracer_provider=False,
+        )
+        try:
+            processors = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processors[0])
+            headers = {key.lower(): value for key, value in _exporter_headers(exporter).items()}
+            assert headers.get("x-custom-tenant") == "acme"
+            assert headers.get("authorization") == "Bearer my-secret-key"
+        finally:
+            tracer_provider.shutdown()
+
+    def test_register_with_api_key_overrides_env_auth_header_and_respects_explicit_headers(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv(
+            "PHOENIX_CLIENT_HEADERS",
+            "Authorization=Bearer env-token,x-custom-tenant=acme",
+        )
+
+        tp_env = register(
+            endpoint="http://localhost:6006/v1/traces",
+            api_key="my-secret-key",
+            verbose=False,
+            set_global_tracer_provider=False,
+        )
+        try:
+            exporter = _get_exporter_from_processor(
+                tp_env._active_span_processor._span_processors[0]
+            )
+            headers = _exporter_headers(exporter)
+            assert headers == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer my-secret-key",
+            }
+        finally:
+            tp_env.shutdown()
+
+        tp_explicit = register(
+            endpoint="http://localhost:6006/v1/traces",
+            headers={"x-explicit": "1"},
+            api_key="my-secret-key",
+            verbose=False,
+            set_global_tracer_provider=False,
+        )
+        try:
+            exporter = _get_exporter_from_processor(
+                tp_explicit._active_span_processor._span_processors[0]
+            )
+            headers = _exporter_headers(exporter)
+            assert headers == {
+                "x-explicit": "1",
+                "authorization": "Bearer my-secret-key",
+            }
+        finally:
+            tp_explicit.shutdown()
+
     def test_register_with_http_endpoint_masks_headers_in_tracing_details(self) -> None:
         tracer_provider = register(
             endpoint="http://localhost:6006/v1/traces",
