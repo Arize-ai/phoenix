@@ -221,6 +221,15 @@ class ChatClient(ModelClient[ClientT]):
         finally:
             span.end()
 
+    def _record_response_model_name(self, span: OTelSpan, response_model: object) -> None:
+        """Record the provider-reported model name on the span per OpenInference conventions."""
+        if not isinstance(response_model, str) or not (reported := response_model.strip()):
+            return
+        span.set_attribute(LLM_MODEL_NAME, reported)
+        if reported != self.model_name:
+            span.set_attribute(LLM_REQUEST_MODEL_NAME, self.model_name)
+            span.set_attribute(LLM_RESPONSE_MODEL_NAME, reported)
+
     @abstractmethod
     def _chat_completion_create(
         self,
@@ -669,6 +678,7 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
                     invocation_parameters=invocation_parameters,
                     span=span,
                 )
+                self._record_response_model_name(span, getattr(completion, "model", None))
                 if completion.usage is not None:
                     span.set_attributes(dict(self._llm_token_counts(completion.usage)))
                 span.set_attribute(OUTPUT_VALUE, completion.model_dump_json(exclude_none=True))
@@ -685,6 +695,7 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
 
         tool_call_ids: dict[int, str] = {}
         token_usage: CompletionUsage | None = None
+        response_model: str | None = None
         async with AsyncExitStack() as stack:
             client = await stack.enter_async_context(self._client_factory())
             client._client = _HttpxClient(client._client, span=span, base_url=client.base_url)
@@ -697,6 +708,13 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
                 span=span,
             )
             async for oai_chunk in openai_stream:
+                if (
+                    isinstance(chunk_model := getattr(oai_chunk, "model", None), str)
+                    and (chunk_model := chunk_model.strip())
+                    and chunk_model != response_model
+                ):
+                    response_model = chunk_model
+                    self._record_response_model_name(span, response_model)
                 if (usage := oai_chunk.usage) is not None:
                     token_usage = usage
                 if not oai_chunk.choices:
@@ -866,6 +884,7 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
                 span.set_attributes(
                     dict(_ResponsesApiAttributes._get_attributes_from_response(completed_response))
                 )
+                self._record_response_model_name(span, getattr(completed_response, "model", None))
             elif text_chunks or tool_call_chunks:
                 span.set_attributes(dict(_llm_output_messages(text_chunks, tool_call_chunks)))
             return
@@ -1015,7 +1034,7 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
                 elif event.type == "response.content_part.done":
                     pass
                 elif event.type == "response.created":
-                    pass
+                    self._record_response_model_name(span, getattr(event.response, "model", None))
                 elif event.type == "response.file_search_call.completed":
                     pass
                 elif event.type == "response.file_search_call.in_progress":
@@ -1103,6 +1122,7 @@ class OpenAICompatibleClient(ChatClient["AsyncOpenAI"]):
             span.set_attributes(
                 dict(_ResponsesApiAttributes._get_attributes_from_response(completed_response))
             )
+            self._record_response_model_name(span, getattr(completed_response, "model", None))
         elif text_chunks or tool_call_chunks:
             span.set_attributes(dict(_llm_output_messages(text_chunks, tool_call_chunks)))
 
@@ -1780,6 +1800,10 @@ class BedrockClient(ChatClient["BedrockRuntimeClient"]):
         response: "ConverseResponseTypeDef",
         span: OTelSpan,
     ) -> Iterator[ChatCompletionChunk]:
+        trace = response.get("trace")
+        prompt_router = trace.get("promptRouter") if isinstance(trace, Mapping) else None
+        if isinstance(prompt_router, Mapping):
+            self._record_response_model_name(span, prompt_router.get("invokedModelId"))
         usage = response.get("usage") or {}
         if usage:
             span.set_attributes(
@@ -1928,19 +1952,21 @@ class BedrockClient(ChatClient["BedrockRuntimeClient"]):
                         del active_tool_calls[stop_index]
 
                 elif "metadata" in event:
+                    metadata = event.get("metadata") or {}
+                    usage = metadata.get("usage") or {}
                     span.set_attributes(
                         {
-                            LLM_TOKEN_COUNT_PROMPT: event.get("metadata")
-                            .get("usage", {})
-                            .get("inputTokens", 0),
-                            LLM_TOKEN_COUNT_COMPLETION: event.get("metadata")
-                            .get("usage", {})
-                            .get("outputTokens", 0),
-                            LLM_TOKEN_COUNT_TOTAL: event.get("metadata")
-                            .get("usage", {})
-                            .get("totalTokens", 0),
+                            LLM_TOKEN_COUNT_PROMPT: usage.get("inputTokens", 0),
+                            LLM_TOKEN_COUNT_COMPLETION: usage.get("outputTokens", 0),
+                            LLM_TOKEN_COUNT_TOTAL: usage.get("totalTokens", 0),
                         }
                     )
+                    trace = metadata.get("trace")
+                    prompt_router = (
+                        trace.get("promptRouter") if isinstance(trace, Mapping) else None
+                    )
+                    if isinstance(prompt_router, Mapping):
+                        self._record_response_model_name(span, prompt_router.get("invokedModelId"))
         if text_chunks or tool_call_chunks:
             span.set_attributes(dict(_llm_output_messages(text_chunks, tool_call_chunks)))
             if output_attrs := _output_attributes(text_chunks, tool_call_chunks):
@@ -2597,6 +2623,7 @@ class AnthropicClient(ChatClient["AsyncAnthropic"]):
                 if extra_headers:
                     request_options["extra_headers"] = extra_headers
                 message = await client.messages.create(**params, **request_options)
+                self._record_response_model_name(span, getattr(message, "model", None))
                 if message.usage:
                     self._anthropic_apply_usage_to_span(span, message.usage)
                 span.set_attribute(OUTPUT_VALUE, message.model_dump_json(exclude_none=True))
@@ -2636,6 +2663,7 @@ class AnthropicClient(ChatClient["AsyncAnthropic"]):
             anthropic_stream = await stack.enter_async_context(stream_manager)
             async for event in anthropic_stream:
                 if event.type == "message_start":
+                    self._record_response_model_name(span, getattr(event.message, "model", None))
                     usage = event.message.usage
                     token_counts: dict[str, Any] = {}
                     if prompt_tokens := (
@@ -2656,6 +2684,7 @@ class AnthropicClient(ChatClient["AsyncAnthropic"]):
                     text_chunks.append(tc)
                     yield tc
                 elif event.type == "message_stop":
+                    self._record_response_model_name(span, getattr(event.message, "model", None))
                     span.set_attribute(
                         OUTPUT_VALUE, event.message.model_dump_json(exclude_none=True)
                     )
@@ -2966,6 +2995,7 @@ class GoogleClient(ChatClient["GoogleAsyncClient"]):
         event: "GenerateContentResponse",
         span: OTelSpan,
     ) -> Iterator[ChatCompletionChunk]:
+        self._record_response_model_name(span, getattr(event, "model_version", None))
         if event.usage_metadata:
             token_counts = {}
             if event.usage_metadata.prompt_token_count is not None:
@@ -3748,6 +3778,8 @@ OUTPUT_VALUE = SpanAttributes.OUTPUT_VALUE
 LLM_INPUT_MESSAGES = SpanAttributes.LLM_INPUT_MESSAGES
 LLM_OUTPUT_MESSAGES = SpanAttributes.LLM_OUTPUT_MESSAGES
 LLM_MODEL_NAME = SpanAttributes.LLM_MODEL_NAME
+LLM_REQUEST_MODEL_NAME = SpanAttributes.LLM_REQUEST_MODEL_NAME
+LLM_RESPONSE_MODEL_NAME = SpanAttributes.LLM_RESPONSE_MODEL_NAME
 LLM_INVOCATION_PARAMETERS = SpanAttributes.LLM_INVOCATION_PARAMETERS
 LLM_TOOLS = SpanAttributes.LLM_TOOLS
 LLM_TOKEN_COUNT_PROMPT = SpanAttributes.LLM_TOKEN_COUNT_PROMPT

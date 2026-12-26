@@ -375,6 +375,7 @@ export function getBaseModelConfigFromAttributes(parsedAttributes: unknown): {
 } {
   const { success, data } = modelConfigSchema.safeParse(parsedAttributes);
   if (success) {
+    const requestedModelName = data.llm.request?.model_name?.trim() || null;
     const provider =
       openInferenceModelProviderToPhoenixModelProvider(data.llm.provider) ||
       getModelProviderFromModelName(data.llm.model_name);
@@ -386,7 +387,7 @@ export function getBaseModelConfigFromAttributes(parsedAttributes: unknown): {
     const modelName =
       provider === "AZURE_OPENAI" && azureConfig.deploymentName
         ? azureConfig.deploymentName
-        : data.llm.model_name;
+        : (requestedModelName ?? data.llm.model_name);
     const openaiApiType =
       provider === "OPENAI" || provider === "AZURE_OPENAI"
         ? inferOpenAIApiTypeFromSpan(parsedAttributes)
