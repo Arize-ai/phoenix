@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
+from typing import Any
 from uuid import UUID
 
 from pydantic_ai.exceptions import ModelHTTPError
@@ -52,7 +53,10 @@ from phoenix.server.agents.exceptions import (
     ProviderCredentialsError,
     SummarizationError,
 )
-from phoenix.server.agents.ui_message_stream import iter_chunks_with_error_parts
+from phoenix.server.agents.ui_message_stream import (
+    MAX_MCP_APP_DATA_BYTES,
+    apply_phoenix_chunk_extensions,
+)
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 
 
@@ -63,6 +67,29 @@ async def _iter_chunks(chunks: Sequence[BaseChunk]) -> AsyncIterator[BaseChunk]:
 
 async def _collect_messages(chunks: Sequence[BaseChunk]) -> list[UIMessage]:
     return [message async for message in read_ui_message_stream(stream=_iter_chunks(chunks))]
+
+
+_MCP_APP_DATA: dict[str, Any] = {
+    "resourceUri": "ui://charts/chart.html",
+    "toolInput": {},
+    "result": {"content": []},
+}
+
+
+async def _collect_mcp_app_parts(*records: dict[str, Any]) -> list[DataUIPart]:
+    """Stream one ``data-mcp-apps`` record per tool call (``call-1``, ``call-2``,
+    ...) and return the parts the message keeps."""
+    chunks = [
+        DataChunk(type="data-mcp-apps", id=f"call-{number}", data=record)
+        for number, record in enumerate(records, start=1)
+    ]
+    messages = [
+        message
+        async for message in read_ui_message_stream(
+            stream=apply_phoenix_chunk_extensions(_iter_chunks(chunks))
+        )
+    ]
+    return [part for part in messages[-1].parts if isinstance(part, DataUIPart)]
 
 
 async def _collect_messages_with_initial(
@@ -278,11 +305,53 @@ class TestReadUIMessageStream:
         assert isinstance(file_part, FileUIPart)
         assert file_part.url == "data:text/plain;base64,aGk="
 
+    async def test_mcp_app_records_that_cannot_be_stored_are_dropped(self) -> None:
+        [app_part] = await _collect_mcp_app_parts(
+            _MCP_APP_DATA,
+            {**_MCP_APP_DATA, "resourceUri": "https://example.com/app"},
+        )
+
+        assert app_part.id == "call-1"
+
+    async def test_mcp_app_records_keep_only_the_keys_phoenix_stores(self) -> None:
+        app_data = {**_MCP_APP_DATA, "serverId": "github"}
+
+        [app_part] = await _collect_mcp_app_parts({**app_data, "aKeyFromANewerPydanticAI": True})
+
+        assert app_part.data == app_data
+
+    async def test_mcp_app_records_lose_their_base64_content(self) -> None:
+        content = [
+            {"type": "text", "text": "a chart"},
+            {"type": "image", "data": "aGk=", "mimeType": "image/png"},
+            {"type": "audio", "data": "aGk=", "mimeType": "audio/wav"},
+            {"type": "resource", "resource": {"uri": "file:///a.bin", "blob": "aGk="}},
+        ]
+
+        [app_part] = await _collect_mcp_app_parts({**_MCP_APP_DATA, "result": {"content": content}})
+
+        assert app_part.data["result"]["content"] == [
+            {"type": "text", "text": "a chart"},
+            {"type": "image", "mimeType": "image/png"},
+            {"type": "audio", "mimeType": "audio/wav"},
+            {"type": "resource", "resource": {"uri": "file:///a.bin"}},
+        ]
+
+    async def test_mcp_app_records_over_the_size_limit_are_dropped(self) -> None:
+        oversized_content = [{"type": "text", "text": "x" * MAX_MCP_APP_DATA_BYTES}]
+
+        [app_part] = await _collect_mcp_app_parts(
+            {**_MCP_APP_DATA, "result": {"content": oversized_content}},
+            _MCP_APP_DATA,
+        )
+
+        assert app_part.id == "call-2"
+
     async def test_error_chunks_pair_with_durable_data_error_parts(self) -> None:
         messages = [
             message
             async for message in read_ui_message_stream(
-                stream=iter_chunks_with_error_parts(
+                stream=apply_phoenix_chunk_extensions(
                     _iter_chunks([ErrorChunk(error_text="subagent failed")])
                 )
             )

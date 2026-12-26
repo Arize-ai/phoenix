@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx2
+from fastmcp.client.transports import StreamableHttpTransport
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import ModelRetry, ToolFailed
 from pydantic_ai.mcp import CallToolFunc, MCPToolset, ToolResult
@@ -38,6 +39,8 @@ GITHUB_READ_TOOLS = frozenset({"issue_read", "list_issues", "search_issues"})
 GITHUB_WRITE_TOOLS = frozenset({"issue_write"})
 _NON_RETRYABLE_STATUS_CODES = frozenset({401, 403})
 GITHUB_TOOL_ALLOWLIST = GITHUB_READ_TOOLS | GITHUB_WRITE_TOOLS
+GITHUB_MCP_TOOLSET_ID = "github"
+"""The toolset's ``id``, which pydantic-ai sends as an MCP App's ``serverId``."""
 
 # Appended when the write tools are filtered out, so the model knows the
 # absence is deliberate for this run. Context-neutral on purpose: the same
@@ -58,10 +61,23 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
     reports no tools and the turn proceeds without GitHub.
     """
 
-    def __init__(self, config: GitHubMCPConfig, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        config: GitHubMCPConfig,
+        *,
+        max_sse_event_size: int | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """
+        Args:
+            config: The server and the token to reach it with.
+            max_sse_event_size: The largest response, in bytes, to accept from
+                the server, when the default of the MCP client (1 MiB) is too
+                small. MCP App pages are larger than that.
+        """
         super().__init__(
             config.base_url,
-            id="github",
+            id=GITHUB_MCP_TOOLSET_ID,
             auth=config.token.get_secret_value(),
             # Server-side trim of the remote tool surface; the local allowlist
             # in `build_github_mcp_capability` is the actual guarantee.
@@ -71,7 +87,16 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
             process_tool_call=_call_tool_with_sanitized_errors,
             **kwargs,
         )
+        if max_sse_event_size is not None:
+            transport = self.client.transport
+            if isinstance(transport, StreamableHttpTransport):
+                transport.max_sse_event_size = max_sse_event_size
         self._unavailable = False
+
+    @property
+    def is_available(self) -> bool:
+        """Whether entering the toolset connected to the server."""
+        return not self._unavailable
 
     @override
     async def __aenter__(self) -> Self:
