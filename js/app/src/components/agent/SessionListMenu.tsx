@@ -16,7 +16,7 @@ import {
 } from "@phoenix/components";
 import { CompactEmptyState } from "@phoenix/components/core/empty";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
-import { formatRelativeShort } from "@phoenix/utils/timeFormatUtils";
+import { useTimeFormatters } from "@phoenix/hooks";
 
 import { EMPTY_SESSION_DISPLAY_NAME } from "./sessionTitleUtils";
 import { TemporarySessionIcon } from "./TemporarySessionIcon";
@@ -161,7 +161,8 @@ function SessionMenuItem({
   onRequestDelete: (sessionId: string) => void;
 }) {
   const displayName = session.title || EMPTY_SESSION_DISPLAY_NAME;
-  const dateLabel = formatRelativeShort(session.createdAt);
+  const { relativeShortFormatter } = useTimeFormatters();
+  const dateLabel = relativeShortFormatter({ timestamp: session.createdAt });
 
   const handleFocusChange = useCallback(
     (isFocused: boolean) => {

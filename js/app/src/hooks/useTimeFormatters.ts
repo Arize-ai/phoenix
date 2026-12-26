@@ -4,6 +4,8 @@ import { usePreferencesContext } from "@phoenix/contexts";
 import {
   createDateFormatter,
   createFullTimeFormatter,
+  createRelativeShortFormatter,
+  createRelativeTimeFormatter,
   createShortDateFormatter,
   createTimeOfDayFormatter,
   createShortDateTimeFormatter,
@@ -53,6 +55,12 @@ export function useTimeFormatters() {
       ),
       timeRangeFormatter: lazily(() =>
         createTimeRangeFormatter(displayOptions)
+      ),
+      relativeTimeFormatter: lazily(() =>
+        createRelativeTimeFormatter(displayOptions)
+      ),
+      relativeShortFormatter: lazily(() =>
+        createRelativeShortFormatter(displayOptions)
       ),
       dateFormatter: lazily(() => createDateFormatter(displayOptions)),
     };
