@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -133,6 +134,66 @@ def test_many_freeform_scores_switch_to_histogram() -> None:
     assert sum(result.score_bin_counts) == 101
 
 
+def _trace_annotation(
+    trace: models.Trace,
+    *,
+    label: Optional[str],
+    score: Optional[float],
+    metadata: Optional[dict[str, Any]] = None,
+) -> models.TraceAnnotation:
+    return models.TraceAnnotation(
+        trace_rowid=trace.id,
+        name="judge",
+        label=label,
+        score=score,
+        explanation=None,
+        metadata_=metadata or {},
+        annotator_kind="LLM",
+        identifier="",
+        source="API",
+        user_id=None,
+    )
+
+
+async def test_leaving_scores_out_keeps_every_label_and_result_count(
+    db: DbSessionFactory,
+) -> None:
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    refused = {"decision": {"status": "refused"}}
+    async with db() as session:
+        project = await _add_project(session)
+        for label_index in range(9):  # more than are listed apart
+            for _ in range(1 + label_index % 3):
+                trace = await _add_trace(session, project, start_time=start)
+                session.add(_trace_annotation(trace, label=f"label-{label_index}", score=0.5))
+        for metadata in (refused, refused, {}):
+            trace = await _add_trace(session, project, start_time=start)
+            session.add(_trace_annotation(trace, label=None, score=None, metadata=metadata))
+    config = CategoricalOutputConfig(
+        type="CATEGORICAL",
+        name="judge",
+        optimization_direction=OptimizationDirection.MAXIMIZE,
+        values=[
+            CategoricalAnnotationValue(label="label-2", score=1),
+            CategoricalAnnotationValue(label="label-0", score=0),
+        ],
+    )
+    arguments: dict[str, Any] = dict(
+        db=db,
+        project_rowid=project.id,
+        evaluation_target="TRACE",
+        annotation_name="judge",
+        config=config,
+        time_range=TimeRange(start=start, end=start + timedelta(hours=1)),
+    )
+    full = await get_evaluator_distribution(**arguments)
+    labels_only = await get_evaluator_distribution(**arguments, include_scores=False)
+
+    assert full.mean_score == pytest.approx(0.5)
+    assert full.refused_count == 2
+    assert labels_only == replace(full, mean_score=None, score_value_counts=None)
+
+
 async def test_decision_refusals_are_counted_apart_from_evaluated_results(
     db: DbSessionFactory,
 ) -> None:
@@ -148,20 +209,7 @@ async def test_decision_refusals_are_counted_apart_from_evaluated_results(
         project = await _add_project(session)
         for label, score, metadata in rows:
             trace = await _add_trace(session, project, start_time=start)
-            session.add(
-                models.TraceAnnotation(
-                    trace_rowid=trace.id,
-                    name="judge",
-                    label=label,
-                    score=score,
-                    explanation=None,
-                    metadata_=metadata,
-                    annotator_kind="LLM",
-                    identifier="",
-                    source="API",
-                    user_id=None,
-                )
-            )
+            session.add(_trace_annotation(trace, label=label, score=score, metadata=metadata))
     summary = await get_evaluator_distribution(
         db=db,
         project_rowid=project.id,

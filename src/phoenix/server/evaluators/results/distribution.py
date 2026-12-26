@@ -3,10 +3,11 @@
 import math
 import sys
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional, Sequence
 
 from sqlalchemy import case, distinct, func, select
+from sqlalchemy.sql.selectable import Subquery
 
 from phoenix.db.types.annotation_configs import (
     CategoricalOutputConfig,
@@ -126,12 +127,22 @@ class DistributionAccumulator:
         }
         self._other = LabelCount(label="Other labels", is_other=True)
 
+    def add_labels(self, label: Optional[str], count: int) -> None:
+        """Count `count` evaluated results with the label, or without one, leaving scores out."""
+        self._evaluated_count += count
+        if label is not None:
+            self._labels.get(label, self._other).count += count
+
+    def add_refusals(self, count: int) -> None:
+        """Count `count` decision refusals."""
+        self._refused_count += count
+
     def add(self, label: Optional[str], score: Optional[float], *, refused: bool = False) -> None:
         """Count each available value independently; exclude missing and non-finite scores."""
         if refused:
-            self._refused_count += 1
+            self.add_refusals(1)
             return
-        self._evaluated_count += 1
+        self.add_labels(label, 1)
         if score is not None and math.isfinite(score):
             self._score_count += 1
             self._mean_score = (
@@ -143,8 +154,6 @@ class DistributionAccumulator:
                 self._histogram[index] += 1
             else:
                 self._discrete.setdefault(score, ScoreValueCount(score=score)).count += 1
-        if label is not None:
-            self._labels.get(label, self._other).count += 1
 
     def result(self) -> DistributionSummary:
         """Return histogram arrays or exact score counts, plus independent label counts."""
@@ -177,11 +186,13 @@ async def get_evaluator_distribution(
     config: Optional[OutputConfigType],
     time_range: TimeWindow,
     shared_with_annotation_name: Optional[str] = None,
+    include_scores: bool = True,
 ) -> DistributionSummary:
     """Summarize an evaluator's results in the selected target time range.
 
     With `shared_with_annotation_name`, only targets that also carry an
-    annotation under that name in range count.
+    annotation under that name in range count. Without `include_scores`, the
+    counts are grouped in the database and every score field is None.
     """
     population = latest_evaluator_annotations(
         project_rowid=project_rowid,
@@ -202,6 +213,8 @@ async def get_evaluator_distribution(
             .where(population.c.entity_id.in_(shared_entity_ids))
             .subquery("shared_evaluator_annotations")
         )
+    if not include_scores:
+        return await _get_label_distribution(db=db, population=population, config=config)
     score, label = population.c.score, population.c.label
     finite_score = case((score.between(-sys.float_info.max, sys.float_info.max), score))
     async with db.read() as session:
@@ -234,3 +247,38 @@ async def get_evaluator_distribution(
         async for row in await session.stream(select(label, score, population.c.refused)):
             accumulator.add(row.label, row.score, refused=bool(row.refused))
     return accumulator.result()
+
+
+async def _get_label_distribution(
+    *,
+    db: DbSessionFactory,
+    population: Subquery,
+    config: Optional[OutputConfigType],
+) -> DistributionSummary:
+    """Summarize the population's labels and refusals from one grouped read."""
+    label, count = population.c.label, func.count()
+    refused_count = func.sum(case((population.c.refused, 1), else_=0))
+    async with db.read() as session:
+        rows = (
+            await session.execute(
+                select(label, count, refused_count).group_by(label).order_by(count.desc(), label)
+            )
+        ).all()
+    labels = [row_label for row_label, _, _ in rows if row_label is not None]
+    accumulator = DistributionAccumulator(
+        config,
+        minimum=None,
+        maximum=None,
+        distinct_scores=0,
+        labels=labels[:MAX_DISTRIBUTION_LABELS],
+        label_count=len(labels),
+    )
+    for row_label, num_results, num_refused in rows:
+        accumulator.add_refusals(num_refused)
+        accumulator.add_labels(row_label, num_results - num_refused)
+    return replace(
+        accumulator.result(),
+        score_bin_edges=None,
+        score_bin_counts=None,
+        score_value_counts=None,
+    )

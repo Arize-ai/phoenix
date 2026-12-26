@@ -10,14 +10,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional, Sequence, Union
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from phoenix.db import models
+from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.evaluators.results.annotations import (
     EVALUATOR_RESULT_LEVELS,
     TimeWindow,
-    evaluator_annotation_rows,
     project_annotation_rows,
 )
 
@@ -34,6 +35,14 @@ class EvaluatedTarget:
     start_time: datetime
 
 
+@dataclass(frozen=True)
+class ResultLabel:
+    """A label a target's latest result under an annotation name can have."""
+
+    annotation_name: str
+    label: str
+
+
 async def list_evaluated_targets(
     session: AsyncSession,
     *,
@@ -43,9 +52,11 @@ async def list_evaluated_targets(
     time_range: TimeWindow,
     after: Optional[EvaluatedTarget],
     limit: int,
+    result_label: Optional[ResultLabel] = None,
 ) -> list[EvaluatedTarget]:
     """List the targets in the time range that carry an annotation under any of the annotation
-    names, newest first, after ``after`` when it is given.
+    names, newest first, after ``after`` when it is given. With ``result_label``, only the
+    targets whose latest annotation under its name has its label.
 
     Args:
         session: The database session to read with.
@@ -55,31 +66,55 @@ async def list_evaluated_targets(
         time_range: The window of target start times. Its start is required.
         after: The last target of the previous page.
         limit: The most targets to return.
+        result_label: The latest result to match, under one of the annotation names.
 
     Returns:
         The targets, ordered by start time and then row id, both descending.
     """
+    if time_range.start is None:
+        raise BadRequest("Start time is required")
     level = EVALUATOR_RESULT_LEVELS[evaluation_target]
-    stmt = evaluator_annotation_rows(
-        level.entity_id.label("target_rowid"),
-        level.time_col.label("start_time"),
-        project_rowid=project_rowid,
-        evaluation_target=evaluation_target,
-        annotation_names=annotation_names,
-        time_range=time_range,
+    annotation = level.annotation
+    target_rowid = level.entity.id
+    if result_label is None:
+        has_result = exists().where(
+            level.annotation_onclause, annotation.name.in_(annotation_names)
+        )
+    else:
+        newer = aliased(annotation)
+        has_result = exists().where(
+            level.annotation_onclause,
+            annotation.name == result_label.annotation_name,
+            annotation.label == result_label.label,
+            ~exists().where(
+                getattr(newer, level.entity_id.key) == level.entity_id,
+                newer.name == annotation.name,
+                or_(
+                    newer.updated_at > annotation.updated_at,
+                    and_(newer.updated_at == annotation.updated_at, newer.id > annotation.id),
+                ),
+            ),
+        )
+    # Looking for a result on each target, newest target first, stops at the limit. Joining the
+    # annotations instead would read and sort every result in the range for each page.
+    stmt = select(target_rowid.label("target_rowid"), level.time_col.label("start_time"))
+    if level.joins_trace:
+        stmt = stmt.join_from(
+            level.entity, models.Trace, onclause=models.Span.trace_rowid == models.Trace.id
+        )
+    stmt = stmt.where(
+        level.project_col == project_rowid,
+        time_range.start <= level.time_col,
+        has_result.correlate(level.entity),
     )
+    if time_range.end:
+        stmt = stmt.where(level.time_col < time_range.end)
     if after is not None:
         stmt = stmt.where(
-            or_(
-                level.time_col < after.start_time,
-                and_(level.time_col == after.start_time, level.entity_id < after.target_rowid),
-            )
+            level.time_col <= after.start_time,
+            or_(level.time_col < after.start_time, target_rowid < after.target_rowid),
         )
-    stmt = (
-        stmt.group_by(level.entity_id, level.time_col)
-        .order_by(level.time_col.desc(), level.entity_id.desc())
-        .limit(limit)
-    )
+    stmt = stmt.order_by(level.time_col.desc(), target_rowid.desc()).limit(limit)
     return [
         EvaluatedTarget(target_rowid=row.target_rowid, start_time=row.start_time)
         for row in await session.execute(stmt)

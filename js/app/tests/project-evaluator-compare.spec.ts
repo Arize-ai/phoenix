@@ -2,6 +2,8 @@ import { randomUUID } from "crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { createDecisionEvaluator } from "./utils/createDecisionEvaluator";
+
 const TARGETS = [
   { target: "SPAN", noun: "spans" },
   { target: "TRACE", noun: "traces" },
@@ -14,62 +16,6 @@ async function createProject(page: Page, name: string): Promise<string> {
   });
   expect(response.ok()).toBeTruthy();
   return (await response.json()).data.id;
-}
-
-async function createDecisionEvaluator(
-  page: Page,
-  name: string
-): Promise<string> {
-  const decisionResponse = await page.request.post("/graphql", {
-    data: {
-      operationName: "CreateCompareDecisionForTest",
-      query: `
-        mutation CreateCompareDecisionForTest($input: CreateDecisionInput!) {
-          createDecision(input: $input) {
-            version {
-              id
-            }
-          }
-        }
-      `,
-      variables: {
-        input: {
-          name,
-          version: {
-            templateFormat: "MUSTACHE",
-            state: { json: "{{input}}" },
-            questions: [
-              {
-                predicate: {
-                  name: "is_helpful",
-                  instructions: "Is the response helpful?",
-                },
-              },
-            ],
-            modelProvider: "OPENAI",
-            modelName: "gpt-4o-mini",
-          },
-        },
-      },
-    },
-  });
-  expect(decisionResponse.ok()).toBeTruthy();
-  const decisionBody = await decisionResponse.json();
-  expect(decisionBody.errors).toBeUndefined();
-  const evaluatorResponse = await page.request.post("/v1/evaluators", {
-    data: {
-      type: "decision",
-      name,
-      decision: {
-        selector: {
-          type: "version",
-          decision_version_id: decisionBody.data.createDecision.version.id,
-        },
-      },
-    },
-  });
-  expect(evaluatorResponse.ok()).toBeTruthy();
-  return (await evaluatorResponse.json()).data.id;
 }
 
 async function bindEvaluator(
@@ -107,10 +53,10 @@ test.describe("Project evaluator compare", () => {
     test(`loads the matching ${noun} table`, async ({ page }) => {
       const suffix = randomUUID().slice(0, 8);
       const projectId = await createProject(page, `compare-${suffix}`);
-      const evaluatorId = await createDecisionEvaluator(
-        page,
-        `compare-judge-${suffix}`
-      );
+      const evaluatorId = await createDecisionEvaluator({
+        request: page.request,
+        name: `compare-judge-${suffix}`,
+      });
       const evaluatorA = await bindEvaluator(page, {
         projectId,
         evaluatorId,

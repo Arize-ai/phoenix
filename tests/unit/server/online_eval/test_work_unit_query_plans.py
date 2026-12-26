@@ -25,6 +25,7 @@ from phoenix.server.online_eval.current_queue import (
 )
 from phoenix.server.online_eval.evaluation_activity import (
     load_evaluation_activity,
+    load_evaluation_count_series,
     load_evaluation_lags,
     load_queue_flow,
 )
@@ -102,6 +103,11 @@ async def test_work_unit_reads_never_scan_a_work_table(
                 read_queue_size=True,
             )
         range_plans = plans[first_range_plan:]
+        first_count_series_plan = len(plans)
+        await load_evaluation_count_series(
+            db, project_evaluator_ids, now - timedelta(hours=1), now, TimeBucketSpec()
+        )
+        count_series_plans = plans[first_count_series_plan:]
     finally:
         event.remove(connection.sync_engine, "before_cursor_execute", explain)
 
@@ -128,4 +134,20 @@ async def test_work_unit_reads_never_scan_a_work_table(
         for _, steps in range_plans
         for step in steps
         if re.search(r"INDEX ix_\w+_project_evaluator_id\b", step)
+    ] == []
+    count_series_searches = [
+        step
+        for _, steps in count_series_plans
+        for step in steps
+        if re.match(r"SEARCH eval_\w*work_units\b", step)
+    ]
+    assert len(count_series_searches) == 6
+    assert [
+        step
+        for step in count_series_searches
+        if not re.search(
+            r"INDEX ix_\w+_project_evaluator_(done|failed) "
+            r"\(project_evaluator_id=\? AND updated_at>\? AND updated_at<\?\)",
+            step,
+        )
     ] == []

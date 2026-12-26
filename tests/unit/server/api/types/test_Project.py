@@ -36,13 +36,24 @@ from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBinS
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.api.types.pagination import Cursor, CursorSortColumn, CursorSortColumnDataType
 from phoenix.server.api.types.Project import Project
+from phoenix.server.evaluators.results.distribution import get_evaluator_distribution
 from phoenix.server.sandbox.sync import sync_languages
 from phoenix.server.types import DbSessionFactory
 from phoenix.trace.dsl import SpanFilter
 from phoenix.trace.otel import decode_otlp_span
 from tests.unit.graphql import AsyncGraphQLClient
 
-from ...._helpers import _add_project, _add_project_session, _add_span, _add_trace, _gid, _node
+from ...._helpers import (
+    _add_project,
+    _add_project_session,
+    _add_span,
+    _add_trace,
+    _count_reads_of,
+    _explain_reads_of,
+    _find_first_read,
+    _gid,
+    _node,
+)
 
 fake = Faker()
 
@@ -7891,6 +7902,42 @@ class TestAnnotationMetricsTimeSeries:
                 for point in metrics["data"]
             ] == [["mixed"], ["mixed"], []]
 
+    async def test_annotation_metrics_time_series_reads_the_annotations_once(
+        self,
+        db: DbSessionFactory,
+        _annotation_metrics_data: models.Project,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        """Its aggregates share one read of the annotations, and on SQLite that read starts
+        from the traces in the time range, not from every annotation under the name."""
+        with _explain_reads_of("span_annotations") as plans:
+            response = await gql_client.execute(
+                """
+                    query($id: ID!, $timeRange: TimeRange!) {
+                        node(id: $id) {
+                            ... on Project {
+                                spanAnnotationMetricsTimeSeries(
+                                    annotationName: "mixed"
+                                    timeRange: $timeRange
+                                ) { names }
+                            }
+                        }
+                    }
+                """,
+                variables={
+                    "id": str(GlobalID("Project", str(_annotation_metrics_data.id))),
+                    "timeRange": {
+                        "start": "2024-01-01T01:00:00+00:00",
+                        "end": "2024-01-01T04:00:00+00:00",
+                    },
+                },
+            )
+        assert not response.errors
+        [plan] = plans
+        assert _count_reads_of("span_annotations", plan) == 1
+        if db.dialect is SupportedSQLDialect.SQLITE:
+            assert "ix_traces_project_rowid_start_time" in _find_first_read(plan)
+
     async def test_annotation_metric_names_are_chartable_and_time_range_scoped(
         self,
         db: DbSessionFactory,
@@ -9611,6 +9658,62 @@ class TestEvaluatorComparison:
             "meanScore": pytest.approx(0.55),
             "labelCounts": None,
         }
+
+    async def test_distribution_reads_scores_only_when_one_is_selected(
+        self,
+        _comparison_data: dict[str, Any],
+        gql_client: AsyncGraphQLClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        includes_scores: list[bool] = []
+
+        async def record_include_scores(**kwargs: Any) -> Any:
+            includes_scores.append(kwargs["include_scores"])
+            return await get_evaluator_distribution(**kwargs)
+
+        monkeypatch.setattr(
+            "phoenix.server.api.types.EvaluatorDistribution.get_evaluator_distribution",
+            record_include_scores,
+        )
+        variables = self._variables(_comparison_data, "judge", "judge")
+        for selection in (
+            "labelCounts { label count }",
+            "... on EvaluatorDistribution { mean: meanScore }",
+            "scoreBinEdges",
+            "scoreBinCounts",
+            "scoreValueCounts { score }",
+        ):
+            response = await gql_client.execute(
+                query="""
+                    query($id: ID!, $timeRange: TimeRange!) {
+                        node(id: $id) {
+                            ... on ProjectEvaluator {
+                                distribution(timeRange: $timeRange) { evaluatedCount SELECTION }
+                            }
+                        }
+                    }
+                """.replace("SELECTION", selection),
+                variables={"id": variables["a"], "timeRange": variables["timeRange"]},
+            )
+            assert not response.errors and response.data
+            assert response.data["node"]["distribution"]["evaluatedCount"] == 3
+        assert includes_scores == [False, True, True, True, True]
+
+    async def test_distribution_reads_the_traces_in_its_time_range_first(
+        self,
+        db: DbSessionFactory,
+        _comparison_data: dict[str, Any],
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        """Its reads do not start from every annotation ever written under the name."""
+        if db.dialect is not SupportedSQLDialect.SQLITE:
+            pytest.skip("PostgreSQL plans depend on table statistics")
+        with _explain_reads_of("span_annotations") as plans:
+            response = await self._distribution(gql_client, _comparison_data, "judge")
+        assert not response.errors
+        assert plans
+        for plan in plans:
+            assert "ix_traces_project_rowid_start_time" in _find_first_read(plan)
 
     @pytest.mark.parametrize("annotation_name", ["judge", "toxicity"])
     async def test_distribution_rejects_names_the_evaluator_does_not_write(
