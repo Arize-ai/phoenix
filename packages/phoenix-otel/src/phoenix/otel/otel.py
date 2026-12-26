@@ -164,8 +164,11 @@ def register(
 
     # Handle API key by adding to headers
     if api_key:
-        if headers is None:
-            headers = {}
+        if not headers:
+            env_headers = get_env_client_headers()
+            headers = (
+                {key.lower(): value for key, value in env_headers.items()} if env_headers else {}
+            )
         else:
             headers = headers.copy()  # Don't modify the original dict
         headers["authorization"] = f"Bearer {api_key}"
