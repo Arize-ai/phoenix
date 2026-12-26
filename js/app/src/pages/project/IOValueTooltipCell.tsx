@@ -184,11 +184,15 @@ const loadingCSS = css`
   gap: var(--global-dimension-size-100);
 `;
 
+const MAX_PREVIEW_CHARS = 100;
+
 function formatPreview(value: unknown): string {
   if (typeof value !== "string" || value.length === 0) {
     return "--";
   }
-  return value;
+  return value.length > MAX_PREVIEW_CHARS
+    ? `${value.slice(0, MAX_PREVIEW_CHARS - 3)}...`
+    : value;
 }
 
 function IOValueTooltipSkeleton() {

@@ -1,5 +1,3 @@
-import { useMemo } from "react";
-
 import { MetadataLabel } from "@phoenix/pages/project/MetadataLabel";
 import {
   makeMetadataTooltipFilterCondition,
@@ -15,34 +13,38 @@ type MetadataTableCellProps = {
   onFilterConditionPressed: (condition: string) => void;
 };
 
+// Matches the server's metadata preview bound. Metadata at or above this
+// length may be truncated and is rendered as a plain preview instead of being
+// parsed as JSON.
+const MAX_METADATA_CHARS = 10_000;
+
 export const MetadataTableCell = ({
   metadata,
   onFilterConditionPressed,
 }: MetadataTableCellProps) => {
-  // Try to parse the metadata and stringify it
-  // This is intended to work with object metadata but will technically work for arrays as well
-  const [parsedMetadata, stringifiedMetadata] = useMemo(() => {
-    try {
-      if (typeof metadata !== "string") {
-        throw new Error("Metadata is not a string");
-      }
+  // Try to parse the metadata and stringify it. This is intended to work with
+  // object metadata but will technically work for arrays as well.
+  let parsedMetadata: Record<string, string | boolean | number> | null = null;
+  let stringifiedMetadata: string | null = null;
+  if (typeof metadata === "string") {
+    if (metadata.length >= MAX_METADATA_CHARS) {
+      stringifiedMetadata = `${metadata.slice(0, MAX_METADATA_CHARS - 3)}...`;
+    } else {
       const parsed = jsonStringToFlatObject(metadata);
-      const stringified = JSON.stringify(parsed);
-
-      // If metadata is empty, return empty values
-      if (Object.keys(parsed).length === 0) {
-        throw new Error("Metadata is empty");
+      // If metadata is empty, show nothing
+      if (Object.keys(parsed).length > 0) {
+        parsedMetadata = parsed;
+        stringifiedMetadata = JSON.stringify(parsed);
       }
-
-      return [parsed, stringified];
-    } catch (_e) {
-      // If parsing fails, show nothing
-      return [null, null];
     }
-  }, [metadata]);
+  }
 
-  if (!parsedMetadata || !stringifiedMetadata) {
+  if (!stringifiedMetadata) {
     return "--";
+  }
+
+  if (!parsedMetadata) {
+    return <MetadataLabel metadata={stringifiedMetadata} />;
   }
 
   return (
