@@ -706,8 +706,9 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
         required_fields = self._prompt_template.variables
 
         # If no explicit input_schema, build a type-aware Pydantic model:
-        #   - section vars ({{#var}}, {{^var}}) → Any, passed through unchanged
-        #     so pystache can iterate lists / use dicts for conditionals
+        #   - section vars ({{#var}}, {{^var}}) → Any; the formatter copies them
+        #     to plain data so pystache can iterate lists / use dicts for
+        #     conditionals without reaching the caller's objects
         #   - f-string vars with a format spec ({score:.2f}) → Any, so the spec
         #     formats the original value rather than its string form
         #   - string vars ({{var}}, {var}) → SmartString, JSON-serialised if
