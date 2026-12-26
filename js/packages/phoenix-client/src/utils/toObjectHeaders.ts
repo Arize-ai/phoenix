@@ -9,6 +9,10 @@ export function toObjectHeaders(
   if (Array.isArray(headers)) {
     return Object.fromEntries(headers);
   }
+  // Object.entries() on a Headers instance returns nothing
+  if (headers instanceof Headers) {
+    return Object.fromEntries(headers.entries());
+  }
 
   const objectHeaders: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers)) {
