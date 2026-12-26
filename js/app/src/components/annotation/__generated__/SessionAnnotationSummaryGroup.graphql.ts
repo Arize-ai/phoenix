@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<00945d0a2292347f812e046492c9bc69>>
+ * @generated SignedSource<<a0895a5daec216950dff7255f54f7ba8>>
  * @lightSyntaxTransform
  */
 
@@ -59,6 +59,7 @@ export type SessionAnnotationSummaryGroup$data = {
       readonly resolvedModel: string | null;
       readonly status: DecisionAnnotationStatus;
     } | null;
+    readonly evaluatorTraceId: string | null;
     readonly explanation: string | null;
     readonly id: string;
     readonly label: string | null;
@@ -385,6 +386,13 @@ return {
             }
           ],
           "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "evaluatorTraceId",
+          "storageKey": null
         }
       ],
       "storageKey": null
@@ -466,6 +474,6 @@ return {
 };
 })();
 
-(node as any).hash = "19d9571a74499527225c45b5e9589973";
+(node as any).hash = "6eaf0b0ed0bd723f3b77bed7613f6573";
 
 export default node;

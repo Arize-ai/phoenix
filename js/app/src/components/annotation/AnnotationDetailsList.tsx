@@ -13,6 +13,7 @@ import { floatFormatter } from "@phoenix/utils/numberFormatUtils";
 
 import { DecisionAnnotationDetails } from "./AnnotationDetailsContent";
 import { hasAnnotationValue } from "./annotationUtils";
+import { EvaluatorTraceLinkButton } from "./EvaluatorTraceLinkButton";
 import {
   getOptimizationValueFromConfig,
   type AnnotationOptimizationConfig,
@@ -217,6 +218,14 @@ function AnnotationDetailsListItem({
               maxWidth="160px"
               color="text-500"
             />
+            {annotation.evaluatorTraceId ? (
+              <View flex="none">
+                <EvaluatorTraceLinkButton
+                  evaluatorTraceId={annotation.evaluatorTraceId}
+                  showTooltip={false}
+                />
+              </View>
+            ) : null}
           </Flex>
         </Flex>
         {annotation.decision ? (

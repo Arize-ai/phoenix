@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any, Optional
 
@@ -6,6 +7,7 @@ from strawberry.scalars import JSON
 from strawberry.types import Info
 
 from phoenix.server.api.context import Context
+from phoenix.server.online_eval.tracing import EVALUATOR_TRACE_ID_METADATA_KEY
 
 from .AnnotationSource import AnnotationSource
 from .AnnotatorKind import AnnotatorKind
@@ -13,6 +15,28 @@ from .AnnotatorKind import AnnotatorKind
 if TYPE_CHECKING:
     from .DecisionAnnotation import DecisionAnnotation
     from .User import User
+
+EVALUATOR_TRACE_ID_FIELD_DESCRIPTION = (
+    "The OpenTelemetry trace ID of the evaluator run that produced the annotation, "
+    "when an evaluator recorded one; null otherwise. The trace may no longer exist."
+)
+
+
+def get_evaluator_trace_id(*, metadata: Any) -> Optional[str]:
+    """Read the evaluator trace ID from an annotation's metadata.
+
+    Args:
+        metadata: The annotation's metadata.
+
+    Returns:
+        The trace ID, or None when the metadata holds no non-empty string under the key.
+    """
+    if not isinstance(metadata, Mapping):
+        return None
+    trace_id = metadata.get(EVALUATOR_TRACE_ID_METADATA_KEY)
+    if not isinstance(trace_id, str) or not trace_id:
+        return None
+    return trace_id
 
 
 @strawberry.interface

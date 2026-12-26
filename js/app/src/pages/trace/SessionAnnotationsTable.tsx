@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { graphql, useFragment, useLazyLoadQuery } from "react-relay";
 
 import { Alert, Flex, Icon, Icons, Truncate } from "@phoenix/components";
+import { EvaluatorTraceLinkButton } from "@phoenix/components/annotation/EvaluatorTraceLinkButton";
 import { JSONText } from "@phoenix/components/code/JSONText";
 import { PreformattedTextCell } from "@phoenix/components/table";
 import {
@@ -136,15 +137,23 @@ function AnnotationsTable({
         size: 50,
         enableSorting: false,
         cell: ({ row }) => (
-          <SessionAnnotationDeleteButton
-            annotationId={row.original.id}
-            sessionNodeId={sessionNodeId}
-            annotationName={row.original.name}
-            onDeleteSuccess={notifySuccess}
-            onDeleteError={(error) => {
-              setError(error.message);
-            }}
-          />
+          <Flex direction="row" justifyContent="end" gap="size-50">
+            {row.original.evaluatorTraceId ? (
+              <EvaluatorTraceLinkButton
+                evaluatorTraceId={row.original.evaluatorTraceId}
+                showTooltip
+              />
+            ) : null}
+            <SessionAnnotationDeleteButton
+              annotationId={row.original.id}
+              sessionNodeId={sessionNodeId}
+              annotationName={row.original.name}
+              onDeleteSuccess={notifySuccess}
+              onDeleteError={(error) => {
+                setError(error.message);
+              }}
+            />
+          </Flex>
         ),
       },
     ],
@@ -274,6 +283,7 @@ export function SessionAnnotationsTable({ sessionId }: { sessionId: string }) {
             username
             profilePictureUrl
           }
+          evaluatorTraceId
         }
       }
     `,

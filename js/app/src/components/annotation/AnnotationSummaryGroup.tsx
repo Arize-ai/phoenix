@@ -35,6 +35,7 @@ const useAnnotationSummaryGroup = (span: AnnotationSummaryGroup$key) => {
           decision {
             ...decisionAnnotation_decision @relay(mask: false)
           }
+          evaluatorTraceId
         }
         summarySpanAnnotationSummaries: spanAnnotationSummaries(
           filter: { exclude: { names: ["note"] } }

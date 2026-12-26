@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<06cb953f8318d2d4e568b846b3d5e85c>>
+ * @generated SignedSource<<d466eed28a0cba744986debc19c1b5b7>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type SpanAnnotationsTable_annotations$data = {
   readonly spanAnnotations: ReadonlyArray<{
     readonly annotatorKind: AnnotatorKind;
     readonly createdAt: string;
+    readonly evaluatorTraceId: string | null;
     readonly explanation: string | null;
     readonly id: string;
     readonly identifier: string;
@@ -157,6 +158,13 @@ return {
             }
           ],
           "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "evaluatorTraceId",
+          "storageKey": null
         }
       ],
       "storageKey": null
@@ -167,6 +175,6 @@ return {
 };
 })();
 
-(node as any).hash = "eee0b3448a076fdeb8e3731174f59cf2";
+(node as any).hash = "520a39dc8fa63758d22f12db126bb6eb";
 
 export default node;
