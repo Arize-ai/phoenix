@@ -368,6 +368,10 @@ class DeleteSessionsRequestBody(TypedDict):
     session_identifiers: Sequence[str]
 
 
+class DestinationTestEventData(TypedDict):
+    pass
+
+
 class Experiment(TypedDict):
     id: str
     dataset_id: str
@@ -1461,10 +1465,6 @@ class WebAccessContext(TypedDict):
     enabled: bool
 
 
-class WebhookTestEventData(TypedDict):
-    pass
-
-
 class PhoenixDbTypesDataStreamProtocolRequestTypesDynamicToolInputStreamingPart(TypedDict):
     type: Literal["dynamic-tool"]
     toolName: str
@@ -2080,6 +2080,16 @@ class DecisionVersionTagEventData(TypedDict):
     decision: NamedParentReference
 
 
+class DestinationTestEvent(TypedDict):
+    type: Literal["destination.test"]
+    id: str
+    resource_type: Literal["destination"]
+    action: Literal["test"]
+    timestamp: str
+    data: DestinationTestEventData
+    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
+
+
 class DynamicToolApprovalRequestedPart(TypedDict):
     type: Literal["dynamic-tool"]
     toolName: str
@@ -2665,16 +2675,6 @@ class UserEvent(TypedDict):
     action: Literal["created", "updated", "deleted"]
     timestamp: str
     data: UserEventData
-    actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
-
-
-class WebhookTestEvent(TypedDict):
-    type: Literal["webhook.test"]
-    id: str
-    resource_type: Literal["webhook"]
-    action: Literal["test"]
-    timestamp: str
-    data: WebhookTestEventData
     actor: NotRequired[Union[UserActor, SystemApiKeyActor, SystemActor]]
 
 

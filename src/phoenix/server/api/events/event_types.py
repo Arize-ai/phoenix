@@ -23,7 +23,7 @@ class EventResource(StrEnum):
     SYSTEM_API_KEY = "system_api_key"
     CUSTOM_MODEL_PROVIDER = "custom_model_provider"
     SANDBOX_CONFIG = "sandbox_config"
-    WEBHOOK = "webhook"
+    DESTINATION = "destination"
 
 
 class EventAction(StrEnum):
@@ -85,7 +85,7 @@ class EventType(StrEnum):
     SANDBOX_CONFIG_CREATED = f"{EventResource.SANDBOX_CONFIG}.{EventAction.CREATED}"
     SANDBOX_CONFIG_UPDATED = f"{EventResource.SANDBOX_CONFIG}.{EventAction.UPDATED}"
     SANDBOX_CONFIG_DELETED = f"{EventResource.SANDBOX_CONFIG}.{EventAction.DELETED}"
-    WEBHOOK_TEST = f"{EventResource.WEBHOOK}.{EventAction.TEST}"
+    DESTINATION_TEST = f"{EventResource.DESTINATION}.{EventAction.TEST}"
 
     @property
     def resource(self) -> EventResource:
