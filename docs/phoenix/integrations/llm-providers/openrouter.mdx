@@ -72,7 +72,7 @@ keywords: ["openrouter", "openrouter broadcast", "opentelemetry", "otlp", "opent
 
 OpenRouter's Broadcast feature is OpenTelemetry-native. After a one-time configuration in the OpenRouter dashboard, OpenRouter exports a trace for every request that it routes. Your app needs no code or instrumentation.
 
-OpenRouter sends Broadcast traces from its own infrastructure, as OTLP over HTTP with JSON encoding. Phoenix accepts OTLP over HTTP with protobuf encoding, so run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) between them. The collector:
+OpenRouter sends Broadcast traces from its own infrastructure, as OTLP over HTTP with JSON encoding. Older Phoenix versions accept only protobuf encoding, and newer ones accept OTLP/JSON only with a `Content-Type` of exactly `application/json`, so run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) between them. The collector:
 
 - receives OpenRouter's OTLP/JSON traces on a public HTTPS endpoint
 - sets the Phoenix project with the `openinference.project.name` resource attribute

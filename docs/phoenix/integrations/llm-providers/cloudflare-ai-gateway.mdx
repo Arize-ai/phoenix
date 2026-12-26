@@ -90,7 +90,7 @@ The gateway exports a span for each request that it proxies. Your app needs no c
 </Note>
 
 <Warning>
-  Set **Content Type** to **Protobuf**, not the default **JSON**. Phoenix's trace endpoint accepts only Protobuf. Phoenix rejects a destination that is left on JSON before any spans arrive.
+  Set **Content Type** to **Protobuf**, not the default **JSON**. Every Phoenix version accepts Protobuf. Older versions reject a destination that is left on JSON before any spans arrive. Newer versions accept OTLP/JSON sent with a `Content-Type` of exactly `application/json`.
 </Warning>
 
 In the Cloudflare dashboard, open your gateway, go to **Settings → Otel Integration → Add Destination**, and enter these values:
