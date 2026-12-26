@@ -1,4 +1,8 @@
-import type { PlaygroundNormalizedInstance, PlaygroundState } from "./types";
+import type {
+  PlaygroundNormalizedInstance,
+  PlaygroundState,
+  PlaygroundUsageTotals,
+} from "./types";
 
 /**
  * Curried selector to get an instance by id
@@ -69,6 +73,36 @@ export const getPlaygroundInstancesWithDecisionPrompts = (
         ? state.allInstanceDecisionPrompts[instance.decisionPromptId]
         : undefined,
   }));
+
+/**
+ * Running totals of every run's cost and tokens in this playground session.
+ * A run that reported no cost or no token count is left out of that metric's
+ * total, so an unpriced model does not read as free.
+ *
+ * The returned object is rebuilt on every call; subscribe with a shallow
+ * comparison, e.g. `usePlaygroundContext(useShallow(selectSessionUsageTotals))`.
+ */
+export const selectSessionUsageTotals = (
+  state: PlaygroundState
+): PlaygroundUsageTotals => {
+  const totals: PlaygroundUsageTotals = {
+    costSum: 0,
+    costCount: 0,
+    tokenCountSum: 0,
+    tokenCountCount: 0,
+  };
+  for (const usage of Object.values(state.sessionRunUsageBySpanId)) {
+    if (usage.cost != null) {
+      totals.costSum += usage.cost;
+      totals.costCount += 1;
+    }
+    if (usage.tokenCount != null) {
+      totals.tokenCountSum += usage.tokenCount;
+      totals.tokenCountCount += 1;
+    }
+  }
+  return totals;
+};
 
 /**
  * Equality for `state.instances` that ignores each instance's

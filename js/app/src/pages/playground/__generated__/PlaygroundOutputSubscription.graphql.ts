@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<5e39ad8f11a22f4a62e46f1941c0e5cc>>
+ * @generated SignedSource<<5f0f237e0b44430a5bd642c8d88b4279>>
  * @lightSyntaxTransform
  */
 
@@ -295,7 +295,13 @@ export type PlaygroundOutputSubscription$data = {
     readonly message?: string;
     readonly repetitionNumber: number | null;
     readonly span?: {
+      readonly costSummary: {
+        readonly total: {
+          readonly cost: number | null;
+        };
+      } | null;
       readonly id: string;
+      readonly tokenCountTotal: number | null;
       readonly trace: {
         readonly traceId: string;
       };
@@ -394,10 +400,46 @@ v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "traceId",
+  "name": "tokenCountTotal",
   "storageKey": null
 },
 v8 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "SpanCostSummary",
+  "kind": "LinkedField",
+  "name": "costSummary",
+  "plural": false,
+  "selections": [
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "CostBreakdown",
+      "kind": "LinkedField",
+      "name": "total",
+      "plural": false,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "cost",
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    }
+  ],
+  "storageKey": null
+},
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "traceId",
+  "storageKey": null
+},
+v10 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -405,6 +447,20 @@ v8 = {
       "args": null,
       "kind": "ScalarField",
       "name": "message",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "Span",
+      "kind": "LinkedField",
+      "name": "span",
+      "plural": false,
+      "selections": [
+        (v5/*:: as any*/),
+        (v7/*:: as any*/),
+        (v8/*:: as any*/)
+      ],
       "storageKey": null
     }
   ],
@@ -442,6 +498,8 @@ return {
                 "plural": false,
                 "selections": [
                   (v5/*:: as any*/),
+                  (v7/*:: as any*/),
+                  (v8/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -450,7 +508,7 @@ return {
                     "name": "trace",
                     "plural": false,
                     "selections": [
-                      (v7/*:: as any*/)
+                      (v9/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -461,7 +519,7 @@ return {
             "type": "ChatCompletionSubscriptionResult",
             "abstractKey": null
           },
-          (v8/*:: as any*/)
+          (v10/*:: as any*/)
         ],
         "storageKey": null
       }
@@ -499,6 +557,8 @@ return {
                 "plural": false,
                 "selections": [
                   (v5/*:: as any*/),
+                  (v7/*:: as any*/),
+                  (v8/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -507,7 +567,7 @@ return {
                     "name": "trace",
                     "plural": false,
                     "selections": [
-                      (v7/*:: as any*/),
+                      (v9/*:: as any*/),
                       (v5/*:: as any*/)
                     ],
                     "storageKey": null
@@ -519,23 +579,23 @@ return {
             "type": "ChatCompletionSubscriptionResult",
             "abstractKey": null
           },
-          (v8/*:: as any*/)
+          (v10/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "492e03d2e13daa952983f382e32009b3",
+    "cacheID": "dd479424359060c3ea684299fcbe7ddf",
     "id": null,
     "metadata": {},
     "name": "PlaygroundOutputSubscription",
     "operationKind": "subscription",
-    "text": "subscription PlaygroundOutputSubscription(\n  $input: ChatCompletionInput!\n) {\n  chatCompletion(input: $input) {\n    __typename\n    repetitionNumber\n    ... on TextChunk {\n      content\n    }\n    ... on ToolCallChunk {\n      id\n      function {\n        name\n        arguments\n      }\n    }\n    ... on ChatCompletionSubscriptionResult {\n      span {\n        id\n        trace {\n          traceId\n          id\n        }\n      }\n    }\n    ... on ChatCompletionSubscriptionError {\n      message\n    }\n  }\n}\n"
+    "text": "subscription PlaygroundOutputSubscription(\n  $input: ChatCompletionInput!\n) {\n  chatCompletion(input: $input) {\n    __typename\n    repetitionNumber\n    ... on TextChunk {\n      content\n    }\n    ... on ToolCallChunk {\n      id\n      function {\n        name\n        arguments\n      }\n    }\n    ... on ChatCompletionSubscriptionResult {\n      span {\n        id\n        tokenCountTotal\n        costSummary {\n          total {\n            cost\n          }\n        }\n        trace {\n          traceId\n          id\n        }\n      }\n    }\n    ... on ChatCompletionSubscriptionError {\n      message\n      span {\n        id\n        tokenCountTotal\n        costSummary {\n          total {\n            cost\n          }\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "44701c74231e54286f41785c4fc3a530";
+(node as any).hash = "1d52824adad3451eb6f8bde547ffc58f";
 
 export default node;
