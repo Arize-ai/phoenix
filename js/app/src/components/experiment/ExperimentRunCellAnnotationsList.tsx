@@ -25,12 +25,12 @@ import {
   type Annotation,
   type AnnotationConfig,
   getOptimizationBounds,
-  getOptimizationValueFromConfig,
 } from "@phoenix/components/annotation";
 import { AnnotationDetailsContent } from "@phoenix/components/annotation/AnnotationDetailsContent";
 import { Skeleton } from "@phoenix/components/core/loading";
 import type { ExecutionState } from "@phoenix/components/core/types";
 import { ExperimentAnnotationButton } from "@phoenix/components/experiment/ExperimentAnnotationButton";
+import { useWordColor } from "@phoenix/hooks";
 import { ExperimentRunAnnotationFiltersList } from "@phoenix/pages/experiment/ExperimentRunAnnotationFiltersList";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { floatFormatter } from "@phoenix/utils/numberFormatUtils";
@@ -44,6 +44,13 @@ import {
   ExperimentLabelDelta,
   ExperimentMetricDelta,
 } from "./ExperimentMetricDelta";
+import { ExperimentScoreBar } from "./ExperimentScoreBar";
+import {
+  type AnnotationScoreRange,
+  getScoreBarScale,
+  getUnfavorableOptimizationValue,
+} from "./experimentScoreUtils";
+import { ANNOTATION_ITEM_HEIGHT } from "./experimentTableUtils";
 
 // One grid for the whole list, so the value, average, delta and action
 // columns keep the same position in every row
@@ -60,10 +67,16 @@ const listItemCSS = css`
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
   align-items: center;
-  min-height: 32px;
+  align-content: center;
+  row-gap: var(--global-dimension-size-25);
+  min-height: ${ANNOTATION_ITEM_HEIGHT}px;
 
   .experiment-run-annotations__main {
     grid-column: 1 / -2;
+  }
+  .experiment-run-annotations__bar {
+    grid-column: 1 / -1;
+    padding-inline: var(--global-dimension-size-100);
   }
   .experiment-run-annotations__delta {
     justify-self: end;
@@ -197,6 +210,12 @@ export type ExperimentRunCellAnnotationsListProps = {
    * per-run means.
    */
   baseAnnotationSummaries?: readonly AnnotationSummary[];
+  /**
+   * Each annotation's score range across the dataset's experiments, keyed by
+   * annotation name. A bar spans it when the config sets no bounds; without
+   * it, the bar spans 0 to 1.
+   */
+  annotationScoreRangesByName?: Readonly<Record<string, AnnotationScoreRange>>;
 };
 
 /**
@@ -292,6 +311,7 @@ export function ExperimentRunCellAnnotationsList(
     showDeltas = false,
     baseAnnotations,
     baseAnnotationSummaries,
+    annotationScoreRangesByName,
   } = props;
   const baseAnnotationByName = useMemo(
     () => indexAnnotationsByName(baseAnnotations),
@@ -405,7 +425,7 @@ export function ExperimentRunCellAnnotationsList(
           annotationSummaryByAnnotationName[annotation.name]?.meanScore;
         const annotationConfig: AnnotationConfig | undefined =
           annotationConfigsByName[annotation.name];
-        const optimizationValue = getOptimizationValueFromConfig({
+        const optimizationValue = getUnfavorableOptimizationValue({
           config: annotationConfig,
           score: annotation.score,
         });
@@ -417,6 +437,7 @@ export function ExperimentRunCellAnnotationsList(
                 annotation={annotation}
                 optimizationValue={optimizationValue}
                 isValueEndAligned
+                hasScoreBackground={false}
                 extra={
                   meanAnnotationScore != null && numRepetitions > 1 ? (
                     <span css={averageCSS}>
@@ -495,10 +516,52 @@ export function ExperimentRunCellAnnotationsList(
                 View evaluation trace
               </Tooltip>
             </TooltipTrigger>
+            {annotation.score != null && (
+              <AnnotationScoreBar
+                annotationName={annotation.name}
+                score={annotation.score}
+                config={annotationConfig}
+                scoreRange={annotationScoreRangesByName?.[annotation.name]}
+              />
+            )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * The bar under a scored annotation row, in the annotation's color and on the
+ * config's scale, or the annotation's score range when the config has none
+ */
+function AnnotationScoreBar({
+  annotationName,
+  score,
+  config,
+  scoreRange,
+}: {
+  annotationName: string;
+  score: number;
+  config: AnnotationConfig | undefined;
+  scoreRange: AnnotationScoreRange | undefined;
+}) {
+  const annotationColor = useWordColor(annotationName);
+  const { min, max } = getScoreBarScale({
+    config,
+    fallbackMin: scoreRange?.minScore,
+    fallbackMax: scoreRange?.maxScore,
+  });
+  return (
+    <span className="experiment-run-annotations__bar">
+      <ExperimentScoreBar
+        score={score}
+        min={min}
+        max={max}
+        color={annotationColor}
+        label={`${annotationName} score`}
+      />
+    </span>
   );
 }
 

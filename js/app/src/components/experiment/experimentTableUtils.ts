@@ -10,9 +10,9 @@
 export const CELL_PRIMARY_CONTENT_HEIGHT = 300;
 
 /**
- * Height of a single annotation item (pixels)
+ * Height of a single annotation item, with room for its score bar (pixels)
  */
-export const ANNOTATION_ITEM_HEIGHT = 32;
+export const ANNOTATION_ITEM_HEIGHT = 40;
 
 /**
  * Base height of annotation list container (padding + border)

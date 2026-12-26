@@ -24,25 +24,19 @@ import {
   useNavigationType,
   useSearchParams,
 } from "react-router";
-import { Cell, Pie, PieChart } from "recharts";
 
 import {
   Flex,
-  Heading,
   Icon,
   Icons,
   Link,
   LinkButton,
   OverflowRow,
   ProgressBar,
-  RichTooltip,
   Text,
   Token,
-  TooltipTrigger,
-  TriggerWrap,
   View,
 } from "@phoenix/components";
-import type { AnnotationConfig } from "@phoenix/components/annotation";
 import { AnnotationColorSwatch } from "@phoenix/components/annotation";
 import { CopyToClipboardButton } from "@phoenix/components/core/copy/CopyToClipboardButton";
 import { CompactEmptyState } from "@phoenix/components/core/empty";
@@ -54,13 +48,13 @@ import {
   SequenceNumberToken,
 } from "@phoenix/components/experiment";
 import { ExperimentActionMenu } from "@phoenix/components/experiment/ExperimentActionMenu";
+import { ExperimentAnnotationMeanCell } from "@phoenix/components/experiment/ExperimentAnnotationMeanCell";
 import {
   indexAnnotationConfigsByName,
   indexSummariesByAnnotationName,
 } from "@phoenix/components/experiment/experimentDeltaUtils";
 import type { ExperimentRunMetric } from "@phoenix/components/experiment/experimentDeltaUtils";
 import {
-  ExperimentAnnotationMeanDelta,
   ExperimentMetricCell,
   ExperimentRunMetricDelta,
 } from "@phoenix/components/experiment/ExperimentMetricDelta";
@@ -100,18 +94,12 @@ import { EXPERIMENT_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchPara
 import { EXPERIMENTS_TABLE_STORAGE_KEY_PREFIX } from "@phoenix/constants/storageConstants";
 import { usePersistedState } from "@phoenix/hooks";
 import { useInterval } from "@phoenix/hooks/useInterval";
-import { useWordColor } from "@phoenix/hooks/useWordColor";
-import { calculateAnnotationScorePercentile } from "@phoenix/pages/experiment/utils";
 import { datasetEvaluatorsToAnnotationConfigs } from "@phoenix/utils/datasetEvaluatorUtils";
 import {
   readFilterConditionParam,
   withFilterConditionParam,
 } from "@phoenix/utils/filterConditionUtils";
-import {
-  floatFormatter,
-  formatPercent,
-  intFormatter,
-} from "@phoenix/utils/numberFormatUtils";
+import { intFormatter } from "@phoenix/utils/numberFormatUtils";
 import { makeSafeColumnId } from "@phoenix/utils/tableUtils";
 
 import type {
@@ -152,17 +140,6 @@ const defaultColumnSettings = {
  */
 const PER_RUN_DELTA_NOTE = "Compared per run: total divided by run count";
 
-/** The width of the bar that places a mean score between the column's min and max */
-const ANNOTATION_BAR_WIDTH = "40px";
-
-/**
- * The narrowest annotation column that fits the bar beside the score, and
- * beside the score and its delta when a baseline is set. Below these the bar
- * is dropped so it does not overlap the digits.
- */
-const ANNOTATION_BAR_MIN_COLUMN_WIDTH = 140;
-const ANNOTATION_BAR_WITH_DELTA_MIN_COLUMN_WIDTH = 200;
-
 /**
  * The narrowest columns that fit a value and its delta. Below these the delta
  * is dropped so the value, which is what the column is for, stays whole.
@@ -172,11 +149,6 @@ const RUN_METRIC_DELTA_MIN_COLUMN_WIDTH = 180;
 
 /** Room for a value with its icon, the delta, and the cell padding */
 const METRIC_COLUMN_SIZE = 200;
-
-const annotationBarSlotCSS = css`
-  display: inline-block;
-  width: ${ANNOTATION_BAR_WIDTH};
-`;
 
 const TableBody = <T extends { id: string }>({
   table,
@@ -746,37 +718,23 @@ export function ExperimentsTable({
         size: METRIC_COLUMN_SIZE,
         meta: { textAlign: "right" },
         cell: ({ row, column }) => {
-          const columnSize = column.getSize();
           const isDeltaShown =
-            hasDeltaSlot && columnSize >= ANNOTATION_DELTA_MIN_COLUMN_WIDTH;
-          const isBarShown =
-            columnSize >=
-            (isDeltaShown
-              ? ANNOTATION_BAR_WITH_DELTA_MIN_COLUMN_WIDTH
-              : ANNOTATION_BAR_MIN_COLUMN_WIDTH);
+            hasDeltaSlot &&
+            column.getSize() >= ANNOTATION_DELTA_MIN_COLUMN_WIDTH;
           const annotation = row.original.annotationSummaryMap[annotationName];
-          if (!annotation || annotation.meanScore == null) {
-            return (
-              <ExperimentMetricCell
-                value="--"
-                bar={
-                  isBarShown ? <span css={annotationBarSlotCSS} /> : undefined
-                }
-                hasDeltaSlot={isDeltaShown}
-              />
-            );
-          }
-          const rowBaseline = isDeltaShown
-            ? getRowDeltaBaseline(row.original)
-            : null;
+          const meanScore = annotation?.meanScore ?? null;
+          const rowBaseline =
+            isDeltaShown && meanScore != null
+              ? getRowDeltaBaseline(row.original)
+              : null;
           return (
-            <AnnotationAggregationCell
+            <ExperimentAnnotationMeanCell
               annotationName={annotationName}
-              value={annotation.meanScore}
-              min={minScore}
-              max={maxScore}
-              annotatedCount={annotation.annotatedCount}
-              totalRunCount={annotation.totalRunCount}
+              meanScore={meanScore}
+              minScore={minScore}
+              maxScore={maxScore}
+              annotatedCount={annotation?.annotatedCount ?? 0}
+              totalRunCount={annotation?.totalRunCount ?? 0}
               baselineMeanScore={
                 rowBaseline
                   ? (baselineSummaryByAnnotationName[annotationName]
@@ -785,7 +743,6 @@ export function ExperimentsTable({
               }
               config={annotationConfigByName[annotationName]}
               hasDeltaSlot={isDeltaShown}
-              isBarShown={isBarShown}
             />
           );
         },
@@ -1265,178 +1222,4 @@ function ExperimentJobStatusMarker({
     );
   }
   return null;
-}
-
-function MissingAnnotationPieChart({
-  unannotatedRatio,
-}: {
-  unannotatedRatio: number;
-}) {
-  const size = 16;
-
-  const chartData = useMemo(
-    () => [
-      { name: "hasAnnotation", value: 1 - unannotatedRatio },
-      { name: "missingAnnotation", value: unannotatedRatio },
-    ],
-    [unannotatedRatio]
-  );
-
-  return (
-    <PieChart width={size} height={size}>
-      <Pie
-        data={chartData}
-        dataKey="value"
-        nameKey="name"
-        cx="50%"
-        cy="50%"
-        innerRadius={6}
-        outerRadius={8}
-        strokeWidth={0}
-        stroke="transparent"
-        startAngle={90}
-        endAngle={-270}
-        isAnimationActive={false}
-      >
-        {chartData.map((entry) => (
-          <Cell
-            key={entry.name}
-            fill={
-              entry.name === "missingAnnotation"
-                ? "var(--global-color-warning)"
-                : "var(--global-color-gray-300)"
-            }
-            opacity={entry.name === "missingAnnotation" ? 0.8 : 0.5}
-          />
-        ))}
-      </Pie>
-    </PieChart>
-  );
-}
-
-function AnnotationAggregationCell({
-  annotationName,
-  value,
-  min,
-  max,
-  annotatedCount,
-  totalRunCount,
-  baselineMeanScore,
-  config,
-  hasDeltaSlot = false,
-  isBarShown = true,
-}: {
-  annotationName: string;
-  value: number;
-  min?: number | null;
-  max?: number | null;
-  annotatedCount: number;
-  totalRunCount: number;
-  /**
-   * The baseline experiment's mean score; `null` when the baseline has none
-   * and `undefined` when no delta is shown.
-   */
-  baselineMeanScore?: number | null;
-  /** The annotation's evaluator config, for the delta's optimization direction */
-  config?: AnnotationConfig;
-  /** Keeps the delta slot open on rows without a delta, such as the baseline */
-  hasDeltaSlot?: boolean;
-  /** Whether the column is wide enough for the percentile bar */
-  isBarShown?: boolean;
-}) {
-  const color = useWordColor(annotationName);
-  const percentile = useMemo(
-    () => calculateAnnotationScorePercentile(value, min, max),
-    [value, min, max]
-  );
-  const unannotatedRatio =
-    totalRunCount > 0 ? 1 - annotatedCount / totalRunCount : 0;
-  return (
-    <ExperimentMetricCell
-      leading={
-        unannotatedRatio > 0.0 ? (
-          <TooltipTrigger>
-            <TriggerWrap>
-              <MissingAnnotationPieChart unannotatedRatio={unannotatedRatio} />
-            </TriggerWrap>
-            <RichTooltip>
-              <View width="size-2000">
-                <Text size="XS">
-                  {formatPercent(unannotatedRatio * 100)} (
-                  {totalRunCount - annotatedCount}/{totalRunCount}) missing{" "}
-                  {annotationName}
-                </Text>
-              </View>
-            </RichTooltip>
-          </TooltipTrigger>
-        ) : undefined
-      }
-      value={
-        <TooltipTrigger>
-          <TriggerWrap>
-            <span className="font-mono">{floatFormatter(value)}</span>
-          </TriggerWrap>
-          <RichTooltip>
-            <View width="size-2400">
-              <Heading level={3} weight="heavy">
-                {annotationName}
-              </Heading>
-              <Flex direction="column">
-                <Flex justifyContent="space-between">
-                  <Text weight="heavy" size="XS">
-                    Mean Score
-                  </Text>
-                  <Text size="XS">{floatFormatter(value)}</Text>
-                </Flex>
-                <Flex justifyContent="space-between">
-                  <Text weight="heavy" size="XS">
-                    All Experiments Min
-                  </Text>
-                  <Text size="XS">{floatFormatter(min)}</Text>
-                </Flex>
-                <Flex justifyContent="space-between">
-                  <Text weight="heavy" size="XS">
-                    All Experiments Max
-                  </Text>
-                  <Text size="XS">{floatFormatter(max)}</Text>
-                </Flex>
-                <Flex justifyContent="space-between">
-                  <Text weight="heavy" size="XS">
-                    Mean Score Percentile
-                  </Text>
-                  <Text size="XS">{formatPercent(percentile)}</Text>
-                </Flex>
-              </Flex>
-            </View>
-          </RichTooltip>
-        </TooltipTrigger>
-      }
-      bar={
-        isBarShown ? (
-          <ProgressBar
-            css={css`
-              --mod-barloader-fill-color: ${color};
-            `}
-            width={ANNOTATION_BAR_WIDTH}
-            value={percentile}
-            aria-label="where the mean score lands between overall min max"
-          />
-        ) : undefined
-      }
-      delta={
-        baselineMeanScore !== undefined ? (
-          <ExperimentAnnotationMeanDelta
-            annotationName={annotationName}
-            meanScore={value}
-            baseMeanScore={baselineMeanScore}
-            config={config}
-            size="XS"
-            tooltipPlacement="top"
-            variant="tabular"
-          />
-        ) : undefined
-      }
-      hasDeltaSlot={hasDeltaSlot}
-    />
-  );
 }

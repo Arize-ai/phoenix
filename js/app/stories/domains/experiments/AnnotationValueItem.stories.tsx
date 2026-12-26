@@ -4,7 +4,10 @@ import type { ReactNode } from "react";
 
 import type { AnnotationOptimizationConfig } from "@phoenix/components/annotation/optimizationUtils";
 import { useExperimentColors } from "@phoenix/components/experiment";
-import { AnnotationValueItem } from "@phoenix/pages/experiment/ExperimentCompareListPage";
+import {
+  AnnotationMeanValueItem,
+  AnnotationValueItem,
+} from "@phoenix/pages/experiment/ExperimentCompareListPage";
 
 import { annotationConfigsByName } from "../../constants/annotationFixtures";
 import { OptionGrid } from "../../utils/OptionGrid";
@@ -109,11 +112,11 @@ function CompareCell({
 }
 
 /**
- * An annotation's value for one experiment in a cell of the experiment
- * compare list, with the baseline experiment first. The value is graded by
- * the evaluator's optimization direction, strongest at the bounds and
- * neutral at the pivot, while the bar keeps the experiment's color and spans
- * the lowest to highest score across the compared runs.
+ * An annotation's value for one experiment in the experiment compare list,
+ * with the baseline experiment first. The value turns red only on the
+ * unfavorable side of the evaluator's threshold or bounds midpoint. The bar
+ * keeps the experiment's color and spans the config's bounds, or the lowest
+ * to highest score across the compared runs when the config sets none.
  */
 const meta: Meta<typeof AnnotationValueItem> = {
   title: "Domains/Experiments/Annotation Value Item",
@@ -248,6 +251,35 @@ export const ValueTypes: Story = {
     />
   ),
 };
+
+/** The averages in a column header, one per experiment */
+export const ColumnHeader: Story = {
+  name: "Column Header",
+  tags: ["!dev"],
+  render: () => <ColumnHeaderAverages />,
+};
+
+function ColumnHeaderAverages() {
+  const { baseExperimentColor, getExperimentColor } = useExperimentColors();
+  const config = annotationConfigsByName.get("faithfulness");
+  return (
+    <ScoreCell>
+      {[0.62, 0.9, 0.31, null].map((meanScore, index) => (
+        <AnnotationMeanValueItem
+          key={index}
+          meanScore={meanScore}
+          annotationConfig={config}
+          barColor={
+            index === 0 ? baseExperimentColor : getExperimentColor(index - 1)
+          }
+          minScore={0}
+          maxScore={1}
+          annotationName="faithfulness"
+        />
+      ))}
+    </ScoreCell>
+  );
+}
 
 export const Thumbnail: Story = {
   ...Default,
