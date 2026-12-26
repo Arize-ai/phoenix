@@ -45,6 +45,9 @@ class AdaptiveTokenBucket:
     Args:
     initial_per_second_request_rate (float): The allowed request rate. Must be finite and positive.
     maximum_per_second_request_rate (float): The maximum allowed request rate.
+    minimum_per_second_request_rate (Optional[float]): The minimum allowed request rate.
+        When omitted, defaults to 0.1 RPS or 3 consecutive reductions from the initial rate,
+        whichever is lower.
     enforcement_window_minutes (float): The time window over which the rate limit is enforced.
     rate_reduction_factor (float): Multiplier used to reduce the rate limit after an error.
     rate_increase_factor (float): Exponential factor increasing the rate limit over time.
@@ -58,7 +61,7 @@ class AdaptiveTokenBucket:
         self,
         initial_per_second_request_rate: float,
         maximum_per_second_request_rate: Optional[float] = None,
-        minimum_per_second_request_rate: float = 0.1,
+        minimum_per_second_request_rate: Optional[float] = None,
         enforcement_window_minutes: float = 1,
         rate_reduction_factor: float = 0.5,
         rate_increase_factor: float = 0.01,
@@ -71,6 +74,12 @@ class AdaptiveTokenBucket:
         self.enforcement_window = enforcement_window_minutes * 60
         self.rate_increase_factor = rate_increase_factor
         self.rate = initial_per_second_request_rate
+        if minimum_per_second_request_rate is None:
+            # Preserve the 0.1 RPS floor for typical rates while letting slow
+            # initial rates back off instead of jumping up on a 429.
+            minimum_per_second_request_rate = min(
+                0.1, initial_per_second_request_rate * (rate_reduction_factor**3)
+            )
         self.minimum_rate = minimum_per_second_request_rate
 
         if maximum_per_second_request_rate is None:
@@ -111,13 +120,11 @@ class AdaptiveTokenBucket:
 
         original_rate = self.rate
 
-        self.rate = original_rate * self.rate_reduction_factor
+        self.rate = max(original_rate * self.rate_reduction_factor, self.minimum_rate)
         printif(
             verbose,
             f"Throttling from {original_rate} RPS to {self.rate} RPS after rate limit error",
         )
-
-        self.rate = max(self.rate, self.minimum_rate)
 
         # reset request tokens on a rate limit error
         self.tokens = 0
@@ -136,13 +143,11 @@ class AdaptiveTokenBucket:
 
         original_rate = self.rate
 
-        self.rate = original_rate * self.rate_reduction_factor
+        self.rate = max(original_rate * self.rate_reduction_factor, self.minimum_rate)
         printif(
             verbose,
             f"Throttling from {original_rate} RPS to {self.rate} RPS after rate limit error",
         )
-
-        self.rate = max(self.rate, self.minimum_rate)
 
         # reset request tokens on a rate limit error
         self.tokens = 0
