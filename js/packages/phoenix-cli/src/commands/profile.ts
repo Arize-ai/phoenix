@@ -6,12 +6,14 @@ import { Command } from "commander";
 
 import { ExitCode } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
+import { withSettingsLock } from "../oauth";
 import { collectString } from "../optionParsers";
 import {
   type ProfileEntry,
   type SettingsFile,
   ProfileEntrySchema,
   SettingsFileError,
+  getSettingsPath,
   getStoredActiveProfile,
   loadSettings,
   saveSettings,
@@ -354,6 +356,72 @@ function runEditor(filePath: string): void {
   }
 }
 
+type EditableProfileKey = Exclude<keyof ProfileEntry, "oauthTokens">;
+
+/**
+ * Profile fields shown in the `px profile edit` buffer, in schema order.
+ * `oauthTokens` is left out: `px auth login` writes it, `px auth logout`
+ * removes it, and an edit carries it through unchanged.
+ */
+const EDITABLE_PROFILE_KEYS = (
+  Object.keys(ProfileEntrySchema.shape) as (keyof ProfileEntry)[]
+).filter((key): key is EditableProfileKey => key !== "oauthTokens");
+
+/**
+ * Build the JSON object the editor opens: every editable field, with `null`
+ * standing in for the ones the profile doesn't set, so the supported fields
+ * are visible even for a profile created with no flags.
+ */
+function buildProfileEditBuffer(
+  entry: ProfileEntry
+): Record<EditableProfileKey, unknown> {
+  return Object.fromEntries(
+    EDITABLE_PROFILE_KEYS.map((key) => [key, entry[key] ?? null])
+  ) as Record<EditableProfileKey, unknown>;
+}
+
+/**
+ * Drop top-level `null` values from the edited buffer so a field left as
+ * `null` is treated the same as a field removed from the buffer: unset.
+ * Anything other than a plain object is returned as is for the schema to
+ * reject.
+ */
+function dropNullFields(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).filter(([, fieldValue]) => fieldValue !== null)
+  );
+}
+
+/**
+ * Field reference printed to stderr before the editor opens. Built from the
+ * schema's descriptions only, so it never includes a stored value.
+ * @param params.name - the profile being edited
+ * @param params.entry - its stored entry, to say whether OAuth tokens are kept
+ */
+function describeEditableFields({
+  name,
+  entry,
+}: {
+  name: string;
+  entry: ProfileEntry;
+}): string {
+  const lines = [
+    `Editing profile "${name}". Supported fields (leave a field null or remove it to unset it):`,
+    ...EDITABLE_PROFILE_KEYS.map(
+      (key) => `  ${key}: ${ProfileEntrySchema.shape[key].description ?? ""}`
+    ),
+  ];
+  if (entry.oauthTokens !== undefined) {
+    lines.push(
+      "OAuth tokens from `px auth login` are kept as they are; run `px auth logout` to remove them."
+    );
+  }
+  return lines.join("\n");
+}
+
 async function profileEditHandler(name: string): Promise<void> {
   const file = loadSettingsStrictOrExit();
 
@@ -368,9 +436,16 @@ async function profileEditHandler(name: string): Promise<void> {
     `px-profile-edit-${name}-${Date.now()}.json`
   );
   try {
-    fs.writeFileSync(tmpFile, JSON.stringify(existingEntry, null, 2) + "\n", {
-      encoding: "utf-8",
-      mode: 0o600,
+    fs.writeFileSync(
+      tmpFile,
+      JSON.stringify(buildProfileEditBuffer(existingEntry), null, 2) + "\n",
+      {
+        encoding: "utf-8",
+        mode: 0o600,
+      }
+    );
+    writeProgress({
+      message: describeEditableFields({ name, entry: existingEntry }),
     });
 
     let validEntry: ProfileEntry | undefined;
@@ -396,9 +471,11 @@ async function profileEditHandler(name: string): Promise<void> {
         continue;
       }
 
-      const result = ProfileEntrySchema.safeParse(parsed);
+      const result = ProfileEntrySchema.safeParse(dropNullFields(parsed));
       if (result.success) {
-        validEntry = result.data;
+        // oauthTokens isn't in the buffer; never take it from there.
+        const { oauthTokens: _ignored, ...editedFields } = result.data;
+        validEntry = editedFields;
       } else {
         const firstIssue = result.error.issues[0];
         const fieldPath = firstIssue.path.join(".");
@@ -409,11 +486,37 @@ async function profileEditHandler(name: string): Promise<void> {
       }
     }
 
-    const newFile: SettingsFile = {
-      ...file,
-      profiles: { ...file.profiles, [name]: validEntry },
-    };
-    saveSettings(newFile);
+    const editedEntry = validEntry;
+    // Re-read under the settings lock before writing: the editor can stay open
+    // for minutes, and another px process may have rotated this profile's
+    // OAuth tokens (or changed another profile) in the meantime. Writing the
+    // pre-editor snapshot would put back a refresh token that's been revoked.
+    try {
+      await withSettingsLock(getSettingsPath(), async () => {
+        const latestFile = loadSettings({ strict: true });
+        const latestTokens = latestFile.profiles[name]?.oauthTokens;
+        saveSettings({
+          ...latestFile,
+          profiles: {
+            ...latestFile.profiles,
+            [name]: {
+              ...editedEntry,
+              ...(latestTokens !== undefined
+                ? { oauthTokens: latestTokens }
+                : {}),
+            },
+          },
+        });
+      });
+    } catch (err) {
+      if (err instanceof SettingsFileError) {
+        writeError({
+          message: `Error reading settings file: ${err.message}; discarding edits.`,
+        });
+        process.exit(ExitCode.FAILURE);
+      }
+      throw err;
+    }
 
     writeOutput({ message: `Updated profile "${name}".` });
   } finally {

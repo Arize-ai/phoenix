@@ -135,6 +135,8 @@ px profile use prod
 
 Open a profile in `$PHOENIX_EDITOR` if set, otherwise `$EDITOR`, falling back to `vi`. The CLI validates the JSON on save and re-opens the editor on validation failure. Edits are discarded if the editor exits non-zero.
 
+The editor opens with every field a profile supports (`endpoint`, `apiKey`, `project`, `headers`, `githubPersonalAccessToken`), and fields the profile doesn't set are `null`. Before opening the editor, the CLI prints what each field is for. A field left `null` or removed is unset. OAuth tokens from `px auth login` aren't shown and are kept when you save; `px auth logout` removes them.
+
 ```bash
 px profile edit prod
 ```
