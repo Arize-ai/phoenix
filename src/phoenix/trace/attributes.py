@@ -412,6 +412,7 @@ def _flatten_sequence(
     """
     if isinstance(sequence, str) or not has_mapping(sequence):
         yield prefix, sequence
+        return
     for idx, obj in enumerate(sequence):
         if not isinstance(obj, Mapping):
             continue
