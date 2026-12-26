@@ -1679,3 +1679,109 @@ class TestEqualTimeEvents:
             "done",
         ]
         assert [metadata(t)["atif.tool_call_index"] for t in tools] == [0, 1, 2]
+
+
+class TestAtifV2Downgrade:
+    """ATIF v2 files upload after the ``atif`` SDK downgrades them to v1."""
+
+    def _downgrade(self, path: Path) -> List[Dict[str, Any]]:
+        atif = pytest.importorskip("atif")
+        document = atif.load_trajectories(path)
+        return [
+            trajectory.model_dump(mode="json", exclude_none=True)
+            for trajectory in atif.downgrade_to_v1(document)
+        ]
+
+    def test_v2_subagent_nests_under_its_tool_call(self, tmp_path: Path) -> None:
+        agent = {"name": "claude-code", "version": "2.0.15"}
+        records: List[Dict[str, Any]] = [
+            {
+                "type": "meta",
+                "meta": {"schema_version": "ATIF-v2.0", "document_type": "trajectories"},
+            },
+            {"type": "trajectory", "trajectory_id": "parent", "trajectory": {"agent": agent}},
+            {
+                "type": "step",
+                "trajectory_id": "parent",
+                "step": {
+                    "step_id": 1,
+                    "source": "user",
+                    "start_time": "2026-12-18T10:00:00Z",
+                    "content": [{"type": "text", "text": "Explore the repo."}],
+                },
+            },
+            {
+                "type": "step",
+                "trajectory_id": "parent",
+                "step": {
+                    "step_id": 2,
+                    "source": "agent",
+                    "start_time": "2026-12-18T10:00:01Z",
+                    "content": [{"type": "action", "action_id": "call-1"}],
+                    "actions": [
+                        {
+                            "action_id": "call-1",
+                            "type": "tool",
+                            "name": "Task",
+                            "arguments": {"prompt": "List files"},
+                            "output": [{"type": "text", "text": "3 files"}],
+                            "canonical": {
+                                "type": "subagent",
+                                "subagent": {"trajectory_id": "child"},
+                            },
+                        }
+                    ],
+                },
+            },
+            {
+                "type": "trajectory",
+                "trajectory_id": "child",
+                "trajectory": {
+                    "agent": {"name": "explorer", "version": "2.0.15"},
+                    "parent_trajectory_id": "parent",
+                    "parent_reason": "subagent",
+                    "parent_action_id": "call-1",
+                },
+            },
+            {
+                "type": "step",
+                "trajectory_id": "child",
+                "step": {
+                    "step_id": 1,
+                    "source": "agent",
+                    "start_time": "2026-12-18T10:00:02Z",
+                    "content": [{"type": "text", "text": "3 files"}],
+                },
+            },
+        ]
+        path = tmp_path / "trajectory.atif.jsonl"
+        path.write_text("".join(json.dumps(record) + "\n" for record in records))
+
+        spans = _convert_atif_trajectories_to_spans(self._downgrade(path))
+
+        tool = next(span for span in spans if span["span_kind"] == "TOOL")
+        child = next(span for span in spans if span["name"] == "explorer")
+        assert tool["name"] == "Task"
+        assert child.get("parent_id") == tool["context"]["span_id"]
+
+    def test_v2_continuation_merges_into_one_trace(self, tmp_path: Path) -> None:
+        atif = pytest.importorskip("atif")
+        root = _load_fixture("harbor_terminus2_continuation.json")
+        continuation = _load_fixture("harbor_terminus2_continuation_cont1.json")
+
+        def resolve_continuation(reference: str) -> Any:
+            if reference == root["continued_trajectory_ref"]:
+                return atif.v1.Trajectory.model_validate(continuation)
+            return None
+
+        upgraded = atif.upgrade_v1(
+            atif.v1.Trajectory.model_validate(root), resolver=resolve_continuation
+        )
+        path = tmp_path / "trajectory.atif.jsonl"
+        atif.dump(upgraded, path)
+
+        spans = _convert_atif_trajectories_to_spans(self._downgrade(path))
+
+        roots = [span for span in spans if span["span_kind"] == "AGENT"]
+        assert len({span["context"]["trace_id"] for span in spans}) == 1
+        assert [metadata(span).get("is_continuation") for span in roots] == [None, True]
