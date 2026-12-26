@@ -1697,6 +1697,8 @@ class TestCurrentLineupIsOfferedInThePlayground:
             (GenerativeProviderKey.FIREWORKS, "accounts/fireworks/models/nemotron-3-ultra-nvfp4"),
             (GenerativeProviderKey.TOGETHER, "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast"),
             (GenerativeProviderKey.TOGETHER, "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot"),
+            (GenerativeProviderKey.OPENROUTER, "openai/gpt-5.2"),
+            (GenerativeProviderKey.OPENROUTER, "anthropic/claude-sonnet-5.6"),
         ],
     )
     def test_model_is_registered_for_its_provider(
@@ -2783,3 +2785,18 @@ def test_the_catalog_lists_each_providers_model_types() -> None:
 def test_endpoint_key_names_come_from_the_providers_credentials() -> None:
     for provider_key, endpoint in CHAT_ENDPOINTS.items():
         assert endpoint.api_key_env_vars[:1] == credential_env_vars(provider_key)[:1]
+
+
+def test_openrouter_is_a_builtin_openai_compatible_chat_provider() -> None:
+    endpoint = CHAT_ENDPOINTS[GenerativeProviderKey.OPENROUTER]
+    assert endpoint.sdk == "openai"
+    assert endpoint.default_base_url == "https://openrouter.ai/api/v1"
+    assert endpoint.base_url_env_var == "OPENROUTER_BASE_URL"
+    assert endpoint.api_key_env_vars == ("OPENROUTER_API_KEY",)
+    assert CLIENT_REGISTRY.model_types(GenerativeProviderKey.OPENROUTER) == ["CHAT", "DECISION"]
+    client_class = CLIENT_REGISTRY.get_client(
+        GenerativeProviderKey.OPENROUTER,
+        "openai/gpt-5.2",
+        model_type="CHAT",
+    )
+    assert client_class is not None and issubclass(client_class, OpenAICompatibleClient)

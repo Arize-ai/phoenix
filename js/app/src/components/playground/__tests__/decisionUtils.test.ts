@@ -342,14 +342,14 @@ describe("span replay", () => {
           openinference: { span: { kind: "DECISION" } },
           decision: {
             system: "openai",
-            provider: "openrouter",
+            provider: "acme-decisions",
             request: { model_name: "gpt-decision" },
           },
         },
       });
     expect(playgroundInstance.model.provider).toBe("OPENAI");
     expect(parsingErrors.join("\n")).toContain(
-      'ran on the custom provider "openrouter"'
+      'ran on the custom provider "acme-decisions"'
     );
     expect(parsingErrors.join("\n")).not.toContain(
       "Could not determine the decision provider"
