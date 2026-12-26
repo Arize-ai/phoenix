@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@arizeai/openinference-instrumentation-typesafe": "^0.4.1",
+    "@arizeai/openinference-instrumentation-typesafe": "^0.4.11",
     "@arizeai/phoenix-otel": "workspace:*",
     "@typesafe-ai/sdk": "catalog:"
   },
