@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.1.2](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v5.1.1...arize-phoenix-client-v5.1.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **client:** render Mustache prompts with Mustache libraries to match the server ([#18947](https://github.com/Arize-ai/phoenix/issues/18947)) ([9e6eb96](https://github.com/Arize-ai/phoenix/commit/9e6eb96fd8740310beb002e42e9f0c7739df9243))
+* **evals:** report decision model evaluations as the DECISION annotator kind ([#19059](https://github.com/Arize-ai/phoenix/issues/19059)) ([9d85306](https://github.com/Arize-ai/phoenix/commit/9d85306d1e737e97e23da3e1428b22e61bbdfae7))
+* **tests:** parse client source as bytes in the public API test ([#18943](https://github.com/Arize-ai/phoenix/issues/18943)) ([a8d9474](https://github.com/Arize-ai/phoenix/commit/a8d9474b37f421ac2d377959b4faac5065230ebb)), closes [#18941](https://github.com/Arize-ai/phoenix/issues/18941)
+
 ## [5.1.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-client-v5.1.0...arize-phoenix-client-v5.1.1) (2026-12-18)
 
 
