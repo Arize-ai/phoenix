@@ -321,13 +321,13 @@ describe("prompt create", () => {
     });
   });
 
-  it("drops the file's model name and parameters when --model-provider switches family", async () => {
+  it("drops the file's model name and parameters when --model-provider switches family and warns even with --no-progress", async () => {
     const filePath = writeTempFile({
       fileName: "qa.json",
       contents: JSON.stringify(FETCHED_VERSION),
     });
     const bodies = captureCreateRequests();
-    captureCliOutput();
+    const io = captureCliOutput();
 
     await runCreate([
       "--name",
@@ -336,6 +336,7 @@ describe("prompt create", () => {
       filePath,
       "--model-provider",
       "openai",
+      "--no-progress",
     ]);
 
     expect(bodies[0]?.version).toMatchObject({
@@ -346,6 +347,38 @@ describe("prompt create", () => {
       type: "openai",
       openai: {},
     });
+    expect(io.stderr).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Dropping the file's anthropic invocation parameters"
+      )
+    );
+  });
+
+  it("warns on stderr when a message flag replaces the template from --file even with --no-progress", async () => {
+    const filePath = writeTempFile({
+      fileName: "qa.json",
+      contents: JSON.stringify(FETCHED_VERSION),
+    });
+    const bodies = captureCreateRequests();
+    const io = captureCliOutput();
+
+    await runCreate([
+      "--name",
+      "qa",
+      "--file",
+      filePath,
+      "--system",
+      "NEW SYS",
+      "--no-progress",
+    ]);
+
+    expect(bodies[0]?.version.template).toEqual({
+      type: "chat",
+      messages: [{ role: "system", content: "NEW SYS" }],
+    });
+    expect(io.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("Replacing the template messages from --file")
+    );
   });
 
   it("keeps the file's parameters when the new provider is in the same family", async () => {
@@ -627,6 +660,56 @@ describe("prompt create", () => {
       message: '--file invocation_parameters needs a "type"',
     },
     {
+      case: "--file invocation_parameters uses flat sibling keys instead of nested provider key",
+      args: ["--name", "g", "--file", "-"],
+      stdin: JSON.stringify({
+        model_provider: "OPENAI",
+        model_name: "gpt-4o",
+        template: { type: "chat", messages: [{ role: "user", content: "x" }] },
+        invocation_parameters: {
+          type: "openai",
+          temperature: 0.5,
+          max_tokens: 99,
+        },
+      }),
+      message: 'Nest parameters under "openai"',
+    },
+    {
+      case: "--file invocation_parameters has an unknown type",
+      args: ["--name", "g", "--file", "-"],
+      stdin: JSON.stringify({
+        model_provider: "OPENAI",
+        model_name: "gpt-4o",
+        template: { type: "chat", messages: [{ role: "user", content: "x" }] },
+        invocation_parameters: {
+          type: "bogus",
+          openai: { temperature: 0.5 },
+        },
+      }),
+      message: 'Unknown --file invocation_parameters type "bogus"',
+    },
+    {
+      case: "--file invocation_parameters nested provider value is not an object",
+      args: ["--name", "g", "--file", "-"],
+      stdin: JSON.stringify({
+        model_provider: "OPENAI",
+        model_name: "gpt-4o",
+        template: { type: "chat", messages: [{ role: "user", content: "x" }] },
+        invocation_parameters: {
+          type: "openai",
+          openai: [1, 2],
+        },
+      }),
+      message:
+        "Invalid --file invocation_parameters.openai: expected a JSON object",
+    },
+    {
+      case: "--file wraps the prompt version in a REST data envelope",
+      args: ["--name", "g", "--file", "-"],
+      stdin: JSON.stringify({ data: FETCHED_VERSION }),
+      message: 'found a "data" wrapper',
+    },
+    {
       case: "two flags read from stdin",
       args: ["--name", "g", "--file", "-", "--template-file", "-"],
       message: "Only one flag can read from stdin (-)",
@@ -724,6 +807,64 @@ describe("prompt create", () => {
     expect(envelope).toEqual({
       error:
         "Error creating prompt: The server rejected the prompt version: version.invocation_parameters.anthropic.max_tokens: Field required",
+      code: "INVALID_ARGUMENT",
+      hint: "px prompt create --help",
+    });
+  });
+
+  it("preserves a plain-text server message on a 422 response", async () => {
+    mock.server.use(
+      http.post("/v1/prompts", ({ response }) =>
+        response.untyped(
+          HttpResponse.text(
+            "Only CHAT template type is supported for prompts",
+            {
+              status: 422,
+            }
+          )
+        )
+      )
+    );
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      runCreate(["--name", "qa", "--template", "Hi", "--format", "json"])
+    ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.INVALID_ARGUMENT);
+    const envelope = JSON.parse(String(io.stderr.mock.calls[0]?.[0]));
+    expect(envelope).toEqual({
+      error:
+        "Error creating prompt: The server rejected the prompt version: Only CHAT template type is supported for prompts",
+      code: "INVALID_ARGUMENT",
+      hint: "px prompt create --help",
+    });
+  });
+
+  it("falls back to HTTP status text on an empty 422 response body", async () => {
+    mock.server.use(
+      http.post("/v1/prompts", ({ response }) =>
+        response.untyped(
+          new HttpResponse("", {
+            status: 422,
+            statusText: "Unprocessable Entity",
+          })
+        )
+      )
+    );
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      runCreate(["--name", "qa", "--template", "Hi", "--format", "json"])
+    ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.INVALID_ARGUMENT);
+    const envelope = JSON.parse(String(io.stderr.mock.calls[0]?.[0]));
+    expect(envelope).toEqual({
+      error:
+        "Error creating prompt: The server rejected the prompt version: 422 Unprocessable Entity",
       code: "INVALID_ARGUMENT",
       hint: "px prompt create --help",
     });
