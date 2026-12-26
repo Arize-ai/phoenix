@@ -171,6 +171,11 @@ class DotDict(Namespace):
         dd = DotDict()
         dd._data = dict(original)  # Store original data for bracket access and str()
         for key, value in original.items():
+            # Skip non-string keys and internal/private names (such as "_data",
+            # "__class__", or "__dict__") so input data cannot overwrite DotDict
+            # internals or raise TypeError from setattr().
+            if not isinstance(key, str) or key.startswith("_"):
+                continue
             if isinstance(value, Mapping):
                 value = cls.from_dict(value)
             elif isinstance(value, list):
@@ -473,7 +478,7 @@ class NoOpFormatter(TemplateFormatter):
         return template
 
 
-_FIELD_NAME_PART_RE = re.compile(r"\.([^.\[\]]+)|\[([^\[\]]+)\]")
+_FIELD_NAME_PART_RE = re.compile(r"\.(?P<attribute>[^.\[\]]+)|\[(?P<index>[^\]]+)\]")
 
 _LITERAL_BRACE_HINT = "To include a literal brace, double it: '{{' or '}}'."
 
@@ -515,28 +520,46 @@ class _SafeFieldFormatter(Formatter):
     def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
         first = re.match(r"^[^.\[\]]*", field_name).group(0)  # type: ignore[union-attr]
         rest = field_name[len(first) :]
-        if not first or (first.isdigit() and first not in kwargs):
+        if not first or (first.isdecimal() and first not in kwargs):
             raise TemplateFormatterError(
                 f"Positional field '{{{field_name}}}' is not supported in templates; "
                 f"use a named variable. {_LITERAL_BRACE_HINT}"
             )
+        steps: list[tuple[str | None, str | None]] = []
+        position = 0
+        while position < len(rest):
+            match = _FIELD_NAME_PART_RE.match(rest, position)
+            if match is None:
+                raise TemplateFormatterError(
+                    f"Template variable '{field_name}' is not a valid field name"
+                )
+            steps.append((match.group("attribute"), match.group("index")))
+            position = match.end()
         try:
             obj = self.get_value(first, args, kwargs)
-            steps = _FIELD_NAME_PART_RE.findall(rest)
             if steps and _is_code_or_interpreter_state(obj):
                 raise _build_code_access_error(field_name)
             for attr, index in steps:
-                if attr:
+                if attr is not None:
                     if attr.startswith("_"):
                         raise TemplateFormatterError(
                             f"Access to attribute '{attr}' is not permitted in templates"
                         )
                     obj = getattr(obj, attr)
                 else:
-                    obj = obj[int(index) if index.lstrip("-").isdigit() else index]
+                    assert index is not None
+                    if index.startswith("_"):
+                        raise TemplateFormatterError(
+                            f"Access to key '{index}' is not permitted in templates"
+                        )
+                    is_int_index = index.isdecimal() or (
+                        index.startswith("-") and len(index) > 1 and index[1:].isdecimal()
+                    )
+                    key: str | int = int(index) if is_int_index else index
+                    obj = obj[key]
                 if _is_code_or_interpreter_state(obj):
                     raise _build_code_access_error(field_name)
-        except (AttributeError, IndexError, KeyError, TypeError) as exc:
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
             # The exception text names wrapper classes such as DotDict, so it is not reused.
             raise TemplateFormatterError(
                 f"Template variable '{field_name}' could not be resolved"
