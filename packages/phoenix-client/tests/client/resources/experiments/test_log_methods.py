@@ -6,9 +6,10 @@ from datetime import datetime, timezone
 from typing import Any
 
 import httpx
+import numpy as np
 import pytest
 
-from phoenix.client.resources.experiments import AsyncExperiments, Experiments
+from phoenix.client.resources.experiments import AsyncExperiments, Experiments, jsonify
 
 
 def _client(handler: Any) -> httpx.Client:
@@ -43,6 +44,54 @@ def test_log_run_posts_and_returns_server_id() -> None:
     assert captured["url"].endswith("/v1/experiments/Experiment%3A1/runs")
     assert captured["body"]["dataset_example_id"] == "DatasetExample:9"
     assert captured["body"]["output"] == {"answer": "42"}
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        # tolist() returns np.longdouble itself, so it keeps the str() form
+        (np.longdouble(1.5), "1.5"),
+        (np.array([1.5], dtype=np.longdouble), ["1.5"]),
+        # NaN and infinity are not valid JSON and keep the str() form
+        (np.float32("nan"), "nan"),
+        (np.array([1.0, np.inf]), "[ 1. inf]"),
+    ],
+)
+def test_jsonify_keeps_str_for_numpy_values_without_a_json_form(value: Any, expected: Any) -> None:
+    assert jsonify(value) == expected
+
+
+def test_log_run_posts_numpy_output_as_json_values() -> None:
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"data": {"id": "ExperimentRun:server-1"}})
+
+    exp = Experiments(client=_client(handler))
+    now = datetime.now(timezone.utc)
+    exp.log_run(
+        experiment_id="Experiment:1",
+        dataset_example_id="DatasetExample:9",
+        output={
+            "label": np.int64(1),
+            "score": np.float32(0.5),
+            "correct": np.bool_(True),
+            "labels": np.array(["cat", "dog"]),
+            "embedding": np.zeros(1001),
+        },
+        start_time=now,
+        end_time=now,
+    )
+    assert captured["body"]["output"] == {
+        "label": 1,
+        "score": 0.5,
+        "correct": True,
+        "labels": ["cat", "dog"],
+        "embedding": [0.0] * 1001,
+    }
 
 
 def test_log_run_raises_on_409() -> None:
