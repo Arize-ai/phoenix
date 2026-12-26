@@ -226,6 +226,8 @@ class AsyncExecutor(Executor):
     ):
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
+        if max_retries < 0:
+            raise ValueError("max_retries must be at least 0")
         self.generate = generation_fn
         self.fallback_return_value = fallback_return_value
         self.concurrency = concurrency
@@ -524,6 +526,8 @@ class SyncExecutor(Executor):
         fallback_return_value: Union[Unset, Any] = _unset,
         termination_signal: Optional[signal.Signals] = signal.SIGINT,
     ):
+        if max_retries < 0:
+            raise ValueError("max_retries must be at least 0")
         self.generate = generation_fn
         self.fallback_return_value = fallback_return_value
         self.tqdm_bar_format = tqdm_bar_format

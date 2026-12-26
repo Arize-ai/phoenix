@@ -242,6 +242,12 @@ async def test_async_executor_rejects_nonpositive_concurrency(concurrency: int) 
         await asyncio.wait_for(executor.execute([1]), timeout=1)
 
 
+@pytest.mark.parametrize("executor_cls", [SyncExecutor, AsyncExecutor])
+def test_executors_reject_negative_max_retries(executor_cls: Any) -> None:
+    with pytest.raises(ValueError, match="max_retries must be at least 0"):
+        executor_cls(lambda payload: payload, max_retries=-1)
+
+
 # SyncExecutor tests
 
 

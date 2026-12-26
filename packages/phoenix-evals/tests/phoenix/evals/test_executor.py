@@ -247,6 +247,12 @@ async def test_async_executor_retries():
     mock_generate.call_count == 4, "1 initial call + 3 retries"
 
 
+@pytest.mark.parametrize("executor_cls", [SyncExecutor, AsyncExecutor])
+def test_executors_reject_negative_max_retries(executor_cls) -> None:
+    with pytest.raises(ValueError, match="max_retries must be at least 0"):
+        executor_cls(lambda payload: payload, max_retries=-1)
+
+
 # SyncExecutor tests
 
 
