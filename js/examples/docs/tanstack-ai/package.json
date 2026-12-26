@@ -10,7 +10,7 @@
   "dependencies": {
     "@arizeai/openinference-tanstack-ai": "^1.0.0",
     "@arizeai/phoenix-otel": "workspace:*",
-    "@tanstack/ai": "^1.15.0",
+    "@tanstack/ai": "^1.16.0",
     "@tanstack/ai-openai": "^1.5.0",
     "zod": "catalog:"
   },

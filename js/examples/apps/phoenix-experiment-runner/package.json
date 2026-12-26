@@ -15,19 +15,19 @@
   },
   "dependencies": {
     "@arizeai/openinference-instrumentation-openai": "^4.7.3",
-    "@arizeai/openinference-semantic-conventions": "^2.17.0",
+    "@arizeai/openinference-semantic-conventions": "^2.18.1",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-evals": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
     "@clack/prompts": "^1.9.0",
     "autoevals": "^0.3.0",
     "dotenv": "^17.4.2",
-    "openai": "^7.74.1",
+    "openai": "^7.82.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "rimraf": "^6.1.4",
-    "tsx": "^4.23.15"
+    "@types/node": "^26.6.12",
+    "rimraf": "^6.1.6",
+    "tsx": "^4.23.16"
   }
 }
