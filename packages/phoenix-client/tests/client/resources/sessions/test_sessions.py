@@ -433,6 +433,29 @@ class TestGetSessionTurns:
         assert turns[0].get("input") == {"value": "first"}
         assert turns[1].get("input") == {"value": "second"}
 
+    def test_trace_with_several_root_spans_does_not_hide_other_traces(self) -> None:
+        session = _make_session_data(session_id="s1", num_traces=2, project_id="proj1")
+        root_spans = [
+            _make_span(trace_id="tid-1", span_id="sp2", input_value="foo"),
+            _make_span(trace_id="tid-1", span_id="sp1", input_value="foo"),
+            _make_span(trace_id="tid-0", span_id="sp0", input_value="hello"),
+        ]
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if "/sessions/" in request.url.path:
+                return httpx.Response(200, json={"data": session})
+            start = int(request.url.params.get("cursor", "0"))
+            end = start + int(request.url.params["limit"])
+            next_cursor = str(end) if end < len(root_spans) else None
+            return httpx.Response(
+                200, json={"data": root_spans[start:end], "next_cursor": next_cursor}
+            )
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        turns = Sessions(client, Spans(client)).get_session_turns(session_id="s1")
+
+        assert [turn.get("input") for turn in turns] == [{"value": "hello"}, {"value": "foo"}]
+
 
 class TestAsyncGetSessionTurns:
     @pytest.mark.anyio
@@ -459,6 +482,30 @@ class TestAsyncGetSessionTurns:
         assert turns[0].get("input") == {"value": "hi", "mime_type": "text/plain"}
         assert turns[0].get("output") == {"value": "bye", "mime_type": "text/plain"}
         assert turns[0].get("root_span") == span
+
+    @pytest.mark.anyio
+    async def test_trace_with_several_root_spans_does_not_hide_other_traces(self) -> None:
+        session = _make_session_data(session_id="s1", num_traces=2, project_id="proj1")
+        root_spans = [
+            _make_span(trace_id="tid-1", span_id="sp2", input_value="foo"),
+            _make_span(trace_id="tid-1", span_id="sp1", input_value="foo"),
+            _make_span(trace_id="tid-0", span_id="sp0", input_value="hello"),
+        ]
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            if "/sessions/" in request.url.path:
+                return httpx.Response(200, json={"data": session})
+            start = int(request.url.params.get("cursor", "0"))
+            end = start + int(request.url.params["limit"])
+            next_cursor = str(end) if end < len(root_spans) else None
+            return httpx.Response(
+                200, json={"data": root_spans[start:end], "next_cursor": next_cursor}
+            )
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://test")
+        turns = await AsyncSessions(client, AsyncSpans(client)).get_session_turns(session_id="s1")
+
+        assert [turn.get("input") for turn in turns] == [{"value": "hello"}, {"value": "foo"}]
 
 
 @pytest.mark.parametrize(
