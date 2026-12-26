@@ -920,7 +920,7 @@ Question: {{question}}</user>
 
 ### `px prompt tag <prompt-version-id>`
 
-Tag a prompt version. Tag names are unique within a prompt. If another version of the same prompt already has the tag, the tag moves to this version.
+Tag a prompt version. Tag names are unique within a prompt. If another version of the same prompt already has the tag, the tag moves to this version. To find version IDs, run `px prompt-versions list <prompt-identifier>`.
 
 ```bash
 px prompt tag UHJvbXB0VmVyc2lvbjox --tag production --description "Current release"
@@ -941,7 +941,7 @@ The tag description is replaced on every call. Pass `--description` on every cal
 
 Tag names can contain only lowercase letters, digits, `-`, and `_`. They must start and end with a letter or digit. The CLI validates the tag name before sending a request.
 
-The output echoes the applied tag (`prompt_version_id`, `name`, `description`). Because Phoenix returns `204 No Content`, the output does not report whether the tag was created or moved.
+The output echoes the tag from your request (`prompt_version_id`, `name`, `description`). It does not report whether the tag was created or moved.
 
 If the request fails, the CLI maps these HTTP status codes:
 
@@ -1603,8 +1603,9 @@ px prompt get docs-assistant --format text --no-progress
 # View prompt with all metadata
 px prompt get docs-assistant --format json --no-progress | jq '.template'
 
-# Tag a prompt version (moves the tag if another version has it)
-px prompt tag UHJvbXB0VmVyc2lvbjox --tag production --description "Current release"
+# Find a version ID, tag it, and fetch it back
+px prompt-versions list docs-assistant --format raw --no-progress | jq -r '.[0].id'
+px prompt tag <prompt-version-id> --tag production --description "Current release"
 
 # Get a specific tagged version
 px prompt get docs-assistant --tag production --format text --no-progress
