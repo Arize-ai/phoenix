@@ -5,6 +5,7 @@ from pathlib import Path
 from types import CoroutineType, GeneratorType
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 import pytest
 from pydantic import BaseModel
 
@@ -434,6 +435,43 @@ class TestNonStringValuesRenderAsJson:
     def test_values_json_cannot_represent_render_as_str(self) -> None:
         rendered = MustacheFormatter().render("Value: {{value}}", {"value": {1, 2}})
         assert rendered == "Value: {1, 2}"
+
+    @pytest.mark.parametrize(
+        "template, template_format",
+        [
+            pytest.param("Context: {{doc}}", TemplateFormat.MUSTACHE, id="mustache"),
+            pytest.param("Context: {doc}", TemplateFormat.F_STRING, id="f-string"),
+        ],
+    )
+    def test_numpy_scalars_inside_a_dict_render_as_json(
+        self, template: str, template_format: TemplateFormat
+    ) -> None:
+        prompt = PromptTemplate(template=template, template_format=template_format)
+        rendered = prompt.render({"doc": {"count": np.int64(3), "score": np.float32(1.5)}})
+        assert rendered[0]["content"] == 'Context: {"count": 3, "score": 1.5}'
+
+    def test_numpy_array_renders_as_a_json_list(self) -> None:
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": np.array([1, 2, 3])})
+        assert rendered == "Value: [1, 2, 3]"
+
+    def test_single_element_array_keeps_its_list_shape(self) -> None:
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": np.array([5])})
+        assert rendered == "Value: [5]"
+
+    def test_zero_dim_array_renders_as_a_scalar(self) -> None:
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": np.array(5)})
+        assert rendered == "Value: 5"
+
+    def test_unexpected_error_from_item_falls_back_to_str(self) -> None:
+        class RaisesOnItem:
+            def item(self) -> Any:
+                raise RuntimeError("no scalar here")
+
+            def __str__(self) -> str:
+                return "opaque value"
+
+        rendered = MustacheFormatter().render("Value: {{value}}", {"value": RaisesOnItem()})
+        assert rendered == "Value: opaque value"
 
     def test_mustache_section_values_keep_their_structure(self) -> None:
         rendered = MustacheFormatter().render(
