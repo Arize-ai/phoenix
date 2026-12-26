@@ -141,7 +141,7 @@ To set a tag description, use a separate `prompts.tags.create()` call, as shown 
 
 ### Creating and Managing Tags
 
-Use the Phoenix client to create a tag, list tags, and get a prompt version by tag.
+Use the Phoenix client or the [Phoenix CLI](/docs/phoenix/integrations/developer-tools/cli) to create a tag and get a prompt version by tag. To list tags, use the Python client.
 
 <Tabs>
 
@@ -193,6 +193,40 @@ Use the Phoenix client to create a tag, list tags, and get a prompt version by t
         prompt_identifier="my-prompt",
         tag="production"
     )
+    ```
+
+  </Tab>
+
+  <Tab title="CLI" icon="terminal">
+
+    ```bash
+    # Create or move a tag on a prompt version
+    px prompt tag UHJvbXB0VmVyc2lvbjox --tag production --description "Ready for production environment"
+
+    # Get a prompt version by tag
+    px prompt get my-prompt --tag production
+    ```
+
+    Use `px prompt-versions list <prompt-identifier>` to find prompt version IDs.
+
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+
+    ```typescript
+    import { getPrompt, upsertPromptVersionTag } from "@arizeai/phoenix-client/prompts";
+
+    // Create or move a tag on a prompt version
+    await upsertPromptVersionTag({
+      prompt: { versionId: "UHJvbXB0VmVyc2lvbjox" },
+      name: "production",
+      description: "Ready for production environment",
+    });
+
+    // Get a prompt version by tag
+    const prompt = await getPrompt({
+      prompt: { name: "my-prompt", tag: "production" },
+    });
     ```
 
   </Tab>
