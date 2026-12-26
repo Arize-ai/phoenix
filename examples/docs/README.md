@@ -15,6 +15,7 @@ The examples use the Phoenix packages from this checkout: Python through the pat
 | [Set up tracing](https://arize.com/docs/phoenix/get-started/get-started-tracing) | `quickstarts/python/observe.py` | `js/examples/docs/quickstarts/instrumentation.ts`, `app.ts` |
 | [Run experiments](https://arize.com/docs/phoenix/get-started/get-started-experiments) | `quickstarts/python/evaluate.py` | `js/examples/docs/quickstarts/evaluate.ts` |
 | [Evaluate a Prompt Change in Code](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change) | `quickstarts/python/experiment.py` | `js/examples/docs/quickstarts/experiment.ts` |
+| [Create a prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt) | `quickstarts/python/create_prompt.py` | `js/examples/docs/quickstarts/createPrompt.ts` |
 
 ## Run an example
 
