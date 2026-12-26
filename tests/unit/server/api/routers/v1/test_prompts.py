@@ -1514,6 +1514,40 @@ class TestPromptRestContract:
         assert response.status_code == 201, response.text
         assert response.json()["data"]["prompt_id"] == str(GlobalID("Prompt", str(prompt.id)))
 
+    async def test_create_version_moves_a_tag_created_concurrently(
+        self, httpx_client: httpx2.AsyncClient, db: DbSessionFactory
+    ) -> None:
+        if db.dialect is not SupportedSQLDialect.POSTGRESQL:
+            pytest.skip("needs PostgreSQL row locks")
+        body = {"prompt": {"name": "qa"}, "version": self._version()}
+        first = (await httpx_client.post("v1/prompts", json=body)).json()["data"]
+        async with db() as session:
+            tag = models.PromptVersionTag(
+                name=Identifier("prod"),
+                description="live",
+                prompt_id=int(GlobalID.from_id(first["prompt_id"]).node_id),
+                prompt_version_id=int(GlobalID.from_id(first["id"]).node_id),
+            )
+            session.add(tag)
+            await session.flush()
+            # The request does not see this uncommitted tag, so it inserts its own, which waits
+            # until this transaction ends.
+            request = asyncio.create_task(
+                httpx_client.post(
+                    "v1/prompts/qa/versions",
+                    json={"version": self._version(), "tags": [{"name": "prod"}]},
+                )
+            )
+            await _wait_until_lock_wait_or_done(db, request, "INSERT INTO prompt_version_tags")
+        response = await request
+        assert response.status_code == 201, response.text
+        second = response.json()["data"]
+        tagged = (await httpx_client.get("v1/prompts/qa/tags/prod")).json()["data"]
+        assert tagged["id"] == second["id"]
+        async with db() as session:
+            moved = await session.get_one(models.PromptVersionTag, tag.id)
+        assert moved.description == "live"
+
     async def test_tag_writes_return_the_tag(self, httpx_client: httpx2.AsyncClient) -> None:
         body = {"prompt": {"name": "qa"}, "version": self._version()}
         first = (await httpx_client.post("v1/prompts", json=body)).json()["data"]
