@@ -561,6 +561,43 @@ describe("trace get", () => {
     ]);
   });
 
+  it("continues paginating past the first page with matching spans", async () => {
+    const requestedCursors: (string | null)[] = [];
+    mock.server.use(
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const cursor = new URL(request.url).searchParams.get("cursor");
+          requestedCursors.push(cursor);
+          if (cursor === null) {
+            return response(200).json({
+              data: [ROOT_SPAN],
+              next_cursor: "page-2",
+            });
+          }
+          return response(200).json({
+            data: [CHILD_SPAN],
+            next_cursor: null,
+          });
+        }
+      )
+    );
+    const io = captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      ["get", TRACE_ID, "--format", "raw", ...PROJECT_ARGS, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(requestedCursors).toEqual([null, "page-2"]);
+    const trace = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
+    expect(trace.traceId).toBe(TRACE_ID);
+    expect(trace.spans.map((span: Span) => span.name)).toEqual([
+      "agent_run",
+      "chat_completion",
+    ]);
+  });
+
   it("matches traces by trace ID prefix", async () => {
     mock.server.use(
       http.get("/v1/projects/{project_identifier}/spans", ({ response }) =>

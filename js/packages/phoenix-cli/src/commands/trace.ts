@@ -314,11 +314,6 @@ async function fetchTraceSpans(
 
     allSpans.push(...traceSpans);
 
-    // If we found spans for this trace, stop searching
-    if (allSpans.length > 0) {
-      break;
-    }
-
     cursor = response.data.next_cursor || undefined;
   } while (cursor);
 
