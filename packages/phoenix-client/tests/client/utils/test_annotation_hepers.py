@@ -688,6 +688,39 @@ class TestAnnotationDataFrameChunking:
                 )
             )
 
+    def test_rows_without_a_result_are_skipped(self, caplog: pytest.LogCaptureFixture) -> None:
+        """A row whose evaluation failed must not stop the other rows from being logged."""
+        df = pd.DataFrame(
+            {
+                "name": ["test"] * 5,
+                "annotator_kind": ["LLM"] * 5,
+                "span_id": ["id1", "id2", "id3", "id4", "id5"],
+                "label": ["good", None, float("nan"), " ", None],
+                "score": [1.0, None, float("nan"), None, 0.0],
+                "explanation": [None, None, None, "", None],
+            }
+        )
+        with caplog.at_level("WARNING"):
+            chunks = list(_chunk_span_annotations_dataframe(dataframe=df, chunk_size=1))
+        assert [[(a["span_id"], a.get("result")) for a in chunk] for chunk in chunks] == [
+            [("id1", {"label": "good", "score": 1.0})],
+            [("id5", {"score": 0.0})],
+        ]
+        assert "Skipped 3 of 5 rows" in caplog.text
+
+    def test_dataframe_without_any_result_is_rejected(self) -> None:
+        """With nothing to log, the caller gets an error instead of a silent no-op."""
+        df = pd.DataFrame(
+            {
+                "name": ["test", "test"],
+                "annotator_kind": ["LLM", "LLM"],
+                "span_id": ["id1", "id2"],
+                "score": [None, float("nan")],
+            }
+        )
+        with pytest.raises(ValueError, match="At least one of label, score, or explanation"):
+            list(_chunk_span_annotations_dataframe(dataframe=df))
+
     def test_invalid_annotator_kinds(self) -> None:
         """Test validation of annotator_kind values."""
         # Invalid annotator_kind in DataFrame
