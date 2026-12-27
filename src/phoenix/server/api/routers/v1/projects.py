@@ -105,6 +105,10 @@ async def get_projects(
         default=None,
         description="Return only projects whose name contains this substring (case-insensitive).",  # noqa: E501
     ),
+    name: Optional[str] = Query(
+        default=None,
+        description="Return only the project with exactly this name.",
+    ),
 ) -> GetProjectsResponseBody:
     """
     Retrieve a paginated list of all projects in the system.
@@ -120,6 +124,7 @@ async def get_projects(
         include_project_evaluator_trace_projects (bool): Flag to include project evaluator trace
             projects in the response. These hold the execution traces of online evaluators.
         name_contains (Optional[str]): Case-insensitive substring to filter project names by.
+        name (Optional[str]): Exact project name to filter by.
 
     Returns:
         GetProjectsResponseBody: Response containing a list of projects and pagination information.
@@ -140,6 +145,8 @@ async def get_projects(
         stmt = exclude_project_evaluator_trace_projects(stmt)
     if name_contains:
         stmt = stmt.where(models.CaseInsensitiveContains(models.Project.name, name_contains))
+    if name is not None:
+        stmt = stmt.where(models.Project.name == name)
     async with request.app.state.db() as session:
         if cursor:
             try:
