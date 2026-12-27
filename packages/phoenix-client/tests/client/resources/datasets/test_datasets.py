@@ -660,12 +660,24 @@ class TestInferredKeysSkipReservedColumns:
             id="example_id_key",
         ),
         pytest.param(
+            {"split_keys": ["topic", "fold"]},
+            ["question", "row_id"],
+            ["span"],
+            id="split_keys",
+            marks=pytest.mark.filterwarnings("ignore:split_keys is deprecated"),
+        ),
+        pytest.param(
             {"span_id_key": "span", "split_key": "fold", "example_id_key": "row_id"},
             ["question"],
             ["topic"],
             id="all",
         ),
     ]
+
+    _TARGETS: dict[str, dict[str, Any]] = {
+        "create_dataset": {"name": "demo"},
+        "add_examples_to_dataset": {"dataset": {"id": "RGF0YXNldDox", "name": "demo"}},
+    }
 
     @staticmethod
     def _handler(uploads: list[bytes]) -> Any:
@@ -695,38 +707,46 @@ class TestInferredKeysSkipReservedColumns:
         return [part.split(b"\r\n", 1)[0].decode() for part in body.split(marker)[1:]]
 
     def _check(
-        self, uploads: list[bytes], keys: dict[str, str], inputs: list[str], metadata: list[str]
+        self, uploads: list[bytes], keys: dict[str, Any], inputs: list[str], metadata: list[str]
     ) -> None:
         assert len(uploads) == 1
         assert self._form_values(uploads[0], "input_keys[]") == inputs
         assert self._form_values(uploads[0], "output_keys[]") == ["answer"]
         assert self._form_values(uploads[0], "metadata_keys[]") == metadata
-        for field, column in keys.items():
-            assert self._form_values(uploads[0], field) == [column]
+        for field, value in keys.items():
+            if field == "split_keys":
+                assert self._form_values(uploads[0], "split_keys[]") == sorted(value)
+            else:
+                assert self._form_values(uploads[0], field) == [value]
 
+    @pytest.mark.parametrize("method", ["create_dataset", "add_examples_to_dataset"])
     @pytest.mark.parametrize("source", ["dataframe", "csv"])
     @pytest.mark.parametrize("keys,inputs,metadata", _CASES)
     def test_sync(
         self,
         tmp_path: Path,
+        method: str,
         source: str,
-        keys: dict[str, str],
+        keys: dict[str, Any],
         inputs: list[str],
         metadata: list[str],
     ) -> None:
         uploads: list[bytes] = []
         transport = httpx.MockTransport(self._handler(uploads))
         client = Client(http_client=httpx.Client(base_url="http://test", transport=transport))
-        client.datasets.create_dataset(name="demo", **self._table(tmp_path, source), **keys)
+        upload = getattr(client.datasets, method)
+        upload(**self._TARGETS[method], **self._table(tmp_path, source), **keys)
         self._check(uploads, keys, inputs, metadata)
 
+    @pytest.mark.parametrize("method", ["create_dataset", "add_examples_to_dataset"])
     @pytest.mark.parametrize("source", ["dataframe", "csv"])
     @pytest.mark.parametrize("keys,inputs,metadata", _CASES)
     async def test_async(
         self,
         tmp_path: Path,
+        method: str,
         source: str,
-        keys: dict[str, str],
+        keys: dict[str, Any],
         inputs: list[str],
         metadata: list[str],
     ) -> None:
@@ -735,7 +755,8 @@ class TestInferredKeysSkipReservedColumns:
         client = AsyncClient(
             http_client=httpx.AsyncClient(base_url="http://test", transport=transport)
         )
-        await client.datasets.create_dataset(name="demo", **self._table(tmp_path, source), **keys)
+        upload = getattr(client.datasets, method)
+        await upload(**self._TARGETS[method], **self._table(tmp_path, source), **keys)
         self._check(uploads, keys, inputs, metadata)
 
     def _table(self, tmp_path: Path, source: str) -> dict[str, Any]:
