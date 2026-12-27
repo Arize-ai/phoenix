@@ -130,6 +130,8 @@ The Python and TypeScript phoenix-client packages are in early development. Some
 
     This example prompt summarizes articles as bullet points. Use the Phoenix client to store the prompt in the Phoenix server. The prompt name is an identifier. It can contain lowercase alphanumeric characters, hyphens, and underscores, and no spaces.
 
+    The example sets prompt version metadata. If your Phoenix server is older than 20.10.0, leave `metadata` out of `PromptVersion()`.
+
     {/* snippet: examples/docs/quickstarts/python/create_prompt.py#create */}
     ```python
     from phoenix.client import Client
@@ -154,7 +156,7 @@ The Python and TypeScript phoenix-client packages are in early development. Some
     )
     ```
 
-    Pass `prompt_metadata` to `prompts.create()` for prompt metadata, and pass `metadata` to `PromptVersion()` for prompt version metadata. If your Phoenix server is older than 20.10.0, leave `metadata` out of `PromptVersion()`. `prompts.create()` sets `prompt_metadata` only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `prompts.update()`.
+    Pass `prompt_metadata` to `prompts.create()` for prompt metadata, and pass `metadata` to `PromptVersion()` for prompt version metadata. `prompts.create()` sets `prompt_metadata` only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `prompts.update()`.
 
     To get a stored prompt, use its name. By default, the client gets the latest version. To get a specific version, use a version ID or a tag.
 
@@ -173,6 +175,8 @@ The Python and TypeScript phoenix-client packages are in early development. Some
   <Tab title="TypeScript" icon="js">
 
     This example prompt summarizes articles as bullet points. Use the Phoenix client to store the prompt in the Phoenix server. The prompt name is an identifier. It can contain lowercase alphanumeric characters, hyphens, and underscores, and no spaces.
+
+    The example sets prompt version metadata. If your Phoenix server is older than 20.10.0, leave `metadata` out of `promptVersion()`.
 
     {/* snippet: js/examples/docs/quickstarts/createPrompt.ts#create */}
     ```typescript
@@ -202,7 +206,7 @@ The Python and TypeScript phoenix-client packages are in early development. Some
     });
     ```
 
-    Pass `metadata` to `createPrompt()` for prompt metadata, and pass `metadata` to `promptVersion()` for prompt version metadata. If your Phoenix server is older than 20.10.0, leave `metadata` out of `promptVersion()`. `createPrompt()` sets prompt metadata only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `updatePrompt()`.
+    Pass `metadata` to `createPrompt()` for prompt metadata, and pass `metadata` to `promptVersion()` for prompt version metadata. `createPrompt()` sets prompt metadata only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `updatePrompt()`.
 
     To get a stored prompt, use its name. By default, the client gets the latest version. To get a specific version, use a version ID or a tag.
 
