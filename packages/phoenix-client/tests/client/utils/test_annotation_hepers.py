@@ -698,6 +698,7 @@ class TestAnnotationDataFrameChunking:
                 "label": ["good", None, float("nan"), " ", None],
                 "score": [1.0, None, float("nan"), None, 0.0],
                 "explanation": [None, None, None, "", None],
+                "metadata": [None, {"error": "timeout"}, None, None, None],
             }
         )
         with caplog.at_level("WARNING"):
@@ -706,7 +707,9 @@ class TestAnnotationDataFrameChunking:
             [("id1", {"label": "good", "score": 1.0})],
             [("id5", {"score": 0.0})],
         ]
-        assert "Skipped 3 of 5 rows" in caplog.text
+        assert [record.getMessage() for record in caplog.records] == [
+            "Skipped 3 of 5 rows without a label, score, or explanation"
+        ]
 
     def test_dataframe_without_any_result_is_rejected(self) -> None:
         """With nothing to log, the caller gets an error instead of a silent no-op."""
