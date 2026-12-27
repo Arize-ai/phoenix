@@ -12,6 +12,7 @@ from phoenix.client.resources.experiments.types import (
     EvaluationResult,
     EvaluationScore,
     Evaluator,
+    EvaluatorKind,
     ExampleProxy,
     ExperimentEvaluation,
     ExperimentEvaluator,
@@ -276,12 +277,12 @@ def create_evaluator(
         kind = AnnotatorKind(kind.upper())
 
     def wrapper(obj: ExperimentEvaluator) -> Evaluator:
-        if isinstance(obj, EvalsEvaluator):
-            return wrap_phoenix_evals_evaluator(obj)
-        elif isinstance(obj, Evaluator):
-            return obj
-
         nonlocal name
+        if isinstance(obj, EvalsEvaluator):
+            return wrap_phoenix_evals_evaluator(obj, name=name)
+        elif isinstance(obj, Evaluator):
+            return _RenamedEvaluator(obj, name=name) if name else obj
+
         if not name:
             name = get_func_name(obj)
         assert name is not None
@@ -297,10 +298,49 @@ def create_evaluator(
     return wrapper
 
 
-def wrap_phoenix_evals_evaluator(evaluator: EvalsEvaluator) -> Evaluator:
+def _override_single_evaluation_name(
+    result: EvaluationResult,
+    *,
+    name: str,
+) -> EvaluationResult:
+    # Single-score evaluators (such as phoenix-evals metrics) embed their own default name
+    # in the returned dict, which otherwise shadows an explicit name override in the runner.
+    # Multi-score sequences keep their individual score names (e.g. precision/recall/f1).
+    if isinstance(result, dict) and isinstance(result.get("name"), str):
+        return {**result, "name": name}
+    return result
+
+
+class _RenamedEvaluator(BaseEvaluator):
+    def __init__(self, evaluator: Evaluator, *, name: str) -> None:
+        self._evaluator = evaluator
+        self._name = name
+
+    @property
+    def kind(self) -> EvaluatorKind:
+        return self._evaluator.kind
+
+    def evaluate(self, **kwargs: Any) -> EvaluationResult:
+        return _override_single_evaluation_name(
+            self._evaluator.evaluate(**kwargs),
+            name=self._name,
+        )
+
+    async def async_evaluate(self, **kwargs: Any) -> EvaluationResult:
+        return _override_single_evaluation_name(
+            await self._evaluator.async_evaluate(**kwargs),
+            name=self._name,
+        )
+
+
+def wrap_phoenix_evals_evaluator(
+    evaluator: EvalsEvaluator,
+    *,
+    name: Optional[str] = None,
+) -> Evaluator:
     class PhoenixEvalsEvaluator(BaseEvaluator):
         def __init__(self) -> None:
-            self._name = evaluator.name
+            self._name = name or evaluator.name
             if evaluator.source == "llm":
                 self._kind = AnnotatorKind.LLM
             elif evaluator.source == "decision":
@@ -309,11 +349,13 @@ def wrap_phoenix_evals_evaluator(evaluator: EvalsEvaluator) -> Evaluator:
                 self._kind = AnnotatorKind.CODE
 
         def evaluate(self, **kwargs: Any) -> EvaluationResult:
-            return _evals_scores_to_evaluation_result(evaluator.evaluate(kwargs), self._name)
+            result = _evals_scores_to_evaluation_result(evaluator.evaluate(kwargs), self._name)
+            return _override_single_evaluation_name(result, name=name) if name else result
 
         async def async_evaluate(self, **kwargs: Any) -> EvaluationResult:
             scores = await evaluator.async_evaluate(kwargs)
-            return _evals_scores_to_evaluation_result(scores, self._name)
+            result = _evals_scores_to_evaluation_result(scores, self._name)
+            return _override_single_evaluation_name(result, name=name) if name else result
 
     return PhoenixEvalsEvaluator()
 
