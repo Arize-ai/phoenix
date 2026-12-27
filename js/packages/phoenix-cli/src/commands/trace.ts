@@ -282,8 +282,10 @@ async function fetchTraceSpans(
 ): Promise<Span[]> {
   const allSpans: Span[] = [];
   let cursor: string | undefined;
+  // A full trace ID can be filtered on the server. A prefix cannot, so it
+  // is matched client-side below while paging through the project spans.
+  const isFullTraceId = /^[0-9a-fA-F]{32}$/.test(traceId);
 
-  // Fetch all spans for the project and filter by trace ID
   // Note: This is a workaround since there's no direct trace-by-ID endpoint with spans
   do {
     const response = await client.GET(
@@ -296,6 +298,7 @@ async function fetchTraceSpans(
           query: {
             cursor,
             limit: 1000,
+            trace_id: isFullTraceId ? [traceId] : undefined,
           },
         },
       }
@@ -305,7 +308,8 @@ async function fetchTraceSpans(
       throw new Error(`Failed to fetch spans: ${response.error}`);
     }
 
-    // Filter spans for this trace
+    // Filter spans for this trace. A trace can span a page boundary, so
+    // keep paging until the cursor is exhausted even after a match.
     const traceSpans = response.data.data.filter(
       (span) =>
         span.context.trace_id === traceId ||
@@ -313,12 +317,6 @@ async function fetchTraceSpans(
     );
 
     allSpans.push(...traceSpans);
-
-    // If we found spans for this trace, stop searching
-    if (allSpans.length > 0) {
-      break;
-    }
-
     cursor = response.data.next_cursor || undefined;
   } while (cursor);
 

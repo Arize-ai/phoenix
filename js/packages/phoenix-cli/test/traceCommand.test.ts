@@ -588,6 +588,108 @@ describe("trace get", () => {
     expect(trace.traceId).toBe(TRACE_ID);
   });
 
+  it("keeps paging after a match so spans on later pages are not dropped", async () => {
+    const spansQueries: URLSearchParams[] = [];
+    mock.server.use(
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          spansQueries.push(query);
+          if (!query.get("cursor")) {
+            return response(200).json({
+              data: [ROOT_SPAN],
+              next_cursor: "page-2",
+            });
+          }
+          return response(200).json({
+            data: [CHILD_SPAN],
+            next_cursor: null,
+          });
+        }
+      )
+    );
+    const io = captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      ["get", TRACE_ID, "--format", "raw", ...PROJECT_ARGS, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(spansQueries).toHaveLength(2);
+    // A full trace ID is filtered on the server on every page.
+    expect(spansQueries.map((query) => query.getAll("trace_id"))).toEqual([
+      [TRACE_ID],
+      [TRACE_ID],
+    ]);
+    expect(spansQueries[1]?.get("cursor")).toBe("page-2");
+
+    const trace = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
+    expect(trace.spans.map((span: Span) => span.name)).toEqual([
+      "agent_run",
+      "chat_completion",
+    ]);
+  });
+
+  it("keeps paging for a trace ID prefix and filters client-side", async () => {
+    const otherSpan: Span = {
+      ...ROOT_SPAN,
+      id: "U3BhbjoyMDE=",
+      name: "other_run",
+      context: {
+        trace_id: "fedcba9876543210fedcba9876543210",
+        span_id: "bbbb000000000001",
+      },
+    };
+    const spansQueries: URLSearchParams[] = [];
+    mock.server.use(
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          spansQueries.push(query);
+          if (!query.get("cursor")) {
+            return response(200).json({
+              data: [ROOT_SPAN, otherSpan],
+              next_cursor: "page-2",
+            });
+          }
+          return response(200).json({
+            data: [CHILD_SPAN],
+            next_cursor: null,
+          });
+        }
+      )
+    );
+    const io = captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      [
+        "get",
+        TRACE_ID.slice(0, 8),
+        "--format",
+        "raw",
+        ...PROJECT_ARGS,
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    expect(spansQueries).toHaveLength(2);
+    // A prefix cannot be filtered on the server.
+    expect(spansQueries.map((query) => query.getAll("trace_id"))).toEqual([
+      [],
+      [],
+    ]);
+
+    const trace = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
+    expect(trace.traceId).toBe(TRACE_ID);
+    expect(trace.spans.map((span: Span) => span.name)).toEqual([
+      "agent_run",
+      "chat_completion",
+    ]);
+  });
+
   it("exits FAILURE with 'Trace not found' when no spans match", async () => {
     mock.server.use(
       http.get("/v1/projects/{project_identifier}/spans", ({ response }) =>
