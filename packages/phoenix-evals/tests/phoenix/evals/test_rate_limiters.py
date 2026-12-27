@@ -440,3 +440,179 @@ async def test_alimit_cancellation_during_cooldown_unblocks_waiters():
 
     assert limiter._rate_limit_handling is not None
     assert limiter._rate_limit_handling.is_set()
+
+
+def test_token_bucket_reduces_slow_initial_rate_and_logs_clamped_rate():
+    start = time.time()
+
+    with warp_time(start), mock.patch("phoenix.evals.rate_limiters.tqdm.write") as mock_write:
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        assert isclose(bucket.minimum_rate, 0.00625)
+        bucket.on_rate_limit_error(request_start_time=time.time(), verbose=True)
+
+    assert isclose(bucket.rate, 0.025)
+    mock_write.assert_called_once_with(
+        "Throttling from 0.05 RPS to 0.025 RPS after rate limit error"
+    )
+
+    with warp_time(start), mock.patch("phoenix.evals.rate_limiters.tqdm.write") as mock_write:
+        clamped_bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            minimum_per_second_request_rate=0.04,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        clamped_bucket.on_rate_limit_error(request_start_time=time.time(), verbose=True)
+
+    assert isclose(clamped_bucket.rate, 0.04)
+    mock_write.assert_called_once_with(
+        "Throttling from 0.05 RPS to 0.04 RPS after rate limit error"
+    )
+
+
+async def test_token_bucket_async_reduces_slow_initial_rate_and_logs_clamped_rate():
+    start = time.time()
+
+    with async_warp_time(start), mock.patch("phoenix.evals.rate_limiters.tqdm.write") as mock_write:
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        assert isclose(bucket.minimum_rate, 0.00625)
+        await bucket.async_on_rate_limit_error(request_start_time=time.time(), verbose=True)
+
+    assert isclose(bucket.rate, 0.025)
+    mock_write.assert_called_once_with(
+        "Throttling from 0.05 RPS to 0.025 RPS after rate limit error"
+    )
+
+
+def test_token_bucket_preserves_default_floor_for_typical_rates():
+    bucket = AdaptiveTokenBucket(initial_per_second_request_rate=5.0)
+    assert bucket.minimum_rate == 0.1
+
+
+def test_rate_limiter_reduces_slow_initial_rate():
+    class _RateLimitError(Exception):
+        pass
+
+    with warp_time(time.time()):
+        limiter = RateLimiter(
+            rate_limit_error=_RateLimitError,
+            max_rate_limit_retries=0,
+            initial_per_second_request_rate=0.05,
+            cooldown_seconds=0,
+        )
+
+        @limiter.limit
+        def always_rate_limited():
+            raise _RateLimitError
+
+        with pytest.raises(RateLimitError, match="throttling requests to 0.025 RPS"):
+            always_rate_limited()
+
+    assert isclose(limiter._throttler.rate, 0.025)
+
+
+async def test_async_wait_until_ready_gets_token_after_slow_rate_reduction():
+    start = time.time()
+
+    with async_warp_time(start):
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        await bucket.async_on_rate_limit_error(request_start_time=time.time())
+        assert isclose(bucket.rate, 0.025)
+        assert bucket.tokens == 0
+
+        await bucket.async_wait_until_ready()
+
+        sleeps = [s.args[0] for s in asyncio.sleep.call_args_list]
+        # One token at 0.025 RPS needs roughly 40 seconds of refill, far past
+        # the old fixed 10 second wait, which exited without a token.
+        assert sum(sleeps) > 10
+        # The token was consumed, so less than one full token remains.
+        assert bucket.tokens < 1
+
+
+async def test_async_wait_until_ready_gets_token_at_very_slow_rate():
+    start = time.time()
+
+    with async_warp_time(start):
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.01,
+            rate_reduction_factor=0.5,
+            cooldown_seconds=0,
+        )
+        await bucket.async_on_rate_limit_error(request_start_time=time.time())
+        assert isclose(bucket.rate, 0.005)
+        # Capacity is floored at one token even though 0.005 * 60 < 1.
+        assert bucket.max_tokens() == 1.0
+
+        await bucket.async_wait_until_ready()
+
+        assert bucket.tokens < 1
+
+
+def test_wait_until_ready_raises_when_no_token_arrives_in_time():
+    start = time.time()
+
+    with warp_time(start):
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            cooldown_seconds=0,
+        )
+        bucket.on_rate_limit_error(request_start_time=time.time())
+        with pytest.raises(UnavailableTokensError):
+            bucket.wait_until_ready(max_wait_time=1)
+        sleeps = [s.args[0] for s in time.sleep.call_args_list]
+        assert sum(sleeps) <= 1
+
+
+async def test_async_wait_until_ready_raises_when_no_token_arrives_in_time():
+    start = time.time()
+
+    with async_warp_time(start):
+        bucket = AdaptiveTokenBucket(
+            initial_per_second_request_rate=0.05,
+            cooldown_seconds=0,
+        )
+        await bucket.async_on_rate_limit_error(request_start_time=time.time())
+        with pytest.raises(UnavailableTokensError):
+            await bucket.async_wait_until_ready(max_wait_time=1)
+        sleeps = [s.args[0] for s in asyncio.sleep.call_args_list]
+        assert sum(sleeps) <= 1
+
+
+async def test_alimit_retries_after_slow_rate_reduction():
+    class _RateLimitError(Exception):
+        pass
+
+    limiter = RateLimiter(
+        rate_limit_error=_RateLimitError,
+        max_rate_limit_retries=1,
+        initial_per_second_request_rate=0.05,
+        cooldown_seconds=0,
+    )
+    num_calls = 0
+
+    @limiter.alimit
+    async def rate_limited_once():
+        nonlocal num_calls
+        num_calls += 1
+        if num_calls == 1:
+            raise _RateLimitError
+        return "ok"
+
+    with async_warp_time(time.time()):
+        assert await rate_limited_once() == "ok"
+
+    assert num_calls == 2
+    assert limiter._throttler.rate < 0.05
