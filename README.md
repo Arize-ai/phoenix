@@ -67,7 +67,7 @@ Trace every agent run, and score it with evaluators, human annotation, and user 
 
 **1. Start Phoenix.** Install it with `pip`, or run it with no install using [`uvx`](https://docs.astral.sh/uv/). Phoenix opens at `http://localhost:6006`.
 
-Phoenix requires Python 3.11 or later (`>=3.11, <3.16`). On Python 3.8 to 3.10, `pip` installs the last compatible release instead of the newest one.
+Phoenix requires Python 3.11 or later (`>=3.11, <3.16`). On an older Python, `pip` installs the last compatible release, if there is one, instead of the newest one.
 
 ```shell
 pip install arize-phoenix
