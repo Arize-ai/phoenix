@@ -13,10 +13,13 @@ export const PreferencesContext = createContext<PreferencesStore | null>(null);
 
 export function PreferencesProvider({
   children,
+  store: providedStore,
   ...props
-}: PropsWithChildren<Partial<PreferencesProps>>) {
-  const [store] = useState<PreferencesStore>(() =>
-    createPreferencesStore(props)
+}: PropsWithChildren<
+  Partial<PreferencesProps> & { store?: PreferencesStore }
+>) {
+  const [store] = useState<PreferencesStore>(
+    () => providedStore ?? createPreferencesStore(props)
   );
   const isNativeScrollbarStylingEnabled = useZustand(
     store,

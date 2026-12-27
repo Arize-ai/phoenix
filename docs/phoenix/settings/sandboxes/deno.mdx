@@ -42,3 +42,8 @@ If your evaluator needs **any** of the above, it cannot run on Deno. Use a [host
 ## Running untrusted code
 
 The Deno sandbox is tightly restricted, but it runs in the Phoenix server process, so it is **not a substitute for running untrusted code on isolated infrastructure**. The script shares CPU and memory with Phoenix, and the security boundary depends on Deno itself. If you need to evaluate code from sources you cannot verify, use a [hosted sandbox](/docs/phoenix/settings/sandboxes#local-vs-hosted-sandboxes).
+
+## Next steps
+
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator that runs in this sandbox.
+- [Sandboxes](/docs/phoenix/settings/sandboxes): the sandbox providers and the configurations that code evaluators use.

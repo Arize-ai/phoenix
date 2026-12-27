@@ -7,6 +7,7 @@ from phoenix.config import (
     get_env_log_migrations,
     get_env_logging_level,
     get_env_logging_mode,
+    get_env_reo_client_id,
     get_env_scarf_sh_pixel_id,
 )
 from phoenix.logging import setup_logging
@@ -39,6 +40,7 @@ def initialize_settings() -> None:
     Settings.disable_migrations = get_env_disable_migrations()
     Settings.fullstory_org = get_env_fullstory_org()
     Settings.scarf_sh_pixel_id = get_env_scarf_sh_pixel_id()
+    Settings.reo_client_id = get_env_reo_client_id()
 
 
 if __name__ == "__main__":

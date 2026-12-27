@@ -462,14 +462,25 @@ ALLOWED_ANON_FUNCTIONS_COMMON: frozenset[str] = frozenset(
     }
 )
 
+# An empty tuple means PostgreSQL names the single output after the
+# FROM alias, or after the function if the caller omits the alias.
+PG_FUNCTION_OUTPUTS: Mapping[str, tuple[str, ...]] = {
+    "jsonb_array_elements": ("value",),
+    "jsonb_array_elements_text": ("value",),
+    "jsonb_each": ("key", "value"),
+    "jsonb_each_text": ("key", "value"),
+    "jsonb_object_keys": (),
+    "json_object_keys": (),
+    "jsonb_path_query": (),
+    "jsonb_path_query_array": (),
+    "jsonb_path_query_first": (),
+}
+
 ALLOWED_ANON_FUNCTIONS_BY_DIALECT: dict[SupportedSQLDialectName, frozenset[str]] = {
     "postgresql": ALLOWED_ANON_FUNCTIONS_COMMON
+    | frozenset(PG_FUNCTION_OUTPUTS)
     | frozenset(
         {
-            "jsonb_array_elements",
-            "jsonb_array_elements_text",
-            "jsonb_each",
-            "jsonb_each_text",
             # Reading the *type* of a JSON value, which is the Postgres spelling
             # of SQLite's json_type. It is what makes an undeclared key space
             # explorable at all: a caller who has found a key still cannot tell
@@ -487,16 +498,6 @@ ALLOWED_ANON_FUNCTIONS_BY_DIALECT: dict[SupportedSQLDialectName, frozenset[str]]
             # per-cell byte cap that governs any projected document.
             "jsonb_pretty",
             "jsonb_strip_nulls",
-            # SQL/JSON path, which reaches a nested value by path expression
-            # rather than by chaining accessors. `jsonb_path_query` is
-            # set-returning and is declared in UNNEST_FUNCTIONS below.
-            # `jsonb_path_query_array` and `_first` return one jsonb value, but
-            # a FROM-clause call still plans as Function Scan, so they are in
-            # UNNEST_FUNCTIONS as well -- otherwise admission allowed a name
-            # the plan gate then refused.
-            "jsonb_path_query",
-            "jsonb_path_query_first",
-            "jsonb_path_query_array",
             "jsonb_path_exists",
             "jsonb_path_match",
             # Path extraction by name. Callers write these, and PostgreSQL
@@ -504,10 +505,6 @@ ALLOWED_ANON_FUNCTIONS_BY_DIALECT: dict[SupportedSQLDialectName, frozenset[str]]
             # ``json_extract`` call also emits them.
             "jsonb_extract_path",
             "jsonb_extract_path_text",
-            # Key enumeration, which is how an undeclared key space is explored.
-            # Set-returning, so also declared in UNNEST_FUNCTIONS below.
-            "jsonb_object_keys",
-            "json_object_keys",
             # Construction from values already read. Bounded by its arguments.
             "jsonb_build_object",
             "jsonb_build_array",
@@ -594,25 +591,8 @@ ALLOWED_ANON_FUNCTIONS_BY_DIALECT: dict[SupportedSQLDialectName, frozenset[str]]
     ),
 }
 
-UNNEST_FUNCTIONS: frozenset[str] = frozenset(
-    {
-        "jsonb_array_elements",
-        "jsonb_array_elements_text",
-        "jsonb_each",
-        "jsonb_each_text",
-        "json_each",
-        # Set-returning like the four above: one row in, one row per key or per
-        # path match out. Declared here as well as in the anon allowlist because
-        # the plan gate recognises a set-returning node by the function named
-        # inside it, so a name missing here is refused in the plan even when
-        # admission passes it.
-        "jsonb_object_keys",
-        "json_object_keys",
-        "jsonb_path_query",
-        "jsonb_path_query_array",
-        "jsonb_path_query_first",
-    }
-)
+# PostgreSQL can produce a Function Scan for a scalar function in FROM.
+UNNEST_FUNCTIONS: frozenset[str] = frozenset(PG_FUNCTION_OUTPUTS) | {"json_each"}
 
 SRF_NODE_TYPES: frozenset[str] = frozenset({"Function Scan", "ProjectSet"})
 

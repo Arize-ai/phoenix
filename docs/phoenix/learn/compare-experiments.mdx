@@ -3,16 +3,9 @@ title: "Compare results and agent steps"
 description: "Use scores, answers, and traces to explain what a change improved and what still needs attention."
 ---
 
-{/* video: TODO */}
-
 You now have results from the original and revised [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) agent. A higher average budget score may look promising, but you still need to check which answers improved and whether the agent introduced other problems.
 
 You'll compare the answers and follow their traces to see what the agent did differently. By the end, you'll be able to explain whether the budget instruction is worth testing further or needs another revision.
-
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-compare-light-60ffeee43091.svg" alt="Start with score coverage, compare individual answers and repetitions, then inspect agent traces and cost before drawing a conclusion." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-compare-dark-7e3ab5261457.svg" alt="Start with score coverage, compare individual answers and repetitions, then inspect agent traces and cost before drawing a conclusion." />
-</Frame>
 
 ## Before you start
 
@@ -23,7 +16,10 @@ Complete [Run a Phoenix dataset experiment](/docs/phoenix/learn/run-experiment).
 Open `wonder-toys-baseline`. Under **comparisons**, select `wonder-toys-budget-rule`. Keep the original version first so you can see how the revised version compares with it.
 
 <Frame caption="Add the revised version to the original experiment's comparison.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-compare-open-e96c7a82267e.gif" alt="Phoenix comparison selector opening and adding wonder-toys-budget-rule beside wonder-toys-baseline." />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the wonder-toys-baseline comparison, the comparisons selector opens and wonder-toys-budget-rule is added, so its column and chart bars appear beside the baseline" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/compare-open.mp4" type="video/mp4" />
+    The comparisons selector adds wonder-toys-budget-rule beside wonder-toys-baseline
+  </video>
 </Frame>
 
 ## Step 2: Check that the results are complete
@@ -32,12 +28,12 @@ Before comparing scores, open each experiment's **… → View details** menu an
 
 - **Runs:** Both experiments completed the expected number, such as 6 out of 6.
 - **Configuration:** Both use the same repetitions, `model`, and `rubric_version`. The model and rubric version appear in **Metadata**.
-- **Errors:** The commands from the previous lesson reported no task or evaluation errors. Investigate any errors before drawing a conclusion.
+- **Errors:** The [experiment commands](/docs/phoenix/learn/run-experiment) reported no task or evaluation errors. Investigate any errors before drawing a conclusion.
 
 Also confirm that both commands used the same dataset version. The added prompt instruction should be the intended difference between the versions.
 
 <Frame caption="Experiment details show completed runs, repetitions, errors, and the saved configuration.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-compare-coverage-b09b713ba6a0.png" alt="Wonder Toys baseline experiment details in light mode showing 6 of 6 runs, 2 repetitions, a zero error rate, and model and rubric metadata." />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/compare-coverage-2026-12.webp" alt="Wonder Toys baseline experiment details showing 6 of 6 runs, 2 repetitions, a zero error rate, and model and rubric metadata" />
 </Frame>
 
 Use your browser's **Back** button to return to the comparison. A `needs_review` judgment has no score, so check those answers separately rather than treating them as passes.
@@ -47,11 +43,14 @@ Use your browser's **Back** button to return to the comparison. A `needs_review`
 Compare both versions' answers to the same request to see whether the instruction helped. Start where the answers or scores differ:
 
 - Read the shopper's request and both answers. Use **Expand** to see the full answer.
-- Use the arrows beside **1 / 2** to read each repetition, or attempt at the same request.
+- Use the arrows beside **1 / 2** to read each repetition, another attempt at the same request.
 - Hover over the `budget_compliance_judge` label to read its explanation. Check whether the judgment matches the answer and your budget criteria.
 
 <Frame caption="Compare both answers to the same request, then check the judge’s explanation.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-compare-answers-69d8c794a8f7.gif" alt="Phoenix comparison walkthrough highlighting the original over-budget recommendation, the revised answer asking to raise the budget, and the judge’s pass explanation for the same shopping request." />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="The comparison scrolls to the 25 dollar request. Expand shows the original answer recommending the 27.99 dollar Dinosaur Explorer Kit and the revised answer recommending two products under 25 dollars. Hovering over the revised answer's budget_compliance_judge label shows its pass explanation." width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/compare-answers.mp4" type="video/mp4" />
+    Both answers to the 25 dollar request are expanded, then the judge's explanation is shown
+  </video>
 </Frame>
 
 For more room, select **View example run details**, the expand icon above an answer. Check requests the original version handled correctly too, even when the scores haven't changed.
@@ -73,7 +72,10 @@ To see how the agent produced an answer, select **View run trace**, the trace ic
 - **Additional calls:** Check whether the revised agent searched again and used those results in its answer.
 
 <Frame caption="Open the trace from the answer, then select its product-search step.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-compare-trace-open-50858993a29d.gif" alt="Light-mode Phoenix walkthrough clicking View run trace above an answer, opening its agent trace with an OK status, and selecting search-products to inspect Input and Output." />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="View run trace above the revised answer opens its experiment run trace with an OK status, then search-products is selected to show its Input and Output" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/compare-trace-open.mp4" type="video/mp4" />
+    View run trace opens the agent trace, then search-products is selected
+  </video>
 </Frame>
 
 Compare the same request's trace from the original version. Point to the steps that explain any difference in the answers. The judge's explanation from Step 3 is a separate evaluation of that answer.

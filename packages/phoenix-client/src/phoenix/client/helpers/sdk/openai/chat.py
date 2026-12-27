@@ -155,7 +155,7 @@ def to_chat_messages_and_kwargs(
     obj: v1.PromptVersionData,
     /,
     *,
-    variables: Mapping[str, str] = MappingProxyType({}),
+    variables: Mapping[str, Any] = MappingProxyType({}),
     formatter: Optional[TemplateFormatter] = None,
 ) -> tuple[list[ChatCompletionMessageParam], OpenAIChatCompletionModelKwargs]:
     return (
@@ -182,6 +182,8 @@ def _to_model_kwargs(
             ans["tools"] = tool_kwargs["tools"]
             if "tool_choice" in tool_kwargs:
                 ans["tool_choice"] = tool_kwargs["tool_choice"]
+            if "parallel_tool_calls" in tool_kwargs:
+                ans["parallel_tool_calls"] = tool_kwargs["parallel_tool_calls"]
     if "response_format" in obj:
         response_format = obj["response_format"]
         if response_format["type"] == "json_schema":
@@ -689,7 +691,7 @@ class _InvocationParametersConversion:
 
 def _to_chat_completion_messages(
     obj: v1.PromptVersionData,
-    variables: Mapping[str, str],
+    variables: Mapping[str, Any],
     formatter: Optional[TemplateFormatter] = None,
     /,
 ) -> Iterator[ChatCompletionMessageParam]:
@@ -898,7 +900,7 @@ class _MessageConversion:
     @staticmethod
     def to_openai(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> Iterator[ChatCompletionMessageParam]:
@@ -944,7 +946,7 @@ class _UserMessageConversion:
     @staticmethod
     def to_openai(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> Iterator[ChatCompletionUserMessageParam]:
@@ -974,7 +976,7 @@ class _SystemMessageConversion:
     @staticmethod
     def to_openai(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> Iterator[ChatCompletionSystemMessageParam]:
@@ -1015,7 +1017,7 @@ class _DeveloperMessageConversion:
     @staticmethod
     def to_openai(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> Iterator[ChatCompletionDeveloperMessageParam]:
@@ -1056,7 +1058,7 @@ class _AssistantMessageConversion:
     @staticmethod
     def to_openai(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> Iterator[ChatCompletionAssistantMessageParam]:
@@ -1110,7 +1112,7 @@ class _ToolMessageConversion:
     @staticmethod
     def to_openai(
         obj: v1.PromptMessage,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> Iterator[ChatCompletionToolMessageParam]:
@@ -1194,7 +1196,7 @@ class _ToolCallContentPartConversion:
     @staticmethod
     def to_openai(
         obj: v1.ToolCallContentPart,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> ChatCompletionMessageToolCallParam:
@@ -1231,7 +1233,7 @@ class _ContentPartsConversion:
     @staticmethod
     def to_openai(
         parts: Sequence[_ContentPart],
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
         *,
@@ -1242,7 +1244,7 @@ class _ContentPartsConversion:
     @staticmethod
     def to_openai(
         parts: Sequence[_ContentPart],
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
         *,
@@ -1252,7 +1254,7 @@ class _ContentPartsConversion:
     @staticmethod
     def to_openai(
         parts: Sequence[_ContentPart],
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
         *,
@@ -1308,7 +1310,7 @@ class _TextContentPartConversion:
     @staticmethod
     def to_openai(
         obj: v1.TextContentPart,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
         formatter: TemplateFormatter,
         /,
     ) -> ChatCompletionContentPartTextParam:

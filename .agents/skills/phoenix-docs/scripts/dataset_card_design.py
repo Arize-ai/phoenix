@@ -12,13 +12,15 @@ import card_design as design
 def _csv() -> str:
     """A folded document containing delimited rows and columns."""
     el = design.el
-    return (
-        el(
+    return el(
+        "g",
+        design.plate_path("M390 104H690L810 224V544H390Z")
+        + el(
             "path",
-            d="M390 104H690L810 224V544H390Z M690 104V224H810",
+            d="M690 104V224H810",
             fill="none",
-            stroke=design.INK,
-            stroke_width=10,
+            stroke=design.GUIDE,
+            stroke_width=design.HAIR,
             stroke_linejoin="round",
         )
         + el(
@@ -26,11 +28,21 @@ def _csv() -> str:
             d="M442 270H758V480H442Z M442 340H758 M442 410H758 M547 270V480 M653 270V480",
             fill="none",
             stroke=design.GUIDE,
-            stroke_width=6,
+            stroke_width=design.HAIR,
         )
-        + el("rect", x=463, y=296, width=62, height=18, rx=7, fill=design.SECONDARY)
-        + el("rect", x=569, y=366, width=62, height=18, rx=7, fill=design.FOCAL)
-        + el("rect", x=675, y=436, width=62, height=18, rx=7, fill=design.SECONDARY)
+        + el("rect", x=463, y=296, width=62, height=18, rx=9, fill=design.SECONDARY)
+        + el("rect", x=569, y=366, width=62, height=18, rx=9, fill=design.FOCAL)
+        + el("rect", x=675, y=436, width=62, height=18, rx=9, fill=design.SECONDARY),
+        transform=f"translate(0 {-design.LIFT / 2})",
+    )
+
+
+def _records(x: float, w: float, h: float, lines: list[tuple[float, str]]) -> str:
+    """A plate of record lines, one per row."""
+    y = design._top(h)
+    cy = y + h / 2
+    return design._plate(x, y, w, h) + "".join(
+        design._bar(x + 40, cy + (i - 1) * 78, bar_w, fill) for i, (bar_w, fill) in enumerate(lines)
     )
 
 
@@ -40,25 +52,19 @@ def _jsonl() -> str:
     brace = (
         "M445 144H417Q377 144 377 184V274Q377 324 329 324Q377 324 377 374V464Q377 504 417 504H445"
     )
+    stroke = {"fill": "none", "stroke": design.INK, "stroke_width": design.STROKE}
+    lines = [(180, design.SECONDARY), (130, design.FOCAL), (180, design.SECONDARY)]
     return (
-        el("path", d=brace, fill="none", stroke=design.INK, stroke_width=12)
-        + el(
-            "path",
-            d=brace,
-            transform="translate(1200 0) scale(-1 1)",
-            fill="none",
-            stroke=design.INK,
-            stroke_width=12,
-        )
-        + el("rect", x=478, y=211, width=244, height=34, rx=12, fill=design.SECONDARY)
-        + el("rect", x=478, y=307, width=190, height=34, rx=12, fill=design.FOCAL)
-        + el("rect", x=478, y=403, width=244, height=34, rx=12, fill=design.SECONDARY)
+        el("path", d=brace, **stroke)
+        + el("path", d=brace, transform="translate(1200 0) scale(-1 1)", **stroke)
+        + _records(470, 260, 290, lines)
     )
 
 
 def _synthetic() -> str:
     """Generated examples: a sparkle produces three new record lines."""
     el = design.el
+    lines = [(210, design.SECONDARY), (160, design.INK), (210, design.SECONDARY)]
     return (
         el(
             "path",
@@ -70,13 +76,11 @@ def _synthetic() -> str:
             d="M548 324H618 M590 296L618 324L590 352",
             fill="none",
             stroke=design.INK,
-            stroke_width=10,
+            stroke_width=design.STROKE,
             stroke_linecap="round",
             stroke_linejoin="round",
         )
-        + el("rect", x=680, y=211, width=220, height=34, rx=12, fill=design.SECONDARY)
-        + el("rect", x=680, y=307, width=180, height=34, rx=12, fill=design.INK)
-        + el("rect", x=680, y=403, width=220, height=34, rx=12, fill=design.SECONDARY)
+        + _records(660, 290, 290, lines)
     )
 
 

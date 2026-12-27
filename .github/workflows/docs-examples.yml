@@ -1,0 +1,79 @@
+name: Docs Examples
+permissions:
+  contents: read
+
+# Type-checks the docs examples against the Phoenix packages in this checkout,
+# so a change to a Phoenix API fails on the docs examples it breaks. The
+# examples are not run here; `make run-docs-example` runs one locally.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "examples/docs/**"
+      - "js/examples/docs/**"
+      - "packages/phoenix-otel/**"
+      - "packages/phoenix-client/**"
+      - "packages/phoenix-evals/**"
+      - "js/packages/phoenix-*/**"
+      - "js/pnpm-workspace.yaml"
+      - "js/pnpm-lock.yaml"
+      - "scripts/docs_examples.py"
+      - "scripts/test_docs_examples.py"
+      - ".github/workflows/docs-examples.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "examples/docs/**"
+      - "js/examples/docs/**"
+      - "packages/phoenix-otel/**"
+      - "packages/phoenix-client/**"
+      - "packages/phoenix-evals/**"
+      - "js/packages/phoenix-*/**"
+      - "js/pnpm-workspace.yaml"
+      - "js/pnpm-lock.yaml"
+      - "scripts/docs_examples.py"
+      - "scripts/test_docs_examples.py"
+      - ".github/workflows/docs-examples.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-examples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    name: Type-check docs examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+          resolution-strategy: "lowest"
+          cache-dependency-glob: "examples/docs/**/uv.lock"
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          package_json_file: js/package.json
+      - name: Set up Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          cache-dependency-path: ./js/pnpm-lock.yaml
+          node-version-file: .nvmrc
+          cache: "pnpm"
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: "1.26"
+          cache-dependency-path: "examples/docs/*/go/go.sum"
+      - name: Install the JavaScript workspace
+        working-directory: js
+        run: pnpm install --frozen-lockfile
+      - name: Type-check the docs examples
+        run: make typecheck-docs-examples

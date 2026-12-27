@@ -13,18 +13,20 @@ from strawberry.types import Info
 
 from phoenix.db import models
 from phoenix.db.types.identifier import Identifier
-from phoenix.db.types.model_provider import is_sdk_compatible_with_model_provider
 from phoenix.db.types.prompts import normalize_invocation_parameters_for_write
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
+from phoenix.server.api.helpers.prompt_version_tags import upsert_prompt_version_tag
+from phoenix.server.api.helpers.prompts.delete_helpers import (
+    format_prompt_in_use_by_llm_evaluators_message,
+    get_prompt_referencing_llm_evaluator_names,
+)
+from phoenix.server.api.helpers.prompts.validation import validate_custom_provider
 from phoenix.server.api.input_types.PromptVersionInput import (
     ChatPromptVersionInput,
 )
-from phoenix.server.api.mutations.prompt_version_tag_mutations import (
-    CreatePromptVersionTagInput,
-    upsert_prompt_version_tag,
-)
+from phoenix.server.api.mutations.prompt_version_tag_mutations import CreatePromptVersionTagInput
 from phoenix.server.api.queries import Query
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Prompt import Prompt
@@ -94,6 +96,7 @@ class PromptMutationMixin:
             prompt_versions=[prompt_version],
         )
         async with info.context.db() as session:
+            await validate_custom_provider(session, prompt_version)
             session.add(prompt)
             try:
                 await session.flush()
@@ -126,22 +129,7 @@ class PromptMutationMixin:
         )
         prompt_version.prompt_id = prompt_id
         async with info.context.db() as session:
-            if prompt_version.custom_provider_id is not None:
-                custom_provider = await session.get(
-                    models.GenerativeModelCustomProvider, prompt_version.custom_provider_id
-                )
-                if custom_provider is None:
-                    raise NotFound(
-                        f"Custom provider with ID '{prompt_version.custom_provider_id}' not found"
-                    )
-                if not is_sdk_compatible_with_model_provider(
-                    custom_provider.sdk,
-                    prompt_version.model_provider,
-                ):
-                    raise BadRequest(
-                        f"Custom provider with ID '{prompt_version.custom_provider_id}' is not "
-                        f"compatible with model provider '{prompt_version.model_provider}'"
-                    )
+            await validate_custom_provider(session, prompt_version)
             session.add(prompt_version)
             try:
                 await session.flush()
@@ -162,8 +150,20 @@ class PromptMutationMixin:
             global_id=input.prompt_id, expected_type_name=Prompt.__name__
         )
         async with info.context.db() as session:
+            evaluator_names = await get_prompt_referencing_llm_evaluator_names(
+                session=session, prompt_id=prompt_id
+            )
+            if evaluator_names:
+                raise Conflict(format_prompt_in_use_by_llm_evaluators_message(evaluator_names))
             stmt = delete(models.Prompt).where(models.Prompt.id == prompt_id)
-            result = await session.execute(stmt)
+            try:
+                async with session.begin_nested():
+                    result = await session.execute(stmt)
+            except (PostgreSQLIntegrityError, SQLiteIntegrityError):
+                evaluator_names = await get_prompt_referencing_llm_evaluator_names(
+                    session=session, prompt_id=prompt_id
+                )
+                raise Conflict(format_prompt_in_use_by_llm_evaluators_message(evaluator_names))
 
             if result.rowcount == 0:  # type: ignore[attr-defined]
                 raise NotFound(f"Prompt with ID '{input.prompt_id}' not found")

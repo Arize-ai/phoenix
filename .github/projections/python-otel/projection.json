@@ -1,0 +1,9 @@
+{
+  "id": "python-otel",
+  "title": "Phoenix Python OTel API",
+  "extractor": "python-public-api",
+  "renderer": "api",
+  "inputs": {
+    "root": "packages/phoenix-otel"
+  }
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -639,6 +640,52 @@ class TestUpdateSandboxProviderDeployment:
             },
         )
         assert result.errors
+
+    @pytest.mark.parametrize(
+        "backend_type,deployment",
+        [
+            pytest.param(
+                "DAYTONA",
+                {"daytona": {"apiUrl": "https://user:hunter2@daytona.example.com"}},
+                id="daytona-api-url",
+            ),
+            pytest.param(
+                "DAYTONA",
+                {"daytona": {"apiUrl": "https://hunter2@daytona.example.com"}},
+                id="daytona-api-url-username-only",
+            ),
+            pytest.param(
+                "E2B",
+                {"e2b": {"apiUrl": "https://user:hunter2@tenant.e2b.dev/api"}},
+                id="e2b-api-url",
+            ),
+            pytest.param(
+                "E2B", {"e2b": {"domain": "user:hunter2@tenant.e2b.dev"}}, id="e2b-domain"
+            ),
+            pytest.param(
+                "E2B",
+                {"e2b": {"domain": "//user:hunter2@tenant.e2b.dev"}},
+                id="e2b-domain-scheme-relative",
+            ),
+        ],
+    )
+    async def test_deployment_with_embedded_credentials_rejected(
+        self,
+        gql_client: AsyncGraphQLClient,
+        seed_sandbox_providers: None,
+        backend_type: models.SandboxBackendType,
+        deployment: dict[str, Any],
+    ) -> None:
+        result = await gql_client.execute(
+            _UPDATE_PROVIDER,
+            variables={
+                "input": {"id": _provider_global_id(backend_type), "deployment": deployment}
+            },
+        )
+        assert result.errors
+        messages = [error.message or "" for error in result.errors]
+        assert any("username or password" in message for message in messages), messages
+        assert not any("hunter2" in message for message in messages), messages
 
     async def test_deployment_unset_leaves_stored_blob_intact(
         self,

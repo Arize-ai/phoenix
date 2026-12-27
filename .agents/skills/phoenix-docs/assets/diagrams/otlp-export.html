@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How spans travel from your app to Phoenix over OTLP</title>
+<meta name="description" content="An agent run in your app makes three calls inside the agent call: an LLM call named ChatCompletion, a tool call named lookup_order, and a second LLM call. Each call is a span that is open while the call runs. When a span ends, the span processor exports it over OTLP, to HTTP port 6006 at /v1/traces or to gRPC port 4317. The Phoenix collector stores each span and adds it to the trace. The agent span ends last, so it arrives last, as the root of the trace.">
+<meta name="diagram-wide" content="680x252">
+<meta name="diagram-narrow" content="340x552">
+<meta name="diagram-stills" content="3,5.6,8.3,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .landed { fill: var(--accent-soft); }
+  .progress { stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; }
+  .flow { fill: none; stroke: var(--line); stroke-width: 1.2; }
+  .arrow { fill: var(--line); }
+  .fly-chip { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  svg .fly-text { fill: var(--accent); }
+  .wire-chip { fill: none; stroke: var(--line); stroke-width: 1; }
+  .name { font-size: 13px; fill: var(--t1); }
+  .name.is-running { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+// One agent run. Each call starts and ends inside the agent call, so the agent
+// span ends last. The default span processor exports each span when it ends.
+const CALLS = [
+  { depth: 0, name: "support-agent", kind: "AGENT", start: 0.3, end: 7.6 },
+  { depth: 1, name: "ChatCompletion", kind: "LLM", start: 0.6, end: 2.4 },
+  { depth: 1, name: "lookup_order", kind: "TOOL", start: 2.7, end: 4.0 },
+  { depth: 1, name: "ChatCompletion", kind: "LLM", start: 4.3, end: 6.7 },
+];
+const BORN = 0.25;
+const DEPART = 0.35;
+const ARRIVE = 1.15;
+const DURATION = 9.6;
+
+const CHIP_WIDTH = 44;
+const PAD = 16;
+const ARROW = 6;
+
+/** The point at progress p along a polyline, by length. */
+function pointAlong({ points, p }) {
+  const lengths = points.slice(1).map((point, i) => Math.hypot(point.x - points[i].x, point.y - points[i].y));
+  let remaining = p * lengths.reduce((sum, length) => sum + length, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (remaining <= lengths[i] || i === lengths.length - 1) {
+      const q = lengths[i] ? Math.min(1, remaining / lengths[i]) : 1;
+      return { x: lerp(points[i].x, points[i + 1].x, q), y: lerp(points[i].y, points[i + 1].y, q) };
+    }
+    remaining -= lengths[i];
+  }
+  return points[points.length - 1];
+}
+const ROW_HEIGHT = 28;
+const ROW_GAP = 6;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const boxWidth = narrow ? width : 240;
+    const boxHeight = PAD + CALLS.length * (ROW_HEIGHT + ROW_GAP) - ROW_GAP + PAD;
+    const app = { x: 0, y: 30 };
+    const phoenix = narrow ? { x: 0, y: 338 } : { x: width - boxWidth, y: 30 };
+    // The narrow layout keeps a lane inside the right of each box, so spans in flight pass beside the rows, not over them.
+    const laneLeft = width - PAD - CHIP_WIDTH;
+    const rowY = (box, i) => box.y + PAD + i * (ROW_HEIGHT + ROW_GAP);
+    const rowX = (box, depth) => box.x + PAD + depth * 20;
+    const rowRight = (box) => (narrow ? laneLeft - 12 : box.x + boxWidth - PAD);
+    const chipX = (box) => rowRight(box) - CHIP_WIDTH - 8;
+
+    const drawBody = ({ x, y, lines }) =>
+      lines.forEach((line, i) => el("text", { class: "body", x, y: y + i * 17, text: line }, svg));
+    const drawArrow = ({ x1, y1, x2, y2 }) => {
+      const length = Math.hypot(x2 - x1, y2 - y1);
+      const ux = (x2 - x1) / length;
+      const uy = (y2 - y1) / length;
+      const baseX = x2 - ux * ARROW;
+      const baseY = y2 - uy * ARROW;
+      el("line", { class: "flow", x1, y1, x2: baseX, y2: baseY }, svg);
+      el("path", { class: "arrow", d: `M${x2} ${y2} L${baseX - uy * 3.5} ${baseY + ux * 3.5} L${baseX + uy * 3.5} ${baseY - ux * 3.5} Z` }, svg);
+    };
+
+    // Zone names.
+    el("text", { class: "label", x: app.x, y: app.y - 12, text: "Your app" }, svg);
+    el("text", { class: "label", x: phoenix.x, y: phoenix.y - 12, text: "Phoenix" }, svg);
+
+    // The wire: one connector per span, then the two OTLP transports.
+    const gapLeft = app.x + boxWidth;
+    const gapRight = phoenix.x;
+    const gapCenter = (gapLeft + gapRight) / 2;
+    if (narrow) {
+      const laneX = laneLeft + CHIP_WIDTH / 2;
+      drawArrow({ x1: laneX, y1: app.y + boxHeight + 4, x2: laneX, y2: phoenix.y - 4 });
+    } else {
+      CALLS.forEach((_, i) => {
+        const y = rowY(app, i) + ROW_HEIGHT / 2;
+        drawArrow({ x1: gapLeft + 4, y1: y, x2: gapRight - 4, y2: y });
+      });
+    }
+
+    const wireTop = narrow ? 268 : app.y + boxHeight + 16;
+    el("text", { class: "kicker", x: narrow ? 0 : gapCenter, y: narrow ? wireTop : app.y - 12, "text-anchor": narrow ? "start" : "middle", text: "OTLP" }, svg);
+    const transports = ["HTTP :6006/v1/traces", "gRPC :4317"];
+    let transportX = 0;
+    transports.forEach((text, i) => {
+      const label = el("text", { class: "chip-text", y: 0, text }, svg);
+      const chipWidth = label.getComputedTextLength() + 16;
+      const x = narrow ? transportX : gapCenter - chipWidth / 2;
+      const y = narrow ? wireTop + 10 : wireTop + i * 24;
+      el("rect", { class: "wire-chip", x, y, width: chipWidth, height: 18, rx: 4 }, svg);
+      label.setAttribute("x", x + chipWidth / 2);
+      label.setAttribute("y", y + 12.5);
+      label.setAttribute("text-anchor", "middle");
+      svg.appendChild(label);
+      transportX += chipWidth + 8;
+    });
+
+    // The two boxes. Rows inside them have no border of their own.
+    el("rect", { class: "box", x: app.x + 0.5, y: app.y + 0.5, width: boxWidth - 1, height: boxHeight - 1, rx: 10 }, svg);
+    el("rect", { class: "box", x: phoenix.x + 0.5, y: phoenix.y + 0.5, width: boxWidth - 1, height: boxHeight - 1, rx: 10 }, svg);
+
+    drawBody({ x: app.x, y: app.y + boxHeight + 24, lines: ["A span is open while its call runs.", "It is exported when it ends."] });
+    drawBody({ x: phoenix.x, y: phoenix.y + boxHeight + 24, lines: ["The collector stores each span.", "The agent span arrives last."] });
+
+    // App side: calls that run, then end.
+    const calls = CALLS.map((call, i) => {
+      const x = rowX(app, call.depth);
+      const w = rowRight(app) - x;
+      const y = rowY(app, i);
+      const g = el("g", {}, svg);
+      const name = el("text", { class: "name", x: x + 10, y: y + 18, text: call.name }, g);
+      const progress = el("line", { class: "progress", x1: x + 10, y1: y + ROW_HEIGHT - 3, x2: x + 10, y2: y + ROW_HEIGHT - 3 }, g);
+      return { call, g, name, progress, x, w };
+    });
+
+    // Phoenix side: the trace tree, one row per stored span.
+    const rows = CALLS.map((call, i) => {
+      const x = rowX(phoenix, call.depth);
+      const w = rowRight(phoenix) - x;
+      const y = rowY(phoenix, i);
+      const g = el("g", { opacity: 0 }, svg);
+      const highlight = el("rect", { class: "landed", x, y, width: w, height: ROW_HEIGHT, rx: 6, opacity: 0 }, g);
+      el("text", { class: "name", x: x + 10, y: y + 18, text: call.depth === 0 ? `▾ ${call.name}` : call.name }, g);
+      el("rect", { class: "chip", x: chipX(phoenix), y: y + 6, width: CHIP_WIDTH, height: 16, rx: 4 }, g);
+      el("text", { class: "chip-text", x: chipX(phoenix) + CHIP_WIDTH / 2, y: y + 17.5, "text-anchor": "middle", text: call.kind }, g);
+      return { g, highlight };
+    });
+
+    // The spans in flight, drawn above everything else.
+    const flights = CALLS.map((call, i) => {
+      const g = el("g", { opacity: 0 }, svg);
+      el("rect", { class: "fly-chip", x: 0.5, y: 0.5, width: CHIP_WIDTH - 1, height: 15, rx: 4 }, g);
+      el("text", { class: "chip-text fly-text", x: CHIP_WIDTH / 2, y: 11.5, "text-anchor": "middle", text: call.kind }, g);
+      const from = { x: chipX(app), y: rowY(app, i) + 6 };
+      const to = { x: chipX(phoenix), y: rowY(phoenix, i) + 6 };
+      const points = narrow ? [from, { x: laneLeft, y: from.y }, { x: laneLeft, y: to.y }, to] : [from, to];
+      return { g, points };
+    });
+
+    return (t) => {
+      calls.forEach(({ call, g, name, progress, x, w }) => {
+        const running = t >= call.start && t < call.end;
+        const p = seg(t, call.start, call.end);
+        g.setAttribute("opacity", t < call.start ? 0.4 : 1);
+        name.classList.toggle("is-running", running);
+        progress.setAttribute("x2", lerp(x + 10, x + w - 10, p));
+        progress.setAttribute("opacity", running ? 1 : 0);
+      });
+
+      flights.forEach(({ g, points }, i) => {
+        const end = CALLS[i].end;
+        const p = ease(seg(t, end + DEPART, end + ARRIVE));
+        const born = seg(t, end, end + BORN);
+        const docked = seg(t, end + ARRIVE, end + ARRIVE + 0.3);
+        g.setAttribute("opacity", t < end ? 0 : born * (1 - docked));
+        const at = pointAlong({ points, p });
+        g.setAttribute("transform", `translate(${at.x} ${at.y})`);
+      });
+
+      rows.forEach(({ g, highlight }, i) => {
+        const landed = CALLS[i].end + ARRIVE;
+        g.setAttribute("opacity", seg(t, landed - 0.15, landed + 0.15));
+        highlight.setAttribute("opacity", 1 - seg(t, landed + 0.2, landed + 0.9));
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

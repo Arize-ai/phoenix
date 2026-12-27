@@ -45,8 +45,12 @@ import {
   getDatasetUrl,
   getExperimentUrl,
 } from "../utils/urlUtils";
+import {
+  type EvaluationRunner,
+  getEvaluationRunners,
+  type NamedEvaluation,
+} from "./evaluationRunners";
 import { getExperimentInfo } from "./getExperimentInfo";
-import { getExperimentEvaluators } from "./helpers";
 import { getExampleGlobalId } from "./helpers/getExampleGlobalId";
 import { toExperimentEvaluationRequestBody } from "./helpers/toExperimentEvaluationRequestBody";
 import {
@@ -298,8 +302,8 @@ function logEvaluatorStart({
   logger: Logger;
 }): void {
   if (!evaluators || evaluators.length === 0) return;
-  const names = getExperimentEvaluators(evaluators)
-    .map((evaluator) => evaluator.name)
+  const names = getEvaluationRunners(evaluators)
+    .map((runner) => runner.name)
     .join(", ");
   logger.info(`${PROGRESS_PREFIX.start}Evaluations (${names})`);
 }
@@ -794,31 +798,30 @@ export async function evaluateExperiment({
       examplesById[getExampleGlobalId(example)] = example;
     }
 
-    const onEvaluationComplete = (run: ExperimentEvaluationRun) => {
-      evaluationRuns[run.id] = run;
-    };
-
     // Run evaluators against all runs
     // Flat list of evaluator + run tuples
-    const normalizedEvaluators = getExperimentEvaluators(evaluators);
-    const evaluatorsAndRuns = normalizedEvaluators.flatMap((evaluator) =>
+    const runners = getEvaluationRunners(evaluators);
+    const evaluatorsAndRuns = runners.flatMap((runner) =>
       runsToEvaluate.map((run) => ({
-        evaluator,
+        runner,
         run,
       }))
     );
     const evaluatorsQueue = queue(
-      async (evaluatorAndRun: { evaluator: Evaluator; run: ExperimentRun }) => {
+      async (evaluatorAndRun: {
+        runner: EvaluationRunner;
+        run: ExperimentRun;
+      }) => {
         return tracer.startActiveSpan(
-          `Evaluation: ${evaluatorAndRun.evaluator.name}`,
+          `Evaluation: ${evaluatorAndRun.runner.name}`,
           async (span) => {
-            const evalResult = await runEvaluator({
-              evaluator: evaluatorAndRun.evaluator,
+            const evalRuns = await runEvaluator({
+              runner: evaluatorAndRun.runner,
               run: evaluatorAndRun.run,
               exampleCache: examplesById,
-              onComplete: onEvaluationComplete,
               logger,
             });
+            const [singleEvalRun] = evalRuns.length === 1 ? evalRuns : [];
             span.setAttributes({
               [SemanticConventions.OPENINFERENCE_SPAN_KIND]:
                 OpenInferenceSpanKind.EVALUATOR,
@@ -834,39 +837,52 @@ export async function evaluateExperiment({
               }),
               [SemanticConventions.OUTPUT_MIME_TYPE]: MimeType.JSON,
               [SemanticConventions.OUTPUT_VALUE]: ensureString(
-                evalResult.result
+                singleEvalRun
+                  ? singleEvalRun.result
+                  : evalRuns.map(({ name, result, error }) => ({
+                      name,
+                      result,
+                      error,
+                    }))
               ),
             });
-            if (evalResult.error) {
+            const errors = evalRuns.flatMap(({ error }) =>
+              error ? [error] : []
+            );
+            if (errors.length > 0) {
               span.setStatus({
                 code: SpanStatusCode.ERROR,
-                message: evalResult.error,
+                message: errors.join("; "),
               });
             } else {
               span.setStatus({ code: SpanStatusCode.OK });
             }
-            if (evalResult.result) {
-              span.setAttributes(objectAsAttributes(evalResult.result));
+            if (singleEvalRun?.result) {
+              span.setAttributes(objectAsAttributes(singleEvalRun.result));
             }
-            evalResult.traceId = span.spanContext().traceId;
-            if (!isDryRun) {
-              // Log the evaluation to the server
-              // We log this without awaiting (e.g. best effort)
-              client.POST("/v1/experiment_evaluations", {
-                body: toExperimentEvaluationRequestBody({
-                  experimentRunId: evaluatorAndRun.run.id,
-                  name: evaluatorAndRun.evaluator.name,
-                  annotatorKind: evaluatorAndRun.evaluator.kind,
-                  startTime: evalResult.startTime,
-                  endTime: evalResult.endTime,
-                  result: evalResult.result,
-                  error: evalResult.error,
-                  traceId: evalResult.traceId,
-                }),
-              });
+            const traceId = span.spanContext().traceId;
+            for (const evalRun of evalRuns) {
+              evalRun.traceId = traceId;
+              evaluationRuns[evalRun.id] = evalRun;
+              if (!isDryRun) {
+                // Log the evaluation to the server
+                // We log this without awaiting (e.g. best effort)
+                client.POST("/v1/experiment_evaluations", {
+                  body: toExperimentEvaluationRequestBody({
+                    experimentRunId: evaluatorAndRun.run.id,
+                    name: evalRun.name,
+                    annotatorKind: evalRun.annotatorKind,
+                    startTime: evalRun.startTime,
+                    endTime: evalRun.endTime,
+                    result: evalRun.result,
+                    error: evalRun.error,
+                    traceId,
+                  }),
+                });
+              }
             }
             span.end();
-            return evalResult;
+            return evalRuns;
           }
         );
       },
@@ -883,7 +899,7 @@ export async function evaluateExperiment({
       evaluatorsQueue.push(evaluatorAndRun, (err) => {
         if (err) {
           logger.error(
-            `Error running evaluator "${evaluatorAndRun.evaluator.name}" on run "${evaluatorAndRun.run.id}": ${err}`
+            `Error running evaluator "${evaluatorAndRun.runner.name}" on run "${evaluatorAndRun.run.id}": ${err}`
           );
         }
       })
@@ -893,7 +909,13 @@ export async function evaluateExperiment({
     const evalErrors = Object.values(evaluationRuns).filter(
       (ev) => ev.error != null
     ).length;
-    const evalExpected = runsToEvaluate.length * normalizedEvaluators.length;
+    const evalExpected =
+      runsToEvaluate.length *
+      runners.reduce(
+        (numEvaluations, runner) =>
+          numEvaluations + runner.evaluationNames.length,
+        0
+      );
     const evalOkStr =
       evalErrors > 0
         ? `${evalTotal - evalErrors}/${evalExpected} ok  (${evalErrors} failed)`
@@ -915,61 +937,63 @@ export async function evaluateExperiment({
 }
 
 /**
- * Run an evaluator against a run.
+ * Run an evaluator against a run, producing one evaluation run per evaluation
+ * the evaluator records. When the evaluator throws, each of its evaluations
+ * records the error.
  *
  * @experimental This feature is not complete, and will change in the future.
  */
 async function runEvaluator({
-  evaluator,
+  runner,
   run,
   exampleCache,
-  onComplete,
   logger,
 }: {
-  evaluator: Evaluator;
+  runner: EvaluationRunner;
   run: ExperimentRun;
   exampleCache: Record<string, Example>;
   logger: Logger;
-  onComplete: (run: ExperimentEvaluationRun) => void;
-}) {
+}): Promise<ExperimentEvaluationRun[]> {
   const example = exampleCache[run.datasetExampleId];
   invariant(example, `Example "${run.datasetExampleId}" not found`);
-  const evaluate = async () => {
-    logger.debug(
-      `${PROGRESS_PREFIX.progress}Eval ${evaluator.name} on run ${run.id}`
-    );
-    const thisEval: ExperimentEvaluationRun = {
+  logger.debug(
+    `${PROGRESS_PREFIX.progress}Eval ${runner.name} on run ${run.id}`
+  );
+  const startTime = new Date();
+  let evaluations: readonly NamedEvaluation[];
+  try {
+    evaluations = await runner.evaluate({
+      input: example.input,
+      output: run.output ?? null,
+      expected: example.output,
+      metadata: example?.metadata,
+      traceId: run.traceId,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    evaluations = runner.evaluationNames.map((name) => ({
+      name,
+      result: null,
+      error: message,
+    }));
+  }
+  const endTime = new Date();
+  return evaluations.map(({ name, result, error }) => {
+    if (error !== null) {
+      logger.error(`Evaluator "${name}" on run "${run.id}" failed: ${error}`);
+    }
+    return {
       id: localId(),
       traceId: null,
       experimentRunId: run.id,
-      startTime: new Date(),
-      endTime: new Date(), // will get replaced with actual end time
-      name: evaluator.name,
-      result: null,
-      error: null,
-      annotatorKind: evaluator.kind,
+      startTime,
+      endTime,
+      name,
+      result,
+      error,
+      annotatorKind: runner.kind,
     };
-    try {
-      const result = await evaluator.evaluate({
-        input: example.input,
-        output: run.output ?? null,
-        expected: example.output,
-        metadata: example?.metadata,
-        traceId: run.traceId,
-      });
-      thisEval.result = result;
-    } catch (error) {
-      thisEval.error = error instanceof Error ? error.message : "Unknown error";
-      logger.error(
-        `Evaluator "${evaluator.name}" on run "${run.id}" failed: ${thisEval.error}`
-      );
-    }
-    thisEval.endTime = new Date();
-    onComplete(thisEval);
-    return thisEval;
-  };
-
-  return evaluate();
+  });
 }
 
 /**

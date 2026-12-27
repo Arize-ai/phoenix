@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<69c723037eabdc92be4bbf078e9028b5>>
+ * @generated SignedSource<<342678c6b826b6848d5f50fe5c3b767e>>
  * @lightSyntaxTransform
  */
 
@@ -20,6 +20,7 @@ export type RetentionPoliciesTable_retentionPolicy$data = {
         readonly gradientStartColor: string;
         readonly id: string;
         readonly name: string;
+        readonly " $fragmentSpreads": FragmentRefs<"UsageByProjectCard_projectRetentionPolicy">;
       };
     }>;
   };
@@ -50,6 +51,6 @@ const node: ReaderInlineDataFragment = {
   "name": "RetentionPoliciesTable_retentionPolicy"
 };
 
-(node as any).hash = "da2a0ca9f6bfed6895ca04372b118ce7";
+(node as any).hash = "725ffb24ded649bc85347fa6509947dc";
 
 export default node;

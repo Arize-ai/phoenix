@@ -1,6 +1,6 @@
 import { css } from "@emotion/react";
 import { cloneElement, createElement, isValidElement, useState } from "react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type {
   DefaultLegendContentProps,
   LegendPayload,
@@ -10,7 +10,7 @@ import type {
 } from "recharts";
 import { Legend, Surface, Symbols } from "recharts";
 
-import { Truncate } from "@phoenix/components/core";
+import { OverflowRow, Truncate } from "@phoenix/components/core";
 
 /**
  * InteractiveLegend is intentionally larger than a thin `<Legend />` wrapper.
@@ -36,6 +36,12 @@ export type InteractiveLegendDataKey = Extract<
   string | number
 >;
 
+type ToggleDataKeyOptions = {
+  dataKey: InteractiveLegendDataKey;
+  /** When provided, show only dataKey among these legend entries. */
+  isolateDataKeys?: ReadonlyArray<InteractiveLegendDataKey>;
+};
+
 type RechartsSymbolType = SymbolsProps["type"];
 
 /**
@@ -44,18 +50,23 @@ type RechartsSymbolType = SymbolsProps["type"];
  */
 type RechartsLegendContentProps = DefaultLegendContentProps & {
   content?: LegendProps["content"];
+  // Recharts passes every Legend prop through to its content, not only the
+  // ones DefaultLegendContentProps declares.
+  wrapperStyle?: LegendProps["wrapperStyle"];
 };
 
 type InteractiveLegendContentProps = RechartsLegendContentProps & {
   baseContent?: LegendProps["content"];
   hiddenDataKeys: ReadonlySet<InteractiveLegendDataKey>;
-  onToggleDataKey: (dataKey: InteractiveLegendDataKey) => void;
+  onToggleDataKey: (options: ToggleDataKeyOptions) => void;
+  onShowAll: () => void;
   additionalLegendItems?: ReadonlyArray<LegendPayload>;
 };
 
 export type InteractiveLegendProps = LegendProps & {
   hiddenDataKeys: ReadonlySet<InteractiveLegendDataKey>;
-  onToggleDataKey: (dataKey: InteractiveLegendDataKey) => void;
+  onToggleDataKey: (options: ToggleDataKeyOptions) => void;
+  onShowAll: () => void;
   /**
    * Additional entries appended after Recharts' generated series. Entries
    * without a data key are rendered as static, non-interactive items.
@@ -82,6 +93,23 @@ const legendCSS = css`
 const verticalLegendCSS = css`
   flex-direction: column;
   align-items: flex-start;
+`;
+
+/**
+ * Horizontal legends never wrap: a second line of legend items would take its
+ * height from the plot, so a chart with many series would shrink. Items that
+ * don't fit on the one line go behind OverflowRow's "+N" badge instead, whose
+ * popover keeps them toggleable.
+ */
+const horizontalLegendCSS = css`
+  display: flex;
+  gap: 0 var(--global-dimension-size-150);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  > .overflow-row {
+    gap: 0 var(--global-dimension-size-150);
+  }
 `;
 
 const leftAlignedLegendCSS = css`
@@ -328,19 +356,38 @@ function getEnhancedPayload({
 function renderBaseLegendContent({
   baseContent,
   contentProps,
+  resetButton,
 }: {
   baseContent: LegendProps["content"];
   contentProps: RechartsLegendContentProps;
+  resetButton: ReactNode;
 }) {
+  let customContent: ReactNode;
   if (isValidElement<RechartsLegendContentProps>(baseContent)) {
-    return cloneElement(baseContent, contentProps);
+    customContent = cloneElement(baseContent, contentProps);
+  } else if (typeof baseContent === "function") {
+    customContent = createElement(baseContent, contentProps);
+  } else {
+    return (
+      <DefaultInteractiveLegendContent
+        {...contentProps}
+        resetButton={resetButton}
+      />
+    );
   }
 
-  if (typeof baseContent === "function") {
-    return createElement(baseContent, contentProps);
-  }
-
-  return <DefaultInteractiveLegendContent {...contentProps} />;
+  return (
+    <div
+      css={[
+        legendCSS,
+        contentProps.layout === "vertical" && verticalLegendCSS,
+        getLegendAlignmentCSS(contentProps.align),
+      ]}
+    >
+      {customContent}
+      {resetButton}
+    </div>
+  );
 }
 
 /**
@@ -363,108 +410,128 @@ function DefaultInteractiveLegendContent({
   onMouseEnter,
   onMouseLeave,
   payload,
-}: RechartsLegendContentProps) {
-  if (payload == null || payload.length === 0) {
+  wrapperStyle,
+  resetButton,
+}: RechartsLegendContentProps & { resetButton: ReactNode }) {
+  if ((payload == null || payload.length === 0) && !resetButton) {
     return null;
+  }
+
+  const isHorizontal = layout !== "vertical";
+  // Horizontal items sit inside OverflowRow's div, where an <li> is invalid.
+  const ItemElement = isHorizontal ? "div" : "li";
+  // Items that don't fit render again in the "+N" popover, which mounts in a
+  // portal outside the legend wrapper, so they carry its font size themselves.
+  const itemStyle = { fontSize: wrapperStyle?.fontSize };
+  const items = (payload ?? []).map((entry, index) => {
+    if (entry.type === "none") {
+      return null;
+    }
+
+    const dataKey = getInteractiveDataKey(entry.dataKey);
+    const isHidden = entry.inactive === true;
+    const finalFormatter = entry.formatter ?? formatter;
+    const label = getLegendItemText(entry);
+    const renderedLabel =
+      finalFormatter == null
+        ? label
+        : finalFormatter(entry.value, entry, index);
+    const mergedLabelStyle = {
+      ...(typeof labelStyle === "object" ? labelStyle : {}),
+    };
+    mergedLabelStyle.color = isHidden
+      ? inactiveColor
+      : (mergedLabelStyle.color ?? entry.color);
+    const itemClassName = `recharts-legend-item legend-item-${index}${isHidden ? " inactive" : ""}`;
+
+    return (
+      <ItemElement
+        className={itemClassName}
+        css={legendItemCSS}
+        key={`${label}-${index}`}
+        style={itemStyle}
+      >
+        {dataKey == null ? (
+          <span
+            css={legendStaticItemCSS}
+            onMouseEnter={(event) => {
+              onMouseEnter?.(entry, index, event);
+            }}
+            onMouseLeave={(event) => {
+              onMouseLeave?.(entry, index, event);
+            }}
+            style={mergedLabelStyle}
+          >
+            <LegendIcon
+              entry={entry}
+              iconSize={iconSize}
+              iconType={iconType}
+              inactiveColor={inactiveColor}
+            />
+            <span className="recharts-legend-item-text" css={legendTextCSS}>
+              <Truncate maxWidth="100%" title={label}>
+                {renderedLabel}
+              </Truncate>
+            </span>
+          </span>
+        ) : (
+          <button
+            aria-label={getLegendItemAriaLabel({
+              isHidden,
+              label,
+            })}
+            aria-pressed={!isHidden}
+            css={legendButtonCSS}
+            data-inactive={isHidden ? true : undefined}
+            onClick={(event) => {
+              onClick?.(entry, index, event);
+            }}
+            onMouseEnter={(event) => {
+              onMouseEnter?.(entry, index, event);
+            }}
+            onMouseLeave={(event) => {
+              onMouseLeave?.(entry, index, event);
+            }}
+            style={mergedLabelStyle}
+            title={label}
+            type="button"
+          >
+            <LegendIcon
+              entry={entry}
+              iconSize={iconSize}
+              iconType={iconType}
+              inactiveColor={inactiveColor}
+            />
+            <span className="recharts-legend-item-text" css={legendTextCSS}>
+              <Truncate maxWidth="100%" title={label}>
+                {renderedLabel}
+              </Truncate>
+            </span>
+          </button>
+        )}
+      </ItemElement>
+    );
+  });
+
+  if (isHorizontal) {
+    return (
+      <div
+        css={[horizontalLegendCSS, getLegendAlignmentCSS(align)]}
+        className="recharts-default-legend"
+      >
+        <OverflowRow size="S">{items}</OverflowRow>
+        {resetButton && <div css={legendItemCSS}>{resetButton}</div>}
+      </div>
+    );
   }
 
   return (
     <ul
-      css={[
-        legendCSS,
-        layout === "vertical" && verticalLegendCSS,
-        getLegendAlignmentCSS(align),
-      ]}
+      css={[legendCSS, verticalLegendCSS]}
       className="recharts-default-legend"
     >
-      {payload.map((entry, index) => {
-        if (entry.type === "none") {
-          return null;
-        }
-
-        const dataKey = getInteractiveDataKey(entry.dataKey);
-        const isHidden = entry.inactive === true;
-        const finalFormatter = entry.formatter ?? formatter;
-        const label = getLegendItemText(entry);
-        const renderedLabel =
-          finalFormatter == null
-            ? label
-            : finalFormatter(entry.value, entry, index);
-        const mergedLabelStyle = {
-          ...(typeof labelStyle === "object" ? labelStyle : {}),
-        };
-        mergedLabelStyle.color = isHidden
-          ? inactiveColor
-          : (mergedLabelStyle.color ?? entry.color);
-        const itemClassName = `recharts-legend-item legend-item-${index}${isHidden ? " inactive" : ""}`;
-
-        return (
-          <li
-            className={itemClassName}
-            css={legendItemCSS}
-            key={`${label}-${index}`}
-          >
-            {dataKey == null ? (
-              <span
-                css={legendStaticItemCSS}
-                onMouseEnter={(event) => {
-                  onMouseEnter?.(entry, index, event);
-                }}
-                onMouseLeave={(event) => {
-                  onMouseLeave?.(entry, index, event);
-                }}
-                style={mergedLabelStyle}
-              >
-                <LegendIcon
-                  entry={entry}
-                  iconSize={iconSize}
-                  iconType={iconType}
-                  inactiveColor={inactiveColor}
-                />
-                <span className="recharts-legend-item-text" css={legendTextCSS}>
-                  <Truncate maxWidth="100%" title={label}>
-                    {renderedLabel}
-                  </Truncate>
-                </span>
-              </span>
-            ) : (
-              <button
-                aria-label={getLegendItemAriaLabel({
-                  isHidden,
-                  label,
-                })}
-                aria-pressed={!isHidden}
-                css={legendButtonCSS}
-                data-inactive={isHidden ? true : undefined}
-                onClick={(event) => {
-                  onClick?.(entry, index, event);
-                }}
-                onMouseEnter={(event) => {
-                  onMouseEnter?.(entry, index, event);
-                }}
-                onMouseLeave={(event) => {
-                  onMouseLeave?.(entry, index, event);
-                }}
-                style={mergedLabelStyle}
-                title={label}
-                type="button"
-              >
-                <LegendIcon
-                  entry={entry}
-                  iconSize={iconSize}
-                  iconType={iconType}
-                  inactiveColor={inactiveColor}
-                />
-                <span className="recharts-legend-item-text" css={legendTextCSS}>
-                  <Truncate maxWidth="100%" title={label}>
-                    {renderedLabel}
-                  </Truncate>
-                </span>
-              </button>
-            )}
-          </li>
-        );
-      })}
+      {items}
+      {resetButton && <li css={legendItemCSS}>{resetButton}</li>}
     </ul>
   );
 }
@@ -483,6 +550,7 @@ function InteractiveLegendContent({
   hiddenDataKeys,
   onClick,
   onToggleDataKey,
+  onShowAll,
   payload,
   additionalLegendItems,
   ...contentProps
@@ -490,6 +558,10 @@ function InteractiveLegendContent({
   const enhancedPayload = getEnhancedPayload({
     hiddenDataKeys,
     payload: [...(payload ?? []), ...(additionalLegendItems ?? [])],
+  });
+  const interactiveDataKeys = (enhancedPayload ?? []).flatMap((item) => {
+    const key = getInteractiveDataKey(item.dataKey);
+    return key != null && item.type !== "none" ? [key] : [];
   });
   const onLegendItemClick = (
     entry: LegendPayload,
@@ -499,12 +571,30 @@ function InteractiveLegendContent({
     onClick?.(entry, index, event);
     const dataKey = getInteractiveDataKey(entry.dataKey);
     if (dataKey != null && !event.defaultPrevented) {
-      onToggleDataKey(dataKey);
+      if (event.shiftKey) {
+        if (entry.type === "none") {
+          return;
+        }
+        onToggleDataKey({ dataKey, isolateDataKeys: interactiveDataKeys });
+      } else {
+        onToggleDataKey({ dataKey });
+      }
     }
   };
 
   return renderBaseLegendContent({
     baseContent,
+    // Only offer a reset when a series in this legend is hidden; stale hidden
+    // keys from series that left the chart are cleared by it but don't show it.
+    resetButton: interactiveDataKeys.some((key) => hiddenDataKeys.has(key)) ? (
+      <button
+        css={[legendButtonCSS, { textDecoration: "underline" }]}
+        type="button"
+        onClick={onShowAll}
+      >
+        Show all
+      </button>
+    ) : null,
     contentProps: {
       ...contentProps,
       content: baseContent,
@@ -528,8 +618,14 @@ export function useInteractiveLegend({
     dataKey: InteractiveLegendDataKey | null | undefined
   ) => dataKey != null && hiddenDataKeys.has(dataKey);
 
-  const toggleDataKey = (dataKey: InteractiveLegendDataKey) => {
+  const toggleDataKey = ({
+    dataKey,
+    isolateDataKeys,
+  }: ToggleDataKeyOptions) => {
     setHiddenDataKeys((currentHiddenDataKeys) => {
+      if (isolateDataKeys) {
+        return new Set(isolateDataKeys.filter((key) => key !== dataKey));
+      }
       const nextHiddenDataKeys = new Set(currentHiddenDataKeys);
       if (nextHiddenDataKeys.has(dataKey)) {
         nextHiddenDataKeys.delete(dataKey);
@@ -539,8 +635,9 @@ export function useInteractiveLegend({
       return nextHiddenDataKeys;
     });
   };
+  const showAll = () => setHiddenDataKeys(new Set());
 
-  return { hiddenDataKeys, isDataKeyHidden, toggleDataKey };
+  return { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll };
 }
 
 /**
@@ -553,6 +650,7 @@ export function InteractiveLegend({
   content,
   hiddenDataKeys,
   onToggleDataKey,
+  onShowAll,
   additionalLegendItems,
   ...legendProps
 }: InteractiveLegendProps) {
@@ -564,6 +662,7 @@ export function InteractiveLegend({
           baseContent={content}
           hiddenDataKeys={hiddenDataKeys}
           onToggleDataKey={onToggleDataKey}
+          onShowAll={onShowAll}
           additionalLegendItems={additionalLegendItems}
         />
       }

@@ -131,7 +131,6 @@ const TABS_CONFIG = {
   1: "examples",
   2: "evaluators",
   3: "metrics",
-  4: "versions",
 } as const;
 
 const TABS_LIST = Object.values(TABS_CONFIG);
@@ -243,16 +242,18 @@ function DatasetPageContent({
       >
         <TabList>
           <Tab id="experiments">
-            Experiments <Counter>{dataset.experimentCount}</Counter>
+            Experiments{" "}
+            <Counter variant="quiet" count={dataset.experimentCount ?? null} />
           </Tab>
           <Tab id="examples">
-            Examples <Counter>{dataset.exampleCount}</Counter>
+            Examples{" "}
+            <Counter variant="quiet" count={dataset.exampleCount ?? null} />
           </Tab>
           <Tab id="evaluators">
-            Evaluators <Counter>{dataset.evaluatorCount}</Counter>
+            Evaluators{" "}
+            <Counter variant="quiet" count={dataset.evaluatorCount ?? null} />
           </Tab>
           <Tab id="metrics">Metrics</Tab>
-          <Tab id="versions">Versions</Tab>
         </TabList>
         <LazyTabPanel id="experiments">
           <Suspense
@@ -289,11 +290,6 @@ function DatasetPageContent({
               )
             }
           >
-            <Outlet />
-          </Suspense>
-        </LazyTabPanel>
-        <LazyTabPanel id="versions">
-          <Suspense fallback={<TableSkeleton rowCount="fill" />}>
             <Outlet />
           </Suspense>
         </LazyTabPanel>

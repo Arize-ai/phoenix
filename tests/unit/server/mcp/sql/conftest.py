@@ -7,7 +7,7 @@ from typing import AsyncIterator, cast
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import URL, Table, text
+from sqlalchemy import URL, Table, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from phoenix.db import models
@@ -42,20 +42,22 @@ async def _seed_analytics_rows(conn: AsyncConnection) -> None:
     # cleanly against an empty table. The values are chosen so those show
     # up: distinct span kinds, a parent link, sub-second durations, token
     # counts, and the two JSON paths the manifest advertises.
-    await conn.execute(
-        cast(Table, models.Trace.__table__).insert(),
-        {
-            "project_rowid": 1,
-            "trace_id": "trace-1",
-            "start_time": datetime(2024, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
-            "end_time": datetime(2024, 1, 1, 0, 0, 2, tzinfo=timezone.utc),
-        },
-    )
+    trace_rowid = (
+        await conn.execute(
+            cast(Table, models.Trace.__table__).insert().returning(models.Trace.id),
+            {
+                "project_rowid": 1,
+                "trace_id": "trace-1",
+                "start_time": datetime(2024, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
+                "end_time": datetime(2024, 1, 1, 0, 0, 2, tzinfo=timezone.utc),
+            },
+        )
+    ).scalar_one()
     await conn.execute(
         cast(Table, models.Span.__table__).insert(),
         [
             {
-                "trace_rowid": 1,
+                "trace_rowid": trace_rowid,
                 "span_id": "span-1",
                 "parent_id": None,
                 "name": "root",
@@ -73,7 +75,7 @@ async def _seed_analytics_rows(conn: AsyncConnection) -> None:
                 "llm_token_count_completion": None,
             },
             {
-                "trace_rowid": 1,
+                "trace_rowid": trace_rowid,
                 "span_id": "span-2",
                 "parent_id": "span-1",
                 "name": "llm call",
@@ -91,7 +93,7 @@ async def _seed_analytics_rows(conn: AsyncConnection) -> None:
                 "llm_token_count_completion": 12,
             },
             {
-                "trace_rowid": 1,
+                "trace_rowid": trace_rowid,
                 "span_id": "span-3",
                 "parent_id": "span-1",
                 "name": "tool call",
@@ -113,10 +115,13 @@ async def _seed_analytics_rows(conn: AsyncConnection) -> None:
     # One annotation, so the liveness case that joins span_annotations to
     # spans has something to join. Without it that case returns no rows and
     # proves only that the statement parsed.
+    llm_span_rowid = await conn.scalar(
+        select(models.Span.id).where(models.Span.span_id == "span-2")
+    )
     await conn.execute(
         cast(Table, models.SpanAnnotation.__table__).insert(),
         {
-            "span_rowid": 2,
+            "span_rowid": llm_span_rowid,
             "name": "correctness",
             "label": "good",
             "score": 0.9,

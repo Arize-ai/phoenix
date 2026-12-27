@@ -23,7 +23,7 @@ from evals.pxi.harness.agent_task import (
     flush_agent_telemetry,
 )
 from evals.pxi.rowstate import SCHEMA_VERSION, row_state
-from phoenix.client.pytest.plugin import _get_state  # pyright: ignore[reportPrivateUsage]
+from phoenix.client.pytest._plugin import _get_state  # pyright: ignore[reportPrivateUsage]
 
 RESULTS_PATH_ENV = "PXI_EVAL_RESULTS_PATH"
 DEFAULT_RESULTS_PATH = "pxi-eval-results.json"

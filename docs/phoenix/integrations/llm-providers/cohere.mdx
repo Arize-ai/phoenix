@@ -1,15 +1,73 @@
 ---
 title: "Cohere"
-sidebarTitle: "Overview"
-description: Cohere builds enterprise-grade large language models for chat, search, and retrieval-augmented generation.
+description: "Trace every chat call your app makes through the Cohere v2 Python client."
 ---
 
-![Cohere](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-cohere.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-cohere) |
 
-<Card title="Website" href="https://cohere.com/" icon="globe" horizontal>
-  [](https://cohere.com/)
-</Card>
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        The instrumentor requires `cohere` 5.13.0 or later.
 
-<Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/cohere.avif" href="/docs/phoenix/integrations/llm-providers/cohere/cohere-tracing" title="Cohere Tracing"/>
-</Columns>
+        {/* install: examples/docs/cohere/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-cohere cohere
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. Then turn on the `CohereInstrumentor`:
+
+        {/* snippet: examples/docs/cohere/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from openinference.instrumentation.cohere import CohereInstrumentor
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "cohere-app"),
+        )
+
+        CohereInstrumentor().instrument(tracer_provider=tracer_provider)
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set `CO_API_KEY`. The client reads it from the environment.
+
+        ```bash
+        export CO_API_KEY=[your_key_here]
+        ```
+
+        Call Cohere as usual:
+
+        {/* snippet: examples/docs/cohere/python/app.py#run */}
+        ```python app.py
+        import cohere
+
+        co = cohere.ClientV2()
+        response = co.chat(
+            model="command-a-03-2025",
+            messages=[cohere.UserChatMessageV2(content="Why is the sky blue?")],
+        )
+        for item in response.message.content or []:
+            if isinstance(item, cohere.TextAssistantMessageResponseContentItem):
+                print(item.text)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each chat call is an LLM span with the input messages, the output message, the invocation parameters, the tool definitions and tool calls, and the token counts from Cohere's `usage.tokens`. For another example, see the [instrumentor's chat script](https://github.com/Arize-ai/openinference/blob/main/python/instrumentation/openinference-instrumentation-cohere/examples/chat.py).
+
+        The instrumentor traces the `chat` and `chat_stream` methods of the Cohere **v2** client, `cohere.ClientV2` and `cohere.AsyncClientV2`. A streamed call finishes its span when the returned iterator is exhausted, with the accumulated output message, tool calls and token counts.
+
+        These calls are **not** traced and produce no spans:
+
+        * The v1 client (`cohere.Client`)
+        * The embed, rerank and classify endpoints
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>

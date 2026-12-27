@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How an LLM judge turns a span into an annotation</title>
+<meta name="description" content="An LLM evaluator named correctness scores one span. The span's input, Who wrote Hamlet?, and its output, Shakespeare., fill the input and output variables of the evaluator's prompt template. The judge LLM reads the rendered prompt and returns the label correct with an explanation: Shakespeare wrote Hamlet. The evaluator's choices map the label to a score: correct is 1.0 and incorrect is 0.0. The label, the score, and the explanation are recorded on the span as a correctness annotation.">
+<meta name="diagram-wide" content="680x292">
+<meta name="diagram-narrow" content="340x694">
+<meta name="diagram-stills" content="2.4,5.4,6.6,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--line-soft); }
+  .flow { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow { fill: var(--t3); }
+  .packet { fill: var(--accent); }
+  .name { font-size: 13px; fill: var(--t1); }
+  .value { font-family: var(--mono); font-size: 11px; fill: var(--t1); }
+  .slot { fill: var(--chip); }
+  .slot-active { fill: var(--accent-soft); }
+  .best { fill: var(--accent-soft); }
+  .dot { fill: var(--t3); }
+  .ann { fill: var(--accent-soft); }
+  .ann-text { font-family: var(--mono); font-size: 10px; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp, marker } = Diagram;
+
+// The built-in correctness evaluator: its template reads {{input}} and {{output}},
+// and its choices map correct to 1.0 and incorrect to 0.0.
+const NAME = "correctness";
+const RECORD = [
+  { key: "input", kicker: "INPUT", value: "Who wrote Hamlet?" },
+  { key: "output", kicker: "OUTPUT", value: "Shakespeare." },
+];
+const QUESTION = "Is the output correct or incorrect?";
+const LABEL = "correct";
+const EXPLANATION = "Shakespeare wrote Hamlet.";
+const CHOICES = [
+  { label: "correct", score: "1.0" },
+  { label: "incorrect", score: "0.0" },
+];
+
+const T = {
+  fill: [[0.5, 1.5], [1.7, 2.7]],
+  send: [3.0, 3.7],
+  think: [3.7, 4.6],
+  label: [4.6, 5.0],
+  explain: [4.9, 5.3],
+  map: [5.6, 6.2],
+  pick: [6.2, 6.6],
+  back: [6.9, 7.9],
+  chip: [7.9, 8.3],
+  note: [8.2, 8.6],
+};
+const DURATION = 9.6;
+
+const PAD = 16;
+const GAP = 40; // Between stacked rows of boxes: room for the kicker and a connector.
+const KICKER_GAP = 10;
+const ARROW_GAP = 4;
+const SLOT_H = 22;
+const ROW_H = 32;
+
+/** The point at progress p along a polyline. */
+function pointAt(points, p) {
+  const lengths = points.slice(1).map((point, i) => Math.hypot(point[0] - points[i][0], point[1] - points[i][1]));
+  let remaining = p * lengths.reduce((sum, length) => sum + length, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (remaining <= lengths[i] || i === lengths.length - 1) {
+      const local = lengths[i] === 0 ? 0 : clamp(remaining / lengths[i]);
+      return [lerp(points[i][0], points[i + 1][0], local), lerp(points[i][1], points[i + 1][1], local)];
+    }
+    remaining -= lengths[i];
+  }
+  return points[points.length - 1];
+}
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const text = (attrs, parent = svg) => el("text", attrs, parent);
+    const measure = (cls, value) => {
+      const node = text({ class: cls, text: value });
+      const length = node.getComputedTextLength();
+      node.remove();
+      return length;
+    };
+
+    // Content widths, measured so every box fits its widest content plus padding.
+    const kickerW = (value) => measure("kicker", value);
+    const fieldW = Math.max(...RECORD.map((field) => Math.max(measure("body", field.value), kickerW(field.kicker))));
+    const slotKickerW = Math.max(...RECORD.map((field) => kickerW(field.kicker)));
+    const slotW = Math.max(...RECORD.map((field) => Math.max(measure("body", field.value), measure("chip-text", `{{${field.key}}}`)))) + 16;
+    const annText = `${NAME} · ${LABEL} · ${CHOICES[0].score}`;
+    const annW = measure("ann-text", annText) + 30;
+    const noteW = measure("body", EXPLANATION);
+    const labelW = Math.max(...CHOICES.map((choice) => measure("value", choice.label)));
+    const scoreW = Math.max(...CHOICES.map((choice) => measure("value", choice.score)));
+    const arrowW = measure("body", "→");
+    const rowContentW = 16 + labelW + 16 + arrowW + 8 + scoreW + 16;
+
+    const templateW = Math.max(measure("body", QUESTION), slotKickerW + 14 + slotW) + 2 * PAD + 2;
+    const judgeW = Math.max(noteW, kickerW("EXPLANATION"), kickerW("LABEL") + 12 + measure("value", LABEL) + 16) + 2 * PAD + 2;
+    const choicesW = rowContentW + 2 * 12;
+
+    const SPAN_H = 106;
+    const TEMPLATE_H = 110;
+    const JUDGE_H = narrow ? 100 : TEMPLATE_H;
+    const box = {};
+    box.span = { x: 0, y: 36, w: width, h: SPAN_H };
+    const lowerY = box.span.y + SPAN_H + GAP;
+    if (narrow) {
+      box.template = { x: 0, y: lowerY, w: width, h: TEMPLATE_H };
+      box.judge = { x: 0, y: box.template.y + TEMPLATE_H + GAP, w: width, h: JUDGE_H };
+      box.choices = { x: 0, y: box.judge.y + JUDGE_H + GAP, w: width, h: ROW_H + 2 * PAD };
+      box.result = { x: 0, y: box.choices.y + box.choices.h + GAP, w: width, h: 118 };
+    } else {
+      // One row, its columns sized to content; the leftover width goes to the two gutters.
+      const gutter = (width - templateW - judgeW - choicesW) / 2;
+      box.template = { x: 0, y: lowerY, w: templateW, h: TEMPLATE_H };
+      box.judge = { x: templateW + gutter, y: lowerY, w: judgeW, h: JUDGE_H };
+      box.choices = { x: width - choicesW, y: lowerY, w: choicesW, h: TEMPLATE_H };
+    }
+
+    const frame = (b, kicker) => {
+      text({ class: "kicker", x: b.x, y: b.y - KICKER_GAP, text: kicker });
+      el("rect", { class: "box", x: b.x + 0.5, y: b.y + 0.5, width: b.w - 1, height: b.h - 1, rx: 10 }, svg);
+    };
+    // The span's header row: its name and kind chip.
+    const header = (b) => {
+      el("rect", { class: "row", x: b.x + 12, y: b.y + 12, width: b.w - 24, height: 30, rx: 6 }, svg);
+      text({ class: "name", x: b.x + 12 + PAD, y: b.y + 31.5, text: "chat" });
+      el("rect", { class: "chip", x: b.x + b.w - 12 - 12 - 40, y: b.y + 19, width: 40, height: 16, rx: 4 }, svg);
+      text({ class: "chip-text", x: b.x + b.w - 12 - 12 - 20, y: b.y + 30.5, "text-anchor": "middle", text: "LLM" });
+    };
+
+    // Span: the record that the evaluator reads.
+    const sp = box.span;
+    frame(sp, "SPAN");
+    header(sp);
+    const fieldPos = RECORD.map((field, i) => ({ x: sp.x + PAD + i * (fieldW + 32), kickerY: sp.y + 66, valueY: sp.y + 86 }));
+    const fields = RECORD.map((field, i) => {
+      const pos = fieldPos[i];
+      text({ class: "kicker", x: pos.x, y: pos.kickerY, text: field.kicker });
+      return text({ class: "body", x: pos.x, y: pos.valueY, text: field.value });
+    });
+
+    // Where the annotation lands: in the span in the wide layout, in the span's own row below in the narrow one.
+    let ann;
+    if (narrow) {
+      const rs = box.result;
+      frame(rs, "SPAN ANNOTATIONS");
+      header(rs);
+      ann = { x: rs.x + PAD, chipY: rs.y + 56, noteX: rs.x + PAD, noteY: rs.y + 98 };
+    } else {
+      const groupW = annW + 16 + noteW;
+      const ax = sp.x + sp.w - PAD - groupW;
+      text({ class: "kicker", x: ax, y: sp.y + 66, text: "ANNOTATIONS" });
+      ann = { x: ax, chipY: sp.y + 72, noteX: ax + annW + 16, noteY: sp.y + 86 };
+    }
+    const chipH = 20;
+    const placeholder = el("rect", { class: "row", x: ann.x, y: ann.chipY, width: annW, height: chipH, rx: 4 }, svg);
+    const chip = el("g", { opacity: 0 }, svg);
+    el("rect", { class: "ann", x: ann.x, y: ann.chipY, width: annW, height: chipH, rx: 4 }, chip);
+    text({ class: "ann-text", x: ann.x + 20, y: ann.chipY + 13.5, text: annText }, chip);
+    const chipMark = marker({ cx: ann.x + 10, cy: ann.chipY + chipH / 2, size: 4.5, parent: svg });
+    const note = text({ class: "body", x: ann.noteX, y: ann.noteY, text: EXPLANATION, opacity: 0 });
+
+    // Prompt template: each variable is a slot that the record fills.
+    const tp = box.template;
+    frame(tp, "PROMPT TEMPLATE");
+    text({ class: "body", x: tp.x + PAD, y: tp.y + 28, text: QUESTION });
+    const slotX = tp.x + PAD + slotKickerW + 14;
+    const slots = RECORD.map((field, i) => {
+      const y = tp.y + 42 + i * 30;
+      text({ class: "kicker", x: tp.x + PAD, y: y + 15, text: field.kicker });
+      const empty = el("g", {}, svg);
+      const token = el("rect", { class: "slot", x: slotX, y, height: SLOT_H, rx: 4 }, empty);
+      const tokenText = text({ class: "chip-text", x: slotX + 8, y: y + 14.5, text: `{{${field.key}}}` }, empty);
+      token.setAttribute("width", tokenText.getComputedTextLength() + 16);
+      const filled = el("g", { opacity: 0 }, svg);
+      const base = el("rect", { class: "slot", x: slotX, y, height: SLOT_H, rx: 4 }, filled);
+      const active = el("rect", { class: "slot-active", x: slotX, y, height: SLOT_H, rx: 4 }, filled);
+      const valueText = text({ class: "body", x: slotX + 8, y: y + 15.5, text: field.value }, filled);
+      const valueWidth = valueText.getComputedTextLength() + 16;
+      base.setAttribute("width", valueWidth);
+      active.setAttribute("width", valueWidth);
+      return { empty, filled, active, valueText, target: [slotX + 8, y + 15.5] };
+    });
+    // The value that travels from the span field to its slot.
+    const ghosts = RECORD.map((field) => text({ class: "body", text: field.value, opacity: 0, style: "fill: var(--accent)" }));
+
+    // Choices: the map from each label to its score.
+    const ch = box.choices;
+    const rowW = narrow ? (ch.w - 24 - 12) / 2 : ch.w - 24;
+    const rowTop = narrow ? ch.y + PAD : ch.y + (ch.h - (2 * ROW_H + 8)) / 2;
+    const rowAt = (i) => (narrow ? { x: ch.x + 12 + i * (rowW + 12), y: rowTop } : { x: ch.x + 12, y: rowTop + i * (ROW_H + 8) });
+
+    // Judge LLM: reads the rendered prompt, returns a label and an explanation.
+    // In the wide layout its label sits level with the first choice, where the label goes next.
+    const jd = box.judge;
+    frame(jd, "JUDGE LLM");
+    const judgeTop = narrow ? jd.y + PAD : rowAt(0).y + ROW_H / 2 - 9;
+    const dots = [0, 1, 2].map((i) => el("circle", { class: "dot", cx: jd.x + jd.w / 2 - 12 + i * 12, cy: jd.y + jd.h / 2, r: 3, opacity: 0 }, svg));
+    const response = el("g", { opacity: 0 }, svg);
+    text({ class: "kicker", x: jd.x + PAD, y: judgeTop + 13, text: "LABEL" }, response);
+    const labelX = jd.x + PAD + kickerW("LABEL") + 12;
+    const labelChip = el("rect", { class: "chip", x: labelX, y: judgeTop, height: 18, rx: 4 }, response);
+    const labelText = text({ class: "value", x: labelX + 8, y: judgeTop + 13, text: LABEL }, response);
+    labelChip.setAttribute("width", labelText.getComputedTextLength() + 16);
+    const explanation = el("g", { opacity: 0 }, svg);
+    text({ class: "kicker", x: jd.x + PAD, y: judgeTop + 44, text: "EXPLANATION" }, explanation);
+    text({ class: "body", x: jd.x + PAD, y: judgeTop + 64, text: EXPLANATION }, explanation);
+
+    frame(ch, "CHOICES");
+    const choiceRows = CHOICES.map((choice, i) => {
+      const { x, y } = rowAt(i);
+      const g = el("g", {}, svg);
+      const fill = el("rect", { class: "row", x, y, width: rowW, height: ROW_H, rx: 6 }, g);
+      const labelNode = text({ class: "value", x: x + 16, y: y + 20, text: choice.label }, g);
+      const scoreNode = text({ class: "value", x: x + rowW - 16, y: y + 20, "text-anchor": "end", text: choice.score }, g);
+      text({ class: "body", x: x + rowW - 16 - scoreW - 8, y: y + 20.5, "text-anchor": "end", text: "→", style: "fill: var(--t3)" }, g);
+      return { fill, labelNode, scoreNode, x, y };
+    });
+
+    // Connectors: each starts and ends 4 px from the boxes it joins.
+    const link = (points) => {
+      el("path", { class: "flow", d: "M" + points.map((point) => point.join(" ")).join(" L") }, svg);
+      const [x1, y1] = points[points.length - 2];
+      const [x2, y2] = points[points.length - 1];
+      const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+      el("path", { class: "arrow", d: "M0 0 L-7 -4 L-7 4 Z", transform: `translate(${x2} ${y2}) rotate(${angle})` }, svg);
+      return points;
+    };
+    const down = (x, from, to) => link([[x, from.y + from.h + ARROW_GAP], [x, to.y - ARROW_GAP]]);
+    const up = (x, from, to) => link([[x, from.y - ARROW_GAP], [x, to.y + to.h + ARROW_GAP]]);
+    const right = (y, from, to) => link([[from.x + from.w + ARROW_GAP, y], [to.x - ARROW_GAP, y]]);
+    let toJudge, toChoices, toSpan;
+    if (narrow) {
+      // One spine, clear of the kickers on the left, landing on the first choice.
+      const spine = rowAt(0).x + rowW - 24;
+      down(spine, sp, tp);
+      toJudge = down(spine, tp, jd);
+      toChoices = down(spine, jd, ch);
+      toSpan = down(spine, ch, box.result);
+    } else {
+      down(tp.x + tp.w - 40, sp, tp);
+      toJudge = right(tp.y + tp.h / 2, tp, jd);
+      toChoices = right(rowAt(0).y + ROW_H / 2, jd, ch);
+      toSpan = up(ch.x + ch.w / 2 + 16, ch, sp);
+    }
+    const packet = el("circle", { class: "packet", r: 4, opacity: 0 }, svg);
+
+    return (t) => {
+      // The record fills the template, one variable at a time.
+      const settled = seg(t, T.send[0], T.send[0] + 0.4);
+      RECORD.forEach((field, i) => {
+        const [start, end] = T.fill[i];
+        const fly = ease(seg(t, start, end - 0.3));
+        const flying = t >= start && t < end - 0.3;
+        const from = [fieldPos[i].x, fieldPos[i].valueY];
+        const to = slots[i].target;
+        ghosts[i].setAttribute("x", lerp(from[0], to[0], fly));
+        ghosts[i].setAttribute("y", lerp(from[1], to[1], fly));
+        ghosts[i].setAttribute("opacity", flying ? 1 : 0);
+        fields[i].style.fill = flying ? "var(--accent)" : "";
+        slots[i].empty.setAttribute("opacity", 1 - seg(t, end - 0.6, end - 0.35));
+        slots[i].filled.setAttribute("opacity", seg(t, end - 0.32, end - 0.1));
+        // A filled slot is accent until the rendered prompt is sent, then settles to gray.
+        slots[i].active.setAttribute("opacity", 1 - settled);
+        slots[i].valueText.style.fill = settled < 0.5 ? "var(--accent)" : "";
+      });
+
+      // One packet: the rendered prompt to the judge, the label to the choices, the annotation to the span.
+      const legs = [[T.send, toJudge], [T.map, toChoices], [T.back, toSpan]];
+      const leg = legs.find(([[start, end]]) => t >= start && t < end);
+      if (leg) {
+        const [[start, end], points] = leg;
+        const [px, py] = pointAt(points, ease(seg(t, start, end)));
+        packet.setAttribute("cx", px);
+        packet.setAttribute("cy", py);
+        packet.setAttribute("opacity", 1);
+      } else {
+        packet.setAttribute("opacity", 0);
+      }
+
+      // The judge thinks, then answers.
+      const thinking = t >= T.think[0] && t < T.think[1];
+      dots.forEach((dot, i) => {
+        const pulse = 0.35 + 0.65 * Math.max(0, Math.sin((t - T.think[0]) * 7 - i * 0.9));
+        dot.setAttribute("opacity", thinking ? pulse : 0);
+      });
+      response.setAttribute("opacity", seg(t, ...T.label));
+      explanation.setAttribute("opacity", seg(t, ...T.explain));
+
+      // The label picks its score from the choices.
+      const pick = seg(t, ...T.pick);
+      const row = choiceRows[0];
+      row.fill.style.fill = pick > 0.5 ? "var(--accent-soft)" : "";
+      row.labelNode.style.fill = pick > 0.5 ? "var(--accent)" : "";
+      row.scoreNode.style.fill = pick > 0.5 ? "var(--accent)" : "";
+
+      // The annotation lands on the span.
+      const landed = ease(seg(t, ...T.chip));
+      chip.setAttribute("opacity", landed);
+      chip.setAttribute("transform", `translate(0 ${lerp(-4, 0, landed)})`);
+      chipMark.setAttribute("opacity", landed);
+      chipMark.setAttribute("transform", `translate(0 ${lerp(-4, 0, landed)})`);
+      placeholder.setAttribute("opacity", 1 - landed);
+      note.setAttribute("opacity", seg(t, ...T.note));
+    };
+  },
+});
+</script>
+</body>
+</html>

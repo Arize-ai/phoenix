@@ -1,9 +1,12 @@
-"""Keep fenced code blocks in the docs identical to runnable example files.
+# /// script
+# requires-python = ">=3.11"
+# ///
+"""Keep fenced code blocks in the docs identical to the runnable docs examples.
 
 A fenced block in an ``.mdx`` file is pinned to a source file by a marker
 comment on the line directly before the fence::
 
-    {/* snippet: examples/quickstarts/python/observe.py#register */}
+    {/* snippet: examples/docs/quickstarts/python/observe.py#register */}
     ```python
     ...
     ```
@@ -14,28 +17,58 @@ file; without ``#name`` the whole file is used. The region is dedented, then
 indented to match the fence, so blocks nested inside ``<Tab>`` or ``<Step>``
 render correctly.
 
+An ``install`` marker renders the install command for an example from its
+manifest instead::
+
+    {/* install: examples/docs/anthropic/python/pyproject.toml */}
+    ```bash
+    pip install arize-phoenix-otel openinference-instrumentation-anthropic anthropic
+    ```
+
+The manifest's file name picks the command: ``pyproject.toml`` renders
+``pip install`` with its ``[project] dependencies``, or with the dependency
+group that ``#name`` selects, ``package.json`` renders
+``npm install`` with its ``dependencies``, and ``go.mod`` renders one
+``go get`` per direct requirement. Phoenix packages (a ``[tool.uv.sources]``
+entry, ``workspace:`` or ``catalog:``) render as bare names, so readers get the
+latest release. A third-party requirement renders bare when it only sets a
+lower bound (``>=``, npm's ``^``, every Go requirement), which is what the
+package manager installs by default, and as written when it pins tighter.
+
 Run with no arguments to rewrite the docs from the examples (``make
 sync-docs-snippets``). Run with ``--check`` to exit non-zero listing every
-block that differs (``make check-docs-snippets``). The runnable files live in
-``examples/quickstarts/``; edit and run them there, then sync.
+block that differs (``make check-docs-snippets``). The examples live in
+``examples/docs/`` and ``js/examples/docs/``; edit and run them there, then
+sync.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import shlex
 import sys
 import textwrap
+import tomllib
 from functools import lru_cache
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCS_ROOT = REPO_ROOT / "docs"
 
-MARKER = re.compile(r"^\s*\{/\*\s*snippet:\s*(?P<path>[^#\s]+)(?:#(?P<region>[\w-]+))?\s*\*/\}\s*$")
+MARKER = re.compile(
+    r"^\s*\{/\*\s*(?P<kind>snippet|install):\s*(?P<path>[^#\s]+)(?:#(?P<region>[\w-]+))?\s*\*/\}\s*$"
+)
 REGION_LINE = re.compile(r"^\s*(?:#|//)\s*docs:(?P<kind>start|end)\s+(?P<name>[\w-]+)\s*$")
 FENCE_OPEN = re.compile(r"^(?P<indent>\s*)```\S")
 FENCE_CLOSE = re.compile(r"^\s*```\s*$")
+PYTHON_REQUIREMENT = re.compile(
+    r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)\s*(?P<extras>\[[^\]]*\])?\s*(?P<rest>.*)$"
+)
+GO_REQUIRE_BLOCK_OPEN = re.compile(r"^require\s*\($")
+GO_REQUIRE_LINE = re.compile(r"^require\s+(?P<body>[^(\s].*)$")
+NPM_BARE_SPECS = re.compile(r"^(workspace:.*|catalog:.*|\^.*|\*|latest|)$")
 
 
 class SnippetError(Exception):
@@ -72,6 +105,127 @@ def load_region(path: str, region: str | None) -> list[str]:
     return textwrap.dedent("\n".join(body)).strip("\n").splitlines()
 
 
+def normalize_python_name(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def find_uv_sources(manifest: Path) -> set[str]:
+    """Return the normalized names that a ``[tool.uv.sources]`` entry resolves.
+
+    uv applies the workspace root's sources to every member, so this reads the
+    manifest's own table and the one of each enclosing workspace root. A project
+    that the root's ``exclude`` lists is not a member and gets none of its sources.
+    """
+    names: set[str] = set()
+    for directory in (manifest.parent, *manifest.parent.parents):
+        candidate = directory / "pyproject.toml"
+        if not candidate.exists():
+            continue
+        uv_table = tomllib.loads(candidate.read_text()).get("tool", {}).get("uv", {})
+        workspace = uv_table.get("workspace")
+        if workspace is not None and directory != manifest.parent:
+            excluded = {
+                path for pattern in workspace.get("exclude", []) for path in directory.glob(pattern)
+            }
+            if manifest.parent in excluded:
+                break
+        names.update(normalize_python_name(name) for name in uv_table.get("sources", {}))
+        if workspace is not None:
+            break
+        if directory == REPO_ROOT:
+            break
+    return names
+
+
+def format_python_requirement(requirement: str, sourced: set[str]) -> str:
+    match = PYTHON_REQUIREMENT.match(requirement.strip())
+    if not match:
+        raise SnippetError(f"cannot parse requirement {requirement!r}")
+    name = match.group("name") + (match.group("extras") or "")
+    rest = match.group("rest").strip()
+    if normalize_python_name(match.group("name")) in sourced or not rest:
+        return name
+    is_lower_bound = ";" not in rest and all(
+        clause.strip().startswith(">=") for clause in rest.split(",")
+    )
+    if is_lower_bound:
+        return name
+    return f"{name}{rest}"
+
+
+def render_pip_install(manifest: Path, group: str | None) -> list[str]:
+    document = tomllib.loads(manifest.read_text())
+    if group is None:
+        dependencies = document.get("project", {}).get("dependencies", [])
+    else:
+        dependencies = document.get("dependency-groups", {}).get(group, [])
+    if not dependencies or not all(isinstance(item, str) for item in dependencies):
+        table = "[project] dependencies" if group is None else f"dependency group '{group}'"
+        raise SnippetError(f"pyproject.toml has no {table} to install")
+    sourced = find_uv_sources(manifest)
+    packages = [format_python_requirement(requirement, sourced) for requirement in dependencies]
+    return [shlex.join(["pip", "install", *packages])]
+
+
+def render_npm_install(manifest: Path) -> list[str]:
+    dependencies: dict[str, str] = json.loads(manifest.read_text()).get("dependencies", {})
+    if not dependencies:
+        raise SnippetError("package.json has no dependencies")
+    packages = [
+        name if NPM_BARE_SPECS.match(spec.strip()) else f"{name}@{spec.strip()}"
+        for name, spec in dependencies.items()
+    ]
+    return [shlex.join(["npm", "install", *packages])]
+
+
+def render_go_get(manifest: Path) -> list[str]:
+    requirement_lines: list[str] = []
+    is_in_require_block = False
+    for line in manifest.read_text().splitlines():
+        stripped = line.strip()
+        if is_in_require_block:
+            if stripped == ")":
+                is_in_require_block = False
+            else:
+                requirement_lines.append(stripped)
+        elif GO_REQUIRE_BLOCK_OPEN.match(stripped):
+            is_in_require_block = True
+        elif match := GO_REQUIRE_LINE.match(stripped):
+            requirement_lines.append(match.group("body"))
+    modules = [
+        line.split()[0]
+        for line in requirement_lines
+        if line and not line.startswith("//") and "// indirect" not in line
+    ]
+    if not modules:
+        raise SnippetError("go.mod has no direct requirements")
+    return [f"go get {module}" for module in modules]
+
+
+def render_install(path: str, group: str | None) -> list[str]:
+    manifest = REPO_ROOT / path
+    if not manifest.exists():
+        raise SnippetError(f"{path}: file not found")
+    if manifest.name not in ("pyproject.toml", "package.json", "go.mod"):
+        raise SnippetError(f"{path}: install markers need a pyproject.toml, package.json or go.mod")
+    if group is not None and manifest.name != "pyproject.toml":
+        raise SnippetError(f"{path}: only a pyproject.toml install marker takes a #group")
+    try:
+        if manifest.name == "pyproject.toml":
+            return render_pip_install(manifest, group)
+        if manifest.name == "package.json":
+            return render_npm_install(manifest)
+        return render_go_get(manifest)
+    except (SnippetError, ValueError) as error:
+        raise SnippetError(f"{path}: {error}") from error
+
+
+def render_marker(marker: re.Match[str]) -> list[str]:
+    if marker.group("kind") == "install":
+        return render_install(marker.group("path"), marker.group("region"))
+    return load_region(marker.group("path"), marker.group("region"))
+
+
 def process(doc: Path, check: bool) -> tuple[int, list[str]]:
     """Return (markers seen, problems). In sync mode, also rewrite the file."""
     rel = doc.relative_to(REPO_ROOT)
@@ -102,7 +256,7 @@ def process(doc: Path, check: bool) -> tuple[int, list[str]]:
             break
         current = lines[body_start:index]
         try:
-            region = load_region(marker.group("path"), marker.group("region"))
+            region = render_marker(marker)
         except SnippetError as error:
             problems.append(f"{rel}:{fence_line}: {error}")
             out.extend(current)

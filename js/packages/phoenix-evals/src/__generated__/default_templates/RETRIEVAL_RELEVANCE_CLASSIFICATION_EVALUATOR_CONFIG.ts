@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const RETRIEVAL_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const RETRIEVAL_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "retrieval_relevance",
   description: "Determine whether the external information retrieved during a step is relevant to the request it was serving, regardless of the source (vector search, tool call, MCP server, or web search).",
   optimizationDirection: "MAXIMIZE",
@@ -61,4 +61,4 @@ Work through the retrieved information piece by piece, checking each part agains
   "relevant": 1,
   "irrelevant": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

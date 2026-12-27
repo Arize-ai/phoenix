@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import { expect, test } from "@playwright/test";
 
+import { waitForGraphQLToSettle } from "./utils/waitForGraphQLToSettle";
+
 /**
  * Helper to extract URLSearchParams from the current page URL.
  */
@@ -157,7 +159,7 @@ test.describe("Prompt Management", () => {
     page,
   }) => {
     const promptName = `many-versions-${randomUUID().slice(0, 8)}`;
-    // The versions list loads 50 versions per page, so this needs a second page
+    const versionsPageSize = 50;
     const numVersions = 60;
     for (let versionIndex = 1; versionIndex <= numVersions; versionIndex++) {
       const response = await page.request.post("/v1/prompts", {
@@ -185,10 +187,13 @@ test.describe("Prompt Management", () => {
     await expect(page.getByRole("heading", { name: promptName })).toBeVisible();
     const versionsTab = page.getByRole("tab", { name: /versions/i });
     await expect(versionsTab).toContainText(String(numVersions));
-    await versionsTab.click();
-
     const versionLinks = page.locator("a[href*='/versions/']");
-    await expect(versionLinks.first()).toBeVisible();
+    // Opening the tab refetches the prompt, and the list ignores a scroll to
+    // its end while that refetch is in flight.
+    const versionsTabSettled = waitForGraphQLToSettle(page);
+    await versionsTab.click();
+    await expect(versionLinks).toHaveCount(versionsPageSize);
+    await versionsTabSettled;
     await expect
       .poll(async () => {
         await versionLinks.last().scrollIntoViewIfNeeded();

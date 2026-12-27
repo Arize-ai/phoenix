@@ -1,0 +1,14 @@
+[project]
+name = "docs-example-llamaindex"
+version = "0.0.0"
+description = "Runnable code behind the LlamaIndex integration page."
+requires-python = ">=3.11, <3.16"
+dependencies = [
+  "arize-phoenix-otel",
+  "openinference-instrumentation-llama_index>=4.7.15",
+  "llama-index>=0.14.26",
+  "llama-index-llms-openai>=0.9.1",
+]
+
+[tool.uv]
+package = false

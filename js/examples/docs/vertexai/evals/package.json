@@ -1,0 +1,19 @@
+{
+  "name": "docs-example-vertexai-evals",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Evaluate with Vertex AI section.",
+  "scripts": {
+    "start": "tsx evals.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/google-vertex": "catalog:",
+    "@arizeai/phoenix-evals": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -10,7 +10,8 @@
 #   - inside an eval case whose prompt.md tags SKILL
 #   - inside evals/SKILL/ (a skill's case group, e.g. its README)
 #   - anything else in the plugin or the workflow (shared harness, mocks, manifest)
-# Paths that belong to another skill are ignored.
+# Paths that belong to another skill, and paths outside skills/, the plugin and
+# the workflow (server code, the app, other plugins), are ignored.
 set -euo pipefail
 
 skill="${1:?usage: leg_is_affected.sh <skill> < changed-paths}"
@@ -59,7 +60,7 @@ while IFS= read -r path; do
       echo true
       exit 0
       ;;
-    *)
+    "${plugin}/"* | .github/workflows/plugin-evals.yml)
       # The workflow file or other plugin files (manifest, .mcp.json, assets).
       echo true
       exit 0

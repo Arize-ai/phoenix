@@ -296,6 +296,7 @@ async def test_experiment_resolver_returns_is_baseline(
                     },
                     "dir": "asc",
                 },
+                "first": 50,
             },
             [1, 2, 3, 4, 5, 6],
             False,
@@ -316,6 +317,7 @@ async def test_experiment_resolver_returns_is_baseline(
                     },
                     "dir": "desc",
                 },
+                "first": 50,
             },
             [2, 1, 6, 5, 4, 3],
             False,
@@ -426,7 +428,7 @@ async def test_runs_resolver_returns_runs_for_experiment_in_expected_order(
     db: DbSessionFactory,
 ) -> None:
     query = """
-      query ($experimentId: ID!, $first: Int, $after: String, $sort: ExperimentRunSort) {
+      query ($experimentId: ID!, $first: Int!, $after: String, $sort: ExperimentRunSort) {
         experiment: node(id: $experimentId) {
           ... on Experiment {
             runs(first: $first, after: $after, sort: $sort) {
@@ -468,7 +470,7 @@ async def test_run_count_resolver_returns_correct_counts(
       query ($datasetId: ID!) {
         dataset: node(id: $datasetId) {
           ... on Dataset {
-            experiments {
+            experiments(first: 50) {
               edges {
                 experiment: node {
                   id
@@ -618,7 +620,7 @@ async def test_average_run_latency_resolver_returns_correct_values(
       query ($datasetId: ID!) {
         dataset: node(id: $datasetId) {
           ... on Dataset {
-            experiments {
+            experiments(first: 50) {
               edges {
                 experiment: node {
                   id
@@ -675,7 +677,7 @@ class TestExperimentAnnotationSummaries:
           query ($datasetId: ID!) {
             dataset: node(id: $datasetId) {
               ... on Dataset {
-                experiments {
+                experiments(first: 50) {
                   edges {
                     experiment: node {
                       id
@@ -785,7 +787,7 @@ class TestExperimentAnnotationSummaries:
           query ($datasetId: ID!, $annotationName: String) {
             dataset: node(id: $datasetId) {
               ... on Dataset {
-                experiments {
+                experiments(first: 50) {
                   edges {
                     experiment: node {
                       annotationSummaries(annotationName: $annotationName) {
@@ -858,7 +860,7 @@ class TestExperimentAnnotationSummaries:
           query ($datasetId: ID!, $includeLabelFractions: Boolean!) {
             dataset: node(id: $datasetId) {
               ... on Dataset {
-                experiments {
+                experiments(first: 50) {
                   edges {
                     experiment: node {
                       annotationSummaries(annotationName: "annotation-name-1") {
@@ -1092,7 +1094,7 @@ async def test_error_rate_returns_expected_values(
       query ($datasetId: ID!) {
         dataset: node(id: $datasetId) {
           ... on Dataset {
-            experiments {
+            experiments(first: 50) {
               edges {
                 experiment: node {
                   id

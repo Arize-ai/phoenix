@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c919c0a94e1279bb2ee28a5c25af531b>>
+ * @generated SignedSource<<22de2595067c5550b42715aaff09689a>>
  * @lightSyntaxTransform
  */
 
@@ -102,7 +102,13 @@ return {
             (v1/*:: as any*/),
             {
               "alias": "allExperiments",
-              "args": null,
+              "args": [
+                {
+                  "kind": "Literal",
+                  "name": "first",
+                  "value": 50
+                }
+              ],
               "concreteType": "ExperimentConnection",
               "kind": "LinkedField",
               "name": "experiments",
@@ -148,7 +154,7 @@ return {
                   "storageKey": null
                 }
               ],
-              "storageKey": null
+              "storageKey": "experiments(first:50)"
             }
           ],
           "type": "Dataset",
@@ -197,6 +203,6 @@ return {
 };
 })();
 
-(node as any).hash = "d537abb866a0b9218efdb7c5e1e2393c";
+(node as any).hash = "4da2ff096875936ef0ed54eded7a7516";
 
 export default node;

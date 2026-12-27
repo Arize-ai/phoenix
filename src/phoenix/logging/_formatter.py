@@ -67,3 +67,14 @@ class PhoenixJSONFormatter(logging.Formatter):
                 message[key] = val
 
         return message
+
+
+class PhoenixTextFormatter(logging.Formatter):
+    """Format records as one human-readable line, with trace correlation when present."""
+
+    def formatMessage(self, record: logging.LogRecord) -> str:
+        trace_id = getattr(record, "trace_id", None)
+        span_id = getattr(record, "span_id", None)
+        correlation = f" [trace_id={trace_id} span_id={span_id}]" if trace_id and span_id else ""
+        timestamp = self.formatTime(record)
+        return f"{timestamp} {record.levelname} {record.name}{correlation}: {record.message}"

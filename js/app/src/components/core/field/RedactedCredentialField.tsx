@@ -7,7 +7,9 @@ import { isRedacted, redactedPreviewText } from "@phoenix/utils/redactionUtils";
 import { TextField } from "./TextField";
 
 export interface RedactedCredentialFieldProps {
-  label: string;
+  /** Omit only when `aria-label` names the field, e.g. in a row of fields. */
+  label?: string;
+  "aria-label"?: string;
   placeholder?: string;
   description?: string;
   value: string | null | undefined;
@@ -32,6 +34,7 @@ export interface RedactedCredentialFieldProps {
  */
 export function RedactedCredentialField({
   label,
+  "aria-label": ariaLabel,
   placeholder,
   description,
   value,
@@ -54,6 +57,7 @@ export function RedactedCredentialField({
       type="password"
       size={size}
       name={name}
+      aria-label={ariaLabel}
       value={displayValue}
       onChange={onChange}
       onBlur={onBlur}
@@ -63,7 +67,7 @@ export function RedactedCredentialField({
       validationBehavior="aria"
       autoComplete="off"
     >
-      <Label>{label}</Label>
+      {label ? <Label>{label}</Label> : null}
       <AriaInput placeholder={inputPlaceholder} />
       {errorMessage ? (
         <FieldError>{errorMessage}</FieldError>

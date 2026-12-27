@@ -7,7 +7,7 @@ export const useEvaluatorInputVariables = () => {
   const context = useContext(EvaluatorInputVariablesContext);
   invariant(
     context,
-    "useEvaluatorsInputVariables must be used within LLMEvaluatorInputVariablesProvider or CodeEvaluatorInputVariablesProvider"
+    "useEvaluatorInputVariables must be used within an EvaluatorInputVariablesProvider"
   );
   return context;
 };

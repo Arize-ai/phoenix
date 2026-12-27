@@ -9,6 +9,7 @@ import {
   FEATURE_FLAGS_STORAGE_KEY,
   FILTER_HISTORY_STORAGE_KEY_PREFIX,
   PANEL_LAYOUT_STORAGE_KEY_PREFIX,
+  PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX,
   PREFERENCES_STORAGE_KEY,
   PROJECT_STORAGE_KEY_PREFIX,
   THEME_STORAGE_KEY,
@@ -76,6 +77,11 @@ describe("getLocalStorageStoreIdForKey", () => {
     expect(
       getLocalStorageStoreIdForKey(
         `${DRAWER_SIZE_STORAGE_KEY_PREFIX}trace-size-v2`
+      )
+    ).toBe("layout");
+    expect(
+      getLocalStorageStoreIdForKey(
+        `${PLAYGROUND_WORKSPACE_STORAGE_KEY_PREFIX}manual-v1`
       )
     ).toBe("layout");
     expect(

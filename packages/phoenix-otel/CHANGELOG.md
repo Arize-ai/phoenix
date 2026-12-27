@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.17.4](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.3...arize-phoenix-otel-v0.17.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* **otel:** forward batch configuration options in BatchSpanProcessor ([#18520](https://github.com/Arize-ai/phoenix/issues/18520)) ([fe85fae](https://github.com/Arize-ai/phoenix/commit/fe85faee319f79b3f31f28c71bed8c49b50aec3f))
+* **otel:** keep IPv6 brackets in the inferred gRPC collector endpoint ([#17820](https://github.com/Arize-ai/phoenix/issues/17820)) ([a676b54](https://github.com/Arize-ai/phoenix/commit/a676b5429ff826cab12726f5a63998c51f7bb85c))
+* **otel:** normalize scheme-less collector endpoint from environment ([#18546](https://github.com/Arize-ai/phoenix/issues/18546)) ([f545e42](https://github.com/Arize-ai/phoenix/commit/f545e42fc0b38503fa5653c1ef949567eb4c3cbe))
+* **phoenix-otel:** treat empty process env values as unset ([#17429](https://github.com/Arize-ai/phoenix/issues/17429)) ([86b9b5d](https://github.com/Arize-ai/phoenix/commit/86b9b5d9640d28fcb57eaefc34ca2dd85779d09c))
+
+
+### Documentation
+
+* remove roadmap links from READMEs ([#18685](https://github.com/Arize-ai/phoenix/issues/18685)) ([ab46816](https://github.com/Arize-ai/phoenix/commit/ab46816e11e878f5b5838b64cd9abdc4b0bef5bf))
+* remove Slack community links from READMEs ([#18109](https://github.com/Arize-ai/phoenix/issues/18109)) ([02ed180](https://github.com/Arize-ai/phoenix/commit/02ed1808d9fb82263e85479e6ae80310883fcc2b))
+
+## [0.17.3](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.2...arize-phoenix-otel-v0.17.3) (2026-11-06)
+
+
+### Bug Fixes
+
+* **otel, client, config:** parse .env.phoenix the same way in Python and TypeScript ([#17075](https://github.com/Arize-ai/phoenix/issues/17075)) ([67cc379](https://github.com/Arize-ai/phoenix/commit/67cc379f25062fa42f0d7d7f845f1fe9719116ba)), closes [#17048](https://github.com/Arize-ai/phoenix/issues/17048)
+* **otel:** pick the OTLP protocol once ([#17531](https://github.com/Arize-ai/phoenix/issues/17531)) ([0f5024c](https://github.com/Arize-ai/phoenix/commit/0f5024c740912a96414e8eec2afd80b376ec127b))
+* **otel:** show the header name in the URL-encoding warning ([#16428](https://github.com/Arize-ai/phoenix/issues/16428)) ([30949b8](https://github.com/Arize-ai/phoenix/commit/30949b840efd6e800bb14d7cd746c983a1763813))
+
+
+### Documentation
+
+* fix dead Read the Docs links ([#16967](https://github.com/Arize-ai/phoenix/issues/16967)) ([0fed1f4](https://github.com/Arize-ai/phoenix/commit/0fed1f431c65cf24f52ca8153d5ffd63ce04a1b2))
+
 ## [0.17.2](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.1...arize-phoenix-otel-v0.17.2) (2026-09-28)
 
 

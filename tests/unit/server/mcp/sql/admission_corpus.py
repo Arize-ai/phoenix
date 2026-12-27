@@ -18,6 +18,49 @@ class AdmissionCase:
 
 CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
+        sql=(
+            "SELECT SUM(latency_ms) OVER (ORDER BY start_time ROWS BETWEEN 1 PRECEDING "
+            "AND CURRENT ROW EXCLUDE CURRENT ROW) FROM spans"
+        ),
+        expect=AdmissionOutcome.ADMIT,
+        note="a window frame exclusion is a multi-word keyword",
+    ),
+    AdmissionCase(
+        sql='SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans',
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted EXTRACT field can become bare SQL when rendered",
+    ),
+    AdmissionCase(
+        sql='SELECT CAST(1 AS VARCHAR("10 (SELECT 1)"))',
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted type modifier can become bare SQL when rendered",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST(1 AS NUMERIC(10, (SELECT 1)))",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a type parameter must be an integer even when every child is allowed",
+    ),
+    AdmissionCase(
+        sql="SELECT INTERVAL '1 year, 2 months', INTERVAL '1 day, 02:00:00'",
+        expect=AdmissionOutcome.ADMIT,
+        note="PostgreSQL interval literals may separate their parts with commas",
+    ),
+    AdmissionCase(
+        sql="SELECT INTERVAL 1 + 2 DAY",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="the generator renders a non-literal duration as its first operand",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST('1' AS INTERVAL DAY), INTERVAL (1) DAY",
+        expect=AdmissionOutcome.ADMIT,
+        note="an interval type has no duration, and a parenthesized literal is still literal",
+    ),
+    AdmissionCase(
+        sql="SELECT EXTRACT('epoch' FROM INTERVAL '1 day 2 hours'), CAST(1 AS NUMERIC(10, 2))",
+        expect=AdmissionOutcome.ADMIT,
+        note="a quoted EXTRACT field, a multi-part interval and NUMERIC(10, 2) are admitted",
+    ),
+    AdmissionCase(
         sql="SELECT id FROM spans",
         expect=AdmissionOutcome.ADMIT,
         note="simple select against an allowlisted table",
@@ -388,6 +431,99 @@ CASES: tuple[AdmissionCase, ...] = (
         sql="SELECT count(*) FROM projects NATURAL JOIN traces",
         expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
         note="NATURAL JOIN leaves join keys implicit, so require ON",
+    ),
+    AdmissionCase(
+        sql="SELECT j.missing FROM jsonb_typeof('1') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="an allowed function with no declared outputs cannot supply a qualified field",
+    ),
+    AdmissionCase(
+        sql="SELECT j.missing FROM ROWS FROM (jsonb_each('{}')) AS j",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="ROWS FROM wraps the function in a source whose outputs Phoenix cannot verify",
+    ),
+    AdmissionCase(
+        sql="SELECT (lower('A')).missing",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a scalar expression has no record fields, even without a FROM clause",
+    ),
+    AdmissionCase(
+        sql="SELECT (CAST(name AS TEXT)).missing FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="casting a column to text does not make it a record",
+    ),
+    AdmissionCase(
+        sql="SELECT jsonb_each.missing FROM JSONB_EACH('{}')",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="an unaliased function uses its own name as the qualifier",
+    ),
+    AdmissionCase(
+        sql="SELECT j.ordinality FROM jsonb_array_elements('[]') WITH ORDINALITY AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="WITH ORDINALITY adds an output column",
+    ),
+    AdmissionCase(
+        sql="SELECT j.j FROM jsonb_path_query_first('{}', '$') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="a scalar function in FROM takes its unnamed output from the relation alias",
+    ),
+    AdmissionCase(
+        sql="SELECT j.ordinality FROM jsonb_array_elements('[]') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="ordinality is absent unless explicitly requested",
+    ),
+    AdmissionCase(
+        sql="SELECT j.missing FROM jsonb_array_elements_text('[]') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="PostgreSQL can resolve an unknown field on a function source as a call",
+    ),
+    AdmissionCase(
+        sql="SELECT j.value FROM spans s CROSS JOIN LATERAL jsonb_each(s.attributes) AS j(k, v)",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="a column alias replaces the original output name",
+    ),
+    AdmissionCase(
+        sql="SELECT (SELECT j.key) FROM jsonb_array_elements('[]') AS j",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="a correlated reference must name an output of the outer function",
+    ),
+    AdmissionCase(
+        sql="SELECT (SELECT j.value) FROM jsonb_array_elements('[1]') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="a correlated subquery can read an output of the outer function",
+    ),
+    AdmissionCase(
+        sql="SELECT (SELECT j.id FROM spans AS j LIMIT 1) FROM jsonb_array_elements('[1]') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="a local table alias shadows the outer function alias",
+    ),
+    AdmissionCase(
+        sql=(
+            "SELECT j.v, j.n FROM spans AS s CROSS JOIN LATERAL "
+            "jsonb_array_elements(jsonb_build_array(s.id)) WITH ORDINALITY AS j(v, n)"
+        ),
+        expect=AdmissionOutcome.ADMIT,
+        note="a lateral function can rename both its value and ordinality columns",
+    ),
+    AdmissionCase(
+        sql="SELECT j.value FROM jsonb_array_elements_text('[]') AS j",
+        expect=AdmissionOutcome.ADMIT,
+        note="array expansion exposes its named value output",
+    ),
+    AdmissionCase(
+        sql='SELECT j."K", j.value FROM spans s CROSS JOIN LATERAL jsonb_each(s.attributes) AS j("K")',
+        expect=AdmissionOutcome.ADMIT,
+        note="a partial output alias list leaves the remaining names intact",
+    ),
+    AdmissionCase(
+        sql="SELECT (jsonb_each('{}')).*",
+        expect=AdmissionOutcome.ADMIT,
+        note="a record wildcard projects both known JSON fields",
+    ),
+    AdmissionCase(
+        sql="SELECT (jsonb_each('{}')).missing",
+        expect=AdmissionOutcome.COLUMN_NOT_ALLOWED,
+        note="a field projected directly from a function must exist on its result",
     ),
     AdmissionCase(
         sql="SELECT (jsonb_each(attributes)).key FROM spans",

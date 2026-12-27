@@ -13,8 +13,8 @@ import pytest
 pytest.importorskip("litellm")
 from litellm import BadRequestError as LiteLLMBadRequestError
 
-from phoenix.evals.llm.adapters.litellm.adapter import LiteLLMAdapter
-from phoenix.evals.llm.adapters.litellm.client import LiteLLMClient
+from phoenix.evals.llm._adapters.litellm.adapter import LiteLLMAdapter
+from phoenix.evals.llm._adapters.litellm.client import LiteLLMClient
 from phoenix.evals.llm.types import ObjectGenerationMethod
 
 _SCHEMA = {"type": "object", "properties": {"label": {"type": "string"}}, "required": ["label"]}

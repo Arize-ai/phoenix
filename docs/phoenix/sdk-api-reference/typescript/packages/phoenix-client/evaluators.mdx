@@ -1,0 +1,426 @@
+---
+title: "Evaluators"
+---
+
+The evaluators module of `@arizeai/phoenix-client` creates evaluators and adds them to projects and datasets. An evaluator holds the prompt or the code. A [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview) runs it on new spans, traces, or sessions of a project. A [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) runs it on experiments that you run from the playground.
+
+A change to an evaluator applies to every project evaluator and dataset evaluator that uses it. Each function needs Phoenix server 23.0.0 or later, and throws against an older server.
+
+<section className="hidden" data-agent-context="relevant-source-files" aria-label="Relevant source files">
+  <h2>Relevant Source Files</h2>
+  <ul>
+    <li><code>src/evaluators/index.ts</code> for the exported helpers</li>
+    <li><code>src/types/evaluators.ts</code> for the evaluator, project evaluator, dataset evaluator, and patch shapes</li>
+    <li><code>src/errors.ts</code> for <code>HttpError</code> and problem details</li>
+  </ul>
+</section>
+
+## Evaluator types
+
+| Type | Create with | Dataset evaluator | Project evaluator | Edit and delete |
+|------|-------------|-------------------|-------------------|-----------------|
+| `llm` | `createEvaluator`, with an existing prompt version | Yes | Yes | `updateEvaluator`, `deleteEvaluator` |
+| `code` | `createEvaluator`, with its first version | Yes | Yes | `updateEvaluator`, `createCodeEvaluatorVersion`, `deleteEvaluator` |
+| `decision` | The Phoenix UI | Yes | Yes | The Phoenix UI |
+| `builtin` | Included in Phoenix | Yes | No | Not possible |
+
+Create the evaluator first, then add it to a project or a dataset by its `id`. For an LLM evaluator, create the prompt before the evaluator. Delete in the reverse order: the project evaluator or dataset evaluator, then the evaluator, then the prompt.
+
+## Errors
+
+A failed request throws an `HttpError`. `error.status` is the HTTP status. If the server explains the failure, `error.problem` holds its [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details. Otherwise `error.problem` is `undefined`, for example for a 401, or for a body from a proxy that is not JSON.
+
+```ts
+import { HttpError } from "@arizeai/phoenix-client";
+import { createEvaluator } from "@arizeai/phoenix-client/evaluators";
+
+try {
+  await createEvaluator({ evaluator });
+} catch (error) {
+  if (error instanceof HttpError && error.problem?.code === "already_exists") {
+    console.log("reusing", error.problem.existing_id);
+  } else {
+    throw error;
+  }
+}
+```
+
+| Field | Value |
+|-------|-------|
+| `code` | `validation_error`, `invalid_argument`, `not_found`, `already_exists`, `conflict`, `forbidden`, `insufficient_storage`, or `error`. `problem.type` is `urn:phoenix:problem:<code>`. New codes can be added: handle an unknown code by `error.status`. |
+| `reason` | A detail of some `conflict` errors. Handle an unknown reason by `code`. |
+| `existing_id` | With `already_exists`: the ID of the object that has the name. |
+| `current_version_id` | With `version_mismatch`: the ID of the current version, or `null` if the evaluator has none. |
+| `binding_counts` | With `still_bound`: `{ project: number, dataset: number }`, the number of project evaluators and dataset evaluators that use the evaluator. |
+| `detail` | A message for people. Branch on `code` and `reason`, not on `detail`. |
+
+| Reason | Cause | Action |
+|--------|-------|--------|
+| `still_bound` | You delete an evaluator that a project evaluator or a dataset evaluator uses. | Delete them first. |
+| `version_mismatch` | `expectedCurrentVersionId` is not the current version. | Get the evaluator again and compare before you retry. Do not retry with the version in the error, because another deploy can come first. |
+| `concurrent_change` | Another request changed the same object at the same time. | Send the same request again. |
+
+## List and read evaluators
+
+```ts
+import {
+  getEvaluator,
+  getEvaluators,
+} from "@arizeai/phoenix-client/evaluators";
+
+for (const evaluator of await getEvaluators({ type: "builtin" })) {
+  console.log(evaluator.id, evaluator.name);
+}
+
+const evaluator = await getEvaluator({ evaluatorId: "<evaluator-id>" });
+if (evaluator.type === "code") {
+  console.log(evaluator.current_version_id, evaluator.source_code);
+} else if (evaluator.type === "llm") {
+  // `selector.type` is `version` when pinned, or `latest` for an evaluator
+  // that follows the prompt's newest version
+  console.log(evaluator.prompt.selector, evaluator.prompt.resolved_prompt_version_id);
+}
+```
+
+`getEvaluators` gets every page. Each evaluator includes its current code or prompt, so pass `name` or `limit` to find one evaluator.
+
+## Create an LLM evaluator
+
+An LLM evaluator runs a version of a prompt. The prompt must have a tool for each output: a function with the name of the output and a `label` parameter that lists the labels. The model answers by calling the tool. An `explanation` parameter is optional and adds an explanation to the result. Set `tool_choice` to `one_or_more` so that the model must call the tool.
+
+```ts
+import { createEvaluator } from "@arizeai/phoenix-client/evaluators";
+import { createPrompt, promptVersion } from "@arizeai/phoenix-client/prompts";
+
+const judgePrompt = await createPrompt({
+  name: "cites-policy-judge",
+  version: {
+    ...promptVersion({
+      modelProvider: "OPENAI",
+      modelName: "gpt-4o-mini",
+      template: [
+        {
+          role: "user",
+          content: "Does this support reply cite the policy it relies on?\n\n{{output}}",
+        },
+      ],
+    }),
+    tools: {
+      type: "tools",
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "cites-policy",
+            parameters: {
+              type: "object",
+              properties: {
+                label: { type: "string", enum: ["yes", "no"] },
+                explanation: { type: "string" },
+              },
+              required: ["label"],
+            },
+          },
+        },
+      ],
+      tool_choice: { type: "one_or_more" },
+    },
+  },
+});
+
+const evaluator = await createEvaluator({
+  evaluator: {
+    type: "llm",
+    name: "cites-policy",
+    description: "Whether a support reply cites the policy it relies on",
+    prompt: {
+      selector: { type: "version", prompt_version_id: judgePrompt.id },
+    },
+    output_configs: [
+      {
+        type: "CATEGORICAL",
+        name: "cites-policy",
+        optimization_direction: "MAXIMIZE",
+        values: [
+          { label: "yes", score: 1 },
+          { label: "no", score: 0 },
+        ],
+      },
+    ],
+  },
+});
+```
+
+- Each output must be categorical and have its own name. Nothing checks the outputs or the `description` against the prompt. If the model does not call the tool of an output, or gives a label that is not in the list, that output fails.
+- The name must be unique among evaluators. A name in use returns `409` with `already_exists`.
+- `createEvaluator` adds the `evaluator` label to the prompt and a tag that pins the version. It does not change the prompt otherwise.
+
+## Create a code evaluator
+
+`createEvaluator` with `type: "code"` creates a code evaluator and its first version. `getSandboxConfigs` lists the sandboxes that it can run in. Use one whose `is_usable` is `true`.
+
+```ts
+import { readFile } from "node:fs/promises";
+
+import {
+  createEvaluator,
+  getSandboxConfigs,
+} from "@arizeai/phoenix-client/evaluators";
+
+const [sandbox] = (await getSandboxConfigs({ language: "PYTHON" })).filter(
+  (config) => config.is_usable
+);
+
+const evaluator = await createEvaluator({
+  evaluator: {
+    type: "code",
+    name: "response-length",
+    source_code: await readFile("evaluator.py", "utf8"),
+    language: "PYTHON",
+    sandbox_config_id: sandbox.id,
+    input_mapping: { literal_mapping: {}, path_mapping: { output: "output" } },
+    output_configs: [
+      { type: "CONTINUOUS", name: "score", optimization_direction: "MAXIMIZE" },
+    ],
+  },
+});
+```
+
+`output_configs` needs at least one output. The name must be unique among evaluators. A name in use returns `409` with `already_exists`.
+
+## Deploy a code version
+
+Each version of the code is fixed. `createCodeEvaluatorVersion` adds a version. It applies the `configuration` (sandbox, input mapping, outputs, or description) in the same transaction. No project evaluator or dataset evaluator runs the new code with the old configuration.
+
+```ts
+import { readFile } from "node:fs/promises";
+
+import {
+  createCodeEvaluatorVersion,
+  getEvaluator,
+} from "@arizeai/phoenix-client/evaluators";
+
+const current = await getEvaluator({ evaluatorId: "<code-evaluator-id>" });
+if (current.type !== "code") throw new Error("Expected a code evaluator");
+
+const version = await createCodeEvaluatorVersion({
+  evaluatorId: current.id,
+  sourceCode: await readFile("evaluator.py", "utf8"),
+  expectedCurrentVersionId: current.current_version_id ?? undefined,
+  configuration: {
+    output_configs: [
+      { type: "CONTINUOUS", name: "score", optimization_direction: "MAXIMIZE" },
+    ],
+  },
+});
+console.log(version.id, version.was_created);
+```
+
+- `expectedCurrentVersionId` is optional. If another version was added after it, the server refuses the deploy with `409`.
+- If the code is the same as the current version, the function returns the current version with `was_created: false`. Only the current version is compared, so the code of an older version creates a new version.
+- `getCodeEvaluatorVersions` lists the versions, newest first.
+
+## Update an evaluator
+
+```ts
+import { updateEvaluator } from "@arizeai/phoenix-client/evaluators";
+
+await updateEvaluator({
+  evaluatorId: "<code-evaluator-id>",
+  patch: { type: "code", description: "1 when the answer has at most 50 words, otherwise 0" },
+});
+
+await updateEvaluator({
+  evaluatorId: "<llm-evaluator-id>",
+  patch: {
+    type: "llm",
+    prompt: {
+      selector: { type: "version", prompt_version_id: "<prompt-version-id>" },
+    },
+  },
+});
+```
+
+`patch.type` must match the evaluator, and the patch needs at least one other field. Omitted fields keep their values.
+
+- To change the prompt, create a version with `createPrompt`, then select it with `prompt: { selector: { type: "version", prompt_version_id } }`. A version of another prompt moves the evaluator to that prompt.
+- Nothing checks the `description` or the outputs of an LLM evaluator against its prompt.
+
+## Delete an evaluator
+
+```ts
+import { deleteEvaluator } from "@arizeai/phoenix-client/evaluators";
+import { deletePrompt } from "@arizeai/phoenix-client/prompts";
+
+await deleteEvaluator({ evaluatorId: "<llm-evaluator-id>" });
+await deletePrompt({ prompt: { name: "cites-policy-judge" } });
+```
+
+- `deleteEvaluator` deletes an LLM or code evaluator that no project evaluator or dataset evaluator uses. An evaluator in use returns `409`.
+- A code evaluator is deleted with its versions. An LLM evaluator is deleted with the tag that pins its version. Its prompt stays, and `deletePrompt` returns `409` while an evaluator uses the prompt.
+- A built-in evaluator returns `422`. A missing evaluator is ignored.
+
+## Add a dataset evaluator
+
+Creating a dataset evaluator does not run an experiment.
+
+```ts
+import { createDatasetEvaluator } from "@arizeai/phoenix-client/evaluators";
+
+const datasetEvaluator = await createDatasetEvaluator({
+  dataset: { datasetName: "support-agent-regression" },
+  name: "response-length",
+  evaluatorId: "<code-evaluator-id>",
+  inputMapping: { literal_mapping: {}, path_mapping: { output: "output" } },
+});
+```
+
+- Select the dataset with `datasetName`, `datasetId`, or `dataset`, which takes a name or an ID.
+- `evaluatorId` is an LLM, code, built-in, or decision evaluator.
+- `inputMapping` is required.
+- A name that the dataset already uses returns `409` with `already_exists`.
+
+## Override dataset evaluator settings
+
+`description` and `outputConfigs` on a dataset evaluator override the values of the evaluator. If you omit them on create, or set `description` or `output_configs` to `null` in an update, the dataset evaluator uses the values of the evaluator. It then follows later changes to them.
+
+```ts
+import { updateDatasetEvaluator } from "@arizeai/phoenix-client/evaluators";
+
+await updateDatasetEvaluator({
+  datasetEvaluatorId: "<dataset-evaluator-id>",
+  patch: {
+    output_configs: [
+      { type: "CONTINUOUS", name: "score", optimization_direction: "MAXIMIZE" },
+    ],
+  },
+});
+
+// Remove the override and use the outputs of the evaluator again
+await updateDatasetEvaluator({
+  datasetEvaluatorId: "<dataset-evaluator-id>",
+  patch: { output_configs: null },
+});
+```
+
+- An `output_configs` override needs at least one output. `[]` returns `422`.
+- For an LLM evaluator, an output override must be categorical. Nothing checks an output or description override against the prompt.
+- `getDatasetEvaluator` and `getDatasetEvaluators` return the overrides. `null` means that the dataset evaluator uses the value of the evaluator.
+
+## Delete dataset evaluators
+
+```ts
+import {
+  deleteDatasetEvaluator,
+  deleteDatasetEvaluators,
+} from "@arizeai/phoenix-client/evaluators";
+
+await deleteDatasetEvaluator({ datasetEvaluatorId: "<dataset-evaluator-id>" });
+
+await deleteDatasetEvaluators({
+  dataset: { datasetName: "support-agent-regression" },
+  datasetEvaluatorIds: ["<second-dataset-evaluator-id>", "<third-dataset-evaluator-id>"],
+});
+```
+
+- Deleting a dataset evaluator also deletes its traces. The evaluator and its prompt stay.
+- `deleteDatasetEvaluators` deletes up to 1,000 dataset evaluators of one dataset in one transaction: all of them or none.
+- Missing IDs are ignored. An ID of another dataset, or an ID that is not a dataset evaluator, fails the whole request.
+
+## Add a project evaluator
+
+```ts
+import { createProjectEvaluator } from "@arizeai/phoenix-client/evaluators";
+
+// Evaluate a quarter of the agent's replies as they arrive
+await createProjectEvaluator({
+  project: { projectName: "support-agent" },
+  name: "cites-policy",
+  evaluationTarget: "SPAN",
+  samplingRate: 0.25,
+  evaluatorId: "<llm-evaluator-id>",
+  filterCondition: "span_kind == 'AGENT'",
+});
+
+// Evaluate each trace 10 minutes after its last span
+await createProjectEvaluator({
+  project: { projectName: "support-agent" },
+  name: "response-length",
+  evaluationTarget: "TRACE",
+  samplingRate: 1,
+  evaluatorId: "<code-evaluator-id>",
+  evaluationDelaySeconds: 600,
+});
+```
+
+| Parameter | Value | Default |
+|-----------|-------|---------|
+| `project` | `{ projectName }`, `{ projectId }`, or `{ project }`, which takes a name or an ID. | Required |
+| `name` | Lowercase letters, digits, `-`, and `_`. It starts and ends with a letter or digit, and is unique in the project. It is also the name of the annotations. | Required |
+| `evaluatorId` | An LLM, code, or decision evaluator. | Required |
+| `evaluationTarget` | `SPAN`, `TRACE`, or `SESSION`. You cannot change it later. | Required |
+| `samplingRate` | 0 to 1. | Required |
+| `filterCondition` | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. A filter that does not compile returns `422`. | Empty, which selects all data |
+| `evaluationDelaySeconds` | `TRACE` and `SESSION` only. 10 or more. For a `SPAN` target, a delay returns `422`, and the response shows `evaluation_delay_seconds` as `0`. | 300 |
+| `inputMapping` | A path or a fixed value for each input of the evaluator. | The mapping of the evaluator |
+| `enabled` | `false` creates the project evaluator off. | `true` |
+| `tracingEnabled` | `false` saves only the annotations. Phoenix then does not measure the cost or the evaluation time. | `true` |
+
+- In the UI, a new span evaluator starts with the filter `parent_id is None`. Here the filter is empty unless you set it, so a span evaluator evaluates every span.
+- An LLM evaluator has no mapping of its own. A prompt variable under `input`, `output`, or `metadata` reads that path, such as `{{output}}` or `{{metadata.turns}}`. Map other variables with `inputMapping`.
+- A name that the project already uses returns `409` with `already_exists`.
+- For the name of each setting in the UI, see [Settings](/docs/phoenix/evaluation/project-evaluators/reference#settings).
+- The client does not return the status or the queue of a project evaluator. See them on the **Evaluators** tab of the project. See [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor).
+
+## Update and delete project evaluators
+
+```ts
+import {
+  deleteProjectEvaluators,
+  updateProjectEvaluator,
+} from "@arizeai/phoenix-client/evaluators";
+
+// Turn the project evaluator off without deleting it
+await updateProjectEvaluator({
+  projectEvaluatorId: "<project-evaluator-id>",
+  patch: { enabled: false },
+});
+
+await deleteProjectEvaluators({
+  project: { projectName: "support-agent" },
+  projectEvaluatorIds: ["<project-evaluator-id>"],
+});
+```
+
+- `enabled: false` turns the project evaluator off and removes its queued evaluations. See [Changes to an evaluator](/docs/phoenix/evaluation/project-evaluators/reference#changes-to-an-evaluator).
+- `input_mapping: null` removes the mapping of the project evaluator, so the mapping of the evaluator applies.
+- `evaluation_delay_seconds: null` restores the default delay of 300 seconds.
+- `filter_condition: ""` clears the filter. `null` returns `422`.
+- `deleteProjectEvaluator` deletes one project evaluator and its traces. `deleteProjectEvaluators` deletes up to 1,000 project evaluators of one project, with the same rules as `deleteDatasetEvaluators`.
+- The evaluator, its prompt, and the annotations stay.
+
+<section className="hidden" data-agent-context="source-map" aria-label="Source map">
+  <h2>Source Map</h2>
+  <ul>
+    <li><code>src/evaluators/getEvaluators.ts</code></li>
+    <li><code>src/evaluators/getEvaluator.ts</code></li>
+    <li><code>src/evaluators/createEvaluator.ts</code></li>
+    <li><code>src/evaluators/updateEvaluator.ts</code></li>
+    <li><code>src/evaluators/deleteEvaluator.ts</code></li>
+    <li><code>src/evaluators/getCodeEvaluatorVersions.ts</code></li>
+    <li><code>src/evaluators/createCodeEvaluatorVersion.ts</code></li>
+    <li><code>src/evaluators/getSandboxConfigs.ts</code></li>
+    <li><code>src/evaluators/createDatasetEvaluator.ts</code></li>
+    <li><code>src/evaluators/getDatasetEvaluators.ts</code></li>
+    <li><code>src/evaluators/getDatasetEvaluator.ts</code></li>
+    <li><code>src/evaluators/updateDatasetEvaluator.ts</code></li>
+    <li><code>src/evaluators/deleteDatasetEvaluators.ts</code></li>
+    <li><code>src/evaluators/createProjectEvaluator.ts</code></li>
+    <li><code>src/evaluators/getProjectEvaluators.ts</code></li>
+    <li><code>src/evaluators/getProjectEvaluator.ts</code></li>
+    <li><code>src/evaluators/updateProjectEvaluator.ts</code></li>
+    <li><code>src/evaluators/deleteProjectEvaluators.ts</code></li>
+    <li><code>src/evaluators/index.ts</code></li>
+    <li><code>src/types/evaluators.ts</code></li>
+  </ul>
+</section>

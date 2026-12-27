@@ -68,10 +68,10 @@ class TestProjectSessions:
                 _app,
                 query="query{"
                 "projects(first: 1000){edges{node{name "
-                "spans(first: 1000){edges{node{id}}} "
-                "sessions(first: 1000){edges{node{sessionId "
-                "traces(first: 1000){edges{node{"
-                "spans(first: 1000){edges{node{context{spanId}}}}}}}}}}}}}}",
+                "spans(first: 5){edges{node{id}}} "
+                "sessions(first: 5){edges{node{sessionId "
+                "traces(first: 5){edges{node{"
+                "spans(first: 5){edges{node{context{spanId}}}}}}}}}}}}}}",
             )
             if num_spans_per_trace != sum(
                 len(project["node"]["spans"]["edges"])

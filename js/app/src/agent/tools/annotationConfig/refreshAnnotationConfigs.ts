@@ -18,7 +18,7 @@ import type { refreshAnnotationConfigsQuery } from "./__generated__/refreshAnnot
 const query = graphql`
   query refreshAnnotationConfigsQuery {
     ...AnnotationConfigTableFragment
-    annotationConfigs {
+    annotationConfigs(first: 1000) {
       edges {
         node {
           __typename

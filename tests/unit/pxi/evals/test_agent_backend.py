@@ -95,7 +95,7 @@ async def test_skills_and_references_execute_with_production_definitions(
             "bash",
             {
                 "summary": "Read experiments",
-                "command": "phoenix-gql '{ datasets { edges { node { id } } } }'",
+                "command": "phoenix-gql '{ datasets(first: 50) { edges { node { id } } } }'",
             },
         ),
         ("execute", {"code": "return await call_tool('listProjects', {})"}),

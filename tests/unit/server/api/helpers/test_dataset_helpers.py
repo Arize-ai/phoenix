@@ -39,6 +39,7 @@ MESSAGE_TOOL_CALLS = MessageAttributes.MESSAGE_TOOL_CALLS
 
 # MessageContentAttributes (OpenAI Responses API output format)
 MESSAGE_CONTENT_TEXT = MessageContentAttributes.MESSAGE_CONTENT_TEXT
+MESSAGE_CONTENT_TYPE = MessageContentAttributes.MESSAGE_CONTENT_TYPE
 
 # OpenInferenceMimeTypeValues
 JSON = OpenInferenceMimeTypeValues.JSON.value
@@ -366,6 +367,19 @@ def test_get_dataset_example_input(span: Span, expected_input_value: dict[str, A
                 ],
             },
             id="tool_calls_invalid_json_left_as_string",
+        ),
+        pytest.param(
+            unflatten(
+                [
+                    (MESSAGE_ROLE, "assistant"),
+                    (f"{MESSAGE_CONTENTS}.0.{MESSAGE_CONTENT_TYPE}", "reasoning"),
+                    (f"{MESSAGE_CONTENTS}.0.{MESSAGE_CONTENT_TEXT}", "Thinking it over."),
+                    (f"{MESSAGE_CONTENTS}.1.{MESSAGE_CONTENT_TYPE}", "text"),
+                    (f"{MESSAGE_CONTENTS}.1.{MESSAGE_CONTENT_TEXT}", "The answer."),
+                ]
+            ),
+            {"role": "assistant", "content": "The answer."},
+            id="reasoning_content_block_excluded",
         ),
         pytest.param(
             unflatten([(MESSAGE_ROLE, "user"), (MESSAGE_TOOL_CALLS, [])]),
@@ -806,6 +820,37 @@ def test_merge_assistant_output_items(
                 ]
             },
             id="llm-span-responses-api-merged-message-and-tool-calls",
+        ),
+        pytest.param(
+            Span(
+                span_kind=LLM,
+                attributes=unflatten(
+                    (
+                        # Responses API: first item = reasoning with a summary
+                        (f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_ROLE}", "assistant"),
+                        (
+                            f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_CONTENTS}.0.{MESSAGE_CONTENT_TYPE}",
+                            "reasoning",
+                        ),
+                        (
+                            f"{LLM_OUTPUT_MESSAGES}.0.{MESSAGE_CONTENTS}.0.{MESSAGE_CONTENT_TEXT}",
+                            "The user wants the capital of France.",
+                        ),
+                        # Second item = message with the reply
+                        (f"{LLM_OUTPUT_MESSAGES}.1.{MESSAGE_ROLE}", "assistant"),
+                        (
+                            f"{LLM_OUTPUT_MESSAGES}.1.{MESSAGE_CONTENTS}.0.{MESSAGE_CONTENT_TYPE}",
+                            "text",
+                        ),
+                        (
+                            f"{LLM_OUTPUT_MESSAGES}.1.{MESSAGE_CONTENTS}.0.{MESSAGE_CONTENT_TEXT}",
+                            "Paris.",
+                        ),
+                    )
+                ),
+            ),
+            {"messages": [{"content": "Paris.", "role": "assistant"}]},
+            id="llm-span-responses-api-reasoning-summary-not-used-as-content",
         ),
     ],
 )

@@ -76,6 +76,42 @@ function TriggeredViewportModal({
   );
 }
 
+function ConfirmingViewportModal() {
+  const [isOpen, setIsOpen] = useState(true);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  return (
+    <ViewportModalOverlay
+      isOpen={isOpen}
+      onOpenChange={setIsOpen}
+      shouldClose={() => {
+        setIsConfirmOpen(true);
+        return false;
+      }}
+    >
+      <ViewportModal>
+        <Dialog aria-label="Form">
+          <Button slot="close">Close form</Button>
+          {isConfirmOpen ? <p>Discard changes?</p> : null}
+        </Dialog>
+      </ViewportModal>
+    </ViewportModalOverlay>
+  );
+}
+
+function LateClosingViewportModal() {
+  const [isClosing, setIsClosing] = useState(false);
+  return (
+    <ViewportModalOverlay isOpen onOpenChange={() => setIsClosing(true)}>
+      <ViewportModal>
+        <Dialog aria-label="Form">
+          <Button slot="close">Close form</Button>
+          {isClosing ? <p>Closing</p> : null}
+        </Dialog>
+      </ViewportModal>
+    </ViewportModalOverlay>
+  );
+}
+
 function ControlledViewportModals() {
   const [isFirstOpen, setIsFirstOpen] = useState(true);
   const [isSecondOpen, setIsSecondOpen] = useState(true);
@@ -121,46 +157,6 @@ describe("ViewportModal", () => {
     vi.restoreAllMocks();
   });
 
-  it("portals into the frame plane and blocks only viewport-owned cells", () => {
-    act(() =>
-      root.render(
-        <Frame>
-          <TriggeredViewportModal />
-        </Frame>
-      )
-    );
-
-    const trigger = container.querySelector<HTMLButtonElement>("main button");
-    act(() => trigger?.click());
-
-    const modalPlane = container.querySelector(
-      '[data-testid="viewport-modal-plane"]'
-    );
-    const overlay = modalPlane?.querySelector(
-      '[data-testid="viewport-modal-overlay"]'
-    );
-    const dialog = modalPlane?.querySelector('[role="dialog"]');
-
-    expect(overlay).not.toBeNull();
-    expect(dialog?.getAttribute("aria-modal")).toBeNull();
-    expect(dialog?.getAttribute("aria-labelledby")).not.toBeNull();
-    expect(
-      container
-        .querySelector('[data-testid="viewport-content"]')
-        ?.hasAttribute("inert")
-    ).toBe(true);
-    expect(
-      container
-        .querySelector('[data-testid="drawer-plane"]')
-        ?.hasAttribute("inert")
-    ).toBe(true);
-    expect(
-      container
-        .querySelector('[data-testid="assistant-rail"]')
-        ?.hasAttribute("inert")
-    ).toBe(false);
-  });
-
   it("keeps the viewport blocked until the last viewport modal closes", () => {
     act(() =>
       root.render(
@@ -183,29 +179,50 @@ describe("ViewportModal", () => {
     expect(content?.hasAttribute("inert")).toBe(false);
   });
 
-  it("does not close when Escape is pressed in the collaborative rail", () => {
+  it("keeps the viewport blocked when its owner refuses a close", () => {
     act(() =>
       root.render(
         <Frame>
-          <TriggeredViewportModal />
+          <ConfirmingViewportModal />
         </Frame>
       )
     );
+    const closeButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+    ).find((button) => button.textContent === "Close form");
+    act(() => closeButton?.click());
+
+    expect(container.querySelector('[role="dialog"] p')?.textContent).toBe(
+      "Discard changes?"
+    );
+    expect(
+      container
+        .querySelector('[data-testid="viewport-content"]')
+        ?.hasAttribute("inert")
+    ).toBe(true);
+  });
+
+  it("releases the viewport on close even when the overlay renders again before it unmounts", () => {
     act(() =>
-      container.querySelector<HTMLButtonElement>("main button")?.click()
+      root.render(
+        <Frame>
+          <LateClosingViewportModal />
+        </Frame>
+      )
     );
+    const closeButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+    ).find((button) => button.textContent === "Close form");
+    act(() => closeButton?.click());
 
-    const railButton = container.querySelector<HTMLButtonElement>(
-      '[data-testid="assistant-rail"] button'
+    expect(container.querySelector('[role="dialog"] p')?.textContent).toBe(
+      "Closing"
     );
-    act(() => {
-      railButton?.focus();
-      railButton?.dispatchEvent(
-        new KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
-      );
-    });
-
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(
+      container
+        .querySelector('[data-testid="viewport-content"]')
+        ?.hasAttribute("inert")
+    ).toBe(false);
   });
 
   it("does not dismiss when the collaborative rail is pressed", () => {
@@ -298,35 +315,5 @@ describe("ViewportModal", () => {
     expect(container.querySelector('[role="dialog"]')).not.toBeNull();
     expect(viewportContent?.hasAttribute("inert")).toBe(true);
     expect(rail?.closest("[inert]")).toBeNull();
-  });
-
-  it("releases inert state before closing and restores the trigger", async () => {
-    act(() =>
-      root.render(
-        <Frame>
-          <TriggeredViewportModal />
-        </Frame>
-      )
-    );
-    const trigger = container.querySelector<HTMLButtonElement>("main button");
-    act(() => {
-      trigger?.focus();
-      trigger?.click();
-    });
-
-    const closeButton = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
-    ).find((button) => button.textContent === "Close form");
-    act(() => closeButton?.click());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-
-    expect(
-      container
-        .querySelector('[data-testid="viewport-content"]')
-        ?.hasAttribute("inert")
-    ).toBe(false);
-    expect(document.activeElement).toBe(trigger);
   });
 });

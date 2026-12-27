@@ -2,7 +2,6 @@ from typing import Optional
 
 import strawberry
 from strawberry import UNSET
-from strawberry.scalars import JSON
 
 from phoenix.db.types.model_provider import (
     AnthropicClientKwargs,
@@ -21,17 +20,34 @@ from phoenix.db.types.model_provider import (
     GoogleGenAIHttpOptions,
     OpenAIClientKwargs,
     OpenAICustomProviderConfig,
+    TypeSafeClientKwargs,
+    TypeSafeCustomProviderConfig,
 )
 from phoenix.server.api.exceptions import BadRequest
-from phoenix.server.api.helpers.headers import clean_headers
+from phoenix.server.api.helpers.headers import InvalidHeaderError, build_headers
 from phoenix.server.api.input_types.ModelClientOptionsInput import OpenAIApiType
 from phoenix.server.api.redaction import Redacted
-from phoenix.server.api.types.RedactedString import RedactedString
+from phoenix.server.api.types.SealedString import SealedString
+
+
+@strawberry.input(description="An HTTP header a custom provider sends with each request.")
+class ProviderHeaderInput:
+    name: str
+    value: Redacted[SealedString] = strawberry.field(
+        description="The header's value, or the token the server returned for it."
+    )
+
+
+def _to_headers(headers: Optional[list[ProviderHeaderInput]]) -> Optional[dict[str, str]]:
+    try:
+        return build_headers((header.name, header.value) for header in headers or ())
+    except InvalidHeaderError as error:
+        raise BadRequest(str(error)) from error
 
 
 @strawberry.input
 class OpenAIAuthenticationMethodInput:
-    api_key: Redacted[RedactedString]
+    api_key: Redacted[SealedString]
 
     def to_orm(self) -> AuthenticationMethodApiKey:
         return AuthenticationMethodApiKey(api_key=self.api_key)
@@ -42,14 +58,14 @@ class OpenAIClientKwargsInput:
     base_url: str | None = UNSET
     organization: str | None = UNSET
     project: str | None = UNSET
-    default_headers: JSON | None = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
 
     def to_orm(self) -> OpenAIClientKwargs:
         return OpenAIClientKwargs(
             base_url=self.base_url or None,
             organization=self.organization or None,
             project=self.project or None,
-            default_headers=clean_headers(self.default_headers),
+            default_headers=_to_headers(self.default_headers),
         )
 
 
@@ -77,7 +93,7 @@ class OpenAICustomProviderConfigInput:
 class AzureOpenAIADTokenProviderInput:
     azure_tenant_id: str
     azure_client_id: str
-    azure_client_secret: Redacted[RedactedString]
+    azure_client_secret: Redacted[SealedString]
     scope: str | None = UNSET
 
     def to_orm(self) -> AuthenticationMethodAzureADTokenProvider:
@@ -91,7 +107,7 @@ class AzureOpenAIADTokenProviderInput:
 
 @strawberry.input(one_of=True)
 class AzureOpenAIAuthenticationMethodInput:
-    api_key: Redacted[RedactedString | None] = UNSET
+    api_key: Redacted[SealedString | None] = UNSET
     azure_ad_token_provider: AzureOpenAIADTokenProviderInput | None = UNSET
     default_credentials: bool | None = strawberry.field(
         default=UNSET,
@@ -119,12 +135,12 @@ class AzureOpenAIAuthenticationMethodInput:
 @strawberry.input
 class AzureOpenAIClientKwargsInput:
     azure_endpoint: str
-    default_headers: JSON | None = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
 
     def to_orm(self) -> AzureOpenAIClientKwargs:
         return AzureOpenAIClientKwargs(
             azure_endpoint=self.azure_endpoint,
-            default_headers=clean_headers(self.default_headers),
+            default_headers=_to_headers(self.default_headers),
         )
 
 
@@ -148,7 +164,7 @@ class AzureOpenAICustomProviderConfigInput:
 
 @strawberry.input
 class AnthropicAuthenticationMethodInput:
-    api_key: Redacted[RedactedString]
+    api_key: Redacted[SealedString]
 
     def to_orm(self) -> AuthenticationMethodApiKey:
         return AuthenticationMethodApiKey(api_key=self.api_key)
@@ -157,12 +173,12 @@ class AnthropicAuthenticationMethodInput:
 @strawberry.input
 class AnthropicClientKwargsInput:
     base_url: str | None = UNSET
-    default_headers: JSON | None = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
 
     def to_orm(self) -> AnthropicClientKwargs:
         return AnthropicClientKwargs(
             base_url=self.base_url or None,
-            default_headers=clean_headers(self.default_headers),
+            default_headers=_to_headers(self.default_headers),
         )
 
 
@@ -189,19 +205,19 @@ class GoogleGenAIHttpOptionsInput:
     base_url: str | None = UNSET
     """The base URL for the AI platform service endpoint."""
 
-    headers: Redacted[JSON | None] = UNSET
+    headers: Optional[list[ProviderHeaderInput]] = UNSET
     """Additional HTTP headers to be sent with the request."""
 
     def to_orm(self) -> GoogleGenAIHttpOptions:
         return GoogleGenAIHttpOptions(
             base_url=self.base_url or None,
-            headers=clean_headers(self.headers),
+            headers=_to_headers(self.headers),
         )
 
 
 @strawberry.input
 class GoogleGenAIAuthenticationMethodInput:
-    api_key: Redacted[RedactedString]
+    api_key: Redacted[SealedString]
 
     def to_orm(self) -> AuthenticationMethodApiKey:
         return AuthenticationMethodApiKey(api_key=self.api_key)
@@ -237,8 +253,8 @@ class AWSBedrockAccessKeysInput:
     """AWS access key credentials."""
 
     aws_access_key_id: str
-    aws_secret_access_key: Redacted[RedactedString]
-    aws_session_token: Redacted[RedactedString | None] = UNSET
+    aws_secret_access_key: Redacted[SealedString]
+    aws_session_token: Redacted[SealedString | None] = UNSET
 
     def to_orm(self) -> AWSBedrockAuthenticationMethodAccessKeys:
         return AWSBedrockAuthenticationMethodAccessKeys(
@@ -297,6 +313,42 @@ class AWSBedrockCustomProviderConfigInput:
         )
 
 
+@strawberry.input
+class TypeSafeAuthenticationMethodInput:
+    api_key: Redacted[SealedString]
+
+    def to_orm(self) -> AuthenticationMethodApiKey:
+        return AuthenticationMethodApiKey(api_key=self.api_key)
+
+
+@strawberry.input
+class TypeSafeClientKwargsInput:
+    base_url: str | None = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
+
+    def to_orm(self) -> TypeSafeClientKwargs:
+        return TypeSafeClientKwargs(
+            base_url=self.base_url or None,
+            default_headers=_to_headers(self.default_headers),
+        )
+
+
+@strawberry.input(description="A System One-compatible endpoint; it serves decision models only.")
+class TypeSafeCustomProviderConfigInput:
+    typesafe_authentication_method: TypeSafeAuthenticationMethodInput
+    typesafe_client_kwargs: TypeSafeClientKwargsInput | None = UNSET
+
+    def to_orm(self) -> GenerativeModelCustomerProviderConfig:
+        return GenerativeModelCustomerProviderConfig(
+            root=TypeSafeCustomProviderConfig(
+                typesafe_authentication_method=self.typesafe_authentication_method.to_orm(),
+                typesafe_client_kwargs=self.typesafe_client_kwargs.to_orm()
+                if self.typesafe_client_kwargs
+                else None,
+            )
+        )
+
+
 @strawberry.input(one_of=True)
 class GenerativeModelCustomerProviderConfigInput:
     """Client configuration input for any supported provider type."""
@@ -306,27 +358,7 @@ class GenerativeModelCustomerProviderConfigInput:
     anthropic: Optional[AnthropicCustomProviderConfigInput] = UNSET
     aws_bedrock: Optional[AWSBedrockCustomProviderConfigInput] = UNSET
     google_genai: Optional[GoogleGenAICustomProviderConfigInput] = UNSET
-
-    def __post_init__(self) -> None:
-        if (
-            sum(
-                map(
-                    bool,
-                    [
-                        self.openai,
-                        self.azure_openai,
-                        self.anthropic,
-                        self.aws_bedrock,
-                        self.google_genai,
-                    ],
-                )
-            )
-            != 1
-        ):
-            raise BadRequest(
-                "Exactly one of openai, azure_openai, anthropic, aws_bedrock, "
-                "google_genai must be provided"
-            )
+    typesafe: Optional[TypeSafeCustomProviderConfigInput] = UNSET
 
     def to_orm(self) -> GenerativeModelCustomerProviderConfig:
         """Convert input config to ORM config based on which provider is set."""
@@ -340,7 +372,9 @@ class GenerativeModelCustomerProviderConfigInput:
             return self.aws_bedrock.to_orm()
         if self.google_genai:
             return self.google_genai.to_orm()
+        if self.typesafe:
+            return self.typesafe.to_orm()
         raise ValueError(
             "Exactly one of openai, azure_openai, anthropic, aws_bedrock, "
-            "google_genai must be provided"
+            "google_genai, typesafe must be provided"
         )

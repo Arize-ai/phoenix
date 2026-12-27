@@ -16,7 +16,12 @@ import {
   useState,
 } from "react";
 import { graphql, usePaginationFragment } from "react-relay";
-import { useNavigate, useParams, useResolvedPath } from "react-router";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useResolvedPath,
+} from "react-router";
 import { useStore } from "zustand";
 
 import {
@@ -25,7 +30,9 @@ import {
   IconButton,
   Icons,
   Input,
+  OverflowRow,
   TextField,
+  Token,
   Tooltip,
   TooltipTrigger,
   Truncate,
@@ -33,7 +40,6 @@ import {
 } from "@phoenix/components";
 import { EmptyState, EmptyStateGraphic } from "@phoenix/components/core/empty";
 import { Link } from "@phoenix/components/core/Link";
-import { DatasetSplits } from "@phoenix/components/datasetSplit/DatasetSplits";
 import {
   CellWithControlsWrap,
   CompactJSONCell,
@@ -302,6 +308,7 @@ export function ExamplesTable({
   } = useExamplesFilterContext();
   const navigate = useNavigate();
   const basePath = useResolvedPath(".").pathname;
+  const { search } = useLocation();
   const { exampleId: selectedExampleId } = useParams();
   const latestVersion = useDatasetContext((state) => state.latestVersion);
   // Bumped by the dataset store when rows must be re-read without a version
@@ -548,7 +555,7 @@ export function ExamplesTable({
               controls={<CopyToClipboardButton text={displayId} />}
             >
               <Link
-                to={`${basePath}/${exampleId}`}
+                to={{ pathname: `${basePath}/${exampleId}`, search }}
                 css={css`
                   width: 100%;
                 `}
@@ -562,10 +569,28 @@ export function ExamplesTable({
       {
         header: "splits",
         accessorKey: "splits",
-        maxSize: 150,
-        size: 30,
+        // Wide enough for a split and the "+N" badge by default; resizable
+        // further for long split names.
+        maxSize: 300,
+        size: 150,
         minSize: 30,
-        cell: ({ row }) => <DatasetSplits labels={row.original.splits} />,
+        // Rows are one line tall, so splits that don't fit go behind the
+        // row's "+N" badge, and a split too long for the column is ellipsized
+        // rather than clipped mid-word.
+        cell: ({ row }) => (
+          <OverflowRow>
+            {row.original.splits.map((split) => (
+              <Token
+                key={split.id}
+                color={split.color}
+                maxWidth="100%"
+                title={split.name}
+              >
+                {split.name}
+              </Token>
+            ))}
+          </OverflowRow>
+        ),
       },
       ...(
         [
@@ -604,7 +629,7 @@ export function ExamplesTable({
       });
     }
     return cols;
-  }, [basePath, editStore, isEditing, selectRow]);
+  }, [basePath, editStore, isEditing, search, selectRow]);
 
   const table = useTable({
     features: appTableFeatures,
@@ -791,7 +816,11 @@ export function ExamplesTable({
                   onClick={
                     isEditing
                       ? undefined
-                      : () => navigate(`${basePath}/${row.original.id}`)
+                      : () =>
+                          navigate({
+                            pathname: `${basePath}/${row.original.id}`,
+                            search,
+                          })
                   }
                 >
                   {row.getVisibleCells().map((cell) => {

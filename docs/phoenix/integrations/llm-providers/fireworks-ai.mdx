@@ -1,13 +1,83 @@
 ---
 title: "Fireworks AI"
-sidebarTitle: "Overview"
-description: "Fireworks AI provides fast model inference through an OpenAI-compatible API. Use Phoenix tracing to observe every request your app sends to Fireworks AI."
+description: "Trace calls to models on Fireworks AI through the OpenAI SDK, which works with Fireworks AI's OpenAI-compatible API."
 ---
 
-<Card title="Fireworks AI" href="https://fireworks.ai/" icon="globe" horizontal>
-  [](https://fireworks.ai/)
-</Card>
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
+
+[Fireworks AI](https://fireworks.ai/) provides fast model inference through an [OpenAI-compatible API](https://docs.fireworks.ai/tools-sdks/openai-compatibility). Set the OpenAI client's `base_url` to Fireworks AI, and the OpenAI instrumentor traces each completion. You do not need a Fireworks-specific instrumentor.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/fireworks-ai/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        Set your Fireworks AI API key, the model to call and your Phoenix connection details as environment variables:
+
+        ```bash
+        export FIREWORKS_API_KEY="<your-fireworks-api-key>"
+        export FIREWORKS_MODEL="<your-fireworks-model-id>"
+        export PHOENIX_COLLECTOR_ENDPOINT="<your-phoenix-collector-endpoint>"  # use http://localhost:6006 for local Phoenix
+        export PHOENIX_API_KEY="<your-phoenix-api-key>"  # required if your Phoenix has authentication on
+        ```
+
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here. Call `register` before you create the OpenAI client.
+
+        {/* snippet: examples/docs/fireworks-ai/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "fireworks-ai-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Create the OpenAI client with the Fireworks AI base URL, `https://api.fireworks.ai/inference/v1`, and your Fireworks API key. An OpenAI key gets a `401` from Fireworks AI. `FIREWORKS_MODEL` must be a model identifier from the Fireworks model catalog.
+
+        {/* snippet: examples/docs/fireworks-ai/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://api.fireworks.ai/inference/v1",
+            api_key=os.environ["FIREWORKS_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model=os.environ["FIREWORKS_MODEL"],
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Name two signals an LLM trace should capture.",
+                },
+            ],
+        )
+        print(response.choices[0].message.content)
+        ```
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each request is a `ChatCompletion` LLM span with the prompt, response, model name, token counts and latency.
+
+        If no traces appear, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_API_KEY`, if your Phoenix needs one) in the shell that runs your app. If the Fireworks AI spans are missing, call `register` before you create the client, and make sure `openinference-instrumentation-openai` is installed so that `auto_instrument=True` finds it.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card horizontal title="Fireworks AI Tracing" href="/docs/phoenix/integrations/llm-providers/fireworks-ai/fireworks-ai-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/together.avif" href="/docs/phoenix/integrations/llm-providers/together" title="Together AI"/>
 </Columns>

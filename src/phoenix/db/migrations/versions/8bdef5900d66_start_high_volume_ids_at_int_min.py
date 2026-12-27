@@ -1,0 +1,60 @@
+"""start high-volume table ids just above the INT4 minimum
+
+Revision ID: 8bdef5900d66
+Revises: 438e9efc0025
+Create Date: 2026-12-07 12:00:00.000000
+
+"""
+
+from typing import Sequence, Union
+
+import sqlalchemy as sa
+from alembic import op
+
+revision: str = "8bdef5900d66"
+down_revision: Union[str, None] = "438e9efc0025"
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+# The INT4 tables that grow with span ingestion. A later revision widens the annotation tables
+# to BIGINT, and tables already BIGINT need nothing. Dataset and experiment tables grow far
+# slower, and their paging code assumes positive ids.
+_TABLES = ("traces", "spans", "project_sessions")
+# One above the INT4 minimum, which SPAN_ROWID_FLOOR reserves as a bound below every span id.
+_FIRST_ID = -2147483647
+
+
+def _unused_sequence_names(connection: sa.Connection) -> list[str]:
+    """The id sequences of empty tables in _TABLES that have never handed out an id."""
+    sequence_names: list[str] = []
+    for table in _TABLES:
+        sequence_name = connection.scalar(
+            sa.text("SELECT pg_get_serial_sequence(:table, 'id')"), {"table": table}
+        )
+        if not isinstance(sequence_name, str):
+            continue
+        # pg_get_serial_sequence returns the name schema-qualified and quoted where needed.
+        is_called = connection.scalar(sa.text(f"SELECT is_called FROM {sequence_name}"))
+        is_empty = connection.scalar(sa.text(f"SELECT NOT EXISTS (SELECT 1 FROM {table})"))
+        if is_called is False and is_empty is True:
+            sequence_names.append(sequence_name)
+    return sequence_names
+
+
+def upgrade() -> None:
+    connection = op.get_bind()
+    if connection.dialect.name != "postgresql":
+        return
+    for sequence_name in _unused_sequence_names(connection):
+        op.execute(
+            f"ALTER SEQUENCE {sequence_name} MINVALUE {_FIRST_ID} START WITH {_FIRST_ID} RESTART"
+        )
+
+
+def downgrade() -> None:
+    connection = op.get_bind()
+    if connection.dialect.name != "postgresql":
+        return
+    # Only untouched empty tables are reset: restarting a used sequence could reissue its ids.
+    for sequence_name in _unused_sequence_names(connection):
+        op.execute(f"ALTER SEQUENCE {sequence_name} MINVALUE 1 START WITH 1 RESTART")

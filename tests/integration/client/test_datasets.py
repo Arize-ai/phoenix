@@ -1461,7 +1461,7 @@ What is NLP?,Natural Language Processing,
             query($datasetId: ID!) {
                 node(id: $datasetId) {
                     ... on Dataset {
-                        examples {
+                        examples(first: 50) {
                             edges {
                                 node {
                                     span { spanId }
@@ -1539,7 +1539,7 @@ What is NLP?,Natural Language Processing,
             query($datasetId: ID!) {
                 node(id: $datasetId) {
                     ... on Dataset {
-                        examples {
+                        examples(first: 50) {
                             edges {
                                 node {
                                     span { spanId }
@@ -1625,7 +1625,7 @@ What is NLP?,Natural Language Processing,
             query($datasetId: ID!) {
                 node(id: $datasetId) {
                     ... on Dataset {
-                        examples {
+                        examples(first: 50) {
                             edges {
                                 node {
                                     span { spanId }
@@ -1731,7 +1731,7 @@ What is NLP?,Natural Language Processing,
             query($datasetId: ID!) {
                 node(id: $datasetId) {
                     ... on Dataset {
-                        examples {
+                        examples(first: 50) {
                             edges {
                                 node {
                                     span { spanId }
@@ -1808,7 +1808,7 @@ What is NLP?,Natural Language Processing,
             query($datasetId: ID!) {
                 node(id: $datasetId) {
                     ... on Dataset {
-                        examples {
+                        examples(first: 50) {
                             edges {
                                 node {
                                     revision {

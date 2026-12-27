@@ -14,7 +14,7 @@ from tests.unit.graphql import AsyncGraphQLClient
 
 
 @pytest.fixture(autouse=True)
-async def span_data(db: DbSessionFactory) -> None:
+async def span_data(db: DbSessionFactory) -> dict[str, int]:
     async with db() as session:
         project = models.Project(name="default")
         session.add(project)
@@ -29,7 +29,7 @@ async def span_data(db: DbSessionFactory) -> None:
         session.add(trace)
         await session.flush()
 
-        # create two spans for tests (rowid=1 and rowid=2)
+        # create two spans for tests
         span1 = models.Span(
             trace_rowid=trace.id,
             span_id="span1",
@@ -63,8 +63,11 @@ async def span_data(db: DbSessionFactory) -> None:
             cumulative_llm_token_count_completion=0,
         )
         session.add(span2)
+        await session.flush()
+        span_rowids = {span1.span_id: span1.id, span2.span_id: span2.id}
 
         await session.commit()
+    return span_rowids
 
 
 class TestSpanAnnotationMutations:
@@ -90,7 +93,6 @@ class TestSpanAnnotationMutations:
                 {
                     "input": [
                         {
-                            "spanId": str(GlobalID("Span", "1")),
                             "name": "test_annotation",
                             "label": "LABEL1",
                             "score": 0.75,
@@ -111,7 +113,14 @@ class TestSpanAnnotationMutations:
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
         variables: dict[str, Any],
+        span_data: dict[str, int],
     ) -> None:
+        span_gid = str(GlobalID("Span", str(span_data["span1"])))
+        variables = {
+            "input": [
+                {**annotation_input, "spanId": span_gid} for annotation_input in variables["input"]
+            ]
+        }
         result = await gql_client.execute(self.CREATE_SPAN_ANNOTATIONS_MUTATION, variables)
         assert not result.errors
         assert result.data is not None
@@ -128,9 +137,10 @@ class TestSpanAnnotationMutations:
         self,
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
+        span_data: dict[str, int],
     ) -> None:
         # Initial creation
-        span_gid = str(GlobalID("Span", "2"))
+        span_gid = str(GlobalID("Span", str(span_data["span2"])))
         base_input = {
             "spanId": span_gid,
             "name": "conflict_test",
@@ -173,9 +183,10 @@ class TestSpanAnnotationMutations:
         self,
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
+        span_data: dict[str, int],
     ) -> None:
         # Initial creation
-        span_gid = str(GlobalID("Span", "2"))
+        span_gid = str(GlobalID("Span", str(span_data["span2"])))
         base_input = {
             "spanId": span_gid,
             "name": "conflict_test",
@@ -307,6 +318,7 @@ class TestSpanAnnotationMutations:
         self,
         gql_client: AsyncGraphQLClient,
         db: DbSessionFactory,
+        span_data: dict[str, int],
     ) -> None:
         mutation = """
         mutation CreateSpanNotes($input: [CreateSpanNoteInput!]!) {
@@ -322,7 +334,7 @@ class TestSpanAnnotationMutations:
             {
                 "input": [
                     {
-                        "span": {"id": str(GlobalID("Span", "1"))},
+                        "span": {"id": str(GlobalID("Span", str(span_data["span1"])))},
                         "annotatorKind": "HUMAN",
                         "source": "APP",
                         "note": "Needs review",
@@ -671,6 +683,7 @@ class TestSpanNoteMutations:
         self,
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
+        span_data: dict[str, int],
     ) -> None:
         note_result = await gql_client.execute(
             self._CREATE_NOTES,
@@ -694,7 +707,7 @@ class TestSpanNoteMutations:
             {
                 "input": [
                     {
-                        "spanId": str(GlobalID("Span", "1")),
+                        "spanId": str(GlobalID("Span", str(span_data["span1"]))),
                         "name": "quality",
                         "label": "good",
                         "annotatorKind": "HUMAN",
@@ -747,6 +760,7 @@ class TestSpanNoteMutations:
     async def test_generic_patch_and_delete_refuse_notes(
         self,
         gql_client: AsyncGraphQLClient,
+        span_data: dict[str, int],
     ) -> None:
         note_result = await gql_client.execute(
             self._CREATE_NOTES,
@@ -786,7 +800,7 @@ class TestSpanNoteMutations:
             {
                 "input": [
                     {
-                        "spanId": str(GlobalID("Span", "1")),
+                        "spanId": str(GlobalID("Span", str(span_data["span1"]))),
                         "name": "quality",
                         "label": "good",
                         "annotatorKind": "HUMAN",

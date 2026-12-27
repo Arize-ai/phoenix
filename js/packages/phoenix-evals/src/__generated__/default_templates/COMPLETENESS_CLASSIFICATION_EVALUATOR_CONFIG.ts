@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const COMPLETENESS_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const COMPLETENESS_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "completeness",
   description: "Assess whether every active user request in a conversation was actually completed. Enumerates every user-expressed request, classifies each as fulfilled, withdrawn, or unfulfilled, and labels the conversation complete only when every non-withdrawn request is fulfilled.",
   optimizationDirection: "MAXIMIZE",
@@ -92,4 +92,4 @@ Work through the conversation in the three steps above, then decide. Did the ass
   "complete": 1,
   "incomplete": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

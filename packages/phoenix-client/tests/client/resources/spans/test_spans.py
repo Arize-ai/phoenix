@@ -508,7 +508,7 @@ class _GuardSentinel(Exception):
 
 
 def test_get_spans_with_attributes_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_BY_ATTRIBUTE
+    from phoenix.client._constants._server_requirements import GET_SPANS_BY_ATTRIBUTE
 
     class _Guard:
         def require(self, requirement: object) -> None:
@@ -525,7 +525,7 @@ def test_get_spans_with_attributes_calls_guard_before_request() -> None:
 
 @pytest.mark.anyio
 async def test_async_get_spans_with_attributes_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_BY_ATTRIBUTE
+    from phoenix.client._constants._server_requirements import GET_SPANS_BY_ATTRIBUTE
 
     class _Guard:
         async def require(self, requirement: object) -> None:
@@ -541,7 +541,7 @@ async def test_async_get_spans_with_attributes_calls_guard_before_request() -> N
 
 
 def test_get_spans_with_span_ids_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_SPAN_IDS
+    from phoenix.client._constants._server_requirements import GET_SPANS_SPAN_IDS
 
     class _Guard:
         def require(self, requirement: object) -> None:
@@ -558,7 +558,7 @@ def test_get_spans_with_span_ids_calls_guard_before_request() -> None:
 
 @pytest.mark.anyio
 async def test_async_get_spans_with_span_ids_calls_guard_before_request() -> None:
-    from phoenix.client.constants.server_requirements import GET_SPANS_SPAN_IDS
+    from phoenix.client._constants._server_requirements import GET_SPANS_SPAN_IDS
 
     class _Guard:
         async def require(self, requirement: object) -> None:

@@ -57,6 +57,9 @@ const UPSTREAM_SOURCE_PATH = join(
 );
 const FIXTURES_PATH = join(FIXTURE_DIRECTORY, "fixtures.json");
 const EXPECTED_MINIMUM_UPSTREAM_CASES = 59;
+// Fixtures replay only the chunks, so upstream cases that pass a reducer
+// option changing the reduced message cannot be reproduced and are skipped.
+const UNREPLAYED_REDUCER_OPTIONS = new Set(["dataPartSchemas"]);
 
 const PHOENIX_CASES: ExtractedCase[] = [
   {
@@ -482,6 +485,23 @@ function findCalls({
   return calls;
 }
 
+function passesUnreplayedReducerOption({ root }: { root: ts.Node }): boolean {
+  return findCalls({ root, functionName: "processUIMessageStream" }).some(
+    (reducerCall) =>
+      reducerCall.arguments.some(
+        (argument) =>
+          ts.isObjectLiteralExpression(argument) &&
+          argument.properties.some(
+            (property) =>
+              !ts.isSpreadAssignment(property) &&
+              property.name != null &&
+              ts.isIdentifier(property.name) &&
+              UNREPLAYED_REDUCER_OPTIONS.has(property.name.text)
+          )
+      )
+  );
+}
+
 function getContainingFunction({
   node,
   sourceFile,
@@ -659,6 +679,9 @@ function extractCases({
       node: streamCall,
       sourceFile,
     });
+    if (passesUnreplayedReducerOption({ root: containingFunction })) {
+      return [];
+    }
     const stateCalls = findCalls({
       root: containingFunction,
       functionName: "createStreamingUIMessageState",

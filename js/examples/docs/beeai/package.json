@@ -1,0 +1,21 @@
+{
+  "name": "docs-example-beeai",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the BeeAI integration page.",
+  "scripts": {
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "1.x",
+    "@arizeai/openinference-instrumentation-beeai": "^1.6.10",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "beeai-framework": "0.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

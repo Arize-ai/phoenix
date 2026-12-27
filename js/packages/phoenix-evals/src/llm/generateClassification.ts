@@ -7,6 +7,7 @@ import type { ClassificationResult, WithLLM } from "../types/evals";
 import type { WithTelemetry } from "../types/otel";
 import type { WithPrompt } from "../types/prompts";
 import { isDecisionModel } from "../utils/isDecisionModel";
+import { buildLabelSchema } from "./buildLabelSchema";
 
 export type ClassifyArgs = WithLLM &
   WithTelemetry &
@@ -54,7 +55,9 @@ export async function generateClassification(
     schemaDescription,
     schema: z.object({
       explanation: z.string(), // We place the explanation in hopes it uses reasoning to explain the label.
-      label: z.enum(labels),
+      label: buildLabelSchema(
+        Object.fromEntries(labels.map((label) => [label, null]))
+      ),
     }),
     telemetry: getTelemetryOptions({
       functionId: "generateClassification",

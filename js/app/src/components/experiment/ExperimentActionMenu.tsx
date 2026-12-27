@@ -37,10 +37,10 @@ import {
   DialogTitleExtra,
 } from "@phoenix/components/core/dialog";
 import { useSetExperimentBaseline } from "@phoenix/components/experiment/useSetExperimentBaseline";
+import { toGqlCredentials } from "@phoenix/components/playground/playgroundInstanceUtils";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import { useNotify, useNotifyError, useNotifySuccess } from "@phoenix/contexts";
 import { useCredentialsContext } from "@phoenix/contexts/CredentialsContext";
-import { toGqlCredentials } from "@phoenix/pages/playground/playgroundUtils";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 
@@ -63,7 +63,18 @@ type ExperimentActionMenuBaseProps = {
   experimentId: string;
   metadata: unknown;
   jobStatus?: ExperimentJobStatus | null;
+  /**
+   * Whether some runs or evaluations failed or never ran. Resume retries them,
+   * so a completed experiment offers Resume only when this is true.
+   */
+  hasIncompleteRuns?: boolean;
+  canOpenInPlayground?: boolean;
   size?: ButtonProps["size"];
+  /**
+   * The search string, such as `?experimentFilterCondition=...`, to keep on the URL when
+   * opening the experiment's details.
+   */
+  experimentDetailsSearch?: string;
 } & (
   | {
       canSetBaseline: true;
@@ -91,11 +102,13 @@ type ExperimentActionMenuProps = ExperimentActionMenuBaseProps &
         canEditExperiment: true;
         experimentName: string;
         experimentDescription: string | null;
+        onExperimentEdited?: () => void;
       }
     | {
         canEditExperiment?: false;
         experimentName?: undefined;
         experimentDescription?: undefined;
+        onExperimentEdited?: undefined;
       }
   );
 
@@ -132,7 +145,11 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
       }
     }
   `);
-  const { projectId, jobStatus } = props;
+  const { projectId, jobStatus, canOpenInPlayground } = props;
+  const canResume =
+    jobStatus === "STOPPED" ||
+    jobStatus === "ERROR" ||
+    (jobStatus === "COMPLETED" && props.hasIncompleteRuns === true);
   const { datasetId } = useParams();
   const credentials = useCredentialsContext((state) => state);
   const navigate = useNavigate();
@@ -218,7 +235,7 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
       </Flex>
     </MenuItem>,
   ];
-  if (jobStatus != null) {
+  if (jobStatus != null && canOpenInPlayground) {
     menuItems.push(
       <MenuItem
         key={ExperimentAction.OPEN_IN_PLAYGROUND}
@@ -281,7 +298,7 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
         </Flex>
       </MenuItem>
     );
-  } else if (jobStatus != null) {
+  } else if (canResume) {
     menuItems.push(
       <MenuItem
         key={ExperimentAction.RESUME_EXPERIMENT}
@@ -357,9 +374,10 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
                 }
                 case ExperimentAction.VIEW_EXPERIMENT_DETAILS: {
                   if (datasetId) {
-                    navigate(
-                      `/datasets/${datasetId}/experiments/${props.experimentId}`
-                    );
+                    navigate({
+                      pathname: `/datasets/${datasetId}/experiments/${props.experimentId}`,
+                      search: props.experimentDetailsSearch,
+                    });
                   }
                   break;
                 }
@@ -516,6 +534,7 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
           experimentId={props.experimentId}
           experimentName={props.experimentName}
           experimentDescription={props.experimentDescription}
+          onExperimentEdited={props.onExperimentEdited}
           isOpen={isEditDialogOpen}
           onOpenChange={setIsEditDialogOpen}
         />
@@ -553,12 +572,14 @@ function EditExperimentDialog({
   experimentId,
   experimentName,
   experimentDescription,
+  onExperimentEdited,
   isOpen,
   onOpenChange,
 }: {
   experimentId: string;
   experimentName: string;
   experimentDescription: string | null;
+  onExperimentEdited?: () => void;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }) {
@@ -638,6 +659,7 @@ function EditExperimentDialog({
                       title: "Experiment updated",
                     });
                     onOpenChange(false);
+                    onExperimentEdited?.();
                   },
                   onError: (error) => {
                     setEditError(

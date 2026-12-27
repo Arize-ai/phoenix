@@ -1,12 +1,12 @@
 ---
-title: "Overview: Prompts"
+title: "Prompts"
 sidebarTitle: "Overview"
 ---
 
-<Frame caption="Use the playground to engineer the optimal prompt for your task">
-  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Comparing prompt configurations and responses in the Phoenix playground" width="100%">
-    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/playground_3.mp4" type="video/mp4" />
-    Comparing prompt configurations and responses in the Phoenix playground
+<Frame caption="Two versions of a prompt side by side in the playground">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Comparing the latest and production versions of the docs-assistant prompt side by side in the Phoenix playground" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/playground-compare.mp4" type="video/mp4" />
+    Comparing the latest and production versions of the docs-assistant prompt side by side in the Phoenix playground
   </video>
 </Frame>
 
@@ -16,7 +16,7 @@ AI applications are different from traditional software. They are non-determinis
 
 A better prompt is often the change with the highest leverage on the behavior of your application. But prompt changes have a risk: you must be confident that each change has the intended effect and does not cause regressions. Phoenix features help you test prompt changes before you deploy them.
 
-To get started, see [Get Started: Prompts](/docs/phoenix/get-started/get-started-evaluations).
+To get started, see [Run experiments](/docs/phoenix/get-started/get-started-experiments).
 
 ## Prompt Engineering Features
 
@@ -28,19 +28,8 @@ To get started, see [Get Started: Prompts](/docs/phoenix/get-started/get-started
 
 * [Prompts in Code](/docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code): Use the Phoenix client SDKs to keep your prompts in sync across different applications and environments.
 
-## Learn More
+## Next steps
 
-<CardGroup cols={2}>
-  <Card title="Prompt Concepts" icon="lightbulb" href="/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts">
-    Understand prompt engineering fundamentals and best practices
-  </Card>
-  <Card title="Using the Playground" icon="play" href="/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground">
-    Deep dive into playground features and workflows
-  </Card>
-  <Card title="Test Prompts at Scale" icon="flask" href="/docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale">
-    Run prompts over datasets to evaluate performance
-  </Card>
-  <Card title="Prompts in Code" icon="code" href="/docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code">
-    Use prompts programmatically in your applications
-  </Card>
-</CardGroup>
+- [Create a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt): create and save a prompt in the playground or with the client.
+- [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): run a prompt over a dataset and compare versions side by side.
+- [Prompt concepts](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts): templates, versions, tags, tools, and response formats.

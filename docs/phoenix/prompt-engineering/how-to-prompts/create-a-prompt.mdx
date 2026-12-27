@@ -3,7 +3,7 @@ title: "Create a prompt"
 description: Create, save, edit, and clone prompts in Phoenix with the Playground or the Phoenix client
 ---
 
-This guide shows how to create a prompt and save its versions in Phoenix. You can use the Playground or the Phoenix client.
+Create a prompt and save its versions in Phoenix with the Playground or the Phoenix client.
 
 For the parts of a prompt and how versions work, see [Prompts Concepts](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts).
 
@@ -28,24 +28,27 @@ Before you run the prompt, make sure that you set an API key for your LLM provid
 
 Phoenix saves the model configuration that you selected in the Playground with the prompt. When you open the prompt again, Phoenix loads the model and its configuration with the prompt.
 
-<Frame caption="Once you are satisfied with your prompt in the playground, you can name it and save it">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/3644792f-image.jpeg" alt="Saving a playground prompt with a name in Phoenix" />
+<Frame caption="Name the prompt and add an optional description, metadata and tags before you save it">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/playground-save-prompt-dialog-2026-12.webp" alt="Create Prompt from Template dialog in the Playground with the prompt name order-status-reply, a description, empty metadata and the production, staging and development tag checkboxes" />
 </Frame>
 
 ### View your prompts
 
 To view and search your prompts, go to **Prompts** in the UI.
 
-To load a prompt back into the Playground, click **open in playground**. You can do this at any time.
+To load a prompt back into the Playground, click **Playground**. You can do this at any time.
 
-<Frame caption="You can quickly load in the latest version of a prompt into the playground">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/open_prompt.gif" alt="Opening a saved prompt from the Phoenix prompts list" />
+<Frame caption="Open a saved prompt in the playground">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Opening the docs-assistant prompt in the Phoenix playground from the prompts list" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/how-to-prompts/open-prompt.mp4" type="video/mp4" />
+    Opening the docs-assistant prompt in the Phoenix playground from the prompts list
+  </video>
 </Frame>
 
 To see the details of a prompt, click the prompt name. The prompt details view shows all the saved [parts of the prompt](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#prompt), for example the model and the invocation parameters.
 
-<Frame caption="The details of a prompt shows everything that is saved about a prompt">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/32906c7f-image.jpeg" alt="Saved prompt template and model configuration in Phoenix" />
+<Frame caption="The prompt details view shows the template, model configuration, tools, labels, metadata and latest versions">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/prompt-details-2026-12.webp" alt="Prompt details page for support-agent-system with the system and user messages, the model gpt-5-mini from OpenAI, invocation parameters, three tools, a description, a label, metadata and three versions" />
 </Frame>
 
 ### Making edits to a prompt
@@ -57,15 +60,15 @@ Use the Playground to edit a prompt. Select a method for the size of the change:
 
 #### Editing a prompt in the playground
 
-1. In the prompt details view, click **edit in Playground** at the top right.
+1. In the prompt details view, click **Playground** at the top right.
 2. Make your changes.
-3. Click save.
+3. Click the save button, **Prompt**.
 4. Enter a description of your changes.
 
-<Frame caption="Iterate on prompts in the playground and save when you are happy with the prompt">
-  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Editing a saved prompt in the Phoenix playground" width="100%">
-    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt_edit.mp4" type="video/mp4" />
-    Editing a saved prompt in the Phoenix playground
+<Frame caption="Edit a prompt in the playground and save the change as a new version">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Editing the docs-assistant prompt in the Phoenix playground and saving the change as a new version with a description" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/how-to-prompts/edit-prompt.mp4" type="video/mp4" />
+    Editing the docs-assistant prompt in the Phoenix playground and saving the change as a new version with a description
   </video>
 </Frame>
 
@@ -184,3 +187,8 @@ The Python and TypeScript phoenix-client packages are in early development. Some
   </Tab>
 
 </Tabs>
+
+## Next steps
+
+- [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): run the prompt over a dataset and compare versions side by side.
+- [Tag a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt): mark the version that your application uses.

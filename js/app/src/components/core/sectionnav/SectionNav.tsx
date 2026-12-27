@@ -545,6 +545,24 @@ export function SectionNav({
     // Land keyboard and screen reader users in the section, without a second,
     // instant scroll cutting the smooth one short
     section.focus({ preventScroll: true });
+    // A link followed from the keyboard reports no click count. Only then
+    // does the section show a ring: `:focus-visible` would also draw one
+    // around a section focused by a pointer click as soon as any key is
+    // pressed, such as a page's own shortcut.
+    const isFollowedFromKeyboard = event.detail === 0;
+    if (isFollowedFromKeyboard && section.dataset.focusVisible !== "true") {
+      section.dataset.focusVisible = "true";
+      const clearFocusRing = () => {
+        // A window that loses focus blurs the section without moving focus
+        // off it, and the ring must still be there when the window is back
+        if (section.ownerDocument.activeElement === section) {
+          return;
+        }
+        delete section.dataset.focusVisible;
+        section.removeEventListener("blur", clearFocusRing);
+      };
+      section.addEventListener("blur", clearFocusRing);
+    }
   };
 
   return (

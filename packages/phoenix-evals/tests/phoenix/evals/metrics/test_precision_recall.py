@@ -1,7 +1,9 @@
-from typing import Any, Dict, List
+import warnings
+from typing import Any, Dict, List, Mapping
 
 import pytest
 
+from phoenix.evals.evaluators import Score
 from phoenix.evals.metrics import PrecisionRecallFScore
 
 
@@ -150,6 +152,17 @@ def _scores_by_name(scores: List[Any]) -> Dict[str, float]:
             False,
             id="binary-labels-non-macro-average-not-auto-detected",
         ),
+        pytest.param(
+            "an explicit positive label drops the average suffix",
+            dict(average="micro", positive_label="spam"),
+            ["spam", "ham", "spam"],
+            ["spam", "spam", "ham"],
+            ["precision", "recall", "f1"],
+            # spam: TP=1, FP=1, FN=1 -> precision=recall=f1=1/2.
+            dict(precision=0.5, recall=0.5, f1=0.5),
+            False,
+            id="positive-label-drops-average-suffix",
+        ),
     ],
 )
 def test_precision_recall_fscore_success(
@@ -165,6 +178,7 @@ def test_precision_recall_fscore_success(
     scores = evaluator.evaluate({"expected": expected, "output": output})
     names = [s.name for s in scores]
     assert names == expected_names
+    assert evaluator.score_names == expected_names
     by_name = _scores_by_name(scores)
     for key, expected in expected_scores.items():
         assert by_name[key] == pytest.approx(expected, rel=1e-6, abs=1e-12)
@@ -232,3 +246,20 @@ def test_precision_recall_fscore_errors(
 def test_precision_recall_fscore_rejects_non_finite_beta(beta: float) -> None:
     with pytest.raises(ValueError, match="beta must be finite and > 0"):
         PrecisionRecallFScore(beta=beta)
+
+
+def test_subclass_can_return_more_scores() -> None:
+    class PrecisionRecallWithSupport(PrecisionRecallFScore):
+        @property
+        def score_names(self) -> List[str]:
+            return [*super().score_names, "support"]
+
+        def _evaluate(self, eval_input: Mapping[str, Any]) -> List[Score]:
+            support = Score(name="support", score=len(eval_input["expected"]))
+            return [*super()._evaluate(eval_input), support]
+
+    evaluator = PrecisionRecallWithSupport()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        scores = evaluator.evaluate({"expected": ["a", "b"], "output": ["a", "b"]})
+    assert [score.name for score in scores] == ["precision", "recall", "f1", "support"]

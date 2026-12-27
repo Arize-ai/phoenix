@@ -1,10 +1,10 @@
 ---
 name: issue-triage
-description: Run open-source triage on Arize-ai/phoenix issues — classify type, check sufficiency, apply component and complexity labels, flag work that already shipped, investigate complex bugs, tidy formatting, then gate against a contributor policy such as "good student issue". Runs incrementally or as a configurable backlog sweep. Use when triaging issues, auditing triage quality, or refining triage criteria.
+description: Run open-source triage on Arize-ai/phoenix issues — classify type, check sufficiency, apply component and complexity labels, flag work that already shipped, investigate complex bugs, tidy formatting, then gate against a contributor policy such as "factory-candidate". Runs incrementally or as a configurable backlog sweep. Use when triaging issues, auditing triage quality, or refining triage criteria.
 license: Apache-2.0
 metadata:
   author: oss@arize.com
-  version: "4.3.0"
+  version: "4.5.0"
   internal: true
 ---
 
@@ -34,11 +34,16 @@ does, and it changes both the size and the gate.
 
 Never close an issue, never touch a pull request, never run git.
 
+Before stage 1, an issue from outside the team can be **normalized**: checked
+for a duplicate, typed, and split when it holds independent pieces of work. The
+procedure and the decision it returns are in
+[references/normalize.md](references/normalize.md). Follow it when asked to
+normalize an issue, or to test how normalization decides on a set of issues.
+
 ## Gate policies
 
 | Policy | Gate label |
 | --- | --- |
-| [good-student-issue](references/good-student-issue.md) | `good student issue` |
 | [factory-candidate](references/factory-candidate.md) | `factory-candidate` |
 
 Policies are self-contained and removable — deleting one leaves stages 1–6

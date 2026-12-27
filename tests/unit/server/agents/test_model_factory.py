@@ -8,6 +8,7 @@ import pytest
 from phoenix.db.types.model_provider import (
     AnthropicCustomProviderConfig,
     AzureOpenAICustomProviderConfig,
+    GoogleGenAICustomProviderConfig,
     ModelProvider,
     OpenAICustomProviderConfig,
 )
@@ -83,6 +84,26 @@ class TestBuildModel:
 
         assert str(cast(Any, model)._provider.client.base_url) == "https://api.minimaxi.com/v1/"
 
+    async def test_builtin_google_pins_v1beta(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+        params = BuiltInProviderModelSelection(
+            provider_type="builtin",
+            provider=ModelProvider.GOOGLE,
+            model_name="gemini-2.5-flash",
+        )
+
+        model = await build_model(params, db=db, decrypt=lambda value: value)
+
+        client = cast(Any, model)._provider.client
+        assert client._api_client._http_options.api_version == "v1beta"
+        assert client._api_client._http_options.timeout == 1_200_000
+        assert client.vertexai is False
+
 
 class TestCustomProviderModels:
     def test_azure_endpoint_to_base_url_adds_openai_v1_suffix(self) -> None:
@@ -127,9 +148,7 @@ class TestCustomProviderModels:
             def __init__(self, **kwargs: Any) -> None:
                 self.kwargs = kwargs
                 self.base_url = kwargs.get("base_url", "https://example.test/v1")
-                # pydantic-ai reads the resource attribute matching the model class
-                # while constructing the model, so a stand-in client must expose the
-                # attribute for every ``openai_api_type`` under test.
+                # pydantic-ai reads the client attribute matching the model class at construction.
                 self.chat = SimpleNamespace(completions=object())
                 self.responses = object()
 
@@ -186,10 +205,29 @@ class TestCustomProviderModels:
         )
         assert cast(Any, anthropic_model)._provider.client.kwargs["max_retries"] == 0
 
+    async def test_google_custom_provider_pins_v1beta(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+        config = GoogleGenAICustomProviderConfig(
+            google_genai_authentication_method={"type": "api_key", "api_key": "test-key"},
+        )
+        model = await _get_pydantic_ai_model_from_generative_model_custom_provider(
+            provider_record=_ProviderRecord(config=config.model_dump_json().encode()),
+            model_name="gemini-2.5-flash",
+            decrypt=lambda value: value,
+        )
+
+        client = cast(Any, model)._provider.client
+        assert client._api_client._http_options.api_version == "v1beta"
+        assert client._api_client._http_options.timeout == 1_200_000
+        assert client.vertexai is False
+
 
 class TestSecretResolutionErrorTranslation:
     """Regression: a stored secret that cannot be decrypted used to bubble up
-    as ``BadRequest`` from ``playground_clients._resolve_secrets`` and reach
+    as ``BadRequest`` from ``builtin_providers.resolve_secrets`` and reach
     FastAPI as an unhandled exception (500). It must surface as
     ``ProviderConfigError`` so the chat router maps it to a 400."""
 

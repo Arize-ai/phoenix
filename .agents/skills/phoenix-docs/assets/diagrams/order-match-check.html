@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How ordered_items_match compares a stored order with the confirmed cart</title>
+<meta name="description" content="The shopper confirms a cart of 1 Dinosaur Explorer Kit, toy-051, and the cart is sent to the purchase tool. That cart is the expected value: toy-051 with quantity 1. The code evaluator ordered_items_match reads the order stored after the purchase as its output and compares the product IDs and total quantities. A stored order of 1 toy-051 matches, so the score has the label pass, the score 1, and the explanation: The stored product IDs and quantities match the confirmed cart. A stored order of 2 toy-051 has the right product but the wrong quantity, so the label is fail, the score is 0, and the explanation is: Expected {'toy-051': 1}; stored {'toy-051': 2}. When no order was stored, the label is fail, the score is 0, and the explanation is: No stored order was found.">
+<meta name="diagram-wide" content="680x346">
+<meta name="diagram-narrow" content="340x516">
+<meta name="diagram-stills" content="1.6,4.4,7.2,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .cell { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .cell-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .value { fill: var(--chip); }
+  .value-on { fill: var(--surface); }
+  svg .on .chip-text, svg .on .body { fill: var(--accent); }
+  .link { stroke: var(--line); stroke-width: 1; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: var(--line); }
+  .head-on { fill: var(--accent); }
+  .op { fill: var(--chip); }
+  .op-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  svg .op-text-on { fill: var(--accent); }
+  .meta { font-size: 13px; fill: var(--t3); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+const CASES = [
+  { stored: '{"toy-051": 1}', label: "pass", score: "1", explanation: "The stored product IDs and quantities match the confirmed cart." },
+  { stored: '{"toy-051": 2}', label: "fail", score: "0", explanation: "Expected {'toy-051': 1}; stored {'toy-051': 2}." },
+  { stored: null, label: "fail", score: "0", explanation: "No stored order was found." },
+];
+const STEP = 2.8;
+const FIRST = 0.8;
+CASES.forEach((c, i) => {
+  c.start = FIRST + i * STEP;
+  c.read = c.start + 0.5;
+  c.result = c.start + 1.2;
+  c.end = c.start + 2.4;
+});
+const DURATION = 9.6;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const LINE = 18;
+    const MARK = 6;
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const wrap = (text, maxWidth) => {
+      const lines = [];
+      let line = "";
+      text.split(" ").forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (line && measure("body", next) > maxWidth) { lines.push(line); line = word; } else line = next;
+      });
+      if (line) lines.push(line);
+      return lines;
+    };
+    // A value chip in mono, sized from its text.
+    const chip = ({ x, cy, text, parent }) => {
+      const label = el("text", { class: "chip-text", x: 0, y: cy + 3.5, "text-anchor": "middle", text }, parent);
+      const w = Math.ceil(label.getComputedTextLength() + 16);
+      label.setAttribute("x", x + w / 2);
+      const rect = el("rect", { class: "value", x, y: cy - 8, width: w, height: 16, rx: 4 });
+      parent.insertBefore(rect, label);
+      return { rect, w };
+    };
+    const chipWidth = (text) => Math.ceil(measure("chip-text", text) + 16);
+
+    // The expected cart, a fixed reference above the cases.
+    const expectedTop = narrow ? 34 : 36;
+    const expectedH = 40;
+    const expectedNote = narrow ? "Sent to the purchase tool" : "The cart sent to the purchase tool";
+    const expectedW = narrow ? width : Math.ceil(PAD + chipWidth('{"toy-051": 1}') + 10 + measure("body", expectedNote) + PAD);
+    el("text", { class: "kicker", x: 0, y: expectedTop - 10, text: "EXPECTED · CONFIRMED CART" }, svg);
+    const expectedG = el("g", {}, svg);
+    const expectedRect = el("rect", { class: "cell", x: 0.5, y: expectedTop + 0.5, width: expectedW - 1, height: expectedH - 1, rx: 6 }, expectedG);
+    const expectedChip = chip({ x: PAD, cy: expectedTop + expectedH / 2, text: '{"toy-051": 1}', parent: expectedG });
+    el("text", { class: "body", x: PAD + expectedChip.w + 10, y: expectedTop + expectedH / 2 + 4.5, text: expectedNote }, expectedG);
+
+    // The evaluator chip.
+    const opG = el("g", {}, svg);
+    const opText = el("text", { class: "chip-text", x: 0, y: 3.5, "text-anchor": "middle", text: "ordered_items_match" }, opG);
+    const opW = Math.ceil(opText.getComputedTextLength() + 18);
+    const opRect = el("rect", { class: "op", x: -opW / 2, y: -10, width: opW, height: 20, rx: 4 });
+    opG.insertBefore(opRect, opText);
+
+    // Columns: the stored order, the evaluator lane, and the score.
+    const outputW = narrow ? width : Math.ceil(Math.max(...CASES.map((c) => (c.stored ? chipWidth(c.stored) : measure("meta", "No stored order")))) + 2 * PAD);
+    const laneW = narrow ? 0 : opW + 2 * 28;
+    const scoreX = narrow ? 0 : outputW + laneW;
+    const scoreW = width - scoreX;
+    const textW = scoreW - 2 * PAD - MARK * 2 - 8;
+    const outputH = 40;
+
+    const headY = narrow ? expectedTop + expectedH + 34 : expectedTop + expectedH + 38;
+    const rowsTop = headY + (narrow ? 36 : 14);
+    const rows = [];
+    let y = rowsTop;
+    CASES.forEach((c) => {
+      const lines = wrap(c.explanation, narrow ? scoreW - 2 * PAD : textW);
+      const scoreH = PAD + LINE + lines.length * LINE + PAD - 8;
+      if (narrow) {
+        rows.push({ c, lines, outputY: y, scoreY: y + outputH + 6, scoreH, h: outputH + 6 + scoreH });
+      } else {
+        const h = Math.max(outputH, scoreH);
+        rows.push({ c, lines, outputY: y, scoreY: y, scoreH: h, h });
+      }
+      y += rows[rows.length - 1].h + (narrow ? 16 : 8);
+    });
+
+    if (!narrow) {
+      el("text", { class: "kicker", x: 0, y: rowsTop - 10, text: "STORED ORDER" }, svg);
+      el("text", { class: "kicker", x: scoreX, y: rowsTop - 10, text: "SCORE" }, svg);
+    } else {
+      el("text", { class: "kicker", x: 0, y: rowsTop - 10, text: "STORED ORDER AND SCORE" }, svg);
+    }
+
+    const opHome = narrow ? { x: width / 2, y: headY - 4 } : { x: outputW + laneW / 2, y: rowsTop - 14 };
+    // In the narrow layout the chip stays between the expected cart and the cases.
+    let narrowLinks = null;
+    if (narrow) {
+      const arrowDown = (x, y1, y2) => ({
+        line: el("line", { class: "link", x1: x, y1, x2: x, y2: y2 - 6 }, svg),
+        head: el("path", { class: "head", d: `M${x} ${y2} L${x - 3.5} ${y2 - 6} L${x + 3.5} ${y2 - 6} Z` }, svg),
+      });
+      narrowLinks = [arrowDown(width / 2, expectedTop + expectedH + 4, opHome.y - 14)];
+    }
+
+    const nodes = rows.map((row) => {
+      const g = el("g", {}, svg);
+      const outRect = el("rect", { class: "cell", x: 0.5, y: row.outputY + 0.5, width: outputW - 1, height: outputH - 1, rx: 6 }, g);
+      let valueChip = null;
+      if (row.c.stored) valueChip = chip({ x: PAD, cy: row.outputY + outputH / 2, text: row.c.stored, parent: g });
+      else el("text", { class: "meta", x: PAD, y: row.outputY + outputH / 2 + 4.5, text: "No stored order" }, g);
+
+      let link = null;
+      if (!narrow) {
+        const ly = row.outputY + outputH / 2;
+        const x1 = outputW + 4;
+        const x2 = scoreX - 4;
+        link = {
+          line: el("line", { class: "link", x1, y1: ly, x2: x2 - 6, y2: ly }, svg),
+          head: el("path", { class: "head", d: `M${x2} ${ly} L${x2 - 6} ${ly - 3.5} L${x2 - 6} ${ly + 3.5} Z` }, svg),
+        };
+      }
+
+      const sg = el("g", {}, svg);
+      const scoreRect = el("rect", { class: "slot", x: scoreX + 0.5, y: row.scoreY + 0.5, width: scoreW - 1, height: row.scoreH - 1, rx: 6 }, sg);
+      const resultG = el("g", { opacity: 0 }, sg);
+      const firstY = row.scoreY + PAD + 9;
+      const markX = scoreX + PAD + MARK;
+      const mark = Diagram.marker({ cx: markX, cy: firstY - 4.5, size: MARK, parent: resultG });
+      mark.setAttribute("opacity", 1);
+      const textX = markX + MARK + 8;
+      const labelText = el("text", { class: "label", x: textX, y: firstY, text: row.c.label }, resultG);
+      el("text", { class: "meta", x: textX + labelText.getComputedTextLength() + 8, y: firstY, text: `score ${row.c.score}` }, resultG);
+      row.lines.forEach((line, i) => el("text", { class: "body", x: narrow ? scoreX + PAD : textX, y: firstY + LINE + 2 + i * LINE, text: line }, resultG));
+      return { g, outRect, valueChip, link, scoreRect, resultG };
+    });
+    svg.appendChild(opG);
+
+    // Where the evaluator chip is: its home above the lane, or beside row i.
+    const opY = (t) => {
+      if (narrow) return opHome.y;
+      const rowY = (i) => rows[i].outputY + outputH / 2;
+      let y = opHome.y;
+      CASES.forEach((c, i) => {
+        const from = i === 0 ? opHome.y : rowY(i - 1);
+        if (t >= c.start - 0.4) y = lerp(from, rowY(i), ease(seg(t, c.start - 0.4, c.start)));
+      });
+      const last = CASES[CASES.length - 1];
+      if (t >= last.end) y = lerp(rowY(CASES.length - 1), opHome.y, ease(seg(t, last.end, last.end + 0.5)));
+      return y;
+    };
+
+    return (t) => {
+      const running = CASES.some((c) => t >= c.start - 0.4 && t < c.end);
+      opG.setAttribute("transform", `translate(${opHome.x} ${opY(t)})`);
+      opRect.setAttribute("class", running ? "op-on" : "op");
+      opText.setAttribute("class", running ? "chip-text op-text-on" : "chip-text");
+
+      let reading = false;
+      CASES.forEach((c, i) => {
+        const node = nodes[i];
+        const active = t >= c.read && t < c.end;
+        reading = reading || active;
+        node.outRect.setAttribute("class", active ? "cell-on" : "cell");
+        node.g.setAttribute("class", active ? "on" : "");
+        if (node.valueChip) node.valueChip.rect.setAttribute("class", active ? "value-on" : "value");
+        if (node.link) {
+          node.link.line.setAttribute("class", active ? "link-on" : "link");
+          node.link.head.setAttribute("class", active ? "head-on" : "head");
+        }
+        const shown = ease(seg(t, c.result, c.result + 0.4));
+        node.resultG.setAttribute("opacity", shown);
+        node.scoreRect.setAttribute("class", t >= c.result && t < c.end ? "cell-on" : shown > 0 ? "cell" : "slot");
+      });
+      expectedRect.setAttribute("class", reading ? "cell-on" : "cell");
+      expectedG.setAttribute("class", reading ? "on" : "");
+      expectedChip.rect.setAttribute("class", reading ? "value-on" : "value");
+      if (narrowLinks) narrowLinks.forEach((link) => {
+        link.line.setAttribute("class", reading ? "link-on" : "link");
+        link.head.setAttribute("class", reading ? "head-on" : "head");
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

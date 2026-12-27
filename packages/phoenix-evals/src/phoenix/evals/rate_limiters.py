@@ -9,6 +9,10 @@ from typing_extensions import ParamSpec
 
 from phoenix.evals.exceptions import PhoenixException
 
+__all__ = [
+    "RateLimitError",
+]
+
 ParameterSpec = ParamSpec("ParameterSpec")
 GenericType = TypeVar("GenericType")
 AsyncCallable = Callable[ParameterSpec, Coroutine[Any, Any, GenericType]]

@@ -128,7 +128,7 @@ async def test_dataset_example_experiment_runs_resolver_returns_relevant_runs(
       query ($exampleId: ID!) {
         example: node(id: $exampleId) {
           ... on DatasetExample {
-            experimentRuns {
+            experimentRuns(first: 50) {
               edges {
                 run: node {
                   id
@@ -187,7 +187,7 @@ async def test_dataset_example_experiment_runs_resolver_filters_by_experiment_id
       query ($exampleId: ID!, $experimentIds: [ID!]) {
         example: node(id: $exampleId) {
           ... on DatasetExample {
-            experimentRuns(experimentIds: $experimentIds) {
+            experimentRuns(first: 50, experimentIds: $experimentIds) {
               edges {
                 run: node {
                   id

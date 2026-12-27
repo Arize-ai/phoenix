@@ -9,6 +9,11 @@ import {
 } from "../../src/experiments/runExperiment";
 import type { Example } from "../../src/types/datasets";
 import type { EvaluatorParams } from "../../src/types/experiments";
+import {
+  createCriteriaEvaluator,
+  SENTIMENT_ONLY_REPLY,
+  TOXICITY_INVALID_LABEL_REASON,
+} from "./criteriaEvaluatorFixture";
 
 const mockDataset = {
   id: "dataset-1",
@@ -322,6 +327,43 @@ describe("runExperiment (dryRun)", () => {
     expect(experiment.evaluationRuns?.[0].result?.label).toBe("correct");
     expect(experiment.evaluationRuns?.[0].result?.score).toBe(1);
     expect(experiment.evaluationRuns?.[0].result?.explanation).toBe("because");
+  });
+
+  it("records one evaluation per criterion for a criteria classification evaluator", async () => {
+    const task = (example: Example) => `Hi, ${example.input.name}`;
+
+    const experiment = await runExperiment({
+      dataset: { datasetId: mockDataset.id },
+      task,
+      evaluators: [createCriteriaEvaluator({ reply: SENTIMENT_ONLY_REPLY })],
+      dryRun: true,
+    });
+
+    expect(experiment.evaluationRuns).toHaveLength(4);
+    const evaluationsByName = Object.groupBy(
+      experiment.evaluationRuns ?? [],
+      (evaluationRun) => evaluationRun.name
+    );
+    expect(evaluationsByName.sentiment).toHaveLength(2);
+    for (const evaluationRun of evaluationsByName.sentiment ?? []) {
+      expect(evaluationRun).toMatchObject({
+        annotatorKind: "LLM",
+        error: null,
+        result: {
+          label: "positive",
+          score: 1,
+          explanation: "friendly greeting",
+        },
+      });
+    }
+    expect(evaluationsByName.toxicity).toHaveLength(2);
+    for (const evaluationRun of evaluationsByName.toxicity ?? []) {
+      expect(evaluationRun.error).toBeNull();
+      expect(evaluationRun.result).toEqual({
+        explanation: TOXICITY_INVALID_LABEL_REASON,
+        metadata: { failure_kind: "invalid_label" },
+      });
+    }
   });
 
   it("should work with mixed evaluators: manual asEvaluator and phoenix-evals", async () => {

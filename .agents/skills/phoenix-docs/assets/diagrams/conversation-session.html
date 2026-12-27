@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A shared session ID groups the traces of one conversation</title>
+<meta name="description" content="A Wonder Toys chat with three messages. When the shopper sends the first message, the app creates an ID for the chat and sends it with the request. The Wonder Toys agent span of that request records it as session.id, so its trace starts a session in Phoenix. Each follow-up reuses the same ID, so its trace gets the same session.id and joins the same session. After three messages, the session holds three traces: the first request and two follow-ups. A new chat creates a new ID, so its traces start a different session.">
+<meta name="diagram-wide" content="680x238">
+<meta name="diagram-narrow" content="340x424">
+<meta name="diagram-stills" content="1.4,5.2,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .msg { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .msg-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  svg .msg-on-g .body { fill: var(--accent); }
+  .row { fill: var(--chip); }
+  .row-on { fill: var(--accent-soft); }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .name { font-size: 13px; fill: var(--t1); }
+  .meta { font-family: var(--mono); font-size: 11px; fill: var(--t3); }
+  .kind { fill: var(--surface); }
+  .id { fill: var(--chip); }
+  .id-on { fill: var(--accent-soft); }
+  svg .id-on-g .chip-text { fill: var(--accent); }
+  svg .row-on-g .name { fill: var(--accent); }
+  .link { stroke: var(--line); stroke-width: 1; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: var(--line); }
+  .head-on { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+const SESSION_ID = "5d1e…";
+const MESSAGES = [
+  { text: "Find dinosaur toys for a 6-year-old under $25. Recommend at most 3 options.", turn: "first message" },
+  { text: "Tell me more about the cheapest one you recommended.", turn: "follow-up" },
+  { text: "Would that same toy suit a 2-year-old?", turn: "follow-up" },
+];
+// Each message is sent, then its trace arrives in Phoenix with the chat's ID.
+const SENT = [0.8, 3.8, 6.8];
+const ARRIVE = 1.0;
+const ACTIVE = 2.2;
+const DURATION = 9.6;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const wrap = (cls, text, maxWidth) => {
+      const lines = [];
+      let line = "";
+      text.split(" ").forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (line && measure(cls, next) > maxWidth) { lines.push(line); line = word; } else line = next;
+      });
+      if (line) lines.push(line);
+      return lines;
+    };
+    const chip = ({ x, y, text, cls, parent, anchor = "start" }) => {
+      const g = el("g", {}, parent);
+      const label = el("text", { class: "chip-text", x: 0, y: y + 11.5, "text-anchor": "middle", text }, g);
+      const w = Math.ceil(label.getComputedTextLength() + 16);
+      const left = anchor === "end" ? x - w : x;
+      label.setAttribute("x", left + w / 2);
+      const rect = el("rect", { class: cls, x: left, y, width: w, height: 16, rx: 4 });
+      g.insertBefore(rect, label);
+      return { g, rect, w };
+    };
+
+    // The chat: one box per message, under a kicker that holds the chat's ID.
+    const chatW = narrow ? width : 280;
+    const top = narrow ? 62 : 40;
+    const msgGap = 12;
+    const msgTextW = chatW - 2 * PAD;
+    el("text", { class: "kicker", x: 0, y: top - 10, text: "WONDER TOYS CHAT" }, svg);
+    const chatId = chip({ x: chatW, y: top - 23, text: `ID ${SESSION_ID}`, cls: "id", parent: svg, anchor: "end" });
+    let y = top;
+    const msgs = MESSAGES.map((message) => {
+      const lines = wrap("body", message.text, msgTextW);
+      const h = PAD + (lines.length - 1) * 18 + 13 + PAD - 3;
+      const g = el("g", {}, svg);
+      const rect = el("rect", { class: "msg", x: 0.5, y: y + 0.5, width: chatW - 1, height: h - 1, rx: 6 }, g);
+      lines.forEach((line, i) => el("text", { class: "body", x: PAD, y: y + PAD + 10 + i * 18, text: line }, g));
+      const node = { g, rect, top: y, h, mid: y + h / 2 };
+      y += h + msgGap;
+      return node;
+    });
+    const chatBottom = y - msgGap;
+
+    // The session in Phoenix, beside the chat or below it.
+    const sessionX = narrow ? 0 : chatW + 48;
+    const sessionW = width - sessionX;
+    const sessionTop = narrow ? chatBottom + 44 : top;
+    const rowH = 28;
+    const rowGap = 6;
+    const sessionKicker = el("text", { class: "kicker", x: sessionX, y: sessionTop - 10, text: `SESSION · session.id ${SESSION_ID}` }, svg);
+    const rowsTop = sessionTop + PAD;
+    const rowY = (i) => (narrow ? rowsTop + i * (rowH + rowGap) : msgs[i].mid - rowH / 2);
+    const sessionBottom = rowY(MESSAGES.length - 1) + rowH + PAD;
+    el("rect", { class: "box", x: sessionX + 0.5, y: (narrow ? sessionTop : Math.min(sessionTop, rowY(0) - PAD)) + 0.5, width: sessionW - 1, height: sessionBottom - (narrow ? sessionTop : Math.min(sessionTop, rowY(0) - PAD)) - 1, rx: 10 }, svg);
+
+    const rowX = sessionX + PAD;
+    const rowW = sessionW - 2 * PAD;
+    const rows = MESSAGES.map((message, i) => {
+      const slot = el("rect", { class: "slot", x: rowX + 0.5, y: rowY(i) + 0.5, width: rowW - 1, height: rowH - 1, rx: 6 }, svg);
+      const g = el("g", { opacity: 0 }, svg);
+      const rect = el("rect", { class: "row", x: rowX, y: rowY(i), width: rowW, height: rowH, rx: 6 }, g);
+      const name = el("text", { class: "name", x: rowX + 12, y: rowY(i) + 18.5, text: "Wonder Toys" }, g);
+      el("text", { class: "meta", x: rowX + 12 + name.getComputedTextLength() + 8, y: rowY(i) + 18.5, text: `trace ${i + 1}` }, g);
+      const id = chip({ x: rowX + rowW - 6, y: rowY(i) + 6, text: SESSION_ID, cls: "id", parent: g, anchor: "end" });
+      chip({ x: rowX + rowW - 6 - id.w - 6, y: rowY(i) + 6, text: "AGENT", cls: "kind", parent: g, anchor: "end" });
+      return { slot, g, rect, id };
+    });
+
+    // Connectors from each message to its trace, in the gutter.
+    const links = narrow ? [] : msgs.map((msg, i) => {
+      const yy = msg.mid;
+      const x1 = chatW + 4;
+      const x2 = sessionX - 4;
+      return {
+        line: el("line", { class: "link", x1, y1: yy, x2: x2 - 4, y2: yy }, svg),
+        head: el("path", { class: "head", d: `M${x2} ${yy} L${x2 - 6} ${yy - 3.5} L${x2 - 6} ${yy + 3.5} Z` }, svg),
+      };
+    });
+
+    return (t) => {
+      let sentCount = 0;
+      SENT.forEach((start) => { if (t >= start) sentCount += 1; });
+      const current = sentCount - 1;
+      const activeNow = current >= 0 && t < SENT[current] + ACTIVE;
+
+      msgs.forEach((msg, i) => {
+        const shown = ease(seg(t, SENT[i], SENT[i] + 0.4));
+        const on = i === current && activeNow;
+        msg.g.setAttribute("opacity", lerp(0.4, 1, shown));
+        msg.rect.setAttribute("class", on ? "msg-on" : "msg");
+        msg.g.setAttribute("class", on ? "msg-on-g" : "");
+
+        const arrive = ease(seg(t, SENT[i] + ARRIVE - 0.3, SENT[i] + ARRIVE + 0.1));
+        rows[i].g.setAttribute("opacity", arrive);
+        rows[i].slot.setAttribute("opacity", 1 - arrive);
+        rows[i].rect.setAttribute("class", on && t >= SENT[i] + ARRIVE - 0.3 ? "row-on" : "row");
+        rows[i].g.setAttribute("class", on && t >= SENT[i] + ARRIVE - 0.3 ? "row-on-g" : "");
+        rows[i].id.rect.setAttribute("class", on ? "id-on" : "id");
+        rows[i].id.g.setAttribute("class", on ? "id-on-g" : "");
+
+        if (links[i]) {
+          const linkOn = on && t >= SENT[i] + 0.4;
+          links[i].line.setAttribute("opacity", t >= SENT[i] + 0.4 ? 1 : 0);
+          links[i].head.setAttribute("opacity", t >= SENT[i] + 0.4 ? 1 : 0);
+          links[i].line.setAttribute("class", linkOn ? "link-on" : "link");
+          links[i].head.setAttribute("class", linkOn ? "head-on" : "head");
+        }
+      });
+
+      // The app creates the ID on the first message and reuses it after.
+      chatId.g.setAttribute("opacity", ease(seg(t, SENT[0] + 0.2, SENT[0] + 0.6)));
+      chatId.rect.setAttribute("class", activeNow ? "id-on" : "id");
+      chatId.g.setAttribute("class", activeNow ? "id-on-g" : "");
+      sessionKicker.style.fill = activeNow && current >= 0 && t >= SENT[current] + ARRIVE - 0.3 ? "var(--accent)" : "";
+    };
+  },
+});
+</script>
+</body>
+</html>

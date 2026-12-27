@@ -15,7 +15,7 @@ export const datasetEvaluatorsLoaderGQL = graphql`
         ...DatasetEvaluatorsTable_evaluators
       }
     }
-    ...AddEvaluatorMenu_query
+    ...AddDatasetEvaluatorMenu_query
     ...DatasetEvaluatorsPage_builtInEvaluators
   }
 `;
@@ -29,6 +29,7 @@ export function datasetEvaluatorsLoader(args: LoaderFunctionArgs) {
   return loadQuery<datasetEvaluatorsLoaderQuery>(
     RelayEnvironment,
     datasetEvaluatorsLoaderGQL,
-    { id: datasetId }
+    { id: datasetId },
+    { fetchPolicy: "store-and-network" }
   );
 }

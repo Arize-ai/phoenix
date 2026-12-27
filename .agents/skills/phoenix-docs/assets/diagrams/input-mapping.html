@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How an input mapping fills each evaluator input with a path or a text</title>
+<meta name="description" content="The evaluator input of a dataset evaluator has four fields: input, output, reference, and metadata. A built-in contains evaluator has two required inputs, text and words. The text input uses the Path mode with output.messages[0].content: the path goes into output, then messages, then the first item, then content, and the value of that field, The guide doesn't cover SAML., fills the input. The words input uses the Text mode with doesn't cover, couldn't find: it does not read the evaluator input, and it gets the same fixed value for each evaluation.">
+<meta name="diagram-wide" content="680x270">
+<meta name="diagram-narrow" content="340x546">
+<meta name="diagram-stills" content="0.2,2.3,4.6,7.2,10">
+<link rel="stylesheet" href="base.css">
+<style>
+  .key { font-family: var(--mono); font-size: 13px; fill: var(--t2); }
+  .val { font-size: 13px; fill: var(--t3); }
+  .hit { fill: var(--accent-soft); }
+  .name { font-family: var(--mono); font-size: 14px; font-weight: 500; fill: var(--t1); }
+  .expr { font-family: var(--mono); font-size: 13px; fill: var(--t2); }
+  .slot { fill: var(--chip); }
+  .slot-full { fill: var(--accent-soft); }
+  .fill-text { font-size: 13px; fill: var(--accent); }
+  .mode { fill: var(--chip); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+// The evaluator input of a dataset evaluator whose task is a playground prompt.
+const ROWS = [
+  { depth: 0, key: "input" },
+  { depth: 1, key: "question", value: '"How do I set up SAML?"' },
+  { depth: 0, key: "output" },
+  { depth: 1, key: "messages" },
+  { depth: 2, key: "[0]" },
+  { depth: 3, key: "role", value: '"assistant"' },
+  { depth: 3, key: "content", value: '"The guide doesn’t cover SAML."' },
+  { depth: 0, key: "reference", value: "{…}" },
+  { depth: 0, key: "metadata", value: "{…}" },
+];
+
+// output.messages[0].content, one segment per tree row it walks through.
+const PATH = [
+  { text: "output", row: 2 },
+  { text: ".messages", row: 3 },
+  { text: "[0]", row: 4 },
+  { text: ".content", row: 6 },
+];
+const PATH_VALUE = "The guide doesn’t cover SAML.";
+const WORDS = "doesn’t cover, couldn’t find";
+
+// Timeline, in seconds.
+const TEXT_ON = 0.6;
+const STEP_AT = [0.8, 1.35, 1.9, 2.45];
+const STEP = 0.35;
+const FLY = [3.1, 4.1];
+const WORDS_ON = 5.2;
+const DIM = [5.2, 5.6];
+const WORDS_FLY = [6.0, 6.6];
+const UNDIM = [8.0, 8.5];
+const DURATION = 10;
+
+// The box widths come from measured text. Requesting each face here makes
+// document.fonts.ready wait for it, so build() never measures a fallback font.
+["13px Geist", "13px 'Geist Mono'", "500 14px 'Geist Mono'"].forEach((font) => document.fonts.load(font));
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const root = el("g", {}, svg);
+    const pad = 16;
+    const gutter = 32;
+    const kickerGap = 10;
+    // Boxes start below the pause control in the top-right corner.
+    const boxTop = 32;
+
+    // The evaluator input. Rows are laid out first, so the box fits its widest row.
+    const indent = narrow ? 14 : 16;
+    const rowHeight = 24;
+    const rowsTop = boxTop + 10;
+    const rowY = (i) => rowsTop + i * rowHeight;
+    const treeHeight = 10 + ROWS.length * rowHeight + 11;
+    const treeBox = el("rect", { class: "box", x: 0.5, y: boxTop + 0.5, width: 0, height: treeHeight - 1, rx: 10 }, root);
+    el("text", { class: "kicker", x: 0, y: boxTop - kickerGap, text: "EVALUATOR INPUT" }, root);
+
+    const tree = el("g", {}, root);
+    const rows = ROWS.map((row, i) => {
+      const x = pad + row.depth * indent;
+      const g = el("g", {}, tree);
+      const hit = el("rect", { class: "hit", x: x - 8, y: rowY(i) + 1, width: 0, height: rowHeight - 2, rx: 4, opacity: 0 }, g);
+      const key = el("text", { class: "key", x, y: rowY(i) + 16, text: row.key }, g);
+      const keyEnd = x + key.getComputedTextLength();
+      let end = keyEnd;
+      let val = null;
+      if (row.value) {
+        val = el("text", { class: "val", x: keyEnd + 12, y: rowY(i) + 16, text: row.value }, g);
+        end = keyEnd + 12 + val.getComputedTextLength();
+      }
+      hit.setAttribute("width", keyEnd - x + 16);
+      return { hit, key, val, x, end };
+    });
+    const treeWidth = narrow ? width : Math.ceil(Math.max(...rows.map((row) => row.end)) + pad);
+    treeBox.setAttribute("width", treeWidth - 1);
+    const contentRow = rows[PATH[PATH.length - 1].row];
+
+    // The evaluator and its two inputs.
+    const panelX = narrow ? 0 : treeWidth + gutter;
+    const panelW = width - panelX;
+    const cardGap = 24;
+    const cardH = (treeHeight - cardGap) / 2;
+    const cardsTop = narrow ? boxTop + treeHeight + 30 + kickerGap : boxTop;
+    el("text", { class: "kicker", x: panelX, y: cardsTop - kickerGap, text: "contains · REQUIRED INPUTS" }, root);
+
+    const cardY = (i) => cardsTop + i * (cardH + cardGap);
+    const chipW = 16 + Math.max(...["Path", "Text"].map((mode) => {
+      const probe = el("text", { class: "chip-text", text: mode }, root);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    }));
+    const card = ({ index, name, mode }) => {
+      const y = cardY(index);
+      const g = el("g", {}, root);
+      const frame = el("rect", { class: "box", x: panelX + 0.5, y: y + 0.5, width: panelW - 1, height: cardH - 1, rx: 10 }, g);
+      el("text", { class: "name", x: panelX + pad, y: y + 29, text: name }, g);
+      const chipX = panelX + panelW - pad - chipW;
+      const chip = el("rect", { class: "mode", x: chipX, y: y + 16, width: chipW, height: 16, rx: 4 }, g);
+      const chipText = el("text", { class: "chip-text", x: chipX + chipW / 2, y: y + 27.5, "text-anchor": "middle", text: mode }, g);
+      const slot = { x: panelX + pad, y: y + cardH - pad - 28, w: panelW - 2 * pad, h: 28 };
+      el("rect", { class: "slot", x: slot.x, y: slot.y, width: slot.w, height: slot.h, rx: 6 }, g);
+      const full = el("rect", { class: "slot-full", x: slot.x, y: slot.y, width: slot.w, height: slot.h, rx: 6, opacity: 0 }, g);
+      const fill = el("text", { class: "fill-text", x: slot.x + 10, y: slot.y + 18.5, opacity: 0 }, g);
+      return { g, y, frame, chip, chipText, slot, full, fill };
+    };
+
+    const textCard = card({ index: 0, name: "text", mode: "Path" });
+    const exprY = (cardNode) => cardNode.y + 52;
+    let exprX = panelX + pad;
+    const segments = PATH.map((part) => {
+      const node = el("text", { class: "expr", x: exprX, y: exprY(textCard), text: part.text }, textCard.g);
+      exprX += node.getComputedTextLength();
+      return node;
+    });
+    textCard.fill.textContent = PATH_VALUE;
+
+    const wordsCard = card({ index: 1, name: "words", mode: "Text" });
+    const wordsExpr = el("text", { class: "expr", x: panelX + pad, y: exprY(wordsCard), text: WORDS }, wordsCard.g);
+    wordsCard.fill.textContent = WORDS;
+
+    // Values on their way into a slot. Drawn last, so they pass over the boxes.
+    const flyer = ({ text, cls }) => {
+      const g = el("g", { opacity: 0 }, root);
+      const probe = el("text", { class: cls, x: 10, y: 18.5, text }, g);
+      el("rect", { class: "slot-full", x: 0, y: 0, width: probe.getComputedTextLength() + 20, height: 28, rx: 6 }, g);
+      g.appendChild(probe);
+      return g;
+    };
+    const pathFlyer = flyer({ text: PATH_VALUE, cls: "fill-text" });
+
+    // The value of content, in the tree, sits where the flying copy starts.
+    const fromPath = { x: Number(contentRow.val.getAttribute("x")) - 10, y: rowY(PATH[3].row) - 2 };
+    const toPath = { x: textCard.slot.x, y: textCard.slot.y };
+
+    const setActive = ({ cardNode, on }) => {
+      const active = on > 0.5;
+      cardNode.frame.style.stroke = active ? "var(--accent-line)" : "";
+      cardNode.frame.style.strokeWidth = active ? "1.5" : "";
+      cardNode.chip.style.fill = active ? "var(--accent-soft)" : "";
+      cardNode.chipText.style.fill = active ? "var(--accent)" : "";
+    };
+
+    return (t) => {
+      const textOn = seg(t, TEXT_ON - 0.3, TEXT_ON);
+      const wordsOn = seg(t, WORDS_ON - 0.3, WORDS_ON);
+      const textActive = textOn * (1 - wordsOn) + seg(t, UNDIM[0], UNDIM[1]);
+      setActive({ cardNode: textCard, on: Math.min(1, textActive) });
+      setActive({ cardNode: wordsCard, on: wordsOn });
+
+      // The path walks the tree, one segment at a time.
+      const hitOn = new Array(ROWS.length).fill(0);
+      PATH.forEach((part, i) => {
+        const p = seg(t, STEP_AT[i], STEP_AT[i] + STEP);
+        hitOn[part.row] = p;
+        segments[i].style.fill = p > 0.5 ? "var(--accent)" : "";
+      });
+      rows.forEach((row, i) => {
+        row.hit.setAttribute("opacity", hitOn[i]);
+        row.key.style.fill = hitOn[i] > 0.5 ? "var(--accent)" : "";
+      });
+      if (contentRow.val) contentRow.val.style.fill = hitOn[PATH[3].row] > 0.5 ? "var(--accent)" : "";
+
+      // A text does not read the evaluator input.
+      const dim = seg(t, DIM[0], DIM[1]) * (1 - seg(t, UNDIM[0], UNDIM[1]));
+      tree.setAttribute("opacity", lerp(1, 0.5, dim));
+
+      // The value that the path found moves into the text input.
+      const fly = ease(seg(t, FLY[0], FLY[1]));
+      const flying = t >= FLY[0] && t < FLY[1];
+      pathFlyer.setAttribute("opacity", flying ? 1 : 0);
+      pathFlyer.setAttribute("transform", `translate(${lerp(fromPath.x, toPath.x, fly)} ${lerp(fromPath.y, toPath.y, fly)})`);
+      const pathFilled = t >= FLY[1] ? 1 : 0;
+      textCard.full.setAttribute("opacity", pathFilled);
+      textCard.fill.setAttribute("opacity", pathFilled);
+
+      // The fixed text drops into the words input, without reading the evaluator input.
+      const wordsFly = ease(seg(t, WORDS_FLY[0], WORDS_FLY[1]));
+      wordsExpr.style.fill = wordsOn > 0.5 ? "var(--accent)" : "";
+      wordsCard.full.setAttribute("opacity", wordsFly);
+      wordsCard.fill.setAttribute("opacity", wordsFly);
+      wordsCard.fill.setAttribute("transform", `translate(0 ${lerp(-8, 0, wordsFly)})`);
+    };
+  },
+});
+</script>
+</body>
+</html>

@@ -1,6 +1,11 @@
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
-import { revalidateOnProjectChange } from "@phoenix/Routes";
+import { revalidateExperiments } from "@phoenix/pages/experiments/experimentsLoader";
+import {
+  revalidateOnDatasetChange,
+  revalidateOnProjectChange,
+  revalidateUnlessOnlySearchChanges,
+} from "@phoenix/Routes";
 
 function makeArgs({
   currentPath,
@@ -57,5 +62,103 @@ describe("revalidateOnProjectChange", () => {
     });
 
     expect(revalidateOnProjectChange(args)).toBe(true);
+  });
+});
+
+describe("revalidateOnDatasetChange", () => {
+  const compareUrl = "/datasets/dataset-1/compare?experimentId=a";
+
+  function makeDatasetArgs({
+    nextPath,
+    nextDatasetId = "dataset-1",
+    defaultShouldRevalidate = true,
+  }: {
+    nextPath: string;
+    nextDatasetId?: string;
+    defaultShouldRevalidate?: boolean;
+  }): ShouldRevalidateFunctionArgs {
+    return {
+      currentUrl: new URL(compareUrl, "https://example.com"),
+      currentParams: { datasetId: "dataset-1" },
+      nextUrl: new URL(nextPath, "https://example.com"),
+      nextParams: { datasetId: nextDatasetId },
+      defaultShouldRevalidate,
+    };
+  }
+
+  it("skips revalidation when only search params change", () => {
+    expect(
+      revalidateOnDatasetChange(
+        makeDatasetArgs({ nextPath: `${compareUrl}&selectedExampleId=ex-1` })
+      )
+    ).toBe(false);
+  });
+
+  it("revalidates when the dataset changes", () => {
+    expect(
+      revalidateOnDatasetChange(
+        makeDatasetArgs({
+          nextPath: "/datasets/dataset-2/compare",
+          nextDatasetId: "dataset-2",
+        })
+      )
+    ).toBe(true);
+  });
+
+  it("defers to the router for a same-URL revalidation", () => {
+    expect(
+      revalidateOnDatasetChange(makeDatasetArgs({ nextPath: compareUrl }))
+    ).toBe(true);
+  });
+});
+
+describe("revalidateUnlessOnlySearchChanges", () => {
+  it("skips revalidation when only the search string changes", () => {
+    const args = makeArgs({
+      currentPath: "/datasets/dataset-1/experiments",
+      nextPath:
+        "/datasets/dataset-1/experiments?experimentFilterCondition=repetitions%20%3E%201",
+    });
+
+    expect(revalidateUnlessOnlySearchChanges(args)).toBe(false);
+  });
+
+  it("defers path changes to React Router", () => {
+    // The search strings differ too, so only the pathname check defers this.
+    const args = makeArgs({
+      currentPath:
+        "/datasets/dataset-1/experiments?experimentFilterCondition=repetitions%20%3E%201",
+      nextPath: "/datasets/dataset-1/examples",
+    });
+
+    expect(revalidateUnlessOnlySearchChanges(args)).toBe(true);
+  });
+
+  it("defers same-URL revalidation to React Router", () => {
+    const args = makeArgs({
+      currentPath:
+        "/datasets/dataset-1/experiments?experimentFilterCondition=repetitions%20%3E%201",
+      nextPath:
+        "/datasets/dataset-1/experiments?experimentFilterCondition=repetitions%20%3E%201",
+    });
+
+    expect(revalidateUnlessOnlySearchChanges(args)).toBe(true);
+  });
+});
+
+describe("revalidateExperiments", () => {
+  const listPath = "/datasets/dataset-1/experiments";
+  const filteredPath = `${listPath}?experimentFilterCondition=repetitions%20%3E%201`;
+
+  it.each([
+    [listPath, filteredPath, true],
+    [filteredPath, listPath, true],
+    [listPath, `${listPath}?unrelated=1`, false],
+    [listPath, `${listPath}/experiment-1`, false],
+    [listPath, listPath, true],
+  ])("revalidating %s → %s returns %s", (currentPath, nextPath, expected) => {
+    expect(revalidateExperiments(makeArgs({ currentPath, nextPath }))).toBe(
+      expected
+    );
   });
 });

@@ -1,0 +1,7 @@
+# The vault container only, for the ci lane's sessions in place of the GitHub vault. Its
+# credentials, an installation token that can also read Actions, for
+# https://api.githubcopilot.com/mcp/, the read-only Actions toolset at
+# https://api.githubcopilot.com/mcp/x/actions/readonly and as GH_TOKEN, are written by
+# dispatch.py on each session - see CI scan in factory/README.md.
+type: vault
+display_name: factory-ci-github

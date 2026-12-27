@@ -1,0 +1,22 @@
+{
+  "name": "docs-example-vercel-eve",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Vercel Eve section of the Vercel integration page. The dependencies are what the reader adds to an Eve project; the devDependencies are what `eve init` already installs.",
+  "scripts": {
+    "start": "eve dev",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arizeai/openinference-vercel": "catalog:",
+    "@arizeai/phoenix-otel": "workspace:*"
+  },
+  "devDependencies": {
+    "@ai-sdk/openai": "catalog:",
+    "@types/node": "catalog:",
+    "ai": "catalog:",
+    "eve": "^0.25.3",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  }
+}

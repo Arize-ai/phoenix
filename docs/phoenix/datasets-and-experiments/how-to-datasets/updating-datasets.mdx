@@ -3,7 +3,9 @@ title: "Updating Datasets"
 description: "Update existing dataset examples using stable IDs with arize-phoenix-client"
 ---
 
-Pass `example_id_key` to `create_dataset` when you want Phoenix to diff incoming rows against the existing dataset version and apply the minimal set of adds, edits, and deletes — rather than always appending new examples.
+import Diagram from "/docs/snippets/diagram.mdx";
+
+Pass `example_id_key` to `create_dataset` when you want Phoenix to match incoming rows to existing examples by a stable ID. Phoenix diffs the rows against the latest dataset version and applies the minimal set of adds, edits, and deletes.
 
 ## When to Use Stable IDs
 
@@ -13,7 +15,7 @@ Use `example_id_key` when:
 - You want to update a production dataset without losing experiment or evaluation links tied to existing examples.
 - You need the new dataset version to mirror your source of truth exactly, including deletions.
 
-If your examples have no stable IDs, omit `example_id_key`. Phoenix will assign a server-generated ID to each row and append all rows to the dataset.
+If your examples have no stable IDs, omit `example_id_key`. Phoenix assigns a server-generated ID to each new row. On an existing dataset, `create_dataset` then matches rows by content: if you edit a row, Phoenix creates a new example and deletes the old one.
 
 ## Diff Against an Existing Dataset
 
@@ -71,20 +73,26 @@ print(dataset.example_count)
 
 ## Diff Semantics
 
-When `create_dataset` is called with `example_id_key` against an existing dataset, Phoenix produces a new version that mirrors the upload exactly:
+When `create_dataset` is called with `example_id_key` against an existing dataset, Phoenix matches the rows by ID and produces a new version that mirrors the upload exactly.
+
+<Diagram name="dataset-upsert" title="How an upload with example_id_key produces the next dataset version" wide="680x268" narrow="340x548" version="2fce2acaf0bdd1db" />
+
+For each ID:
 
 - **Incoming ID not in dataset** — example is **created**.
 - **Incoming ID matches an existing example** — example is **updated** if its content changed; otherwise the existing example is carried forward unchanged.
 - **Existing example absent from the upload** — example is **deleted** from the new version.
+
+Only created, updated, and deleted examples get a new revision. An unchanged example keeps the revision it had in the previous version. If no example is created, updated, or deleted, Phoenix does not create a new version, and the call returns the latest version.
 
 The choice between diff-and-replace and append is determined by which method you call:
 
 | Method | Behavior |
 |--------|----------|
 | `create_dataset` with `example_id_key` | Full-replace diff. The new version exactly matches the upload. |
-| `create_dataset` without `example_id_key` | Appends all rows; Phoenix generates IDs. |
+| `create_dataset` without `example_id_key` | Full-replace diff by content. A row that matches an existing example's input, output, and metadata keeps that example. Other rows are created, and examples absent from the upload are deleted. Phoenix generates IDs for new rows. |
 | `add_examples_to_dataset` with `example_id_key` | Adds new rows and updates rows whose IDs match. Examples absent from the upload are preserved. |
-| `add_examples_to_dataset` without `example_id_key` | Appends all rows; Phoenix generates IDs. Existing examples are preserved. |
+| `add_examples_to_dataset` without `example_id_key` | Adds each row that does not match an existing example by content; Phoenix generates IDs. Existing examples are preserved. |
 
 ## Compatibility With Older Servers
 
@@ -99,7 +107,7 @@ Both `create_dataset` and `add_examples_to_dataset` return a `Dataset` object re
 | `id` | Dataset ID. |
 | `name` | Dataset name. |
 | `description` | Dataset description, or `None`. |
-| `version_id` | ID of the version produced by this call. |
+| `version_id` | ID of the version produced by this call, or of the latest version if the call changed no example. |
 | `example_count` | Number of examples in this version. |
 | `examples` | List of `DatasetExample` objects in this version. |
 | `metadata` | Dataset-level metadata. |
@@ -107,3 +115,8 @@ Both `create_dataset` and `add_examples_to_dataset` return a `Dataset` object re
 | `updated_at` | When the dataset was last updated. |
 
 To compute how the upload changed the dataset, compare `example_count` (or the IDs in `examples`) against the previous version returned by `client.datasets.get_dataset(dataset="my-eval-dataset")` before the call.
+
+## Next steps
+
+- [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
+- [Run experiments via the SDK](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): run a task and evaluators over the new version in code.

@@ -15,7 +15,7 @@ async def test_average_latency_ms_resolves_to_float(
 ) -> None:
     query = """
       query ($baseExperimentId: ID!) {
-        compareExperiments(baseExperimentId: $baseExperimentId, compareExperimentIds: []) {
+        compareExperiments(first: 50, baseExperimentId: $baseExperimentId, compareExperimentIds: []) {
           edges {
             node {
               repeatedRunGroups {

@@ -1,15 +1,79 @@
 ---
 title: "PopNow"
-description: "PopNow is a pay-as-you-go API for Claude, GPT, Gemini, DeepSeek, Kimi and other chat models behind one OpenAI-compatible endpoint. Use Phoenix tracing to observe every request."
-sidebarTitle: "Overview"
+description: "Trace every call your app makes through PopNow, a pay-as-you-go OpenAI-compatible API for Claude, GPT, Gemini, DeepSeek, Kimi, and other chat models."
 ---
 
-![PopNow](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-popnow.avif)
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
 
-<Card title="PopNow" href="https://popnow.ai/api" icon="globe" horizontal>
-**Website**: [popnow.ai/api](https://popnow.ai/api)
-</Card>
+[PopNow](https://popnow.ai/api) exposes an OpenAI-compatible chat endpoint. Point the OpenAI client at `https://api.popnow.ai/v1`, and the OpenAI instrumentor traces every request.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/popnow/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here.
+
+        {/* snippet: examples/docs/popnow/python/app.py#connect */}
+        ```python app.py
+        import os
+
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "popnow-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Create an API key in the [PopNow API console](https://popnow.ai/api/console/keys). Set `POPNOW_API_KEY` (`sk-popnow-...`), not an OpenAI key:
+
+        ```bash
+        export POPNOW_API_KEY="<your-popnow-api-key>"
+        ```
+
+        Create the OpenAI client after `register`, with `https://api.popnow.ai/v1` as `base_url`:
+
+        {/* snippet: examples/docs/popnow/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://api.popnow.ai/v1",
+            api_key=os.environ["POPNOW_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="google/gemini-3.8-flash/chat",
+            messages=[{"role": "user", "content": "Write a haiku about observability."}],
+        )
+        print(response.choices[0].message.content)
+        ```
+
+        PopNow chat model IDs use the `<lab>/<model>/chat` format, for example `anthropic/claude-sonnet-5.6/chat`, `openai/gpt-6.2-sol/chat`, or `deepseek/v4.1-flash/chat`. List available models with `client.models.list()` or check the [PopNow chat API docs](https://popnow.ai/docs/chat).
+
+        <Note>
+        PopNow bills API requests from a prepaid balance. Add funds to your API balance before sending requests.
+        </Note>
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Each call is an LLM span named `ChatCompletion` with the prompt, response, model name, token counts, latency, and errors.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/popnow.avif" title="PopNow Tracing" href="/docs/phoenix/integrations/llm-providers/popnow/openai-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openrouter.avif" href="/docs/phoenix/integrations/llm-providers/openrouter" title="OpenRouter"/>
 </Columns>

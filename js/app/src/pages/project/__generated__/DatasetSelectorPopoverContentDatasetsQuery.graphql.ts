@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ee4348bb25e0116417f6779bcff2a7b8>>
+ * @generated SignedSource<<f615b8e59aba61e1284c74d02e66ab8f>>
  * @lightSyntaxTransform
  */
 
@@ -74,6 +74,11 @@ return {
             ],
             "kind": "ObjectValue",
             "name": "filter"
+          },
+          {
+            "kind": "Literal",
+            "name": "first",
+            "value": 50
           }
         ],
         "concreteType": "DatasetConnection",
@@ -123,16 +128,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "01d8b191af606c33309651b7504ffbaf",
+    "cacheID": "d678636f287911388c732ebf642a880b",
     "id": null,
     "metadata": {},
     "name": "DatasetSelectorPopoverContentDatasetsQuery",
     "operationKind": "query",
-    "text": "query DatasetSelectorPopoverContentDatasetsQuery(\n  $search: String!\n) {\n  ...DatasetSelectorPopoverContent_datasets_40zwac\n}\n\nfragment DatasetSelectorPopoverContent_datasets_40zwac on Query {\n  datasets(filter: {col: name, value: $search}) {\n    edges {\n      dataset: node {\n        id\n        name\n      }\n    }\n  }\n}\n"
+    "text": "query DatasetSelectorPopoverContentDatasetsQuery(\n  $search: String!\n) {\n  ...DatasetSelectorPopoverContent_datasets_40zwac\n}\n\nfragment DatasetSelectorPopoverContent_datasets_40zwac on Query {\n  datasets(first: 50, filter: {col: name, value: $search}) {\n    edges {\n      dataset: node {\n        id\n        name\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "60d20faa9c3d4bbb03be15dec748af49";
+(node as any).hash = "25cc60b5bf6e170cea22346ce993394c";
 
 export default node;

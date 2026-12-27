@@ -47,4 +47,35 @@ describe("getChatCompletionInput", () => {
 
     expect(input.connectionConfig?.openaiApiType).toBe("CHAT_COMPLETIONS");
   });
+
+  it("sends an empty message as empty text, which the server accepts", () => {
+    const playgroundStore = createPlaygroundStore({
+      datasetId: null,
+      modelConfigByProvider: {},
+    });
+    const credentials = createCredentialsStore({}).getState();
+    const instance = playgroundStore.getState().instances[0];
+    if (instance.template.__type !== "chat") {
+      throw new Error("Expected a chat template");
+    }
+    const lastMessageId = instance.template.messageIds.at(-1);
+    if (lastMessageId == null) {
+      throw new Error("Expected a message");
+    }
+    playgroundStore.getState().updateMessage({
+      instanceId: instance.id,
+      messageId: lastMessageId,
+      patch: { content: "" },
+    });
+
+    const input = getChatCompletionInput({
+      playgroundStore,
+      instanceId: instance.id,
+      credentials,
+    });
+
+    expect(input.promptVersion.template.messages.at(-1)?.content).toEqual([
+      { text: { text: "" } },
+    ]);
+  });
 });

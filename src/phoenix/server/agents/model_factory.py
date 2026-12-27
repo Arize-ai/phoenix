@@ -30,8 +30,12 @@ from phoenix.server.agents.model_selection import (
 )
 from phoenix.server.agents.pydantic_ai import OpenInferenceModelWrapper
 from phoenix.server.api.exceptions import BadRequest
-from phoenix.server.api.helpers.agent_sessions import get_custom_provider
-from phoenix.server.api.helpers.playground_clients import _resolve_secrets
+from phoenix.server.api.helpers.agent_sessions import (
+    get_custom_provider,
+    require_chat_custom_provider,
+    require_chat_model_provider,
+)
+from phoenix.server.api.helpers.builtin_providers import resolve_secrets
 from phoenix.server.types import DbSessionFactory
 from phoenix.utilities.env_vars import without_env_vars
 
@@ -78,12 +82,12 @@ async def _resolve_secrets_or_env(
     environment second; absent keys map to ``None``. A failure to decrypt
     a stored secret surfaces as ``ProviderConfigError`` so callers don't
     need to know about the GraphQL-flavoured exception that
-    ``_resolve_secrets`` raises.
+    ``resolve_secrets`` raises.
     """
     if not keys:
         return {}
     try:
-        secrets = await _resolve_secrets(session, decrypt, *keys)
+        secrets = await resolve_secrets(session, decrypt, *keys)
     except BadRequest as exc:
         raise ProviderConfigError(str(exc)) from exc
     return {key: secrets.get(key) or getenv(key) for key in keys}
@@ -134,6 +138,8 @@ def _builtin_provider_credential_env_vars(provider: ModelProvider) -> tuple[str,
         return ("ZAI_API_KEY",)
     if provider is ModelProvider.META:
         return ("META_API_KEY",)
+    if provider is ModelProvider.TYPESAFE:
+        return ("TYPESAFE_API_KEY",)
     assert_never(provider)
 
 
@@ -162,12 +168,14 @@ async def build_model(
     if isinstance(model, CustomProviderModelSelection):
         async with db() as session:
             provider = await get_custom_provider(session, model.provider_id)
+        require_chat_custom_provider(provider)
         pydantic_ai_model = await _get_pydantic_ai_model_from_generative_model_custom_provider(
             provider_record=provider,
             model_name=model.model_name,
             decrypt=decrypt,
         )
     elif isinstance(model, BuiltInProviderModelSelection):
+        require_chat_model_provider(model.provider)
         async with db() as session:
             credentials = await _resolve_secrets_or_env(
                 session,
@@ -313,19 +321,26 @@ async def _get_pydantic_ai_model_from_generative_model_custom_provider(
             provider=anthropic_provider,
         )
     if config.type == "google_genai":
+        from google.genai.client import Client as GoogleGenAIClient
+        from google.genai.types import HttpOptions
+
         google_kwargs = config.google_genai_client_kwargs
         http_options = google_kwargs.http_options if google_kwargs else None
-        # TODO(mikeldking): preserve get_client_factory timeout semantics when
-        # custom Google provider headers are configured.
-        google_provider = GoogleProvider(
+        google_client = GoogleGenAIClient(
             api_key=config.google_genai_authentication_method.api_key,
-            base_url=http_options.base_url if http_options else None,
-            http_client=(
-                httpx2.AsyncClient(headers=http_options.headers)
-                if http_options and http_options.headers
-                else None
+            vertexai=False,
+            http_options=HttpOptions(
+                api_version="v1beta",
+                timeout=1_200_000,
+                base_url=http_options.base_url if http_options else None,
+                httpx_async_client=(
+                    httpx2.AsyncClient(headers=http_options.headers)
+                    if http_options and http_options.headers
+                    else None
+                ),
             ),
         )
+        google_provider = GoogleProvider(client=google_client)
         return GoogleModel(model_name, provider=google_provider)
     if config.type == "aws_bedrock":
         bedrock_kwargs = config.aws_bedrock_client_kwargs
@@ -437,7 +452,15 @@ def _get_pydantic_ai_model_from_builtin_provider(
                 "An API key is required for Google GenAI models. "
                 "Set GEMINI_API_KEY or GOOGLE_API_KEY in the environment or Phoenix secrets."
             )
-        google_provider = GoogleProvider(api_key=api_key)
+        from google.genai.client import Client as GoogleGenAIClient
+        from google.genai.types import HttpOptions
+
+        google_client = GoogleGenAIClient(
+            api_key=api_key,
+            vertexai=False,
+            http_options=HttpOptions(api_version="v1beta", timeout=1_200_000),
+        )
+        google_provider = GoogleProvider(client=google_client)
         return GoogleModel(params.model_name, provider=google_provider)
     if params.provider == ModelProvider.AWS:
         bedrock_provider = BedrockProvider(

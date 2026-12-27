@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The AI engineering loop in Phoenix</title>
+<meta name="description" content="Trace agent runs in production. Use evaluators, human annotations, and user feedback to find failures. Trace more runs to investigate a failure, or save the trace as a dataset example. In development, compare changes in experiments and test for regressions. If a test fails, return to the experiment and try another change. Ship the change and trace new runs. In this example, each deployment adds a layer to the agent stack. The segmented meter shows the agent improving from version 1 to version 3.">
+<meta name="diagram-wide" content="680x336">
+<meta name="diagram-narrow" content="340x528">
+<meta name="diagram-stills" content="0,0.95,2.23,4.74,6.4,7.93,10.31,14.5,17.44">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root[data-theme="light"] {
+    --paper: #fff;
+    --face-top: #edeef0;
+    --face-lit: #dbdee1;
+    --face-dark: #c8ccd0;
+    --edge: #acb1b7;
+    --inlay: #868c94;
+  }
+  :root[data-theme="dark"] {
+    --paper: #08090a;
+    --face-top: #34373b;
+    --face-lit: #25282c;
+    --face-dark: #1b1d20;
+    --edge: #50545b;
+    --inlay: #828891;
+  }
+  .face, .crease { stroke: var(--edge); stroke-width: 0.65; stroke-linejoin: round; }
+  .crease { fill: none; }
+  .legend text { paint-order: stroke; stroke-width: 3px; stroke: var(--paper); stroke-linejoin: round; }
+  .station .face {
+    fill: color-mix(in srgb, var(--on) var(--activation), var(--off));
+    stroke: color-mix(in srgb, var(--accent) var(--activation), var(--edge));
+  }
+  .station .chip-text { fill: var(--t2); }
+  .station.active .chip-text { fill: var(--paper); }
+
+  .return { color: var(--t3); }
+  .return .wire { stroke: currentColor; stroke-width: 1.3; fill: none; }
+  .return .terminal { fill: currentColor; }
+  svg .return text { fill: currentColor; }
+  :root[data-layout="narrow"] .return text { letter-spacing: 0; }
+  .trail { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
+  .pulse { fill: var(--accent); stroke: var(--paper); stroke-width: 0.8; }
+  .seam { stroke: var(--t3); stroke-width: 1; stroke-dasharray: 5 4; opacity: 0.75; }
+  svg .phase { fill: var(--t1); font-size: 12px; font-weight: 500; }
+  .deploy-light { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  .deploy-link { fill: var(--accent); }
+  .legend .deploy-label { stroke: none; font-weight: 500; }
+  svg .item { fill: var(--t2); letter-spacing: 0.03em; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease } = Diagram;
+
+// The stations, in order, at their angle on the ring: degrees on the floor plane,
+// 0 at the right and 90 at the front, so the loop runs clockwise on screen.
+const STAGES = [
+  { title: "Trace", items: ["traces", "spans", "sessions"], angle: 130 },
+  { title: "Evaluate", items: ["evaluators", "human annotation", "user feedback"], angle: 230 },
+  { title: "Datasets", items: ["from traces", "examples", "splits"], angle: 310 },
+  { title: "Experiment", items: ["playground", "experiments", "comparisons"], angle: 345 },
+  { title: "Test", items: ["pytest", "Vitest", "Harbor"], angle: 410 },
+];
+const VERSIONS = ["v1", "v2", "v3"];
+const SHIP_TEXT = "DEPLOY";
+
+// The first release takes both feedback paths. The next goes straight through.
+const ROUTE = [0, 1, 0, 1, 2, 3, 4, 3, 4, 0, 1, 2, 3, 4, 0];
+const SHIPS = [];
+const HOLD = 0.6;
+const GROW = 1;
+let duration = 0;
+const moves = ROUTE.slice(1).map((target, index) => {
+  const source = ROUTE[index];
+  const ship = source === STAGES.length - 1 && target === 0;
+  const from = STAGES[source].angle;
+  const to = STAGES[target].angle + (ship ? 360 : 0);
+  const travel = ship ? 1 : Math.max(0.44, Math.abs(to - from) / 145);
+  const departure = duration + HOLD;
+  duration = departure + travel;
+  if (ship) SHIPS.push(departure + travel / 2);
+  return { source, target, from, to, departure, arrival: duration, index };
+});
+const DURATION = SHIPS.at(-1) + GROW;
+
+// A text color between its rest tone and the accent.
+const tint = (rest, p) => `color-mix(in srgb, var(--accent) ${Math.round(p * 100)}%, var(${rest}))`;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, height, layout }) {
+    const narrow = layout === "narrow";
+    const rad = (deg) => (deg * Math.PI) / 180;
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const fmt = (n) => n.toFixed(2);
+    const pathD = (points, close = false) => points.map(([x, y], j) => `${j ? "L" : "M"}${fmt(x)} ${fmt(y)}`).join("") + (close ? "Z" : "");
+
+    // One projection for every shape: an orthographic camera in front of the floor, 30 degrees
+    // above it. The floor shows at sin(30) = 1/2 of its depth, and heights at cos(30).
+    const S = 0.5;
+    const C = Math.sqrt(3) / 2;
+    // World sizes per layout, and one unit of height U that every solid is a multiple of.
+    const G = narrow
+      ? { cx: 170, cy: 116, R: 146, k: 0.9, puck: 51 }
+      : { cx: 328, cy: 172, R: 205, k: 1, puck: 76 };
+    const { cx, cy, R, k } = G;
+    const U = 5 * k;
+    const BAND = 11 * k; // Half the width of the ring band.
+    const RING_H = 1.25 * U;
+    const BLOCK_T = 34 * k; // A station's length along the band. Its depth is the band's width.
+    const BLOCK_H = 1.75 * U;
+    const PUCK = G.puck; // The agent's radius.
+    const LEVEL = 1.5 * U; // Each version adds one level to the agent's stack.
+    const project = ([x, y, z = 0]) => [cx + x, cy + y * S - z * C];
+    const polar = (deg, r, z = 0) => [r * Math.cos(rad(deg)), r * Math.sin(rad(deg)), z];
+    const P = (deg, r, z = 0) => project(polar(deg, r, z));
+    const defs = el("defs", {}, svg);
+    const TOP = "var(--face-top)";
+    const layers = {
+      floor: el("g", {}, svg),
+      ring: el("g", {}, svg),
+      returns: el("g", {}, svg),
+      wave: el("g", {}, svg),
+      blocks: el("g", {}, svg),
+      puck: el("g", {}, svg),
+      signs: el("g", {}, svg),
+      labels: el("g", { class: "legend" }, svg),
+    };
+
+    // The divide between production and development: a seam on the floor, through the agent.
+    const prodText = "PRODUCTION";
+    const devText = "DEVELOPMENT";
+    const ky = 18;
+    for (const side of [-1, 1]) {
+      el("text", {
+        class: "kicker phase", x: cx + side * (narrow ? 76 : 90), y: ky, "text-anchor": "middle",
+        text: side < 0 ? prodText : devText,
+      }, layers.labels);
+    }
+    const frontOuter = cy + (R + BAND) * S;
+    el("path", {
+      class: "seam", d: `M${cx} 3V${frontOuter + 4}M${cx} ${frontOuter + 29}V${narrow ? frontOuter + 37 : height - 3}`,
+    }, layers.floor);
+
+    // A parallel cut intersects the two radii at different depths. Mirror the
+    // same half across the divider to keep both openings exactly centered.
+    const halfGap = 6;
+    const outer = R + BAND;
+    const inner = R - BAND;
+    const depthAtCut = (radius) => S * Math.sqrt(radius ** 2 - halfGap ** 2);
+    const front = depthAtCut(outer);
+    const back = depthAtCut(inner);
+    const heightOnScreen = RING_H * C;
+    const outside = `A${outer} ${outer * S} 0 0`;
+    const inside = `A${inner} ${inner * S} 0 0`;
+    for (const side of [-1, 1]) {
+      const half = el("g", {
+        class: "rim", transform: `translate(${cx} ${cy - heightOnScreen}) scale(${side} 1)`,
+      }, layers.ring);
+      el("path", {
+        class: "face", fill: "var(--face-lit)",
+        d: `M${outer} 0 ${outside} 1 ${halfGap} ${front} v${heightOnScreen} ${outside} 0 ${outer} ${heightOnScreen}Z`,
+      }, half);
+      el("path", {
+        class: "face", fill: "var(--face-dark)",
+        d: `M${inner} 0 ${inside} 0 ${halfGap} ${-back} v${heightOnScreen} ${inside} 1 ${inner} ${heightOnScreen}Z`,
+      }, half);
+      el("path", {
+        class: "face", fill: side === 1 ? TOP : "color-mix(in srgb, var(--face-top) 89%, var(--t3))",
+        d: `M${halfGap} ${-front} ${outside} 1 ${halfGap} ${front} V${back} ${inside} 0 ${halfGap} ${-back}Z`,
+      }, half);
+    }
+
+    // Each arrow is a strip of the annulus, offset along the same circular track.
+    const inlays = [150, 170, 190, 210, 250, 290, 327.5, 366, 389, 430, 470].map((angle) => {
+      const points = [[-7, -7], [0, -7], [7, 0], [0, 7], [-7, 7], [0, 0]].map(([along, across]) =>
+        P(angle + along * k * 180 / (Math.PI * R), R + across * k, RING_H)
+      );
+      const arrow = el("path", { class: "inlay", d: pathD(points, true) }, layers.ring);
+      return { angle, arrow };
+    });
+
+    // Trace the inner edge of the band, leaving the directional inlays visible.
+    const trackRadius = inner + 2.5 * k;
+    const trackPoint = (angle) => P(angle, trackRadius, RING_H);
+    const trackArc = (start, end) => {
+      if (end <= start) return "";
+      const sweep = end - start;
+      if (sweep >= 360) return trackArc(start, start + 180) + trackArc(start + 180, end);
+      return `M${trackPoint(start)} A${trackRadius} ${trackRadius * S} 0 ${sweep > 180 ? 1 : 0} 1 ${trackPoint(end)}`;
+    };
+    const history = el("path", { class: "trail", opacity: 0.6 }, layers.wave);
+    const retraced = el("path", { class: "trail" }, layers.wave);
+    const lead = el("path", { class: "trail" }, layers.wave);
+    const wave = el("g", {}, layers.wave);
+    el("circle", { r: 3 * k, class: "pulse" }, wave);
+
+    // The stations: blocks seated on top of the band, as deep as the band is wide, centered on
+    // its centerline and turned to its tangent, numbered on their tops.
+    const blocks = STAGES.map((stage, i) => {
+      const deg = stage.angle;
+      const t = [-Math.sin(rad(deg)), Math.cos(rad(deg))];
+      const n = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+      const [bx, by] = polar(deg, R);
+      const ht = BLOCK_T / 2;
+      const corner = (st, sn, z) => project([bx + ht * st * t[0] + BAND * sn * n[0], by + ht * st * t[1] + BAND * sn * n[1], z]);
+      const z0 = RING_H;
+      const z1 = RING_H + BLOCK_H;
+      const station = el("g", { class: "station" }, layers.blocks);
+      const face = (points, off, on) => el("path", {
+        class: "face", d: pathD(points, true), style: `--off: ${off}; --on: ${on}`,
+      }, station);
+      [
+        { normal: n, a: [1, 1], b: [-1, 1] },
+        { normal: [-n[0], -n[1]], a: [-1, -1], b: [1, -1] },
+        { normal: t, a: [1, -1], b: [1, 1] },
+        { normal: [-t[0], -t[1]], a: [-1, 1], b: [-1, -1] },
+      ].forEach(({ normal, a, b }) => {
+        if (normal[1] <= 1e-6) return;
+        const lit = normal[0] <= 0;
+        face(
+          [corner(...a, z1), corner(...b, z1), corner(...b, z0), corner(...a, z0)],
+          lit ? "var(--face-lit)" : "var(--face-dark)",
+          `color-mix(in srgb, var(--accent) ${lit ? 72 : 48}%, #071d2a)`,
+        );
+      });
+      const top = [corner(1, 1, z1), corner(1, -1, z1), corner(-1, -1, z1), corner(-1, 1, z1)];
+      face(top, TOP, "var(--accent)");
+      const [tx, ty] = project([bx, by, z1]);
+      el("text", { class: "chip-text", x: fmt(tx), y: fmt(ty + 3.5), "text-anchor": "middle", text: String(i + 1).padStart(2, "0") }, station);
+      const all = [1, -1].flatMap((st) => [1, -1].flatMap((sn) => [corner(st, sn, z0), corner(st, sn, z1)]));
+      const xs = all.map((p) => p[0]);
+      const ys = all.map((p) => p[1]);
+      return {
+        station,
+        box: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) },
+        center: project([bx, by, (z0 + z1) / 2]),
+      };
+    });
+
+    // Align the drafting grid to the center seam, with half a cell on either side.
+    const spacing = 12;
+    const dots = el("pattern", {
+      id: "matrix", width: spacing, height: spacing, patternUnits: "userSpaceOnUse", x: cx, y: cy,
+    }, defs);
+    el("circle", { cx: spacing / 2, cy: spacing / 2, r: 0.8, fill: "var(--line)" }, dots);
+    el("rect", { width, height, fill: "url(#matrix)", opacity: 0.74 }, layers.floor);
+
+    // The rear wall hides part of the opening. Measure clearance in screen
+    // space along the rim normal so the arrows don't crowd the top and bottom.
+    const middle = cy - heightOnScreen / 2;
+    const verticalRadius = inner * S - heightOnScreen / 2;
+    const inset = narrow ? 16 : 21;
+    const insetPoint = (degrees) => {
+      const cosine = Math.cos(rad(degrees));
+      const sine = Math.sin(rad(degrees));
+      const normalX = verticalRadius * cosine;
+      const normalY = inner * sine;
+      const scale = inset / Math.hypot(normalX, normalY);
+      return [cx + inner * cosine - scale * normalX, middle + verticalRadius * sine - scale * normalY];
+    };
+    const lanes = [1, 4].map((source) => {
+      const side = source === 1 ? -1 : 1;
+      const start = STAGES[source].angle;
+      const finish = STAGES[source - 1].angle + 5;
+      const path = pathD(Array.from({ length: start - finish + 1 }, (_, step) => insetPoint(start - step)));
+      const group = el("g", { class: "return" }, layers.returns);
+      const wire = el("path", { class: "wire", d: path }, group);
+      const length = wire.getTotalLength();
+      const origin = wire.getPointAtLength(0);
+      const end = wire.getPointAtLength(length);
+      const base = wire.getPointAtLength(length - 9 * k);
+      const heading = Math.atan2(end.y - base.y, end.x - base.x) * 180 / Math.PI;
+      el("circle", { class: "terminal", cx: origin.x, cy: origin.y, r: 1.8 * k }, group);
+      el("path", {
+        class: "terminal", d: "M1 0L-9 -4V4Z",
+        transform: `translate(${end.x} ${end.y}) rotate(${heading}) scale(${k})`,
+      }, group);
+      const sign = el("g", { class: "return legend" }, layers.signs);
+      el("text", {
+        class: "chip-text", x: cx + side * (narrow ? 85 : 124),
+        y: middle + 3.5, "text-anchor": "middle", text: "ITERATE",
+      }, sign);
+      return { group, sign, source, wire, length };
+    });
+
+    // The agent: a stack with one level per version, and a display on top.
+    const puck = layers.puck;
+    const puckWall = el("path", { class: "face", fill: "var(--face-lit)" }, puck);
+    const puckCreases = el("path", { class: "crease" }, puck);
+    const display = el("g", {}, puck);
+    el("ellipse", { class: "face", cx, cy: 0, rx: PUCK, ry: PUCK * S, fill: TOP }, display);
+    const agentText = el("text", {
+      class: "label", x: cx, y: narrow ? -10 : -15, "text-anchor": "middle", text: "Agent v1",
+    }, display);
+    el("text", { class: "chip-text", x: cx, y: narrow ? 6 : 1, "text-anchor": "middle", text: "performance" }, display);
+    const step = narrow ? 5 : 7;
+    const meter = Array.from({ length: 12 }, (_, index) => el("rect", {
+      class: "segment", x: cx + (index - 6) * step + 1, y: narrow ? 12 : 10,
+      width: step - 2, height: narrow ? 3 : 5,
+    }, display));
+    const base = cy + LEVEL * C / 2;
+    const left = cx - PUCK;
+    const right = cx + PUCK;
+    const arc = `A${PUCK} ${PUCK * S} 0 0`;
+    const frontArc = (height) => `M${left} ${height} ${arc} 0 ${right} ${height}`;
+    const drawPuck = (levels) => {
+      const top = base - levels * LEVEL * C;
+      display.setAttribute("transform", `translate(0 ${top})`);
+      puckWall.setAttribute("d", `${frontArc(base)} V${top} ${arc} 1 ${left} ${top}Z`);
+      const seams = [];
+      for (let level = 1; level < levels; level++) seams.push(frontArc(base - level * LEVEL * C));
+      puckCreases.setAttribute("d", seams.join(" "));
+      const filled = Math.round(5 + 3 * (levels - 1));
+      meter.forEach((segment, index) => segment.setAttribute("fill", index < filled ? "var(--t1)" : "var(--edge)"));
+    };
+
+    // The bridge and label illuminate together only at the Test → Trace crossing.
+    const deployLink = el("rect", {
+      class: "deploy-link", x: cx - halfGap, y: cy + back - heightOnScreen,
+      width: halfGap * 2, height: front - back,
+    }, layers.ring);
+    const deployLight = el("rect", {
+      class: "deploy-light", x: cx - 30, y: frontOuter + 6, width: 60, height: 21, rx: 3,
+    }, layers.labels);
+    const shipLabel = el("text", { class: "chip-text deploy-label", x: cx, y: fmt(frontOuter + 20), "text-anchor": "middle", text: SHIP_TEXT }, layers.labels);
+
+    // Labels: in the wide layout, beside each station; on a phone, in a list under the ring.
+    const labelNodes = [];
+    const LINE = 14;
+    const groupHeight = (lines) => 11 + 20 + (lines - 1) * LINE + 3;
+    if (!narrow) {
+      // Each label sits off the outer corner of its block, mirrored about the seam.
+      STAGES.forEach((stage, i) => {
+        const { box, center } = blocks[i];
+        const h = groupHeight(stage.items.length);
+        const right = Math.cos(rad(stage.angle)) > 0;
+        const upper = Math.sin(rad(stage.angle)) < -0.5;
+        const lower = Math.sin(rad(stage.angle)) > 0.5;
+        const x = right ? box.maxX + 26 : box.minX - 26;
+        let y = center[1] - h / 2;
+        if (upper) y = ky - 11;
+        if (lower) y = box.maxY + 1;
+        const anchor = right ? "start" : "end";
+        const g = el("g", { transform: `translate(${fmt(x)} ${fmt(y)})` }, layers.labels);
+        const title = el("text", { class: "label", x: 0, y: 11, "text-anchor": anchor, text: stage.title }, g);
+        stage.items.forEach((item, j) => el("text", { class: "kicker item", x: 0, y: 11 + 20 + j * LINE, "text-anchor": anchor, text: item }, g));
+        labelNodes.push({ title });
+      });
+    } else {
+      // On a phone: a list under the ring, numbered like the stations and grouped by production
+      // and development.
+      const TEXT_X = 24;
+      const LINE_W = width - TEXT_X;
+      const pack = (items) => {
+        const lines = [];
+        items.forEach((item) => {
+          const last = lines[lines.length - 1];
+          if (last && measure("chip-text item", `${last} · ${item}`) <= LINE_W) lines[lines.length - 1] = `${last} · ${item}`;
+          else lines.push(item);
+        });
+        return lines;
+      };
+      let y = frontOuter + 40;
+      STAGES.forEach((stage, i) => {
+        if (i === 0 || i === 2) {
+          el("text", { class: "kicker", x: 0, y: y + 11, text: i === 0 ? prodText : devText }, layers.labels);
+          y += 11 + 14;
+        }
+        const lines = pack(stage.items);
+        const g = el("g", {}, layers.labels);
+        const number = el("text", { class: "chip-text", x: 0, y: y + 11, text: String(i + 1).padStart(2, "0") }, g);
+        const title = el("text", { class: "label", x: TEXT_X, y: y + 11, text: stage.title }, g);
+        lines.forEach((line, j) => el("text", { class: "chip-text item", x: TEXT_X, y: y + 11 + 20 + j * LINE, text: line }, g));
+        labelNodes.push({ title, number });
+        y += groupHeight(lines.length) + (i === 1 ? 23 : 14);
+      });
+    }
+
+    return (time) => {
+      const move = moves.find(({ arrival }) => time < arrival) ?? moves.at(-1);
+      const { from, to, source, target, departure, arrival } = move;
+      const travel = seg(time, departure, arrival);
+      const progress = ease(travel);
+      const strength = ease(seg(travel, 0, 0.14)) * (1 - ease(seg(travel, 0.86, 1)));
+      const activeLane = lanes.find((lane) => to < from && lane.source === source);
+      for (const lane of lanes) {
+        const intensity = lane === activeLane ? strength : 0;
+        lane.group.style.color = tint("--t3", intensity * 0.35);
+        lane.sign.style.color = tint("--t3", intensity);
+      }
+      // Retain the completed part of the lap while the next station is active.
+      // Let the previous segment fade when a shortcut takes us back a step.
+      const first = STAGES[0].angle;
+      const angle = from + (to - from) * progress;
+      const prior = moves[move.index - 1];
+      history.setAttribute("d", trackArc(first, from));
+      let fadingPath = "";
+      if (prior && time < departure) {
+        if (prior.to < prior.from) fadingPath = trackArc(from, prior.from);
+        if (prior.to >= first + 360) fadingPath = trackArc(first, first + 360);
+      }
+      retraced.setAttribute("d", fadingPath);
+      retraced.setAttribute("opacity", 0.6 * (1 - ease(seg(time, departure - HOLD, departure))));
+      wave.setAttribute("opacity", strength);
+      if (activeLane) {
+        const { wire, length } = activeLane;
+        const position = length * progress;
+        const point = wire.getPointAtLength(position);
+        wave.setAttribute("transform", `translate(${point.x} ${point.y})`);
+        lead.setAttribute("d", wire.getAttribute("d"));
+        lead.setAttribute("stroke-dasharray", `${position} ${length}`);
+        lead.setAttribute("opacity", strength);
+      } else {
+        wave.setAttribute("transform", `translate(${trackPoint(angle)})`);
+        lead.setAttribute("d", trackArc(from, angle));
+        lead.removeAttribute("stroke-dasharray");
+        lead.setAttribute("opacity", 0.6 + 0.4 * strength);
+      }
+      for (const { angle, arrow } of inlays) {
+        // Light each inlay in travel order and let it fade behind the leading edge.
+        const offset = travel - (angle - from) / (to - from);
+        const onRoute = angle > from && angle < to;
+        const light = onRoute ? (1 - ease(seg(travel, 0.86, 1))) * ease(seg(offset, -0.18, 0)) * (1 - ease(seg(offset, 0.06, 0.42))) : 0;
+        arrow.style.fill = tint("--inlay", light);
+      }
+
+      const handoff = ease(seg(travel, 0.62, 0.88));
+      blocks.forEach((block, i) => {
+        let light = 0;
+        if (i === source) light = 1 - handoff;
+        if (i === target) light = handoff;
+        block.station.classList.toggle("active", light >= 0.55);
+        block.station.style.setProperty("--activation", `${Math.round(light * 100)}%`);
+        labelNodes[i].title.style.fill = tint("--t1", light);
+        if (labelNodes[i].number) labelNodes[i].number.style.fill = tint("--t3", light);
+      });
+
+      // The front seam is halfway between Test and Trace. Start the upgrade at the crossing.
+      const shipped = SHIPS.filter((crossing) => time >= crossing).length;
+      const since = shipped ? time - SHIPS[shipped - 1] : Infinity;
+      const proximity = Math.min(...SHIPS.map((crossing) => Math.abs(time - crossing)));
+      const deployment = 1 - ease(seg(proximity, 0.16, 0.52));
+      deployLink.setAttribute("opacity", 1 - ease(seg(proximity, 0.04, 0.29)));
+      deployLight.setAttribute("opacity", deployment);
+      shipLabel.style.fill = tint("--t3", deployment);
+      const grow = shipped ? ease(seg(since, 0, GROW)) : 1;
+      drawPuck(shipped + grow);
+      const title = `Agent ${VERSIONS[shipped]}`;
+      if (agentText.textContent !== title) agentText.textContent = title;
+    };
+  },
+});
+</script>
+</body>
+</html>

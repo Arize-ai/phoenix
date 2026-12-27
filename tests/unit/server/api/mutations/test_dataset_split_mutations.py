@@ -273,7 +273,7 @@ class TestPatchDatasetSplit:
 class TestVocabularyNamesFilter:
     SPLITS_QUERY = """
       query ($names: [String!]) {
-        datasetSplits(names: $names) {
+        datasetSplits(first: 50, names: $names) {
           edges {
             node {
               name
@@ -285,7 +285,7 @@ class TestVocabularyNamesFilter:
 
     LABELS_QUERY = """
       query ($names: [String!]) {
-        datasetLabels(names: $names) {
+        datasetLabels(first: 50, names: $names) {
           edges {
             node {
               name

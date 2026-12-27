@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How sampling selects the same data for every evaluator</title>
+<meta name="description" content="Ten spans placed on a line from 0 to 1 by a hash of their ID. An evaluator with 20% sampling evaluates the spans whose hash is below 0.2: two of ten. An evaluator with 60% sampling evaluates the spans below 0.6: six of ten, including the same two. Because the hash does not change, a lower sampling rate always selects a subset of a higher one.">
+<meta name="diagram-wide" content="680x224">
+<meta name="diagram-narrow" content="340x236">
+<meta name="diagram-stills" content="1.6,4,8.5">
+<link rel="stylesheet" href="base.css">
+<style>
+  .track { stroke: var(--line-soft); stroke-width: 1; }
+  .item { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+  .band { fill: var(--accent-soft); }
+  .threshold { stroke: var(--accent); stroke-width: 1.5; }
+  .link { stroke: var(--mark-line); stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .axis { stroke: var(--line); stroke-width: 1; }
+  .rate { font-family: var(--mono); font-size: 11px; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, marker } = Diagram;
+
+// Hash keys of ten span IDs, in the order the spans arrive.
+const KEYS = [0.52, 0.16, 0.82, 0.34, 0.07, 0.71, 0.43, 0.93, 0.27, 0.63];
+const RATES = [0.2, 0.6];
+const ARRIVE = [0, 1.6];
+const SWEEPS = [[2.0, 3.6], [4.2, 6.6]];
+const LINKS = [7.0, 7.8];
+
+Diagram.start({
+  duration: 8.5,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const left = narrow ? 10 : 168;
+    const right = width - 14;
+    const x = (key) => left + key * (right - left);
+    const rows = narrow
+      ? [{ labelY: 16, y: 38 }, { labelY: 76, y: 98 }, { labelY: 136, y: 158 }]
+      : [{ labelY: 40, y: 44 }, { labelY: 100, y: 104 }, { labelY: 160, y: 164 }];
+    const axisY = narrow ? 186 : 194;
+    const r = narrow ? 6 : 8;
+
+    const labels = [
+      { label: "Spans", body: "hash(id) in [0, 1)" },
+      { label: "Sampling rate 20%", body: "" },
+      { label: "Sampling rate 60%", body: "" },
+    ];
+    const counts = [];
+    rows.forEach((row, i) => {
+      if (narrow) {
+        el("text", { class: "label", x: 0, y: row.labelY, text: labels[i].label }, svg);
+        counts.push(el("text", { class: "body", x: 148, y: row.labelY, text: labels[i].body }, svg));
+      } else {
+        el("text", { class: "label", x: 0, y: row.labelY - 4, text: labels[i].label }, svg);
+        counts.push(el("text", { class: "body", x: 0, y: row.labelY + 14, text: labels[i].body }, svg));
+      }
+    });
+
+    // The sampled band of each evaluator, drawn under its row.
+    const bands = RATES.map((rate, i) => {
+      const y = rows[i + 1].y;
+      const band = el("rect", { class: "band", x: left, y: y - r - 6, height: 2 * r + 12, width: 0, rx: 4 }, svg);
+      const line = el("line", { class: "threshold", y1: y - r - 8, y2: y + r + 8 }, svg);
+      const rateText = el("text", { class: "rate", y: y - r - 12, "text-anchor": "middle", text: `${Math.round(rate * 100)}%` }, svg);
+      return { band, line, rateText };
+    });
+    rows.forEach((row) => el("line", { class: "track", x1: left, y1: row.y, x2: right, y2: row.y }, svg));
+
+    // Links from each span to its place in the sampled rows.
+    const links = KEYS.map((key) => el("line", { class: "link", x1: x(key), x2: x(key), y1: rows[0].y + r, y2: rows[2].y - r, opacity: 0 }, svg));
+
+    const items = KEYS.map((key, order) => ({
+      key,
+      order,
+      source: el("circle", { class: "item", cx: x(key), cy: rows[0].y, r, opacity: 0 }, svg),
+      rows: RATES.map((rate, i) => ({
+        empty: el("circle", { class: "item", cx: x(key), cy: rows[i + 1].y, r, opacity: 0 }, svg),
+        done: marker({ cx: x(key), cy: rows[i + 1].y, size: r * 1.25, parent: svg }),
+      })),
+    }));
+
+    el("line", { class: "axis", x1: left, y1: axisY, x2: right, y2: axisY }, svg);
+    [0, ...RATES, 1].forEach((key) => {
+      el("line", { class: "axis", x1: x(key), y1: axisY, x2: x(key), y2: axisY + 5 }, svg);
+      el("text", { class: "kicker", x: x(key), y: axisY + 20, "text-anchor": key === 0 ? "start" : key === 1 ? "end" : "middle", text: String(key) }, svg);
+    });
+    if (!narrow) el("text", { class: "kicker", x: 0, y: axisY + 20, text: "HASH(ID)" }, svg);
+
+    return (t) => {
+      items.forEach((item) => {
+        const arrive = seg(t, ARRIVE[0] + (item.order / KEYS.length) * ARRIVE[1], ARRIVE[0] + (item.order / KEYS.length) * ARRIVE[1] + 0.3);
+        item.source.setAttribute("opacity", arrive);
+        item.rows.forEach((row, i) => {
+          const swept = lerp(0, RATES[i], ease(seg(t, ...SWEEPS[i])));
+          const visible = t >= SWEEPS[i][0] - 0.2 ? 1 : 0;
+          const inside = item.key < swept;
+          row.empty.setAttribute("opacity", visible && !inside ? (item.key < RATES[i] ? 1 : 0.45) : 0);
+          row.done.setAttribute("opacity", visible && inside ? 1 : 0);
+        });
+      });
+
+      bands.forEach((band, i) => {
+        const swept = lerp(0, RATES[i], ease(seg(t, ...SWEEPS[i])));
+        const visible = t >= SWEEPS[i][0] - 0.2 ? 1 : 0;
+        band.band.setAttribute("width", swept * (right - left));
+        band.line.setAttribute("x1", x(swept));
+        band.line.setAttribute("x2", x(swept));
+        band.line.setAttribute("opacity", visible);
+        band.rateText.setAttribute("x", x(swept));
+        band.rateText.setAttribute("opacity", narrow ? 0 : visible);
+        const count = KEYS.filter((key) => key < swept).length;
+        counts[i + 1].textContent = visible ? `${count}/${KEYS.length} sampled` : "";
+      });
+
+      const linkOn = ease(seg(t, ...LINKS));
+      links.forEach((link, i) => link.setAttribute("opacity", KEYS[i] < RATES[0] ? linkOn : 0));
+    };
+  },
+});
+</script>
+</body>
+</html>

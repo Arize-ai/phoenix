@@ -125,7 +125,7 @@ function CredentialsForm({
   const data = useLazyLoadQuery<SandboxProviderCredentialsDialogQuery>(
     graphql`
       query SandboxProviderCredentialsDialogQuery($keys: [String!]!) {
-        secrets(keys: $keys) {
+        secrets(first: 1000, keys: $keys) {
           edges {
             node {
               key

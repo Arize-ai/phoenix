@@ -50,4 +50,4 @@ async def test_graphql_personal_api_key_mutations_are_forbidden_when_auth_is_dis
     response = await gql_client.execute(query=mutation)
     assert response.data is None
     assert response.errors
-    assert response.errors[0].message == "Authentication must be enabled to manage API keys"
+    assert response.errors[0].message == "Authentication must be enabled to perform this operation"

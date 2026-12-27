@@ -47,7 +47,6 @@ pyrightconfig.json
 .cursorrules
 
 # Demo data
-tutorials/internal/demo_llama_index/*.json
 examples/agent_framework_comparison/utils/saved_traces/*.parquet
 .env
 .env.phoenix
@@ -55,9 +54,6 @@ examples/agent_framework_comparison/utils/saved_traces/*.parquet
 # python environments
 .conda
 .venv
-
-# Deno Notebook Environment
-js/examples/notebooks/**/deno.lock
 
 # Vignettes are exploratory/demo code, not part of the SBOM
 internal_docs/vignettes/**/pnpm-lock.yaml
@@ -100,8 +96,9 @@ helm/charts/*.tgz
 
 # Build-context artifacts copied into each task's environment
 /evals/harbor/**/*.whl
-/evals/harbor/tasks/**/environment/container_assets/
-/evals/harbor/tasks/**/environment/data/
+/evals/harbor/tasks/**/environment/
+/evals/harbor/datasets/**/environment/container_assets/
+/evals/harbor/datasets/**/environment/data/
 
 # WebAssembly binaries
 **/wasm/*.wasm

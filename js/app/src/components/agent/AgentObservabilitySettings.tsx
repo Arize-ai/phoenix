@@ -103,6 +103,7 @@ export function AgentTraceSavingSettingRow({
       />
       {localTracesOffInSystemSettings ? (
         <SystemSettingsWarning
+          settingsTabId="tracing"
           isAdmin={isAdmin}
           isOnSettingsPage={isOnSettingsPage}
         />
@@ -156,6 +157,7 @@ export function AgentTraceExportSettingRow({
       />
       {remoteExportOffInSystemSettings ? (
         <SystemSettingsWarning
+          settingsTabId="tracing"
           isAdmin={isAdmin}
           isOnSettingsPage={isOnSettingsPage}
         />

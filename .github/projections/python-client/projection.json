@@ -1,0 +1,9 @@
+{
+  "id": "python-client",
+  "title": "Phoenix Python Client API",
+  "extractor": "python-public-api",
+  "renderer": "api",
+  "inputs": {
+    "root": "packages/phoenix-client"
+  }
+}

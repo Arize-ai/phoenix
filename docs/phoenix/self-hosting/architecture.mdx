@@ -2,11 +2,23 @@
 title: "Architecture"
 ---
 
-<Frame caption="Phoenix running on your virtual private cloud">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/8a36a30e-image.jpeg" alt="Phoenix architecture connecting instrumented apps and clients to APIs, services, and storage" />
-</Frame>
+import Diagram from "/docs/snippets/diagram.mdx";
 
-Phoenix is a containerized application that collects and analyzes traces from your LLM applications. It consists of a web UI, trace collector, and SQL database backend.
+Phoenix is a containerized application that collects and analyzes traces from your LLM applications. You run one Phoenix server in your own network. It serves the web UI and four APIs, and it stores its data in a SQL database. Each kind of client uses its own API:
+
+<Diagram name="server-architecture" title="How requests flow through a self-hosted Phoenix server" wide="680x524" narrow="340x750" version="5138677abe944e55" />
+
+Hover over or focus a part of the diagram to see what it does.
+
+- **Authentication**: If you turn on [authentication](/docs/phoenix/self-hosting/features/authentication), each request needs an API key or a user session. Users sign in with a password, through an OpenID Connect identity provider such as Google, Okta, or Microsoft Entra ID, or with LDAP.
+- **OTLP**: Your instrumented agent exports spans over HTTP to `/v1/traces` on port 6006, or over gRPC to port 4317. Phoenix holds incoming spans in a queue and writes them to the database in batches.
+- **REST API**: The Python and TypeScript clients and the `px` CLI call the REST API at `/v1` to manage datasets, experiments, prompts, and annotations.
+- **MCP**: Coding agents, such as Claude Code, Cursor, and Codex, connect to the [MCP server](/docs/phoenix/integrations/mcp) at `/mcp`. The MCP server is on by default.
+- **GraphQL**: Phoenix serves the UI on port 6006. The UI reads and writes data through GraphQL at `/graphql`.
+- **Services**: Behind the APIs, span ingestion, the core services, agents, and evaluators do the work. Any API can use any service.
+- **Sandboxes**: [Sandboxes](/docs/phoenix/settings/sandboxes) run code for agents and for code evaluators. Local sandboxes run inside your deployment. Hosted sandboxes send the code to a provider outside your network.
+- **LLM clients**: The playground, agents, and LLM evaluators call the AI providers that you configure. Phoenix needs outbound network access to these providers.
+- **Database**: All reads and writes go through SQLAlchemy to SQLite or PostgreSQL. See [Storage](#storage).
 
 ## Storage
 
@@ -80,8 +92,8 @@ Share a single database while isolating data using PostgreSQL schemas:
 
 ```mermaid
 flowchart LR
-    P1[Phoenix Team A] -->|schema_a| DB[(PostgreSQL)]
-    P2[Phoenix Team B] -->|schema_b| DB
+    P1["Phoenix Team A (schema_a)"] --> DB[(PostgreSQL)]
+    P2["Phoenix Team B (schema_b)"] --> DB
 ```
 
 Configure with [PHOENIX_SQL_DATABASE_SCHEMA](/docs/phoenix/self-hosting/configuration#environment-variables). See [PostgreSQL schemas](https://www.postgresql.org/docs/current/ddl-schemas.html) for more details.
@@ -99,7 +111,7 @@ Phoenix's lightweight footprint supports various deployment patterns:
 
 ## Future: Resource Tags
 
-Resource tags for fine-grained access control within a single tenant are planned for later in 2026. This will enable permissions scoped to specific projects, datasets, or experiments.
+Resource tags for fine-grained access control within a single tenant are planned. They will scope permissions to specific projects, datasets, or experiments.
 
 <Info>
 Follow [GitHub issue #10504](https://github.com/Arize-ai/phoenix/issues/10504) for updates on group-based multi-tenancy.

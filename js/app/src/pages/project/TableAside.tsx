@@ -1,97 +1,60 @@
 import { css } from "@emotion/react";
-import { type ReactNode, Suspense, useEffect, useRef } from "react";
-import { Panel, Separator } from "react-resizable-panels";
-import type { PanelImperativeHandle } from "react-resizable-panels";
+import type { ReactNode } from "react";
 
 import {
   Button,
+  ContextualHelp,
   CopyField,
   CopyInput,
-  ErrorBoundary,
   Flex,
   Icon,
   Icons,
   Label,
   Skeleton,
   Text,
-  TextErrorBoundaryFallback,
   View,
 } from "@phoenix/components";
-import { TitledPanel } from "@phoenix/components/react-resizable-panels";
-import { compactResizeHandleCSS } from "@phoenix/components/resize";
+import {
+  AsidePanel,
+  TitledPanel,
+} from "@phoenix/components/react-resizable-panels";
 import { LatencyText } from "@phoenix/components/trace/LatencyText";
 import { useProjectContext } from "@phoenix/contexts/ProjectContext";
 
-const ASIDE_PANEL_DEFAULT_SIZE_PIXELS = 360;
-const ASIDE_PANEL_MIN_SIZE_PIXELS = 320;
-const ASIDE_PANEL_MAX_SIZE_PIXELS = 600;
-
 /**
- * Wires a table's collapsible aside panel to the shared `showTableAside`
- * project-store flag: expands/collapses the panel when the store changes, and
- * writes drag-driven expand/collapse back to the store. The didSync ref keeps
- * the panel's initial mount (before the store value has been applied) from
- * clobbering the store via onResize.
+ * The aside panel of a project table, wired to the shared `showTableAside`
+ * project-store flag. Render it as the last child of the table's resizable
+ * `Group`.
  */
-function useTableAsidePanel() {
+export function TableAsidePanel({
+  children,
+  defaultSize,
+  minSize,
+  maxSize,
+}: {
+  children: ReactNode;
+  /** The panel's width in pixels when first shown. */
+  defaultSize?: number;
+  /** The narrowest the panel can be dragged, in pixels. */
+  minSize?: number;
+  /** The widest the panel can be dragged, in pixels. */
+  maxSize?: number;
+}) {
   const showTableAside = useProjectContext((state) => state.showTableAside);
   const setShowTableAside = useProjectContext(
     (state) => state.setShowTableAside
   );
-  const asidePanelRef = useRef<PanelImperativeHandle>(null);
-  const didSyncAsideFromStoreRef = useRef(false);
-  useEffect(() => {
-    const panel = asidePanelRef.current;
-    if (!panel) return;
-    if (showTableAside && panel.isCollapsed()) {
-      panel.expand();
-    } else if (!showTableAside && !panel.isCollapsed()) {
-      panel.collapse();
-    }
-    didSyncAsideFromStoreRef.current = true;
-  }, [showTableAside]);
-  const onAsidePanelResize = (panelSize: { asPercentage: number }) => {
-    if (!didSyncAsideFromStoreRef.current) return;
-    const shouldBeVisible = panelSize.asPercentage > 0;
-    if (shouldBeVisible !== showTableAside) {
-      setShowTableAside(shouldBeVisible);
-    }
-  };
-  return { showTableAside, asidePanelRef, onAsidePanelResize };
-}
-
-/**
- * The resizable, collapsible aside panel of a table page: the drag separator,
- * the panel itself (wired to the shared `showTableAside` store flag), and the
- * error/suspense boundaries around the aside content. Render it as the last
- * child of the table's resizable `Group`.
- */
-export function TableAsidePanel({ children }: { children: ReactNode }) {
-  const { showTableAside, asidePanelRef, onAsidePanelResize } =
-    useTableAsidePanel();
   return (
-    <>
-      <Separator
-        css={compactResizeHandleCSS}
-        disabled={!showTableAside}
-        style={showTableAside ? undefined : { display: "none" }}
-      />
-      <Panel
-        panelRef={asidePanelRef}
-        defaultSize={ASIDE_PANEL_DEFAULT_SIZE_PIXELS}
-        collapsedSize={0}
-        minSize={ASIDE_PANEL_MIN_SIZE_PIXELS}
-        maxSize={ASIDE_PANEL_MAX_SIZE_PIXELS}
-        collapsible
-        onResize={onAsidePanelResize}
-      >
-        {showTableAside ? (
-          <ErrorBoundary fallback={TextErrorBoundaryFallback}>
-            <Suspense fallback={<TableAsideSkeleton />}>{children}</Suspense>
-          </ErrorBoundary>
-        ) : null}
-      </Panel>
-    </>
+    <AsidePanel
+      isOpen={showTableAside}
+      onIsOpenChange={setShowTableAside}
+      fallback={<TableAsideSkeleton />}
+      defaultSize={defaultSize}
+      minSize={minSize}
+      maxSize={maxSize}
+    >
+      {children}
+    </AsidePanel>
   );
 }
 
@@ -115,21 +78,38 @@ export function TableAsideToggleButton() {
   );
 }
 
+const statHelpCSS = css`
+  max-width: 280px;
+`;
+
 /**
  * A single labeled stat in an aside's Stats panel.
  */
 export function StatItem({
   label,
+  help,
   children,
 }: {
   label: string;
+  /**
+   * What the stat means, behind an info icon beside the label. Use it when
+   * the label alone does not say how to read the value.
+   */
+  help?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Flex direction="column" flex="none">
-      <Text elementType="h3" size="S" color="text-700">
-        {label}
-      </Text>
+      <Flex direction="row" alignItems="center" gap="size-25">
+        <Text elementType="h3" size="S" color="text-700">
+          {label}
+        </Text>
+        {help != null ? (
+          <ContextualHelp variant="info" placement="top" css={statHelpCSS}>
+            {typeof help === "string" ? <Text size="S">{help}</Text> : help}
+          </ContextualHelp>
+        ) : null}
+      </Flex>
       {children}
     </Flex>
   );
@@ -238,7 +218,7 @@ export function ProjectInfoTitledPanel({
 /**
  * Loading placeholder for a table aside while its stats query is in flight.
  */
-function TableAsideSkeleton() {
+export function TableAsideSkeleton() {
   return (
     <View padding="size-200" overflow="hidden" height="100%" aria-hidden="true">
       <Flex direction="column" gap="size-200" minWidth="size-3400">

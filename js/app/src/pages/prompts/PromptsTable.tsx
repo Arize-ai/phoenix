@@ -40,6 +40,7 @@ import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { TimestampCell } from "@phoenix/components/table/TimestampCell";
 import { UserDisplay } from "@phoenix/components/user/UserDisplay";
+import { LatestVersionCell } from "@phoenix/components/versions/LatestVersionCell";
 import { useViewerCanModify } from "@phoenix/contexts";
 import { usePromptsTableContext } from "@phoenix/contexts/PromptsTableContext";
 import { useInterval } from "@phoenix/hooks/useInterval";
@@ -156,6 +157,7 @@ export function PromptsTable(props: PromptsTableProps) {
                 }
                 version {
                   id
+                  sequenceNumber
                   createdAt
                   modelName
                   modelProvider
@@ -216,6 +218,7 @@ export function PromptsTable(props: PromptsTableProps) {
           modelName: edge.prompt.version.modelName,
           modelProvider: edge.prompt.version.modelProvider,
           latestVersionId: edge.prompt.version.id,
+          latestVersionSequenceNumber: edge.prompt.version.sequenceNumber,
           ...edge.prompt,
         };
       }),
@@ -325,23 +328,13 @@ export function PromptsTable(props: PromptsTableProps) {
         header: "latest version",
         accessorKey: "latestVersionId",
         enableSorting: false,
-        cell: ({ row }) => {
-          return (
-            <CellWithControlsWrap
-              controls={
-                <CopyToClipboardButton text={row.original.latestVersionId} />
-              }
-            >
-              <Link
-                to={`${basePath}/${row.original.id}/versions/${row.original.latestVersionId}`}
-              >
-                <Truncate maxWidth={200} title={row.original.latestVersionId}>
-                  {row.original.latestVersionId}
-                </Truncate>
-              </Link>
-            </CellWithControlsWrap>
-          );
-        },
+        cell: ({ row }) => (
+          <LatestVersionCell
+            versionId={row.original.latestVersionId}
+            sequenceNumber={row.original.latestVersionSequenceNumber}
+            to={`${basePath}/${row.original.id}/versions/${row.original.latestVersionId}`}
+          />
+        ),
       },
       {
         header: "version tags",

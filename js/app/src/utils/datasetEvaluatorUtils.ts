@@ -1,4 +1,5 @@
 import type { AnnotationConfig } from "@phoenix/components/annotation";
+import { getEvaluatorAnnotationName } from "@phoenix/utils/evaluatorAnnotationNames";
 
 /**
  * The shape of a dataset evaluator's output config from GraphQL.
@@ -30,10 +31,13 @@ export type DatasetEvaluatorForConfig = {
 /**
  * Converts a single output config to an AnnotationConfig.
  */
-function outputConfigToAnnotationConfig(
-  outputConfig: DatasetEvaluatorOutputConfig,
-  fallbackName: string
-): AnnotationConfig {
+function outputConfigToAnnotationConfig({
+  outputConfig,
+  name,
+}: {
+  outputConfig: DatasetEvaluatorOutputConfig;
+  name: string;
+}): AnnotationConfig {
   const optimizationDirection = outputConfig.optimizationDirection as
     | "MAXIMIZE"
     | "MINIMIZE"
@@ -43,14 +47,14 @@ function outputConfigToAnnotationConfig(
   switch (outputConfig.__typename) {
     case "CategoricalAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         optimizationDirection,
         values: outputConfig.values ?? [],
         annotationType: "CATEGORICAL",
       };
     case "ContinuousAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         optimizationDirection,
         lowerBound: outputConfig.lowerBound,
         upperBound: outputConfig.upperBound,
@@ -58,7 +62,7 @@ function outputConfigToAnnotationConfig(
       };
     case "FreeformAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         annotationType: "FREEFORM",
         optimizationDirection,
         threshold: outputConfig.threshold ?? null,
@@ -67,7 +71,7 @@ function outputConfigToAnnotationConfig(
       };
     default:
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         annotationType: "FREEFORM",
         optimizationDirection,
         threshold: outputConfig.threshold ?? null,
@@ -79,14 +83,24 @@ function outputConfigToAnnotationConfig(
 
 /**
  * Converts a single dataset evaluator to an array of AnnotationConfigs.
- * Handles the outputConfigs array for multi-output evaluator support.
+ * Each config is named after the annotation its results are stored under, which
+ * depends on the binding's name and its number of outputs, not on the output
+ * config's own name.
  */
 export function datasetEvaluatorToAnnotationConfigs(
   evaluator: DatasetEvaluatorForConfig
 ): AnnotationConfig[] {
-  if (evaluator.outputConfigs && evaluator.outputConfigs.length > 0) {
-    return evaluator.outputConfigs.map((config) =>
-      outputConfigToAnnotationConfig(config, evaluator.name)
+  const outputConfigs = evaluator.outputConfigs ?? [];
+  if (outputConfigs.length > 0) {
+    return outputConfigs.map((config) =>
+      outputConfigToAnnotationConfig({
+        outputConfig: config,
+        name: getEvaluatorAnnotationName({
+          evaluatorName: evaluator.name,
+          outputName: config.name ?? "",
+          outputCount: outputConfigs.length,
+        }),
+      })
     );
   }
 
@@ -107,4 +121,34 @@ export function datasetEvaluatorsToAnnotationConfigs(
   evaluators: readonly DatasetEvaluatorForConfig[]
 ): AnnotationConfig[] {
   return evaluators.flatMap(datasetEvaluatorToAnnotationConfigs);
+}
+
+/**
+ * Narrows annotation configs to the annotations that have results.
+ *
+ * Keeps the configs whose name is among `annotationNames`, in config order,
+ * then appends a freeform config for each remaining name with no config
+ * (e.g. an evaluator that ran from an SDK or was since removed from the
+ * dataset), sorted by name.
+ */
+export function getAnnotationConfigsWithResults({
+  annotationConfigs,
+  annotationNames,
+}: {
+  annotationConfigs: readonly AnnotationConfig[];
+  /** Names of the annotations that have at least one result */
+  annotationNames: Iterable<string>;
+}): AnnotationConfig[] {
+  const namesWithResults = new Set(annotationNames);
+  const configsWithResults = annotationConfigs.filter((config) =>
+    namesWithResults.has(config.name)
+  );
+  const configuredNames = new Set(
+    annotationConfigs.map((config) => config.name)
+  );
+  const unconfiguredConfigs: AnnotationConfig[] = [...namesWithResults]
+    .filter((name) => !configuredNames.has(name))
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({ name, annotationType: "FREEFORM" }));
+  return [...configsWithResults, ...unconfiguredConfigs];
 }

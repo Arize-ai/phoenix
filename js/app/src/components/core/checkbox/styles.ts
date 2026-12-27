@@ -84,6 +84,16 @@ export const checkboxCSS = css`
     }
   }
 
+  &[data-readonly] {
+    --border-color-pressed: var(--border-color);
+    --selected-color-pressed: var(--selected-color);
+    cursor: default;
+
+    .checkbox {
+      opacity: 0.5;
+    }
+  }
+
   &[data-disabled] {
     cursor: not-allowed;
     opacity: 0.5;

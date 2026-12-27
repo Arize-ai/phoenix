@@ -1,28 +1,43 @@
-import { css } from "@emotion/react";
-import { memo } from "react";
+import { Fragment, memo, type ReactNode, Suspense } from "react";
+import { graphql, useLazyLoadQuery } from "react-relay";
 import { useParams } from "react-router";
 
 import { Flex, useTimeRange } from "@phoenix/components";
 import type { ProjectMetricChartKey } from "@phoenix/pages/project/constants";
+import type { ProjectMetricsPageEvaluatorCountQuery } from "@phoenix/pages/project/metrics/__generated__/ProjectMetricsPageEvaluatorCountQuery.graphql";
 
 import {
   DeferredProjectMetricPanel,
   getProjectMetricChart,
 } from "./chartCatalog";
+import {
+  metricsPanelsColumnCSS,
+  metricsScrollContainerCSS,
+} from "./metricsLayout";
 import { ProjectAnnotationMetricsGrid } from "./ProjectAnnotationMetrics";
 import { useClosedTimeRange } from "./useClosedTimeRange";
+
+type MetricPageRow = {
+  charts: ProjectMetricChartKey[];
+  /** Shown only for a project with evaluators, whose activity it charts. */
+  requiresEvaluators?: true;
+};
 
 /**
  * The charts from the chart catalog shown on the metrics page, row by row.
  */
-const METRIC_PAGE_ROWS: ProjectMetricChartKey[][] = [
-  ["traces"],
-  ["latency"],
-  ["cost", "top_models_by_cost"],
-  ["tokens", "top_models_by_tokens"],
-  ["prompt_token_details", "completion_token_details"],
-  ["llm_spans", "llm_span_errors"],
-  ["tool_spans", "tool_span_errors"],
+const METRIC_PAGE_ROWS: MetricPageRow[] = [
+  { charts: ["traces"] },
+  { charts: ["latency"] },
+  { charts: ["cost", "top_models_by_cost"] },
+  {
+    charts: ["cost_over_time_by_evaluator", "evaluator_share"],
+    requiresEvaluators: true,
+  },
+  { charts: ["tokens", "top_models_by_tokens"] },
+  { charts: ["prompt_token_details", "completion_token_details"] },
+  { charts: ["llm_spans", "llm_span_errors"] },
+  { charts: ["tool_spans", "tool_span_errors"] },
 ];
 
 export function ProjectMetricsPage() {
@@ -35,16 +50,7 @@ export function ProjectMetricsPage() {
   const { setCustomTimeRange } = useTimeRange();
 
   return (
-    <main
-      css={css`
-        width: 100%;
-        height: 100%;
-        box-sizing: border-box;
-        /* Scrolls in both directions: the rows hold their charts at a
-           readable width rather than shrinking to fit a narrow window */
-        overflow: auto;
-      `}
-    >
+    <main css={metricsScrollContainerCSS}>
       <MetricPanels
         projectId={projectId}
         timeRange={timeRange}
@@ -63,27 +69,30 @@ const MetricPanels = memo(function MetricPanels({
   onTimeRangeSelected: (timeRange: TimeRange) => void;
 }) {
   return (
-    <div
-      css={css`
-        display: flex;
-        flex-direction: column;
-        container-type: inline-size;
-        gap: var(--global-dimension-size-200);
-        padding: var(--global-dimension-size-200);
-        /* The widest row's charts at their minimum width. Every row stretches
-           to it, so a scrolled page keeps its charts aligned in a column. */
-        min-width: min-content;
-      `}
-    >
-      {METRIC_PAGE_ROWS.map((row) => (
-        <MetricRow
-          key={row.join("+")}
-          projectId={projectId}
-          timeRange={timeRange}
-          onTimeRangeSelected={onTimeRangeSelected}
-          row={row}
-        />
-      ))}
+    <div css={metricsPanelsColumnCSS}>
+      {METRIC_PAGE_ROWS.map(({ charts, requiresEvaluators }) => {
+        const metricRow = (
+          <MetricRow
+            projectId={projectId}
+            timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
+            row={charts}
+          />
+        );
+        return (
+          <Fragment key={charts.join("+")}>
+            {requiresEvaluators ? (
+              <Suspense fallback={null}>
+                <IfProjectHasEvaluators projectId={projectId}>
+                  {metricRow}
+                </IfProjectHasEvaluators>
+              </Suspense>
+            ) : (
+              metricRow
+            )}
+          </Fragment>
+        );
+      })}
       <MetricRow
         projectId={projectId}
         timeRange={timeRange}
@@ -123,6 +132,30 @@ const MetricPanels = memo(function MetricPanels({
     </div>
   );
 });
+
+function IfProjectHasEvaluators({
+  projectId,
+  children,
+}: {
+  projectId: string;
+  children: ReactNode;
+}) {
+  const data = useLazyLoadQuery<ProjectMetricsPageEvaluatorCountQuery>(
+    graphql`
+      query ProjectMetricsPageEvaluatorCountQuery($projectId: ID!) {
+        project: node(id: $projectId) {
+          ... on Project {
+            evaluatorCount
+          }
+        }
+      }
+    `,
+    { projectId },
+    // The project page reads the count too, so it is usually in the store.
+    { fetchPolicy: "store-or-network" }
+  );
+  return (data.project?.evaluatorCount ?? 0) > 0 ? children : null;
+}
 
 function MetricRow({
   projectId,

@@ -5,7 +5,7 @@ description: Encryption in transit (TLS/HTTPS), at rest, and application-level e
 
 ## Overview
 
-This guide covers the three layers of encryption relevant to a production Phoenix deployment:
+A production Phoenix deployment has three layers of encryption:
 
 1. **[Encryption in transit](#encryption-in-transit-tls-https)**: TLS/HTTPS between clients and Phoenix, and between Phoenix and its database
 2. **[Encryption at rest](#encryption-at-rest)**: encrypting the database and storage that hold your data
@@ -106,6 +106,8 @@ Treat `PHOENIX_SECRET` like a master key:
 
 <Note>
 Application-level encryption protects against exposure of database backups and dumps. It does not protect against an attacker who obtains both the database **and** `PHOENIX_SECRET`.
+
+If `PHOENIX_SECRET` is not set, the encryption key is the same for every Phoenix installation, so anyone with a copy of the database can decrypt the stored AI provider credentials. Set `PHOENIX_SECRET` if database backups or dumps can leave your control. Settings → Secrets warns admins when this applies.
 </Note>
 
 For related hardening guidance, see [Network Security](/docs/phoenix/self-hosting/security/network-security), [Authentication](/docs/phoenix/self-hosting/features/authentication), and [Access Control (RBAC)](/docs/phoenix/settings/access-control-rbac).

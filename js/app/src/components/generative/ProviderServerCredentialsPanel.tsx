@@ -89,7 +89,7 @@ function ServerCredentials({
         query ProviderServerCredentialsPanelSecretsQuery(
           $secretKeys: [String!]!
         ) {
-          secrets(keys: $secretKeys) {
+          secrets(first: 1000, keys: $secretKeys) {
             edges {
               node {
                 key

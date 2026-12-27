@@ -7,6 +7,7 @@ import type {
 import { TimeField as AriaTimeField } from "react-aria-components";
 
 import { fieldBaseCSS } from "../field/styles";
+import { dateInputReadOnlyCSS } from "./styles";
 
 export type TimeFieldProps<T extends TimeValue> = AriaTimeFieldProps<T>;
 
@@ -68,7 +69,11 @@ function TimeField<T extends TimeValue>({
   ...props
 }: TimeFieldProps<T> & { ref?: Ref<HTMLDivElement> }) {
   return (
-    <AriaTimeField css={css(fieldBaseCSS, timeFieldCSS)} {...props} ref={ref} />
+    <AriaTimeField
+      css={css(fieldBaseCSS, timeFieldCSS, dateInputReadOnlyCSS)}
+      {...props}
+      ref={ref}
+    />
   );
 }
 

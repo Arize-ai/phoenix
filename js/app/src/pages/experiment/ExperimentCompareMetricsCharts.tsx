@@ -1,5 +1,6 @@
 import { Suspense, useCallback } from "react";
 
+import { View } from "@phoenix/components";
 import {
   ChartPanelStrip,
   ChartPanelStripSkeleton,
@@ -172,17 +173,19 @@ function CompareChartsStrip({
 }: CompareChartsProps & { keys: ExperimentMetricChartKey[] }) {
   const charts = getExperimentMetricCharts(keys);
   return (
-    <ChartPanelStrip chartCount={charts.length}>
-      {charts.map((chart) => (
-        <DeferredExperimentMetricPanel
-          key={chart.key}
-          chart={chart}
-          datasetId={datasetId}
-          experimentSelection={experimentSelection}
-          fillHeight
-        />
-      ))}
-    </ChartPanelStrip>
+    <View paddingTop="size-100" height="100%">
+      <ChartPanelStrip chartCount={charts.length} hasPageGutters>
+        {charts.map((chart) => (
+          <DeferredExperimentMetricPanel
+            key={chart.key}
+            chart={chart}
+            datasetId={datasetId}
+            experimentSelection={experimentSelection}
+            fillHeight
+          />
+        ))}
+      </ChartPanelStrip>
+    </View>
   );
 }
 

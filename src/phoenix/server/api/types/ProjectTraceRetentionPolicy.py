@@ -11,6 +11,7 @@ from typing_extensions import TypeAlias, assert_never
 from phoenix.db import models
 from phoenix.db.types.trace_retention import MaxCountRule, MaxDaysOrCountRule, MaxDaysRule
 from phoenix.server.api.context import Context
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.types.CronExpression import CronExpression
 from phoenix.server.api.types.pagination import ConnectionArgs, CursorString, connection_from_list
 from phoenix.server.api.types.Project import Project
@@ -88,20 +89,16 @@ class ProjectTraceRetentionPolicy(Node):
             )
         assert_never(value.root)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def projects(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 100,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[Project]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         project_rowids = await info.context.data_loaders.projects_by_trace_retention_policy_id.load(
             self.id

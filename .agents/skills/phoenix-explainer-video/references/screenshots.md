@@ -4,7 +4,7 @@ Use screenshots when the video shows where something is in Phoenix. Use type and
 
 ## Capture
 
-1. Start Phoenix with a fresh working directory. Follow steps 1 and 2 of the `phoenix-pr-screenshot` skill to build the frontend and run the server.
+1. Start Phoenix with a fresh working directory. Follow step 2 of the `phoenix-ui-capture` skill to build the frontend and run the server.
 2. Load data that matches the story. For example, run a small traced script, or create the dataset or experiment that the video talks about. Do not show real customer data, API keys, or personal emails.
 3. Capture each screen twice, once in the Phoenix dark theme for the black look and once in the light theme for the white look. Use the same aspect ratio as the frame where the screenshot appears, and `deviceScaleFactor: 2`, so zooms up to 2× stay sharp.
 4. Record the bounding boxes of the elements you plan to point at. Then you can place spotlights from measured values instead of guesses.

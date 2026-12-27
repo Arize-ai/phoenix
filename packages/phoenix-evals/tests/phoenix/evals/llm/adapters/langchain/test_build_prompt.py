@@ -15,7 +15,7 @@ from langchain_core.messages import (  # noqa: E402
     ToolMessage,
 )
 
-from phoenix.evals.llm.adapters.langchain.adapter import LangChainModelAdapter  # noqa: E402
+from phoenix.evals.llm._adapters.langchain.adapter import LangChainModelAdapter  # noqa: E402
 from phoenix.evals.llm.prompts import Message, MessageRole  # noqa: E402
 
 

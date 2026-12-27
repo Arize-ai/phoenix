@@ -26,8 +26,10 @@ const cjsEntries = {
   traces: "../dist/src/traces/index.js",
   jest: "../dist/src/jest/index.js",
   projects: "../dist/src/projects/index.js",
+  evaluators: "../dist/src/evaluators/index.js",
   secrets: "../dist/src/secrets/index.js",
   users: "../dist/src/users/index.js",
+  models: "../dist/src/models/index.js",
 } as const;
 const esmEntries = {
   datasets: "../dist/esm/datasets/index.js",
@@ -36,8 +38,10 @@ const esmEntries = {
   traces: "../dist/esm/traces/index.js",
   jest: "../dist/esm/jest/index.js",
   projects: "../dist/esm/projects/index.js",
+  evaluators: "../dist/esm/evaluators/index.js",
   secrets: "../dist/esm/secrets/index.js",
   users: "../dist/esm/users/index.js",
+  models: "../dist/esm/models/index.js",
 } as const;
 // The index entry transitively require()s @arizeai/phoenix-otel's dist via the
 // workspace symlink. Check every guarded entry and that dependency so a

@@ -1,0 +1,22 @@
+{
+  "name": "docs-example-vercel",
+  "private": true,
+  "type": "module",
+  "description": "Runnable code behind the Vercel integration page: the AI SDK and decision models.",
+  "scripts": {
+    "decisions": "tsx decisions/app.ts",
+    "start": "tsx app.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "catalog:",
+    "@ai-sdk/otel": "catalog:",
+    "@arizeai/phoenix-otel": "workspace:*",
+    "ai": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

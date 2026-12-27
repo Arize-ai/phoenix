@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How an MCP client logs in to Phoenix through the browser</title>
+<meta name="description" content="An MCP client calls POST /mcp on Phoenix at phoenix.example.com without a token. Phoenix answers 401 with a WWW-Authenticate header that names its protected resource metadata. The client reads /.well-known/oauth-protected-resource/mcp, which names Phoenix as the authorization server, reads /.well-known/oauth-authorization-server for the endpoints, and registers itself at /oauth2/register to get a client_id. The client then opens /oauth2/authorize in the browser with a PKCE code challenge and a resource indicator for /mcp. You sign in, if you are not signed in yet, and approve the consent page, and Phoenix sends an authorization code through the browser to the client's registered redirect URI. The client exchanges the code and its code verifier at /oauth2/token for an access token whose audience is https://phoenix.example.com/mcp, then retries POST /mcp with the bearer token and gets 200.">
+<meta name="diagram-wide" content="680x448">
+<meta name="diagram-narrow" content="340x470">
+<meta name="diagram-stills" content="1.5,4.2,6.4,10.4">
+<link rel="stylesheet" href="base.css">
+<style>
+  .head { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .lane { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+  .wire { stroke: var(--line); stroke-width: 1.2; }
+  .wire-active { stroke: var(--accent); stroke-width: 1.5; }
+  .tip { fill: var(--line); }
+  .tip-active { fill: var(--accent); }
+  .req-active { fill: var(--accent-soft); }
+  .reply { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 2; }
+  .reply-active { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 2; }
+  .text-active { fill: var(--accent); }
+  .kicker-active { fill: var(--accent); }
+  .dot { fill: var(--accent); }
+  .elbow { fill: none; stroke: var(--line); stroke-width: 1; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+const PHASES = ["1 · DISCOVER AND REGISTER", "2 · SIGN IN AND CONSENT", "3 · TOKEN AND RETRY"];
+
+// One login, in order. `req` is the request chip, `text` a user action in plain words,
+// `reply` what Phoenix answers. `actor` names the hop in the narrow layout, which has no lifelines.
+const STEPS = [
+  { phase: 0, from: "client", to: "phoenix", req: "POST /mcp", reply: "401 WWW-Authenticate", at: 0.3 },
+  { phase: 0, from: "client", to: "phoenix", req: "GET /.well-known/oauth-protected-resource/mcp", reply: "authorization_servers", at: 1.2 },
+  { phase: 0, from: "client", to: "phoenix", req: "GET /.well-known/oauth-authorization-server", reply: "endpoints", at: 2.1 },
+  { phase: 0, from: "client", to: "phoenix", req: "POST /oauth2/register", reply: "client_id", at: 3.0 },
+  { phase: 1, from: "client", to: "browser", req: "code_challenge · resource", actor: "Client → browser", at: 4.2 },
+  { phase: 1, from: "browser", to: "phoenix", req: "GET /oauth2/authorize", reply: "sign-in, consent", actor: "Browser → Phoenix", at: 4.9 },
+  { phase: 1, from: "browser", to: "phoenix", text: "You approve", reply: "code", at: 5.9 },
+  { phase: 1, from: "browser", to: "client", req: "redirect_uri?code", actor: "Browser → client", at: 6.9 },
+  { phase: 2, from: "client", to: "phoenix", req: "POST /oauth2/token · code_verifier", reply: "access_token · aud /mcp", at: 7.8 },
+  { phase: 2, from: "client", to: "phoenix", req: "POST /mcp · Bearer", reply: "200 OK", at: 8.9 },
+];
+const OUT = 0.45;
+const BACK = 0.4;
+const DURATION = 10.4;
+
+const CHIP_HEIGHT = 16;
+const CHIP_PAD = 8;
+// Rows not reached yet stay readable in dark mode.
+const PENDING_OPACITY = 0.42;
+
+/** Draws a chip whose width fits its text. Returns its parts and width. */
+function drawChip({ parent, x, y, text, kind }) {
+  const g = el("g", {}, parent);
+  const rect = el("rect", { class: kind === "reply" ? "reply" : "chip", x, y, height: CHIP_HEIGHT, rx: 4 }, g);
+  const label = el("text", { class: "chip-text", x: x + CHIP_PAD, y: y + 11.5, text }, g);
+  const width = label.getComputedTextLength() + CHIP_PAD * 2;
+  rect.setAttribute("width", width);
+  return { g, rect, label, width };
+}
+
+/** Where a step stands at time t. */
+function stepState({ step, next, t }) {
+  const hasReply = Boolean(step.reply);
+  const out = ease(seg(t, step.at, step.at + OUT));
+  const backStart = step.at + OUT + 0.1;
+  const back = hasReply ? ease(seg(t, backStart, backStart + BACK)) : 0;
+  const started = t >= step.at;
+  const replied = hasReply && t >= step.at + OUT;
+  const active = started && (next ? t < next.at : true);
+  return { out, back, backStart, started, replied, active };
+}
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const parts = narrow ? buildNarrow({ svg, width }) : buildWide({ svg, width });
+
+    return (t) => {
+      PHASES.forEach((_, i) => {
+        const steps = STEPS.filter((step) => step.phase === i);
+        const lastPhase = i === PHASES.length - 1;
+        const nextPhaseStart = lastPhase ? Infinity : STEPS.find((step) => step.phase === i + 1).at;
+        const active = t >= steps[0].at && t < nextPhaseStart;
+        parts.kickers[i].setAttribute("class", active ? "kicker kicker-active" : "kicker");
+      });
+      STEPS.forEach((step, i) => {
+        const state = stepState({ step, next: STEPS[i + 1], t });
+        parts.rows[i](state);
+      });
+    };
+  },
+});
+
+function buildWide({ svg, width }) {
+  // Phoenix sits at the right so its reply chips have room beside its lifeline. The browser sits
+  // between the client and Phoenix, and its lifeline is drawn only in phase 2, where it takes part.
+  // Every hop then joins neighbouring lifelines, and the client-to-Phoenix rows of phases 1 and 3
+  // pass the browser column where it has no lifeline.
+  const HEAD_PAD = 16;
+  const headHeight = 44;
+  const heads = [
+    { key: "client", label: "MCP client" },
+    { key: "browser", label: "Browser", phases: [1] },
+    { key: "phoenix", label: "Phoenix", body: "phoenix.example.com" },
+  ];
+  const headWidths = {};
+  heads.forEach((head) => {
+    const probe = el("text", { class: "label", text: head.label }, svg);
+    let textWidth = probe.getComputedTextLength();
+    probe.remove();
+    if (head.body) {
+      const bodyProbe = el("text", { class: "body", text: head.body }, svg);
+      textWidth = Math.max(textWidth, bodyProbe.getComputedTextLength());
+      bodyProbe.remove();
+    }
+    headWidths[head.key] = Math.ceil(textWidth + HEAD_PAD * 2);
+  });
+
+  // The widest reply chip sets how far right Phoenix's lifeline can sit.
+  const REPLY_GAP = 12;
+  const replyProbe = STEPS.filter((step) => step.reply).map((step) => {
+    const chip = drawChip({ parent: svg, x: 0, y: 0, text: step.reply, kind: "reply" });
+    chip.g.remove();
+    return chip.width;
+  });
+  const phoenixX = Math.floor(width - Math.max(...replyProbe) - REPLY_GAP - 2);
+  const clientX = headWidths.client / 2;
+  const lanes = { client: clientX, browser: Math.round((clientX + phoenixX) / 2), phoenix: phoenixX };
+  const replyX = lanes.phoenix + REPLY_GAP;
+
+  heads.forEach((head) => {
+    const headWidth = headWidths[head.key];
+    const x = lanes[head.key] - headWidth / 2;
+    el("rect", { class: "head", x: x + 0.5, y: 0.5, width: headWidth - 1, height: headHeight - 1, rx: 10 }, svg);
+    if (head.body) {
+      el("text", { class: "label", x: lanes[head.key], y: 19, "text-anchor": "middle", text: head.label }, svg);
+      el("text", { class: "body", x: lanes[head.key], y: 35, "text-anchor": "middle", text: head.body }, svg);
+    } else {
+      el("text", { class: "label", x: lanes[head.key], y: 27, "text-anchor": "middle", text: head.label }, svg);
+    }
+  });
+
+  // Rows: each phase has a kicker, then one row per step. Lifelines break at each kicker.
+  const PITCH = 28;
+  const ARROW_GAP = 4;
+  const kickers = [];
+  const rowY = [];
+  let kickerY = headHeight + 26;
+  const laneSegments = [{ phase: 0, y1: headHeight, y2: kickerY - 14 }];
+  PHASES.forEach((name, phase) => {
+    kickers.push(el("text", { class: "kicker", x: 0, y: kickerY, text: name }, svg));
+    let lineY = kickerY + 32;
+    let lastY = lineY;
+    STEPS.forEach((step, i) => {
+      if (step.phase !== phase) return;
+      rowY[i] = lineY;
+      lastY = lineY;
+      lineY += PITCH;
+    });
+    laneSegments.push({ phase, y1: kickerY + 8, y2: lastY + 12 });
+    kickerY = lastY + 36;
+  });
+  laneSegments.forEach(({ phase, y1, y2 }) => {
+    heads.forEach((head) => {
+      if (head.phases && !head.phases.includes(phase)) return;
+      // The browser lifeline starts at its phase, not at the head above phase 1's rows.
+      if (head.phases && y1 === headHeight) return;
+      el("line", { class: "lane", x1: lanes[head.key], y1, x2: lanes[head.key], y2 }, svg);
+    });
+  });
+
+  const rows = STEPS.map((step, i) => {
+    const lineY = rowY[i];
+    const x1 = lanes[step.from];
+    const dir = Math.sign(lanes[step.to] - x1);
+    const x2 = lanes[step.to] - dir * ARROW_GAP;
+    const g = el("g", {}, svg);
+    const line = el("line", { class: "wire", x1, y1: lineY, x2: x2 - dir * 6, y2: lineY }, g);
+    const tip = el("path", { class: "tip", d: `M${x2} ${lineY} L${x2 - dir * 7} ${lineY - 4} L${x2 - dir * 7} ${lineY + 4} Z` }, g);
+    const left = Math.min(x1, x2) + 8;
+    const chip = step.req ? drawChip({ parent: g, x: left, y: lineY - 20, text: step.req }) : null;
+    const action = step.text ? el("text", { class: "body", x: left, y: lineY - 7, text: step.text }, g) : null;
+    const reply = step.reply ? drawChip({ parent: g, x: replyX, y: lineY - CHIP_HEIGHT / 2, text: step.reply, kind: "reply" }) : null;
+    const dot = el("circle", { class: "dot", cx: x1, cy: lineY, r: 3.5, opacity: 0 }, svg);
+
+    return ({ out, back, started, replied, active }) => {
+      g.setAttribute("opacity", started ? 1 : PENDING_OPACITY);
+      line.setAttribute("class", active ? "wire wire-active" : "wire");
+      tip.setAttribute("class", active ? "tip-active" : "tip");
+      if (chip) {
+        chip.rect.setAttribute("class", active ? "req-active" : "chip");
+        chip.label.setAttribute("class", active ? "chip-text text-active" : "chip-text");
+      }
+      if (action) action.setAttribute("class", active ? "body text-active" : "body");
+      if (reply) {
+        reply.g.setAttribute("opacity", replied ? 1 : 0);
+        reply.rect.setAttribute("class", active ? "reply-active" : "reply");
+        reply.label.setAttribute("class", active ? "chip-text text-active" : "chip-text");
+      }
+      const going = started && out < 1;
+      const returning = reply && out >= 1 && back > 0 && back < 1;
+      dot.setAttribute("opacity", going || returning ? 1 : 0);
+      dot.setAttribute("cx", returning ? lerp(x2, x1, back) : lerp(x1, x2, out));
+    };
+  });
+
+  return { kickers, rows };
+}
+
+function buildNarrow({ svg, width }) {
+  const name = el("text", { class: "label", x: 0, y: 15, text: "MCP client → Phoenix" }, svg);
+  el("text", { class: "body", x: name.getComputedTextLength() + 8, y: 15, text: "phoenix.example.com" }, svg);
+
+  const kickers = [];
+  const rows = [];
+  let y = 50;
+  PHASES.forEach((name, phase) => {
+    kickers.push(el("text", { class: "kicker", x: 0, y, text: name }, svg));
+    y += 12;
+    STEPS.forEach((step, i) => {
+      if (step.phase !== phase) return;
+      const g = el("g", {}, svg);
+      let x = 0;
+      const actorText = step.actor ?? step.text;
+      const actor = actorText ? el("text", { class: "body", x, y: y + 12, text: actorText }, g) : null;
+      if (actor) x += actor.getComputedTextLength() + 8;
+      const chip = step.req ? drawChip({ parent: g, x, y, text: step.req }) : null;
+      if (chip) x += chip.width + 8;
+      let reply = null;
+      if (step.reply) {
+        const probe = drawChip({ parent: g, x, y, text: step.reply, kind: "reply" });
+        if (x + probe.width <= width) {
+          reply = probe;
+        } else {
+          probe.g.remove();
+          const replyY = y + CHIP_HEIGHT + 6;
+          reply = drawChip({ parent: g, x: 18, y: replyY, text: step.reply, kind: "reply" });
+          el("path", { class: "elbow", d: `M6 ${y + CHIP_HEIGHT} V${replyY + CHIP_HEIGHT / 2} H14` }, reply.g);
+          y = replyY;
+        }
+      }
+      y += CHIP_HEIGHT + 8;
+      rows[i] = ({ started, replied, active }) => {
+        g.setAttribute("opacity", started ? 1 : PENDING_OPACITY);
+        if (chip) {
+          chip.rect.setAttribute("class", active ? "req-active" : "chip");
+          chip.label.setAttribute("class", active ? "chip-text text-active" : "chip-text");
+        }
+        if (actor) actor.setAttribute("class", active ? "body text-active" : "body");
+        if (reply) {
+          reply.g.setAttribute("opacity", replied ? 1 : 0);
+          reply.rect.setAttribute("class", active ? "reply-active" : "reply");
+          reply.label.setAttribute("class", active ? "chip-text text-active" : "chip-text");
+        }
+      };
+    });
+    y += 22;
+  });
+
+  return { kickers, rows };
+}
+</script>
+</body>
+</html>

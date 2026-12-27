@@ -1,59 +1,102 @@
 import { css } from "@emotion/react";
+import { Suspense, use } from "react";
+import type { PreloadedQuery } from "react-relay";
 import { usePreloadedQuery } from "react-relay";
 import { useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
 
-import {
-  Card,
-  CopyField,
-  CopyInput,
-  Label,
-  Text,
-  View,
-} from "@phoenix/components";
-import { CanManageRetentionPolicy } from "@phoenix/components/auth";
+import { Card, CopyField, CopyInput, Label, Text } from "@phoenix/components";
 import { PlatformVersionStatus } from "@phoenix/components/nav";
 import { BASE_URL, VERSION } from "@phoenix/config";
 import type { settingsGeneralPageLoaderQuery } from "@phoenix/pages/settings/__generated__/settingsGeneralPageLoaderQuery.graphql";
-import { DBUsagePieChart } from "@phoenix/pages/settings/DBUsagePieChart";
-import { GlobalRetentionPolicyCard } from "@phoenix/pages/settings/GlobalRetentionPolicyCard";
 import type { settingsGeneralPageLoaderType } from "@phoenix/pages/settings/settingsGeneralPageLoader";
-import { settingsGeneralPageLoaderGQL } from "@phoenix/pages/settings/settingsGeneralPageLoader";
+import {
+  GENERAL_USAGE_NUM_DAYS,
+  settingsGeneralPageLoaderGQL,
+} from "@phoenix/pages/settings/settingsGeneralPageLoader";
+import {
+  UsageSummaryCard,
+  UsageSummaryCardSkeleton,
+} from "@phoenix/pages/settings/usage/UsageSummaryCard";
 
-const gridCSS = css`
-  display: grid;
-  // minmax(0, 1fr) lets the columns shrink below their content's min-content
-  // width so a wide card can't blow the layout out past the viewport.
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+const pageCSS = css`
+  display: flex;
+  flex-direction: column;
   gap: var(--global-dimension-size-200);
   width: 100%;
+`;
 
-  // Stack the side-by-side cards on narrow screens so they don't squeeze
-  // their contents.
+const platformFormCSS = css`
+  display: grid;
+  // The columns can shrink below the width of their content, which keeps a
+  // long hostname from widening the card past the viewport.
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--global-dimension-size-200);
+  padding: var(--global-dimension-size-200);
+
   @media (max-width: 700px) {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .platform-form__status {
+    grid-column: 1 / -1;
+  }
+
+  .platform-form__status:empty {
+    display: none;
+  }
 `;
 
-const fullWidthCSS = css`
-  grid-column: 1 / -1;
-`;
+function GeneralUsageSummary({
+  queryRef,
+  currentStart,
+}: {
+  queryRef: PreloadedQuery<settingsGeneralPageLoaderQuery>;
+  currentStart: Date;
+}) {
+  const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
+    settingsGeneralPageLoaderGQL,
+    queryRef
+  );
+  return (
+    <UsageSummaryCard
+      query={data}
+      numDays={GENERAL_USAGE_NUM_DAYS}
+      currentStart={currentStart}
+    />
+  );
+}
 
-const formCSS = css`
-  padding: var(--global-dimension-size-200);
-`;
+/**
+ * The usage summary of a viewer who may read usage, with a skeleton while it
+ * loads. Suspends until the viewer's access is known and renders nothing for
+ * other viewers.
+ */
+function GeneralUsage({
+  usageQueryRef,
+  currentStart,
+}: {
+  usageQueryRef: Promise<PreloadedQuery<settingsGeneralPageLoaderQuery> | null>;
+  currentStart: Date;
+}) {
+  const queryRef = use(usageQueryRef);
+  if (queryRef == null) {
+    return null;
+  }
+  return (
+    <Suspense fallback={<UsageSummaryCardSkeleton />}>
+      <GeneralUsageSummary queryRef={queryRef} currentStart={currentStart} />
+    </Suspense>
+  );
+}
 
 export function SettingsGeneralPage() {
   const loaderData = useLoaderData<settingsGeneralPageLoaderType>();
   invariant(loaderData, "loaderData is required");
-  const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
-    settingsGeneralPageLoaderGQL,
-    loaderData
-  );
   return (
-    <div css={gridCSS}>
+    <div css={pageCSS}>
       <Card title="Platform">
-        <form css={formCSS}>
+        <form css={platformFormCSS}>
           <CopyField value={BASE_URL}>
             <Label>Hostname</Label>
             <CopyInput />
@@ -64,19 +107,17 @@ export function SettingsGeneralPage() {
             <CopyInput />
             <Text slot="description">The version of the Phoenix server</Text>
           </CopyField>
-          <PlatformVersionStatus />
+          <div className="platform-form__status">
+            <PlatformVersionStatus />
+          </div>
         </form>
       </Card>
-      <Card title="Database Usage">
-        <View padding="size-200">
-          <DBUsagePieChart query={data} />
-        </View>
-      </Card>
-      <CanManageRetentionPolicy>
-        <div css={fullWidthCSS}>
-          <GlobalRetentionPolicyCard />
-        </div>
-      </CanManageRetentionPolicy>
+      <Suspense fallback={null}>
+        <GeneralUsage
+          usageQueryRef={loaderData.usageQueryRef}
+          currentStart={loaderData.timeRanges.current.start}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -6,7 +6,7 @@ from unittest import mock
 
 import pytest
 
-from phoenix.client.utils.rate_limiters import (
+from phoenix.client.utils._rate_limiters import (
     AdaptiveTokenBucket,
     UnavailableTokensError,
 )

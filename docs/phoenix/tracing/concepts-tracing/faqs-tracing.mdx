@@ -1,5 +1,6 @@
 ---
-title: "FAQs: Tracing"
+title: "Tracing FAQ"
+
 ---
 
 ## How to log traces
@@ -77,7 +78,7 @@ OpenAIInstrumentor().uninstrument()
 
 ## For OpenAI, how do I get token counts when streaming?
 
-To get token counts when streaming, install `openai>=1.26` and set `stream_options={"include_usage": True}` when calling `create`. Below is an example Python code snippet. For more info, see [here](https://community.openai.com/t/usage-stats-now-available-when-using-streaming-with-the-chat-completions-api-or-completions-api/738156).
+To get token counts when streaming, install `openai>=1.26` and set `stream_options={"include_usage": True}` when calling `create`. Below is an example Python code snippet. For more information, see the [OpenAI announcement of streaming usage stats](https://community.openai.com/t/usage-stats-now-available-when-using-streaming-with-the-chat-completions-api-or-completions-api/738156).
 
 ```python
 response = openai.OpenAI().chat.completions.create(
@@ -146,3 +147,7 @@ retriever = CustomRetriever(k=3)
 if __name__ == "__main__":
     documents = retriever.invoke("what is the meaning of life?")
 ```
+
+## Next steps
+
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): see the spans, traces, and sessions that your application sends.

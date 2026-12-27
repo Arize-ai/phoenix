@@ -1,5 +1,8 @@
 import asyncio
-from collections.abc import AsyncIterator, Mapping
+import logging
+import re
+from asyncio import sleep
+from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -8,19 +11,26 @@ from queue import SimpleQueue
 from typing import Any, NamedTuple, cast
 from unittest.mock import AsyncMock, MagicMock
 
+import opentelemetry.proto.trace.v1.trace_pb2 as otlp
 import pytest
-from sqlalchemy import NullPool, delete, func, select, text
+from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
+from sqlalchemy import NullPool, delete, event, func, select, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError, StatementError
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction, create_async_engine
 
 from phoenix.db import bulk_inserter, models
 from phoenix.db.bulk_inserter import BulkInserter
 from phoenix.db.engines import aio_sqlite_engine, get_async_db_url
-from phoenix.db.insertion.helpers import get_sqlstate
+from phoenix.db.helpers import get_sqlstate
+from phoenix.db.insertion.helpers import advance_liveness
 from phoenix.db.insertion.span import SpanInsertionEvent, insert_span
 from phoenix.server.app import _db
+from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
+from phoenix.server.daemons.generative_model_store import GenerativeModelStore
 from phoenix.server.dml_event import DmlEvent, SpanInsertEvent
 from phoenix.server.types import DbSessionFactory
+from phoenix.trace.otel import decode_otlp_span
 from phoenix.trace.schemas import Span, SpanContext, SpanEvent, SpanKind, SpanStatusCode
 from tests.unit._helpers import _peek_first_row, _selects_from
 
@@ -397,6 +407,11 @@ async def test_connection_acquisition_failure_holds_batch_past_retry_limit(
             assert inserter.is_full and inserter._span_retry_attempts == attempt
             assert inserter._span_limited_retries == 0
         assert len(set(map(id, sessions))) == outage_attempts
+        connect_records = [
+            record for record in caplog.records if record.name == bulk_inserter.__name__
+        ]
+        assert len(connect_records) == outage_attempts
+        assert all(record.levelno == logging.WARNING for record in connect_records)
         assert "phase=connect" in caplog.text
         assert "Span insertion failed after savepoint rollback" not in caplog.text
         await inserter._insert_spans(2)
@@ -511,13 +526,14 @@ async def test_retry_whole_transaction_after_rollback(
         _span("child-2", parent_id="root"),
         max_spans_queue_size=2,
     )
-    await inserter._insert_spans(2)
+    with caplog.at_level(logging.DEBUG, logger=bulk_inserter.__name__):
+        await inserter._insert_spans(2)
+    retry_records = [record for record in caplog.records if record.name == bulk_inserter.__name__]
+    assert [record.levelno for record in retry_records] == [logging.DEBUG]
+    assert "retry 1/5" in retry_records[0].getMessage()
+    assert f"sqlstate={sqlstate}" in retry_records[0].getMessage()
     assert secret not in caplog.text
-    assert all(
-        record.exc_info is None
-        for record in caplog.records
-        if record.name == bulk_inserter.__name__
-    )
+    assert all(record.exc_info is None for record in retry_records)
     assert len(inserter._span_batch) == 2
     assert inserter.is_full
     assert cast(SimpleQueue[DmlEvent], inserter._event_queue).empty()
@@ -662,6 +678,75 @@ async def test_rejected_cost_keeps_its_span_and_sibling_costs(
         )
         assert set(details) == {(saved["first"].id, 7), (saved["last"].id, 7)}
     assert not cast(SimpleQueue[DmlEvent], inserter._event_queue).empty()
+
+
+def _otlp_embedding_span(model_name: str, *, span_id: bytes) -> otlp.Span:
+    """The token counts of the embedding spec's example, which sets no provider."""
+    attributes = [
+        KeyValue(key=key, value=value)
+        for key, value in (
+            ("openinference.span.kind", AnyValue(string_value="EMBEDDING")),
+            ("embedding.model_name", AnyValue(string_value=model_name)),
+            ("llm.token_count.prompt", AnyValue(int_value=2)),
+            ("llm.token_count.total", AnyValue(int_value=2)),
+        )
+    ]
+    start = int(_START.timestamp() * 1e9)
+    return otlp.Span(
+        trace_id=bytes(range(1, 17)),
+        span_id=span_id,
+        name=model_name,
+        start_time_unix_nano=start,
+        end_time_unix_nano=start + 200_000_000,
+        attributes=attributes,
+    )
+
+
+async def test_embedding_span_from_otlp_gets_a_cost_row(db: DbSessionFactory) -> None:
+    # An LLM row with the same pattern must not price the embedding span, and an embedding span
+    # with no EMBEDDING row still gets a row with its tokens and NULL costs.
+    rows = {
+        model_type: models.GenerativeModel(
+            name=f"text-embedding-3-small-{model_type.lower()}",
+            provider="openai",
+            name_pattern=re.compile("text-embedding-3-small"),
+            is_built_in=True,
+            type=model_type,
+            token_prices=[models.TokenPrice(token_type="input", is_prompt=True, base_rate=rate)],
+        )
+        for model_type, rate in (("LLM", 1e-6), ("EMBEDDING", 2e-8))
+    }
+    async with db() as session:
+        session.add_all(rows.values())
+    store = GenerativeModelStore(db=db)
+    await store._fetch_models()
+    inserter = _inserter(
+        db,
+        decode_otlp_span(
+            _otlp_embedding_span("text-embedding-3-small", span_id=bytes(range(1, 9)))
+        ),
+        decode_otlp_span(_otlp_embedding_span("nomic-embed-text", span_id=bytes(range(9, 17)))),
+    )
+    inserter._span_cost_calculator = SpanCostCalculator(model_store=store)
+    await inserter._insert_spans(2)
+    async with db() as session:
+        costs_by_name = dict(
+            (
+                await session.execute(
+                    select(models.Span.name, models.SpanCost).join(
+                        models.SpanCost, models.SpanCost.span_rowid == models.Span.id
+                    )
+                )
+            ).all()
+        )
+    assert set(costs_by_name) == {"text-embedding-3-small", "nomic-embed-text"}
+    for cost in costs_by_name.values():
+        assert (cost.prompt_tokens, cost.completion_tokens, cost.total_tokens) == (2, None, 2)
+        assert cost.completion_cost is None
+    assert costs_by_name["text-embedding-3-small"].model_id == rows["EMBEDDING"].id
+    assert costs_by_name["text-embedding-3-small"].total_cost == pytest.approx(2 * 2e-8)
+    assert costs_by_name["nomic-embed-text"].model_id is None
+    assert costs_by_name["nomic-embed-text"].total_cost is None
 
 
 @pytest.mark.parametrize("sqlstate", ["40P01", "40001", "08006"])
@@ -812,6 +897,48 @@ async def test_savepoint_cleanup_failure_aborts_batch_without_reusing_session(
     assert transactions.sessions[0] is not transactions.sessions[1]
     async with db() as session:
         assert set(await session.scalars(select(models.Span.span_id))) == {"later"}
+
+
+def _record_connection_during_insert(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[tuple[int, str]]:
+    """The backend pid and plan_cache_mode of each span insert's session."""
+    seen: list[tuple[int, str]] = []
+
+    async def insert(
+        session: AsyncSession, span: Span, project_name: str
+    ) -> SpanInsertionEvent | None:
+        pid = await session.scalar(text("SELECT pg_backend_pid()"))
+        mode = await session.scalar(text("SHOW plan_cache_mode"))
+        seen.append((pid, mode))
+        return await insert_span(session, span, project_name)
+
+    monkeypatch.setattr(bulk_inserter, "insert_span", insert)
+    return seen
+
+
+@pytest.mark.postgres_only
+async def test_span_batch_reuses_cached_plans_within_its_transaction(
+    db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if db.dialect.name_literal != "postgresql":
+        pytest.skip("plan_cache_mode is a PostgreSQL setting")
+    seen = _record_connection_during_insert(monkeypatch)
+    await _inserter(db, _span("first"), _span("second", parent_id="first"))._insert_spans(2)
+    assert [mode for _, mode in seen] == ["auto", "auto"]
+
+
+@pytest.mark.postgres_only
+async def test_span_batch_returns_its_connection_planning_every_execution(
+    db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if db.dialect.name_literal != "postgresql":
+        pytest.skip("plan_cache_mode is a PostgreSQL setting")
+    seen = _record_connection_during_insert(monkeypatch)
+    await _inserter(db, _span("first"))._insert_spans(1)
+    async with db() as session:
+        assert await session.scalar(text("SELECT pg_backend_pid()")) == seen[0][0]
+        assert await session.scalar(text("SHOW plan_cache_mode")) == "force_custom_plan"
 
 
 @pytest.mark.postgres_only
@@ -1542,6 +1669,7 @@ async def test_connection_lost_mid_batch_is_limited_and_replay_delay_is_capped(
 async def test_retry_exhaustion_releases_batch_and_capacity_and_later_work_proceeds(
     db: DbSessionFactory,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
     metrics: _Metrics,
 ) -> None:
     calls = 0
@@ -1557,9 +1685,14 @@ async def test_retry_exhaustion_releases_batch_and_capacity_and_later_work_proce
 
     monkeypatch.setattr(bulk_inserter, "insert_span", fail)
     inserter = _inserter(db, _span("span"), span_retry_allowance=1, max_spans_queue_size=1)
-    for _ in range(3):
-        await inserter._insert_spans(1)
+    with caplog.at_level(logging.DEBUG, logger=bulk_inserter.__name__):
+        for _ in range(3):
+            await inserter._insert_spans(1)
     assert calls == 2
+    records = [record for record in caplog.records if record.name == bulk_inserter.__name__]
+    assert [record.levelno for record in records] == [logging.DEBUG, logging.ERROR]
+    assert "retry 1/1" in records[0].getMessage()
+    assert "outcome=retry_exhausted" in records[1].getMessage()
     assert not inserter._span_batch and not inserter.is_full
     assert inserter._span_retry_attempts == 0 and inserter._span_retry_at == 0
     metrics.failed.labels.assert_called_once_with(reason="retry_exhausted")
@@ -1684,3 +1817,205 @@ async def test_real_database_rollback_is_retried_without_span_or_count_loss(
             assert saved_root.cumulative_error_count == expected
             assert saved_root.cumulative_llm_token_count_prompt == expected * 7
             assert saved_root.cumulative_llm_token_count_completion == expected * 3
+
+
+def _session_span(*, trace_id: str, span_id: str, session_id: str) -> Span:
+    start_time = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    return Span(
+        name="session-span",
+        context=SpanContext(trace_id=trace_id, span_id=span_id),
+        span_kind=SpanKind.CHAIN,
+        parent_id=None,
+        start_time=start_time,
+        end_time=start_time + timedelta(seconds=1),
+        status_code=SpanStatusCode.OK,
+        status_message="",
+        attributes={"session": {"id": session_id}},
+        events=[],
+        conversation=None,
+    )
+
+
+async def test_span_batch_coalesces_session_liveness_and_ignores_duplicates(
+    db: DbSessionFactory,
+) -> None:
+    trace_id = "1" * 32
+    session_id = "session-batch"
+    spans = [
+        _session_span(trace_id=trace_id, span_id=f"{index:016x}", session_id=session_id)
+        for index in range(1, 4)
+    ]
+    inserter = BulkInserter(
+        db,
+        event_queue=SimpleQueue(),
+        span_cost_calculator=MagicMock(),
+        initial_batch_of_spans=[(span, "project") for span in spans],
+    )
+    liveness_updates: list[str] = []
+
+    def _capture_liveness_update(
+        _conn: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        if "update project_sessions set last_span_ingested_at" in statement.lower():
+            liveness_updates.append(statement)
+
+    event.listen(Engine, "before_cursor_execute", _capture_liveness_update)
+    try:
+        await inserter._insert_spans(len(spans))
+    finally:
+        event.remove(Engine, "before_cursor_execute", _capture_liveness_update)
+
+    assert len(liveness_updates) == 1
+    async with db() as session:
+        project_session = await session.scalar(
+            select(models.ProjectSession).where(models.ProjectSession.session_id == session_id)
+        )
+        assert project_session is not None
+        first_ingested_at = project_session.last_span_ingested_at
+        assert first_ingested_at is not None
+
+    inserter._spans.append((spans[0], "project"))
+    await inserter._insert_spans(1)
+    async with db() as session:
+        duplicate_seen_at = await session.scalar(
+            select(models.ProjectSession.last_span_ingested_at).where(
+                models.ProjectSession.session_id == session_id
+            )
+        )
+    assert duplicate_seen_at == first_ingested_at
+
+    await sleep(0.01)
+    inserter._spans.append(
+        (_session_span(trace_id=trace_id, span_id="4" * 16, session_id=session_id), "project")
+    )
+    await inserter._insert_spans(1)
+    async with db() as session:
+        next_seen_at = await session.scalar(
+            select(models.ProjectSession.last_span_ingested_at).where(
+                models.ProjectSession.session_id == session_id
+            )
+        )
+    assert next_seen_at is not None
+    assert next_seen_at > first_ingested_at
+
+
+async def test_session_liveness_update_is_monotonic(db: DbSessionFactory) -> None:
+    initial_seen_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    future_ingested_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    async with db() as session:
+        project = models.Project(name="monotonic-liveness")
+        session.add(project)
+        await session.flush()
+        project_session = models.ProjectSession(
+            session_id="monotonic-liveness",
+            project_id=project.id,
+            start_time=initial_seen_at,
+            end_time=initial_seen_at,
+            last_span_ingested_at=future_ingested_at,
+        )
+        session.add(project_session)
+        await session.flush()
+        project_session_id = project_session.id
+        await advance_liveness(session, models.ProjectSession, [project_session_id])
+
+    async with db() as session:
+        last_span_ingested_at = await session.scalar(
+            select(models.ProjectSession.last_span_ingested_at).where(
+                models.ProjectSession.id == project_session_id
+            )
+        )
+    assert last_span_ingested_at == future_ingested_at
+
+
+async def test_span_batch_stamps_trace_liveness(db: DbSessionFactory) -> None:
+    trace_id = "3" * 32
+    session_id = "trace-liveness"
+    inserter = BulkInserter(
+        db,
+        event_queue=SimpleQueue(),
+        span_cost_calculator=MagicMock(),
+        initial_batch_of_spans=[
+            (_session_span(trace_id=trace_id, span_id="6" * 16, session_id=session_id), "project")
+        ],
+    )
+
+    await inserter._insert_spans(1)
+
+    async with db() as session:
+        last_span_ingested_at = await session.scalar(
+            select(models.Trace.last_span_ingested_at).where(models.Trace.trace_id == trace_id)
+        )
+    assert last_span_ingested_at is not None
+
+
+async def test_session_liveness_failure_does_not_rollback_inserted_spans(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    span = _session_span(trace_id="2" * 32, span_id="5" * 16, session_id="savepoint-liveness")
+    liveness_update = AsyncMock(side_effect=RuntimeError("liveness update failed"))
+    monkeypatch.setattr(
+        "phoenix.db.bulk_inserter.advance_liveness",
+        liveness_update,
+    )
+    inserter = BulkInserter(
+        db,
+        event_queue=SimpleQueue(),
+        span_cost_calculator=MagicMock(),
+        initial_batch_of_spans=[(span, "project")],
+    )
+
+    await inserter._insert_spans(1)
+
+    liveness_update.assert_awaited_once()
+    async with db() as session:
+        inserted_span = await session.scalar(
+            select(models.Span).where(models.Span.span_id == span.context.span_id)
+        )
+        project_session = await session.scalar(
+            select(models.ProjectSession).where(
+                models.ProjectSession.session_id == "savepoint-liveness"
+            )
+        )
+    assert inserted_span is not None
+    assert project_session is not None
+    assert project_session.last_span_ingested_at is None
+
+
+async def test_liveness_stamp_deadlock_replays_batch(
+    db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    trace_id = "7" * 32
+    spans = [_session_span(trace_id=trace_id, span_id=f"{i:016x}", session_id="s") for i in (1, 2)]
+    calls = 0
+
+    async def deadlock_first_stamp(
+        session: AsyncSession,
+        model: type[models.Trace] | type[models.ProjectSession],
+        rowids: Iterable[int],
+    ) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise DBAPIError("liveness", {}, _PostgresError("40P01"))
+        await advance_liveness(session, model, rowids)
+
+    monkeypatch.setattr(bulk_inserter, "advance_liveness", deadlock_first_stamp)
+    inserter = _inserter(db, *spans)
+
+    await inserter._insert_spans(2)
+    assert len(inserter._span_batch) == 2
+    await inserter._insert_spans(0)
+    assert not inserter._span_batch
+    async with db() as session:
+        span_count = await session.scalar(select(func.count()).select_from(models.Span))
+        trace_seen_at = await session.scalar(
+            select(models.Trace.last_span_ingested_at).where(models.Trace.trace_id == trace_id)
+        )
+    assert span_count == 2
+    assert trace_seen_at is not None

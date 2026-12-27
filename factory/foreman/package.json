@@ -1,0 +1,32 @@
+{
+  "name": "foreman",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@chat-adapter/github": "^4.47.0",
+    "@chat-adapter/linear": "^4.47.0",
+    "@chat-adapter/slack": "^4.47.0",
+    "@chat-adapter/state-memory": "^4.47.0",
+    "chat": "^4.47.0",
+    "hono": "^5.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@ts-safeql/eslint-plugin": "^5.4.5",
+    "@types/bun": "^1.4.5",
+    "dbmate": "^2.39.0",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "typecheck": "bun check",
+    "test": "scripts/with-temp-db.sh bun test",
+    "lint": "scripts/with-temp-db.sh eslint --max-warnings 0",
+    "db:migrate": "dbmate --migrations-dir db/migrations --no-dump-schema --wait migrate"
+  },
+  "packageManager": "bun@1.4.5"
+}

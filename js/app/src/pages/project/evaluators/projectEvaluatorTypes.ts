@@ -1,0 +1,171 @@
+import type { AnnotationMetricLevel } from "@phoenix/pages/project/constants";
+import type { EvaluationTarget } from "@phoenix/pages/project/evaluators/__generated__/createProjectLlmEvaluatorMutation.graphql";
+import { DEFAULT_SPAN_FILTER_CONDITION } from "@phoenix/pages/project/spanFilterRootScopeConstants";
+import type {
+  EvaluatorInputMapping,
+  ProjectEvaluatorRecordKind,
+} from "@phoenix/types";
+import { assertUnreachable } from "@phoenix/typeUtils";
+
+/**
+ * Whether two input mappings carry the same entries, ignoring key order.
+ *
+ * An edit form compares what it loaded against what the store holds to decide
+ * whether to send a mapping at all. The two differ in key order — the store
+ * merges the loaded value onto its own defaults, which list `literalMapping`
+ * first — so comparing serialized objects reports a change on a form nobody
+ * touched, and an evaluator that stored no mapping gets an empty one written
+ * over it.
+ */
+export function isSameInputMapping(
+  a: EvaluatorInputMapping,
+  b: EvaluatorInputMapping
+): boolean {
+  return (
+    sortedEntriesJson(a.pathMapping) === sortedEntriesJson(b.pathMapping) &&
+    sortedEntriesJson(a.literalMapping) === sortedEntriesJson(b.literalMapping)
+  );
+}
+
+function sortedEntriesJson(mapping: Record<string, unknown> | undefined) {
+  return JSON.stringify(
+    Object.entries(mapping ?? {}).sort(([x], [y]) =>
+      x < y ? -1 : x > y ? 1 : 0
+    )
+  );
+}
+
+/**
+ * The artifact types a project evaluator can run against. Values are the
+ * GraphQL `EvaluationTarget` enum members; `satisfies` fails to compile if the
+ * schema renames or removes one, and assigning a fetched `EvaluationTarget`
+ * to {@link ProjectEvaluatorTarget} fails to compile if the schema adds one.
+ */
+export const PROJECT_EVALUATOR_TARGETS = [
+  "SPAN",
+  "TRACE",
+  "SESSION",
+] as const satisfies readonly EvaluationTarget[];
+
+export type ProjectEvaluatorTarget = (typeof PROJECT_EVALUATOR_TARGETS)[number];
+
+/** The filter a creation flow starts with whenever it enters a target. */
+export function getDefaultProjectEvaluatorFilterCondition(
+  target: ProjectEvaluatorTarget
+): string {
+  switch (target) {
+    case "SPAN":
+      return DEFAULT_SPAN_FILTER_CONDITION;
+    case "SESSION":
+      return "";
+    case "TRACE":
+      // Trace evaluators are not authorable or schedulable yet. Their planned
+      // trace-level filter language should decide which traces match; choosing
+      // the root span as their evaluation input is a separate concern.
+      return "";
+    default:
+      return assertUnreachable(target);
+  }
+}
+
+/**
+ * The evaluator's result annotations live at the level its target selects on
+ * the evaluated project.
+ */
+export function getAnnotationLevel(
+  evaluationTarget: EvaluationTarget
+): AnnotationMetricLevel {
+  switch (evaluationTarget) {
+    case "SPAN":
+      return "spans";
+    case "SESSION":
+      return "sessions";
+    case "TRACE":
+      return "traces";
+    default:
+      return assertUnreachable(evaluationTarget);
+  }
+}
+
+/** The server rejects anything shorter. */
+export const MIN_EVALUATION_DELAY_SECONDS = 10;
+
+/** What the server stores when a create omits the delay. */
+export const DEFAULT_EVALUATION_DELAY_SECONDS = 300;
+
+export type ProjectEvaluatorScope = {
+  targetType: ProjectEvaluatorTarget;
+  filterCondition: string;
+  samplingRate: number;
+  evaluationDelaySeconds: number;
+  /**
+   * Whether each evaluation writes a trace to the evaluator's trace project.
+   * It selects nothing; it rides along with the scope because both are
+   * settings of the project binding, saved by the same mutation.
+   */
+  tracingEnabled: boolean;
+};
+
+const DELAYED_PROJECT_EVALUATOR_TARGETS: readonly ProjectEvaluatorTarget[] = [
+  "TRACE",
+  "SESSION",
+];
+
+/**
+ * Moves a scope to a target and applies the filter that target starts with.
+ * @param params - Scope transition parameters.
+ * @param params.scope - Current scope whose target-independent settings persist.
+ * @param params.targetType - Target the scope is entering.
+ */
+export function withProjectEvaluatorTarget({
+  scope,
+  targetType,
+}: {
+  scope: ProjectEvaluatorScope;
+  targetType: ProjectEvaluatorTarget;
+}): ProjectEvaluatorScope {
+  return {
+    ...scope,
+    targetType,
+    filterCondition: getDefaultProjectEvaluatorFilterCondition(targetType),
+  };
+}
+
+/** The server rejects `evaluationDelaySeconds` for span targets. */
+export function toEvaluationDelayInput(scope: ProjectEvaluatorScope): {
+  evaluationDelaySeconds?: number;
+} {
+  return DELAYED_PROJECT_EVALUATOR_TARGETS.includes(scope.targetType)
+    ? { evaluationDelaySeconds: scope.evaluationDelaySeconds }
+    : {};
+}
+
+export function hasEvaluationDelay(target: EvaluationTarget): boolean {
+  return DELAYED_PROJECT_EVALUATOR_TARGETS.includes(
+    target as ProjectEvaluatorTarget
+  );
+}
+
+export const isProjectEvaluatorTarget = (
+  value: string
+): value is ProjectEvaluatorTarget =>
+  PROJECT_EVALUATOR_TARGETS.includes(value as ProjectEvaluatorTarget);
+
+export function toEvaluatorRecordKind(
+  target: ProjectEvaluatorTarget
+): ProjectEvaluatorRecordKind {
+  switch (target) {
+    case "SESSION":
+      return "session";
+    case "TRACE":
+      return "trace";
+    case "SPAN":
+      return "span";
+    default:
+      return assertUnreachable(target);
+  }
+}
+
+export function toProjectEvaluatorSamplingFraction(percent: number): number {
+  return Math.min(100, Math.max(0, percent)) / 100;
+}

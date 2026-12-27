@@ -1,18 +1,185 @@
 ---
 title: "OpenRouter"
-description: "OpenRouter is a platform that connects developers to multiple AI models through a unified API, making it easier to compare, switch between, and integrate different models."
-sidebarTitle: "Overview"
+description: "Trace every call your app makes to OpenRouter through the OpenAI Python SDK, or export a trace for every OpenRouter request with OpenRouter Broadcast."
+keywords: ["openrouter", "openrouter broadcast", "opentelemetry", "otlp", "opentelemetry collector", "phoenix"]
 ---
 
+| Languages | Traces | Instrumentation |
+| --- | --- | --- |
+| Python | LLM spans | [OpenInference OpenAI instrumentation for Python](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai) |
 
-![OpenRouter](https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/banners/integrations-llm-providers-openrouter.avif)
+[OpenRouter](https://openrouter.ai/) connects your app to many models through one OpenAI-compatible API. Point the OpenAI client at it, and the OpenAI instrumentation traces your app's calls. To trace all of OpenRouter's traffic with no code changes, use [OpenRouter Broadcast](#openrouter-broadcast).
 
+<Tabs>
+  <Tab title="Python" icon="python">
+    <Steps>
+      <Step title="Install">
+        {/* install: examples/docs/openrouter/python/pyproject.toml */}
+        ```bash
+        pip install arize-phoenix-otel openinference-instrumentation-openai openai
+        ```
+      </Step>
+      <Step title="Connect to Phoenix">
+        `register` sends spans to `PHOENIX_COLLECTOR_ENDPOINT` (default `http://localhost:6006`). If your Phoenix has authentication on, set `PHOENIX_API_KEY`. `auto_instrument=True` turns on every installed OpenInference instrumentor, OpenAI here.
 
-<Card title="OpenRouter" href="https://openrouter.ai/" icon="globe" horizontal>
-**Website**: [](https://openrouter.ai/)
-</Card>
+        {/* snippet: examples/docs/openrouter/python/app.py#connect */}
+        ```python app.py
+        import os
 
+        from phoenix.otel import register
+
+        tracer_provider = register(
+            project_name=os.environ.get("PHOENIX_PROJECT_NAME", "openrouter-app"),
+            auto_instrument=True,
+        )
+        ```
+      </Step>
+      <Step title="Run your app">
+        Set your OpenRouter API key, not an OpenAI key:
+
+        ```bash
+        export OPENROUTER_API_KEY="<your-openrouter-api-key>"
+        ```
+
+        Create the OpenAI client with `https://openrouter.ai/api/v1` as the base URL. Use the exact model names from [OpenRouter's model list](https://openrouter.ai/models).
+
+        {/* snippet: examples/docs/openrouter/python/app.py#run */}
+        ```python app.py
+        import openai
+
+        client = openai.OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=os.environ["OPENROUTER_API_KEY"],
+        )
+
+        response = client.chat.completions.create(
+            model="meta-llama/llama-3.1-8b-instruct:free",
+            messages=[{"role": "user", "content": "Write a haiku about observability."}],
+        )
+        print(response.choices[0].message.content)
+        ```
+
+        If requests fail with rate limit errors, check the usage limits in your [OpenRouter dashboard](https://openrouter.ai/keys).
+      </Step>
+      <Step title="See the trace">
+        Open the project in Phoenix. Completions, chat completions and embeddings are LLM spans. Each span has the request and response, timing, the model name and provider, token usage, cost data when OpenRouter returns it, and errors.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## OpenRouter Broadcast
+
+OpenRouter's Broadcast feature is OpenTelemetry-native. After a one-time configuration in the OpenRouter dashboard, OpenRouter exports a trace for every request that it routes. Your app needs no code or instrumentation.
+
+OpenRouter sends Broadcast traces from its own infrastructure, as OTLP over HTTP with JSON encoding. Phoenix accepts OTLP over HTTP with protobuf encoding, so run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) between them. The collector:
+
+- receives OpenRouter's OTLP/JSON traces on a public HTTPS endpoint
+- sets the Phoenix project with the `openinference.project.name` resource attribute
+- forwards the traces to Phoenix as OTLP/protobuf
+
+OpenRouter connects from the internet. The collector must be reachable over public HTTPS, and Phoenix must be reachable from the collector. OpenRouter cannot reach a collector on `localhost`.
+
+### Get your Phoenix endpoint
+
+[Self-host Phoenix](/docs/phoenix/self-hosting), for example alongside the collector. From the settings page of your Phoenix, copy:
+
+- the **endpoint**, for example `https://phoenix.example.com`
+- an **API key**, if your Phoenix has authentication on
+
+### Run an OpenTelemetry Collector
+
+Create `otel-collector-config.yaml`. The `bearertokenauth` extension makes the collector reject requests that do not carry your shared token, so only OpenRouter can send it traces:
+
+```yaml
+extensions:
+  bearertokenauth:
+    token: ${env:COLLECTOR_TOKEN}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        auth:
+          authenticator: bearertokenauth
+
+processors:
+  batch:
+  resource/phoenix_project:
+    attributes:
+      - key: openinference.project.name
+        value: openrouter
+        action: upsert
+
+exporters:
+  otlp_http/phoenix:
+    endpoint: ${env:PHOENIX_COLLECTOR_ENDPOINT}
+    headers:
+      authorization: "Bearer ${env:PHOENIX_API_KEY}"
+
+service:
+  extensions: [bearertokenauth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource/phoenix_project, batch]
+      exporters: [otlp_http/phoenix]
+```
+
+The `otlp_http` exporter adds `/v1/traces` to the endpoint and sends protobuf by default, which is what Phoenix expects. If your Phoenix does not have authentication on, remove the `headers` block.
+
+Run the collector with your Phoenix credentials and a token of your choice:
+
+```bash
+export PHOENIX_COLLECTOR_ENDPOINT="https://phoenix.example.com"
+export PHOENIX_API_KEY="<your-phoenix-api-key>"
+export COLLECTOR_TOKEN="<a-long-random-string>"
+
+docker run --rm --name otel-collector \
+  -p 4318:4318 \
+  -e PHOENIX_COLLECTOR_ENDPOINT \
+  -e PHOENIX_API_KEY \
+  -e COLLECTOR_TOKEN \
+  -v "$PWD/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml" \
+  otel/opentelemetry-collector-contrib:latest
+```
+
+Expose port `4318` on a public HTTPS URL, for example behind your cloud load balancer or a reverse proxy that terminates TLS. The steps that follow call that URL `https://<your-collector-host>`.
+
+### Configure Broadcast in OpenRouter
+
+1. In the OpenRouter dashboard, go to **Settings → Observability** and turn on **Enable Broadcast**.
+1. Add the **OpenTelemetry Collector** destination.
+1. Set the **Endpoint** to `https://<your-collector-host>/v1/traces`.
+1. Set **Headers** to a JSON object that carries your collector token:
+
+    ```json
+    {
+      "Authorization": "Bearer <a-long-random-string>"
+    }
+    ```
+
+1. Click **Test Connection**. OpenRouter saves the configuration only if the test passes.
+1. Save the destination.
+
+The `trace` field on an OpenRouter request is sent as span attributes, so you can attach your own identifiers to each trace. To keep prompt and completion content out of Broadcast traces, turn on privacy mode. OpenRouter still sends metadata and usage data.
+
+### See the traces
+
+Open the `openrouter` project, or the name that you set in the collector's `resource/phoenix_project` processor. Traces appear shortly after each request. Each trace has the model, prompt, response, token usage and latency of the request.
+
+If **Test Connection** fails, make sure that the collector is reachable at the public HTTPS URL, that the endpoint ends in `/v1/traces`, and that the `Authorization` header matches `COLLECTOR_TOKEN`.
+
+If the test passes but no traces appear in Phoenix, look for export errors in the collector logs. Make sure that `PHOENIX_COLLECTOR_ENDPOINT` is your Phoenix base URL without `/v1/traces`, and that `PHOENIX_API_KEY` is valid.
+
+If the traces go to the `default` project, make sure that the `resource/phoenix_project` processor is in the traces pipeline.
+
+For more, see OpenRouter's guide to [Broadcast to an OpenTelemetry Collector](https://openrouter.ai/docs/guides/features/broadcast/otel-collector).
+
+## Related
 
 <Columns cols={2}>
-  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openrouter.avif" title="OpenRouter Tracing" href="/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" href="/docs/phoenix/integrations/llm-providers/openai" title="OpenAI"/>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/orcarouter.avif" href="/docs/phoenix/integrations/llm-providers/orcarouter" title="OrcaRouter"/>
 </Columns>

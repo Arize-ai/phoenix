@@ -17,12 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / "scripts/testing/integration_docs/integrations.json"
 SKIP_CONFIG = ".agents/skills/test-integration/scripts/skip_config.json"
 SHARD_LIMIT = 12
-SHARED_DOC_SCOPES = {
-    "docs/snippets/register-tracer-python.mdx": {
-        "docs/phoenix/integrations/llm-providers/openai/openai-tracing.mdx",
-        "docs/phoenix/integrations/llm-providers/anthropic/anthropic-tracing.mdx",
-    }
-}
+SHARED_DOC_SCOPES: dict[str, set[str]] = {}
 FULL_RUN_FILES = {
     "scripts/testing/integration_docs/run.py",
     "scripts/testing/integration_docs/classify_changes.py",

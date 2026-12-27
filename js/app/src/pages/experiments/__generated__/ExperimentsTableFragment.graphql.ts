@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3cdf51f9ffd5d31732a274da87a0f7e6>>
+ * @generated SignedSource<<d951471d600e07c2edeeba796d95a4e6>>
  * @lightSyntaxTransform
  */
 
@@ -66,6 +66,7 @@ export type ExperimentsTableFragment$data = {
     readonly maxScore: number | null;
     readonly minScore: number | null;
   }>;
+  readonly experimentCount: number;
   readonly experiments: {
     readonly edges: ReadonlyArray<{
       readonly experiment: {
@@ -107,6 +108,17 @@ export type ExperimentsTableFragment$data = {
         readonly isBaseline: boolean;
         readonly job: {
           readonly status: ExperimentJobStatus;
+          readonly taskConfig: {
+            readonly __typename: "DecisionTaskConfig";
+            readonly id: string;
+          } | {
+            readonly __typename: "PromptTaskConfig";
+            readonly id: string;
+          } | {
+            // This will never be '%other', but we need some
+            // value in case none of the concrete values match.
+            readonly __typename: "%other";
+          } | null;
         } | null;
         readonly metadata: any;
         readonly name: string;
@@ -239,13 +251,21 @@ v13 = {
   "kind": "ScalarField",
   "name": "upperBound",
   "storageKey": null
-};
+},
+v14 = [
+  (v1/*:: as any*/)
+];
 return {
   "argumentDefinitions": [
     {
       "defaultValue": null,
       "kind": "LocalArgument",
       "name": "after"
+    },
+    {
+      "defaultValue": null,
+      "kind": "LocalArgument",
+      "name": "experimentFilterCondition"
     },
     {
       "defaultValue": 100,
@@ -285,6 +305,13 @@ return {
   "name": "ExperimentsTableFragment",
   "selections": [
     (v1/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "experimentCount",
+      "storageKey": null
+    },
     {
       "alias": null,
       "args": null,
@@ -468,7 +495,13 @@ return {
     },
     {
       "alias": "experiments",
-      "args": null,
+      "args": [
+        {
+          "kind": "Variable",
+          "name": "experimentFilterCondition",
+          "variableName": "experimentFilterCondition"
+        }
+      ],
       "concreteType": "ExperimentConnection",
       "kind": "LinkedField",
       "name": "__ExperimentsTable_experiments_connection",
@@ -551,14 +584,18 @@ return {
                   "kind": "LinkedField",
                   "name": "project",
                   "plural": false,
-                  "selections": [
-                    (v1/*:: as any*/)
-                  ],
+                  "selections": (v14/*:: as any*/),
                   "storageKey": null
                 },
                 {
                   "alias": null,
-                  "args": null,
+                  "args": [
+                    {
+                      "kind": "Literal",
+                      "name": "first",
+                      "value": 50
+                    }
+                  ],
                   "concreteType": "DatasetSplitConnection",
                   "kind": "LinkedField",
                   "name": "datasetSplits",
@@ -596,7 +633,7 @@ return {
                       "storageKey": null
                     }
                   ],
-                  "storageKey": null
+                  "storageKey": "datasetSplits(first:50)"
                 },
                 {
                   "alias": null,
@@ -696,6 +733,30 @@ return {
                       "kind": "ScalarField",
                       "name": "status",
                       "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "concreteType": null,
+                      "kind": "LinkedField",
+                      "name": "taskConfig",
+                      "plural": false,
+                      "selections": [
+                        (v10/*:: as any*/),
+                        {
+                          "kind": "InlineFragment",
+                          "selections": (v14/*:: as any*/),
+                          "type": "DecisionTaskConfig",
+                          "abstractKey": null
+                        },
+                        {
+                          "kind": "InlineFragment",
+                          "selections": (v14/*:: as any*/),
+                          "type": "PromptTaskConfig",
+                          "abstractKey": null
+                        }
+                      ],
+                      "storageKey": null
                     }
                   ],
                   "storageKey": null
@@ -759,6 +820,6 @@ return {
 };
 })();
 
-(node as any).hash = "1f43803ba5c929080ce7453a214b11cf";
+(node as any).hash = "2d6f29e384896d11e415a92a9b776f49";
 
 export default node;

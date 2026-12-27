@@ -61,7 +61,10 @@
       link.href = href;
       link.textContent = text;
       link.setAttribute("role", "menuitem");
-      if (text === "Arize Phoenix") link.dataset.selected = "true";
+      if (text === "Arize Phoenix") {
+        link.dataset.selected = "true";
+        link.setAttribute("aria-current", "page");
+      }
       menu.append(link);
     });
 
@@ -75,7 +78,7 @@
       const items = [...menu.querySelectorAll("[role='menuitem']")];
       const itemIndex = items.indexOf(document.activeElement);
 
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !menu.hidden) {
         closeSelector(selector);
         trigger.focus();
       } else if (document.activeElement === trigger && ["ArrowDown", "ArrowUp"].includes(event.key)) {
@@ -88,6 +91,13 @@
           event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (itemIndex + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
         items[nextIndex].focus();
       }
+    });
+
+    // Tab out of the control closes the menu, as in the WAI-ARIA menu button pattern.
+    // A null relatedTarget (Safari and Firefox on macOS don't focus clicked links)
+    // is left to the document click handler, so a click on an item still lands.
+    selector.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !selector.contains(event.relatedTarget)) closeSelector(selector);
     });
 
     selector.append(label, trigger, menu);

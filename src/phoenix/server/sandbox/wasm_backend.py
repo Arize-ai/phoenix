@@ -215,8 +215,12 @@ def _run_wasm(binary_path: Path, code: str, timeout: int) -> ExecutionResult:
         wasi.stdout_custom = stdout_sink.write
         wasi.stderr_custom = stderr_sink.write
 
-        # Inject code via a temp stdin file
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
+        # Inject code via a temp stdin file. The guest CPython decodes its stdin
+        # program as UTF-8, so the host must not fall back to its locale encoding
+        # (cp1252 on Windows).
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".py", delete=False, encoding="utf-8"
+        ) as f:
             f.write(code)
             stdin_path = f.name
         wasi.stdin_file = stdin_path

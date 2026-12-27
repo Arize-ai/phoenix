@@ -11,9 +11,10 @@ from openinference.semconv.trace import (
     ToolAttributes,
     ToolCallAttributes,
 )
+from strawberry.relay.types import GlobalID
 from typing_extensions import NotRequired
 
-from phoenix.db.models import Span
+from phoenix.db.models import Span, SpanAnnotation, User
 from phoenix.trace.attributes import get_attribute_value
 
 
@@ -76,6 +77,89 @@ def get_dataset_example_output(span: Span) -> dict[str, Any]:
             output_mime_type=output_mime_type,
         )
     return _get_generic_io_value(io_value=output_value, mime_type=output_mime_type, kind="output")
+
+
+def get_dataset_example_metadata(
+    span: Span,
+    *,
+    trace_id: str,
+    annotations: Sequence[SpanAnnotation],
+) -> dict[str, Any]:
+    """The example ``metadata`` for a span: the span's own ``metadata`` attribute
+    spread flat, the filter language's span scalars, and the record fields.
+    Shared by the span→example converter, the evaluation context, and the
+    example-revision preview, so all three agree on shape.
+    """
+    user_metadata = get_attribute_value(span.attributes, SpanAttributes.METADATA)
+    return {
+        **(user_metadata if isinstance(user_metadata, Mapping) else {}),
+        "span_id": span.span_id,
+        "trace_id": trace_id,
+        "parent_id": span.parent_id,
+        "name": span.name,
+        "span_kind": span.span_kind,
+        "status_code": span.status_code,
+        "status_message": span.status_message,
+        "latency_ms": span.latency_ms,
+        "start_time": span.start_time.isoformat(),
+        "end_time": span.end_time.isoformat(),
+        "attributes": span.attributes,
+        "events": span.events,
+        "annotations": get_span_annotations_by_name(annotations),
+    }
+
+
+def dataset_example_eval_context(*, input: Any, output: Any, metadata: Any) -> dict[str, Any]:
+    return {
+        "input": input,
+        "output": output,
+        "metadata": metadata,
+    }
+
+
+def build_annotation_record(
+    *,
+    label: Optional[str],
+    score: Optional[float],
+    explanation: Optional[str],
+    metadata: dict[str, Any],
+    annotator_kind: str,
+    user_id: Optional[str],
+    username: Optional[str],
+    email: Optional[str],
+) -> dict[str, Any]:
+    return {
+        "label": label,
+        "score": score,
+        "explanation": explanation,
+        "metadata": metadata,
+        "annotator_kind": annotator_kind,
+        "user_id": user_id,
+        "username": username,
+        "email": email,
+    }
+
+
+def get_span_annotations_by_name(
+    annotations: Sequence[SpanAnnotation],
+) -> dict[str, list[dict[str, Any]]]:
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for annotation in sorted(annotations, key=lambda a: a.id):
+        grouped.setdefault(annotation.name, []).append(
+            build_annotation_record(
+                label=annotation.label,
+                score=annotation.score,
+                explanation=annotation.explanation,
+                metadata=annotation.metadata_,
+                annotator_kind=annotation.annotator_kind,
+                user_id=str(GlobalID(User.__name__, str(user_id)))
+                if (user_id := annotation.user_id) is not None
+                else None,
+                username=user.username if (user := annotation.user) is not None else None,
+                email=user.email if user is not None else None,
+            )
+        )
+    return grouped
 
 
 def get_experiment_example_output(span: Span) -> dict[str, Any]:
@@ -266,6 +350,9 @@ def _get_content_from_message_contents(message: Mapping[str, Any]) -> Optional[s
     LLM_OUTPUT_MESSAGES.{i}.MESSAGE_CONTENTS.{j}.MESSAGE_CONTENT_TEXT (and
     MESSAGE_CONTENT_TYPE) for each content block, so after unflatten
     message.contents is a list of blocks; we take message_content.text from each.
+
+    Reasoning blocks are skipped: they also carry message_content.text (e.g. the
+    summary of a Responses API reasoning item), but they are not the reply.
     """
     contents = get_attribute_value(message, MESSAGE_CONTENTS)
     if not isinstance(contents, Sequence) or isinstance(contents, str):
@@ -273,6 +360,8 @@ def _get_content_from_message_contents(message: Mapping[str, Any]) -> Optional[s
     parts: list[str] = []
     for item in contents:
         if isinstance(item, Mapping):
+            if get_attribute_value(item, MESSAGE_CONTENT_TYPE) == "reasoning":
+                continue
             text = get_attribute_value(item, MESSAGE_CONTENT_TEXT)
             if isinstance(text, str):
                 parts.append(text)
@@ -362,6 +451,7 @@ MESSAGE_TOOL_CALLS = MessageAttributes.MESSAGE_TOOL_CALLS
 
 # MessageContentAttributes (e.g. OpenAI Responses API output)
 MESSAGE_CONTENT_TEXT = MessageContentAttributes.MESSAGE_CONTENT_TEXT
+MESSAGE_CONTENT_TYPE = MessageContentAttributes.MESSAGE_CONTENT_TYPE
 
 # OpenInferenceSpanKindValues
 LLM = OpenInferenceSpanKindValues.LLM.value

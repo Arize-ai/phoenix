@@ -15,6 +15,10 @@ System keys authenticate actions on behalf of the entire system rather than a sp
 
 * Are recommended for automated/programmatic interactions with Phoenix that don't involve user actions (such as querying REST APIs)
 
+<Frame caption="Administrators manage system keys in Settings → API Keys">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-api-keys-2026-12.webp" alt="API Keys settings page with the System API Keys table. It lists the keys otel-collector and ci-experiments with their descriptions and creation dates, and a System Key button" />
+</Frame>
+
 ## User API Keys
 
 User API keys authenticate actions on behalf of specific users. These keys:
@@ -70,4 +74,7 @@ Both System and User API keys support expiration dates. Setting expirations can:
 
 * Reduce the risk of compromised credentials
 
+## Next steps
 
+- [Configure telemetry](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel): set `PHOENIX_API_KEY` when your application sends traces.
+- [Access control (RBAC)](/docs/phoenix/settings/access-control-rbac): what each role can do with API keys.

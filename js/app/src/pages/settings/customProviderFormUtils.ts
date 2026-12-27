@@ -3,6 +3,7 @@
  *
  */
 
+import isEqual from "lodash/isEqual";
 import invariant from "tiny-invariant";
 
 import {
@@ -10,11 +11,8 @@ import {
   SDK_DEFAULT_PROVIDER,
 } from "@phoenix/constants/generativeConstants";
 import type { EditCustomProviderButtonQuery$data } from "@phoenix/pages/settings/__generated__/EditCustomProviderButtonQuery.graphql";
+import { isBlankHeaderRow } from "@phoenix/schemas/httpHeadersSchema";
 import { assertUnreachable } from "@phoenix/typeUtils";
-import {
-  safelyJSONStringify,
-  safelyParseJSONObjectString,
-} from "@phoenix/utils/jsonUtils";
 import { compressObject } from "@phoenix/utils/objectUtils";
 
 import type { PatchGenerativeModelCustomProviderMutationInput } from "./__generated__/EditCustomProviderButtonPatchMutation.graphql";
@@ -22,15 +20,21 @@ import type {
   AzureOpenAIAuthenticationMethodInput,
   CreateGenerativeModelCustomProviderMutationInput,
   GenerativeModelCustomerProviderConfigInput,
+  ProviderModelsInput,
 } from "./__generated__/NewCustomProviderButtonCreateMutation.graphql";
 import type {
   AnthropicFormData,
   AWSBedrockFormData,
   AzureOpenAIFormData,
+  ChatModelsFormData,
+  DecisionModelsFormData,
   GoogleGenAIFormData,
   OpenAIFormData,
   ProviderFormData,
+  ProviderHeaderFormRow,
+  TypeSafeFormData,
 } from "./CustomProviderForm";
+import { sdkCanServeDecisions } from "./decisionSdks";
 
 export type ProviderNode = EditCustomProviderButtonQuery$data["node"];
 type CustomProviderNode = Extract<
@@ -38,6 +42,21 @@ type CustomProviderNode = Extract<
   { readonly __typename: "GenerativeModelCustomProvider" }
 >;
 type ProviderConfig = NonNullable<CustomProviderNode["config"]>;
+type ProviderModels = CustomProviderNode["models"];
+
+export function parseModelNames(value: string | undefined): string[] {
+  const names = (value ?? "")
+    .split(/[\n,]/)
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return [...new Set(names)];
+}
+
+function formatModelNames(
+  modelNames: readonly string[] | null | undefined
+): string | undefined {
+  return modelNames?.join(", ") || undefined;
+}
 
 // =============================================================================
 // Form Default Values
@@ -54,6 +73,10 @@ export function createDefaultFormData(
     name: "",
     description: "",
   };
+  const noDecisionModels: DecisionModelsFormData = {
+    decision_enabled: false,
+    decision_model_names: undefined,
+  };
 
   switch (sdk) {
     case "OPENAI":
@@ -66,7 +89,9 @@ export function createDefaultFormData(
         openai_base_url: undefined,
         openai_organization: undefined,
         openai_project: undefined,
-        openai_default_headers: undefined,
+        openai_default_headers: [],
+        model_names: undefined,
+        ...noDecisionModels,
       } satisfies OpenAIFormData;
 
     case "AZURE_OPENAI":
@@ -82,7 +107,9 @@ export function createDefaultFormData(
         azure_client_id: undefined,
         azure_client_secret: undefined,
         azure_scope: undefined,
-        azure_default_headers: undefined,
+        azure_default_headers: [],
+        model_names: undefined,
+        ...noDecisionModels,
       } satisfies AzureOpenAIFormData;
 
     case "ANTHROPIC":
@@ -92,7 +119,8 @@ export function createDefaultFormData(
         provider: SDK_DEFAULT_PROVIDER.ANTHROPIC,
         anthropic_api_key: "",
         anthropic_base_url: undefined,
-        anthropic_default_headers: undefined,
+        anthropic_default_headers: [],
+        model_names: undefined,
       } satisfies AnthropicFormData;
 
     case "AWS_BEDROCK":
@@ -106,6 +134,7 @@ export function createDefaultFormData(
         aws_secret_access_key: undefined,
         aws_session_token: undefined,
         aws_endpoint_url: undefined,
+        model_names: undefined,
       } satisfies AWSBedrockFormData;
 
     case "GOOGLE_GENAI":
@@ -115,8 +144,22 @@ export function createDefaultFormData(
         provider: SDK_DEFAULT_PROVIDER.GOOGLE_GENAI,
         google_api_key: "",
         google_base_url: undefined,
-        google_headers: undefined,
+        google_headers: [],
+        model_names: undefined,
+        ...noDecisionModels,
       } satisfies GoogleGenAIFormData;
+
+    case "TYPESAFE":
+      return {
+        ...baseDefaults,
+        sdk: "TYPESAFE",
+        provider: SDK_DEFAULT_PROVIDER.TYPESAFE,
+        typesafe_api_key: "",
+        typesafe_base_url: undefined,
+        typesafe_default_headers: [],
+        decision_enabled: true,
+        decision_model_names: undefined,
+      } satisfies TypeSafeFormData;
 
     default: {
       const _exhaustive: never = sdk;
@@ -128,6 +171,66 @@ export function createDefaultFormData(
       return _exhaustive;
     }
   }
+}
+
+/**
+ * Form values after the SDK select changes.
+ *
+ * Connection fields reset to the new SDK's defaults. Name and description
+ * carry over. The provider string switches to the new SDK's default only when
+ * it still matches the previous SDK's default. Chat and decision model fields
+ * carry over when the new SDK serves that model type. TypeSafe decisions stay
+ * enabled, because that SDK always serves them.
+ *
+ * @param params.currentValues - form values before the change
+ * @param params.newSDK - SDK the form is switching to
+ */
+export function buildFormDataForSDKChange({
+  currentValues,
+  newSDK,
+}: {
+  currentValues: ProviderFormData;
+  newSDK: GenerativeModelSDK;
+}): ProviderFormData {
+  const providerIsSdkDefault =
+    currentValues.provider === SDK_DEFAULT_PROVIDER[currentValues.sdk];
+  const next: ProviderFormData = {
+    ...createDefaultFormData(newSDK),
+    name: currentValues.name || "",
+    description: currentValues.description || "",
+    provider: providerIsSdkDefault
+      ? SDK_DEFAULT_PROVIDER[newSDK]
+      : currentValues.provider,
+  };
+  const withChatModels =
+    "model_names" in currentValues && "model_names" in next
+      ? { ...next, model_names: currentValues.model_names }
+      : next;
+  if (
+    !hasDecisionModelFields(withChatModels) ||
+    !hasDecisionModelFields(currentValues)
+  ) {
+    return withChatModels;
+  }
+  if (withChatModels.sdk === "TYPESAFE") {
+    return {
+      ...withChatModels,
+      // Always on for this SDK; a previous SDK's off switch must not stick.
+      decision_enabled: true,
+      decision_model_names: currentValues.decision_model_names,
+    };
+  }
+  return {
+    ...withChatModels,
+    decision_enabled: currentValues.decision_enabled,
+    decision_model_names: currentValues.decision_model_names,
+  };
+}
+
+function hasDecisionModelFields(
+  formData: ProviderFormData
+): formData is Extract<ProviderFormData, DecisionModelsFormData> {
+  return sdkCanServeDecisions(formData.sdk);
 }
 
 // =============================================================================
@@ -161,9 +264,41 @@ export function transformConfigToFormValues(
       return transformAwsBedrockConfig(customProvider);
     case "GOOGLE_GENAI":
       return transformGoogleGenAIConfig(customProvider);
+    case "TYPESAFE":
+      return transformTypeSafeConfig(customProvider);
     default:
       throw new Error("Unknown SDK type received from backend.");
   }
+}
+
+function getChatModelsFormValues(served: ProviderModels): ChatModelsFormData {
+  return {
+    model_names: formatModelNames(served?.chat?.names),
+  };
+}
+
+function getDecisionModelsFormValues(
+  served: ProviderModels
+): DecisionModelsFormData {
+  return {
+    decision_enabled: served?.decision != null,
+    decision_model_names: formatModelNames(served?.decision?.names),
+  };
+}
+
+function toHeaderFormRows(
+  headers: readonly ProviderHeaderFormRow[] | null | undefined
+): ProviderHeaderFormRow[] {
+  return headers?.map(({ name, value }) => ({ name, value })) ?? [];
+}
+
+function toHeaderInputs(
+  rows: readonly ProviderHeaderFormRow[] | undefined
+): ProviderHeaderFormRow[] | undefined {
+  const filledRows = rows?.filter((row) => !isBlankHeaderRow(row));
+  return filledRows?.length
+    ? filledRows.map(({ name, value }) => ({ name: name.trim(), value }))
+    : undefined;
 }
 
 function getBaseFormValues(provider: CustomProviderNode) {
@@ -183,12 +318,26 @@ function transformOpenAIConfig(provider: CustomProviderNode): OpenAIFormData {
       (config?.openaiApiType as OpenAIFormData["openai_api_type"]) ??
       "RESPONSES",
     openai_api_key: config?.openaiAuthenticationMethod?.apiKey || "",
-    openai_base_url: config?.openaiClientKwargs?.baseUrl ?? undefined,
-    openai_organization: config?.openaiClientKwargs?.organization ?? undefined,
-    openai_project: config?.openaiClientKwargs?.project ?? undefined,
-    openai_default_headers: safelyJSONStringify(
-      config?.openaiClientKwargs?.defaultHeaders
-    ),
+    ...getOpenAIClientFormValues(config?.openaiClientKwargs),
+    ...getChatModelsFormValues(provider.models),
+    ...getDecisionModelsFormValues(provider.models),
+  };
+}
+
+function getOpenAIClientFormValues(
+  kwargs: ProviderConfig["openaiClientKwargs"]
+): Pick<
+  OpenAIFormData,
+  | "openai_base_url"
+  | "openai_organization"
+  | "openai_project"
+  | "openai_default_headers"
+> {
+  return {
+    openai_base_url: kwargs?.baseUrl ?? undefined,
+    openai_organization: kwargs?.organization ?? undefined,
+    openai_project: kwargs?.project ?? undefined,
+    openai_default_headers: toHeaderFormRows(kwargs?.defaultHeaders),
   };
 }
 
@@ -206,6 +355,8 @@ function transformAzureOpenAIConfig(
       config?.azureOpenaiAuthenticationMethod
     ),
     ...getAzureClientFormValues(config?.azureOpenaiClientKwargs),
+    ...getChatModelsFormValues(provider.models),
+    ...getDecisionModelsFormValues(provider.models),
   };
 }
 
@@ -240,7 +391,7 @@ function getAzureClientFormValues(
 ): Pick<AzureOpenAIFormData, "azure_endpoint" | "azure_default_headers"> {
   return {
     azure_endpoint: kwargs?.azureEndpoint ?? "",
-    azure_default_headers: safelyJSONStringify(kwargs?.defaultHeaders),
+    azure_default_headers: toHeaderFormRows(kwargs?.defaultHeaders),
   };
 }
 
@@ -253,9 +404,10 @@ function transformAnthropicConfig(
     sdk: "ANTHROPIC",
     anthropic_api_key: config?.anthropicAuthenticationMethod?.apiKey || "",
     anthropic_base_url: config?.anthropicClientKwargs?.baseUrl ?? undefined,
-    anthropic_default_headers: safelyJSONStringify(
+    anthropic_default_headers: toHeaderFormRows(
       config?.anthropicClientKwargs?.defaultHeaders
     ),
+    ...getChatModelsFormValues(provider.models),
   };
 }
 
@@ -268,14 +420,15 @@ function transformAwsBedrockConfig(
     ...getBaseFormValues(provider),
     sdk: "AWS_BEDROCK",
     aws_region: config?.awsBedrockClientKwargs?.regionName || "",
-    aws_auth_method: authMethod?.defaultCredentials
-      ? "default_credentials"
-      : "access_keys",
+    aws_auth_method: authMethod?.accessKeys
+      ? "access_keys"
+      : "default_credentials",
     aws_access_key_id: authMethod?.accessKeys?.awsAccessKeyId ?? undefined,
     aws_secret_access_key:
       authMethod?.accessKeys?.awsSecretAccessKey ?? undefined,
     aws_session_token: authMethod?.accessKeys?.awsSessionToken ?? undefined,
     aws_endpoint_url: config?.awsBedrockClientKwargs?.endpointUrl ?? undefined,
+    ...getChatModelsFormValues(provider.models),
   };
 }
 
@@ -289,13 +442,61 @@ function transformGoogleGenAIConfig(
     sdk: "GOOGLE_GENAI",
     google_api_key: config?.googleGenaiAuthenticationMethod?.apiKey || "",
     google_base_url: httpOptions?.baseUrl ?? undefined,
-    google_headers: safelyJSONStringify(httpOptions?.headers),
+    google_headers: toHeaderFormRows(httpOptions?.headers),
+    ...getChatModelsFormValues(provider.models),
+    ...getDecisionModelsFormValues(provider.models),
+  };
+}
+
+function transformTypeSafeConfig(
+  provider: CustomProviderNode
+): TypeSafeFormData {
+  const config = provider.config;
+  return {
+    ...getBaseFormValues(provider),
+    sdk: "TYPESAFE",
+    typesafe_api_key: config?.typesafeAuthenticationMethod?.apiKey || "",
+    typesafe_base_url: config?.typesafeClientKwargs?.baseUrl ?? undefined,
+    typesafe_default_headers: toHeaderFormRows(
+      config?.typesafeClientKwargs?.defaultHeaders
+    ),
+    ...getDecisionModelsFormValues(provider.models),
+    decision_enabled: true,
   };
 }
 
 // =============================================================================
 // Form → GraphQL Transformation
 // =============================================================================
+
+function buildModelsOfType(names: string | undefined) {
+  return { names: parseModelNames(names) };
+}
+
+export function buildProviderModels(
+  formData: ProviderFormData
+): ProviderModelsInput {
+  switch (formData.sdk) {
+    case "OPENAI":
+    case "AZURE_OPENAI":
+    case "GOOGLE_GENAI":
+      return {
+        chat: buildModelsOfType(formData.model_names),
+        ...(formData.decision_enabled && {
+          decision: buildModelsOfType(formData.decision_model_names),
+        }),
+      };
+    case "ANTHROPIC":
+    case "AWS_BEDROCK":
+      return { chat: buildModelsOfType(formData.model_names) };
+    case "TYPESAFE":
+      return {
+        decision: buildModelsOfType(formData.decision_model_names),
+      };
+    default:
+      return assertUnreachable(formData);
+  }
+}
 
 /**
  * Builds the nested clientConfig structure for GraphQL mutations.
@@ -319,10 +520,7 @@ export function buildClientConfig(
             baseUrl: formData.openai_base_url,
             organization: formData.openai_organization,
             project: formData.openai_project,
-            defaultHeaders:
-              typeof formData.openai_default_headers === "string"
-                ? safelyParseJSONObjectString(formData.openai_default_headers)
-                : undefined,
+            defaultHeaders: toHeaderInputs(formData.openai_default_headers),
           }),
         },
       };
@@ -388,10 +586,7 @@ export function buildClientConfig(
 
       // Build azureOpenaiClientKwargs with required fields directly (not via compactObject)
       // to ensure it's never undefined. Optional fields are added conditionally.
-      const defaultHeaders =
-        typeof formData.azure_default_headers === "string"
-          ? safelyParseJSONObjectString(formData.azure_default_headers)
-          : undefined;
+      const defaultHeaders = toHeaderInputs(formData.azure_default_headers);
 
       return {
         azureOpenai: {
@@ -412,12 +607,7 @@ export function buildClientConfig(
           },
           anthropicClientKwargs: compressObject({
             baseUrl: formData.anthropic_base_url,
-            defaultHeaders:
-              typeof formData.anthropic_default_headers === "string"
-                ? safelyParseJSONObjectString(
-                    formData.anthropic_default_headers
-                  )
-                : undefined,
+            defaultHeaders: toHeaderInputs(formData.anthropic_default_headers),
           }),
         },
       };
@@ -480,10 +670,7 @@ export function buildClientConfig(
     case "GOOGLE_GENAI": {
       const httpOptions = compressObject({
         baseUrl: formData.google_base_url,
-        headers:
-          typeof formData.google_headers === "string"
-            ? safelyParseJSONObjectString(formData.google_headers)
-            : undefined,
+        headers: toHeaderInputs(formData.google_headers),
       });
 
       return {
@@ -496,6 +683,18 @@ export function buildClientConfig(
         },
       };
     }
+    case "TYPESAFE":
+      return {
+        typesafe: {
+          typesafeAuthenticationMethod: {
+            apiKey: formData.typesafe_api_key,
+          },
+          typesafeClientKwargs: compressObject({
+            baseUrl: formData.typesafe_base_url,
+            defaultHeaders: toHeaderInputs(formData.typesafe_default_headers),
+          }),
+        },
+      };
     default: {
       return assertUnreachable(formData);
     }
@@ -513,6 +712,7 @@ export function transformToCreateInput(
     description: formData.description || undefined,
     provider: formData.provider,
     clientConfig: buildClientConfig(formData),
+    models: buildProviderModels(formData),
   };
 }
 
@@ -546,63 +746,94 @@ export function transformToPatchInput(
 
   // For clientConfig, we always send the full config if any SDK-specific field changed.
   // This is simpler and safer than trying to diff nested config structures.
-  const configChanged = hasConfigChanged(formData, originalValues);
-  if (configChanged) {
+  if (
+    formData.sdk !== originalValues.sdk ||
+    hasChanged({
+      formData,
+      originalValues,
+      fields: CONNECTION_FIELDS_BY_SDK[formData.sdk],
+    })
+  ) {
     input.clientConfig = buildClientConfig(formData);
+  }
+  if (
+    hasChanged({
+      formData,
+      originalValues,
+      fields: SERVED_MODEL_TYPE_FIELDS,
+    })
+  ) {
+    input.models = buildProviderModels(formData);
   }
 
   return input;
 }
 
+const SERVED_MODEL_TYPE_FIELDS = [
+  "model_names",
+  "decision_enabled",
+  "decision_model_names",
+] as const;
+
+const CONNECTION_FIELDS_BY_SDK: Record<GenerativeModelSDK, readonly string[]> =
+  {
+    OPENAI: [
+      "openai_api_type",
+      "openai_api_key",
+      "openai_base_url",
+      "openai_organization",
+      "openai_project",
+      "openai_default_headers",
+    ],
+    AZURE_OPENAI: [
+      "openai_api_type",
+      "azure_endpoint",
+      "azure_auth_method",
+      "azure_api_key",
+      "azure_tenant_id",
+      "azure_client_id",
+      "azure_client_secret",
+      "azure_scope",
+      "azure_default_headers",
+    ],
+    ANTHROPIC: [
+      "anthropic_api_key",
+      "anthropic_base_url",
+      "anthropic_default_headers",
+    ],
+    AWS_BEDROCK: [
+      "aws_region",
+      "aws_auth_method",
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "aws_session_token",
+      "aws_endpoint_url",
+    ],
+    GOOGLE_GENAI: ["google_api_key", "google_base_url", "google_headers"],
+    TYPESAFE: [
+      "typesafe_api_key",
+      "typesafe_base_url",
+      "typesafe_default_headers",
+    ],
+  };
+
 /**
- * Checks if any SDK-specific configuration fields have changed.
- * Returns true if any field in the config section differs from the original.
+ * Check whether any of the specified fields differ between the current and original form values.
+ * @param params - comparison inputs
+ * @param params.formData - current form values
+ * @param params.originalValues - initial form values before edits
+ * @param params.fields - field keys to compare
  */
-const CONFIG_FIELDS_BY_SDK: Record<GenerativeModelSDK, readonly string[]> = {
-  OPENAI: [
-    "openai_api_type",
-    "openai_api_key",
-    "openai_base_url",
-    "openai_organization",
-    "openai_project",
-    "openai_default_headers",
-  ],
-  AZURE_OPENAI: [
-    "openai_api_type",
-    "azure_endpoint",
-    "azure_auth_method",
-    "azure_api_key",
-    "azure_tenant_id",
-    "azure_client_id",
-    "azure_client_secret",
-    "azure_scope",
-    "azure_default_headers",
-  ],
-  ANTHROPIC: [
-    "anthropic_api_key",
-    "anthropic_base_url",
-    "anthropic_default_headers",
-  ],
-  AWS_BEDROCK: [
-    "aws_region",
-    "aws_auth_method",
-    "aws_access_key_id",
-    "aws_secret_access_key",
-    "aws_session_token",
-    "aws_endpoint_url",
-  ],
-  GOOGLE_GENAI: ["google_api_key", "google_base_url", "google_headers"],
-};
-
-function hasConfigChanged(
-  formData: ProviderFormData,
-  originalValues: ProviderFormData
-): boolean {
-  if (formData.sdk !== originalValues.sdk) return true;
-
+function hasChanged({
+  formData,
+  originalValues,
+  fields,
+}: {
+  formData: ProviderFormData;
+  originalValues: ProviderFormData;
+  fields: readonly string[];
+}): boolean {
   const current = formData as unknown as Record<string, unknown>;
   const original = originalValues as unknown as Record<string, unknown>;
-  return CONFIG_FIELDS_BY_SDK[formData.sdk].some(
-    (field) => current[field] !== original[field]
-  );
+  return fields.some((field) => !isEqual(current[field], original[field]));
 }

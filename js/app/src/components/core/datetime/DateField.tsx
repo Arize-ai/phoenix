@@ -8,6 +8,7 @@ import { DateField as AriaDateField } from "react-aria-components";
 
 import { fieldBaseCSS } from "../field/styles";
 import type { StylableProps } from "../types";
+import { dateInputReadOnlyCSS } from "./styles";
 
 export interface DateFieldProps<T extends DateValue>
   extends AriaDateFieldProps<T>, StylableProps {}
@@ -90,7 +91,7 @@ function DateField<T extends DateValue>({
   const { css: propsCSS, ...restProps } = props;
   return (
     <AriaDateField
-      css={css(fieldBaseCSS, dateFieldCSS, propsCSS)}
+      css={css(fieldBaseCSS, dateFieldCSS, dateInputReadOnlyCSS, propsCSS)}
       {...restProps}
       data-size={"S"} // TODO: move to a prop. For now we only support S
       ref={ref}

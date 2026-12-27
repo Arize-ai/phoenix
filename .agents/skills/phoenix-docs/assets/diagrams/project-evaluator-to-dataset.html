@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A project evaluator judges new runs, and reviewed failures go back into the dataset</title>
+<meta name="description" content="The wonder-toys project has two runs from before the budget_compliance_judge project evaluator was added. They are not judged. After the evaluator is added, it judges the top Wonder Toys span of each new run, shortly after the run completes, and records a budget_compliance_judge annotation of the LLM kind: pass for a request under 35 dollars, and fail for the request for dinosaur toys under 20 dollars with at most 2 options. You review the fail judgment against the request and the answer. When the failure is confirmed, Add to Dataset saves the request as a new example in wonder-toys-shopping. Its output is the expected behavior, not the failed answer, and it keeps a link to the source trace. The next experiments use the updated dataset.">
+<meta name="diagram-wide" content="680x290">
+<meta name="diagram-narrow" content="340x514">
+<meta name="diagram-stills" content="0.4,2.9,5.6,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--chip); }
+  .row-on { fill: var(--accent-soft); }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .value { font-size: 13px; fill: var(--t1); }
+  svg .row-on-g .value { fill: var(--accent); }
+  .tag { fill: var(--surface); }
+  .tag-on { fill: var(--surface); stroke: var(--accent); stroke-width: 1; }
+  svg .tag-on-g .chip-text { fill: var(--accent); }
+  .link { stroke: var(--line); stroke-width: 1; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: var(--line); }
+  .head-on { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease } = Diagram;
+
+const OLD_RUNS = ["Under $25, at most 3 options", "Under $1, at most 3 options"];
+const NEW_RUNS = [
+  { request: "Under $35, at most 3 options", label: "pass", arrive: 1.6, judged: 2.4 },
+  { request: "Under $20, at most 2 options", label: "fail", arrive: 3.2, judged: 4.0 },
+];
+const EXAMPLES = ["Under $25, at most 3 options", "Under $35, at most 3 options", "Under $1, at most 3 options"];
+const ADDED = [0.5, 1.0];
+const REVIEW = [4.9, 6.6];
+const SAVE = [6.6, 7.3];
+const DURATION = 9.6;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const LINE = 28;
+    const TALL = 52;
+    const GAP = 4;
+    const BAND = 28;
+    const MARK = 5;
+
+    const projectW = narrow ? width : 362;
+    const datasetX = narrow ? 0 : projectW + 28;
+    const datasetW = width - datasetX;
+    const projectTop = narrow ? 34 : 40;
+
+    const status = el("text", { class: "body", x: 0, y: 17, text: "" }, svg);
+
+    const tag = ({ x, y, text, parent }) => {
+      const g = el("g", {}, parent);
+      const label = el("text", { class: "chip-text", x: 0, y: y + 11.5, "text-anchor": "middle", text }, g);
+      const w = Math.ceil(label.getComputedTextLength() + 16);
+      label.setAttribute("x", x + w / 2);
+      const rect = el("rect", { class: "tag", x, y, width: w, height: 16, rx: 4 });
+      g.insertBefore(rect, label);
+      const set = (on) => {
+        rect.setAttribute("class", on ? "tag-on" : "tag");
+        g.setAttribute("class", on ? "tag-on-g" : "");
+      };
+      return { g, w, set };
+    };
+
+    // The project: runs from before the evaluator, the moment it is added, and new runs.
+    const rowsTop = projectTop + 38;
+    const oldY = (i) => rowsTop + i * (LINE + GAP);
+    const bandTop = oldY(OLD_RUNS.length) - GAP;
+    const newY = (i) => bandTop + BAND + i * (TALL + GAP);
+    const projectH = newY(NEW_RUNS.length) - GAP + PAD - projectTop;
+    el("rect", { class: "box", x: 0.5, y: projectTop + 0.5, width: projectW - 1, height: projectH - 1, rx: 10 }, svg);
+    el("text", { class: "kicker", x: PAD, y: projectTop + 24, text: "WONDER-TOYS · TOP SPANS" }, svg);
+    const rowX = PAD - 4;
+    const rowW = projectW - 2 * rowX;
+
+    OLD_RUNS.forEach((request, i) => {
+      el("rect", { class: "row", x: rowX, y: oldY(i), width: rowW, height: LINE, rx: 6 }, svg);
+      el("text", { class: "value", x: rowX + 12, y: oldY(i) + 18.5, text: request }, svg);
+      el("text", { class: "chip-text", x: rowX + rowW - 12, y: oldY(i) + 17.5, "text-anchor": "end", text: "not judged" }, svg);
+    });
+
+    const bandY = bandTop + BAND / 2;
+    const bandText = el("text", { class: "kicker", x: projectW / 2, y: bandY + 4, "text-anchor": "middle", text: "EVALUATOR ADDED" }, svg);
+    const bandHalf = bandText.getComputedTextLength() / 2 + 8;
+    const band = el("g", {}, svg);
+    el("line", { class: "link", x1: rowX, y1: bandY, x2: projectW / 2 - bandHalf, y2: bandY }, band);
+    el("line", { class: "link", x1: projectW / 2 + bandHalf, y1: bandY, x2: rowX + rowW, y2: bandY }, band);
+    band.appendChild(bandText);
+
+    const newRows = NEW_RUNS.map((run, i) => {
+      const y = newY(i);
+      const slot = el("rect", { class: "slot", x: rowX + 0.5, y: y + 0.5, width: rowW - 1, height: TALL - 1, rx: 6 }, svg);
+      const g = el("g", { opacity: 0 }, svg);
+      const rect = el("rect", { class: "row", x: rowX, y, width: rowW, height: TALL, rx: 6 }, g);
+      el("text", { class: "value", x: rowX + 12, y: y + 18.5, text: run.request }, g);
+      const note = el("g", { opacity: 0 }, g);
+      const markX = rowX + 12 + MARK;
+      const lineY = y + 28;
+      const mark = Diagram.marker({ cx: markX, cy: lineY + 8, size: MARK, parent: note });
+      mark.setAttribute("opacity", 1);
+      const name = el("text", { class: "chip-text", x: markX + MARK + 8, y: lineY + 11.5, text: "budget_compliance_judge" }, note);
+      const labelX = markX + MARK + 8 + name.getComputedTextLength() + 8;
+      const label = tag({ x: labelX, y: lineY, text: run.label, parent: note });
+      tag({ x: labelX + label.w + 6, y: lineY, text: "LLM", parent: note });
+      return { run, y, slot, g, rect, note, label };
+    });
+
+    // The dataset, with the example that review adds.
+    const datasetTop = narrow ? projectTop + projectH + 28 : projectTop;
+    el("rect", { class: "box", x: datasetX + 0.5, y: datasetTop + 0.5, width: datasetW - 1, height: (narrow ? 0 : projectH) - 1, rx: 10 }, svg);
+    const datasetBox = svg.lastChild;
+    el("text", { class: "kicker", x: datasetX + PAD, y: datasetTop + 24, text: "WONDER-TOYS-SHOPPING" }, svg);
+    const exX = datasetX + PAD - 4;
+    const exW = datasetW - 2 * (PAD - 4);
+    let addedY;
+    let examplesTop;
+    if (narrow) {
+      addedY = datasetTop + 38;
+      examplesTop = addedY + TALL + GAP;
+    } else {
+      addedY = newRows[1].y;
+      examplesTop = datasetTop + 38;
+    }
+    EXAMPLES.forEach((request, i) => {
+      const y = examplesTop + i * (LINE + GAP);
+      el("rect", { class: "row", x: exX, y, width: exW, height: LINE, rx: 6 }, svg);
+      el("text", { class: "value", x: exX + 12, y: y + 18.5, text: request }, svg);
+    });
+    const datasetH = narrow ? examplesTop + EXAMPLES.length * (LINE + GAP) - GAP + PAD - datasetTop : projectH;
+    datasetBox.setAttribute("height", datasetH - 1);
+    if (!narrow) el("text", { class: "kicker", x: datasetX + PAD, y: addedY - 10, text: "ADDED AFTER REVIEW" }, svg);
+
+    const addedSlot = el("rect", { class: "slot", x: exX + 0.5, y: addedY + 0.5, width: exW - 1, height: TALL - 1, rx: 6 }, svg);
+    const added = el("g", { opacity: 0 }, svg);
+    const addedRect = el("rect", { class: "row", x: exX, y: addedY, width: exW, height: TALL, rx: 6 }, added);
+    el("text", { class: "value", x: exX + 12, y: addedY + 18.5, text: NEW_RUNS[1].request }, added);
+    const expected = tag({ x: exX + 12, y: addedY + 28, text: "expected_behavior", parent: added });
+    tag({ x: exX + 12 + expected.w + 6, y: addedY + 28, text: "source trace", parent: added });
+
+    // Add to Dataset: from the reviewed run to the new example.
+    let path;
+    let tip;
+    if (narrow) {
+      const x = width - 40;
+      const y1 = projectTop + projectH + 4;
+      const y2 = datasetTop - 4;
+      path = { x1: x, y1, x2: x, y2: y2 - 4 };
+      tip = `M${x} ${y2} L${x - 3.5} ${y2 - 6} L${x + 3.5} ${y2 - 6} Z`;
+    } else {
+      const y = newRows[1].y + 14;
+      const x1 = projectW + 4;
+      const x2 = datasetX - 4;
+      path = { x1, y1: y, x2: x2 - 4, y2: y };
+      tip = `M${x2} ${y} L${x2 - 6} ${y - 3.5} L${x2 - 6} ${y + 3.5} Z`;
+    }
+    const link = el("line", { class: "link", ...path }, svg);
+    const head = el("path", { class: "head", d: tip }, svg);
+
+    return (t) => {
+      const addedP = ease(seg(t, ...ADDED));
+      band.setAttribute("opacity", addedP);
+
+      const reviewing = t >= REVIEW[0] && t < SAVE[1] + 0.6;
+      newRows.forEach((row, i) => {
+        const arrive = ease(seg(t, row.run.arrive, row.run.arrive + 0.4));
+        const judged = ease(seg(t, row.run.judged, row.run.judged + 0.4));
+        row.g.setAttribute("opacity", arrive);
+        row.slot.setAttribute("opacity", 1 - arrive);
+        row.note.setAttribute("opacity", judged);
+        const arriving = t >= row.run.arrive && t < row.run.judged + 0.6;
+        const on = arriving || (i === 1 && reviewing);
+        row.rect.setAttribute("class", on ? "row-on" : "row");
+        row.g.setAttribute("class", on ? "row-on-g" : "");
+        row.label.set(i === 1 && t >= REVIEW[0] && t < SAVE[0]);
+      });
+
+      const saveP = ease(seg(t, ...SAVE));
+      added.setAttribute("opacity", saveP);
+      addedSlot.setAttribute("opacity", 1 - saveP);
+      const saving = t >= SAVE[0] && t < SAVE[1] + 0.6;
+      addedRect.setAttribute("class", saving ? "row-on" : "row");
+      added.setAttribute("class", saving ? "row-on-g" : "");
+      link.setAttribute("class", saving ? "link-on" : "link");
+      head.setAttribute("class", saving ? "head-on" : "head");
+      link.setAttribute("opacity", t >= SAVE[0] ? 1 : 0.4);
+      head.setAttribute("opacity", t >= SAVE[0] ? 1 : 0.4);
+
+      if (t < ADDED[0]) status.textContent = "Runs from before the evaluator";
+      else if (t < NEW_RUNS[0].arrive) status.textContent = "budget_compliance_judge added";
+      else if (t < REVIEW[0]) status.textContent = "Each new run is judged when it completes";
+      else if (t < SAVE[0]) status.textContent = "Review: the fail is confirmed";
+      else status.textContent = "Add to Dataset: a new example";
+    };
+  },
+});
+</script>
+</body>
+</html>

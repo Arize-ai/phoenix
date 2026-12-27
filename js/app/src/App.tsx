@@ -9,6 +9,7 @@ import { PreferencesProvider } from "./contexts/PreferencesContext";
 import { GlobalStyles } from "./GlobalStyles";
 import RelayEnvironment from "./RelayEnvironment";
 import { AppRoutes } from "./Routes";
+import { appPreferencesStore } from "./store/preferencesStore";
 
 import "react-resizable/css/styles.css";
 
@@ -27,7 +28,7 @@ export function AppContent() {
     <RelayEnvironmentProvider environment={RelayEnvironment}>
       <GlobalStyles />
       <FeatureFlagsProvider>
-        <PreferencesProvider>
+        <PreferencesProvider store={appPreferencesStore}>
           <CredentialsProvider>
             <Suspense>
               <AppRoutes />

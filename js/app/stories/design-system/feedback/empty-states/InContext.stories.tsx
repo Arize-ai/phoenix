@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { EmptyState, EmptyStateGraphic } from "@phoenix/components/core/empty";
 import { TableEmptyWrap } from "@phoenix/components/table/TableEmptyWrap";
-import { GlobalEvaluatorsEmptyState } from "@phoenix/pages/evaluators/GlobalEvaluatorsEmptyState";
+import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 
 /**
  * "In Context" empty states.
@@ -161,7 +161,7 @@ export const MarqueeExperiments: Story = {
           {
             kind: "link",
             label: "Example",
-            href: "https://docs.arize.com/phoenix/cookbook/datasets-and-experiments/summarization",
+            href: "https://docs.arize.com/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
           },
           {
             kind: "button",
@@ -173,20 +173,6 @@ export const MarqueeExperiments: Story = {
       }}
     />
   ),
-};
-
-/**
- * PUNTED — not representable today, and shown here as the real component so the
- * detail is preserved for whoever designs its replacement.
- *
- * The two "LLM Evaluators" / "Code Evaluators" cards are not interactive (no
- * link) — styling them as cards misrepresents them. They're really a composite
- * *graphic* explaining the two evaluator types, and deserve a dedicated
- * `EmptyStateGraphic` variant that keeps that detail, not the `cards` action.
- */
-export const MarqueeEvaluatorsPunted: Story = {
-  name: "Marquee — Evaluators (punted, real component)",
-  render: () => <GlobalEvaluatorsEmptyState hasActiveFilter={false} />,
 };
 
 // ---------------------------------------------------------------------------
@@ -208,6 +194,17 @@ export const TableTraces: Story = {
             ],
           }}
         />
+      </TableEmptyWrap>
+    </TableShell>
+  ),
+};
+
+export const TableEvaluators: Story = {
+  name: "Table — Evaluators",
+  render: () => (
+    <TableShell columns={["Kind", "Name", "Attached to", "Created", "Updated"]}>
+      <TableEmptyWrap>
+        <EvaluatorsEmpty scope="all" />
       </TableEmptyWrap>
     </TableShell>
   ),

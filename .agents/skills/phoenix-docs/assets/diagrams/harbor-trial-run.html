@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How one Harbor trial becomes a Phoenix experiment run</title>
+<meta name="description" content="A Harbor task is a folder with environment/, instruction.md, and tests/. For each trial, Harbor builds a fresh sandbox from environment/. The agent follows instruction.md and changes files in the sandbox. tests/ stays hidden from the agent. When the agent stops, Harbor copies tests/ into the sandbox, and the verifier runs them against what the agent left behind and writes a reward of 1. The Phoenix plugin then records the trial as one experiment run: the agent's final reply as the output, the reward and infra_ok as evaluations, and the agent's ATIF trajectory as a linked trace.">
+<meta name="diagram-wide" content="680x206">
+<meta name="diagram-narrow" content="340x532">
+<meta name="diagram-stills" content="1.6,3.4,6.2,10">
+<link rel="stylesheet" href="base.css">
+<style>
+  .file { font-family: var(--mono); font-size: 13px; fill: var(--t2); }
+  .file-on { font-family: var(--mono); font-size: 13px; fill: var(--accent); }
+  .row { fill: var(--chip); }
+  .row-on { fill: var(--accent-soft); }
+  svg .name-on { font-size: 14px; font-weight: 500; fill: var(--accent); }
+  .link { stroke: var(--line); stroke-width: 1; fill: none; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .tip { fill: var(--line); }
+  .tip-on { fill: var(--accent); }
+  .key { font-family: var(--mono); font-size: 13px; fill: var(--t2); }
+  .val { font-size: 13px; fill: var(--t1); }
+  .val-on { font-size: 13px; fill: var(--accent); }
+  .reward-chip { fill: var(--surface); }
+  .reward-chip-on { fill: var(--accent-soft); }
+  svg .chip-on { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, marker } = Diagram;
+
+// Phases, in seconds.
+const BUILD = [0.4, 1.2]; // environment/ builds the sandbox
+const INSTRUCT = [1.2, 1.9]; // instruction.md reaches the agent
+const AGENT = [1.9, 4.4]; // the agent works
+const TESTS = [4.6, 5.3]; // tests/ is copied in after the agent stops
+const VERIFY = [5.3, 6.5]; // the verifier runs and writes the reward
+const RECORD = [6.8, 7.4]; // the plugin sends the trial to Phoenix
+const RUN_ROWS = 7.4; // the run rows appear one by one
+const ROW_STEP = 0.45;
+const DURATION = 9.6;
+
+const within = (t, [start, end]) => t >= start && t < end;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const GAP = 4;
+
+    // Boxes: task, sandbox, Phoenix. Wide: left to right. Narrow: top to bottom.
+    const taskH = 3 * 28 + 2 * 8 + 2 * PAD;
+    const sandboxH = 2 * 46 + 8 + 2 * PAD;
+    const runH = 4 * 24 + 3 * 4 + 2 * PAD;
+    const boxH = Math.max(taskH, sandboxH, runH);
+    let boxes;
+    if (!narrow) {
+      const gutter = 36;
+      const taskW = 164;
+      const runW = 200;
+      const sandboxW = width - taskW - runW - 2 * gutter;
+      // Kickers sit below the pause control in the top-right corner.
+      const top = 58;
+      boxes = {
+        task: { x: 0, y: top, w: taskW, h: boxH },
+        sandbox: { x: taskW + gutter, y: top, w: sandboxW, h: boxH },
+        run: { x: width - runW, y: top, w: runW, h: boxH },
+      };
+    } else {
+      const gutter = 44;
+      const first = 36;
+      boxes = { task: { x: 0, y: first, w: width, h: taskH } };
+      boxes.sandbox = { x: 0, y: first + taskH + gutter, w: width, h: sandboxH };
+      boxes.run = { x: 0, y: boxes.sandbox.y + sandboxH + gutter, w: width, h: runH };
+    }
+
+    const kickers = { task: "TASK", sandbox: "SANDBOX · FRESH PER TRIAL", run: "PHOENIX · EXPERIMENT RUN" };
+    Object.entries(boxes).forEach(([key, box]) => {
+      el("text", { class: "kicker", x: box.x, y: box.y - 10, text: kickers[key] }, svg);
+      box.node = el("rect", { class: "box", x: box.x + 0.5, y: box.y + 0.5, width: box.w - 1, height: box.h - 1, rx: 10 }, svg);
+    });
+
+    // Task files.
+    const task = boxes.task;
+    const taskTop = task.y + (task.h - (3 * 28 + 2 * 8)) / 2;
+    const files = ["environment/", "instruction.md", "tests/"].map((name, i) => {
+      const y = taskTop + i * 36;
+      const rect = el("rect", { class: "row", x: task.x + PAD, y, width: task.w - 2 * PAD, height: 28, rx: 6 }, svg);
+      const text = el("text", { class: "file", x: task.x + PAD + 12, y: y + 18.5, text: name }, svg);
+      return { rect, text, y };
+    });
+    const hidden = el("text", { class: "chip-text", x: task.x + task.w - PAD - 12, y: files[2].y + 17.5, "text-anchor": "end", text: "hidden" }, svg);
+
+    // Sandbox: the agent, then the verifier.
+    const sandbox = boxes.sandbox;
+    const sandboxTop = sandbox.y + (sandbox.h - (2 * 46 + 8)) / 2;
+    const steps = [
+      { name: "agent", body: "follows instruction.md" },
+      { name: "verifier", body: "runs tests/ on the result" },
+    ].map((step, i) => {
+      const y = sandboxTop + i * 54;
+      const rect = el("rect", { class: "row", x: sandbox.x + PAD, y, width: sandbox.w - 2 * PAD, height: 46, rx: 6 }, svg);
+      const name = el("text", { class: "label", x: sandbox.x + PAD + 12, y: y + 19, text: step.name }, svg);
+      el("text", { class: "body", x: sandbox.x + PAD + 12, y: y + 36, text: step.body }, svg);
+      return { rect, name, y };
+    });
+    // The reward the verifier writes, at the right of its row.
+    const rewardText = el("text", { class: "chip-text", y: steps[1].y + 17.5, "text-anchor": "middle", text: "reward 1" }, svg);
+    const rewardW = Math.ceil(rewardText.getComputedTextLength() + 16);
+    const rewardX = sandbox.x + sandbox.w - PAD - 8 - rewardW;
+    const rewardChip = el("rect", { class: "reward-chip", x: rewardX, y: steps[1].y + 7, width: rewardW, height: 18, rx: 4 }, svg);
+    svg.appendChild(rewardText);
+    rewardText.setAttribute("x", rewardX + rewardW / 2);
+
+    // Phoenix: the experiment run.
+    const run = boxes.run;
+    const runTop = run.y + (run.h - (4 * 24 + 3 * 4)) / 2;
+    const MARK = 5;
+    const runRows = [
+      { key: "output", value: "final reply" },
+      { key: "reward", value: "1", mark: true },
+      { key: "infra_ok", value: "1", mark: true },
+      { key: "trace", value: "ATIF spans" },
+    ].map((item, i) => {
+      const y = runTop + i * 28;
+      // The row waits, dimmed, until the plugin records its value.
+      const g = el("g", { opacity: 0.4 }, svg);
+      el("rect", { class: "row", x: run.x + PAD, y, width: run.w - 2 * PAD, height: 24, rx: 6 }, g);
+      el("text", { class: "key", x: run.x + PAD + 12, y: y + 16.5, text: item.key }, g);
+      const right = run.x + run.w - PAD - 12;
+      const filled = el("g", { opacity: 0 }, g);
+      const value = el("text", { class: "val", x: right, y: y + 16.5, "text-anchor": "end", text: item.value }, filled);
+      if (item.mark) {
+        const m = marker({ cx: right - value.getComputedTextLength() - 7 - MARK, cy: y + 12, size: MARK, parent: filled });
+        m.setAttribute("opacity", 1);
+      }
+      return { g, filled, value };
+    });
+
+    // Connectors: from the task to the sandbox (setup and instruction, then tests),
+    // and from the sandbox to Phoenix. Each one stops 4 px before its target.
+    const connector = (x1, y1, x2, y2) => {
+      const vertical = x1 === x2;
+      const dir = vertical ? Math.sign(y2 - y1) : Math.sign(x2 - x1);
+      const tipX = vertical ? x2 : x2 - dir * GAP;
+      const tipY = vertical ? y2 - dir * GAP : y2;
+      const line = vertical
+        ? el("line", { class: "link", x1, y1: y1 + dir * GAP, x2, y2: tipY - dir * 6 }, svg)
+        : el("line", { class: "link", x1: x1 + dir * GAP, y1, x2: tipX - dir * 6, y2 }, svg);
+      const d = vertical
+        ? `M${tipX} ${tipY} L${tipX - 3.5} ${tipY - dir * 6} L${tipX + 3.5} ${tipY - dir * 6} Z`
+        : `M${tipX} ${tipY} L${tipX - dir * 6} ${tipY - 3.5} L${tipX - dir * 6} ${tipY + 3.5} Z`;
+      const tip = el("path", { class: "tip", d }, svg);
+      return { line, tip };
+    };
+    let links;
+    if (!narrow) {
+      const agentMid = steps[0].y + 23;
+      const verifierMid = steps[1].y + 23;
+      links = {
+        setup: connector(task.x + task.w, agentMid, sandbox.x, agentMid),
+        tests: connector(task.x + task.w, verifierMid, sandbox.x, verifierMid),
+        record: connector(sandbox.x + sandbox.w, run.y + run.h / 2, run.x, run.y + run.h / 2),
+      };
+    } else {
+      links = {
+        // Right of the kickers, so no line crosses their text.
+        setup: connector(width - 88, task.y + task.h, width - 88, sandbox.y),
+        tests: connector(width - 40, task.y + task.h, width - 40, sandbox.y),
+        record: connector(width - 64, sandbox.y + sandbox.h, width - 64, run.y),
+      };
+    }
+
+    const setLink = (link, on) => {
+      link.line.setAttribute("class", on ? "link-on" : "link");
+      link.tip.setAttribute("class", on ? "tip-on" : "tip");
+    };
+    const setRow = (rect, on) => rect.setAttribute("class", on ? "row-on" : "row");
+
+    return (t) => {
+      // The sandbox is built for this trial: dim until environment/ builds it.
+      const built = ease(seg(t, BUILD[0], BUILD[1]));
+      sandbox.node.setAttribute("opacity", 0.4 + 0.6 * built);
+      steps.forEach((step) => {
+        step.rect.setAttribute("opacity", 0.4 + 0.6 * built);
+      });
+
+      const fileOn = [within(t, BUILD), within(t, INSTRUCT), within(t, TESTS)];
+      files.forEach((file, i) => {
+        setRow(file.rect, fileOn[i]);
+        file.text.setAttribute("class", fileOn[i] ? "file-on" : "file");
+      });
+      // tests/ stays hidden from the agent until it stops.
+      const copied = t >= TESTS[0];
+      files[2].rect.setAttribute("opacity", copied ? 1 : 0.4);
+      files[2].text.setAttribute("opacity", copied ? 1 : 0.4);
+      hidden.setAttribute("opacity", 1 - ease(seg(t, TESTS[0], TESTS[0] + 0.3)));
+
+      setLink(links.setup, within(t, BUILD) || within(t, INSTRUCT));
+      setLink(links.tests, within(t, TESTS));
+      setLink(links.record, within(t, RECORD));
+
+      const agentOn = within(t, [INSTRUCT[1] - 0.15, AGENT[1]]);
+      setRow(steps[0].rect, agentOn);
+      steps[0].name.setAttribute("class", agentOn ? "name-on" : "label");
+      const verifierOn = within(t, [TESTS[1] - 0.15, VERIFY[1]]);
+      setRow(steps[1].rect, verifierOn);
+      steps[1].name.setAttribute("class", verifierOn ? "name-on" : "label");
+
+      const rewardShown = ease(seg(t, VERIFY[1] - 0.5, VERIFY[1] - 0.2));
+      const rewardOn = within(t, [VERIFY[1] - 0.5, RECORD[1]]);
+      rewardChip.setAttribute("opacity", rewardShown);
+      rewardText.setAttribute("opacity", rewardShown);
+      rewardChip.setAttribute("class", rewardOn ? "reward-chip-on" : "reward-chip");
+      rewardText.setAttribute("class", rewardOn ? "chip-on" : "chip-text");
+
+      runRows.forEach((row, i) => {
+        const at = RUN_ROWS + i * ROW_STEP;
+        const shown = ease(seg(t, at, at + 0.25));
+        row.g.setAttribute("opacity", 0.4 + 0.6 * shown);
+        row.filled.setAttribute("opacity", shown);
+        row.value.setAttribute("class", within(t, [at, at + ROW_STEP + 0.1]) ? "val-on" : "val");
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

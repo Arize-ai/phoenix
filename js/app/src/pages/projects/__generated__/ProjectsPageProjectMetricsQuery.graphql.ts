@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1277306c3c28f2ed7bc032975716f270>>
+ * @generated SignedSource<<6280120b612e8e11f90b10b4600aa536>>
  * @lightSyntaxTransform
  */
 
@@ -8,6 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
+import { FragmentRefs } from "relay-runtime";
 export type TimeRange = {
   end?: string | null;
   start?: string | null;
@@ -18,9 +19,7 @@ export type ProjectsPageProjectMetricsQuery$variables = {
 };
 export type ProjectsPageProjectMetricsQuery$data = {
   readonly project: {
-    readonly latencyMsP50?: number | null;
-    readonly sessionCount?: number;
-    readonly traceCount?: number;
+    readonly " $fragmentSpreads": FragmentRefs<"ProjectsPageProjectMetricsFragment">;
   };
 };
 export type ProjectsPageProjectMetricsQuery = {
@@ -55,42 +54,7 @@ v2 = {
 },
 v3 = [
   (v2/*:: as any*/)
-],
-v4 = {
-  "kind": "InlineFragment",
-  "selections": [
-    {
-      "alias": null,
-      "args": (v3/*:: as any*/),
-      "kind": "ScalarField",
-      "name": "traceCount",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": (v3/*:: as any*/),
-      "kind": "ScalarField",
-      "name": "sessionCount",
-      "storageKey": null
-    },
-    {
-      "alias": "latencyMsP50",
-      "args": [
-        {
-          "kind": "Literal",
-          "name": "probability",
-          "value": 0.5
-        },
-        (v2/*:: as any*/)
-      ],
-      "kind": "ScalarField",
-      "name": "latencyMsQuantile",
-      "storageKey": null
-    }
-  ],
-  "type": "Project",
-  "abstractKey": null
-};
+];
 return {
   "fragment": {
     "argumentDefinitions": (v0/*:: as any*/),
@@ -106,7 +70,11 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v4/*:: as any*/)
+          {
+            "args": (v3/*:: as any*/),
+            "kind": "FragmentSpread",
+            "name": "ProjectsPageProjectMetricsFragment"
+          }
         ],
         "storageKey": null
       }
@@ -135,7 +103,41 @@ return {
             "name": "__typename",
             "storageKey": null
           },
-          (v4/*:: as any*/),
+          {
+            "kind": "InlineFragment",
+            "selections": [
+              {
+                "alias": null,
+                "args": (v3/*:: as any*/),
+                "kind": "ScalarField",
+                "name": "traceCount",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": (v3/*:: as any*/),
+                "kind": "ScalarField",
+                "name": "sessionCount",
+                "storageKey": null
+              },
+              {
+                "alias": "latencyMsP50",
+                "args": [
+                  {
+                    "kind": "Literal",
+                    "name": "probability",
+                    "value": 0.5
+                  },
+                  (v2/*:: as any*/)
+                ],
+                "kind": "ScalarField",
+                "name": "latencyMsQuantile",
+                "storageKey": null
+              }
+            ],
+            "type": "Project",
+            "abstractKey": null
+          },
           {
             "alias": null,
             "args": null,
@@ -149,16 +151,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "553ac50ff40ac07db72e898c674e3c53",
+    "cacheID": "23c2821f075435e4a85b5a9eceba6376",
     "id": null,
     "metadata": {},
     "name": "ProjectsPageProjectMetricsQuery",
     "operationKind": "query",
-    "text": "query ProjectsPageProjectMetricsQuery(\n  $id: ID!\n  $timeRange: TimeRange!\n) {\n  project: node(id: $id) {\n    __typename\n    ... on Project {\n      traceCount(timeRange: $timeRange)\n      sessionCount(timeRange: $timeRange)\n      latencyMsP50: latencyMsQuantile(probability: 0.5, timeRange: $timeRange)\n    }\n    id\n  }\n}\n"
+    "text": "query ProjectsPageProjectMetricsQuery(\n  $id: ID!\n  $timeRange: TimeRange!\n) {\n  project: node(id: $id) {\n    __typename\n    ...ProjectsPageProjectMetricsFragment_3E0ZE6\n    id\n  }\n}\n\nfragment ProjectsPageProjectMetricsFragment_3E0ZE6 on Project {\n  traceCount(timeRange: $timeRange)\n  sessionCount(timeRange: $timeRange)\n  latencyMsP50: latencyMsQuantile(probability: 0.5, timeRange: $timeRange)\n}\n"
   }
 };
 })();
 
-(node as any).hash = "cf6f06fed15329c04328ddacfbde14d0";
+(node as any).hash = "75d039728bd2554b1bbd9d26cde6d12b";
 
 export default node;

@@ -479,9 +479,22 @@ const TEXT_LENGTHS = [
   { label: "One character", text: "a" },
   { label: "Regular", text: LONG_PROMPT_NAMES[0].name },
   { label: "Long identifier", text: LONG_PROMPT_NAMES[1].name },
+  {
+    label: "Long snake_case",
+    text: "customer_support_escalation_classifier_for_billing_disputes_and_refund_requests_v12",
+  },
+  {
+    label: "Long path",
+    text: "metadata.retrieval.documents[0].document.metadata.source_document_identifier",
+  },
   { label: "Long sentence", text: LONG_PROMPT_NAMES[2].name },
 ];
 
+/**
+ * Items wrap within the menu. A line breaks at a space or hyphen, or after an
+ * identifier's `_`, `.`, `/` or `:`, and between characters only when a
+ * segment is longer than a line.
+ */
 export const ContentLength: Story = {
   tags: ["!dev"],
   render: () => (

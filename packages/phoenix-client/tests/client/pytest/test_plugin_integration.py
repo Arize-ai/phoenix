@@ -34,7 +34,7 @@ def test_offline_mode_makes_no_client(
     # Make client construction fatal so any network attempt fails the inner run loudly.
     pytester.makeconftest(
         """
-        import phoenix.client.pytest.plugin as plugin
+        import phoenix.client.pytest._plugin as plugin
 
         def pytest_configure(config):
             def _boom():
@@ -75,7 +75,7 @@ def test_end_to_end_records_runs_and_pass_annotation(pytester: pytest.Pytester) 
     `pass` annotation derived from the assertion outcome."""
     pytester.makeconftest(
         """
-        import phoenix.client.pytest.plugin as plugin
+        import phoenix.client.pytest._plugin as plugin
 
         class _FakeDataset:
             id = "Dataset:1"
@@ -183,7 +183,7 @@ def test_marker_metadata_reaches_created_dataset_and_experiment(
         import json
         import os
 
-        import phoenix.client.pytest.plugin as plugin
+        import phoenix.client.pytest._plugin as plugin
 
         class _FakeDataset:
             id = "Dataset:1"
@@ -301,7 +301,7 @@ def test_failing_test_records_run_with_error(pytester: pytest.Pytester) -> None:
     pytester.makeconftest(
         """
         import json, os
-        import phoenix.client.pytest.plugin as plugin
+        import phoenix.client.pytest._plugin as plugin
 
         class _FakeDataset:
             id = "Dataset:1"
@@ -377,7 +377,7 @@ def test_repetitions_expand_to_distinct_runs(
     pytester.makeconftest(
         """
         import json, os
-        import phoenix.client.pytest.plugin as plugin
+        import phoenix.client.pytest._plugin as plugin
 
         class _FakeDataset:
             id = "Dataset:1"; version_id = "Version:1"
@@ -459,7 +459,7 @@ def test_hoisted_marker_evaluators_record_annotations(pytester: pytest.Pytester)
     pytester.makeconftest(
         """
         import json, os
-        import phoenix.client.pytest.plugin as plugin
+        import phoenix.client.pytest._plugin as plugin
 
         class _FakeDataset:
             id = "Dataset:1"; version_id = "Version:1"
@@ -531,7 +531,7 @@ def test_hoisted_marker_evaluators_record_annotations(pytester: pytest.Pytester)
 # (error set, no result) can be distinguished from a scored one.
 _ERRORED_EVAL_CONFTEST = """
 import json, os
-import phoenix.client.pytest.plugin as plugin
+import phoenix.client.pytest._plugin as plugin
 
 class _FakeDataset:
     id = "Dataset:1"; version_id = "Version:1"
@@ -680,7 +680,7 @@ def test_hoisted_evaluator_input_field_receives_param_mapping(
 # project_name so the suite tracer is built.
 _TRACING_CONFTEST = """
 import json, os
-import phoenix.client.pytest.plugin as plugin
+import phoenix.client.pytest._plugin as plugin
 
 class _Http:
     base_url = ""
@@ -849,8 +849,8 @@ def test_offline_builds_no_tracer(
     pytester.makeconftest(
         """
         import builtins
-        import phoenix.client.pytest.plugin as plugin
-        import phoenix.client.pytest.tracing as tracing
+        import phoenix.client.pytest._plugin as plugin
+        import phoenix.client.pytest._tracing as tracing
         from opentelemetry import trace
 
         def pytest_configure(config):
@@ -872,7 +872,7 @@ def test_offline_builds_no_tracer(
         import pytest
         import phoenix.client.pytest as px
         from opentelemetry import trace
-        from phoenix.client.pytest.context import current_run
+        from phoenix.client.pytest._context import current_run
 
         def offline_eval(output, **_):
             assert trace.get_tracer_provider() is builtins._phoenix_original_provider
@@ -898,7 +898,7 @@ def test_offline_builds_no_tracer(
 # status/events. The appended ``pytest_unconfigure`` dumps spans and shadows the trace.json one.
 _SPAN_CAPTURE_HEADER = """
 import builtins
-import phoenix.client.pytest.tracing as _tracing
+import phoenix.client.pytest._tracing as _tracing
 from opentelemetry import trace as _trace
 from opentelemetry.sdk import trace as _trace_sdk
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor as _SSP
@@ -1053,7 +1053,7 @@ def test_task_and_evaluator_spans_use_separate_provider_lifecycles(
         import pytest
         import phoenix.client.pytest as px
         from opentelemetry import trace
-        from phoenix.client.pytest.context import current_run
+        from phoenix.client.pytest._context import current_run
 
         def _evaluator_child(name):
             global_provider = trace.get_tracer_provider()
@@ -1260,7 +1260,7 @@ def test_failing_test_output_carries_trace_id(pytester: pytest.Pytester) -> None
 
 _XDIST_CONFTEST = """
 import json, os
-import phoenix.client.pytest.plugin as plugin
+import phoenix.client.pytest._plugin as plugin
 
 class _FakeDataset:
     id = "Dataset:1"; version_id = "Version:1"
@@ -1357,7 +1357,7 @@ def test_xdist_records_runs_via_controller_bootstrap(pytester: pytest.Pytester) 
 
 _OUTCOMES_CONFTEST = """
 import json, os
-import phoenix.client.pytest.plugin as plugin
+import phoenix.client.pytest._plugin as plugin
 
 class _FakeDataset:
     id = "Dataset:1"; version_id = "Version:1"
@@ -1452,7 +1452,7 @@ def test_skip_and_xfail_outcomes_are_not_mislabeled(pytester: pytest.Pytester) -
 
 _PHASES_CONFTEST = """
 import json, os
-import phoenix.client.pytest.plugin as plugin
+import phoenix.client.pytest._plugin as plugin
 
 class _FakeDataset:
     id = "Dataset:1"; version_id = "Version:1"
@@ -1566,7 +1566,7 @@ def test_teardown_failure_downgrades_run_to_fail(pytester: pytest.Pytester) -> N
 _DUP_CONFTEST = """
 import json, os
 import httpx
-import phoenix.client.pytest.plugin as plugin
+import phoenix.client.pytest._plugin as plugin
 
 class _FakeDataset:
     id = "Dataset:1"; version_id = "Version:1"

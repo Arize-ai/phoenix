@@ -65,6 +65,10 @@ const viewportModalOverlayCSS = css`
 
 const viewportModalCSS = css`
   ${centeredModalCSS};
+  // The viewport modal plane spans the top navigation, and the assistant
+  // control there paints above viewport modals. Every size keeps the
+  // fullscreen block margin so a tall dialog never starts under the nav.
+  --modal-block-margin: var(--global-dimension-size-600);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -84,6 +88,7 @@ export type ViewportModalOverlayProps = Omit<
 > & {
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
+  shouldClose?: () => boolean;
 };
 
 /**
@@ -102,6 +107,7 @@ export function ViewportModalOverlay({
   isOpen,
   onOpenChange,
   ref,
+  shouldClose,
   shouldCloseOnInteractOutside,
   ...domProps
 }: ViewportModalOverlayProps) {
@@ -119,6 +125,7 @@ export function ViewportModalOverlay({
       isDismissable={isDismissable}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       ref={ref}
+      shouldClose={shouldClose}
       shouldCloseOnInteractOutside={shouldCloseOnInteractOutside}
       state={state}
     >
@@ -133,6 +140,7 @@ function ViewportModalOverlayInner({
   isDismissable,
   isKeyboardDismissDisabled,
   ref,
+  shouldClose,
   shouldCloseOnInteractOutside,
   state,
   style,
@@ -142,6 +150,7 @@ function ViewportModalOverlayInner({
   isDismissable: boolean;
   isKeyboardDismissDisabled: boolean;
   ref?: Ref<HTMLDivElement>;
+  shouldClose?: () => boolean;
   shouldCloseOnInteractOutside?: (target: Element) => boolean;
   state: OverlayTriggerState;
   style?: AriaModalOverlayProps["style"];
@@ -184,6 +193,7 @@ function ViewportModalOverlayInner({
   }, [registerViewportOverlay, unregisterViewportOverlay]);
 
   const close = () => {
+    if (shouldClose && !shouldClose()) return;
     // Release the frame's blocked state synchronously so the regions it
     // stamped `inert` are interactive again before focus restoration runs.
     if (registrationRef.current && unregisterViewportOverlay) {

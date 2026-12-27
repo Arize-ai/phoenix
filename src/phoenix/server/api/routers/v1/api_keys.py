@@ -59,7 +59,7 @@ from phoenix.server.types import (
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(tags=["api_keys"])
+router = APIRouter(tags=["api_keys"], dependencies=[Depends(require_auth_enabled)])
 
 # The node names used by the GraphQL schema for the two flavors of API key. Reusing them
 # here keeps the GlobalIDs returned by REST interchangeable with the ones the UI already
@@ -287,7 +287,6 @@ def reject_system_api_key(request: Request) -> None:
         "The keys themselves are not recoverable and are never included in the response."
     ),
     response_description="The authenticated user's API keys.",
-    dependencies=[Depends(require_auth_enabled)],
     responses=add_errors_to_responses([401]),
     response_model_by_alias=True,
     response_model_exclude_unset=True,
@@ -317,7 +316,7 @@ async def list_user_api_keys(request: Request) -> GetApiKeysResponseBody:
         "System API keys are excluded. Restricted to admins."
     ),
     response_description="A paginated list of user API keys and their owners.",
-    dependencies=[Depends(require_auth_enabled), Depends(require_admin)],
+    dependencies=[Depends(require_admin)],
     responses=add_errors_to_responses([401, 422]),
     response_model_by_alias=True,
     response_model_exclude_unset=True,
@@ -372,7 +371,7 @@ async def list_all_user_api_keys(
     ),
     response_description="The newly created API key, including the key itself.",
     status_code=201,
-    dependencies=[Depends(require_auth_enabled), Depends(is_not_locked)],
+    dependencies=[Depends(is_not_locked)],
     responses=add_errors_to_responses([401, 422, 507]),
     response_model_by_alias=True,
     response_model_exclude_unset=True,
@@ -406,7 +405,7 @@ async def create_user_api_key(
     ),
     response_description="No content returned on successful deletion.",
     status_code=204,
-    dependencies=[Depends(require_auth_enabled), Depends(reject_system_api_key)],
+    dependencies=[Depends(reject_system_api_key)],
     responses=add_errors_to_responses(
         [
             401,
@@ -458,7 +457,7 @@ async def delete_user_api_key(
         "recoverable and are never included in the response."
     ),
     response_description="The system API keys.",
-    dependencies=[Depends(require_auth_enabled), Depends(require_admin)],
+    dependencies=[Depends(require_admin)],
     responses=add_errors_to_responses([401]),
     response_model_by_alias=True,
     response_model_exclude_unset=True,
@@ -492,7 +491,6 @@ async def list_system_api_keys(request: Request) -> GetApiKeysResponseBody:
     response_description="The newly created system API key, including the key itself.",
     status_code=201,
     dependencies=[
-        Depends(require_auth_enabled),
         Depends(require_admin),
         Depends(require_session_or_admin_secret),
         Depends(is_not_locked),
@@ -531,7 +529,7 @@ async def create_system_api_key(
     ),
     response_description="No content returned on successful deletion.",
     status_code=204,
-    dependencies=[Depends(require_auth_enabled), Depends(require_admin)],
+    dependencies=[Depends(require_admin)],
     responses=add_errors_to_responses(
         [
             401,

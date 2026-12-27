@@ -113,31 +113,52 @@ export interface ResolveDatasetIdOptions {
   /**
    * Dataset identifier to resolve.
    *
-   * Phoenix dataset IDs are hex-encoded strings. If `datasetIdentifier` looks like a hex string,
-   * it's treated as an ID; otherwise it's treated as a name and resolved via the API.
+   * Phoenix dataset IDs are Relay GlobalIDs: base64-encoded `"<Type>:<id>"` strings
+   * (e.g. `"RGF0YXNldDox"` for `Dataset:1`). If `datasetIdentifier` looks like a GlobalID
+   * (or a legacy hex string), it's treated as an ID; otherwise it's resolved as a name.
    */
   datasetIdentifier: string;
 }
 
 function looksLikePhoenixDatasetId(datasetIdentifier: string): boolean {
-  // Dataset IDs are hex-encoded strings (e.g., "a1b2c3d4e5f6...")
   const trimmed = datasetIdentifier.trim();
   if (!trimmed) return false;
 
-  // Check if the string is a valid hex string (only 0-9, a-f, A-F)
-  return /^[0-9a-fA-F]+$/.test(trimmed);
+  // Legacy hex-encoded IDs (e.g., "a1b2c3d4e5f6..."), kept for backwards compatibility.
+  if (/^[0-9a-fA-F]+$/.test(trimmed)) return true;
+
+  // The server issues dataset IDs as Relay GlobalIDs: base64("Dataset:<int>"),
+  // e.g. "RGF0YXNldDox" -> "Dataset:1".
+  return isBase64DatasetGlobalId(trimmed);
+}
+
+function isBase64DatasetGlobalId(value: string): boolean {
+  if (value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    return false;
+  }
+  const decoded = Buffer.from(value, "base64").toString("utf8");
+  // A dataset GlobalID decodes to "Dataset:<int>": the server's Dataset node has
+  // an integer row id, so no other type name or id shape can be a dataset ID.
+  // Narrower than a generic "<Type>:<id>" so that another type's GlobalID (e.g.
+  // "Experiment:1") and names that happen to base64-decode fall through to name
+  // resolution instead of being sent to /v1/datasets/{id}.
+  return /^Dataset:\d+$/.test(decoded);
 }
 
 /**
  * Resolve dataset identifier to dataset ID
- * If the identifier looks like a Phoenix dataset ID (hex string), returns it as-is; otherwise fetches by name.
+ * If the identifier looks like a Phoenix dataset ID (a base64 GlobalID or a legacy hex
+ * string), returns it as-is; otherwise fetches the dataset by name.
  */
 export async function resolveDatasetId({
   client,
   datasetIdentifier,
 }: ResolveDatasetIdOptions): Promise<string> {
   if (looksLikePhoenixDatasetId(datasetIdentifier)) {
-    return datasetIdentifier;
+    // looksLikePhoenixDatasetId trims before matching, so return the trimmed
+    // value — the ID is interpolated into a request path and must not carry
+    // surrounding whitespace.
+    return datasetIdentifier.trim();
   }
 
   // Otherwise, fetch the dataset by name to get its ID

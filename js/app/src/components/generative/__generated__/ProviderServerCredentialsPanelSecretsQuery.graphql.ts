@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9ff5c1a4b936938150eb0e518031ccfe>>
+ * @generated SignedSource<<e651b2b193d5fcfa7c15cdbe602c2ee5>>
  * @lightSyntaxTransform
  */
 
@@ -45,6 +45,11 @@ var v0 = [
   }
 ],
 v1 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
+  },
   {
     "kind": "Variable",
     "name": "keys",
@@ -201,16 +206,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "8ad50d7bc3e7cc20678d5cfc8b7584b4",
+    "cacheID": "b225ff0fe74bada8a630b30553eb14a2",
     "id": null,
     "metadata": {},
     "name": "ProviderServerCredentialsPanelSecretsQuery",
     "operationKind": "query",
-    "text": "query ProviderServerCredentialsPanelSecretsQuery(\n  $secretKeys: [String!]!\n) {\n  secrets(keys: $secretKeys) {\n    edges {\n      node {\n        key\n        value {\n          __typename\n          ... on DecryptedSecret {\n            value\n          }\n          ... on UnparsableSecret {\n            parseError\n          }\n        }\n        id\n      }\n    }\n  }\n}\n"
+    "text": "query ProviderServerCredentialsPanelSecretsQuery(\n  $secretKeys: [String!]!\n) {\n  secrets(first: 1000, keys: $secretKeys) {\n    edges {\n      node {\n        key\n        value {\n          __typename\n          ... on DecryptedSecret {\n            value\n          }\n          ... on UnparsableSecret {\n            parseError\n          }\n        }\n        id\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "76249629a41742e8efbd25a0370219b7";
+(node as any).hash = "9be9d2fe61e6df81501f202c206906d7";
 
 export default node;

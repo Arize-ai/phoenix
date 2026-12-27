@@ -1,5 +1,9 @@
 <skills>
+{% if skills_extension %}
+  <description>Skills carry task-specific instructions for working with Phoenix. If you find yourself working on a task that is relevant to one of the skills below, load that skill first: through your host's MCP skill support if it lists that skill from this server (at `skill://<name>/SKILL.md`), otherwise by calling `load_skill`.</description>
+{% else %}
   <description>Skills carry task-specific instructions for working with Phoenix. If you find yourself working on a task that is relevant to one of the skills below, call `load_skill` to read instructions for that particular skill.</description>
+{% endif %}
   <available_skills>
 {% for skill in skills %}
     <skill>

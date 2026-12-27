@@ -34,6 +34,7 @@ export function AgentWebAccessSettings() {
       {/* Web access is env-only — the system settings section cannot enable it. */}
       {!isWebAccessEnabled ? (
         <SystemSettingsWarning
+          settingsTabId="tools"
           isAdmin={isAdmin}
           adminMessage={
             <>

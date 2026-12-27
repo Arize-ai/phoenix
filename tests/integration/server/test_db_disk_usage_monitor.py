@@ -337,7 +337,7 @@ class TestDbDiskUsageMonitor:
         # Read queries don't consume database storage, so they should
         # continue to work normally for monitoring and troubleshooting.
         for field in ["datasets", "projects", "prompts", "users"]:
-            query = "{" + field + "{__typename}}"
+            query = "{" + field + "(first:1){__typename}}"
             _gql(_app, access_token, query=query)
 
         # ========================================================================

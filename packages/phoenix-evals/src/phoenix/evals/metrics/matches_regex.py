@@ -10,6 +10,10 @@ from pydantic import BaseModel, Field
 
 from ..evaluators import EvalInput, Evaluator, Score
 
+__all__ = [
+    "MatchesRegex",
+]
+
 
 class MatchesRegex(Evaluator):
     """Evaluates whether text output matches a specified regular expression pattern.

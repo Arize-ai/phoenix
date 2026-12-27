@@ -62,7 +62,10 @@ async def test_annotating_a_trace(
     db: DbSessionFactory,
     project_with_a_single_trace_and_span: Any,
 ) -> None:
-    trace_gid = GlobalID("Trace", "1")
+    async with db() as session:
+        trace_rowid = await session.scalar(select(models.Trace.id))
+    assert trace_rowid is not None
+    trace_gid = GlobalID("Trace", str(trace_rowid))
     response = await gql_client.execute(
         query="""
             mutation AddTraceAnnotation($input: [CreateTraceAnnotationInput!]!) {

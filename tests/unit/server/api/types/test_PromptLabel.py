@@ -46,7 +46,7 @@ async def test_usage_count_resolver_returns_correct_counts(
 ) -> None:
     query = """
       query {
-        promptLabels {
+        promptLabels(first: 50) {
           edges {
             node {
               name
