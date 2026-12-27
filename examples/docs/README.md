@@ -13,6 +13,7 @@ The examples use the Phoenix packages from this checkout: Python through the pat
 | Page | Python | TypeScript |
 | --- | --- | --- |
 | [Set up tracing](https://arize.com/docs/phoenix/get-started/get-started-tracing) | `quickstarts/python/observe.py` | `js/examples/docs/quickstarts/instrumentation.ts`, `app.ts` |
+| [Tag a prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt) | | `js/examples/docs/quickstarts/tagPrompt.ts` |
 | [Run experiments](https://arize.com/docs/phoenix/get-started/get-started-experiments) | `quickstarts/python/evaluate.py` | `js/examples/docs/quickstarts/evaluate.ts` |
 | [Evaluate a Prompt Change in Code](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change) | `quickstarts/python/experiment.py` | `js/examples/docs/quickstarts/experiment.ts` |
 
