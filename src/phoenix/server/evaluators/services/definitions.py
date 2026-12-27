@@ -477,6 +477,8 @@ async def create_llm_definition(
         prompt_version = await _new_evaluator_prompt(
             session, prompt_source.content, name=naming, description=description
         )
+    if prompt_version.tools is None:
+        raise BadRequest("Evaluator prompts require tools")
     evaluator = models.LLMEvaluator(
         name=name,
         description=description,

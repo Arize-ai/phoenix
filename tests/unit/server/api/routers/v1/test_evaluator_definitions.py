@@ -542,6 +542,60 @@ async def test_code_definition_input_schema_round_trip(
     }
 
 
+async def test_create_llm_evaluator_requires_prompt_tools(
+    httpx_client: httpx.AsyncClient,
+    db: DbSessionFactory,
+) -> None:
+    """A prompt version with no tools cannot become an LLM evaluator: the same
+    requirement that fails at run time is enforced at create, as 422."""
+    async with db() as session:
+        version = models.PromptVersion(
+            template_type=PromptTemplateType.CHAT,
+            template_format=PromptTemplateFormat.MUSTACHE,
+            template=PromptChatTemplate(
+                type="chat", messages=[PromptMessage(role="user", content="Judge {{output}}")]
+            ),
+            invocation_parameters=PromptOpenAIInvocationParameters(
+                type="openai", openai=PromptOpenAIInvocationParametersContent()
+            ),
+            model_provider=ModelProvider.OPENAI,
+            model_name="gpt-4",
+            metadata_={},
+        )
+        prompt = models.Prompt(
+            name=IdentifierModel.model_validate(f"no-tools-{token_hex(4)}"),
+            prompt_versions=[version],
+        )
+        session.add(prompt)
+        await session.flush()
+        prompt_version_id = str(GlobalID("PromptVersion", str(version.id)))
+
+    response = await httpx_client.post(
+        "v1/evaluators",
+        json={
+            "type": "llm",
+            "name": f"no-tools-eval-{token_hex(4)}",
+            "prompt": {"selector": {"type": "version", "prompt_version_id": prompt_version_id}},
+            "output_configs": [
+                {
+                    "type": "CATEGORICAL",
+                    "name": "correctness",
+                    "optimization_direction": "MAXIMIZE",
+                    "values": [
+                        {"label": "correct", "score": 1.0},
+                        {"label": "incorrect", "score": 0.0},
+                    ],
+                }
+            ],
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.headers["content-type"] == "application/problem+json"
+    problem = response.json()
+    assert problem["code"] == "invalid_argument"
+    assert "Evaluator prompts require tools" in problem["detail"]
+
+
 async def test_llm_definition_input_schema_round_trip(
     httpx_client: httpx.AsyncClient,
     correctness_llm_evaluator: models.LLMEvaluator,
