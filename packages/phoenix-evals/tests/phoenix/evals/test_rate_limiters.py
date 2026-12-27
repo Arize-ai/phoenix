@@ -616,3 +616,37 @@ async def test_alimit_retries_after_slow_rate_reduction():
 
     assert num_calls == 2
     assert limiter._throttler.rate < 0.05
+
+
+async def test_alimit_concurrent_waiters_all_complete_at_slow_rate():
+    limiter = RateLimiter(
+        initial_per_second_request_rate=0.3,
+        rate_increase_factor=0,
+        cooldown_seconds=0,
+    )
+
+    @limiter.alimit
+    async def work(index: int) -> int:
+        return index
+
+    # The bucket starts with one token, so the fifth concurrent caller waits
+    # for four refills at 0.3 RPS, roughly 13 seconds. A default wait budget
+    # sized for a single refill (max(10, 2 / 0.3) seconds) expired first and
+    # raised UnavailableTokensError, failing a task that completed before.
+    # With no explicit deadline, queued waiters wait for their token instead.
+    # A fake clock keeps the test fast: sleeping advances the clock the
+    # bucket reads and yields to the other waiters.
+    clock = [time.time()]
+    real_sleep = asyncio.sleep
+
+    async def fake_sleep(duration: float) -> None:
+        clock[0] += duration
+        await real_sleep(0)
+
+    with (
+        mock.patch("time.time", side_effect=lambda: clock[0]),
+        mock.patch("asyncio.sleep", side_effect=fake_sleep),
+    ):
+        results = await asyncio.gather(*(work(index) for index in range(5)))
+
+    assert sorted(results) == [0, 1, 2, 3, 4]

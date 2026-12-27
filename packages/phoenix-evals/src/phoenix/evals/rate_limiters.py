@@ -173,30 +173,19 @@ class AdaptiveTokenBucket:
             raise UnavailableTokensError
         self.tokens -= 1
 
-    def _effective_max_wait_time(
-        self,
-        max_wait_time: Optional[float],
-        default_max_wait_time: float,
-    ) -> float:
-        if max_wait_time is not None:
-            return max_wait_time
-        # Refilling one token from empty takes 1 / rate seconds, so a fixed
-        # default shorter than that would expire before any token can arrive
-        # at slow rates. Allow at least twice the refill interval.
-        return max(default_max_wait_time, 2 / self.rate)
-
     def wait_until_ready(
         self,
         max_wait_time: Optional[float] = None,
     ) -> None:
         """Block until a token is available and consume it.
 
-        Raises UnavailableTokensError if no token arrives within max_wait_time
-        seconds, rather than returning as if a token had been consumed. When
-        max_wait_time is omitted, waits at least 300 seconds and at least twice
-        the time needed to refill one token at the current rate.
+        When max_wait_time is omitted, waits until a token arrives. The rate
+        is positive and the bucket can always hold at least one token, so a
+        token eventually arrives even when many callers are queued ahead.
+        Raises UnavailableTokensError only when an explicit max_wait_time
+        deadline passes with no token, rather than returning as if a token
+        had been consumed.
         """
-        effective_max_wait_time = self._effective_max_wait_time(max_wait_time, 300)
         start = time.time()
         while True:
             try:
@@ -204,7 +193,10 @@ class AdaptiveTokenBucket:
                 self.make_request_if_ready()
                 return
             except UnavailableTokensError:
-                remaining_wait_time = effective_max_wait_time - (time.time() - start)
+                if max_wait_time is None:
+                    time.sleep(0.1 / self.rate)
+                    continue
+                remaining_wait_time = max_wait_time - (time.time() - start)
                 if remaining_wait_time <= 0:
                     raise
                 time.sleep(min(0.1 / self.rate, remaining_wait_time))
@@ -215,13 +207,16 @@ class AdaptiveTokenBucket:
     ) -> None:
         """Wait until a token is available and consume it.
 
-        Raises UnavailableTokensError if no token arrives within max_wait_time
-        seconds, rather than returning as if a token had been consumed. When
-        max_wait_time is omitted, waits at least 10 seconds and at least twice
-        the time needed to refill one token at the current rate, so slow rates
-        below 0.1 RPS still get their token instead of timing out early.
+        When max_wait_time is omitted, waits until a token arrives. The rate
+        is positive and the bucket can always hold at least one token, so a
+        token eventually arrives even when many callers are queued ahead.
+        Any fixed default deadline would only cover a bounded number of
+        waiters: at 0.3 RPS, for example, the fifth concurrent caller needs
+        longer than a budget sized for one refill. Raises
+        UnavailableTokensError only when an explicit max_wait_time deadline
+        passes with no token, rather than returning as if a token had been
+        consumed.
         """
-        effective_max_wait_time = self._effective_max_wait_time(max_wait_time, 10)
         start = time.time()
         while True:
             try:
@@ -229,7 +224,10 @@ class AdaptiveTokenBucket:
                 self.make_request_if_ready()
                 return
             except UnavailableTokensError:
-                remaining_wait_time = effective_max_wait_time - (time.time() - start)
+                if max_wait_time is None:
+                    await asyncio.sleep(0.1 / self.rate)
+                    continue
+                remaining_wait_time = max_wait_time - (time.time() - start)
                 if remaining_wait_time <= 0:
                     raise
                 await asyncio.sleep(min(0.1 / self.rate, remaining_wait_time))
