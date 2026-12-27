@@ -27,12 +27,20 @@ import {
   DialogTitleExtra,
 } from "@phoenix/components/core/dialog";
 import { toDecisionVersionInput } from "@phoenix/components/playground/savedDecisionUtils";
-import { DEFAULT_PROMPT_VERSION_TAGS } from "@phoenix/constants";
+import {
+  DEFAULT_PROMPT_VERSION_TAGS,
+  IDENTIFIER_DESCRIPTION,
+} from "@phoenix/constants";
 import { useNotifySuccess } from "@phoenix/contexts";
 import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
+import { TransformingInputController } from "@phoenix/hooks/useTransformingInput";
 import { getPlaygroundInstancesWithDecisionPrompts } from "@phoenix/store/playground/selectors";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
-import { validateIdentifier } from "@phoenix/utils/identifierUtils";
+import {
+  transformIdentifierInput,
+  trimIdentifierSeparators,
+  validateIdentifier,
+} from "@phoenix/utils/identifierUtils";
 
 import type { SaveDecisionDialogCreateMutation } from "./__generated__/SaveDecisionDialogCreateMutation.graphql";
 import type { SaveDecisionDialogQuery } from "./__generated__/SaveDecisionDialogQuery.graphql";
@@ -122,6 +130,7 @@ function SaveDecisionForm({
   const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(
     loadedDecision?.id ?? null
   );
+  const [isNameFocused, setIsNameFocused] = useState(false);
   const selectedDecision = decisions.find(
     (decision) => decision.id === selectedDecisionId
   );
@@ -288,44 +297,63 @@ function SaveDecisionForm({
             control={control}
             rules={{ validate: validateIdentifier }}
             render={({ field: { onBlur, onChange, value }, fieldState }) => (
-              <ComboBox
-                label="Decision"
-                description="The decision to add a version to, or a new decision's name"
-                placeholder="Select or enter a new decision name"
-                isRequired
-                allowsCustomValue
-                menuTrigger="focus"
-                width="100%"
-                defaultItems={decisions}
-                selectedKey={selectedDecisionId}
-                inputValue={value}
-                onBlur={onBlur}
-                onInputChange={(value) => {
+              <TransformingInputController
+                value={value}
+                onValueChange={(value) => {
                   onChange(value);
                   const match = decisions.find(
                     (decision) => decision.name === value
                   );
                   setSelectedDecisionId(match?.id ?? null);
                 }}
-                onSelectionChange={(key) => {
-                  const match = decisions.find(
-                    (decision) => decision.id === key
-                  );
-                  setSelectedDecisionId(match?.id ?? null);
-                  if (match) onChange(match.name);
-                }}
-                errorMessage={fieldState.error?.message}
+                transformValue={transformIdentifierInput}
+                finalizeValue={trimIdentifierSeparators}
               >
-                {(decision) => (
-                  <ComboBoxItem
-                    key={decision.id}
-                    id={decision.id}
-                    textValue={decision.name}
+                {(transformingInput) => (
+                  <ComboBox
+                    label="Decision"
+                    description={`Select a decision, or enter a new name. ${IDENTIFIER_DESCRIPTION}`}
+                    placeholder="Select or enter a new decision name"
+                    isRequired
+                    allowsCustomValue
+                    menuTrigger="focus"
+                    width="100%"
+                    defaultItems={decisions}
+                    selectedKey={selectedDecisionId}
+                    inputValue={transformingInput.displayValue}
+                    onInputChange={transformingInput.handleValueChange}
+                    inputProps={transformingInput.inputProps}
+                    onFocus={() => setIsNameFocused(true)}
+                    onBlur={() => {
+                      setIsNameFocused(false);
+                      transformingInput.handleBlur();
+                      onBlur();
+                    }}
+                    onSelectionChange={(key) => {
+                      const match = decisions.find(
+                        (decision) => decision.id === key
+                      );
+                      setSelectedDecisionId(match?.id ?? null);
+                      if (match) onChange(match.name);
+                    }}
+                    errorMessage={
+                      fieldState.isTouched && !isNameFocused
+                        ? fieldState.error?.message
+                        : undefined
+                    }
                   >
-                    {decision.name}
-                  </ComboBoxItem>
+                    {(decision) => (
+                      <ComboBoxItem
+                        key={decision.id}
+                        id={decision.id}
+                        textValue={decision.name}
+                      >
+                        {decision.name}
+                      </ComboBoxItem>
+                    )}
+                  </ComboBox>
                 )}
-              </ComboBox>
+              </TransformingInputController>
             )}
           />
           <Controller
