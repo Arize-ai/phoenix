@@ -164,8 +164,14 @@ def register(
 
     # Handle API key by adding to headers
     if api_key:
-        if headers is None:
-            headers = {}
+        if not headers:
+            # Seed from the environment so the synthesized authorization header
+            # does not suppress PHOENIX_CLIENT_HEADERS in the exporter, which
+            # only reads them when no headers are passed. Lowercasing the keys
+            # lets the explicit api_key win over an env authorization header.
+            headers = {
+                key.lower(): value for key, value in (get_env_client_headers() or {}).items()
+            }
         else:
             headers = headers.copy()  # Don't modify the original dict
         headers["authorization"] = f"Bearer {api_key}"
