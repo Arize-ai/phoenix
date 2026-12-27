@@ -83,7 +83,9 @@ Clone a prompt to change it without changes to the original version. Cloning is 
 3. Keep the clone as a separate prompt, or merge your changes back into the main prompt.
 4. To merge, load the cloned prompt in the Playground and save it as the main prompt.
 
-### Adding prompt labels
+### Adding labels and metadata
+
+#### Prompt labels
 
 Prompt labels organize prompts in the prompt list. A label applies to the prompt, not to a version.
 
@@ -97,7 +99,7 @@ To assign labels to a prompt, open the prompt details and click the edit labels 
 
 The prompt list and the prompt details show the labels. To filter the prompt list, click a label or use the **Labels** filter.
 
-### Adding prompt and version metadata
+#### Prompt and version metadata
 
 <Info>
 Prompt version metadata requires a Phoenix server on **20.10.0** or newer.
@@ -105,7 +107,7 @@ Prompt version metadata requires a Phoenix server on **20.10.0** or newer.
 
 Metadata is an arbitrary JSON object. Prompt metadata belongs to the prompt and is the same for all versions. Prompt version metadata belongs to one version of the prompt. Use prompt metadata for values such as the team or use case. Use prompt version metadata for values such as the agent or dependencies that the version was built for.
 
-In the **Create Prompt from Template** dialog, the **Metadata** field sets prompt metadata for a new prompt. If you select an existing prompt, the **Metadata** field sets prompt version metadata for the new version. The field starts with the metadata of the latest version.
+In the **Create Prompt from Template** dialog, the **Metadata** field sets prompt metadata for a new prompt. If you select an existing prompt, the **Metadata** field sets prompt version metadata for the new version.
 
 To edit prompt metadata, open the prompt details and click the settings button beside **Metadata**. In the **Edit Prompt Details** dialog, edit the **Metadata** field and click **Save**. The prompt details page shows prompt metadata in the **Metadata** section. The prompt version details page shows prompt version metadata in the **Metadata** card.
 
@@ -152,7 +154,7 @@ The Python and TypeScript phoenix-client packages are in early development. Some
     )
     ```
 
-    Pass `prompt_metadata` to `prompts.create()` for prompt metadata, and pass `metadata` to `PromptVersion()` for prompt version metadata. `prompts.create()` sets `prompt_metadata` only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `prompts.update()`.
+    Pass `prompt_metadata` to `prompts.create()` for prompt metadata, and pass `metadata` to `PromptVersion()` for prompt version metadata. If your Phoenix server is older than 20.10.0, leave `metadata` out of `PromptVersion()`. `prompts.create()` sets `prompt_metadata` only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `prompts.update()`.
 
     To get a stored prompt, use its name. By default, the client gets the latest version. To get a specific version, use a version ID or a tag.
 
@@ -200,7 +202,7 @@ The Python and TypeScript phoenix-client packages are in early development. Some
     });
     ```
 
-    Pass `metadata` to `createPrompt()` for prompt metadata, and pass `metadata` to `promptVersion()` for prompt version metadata. `createPrompt()` sets prompt metadata only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `updatePrompt()`.
+    Pass `metadata` to `createPrompt()` for prompt metadata, and pass `metadata` to `promptVersion()` for prompt version metadata. If your Phoenix server is older than 20.10.0, leave `metadata` out of `promptVersion()`. `createPrompt()` sets prompt metadata only when Phoenix creates the prompt. To update prompt metadata on an existing prompt, use `updatePrompt()`.
 
     To get a stored prompt, use its name. By default, the client gets the latest version. To get a specific version, use a version ID or a tag.
 
