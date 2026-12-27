@@ -175,33 +175,38 @@ export const CloneDecisionDialog = ({
                           transformValue={transformIdentifierInput}
                           finalizeValue={trimIdentifierSeparators}
                         >
-                          {(transformingInput) => (
-                            <TextField
-                              isInvalid={!!displayedError?.message}
-                              name="name"
-                              value={transformingInput.displayValue}
-                              onChange={transformingInput.handleValueChange}
-                              onFocus={() => setIsNameFocused(true)}
-                              onBlur={() => {
-                                setIsNameFocused(false);
-                                transformingInput.handleBlur();
-                                onBlur();
-                              }}
-                              isDisabled={disabled}
-                            >
-                              <Label>Name</Label>
-                              <Input
-                                {...transformingInput.inputProps}
-                                type="text"
-                              />
-                              {!displayedError && (
-                                <Text slot="description">
-                                  {IDENTIFIER_DESCRIPTION}
-                                </Text>
-                              )}
-                              <FieldError>{displayedError?.message}</FieldError>
-                            </TextField>
-                          )}
+                          {(transformingInput) => {
+                            const handleNameBlur = () => {
+                              setIsNameFocused(false);
+                              transformingInput.handleBlur();
+                              onBlur();
+                            };
+                            return (
+                              <TextField
+                                isInvalid={!!displayedError?.message}
+                                name="name"
+                                value={transformingInput.displayValue}
+                                onChange={transformingInput.handleValueChange}
+                                onFocus={() => setIsNameFocused(true)}
+                                onBlur={handleNameBlur}
+                                isDisabled={disabled}
+                              >
+                                <Label>Name</Label>
+                                <Input
+                                  {...transformingInput.inputProps}
+                                  type="text"
+                                />
+                                {!displayedError && (
+                                  <Text slot="description">
+                                    {IDENTIFIER_DESCRIPTION}
+                                  </Text>
+                                )}
+                                <FieldError>
+                                  {displayedError?.message}
+                                </FieldError>
+                              </TextField>
+                            );
+                          }}
                         </TransformingInputController>
                       );
                     }}

@@ -309,50 +309,53 @@ function SaveDecisionForm({
                 transformValue={transformIdentifierInput}
                 finalizeValue={trimIdentifierSeparators}
               >
-                {(transformingInput) => (
-                  <ComboBox
-                    label="Decision"
-                    description={`Select a decision, or enter a new name. ${IDENTIFIER_DESCRIPTION}`}
-                    placeholder="Select or enter a new decision name"
-                    isRequired
-                    allowsCustomValue
-                    menuTrigger="focus"
-                    width="100%"
-                    defaultItems={decisions}
-                    selectedKey={selectedDecisionId}
-                    inputValue={transformingInput.displayValue}
-                    onInputChange={transformingInput.handleValueChange}
-                    inputProps={transformingInput.inputProps}
-                    onFocus={() => setIsNameFocused(true)}
-                    onBlur={() => {
-                      setIsNameFocused(false);
-                      transformingInput.handleBlur();
-                      onBlur();
-                    }}
-                    onSelectionChange={(key) => {
-                      const match = decisions.find(
-                        (decision) => decision.id === key
-                      );
-                      setSelectedDecisionId(match?.id ?? null);
-                      if (match) onChange(match.name);
-                    }}
-                    errorMessage={
-                      fieldState.isTouched && !isNameFocused
-                        ? fieldState.error?.message
-                        : undefined
-                    }
-                  >
-                    {(decision) => (
-                      <ComboBoxItem
-                        key={decision.id}
-                        id={decision.id}
-                        textValue={decision.name}
-                      >
-                        {decision.name}
-                      </ComboBoxItem>
-                    )}
-                  </ComboBox>
-                )}
+                {(transformingInput) => {
+                  const handleNameBlur = () => {
+                    setIsNameFocused(false);
+                    transformingInput.handleBlur();
+                    onBlur();
+                  };
+                  return (
+                    <ComboBox
+                      label="Decision"
+                      description={`Select a decision, or enter a new name. ${IDENTIFIER_DESCRIPTION}`}
+                      placeholder="Select or enter a new decision name"
+                      isRequired
+                      allowsCustomValue
+                      menuTrigger="focus"
+                      width="100%"
+                      defaultItems={decisions}
+                      selectedKey={selectedDecisionId}
+                      inputValue={transformingInput.displayValue}
+                      onInputChange={transformingInput.handleValueChange}
+                      inputProps={transformingInput.inputProps}
+                      onFocus={() => setIsNameFocused(true)}
+                      onBlur={handleNameBlur}
+                      onSelectionChange={(key) => {
+                        const match = decisions.find(
+                          (decision) => decision.id === key
+                        );
+                        setSelectedDecisionId(match?.id ?? null);
+                        if (match) onChange(match.name);
+                      }}
+                      errorMessage={
+                        fieldState.isTouched && !isNameFocused
+                          ? fieldState.error?.message
+                          : undefined
+                      }
+                    >
+                      {(decision) => (
+                        <ComboBoxItem
+                          key={decision.id}
+                          id={decision.id}
+                          textValue={decision.name}
+                        >
+                          {decision.name}
+                        </ComboBoxItem>
+                      )}
+                    </ComboBox>
+                  );
+                }}
               </TransformingInputController>
             )}
           />
