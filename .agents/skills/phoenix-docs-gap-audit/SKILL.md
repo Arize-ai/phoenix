@@ -16,9 +16,10 @@ metadata:
 # Phoenix Docs Gap Audit
 
 Find everything in the Phoenix repo that shipped recently without proper documentation.
-The output is a **gap report** — not release notes, not new docs. The gap report tells the
-user (or a follow-up skill) exactly what is missing, where it should live, and what the new
-content should say, grounded in real code.
+The output is a **gap report**, not release notes. The gap report tells the user exactly
+what is missing, where it should live, and what the new content should say, grounded in real
+code. When the request asks for fixes, as the weekly workflow does, also apply the fixes the
+report supports and publish the report as the PR body (see [Fixing the gaps](#fixing-the-gaps)).
 
 This skill is deliberately thorough. Documentation gaps are expensive: users hit undocumented
 features blind, stale examples teach wrong APIs, and in-code docstrings go missing silently
@@ -346,6 +347,52 @@ confirm nothing was missed.
 Keep the report tight. One gap per feature, not one per doc surface — group the
 surface-level gaps as bullets under a single feature entry. A reader should be able to scan
 it and know exactly what to fix next.
+
+## Fixing the gaps
+
+Fix only when the request asks for it. Write the full report first: the fixes come from it,
+and every gap you leave stays in it.
+
+Load the `phoenix-docs` skill before you edit a docs page. Then, for each gap:
+
+- **Fix** a gap when the report already holds everything the fix needs: the current
+  signature, the behavior, and the rationale, all read from the code. Typical fixes are a
+  stale count or name, a missing parameter or return value, a docstring or TSDoc that omits
+  a raise or an example, an `llms.txt` entry, or a README section.
+- **Leave** a gap when the fix needs something you cannot produce or check here:
+  - rationale or a decision that only the author can supply
+  - new or changed screenshots or videos
+  - a new or changed code block in a docs page, which must be synced from a CI-checked
+    example (`phoenix-docs`, "Code blocks and integration pages")
+  - a change to server code or to a generated file (OpenAPI or GraphQL schema, sitemap)
+  - a client gap, where the code itself is missing the feature
+- Keep each fix inside the doc surfaces in [Scope](#scope--what-counts-as-documentation).
+  Do not change behavior, workflows, or agent instructions.
+- A TSDoc change under `js/packages/` needs a changeset in `js/.changeset/`.
+
+The PR body replaces the issue that the report used to be filed as:
+
+```markdown
+Closes the gaps from the weekly docs gap audit, <date range>, audited against
+`origin/main` at `<sha>`.
+
+## Fixed
+
+- <one line per fixed gap: what changed, and the file>
+
+## Not fixed
+
+<the report's entries for every gap you left, in the report format, each with the
+reason it was left>
+
+## Commits skipped
+
+<from the report>
+
+## Not verified
+
+- <checks you could not run here, for example the docs build or the snippet check>
+```
 
 ## Decision quick reference
 

@@ -32,8 +32,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Prepare scratch directory
-        run: mkdir -p .scratch
+      - name: Create branch
+        run: |
+          BRANCH="claude/docs-gap-audit-$(date -u +%Y-%m-%d)"
+          git checkout -b "$BRANCH"
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          mkdir -p .scratch
 
       - name: Install subprocess isolation deps
         # Required by CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1. The Claude CLI sandbox
@@ -78,35 +82,79 @@ jobs:
             fetch origin/main, grep-first search, breadth-first triage, ground every claim
             in real code.
 
+            Then fix the gaps, as the skill's "Fixing the gaps" section describes. Load the
+            phoenix-docs skill before you edit a docs page.
+
             If there are no user-facing gaps (the audit window contains only dep bumps,
             internal refactors, or fully-documented features), write exactly `NO_CHANGES`
-            as the first line of `.scratch/docs-gap-issue.md` and exit.
+            as the first line of `.scratch/pr-body.md` and exit without editing files.
 
-            Otherwise, write the full issue body markdown to `.scratch/docs-gap-issue.md`.
-            The workflow will create a GitHub issue with:
-              - Title: "docs: Weekly docs gap audit — <YYYY-MM-DD>" (today's UTC date)
-              - Body: the full gap report markdown produced by the skill
-              - Label: "documentation"
+            Otherwise, write the PR body to `.scratch/pr-body.md` in the format the skill
+            gives. Do not commit, push, or open a PR; the workflow handles publishing.
+          claude_args: '--allowedTools Skill,Read,Write,Edit,Glob,Grep,Agent,"Bash(git fetch:*)","Bash(git log:*)","Bash(git diff:*)","Bash(git show:*)","Bash(git status:*)","Bash(date:*)","Bash(ls:*)","Bash(mkdir:*)"'
 
-            Do not commit, push, open a PR, or create the issue yourself. The workflow
-            handles publishing after you write the issue body file.
-          claude_args: '--allowedTools Skill,Read,Glob,Grep,Agent,Write,"Bash(git fetch:*)","Bash(git log:*)","Bash(git diff:*)","Bash(git show:*)","Bash(date:*)","Bash(ls:*)","Bash(mkdir:*)"'
-
-      - name: Create docs gap issue
+      - name: Commit and open pull request
+        if: steps.claude.outcome == 'success'
         env:
           # Separate publishing token; the claude-code-action app token has
           # already been revoked by this point.
           GH_TOKEN: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
         run: |
-          if [ ! -s .scratch/docs-gap-issue.md ]; then
-            echo "No docs gap issue body written — exiting cleanly."
-            exit 0
-          fi
-          if [ "$(head -n 1 .scratch/docs-gap-issue.md)" = "NO_CHANGES" ]; then
+          if [ -s .scratch/pr-body.md ] && [ "$(head -n 1 .scratch/pr-body.md)" = "NO_CHANGES" ]; then
             echo "No docs gaps found — exiting cleanly."
             exit 0
           fi
-          gh issue create \
-            --title "docs: Weekly docs gap audit — $(date -u +%Y-%m-%d)" \
-            --body-file .scratch/docs-gap-issue.md \
-            --label "documentation"
+          # The audit may only touch doc surfaces: docs pages, READMEs, Sphinx
+          # sources, docstrings and TSDoc in package sources, and changesets.
+          # Anything else (workflows, agent instructions, server code, generated
+          # schemas, dot-directories such as .github/ and .agents/) is restored from
+          # origin/main.
+          changed_files=$(git status --porcelain --untracked-files=all --no-renames | cut -c4- | grep -v '^\.scratch/' || true)
+          blocked_files=$(printf '%s\n' "$changed_files" | grep -Ev '^$|^(docs/|packages/[^/]+/(src|docs)/|js/packages/[^/]+/src/|js/\.changeset/[^/]+\.md$|([^./][^/]*/)*README\.md$)' || true)
+          if [ -n "$blocked_files" ]; then
+            echo "::warning::The docs gap audit changed files outside the doc surfaces; restoring them from origin/main."
+            printf '%s\n' "$blocked_files"
+            while IFS= read -r file; do
+              if git cat-file -e "origin/main:$file" 2>/dev/null; then
+                git restore --source=origin/main --worktree --staged -- "$file"
+              else
+                git restore --staged -- "$file" 2>/dev/null || true
+                rm -f -- "$file"
+              fi
+            done <<< "$blocked_files"
+          fi
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard | grep -v '^\.scratch/')" ]; then
+            echo "No doc files changed — skipping PR."
+            if [ -s .scratch/pr-body.md ]; then
+              cat .scratch/pr-body.md >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
+          gh auth setup-git
+          # The Claude step rewrites origin to embed its app token in the URL
+          # and revokes that token when the step ends. URL-embedded credentials
+          # take precedence over gh's credential helper, so reset the remote to
+          # a clean URL to push with the PAT configured above.
+          git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- . ':!.scratch'
+          TITLE="docs: close weekly docs gap audit — $(date -u +%Y-%m-%d)"
+          git commit -m "$TITLE"
+          git push --force -u origin "$BRANCH"
+          if [ -s .scratch/pr-body.md ]; then
+            BODY_FILE=.scratch/pr-body.md
+          else
+            BODY_FILE=$(mktemp)
+            echo "Automated weekly docs gap audit." > "$BODY_FILE"
+          fi
+          if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "$TITLE" \
+              --body-file "$BODY_FILE" \
+              --label "documentation"
+          fi
