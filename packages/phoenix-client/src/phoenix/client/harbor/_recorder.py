@@ -20,7 +20,11 @@ from phoenix.client.harbor._errors import HarborPluginError
 from phoenix.client.harbor._model import ExperimentSlice, JobPlan, canonical_digest
 from phoenix.client.harbor._naming import experiment_names, validate_experiment_naming
 from phoenix.client.harbor._scores import ExtractedEvaluation, infrastructure_failures
-from phoenix.client.harbor._traces import HarborTrace, harbor_trace_id
+from phoenix.client.harbor._traces import (
+    HarborTrace,
+    harbor_trace_id,
+    terminal_trajectory_is_atif_v2,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -180,17 +184,24 @@ class PhoenixRecorder:
         expected_error = _trial_error(trial_result)
         mismatches: list[str] = []
         stored_output = run.get("output")
+        stored_trace_id = run.get("trace_id")
         legacy_output = _legacy_trial_output(trial_result)
-        output_matches = (
-            stored_output in (expected_output, legacy_output)
-            if expected_output is not None
-            else stored_output in ({}, legacy_output) or _is_agent_message_output(stored_output)
-        )
+        if expected_output is None:
+            output_matches = stored_output in ({}, legacy_output) or _is_agent_message_output(
+                stored_output
+            )
+        else:
+            # Plugins before ATIF v2 support could not read a v2-only trajectory,
+            # so they recorded such a trial with no answer and no trace.
+            output_matches = stored_output in (expected_output, legacy_output) or (
+                stored_output == {}
+                and stored_trace_id is None
+                and terminal_trajectory_is_atif_v2(trial_result)
+            )
         if not output_matches:
             mismatches.append("output")
         if expected_error is not None:
             mismatches.append("error")
-        stored_trace_id = run.get("trace_id")
         if stored_trace_id is not None and stored_trace_id != expected_trace_id:
             mismatches.append("trace")
         if mismatches:

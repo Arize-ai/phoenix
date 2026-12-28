@@ -12,7 +12,6 @@ import logging
 from collections.abc import Iterator, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from itertools import chain
 from pathlib import Path
 from typing import Any, Literal, cast
 from urllib.parse import urlparse
@@ -34,6 +33,11 @@ from phoenix.client.helpers.atif._convert import (
     _LLM_LATENCY_SOURCE_KEY,
 )
 from phoenix.client.helpers.atif._reparent import _reparent_spans_under_common_parent
+from phoenix.client.helpers.atif._v2_reader import (
+    _TEXT_AFTER_TOOL_CALLS_KEY,
+    AtifV2ReadError,
+    read_atif_v2_trajectories,
+)
 from phoenix.client.helpers.atif._validate import _validate_span_graph
 
 logger = logging.getLogger(__name__)
@@ -43,6 +47,7 @@ __all__ = [
     "build_harbor_trace",
     "extract_harbor_run_output",
     "harbor_trace_id",
+    "terminal_trajectory_is_atif_v2",
 ]
 
 _NAMESPACE = "phoenix.harbor.atif.v1"
@@ -131,13 +136,23 @@ def extract_harbor_run_output(trial_result: TrialResult) -> dict[str, Any] | Non
         return None
     if final_step.get("source") != "agent" or final_step.get("is_copied_context", False):
         return {}
-    if final_step.get("tool_calls"):
-        return {}
-
-    text = _textual_message(final_step.get("message"))
+    # A step that ends with a tool call has no answer, unless ATIF v2 recorded
+    # text after its last action.
+    message = (
+        final_step.get(_TEXT_AFTER_TOOL_CALLS_KEY)
+        if final_step.get("tool_calls")
+        else final_step.get("message")
+    )
+    text = _textual_message(message)
     if text is None:
         return {}
     return {"messages": [{"role": "assistant", "content": text}]}
+
+
+def terminal_trajectory_is_atif_v2(trial_result: TrialResult) -> bool:
+    """Return whether the trial's terminal agent wrote only an ATIF v2 trajectory."""
+    root_path = _find_root_path(_terminal_agent_location(trial_result).directory)
+    return root_path is not None and root_path.name == _V2_FILENAME
 
 
 def _textual_message(message: Any) -> str | None:
@@ -650,20 +665,18 @@ def _load_v2_file(
     step_name: str | None,
     fallback_timestamp: datetime | None,
 ) -> MutableMapping[str, Any] | None:
-    """Load an ATIF v2 root as the v1 documents it downgrades to.
+    """Load an ATIF v2 root as the v1 documents that it reads as.
 
     A v2 file holds every trajectory of the run, so references are not read
-    from disk. Within one downgrade result, consecutive documents linked by
-    ``continued_trajectory_ref`` are the segments of one continuation chain.
-    Subagent refs are rewritten to the loaded subagents' trial-scoped IDs.
+    from disk. Subagent refs and continuation links are rewritten to the
+    loaded documents' trial-scoped IDs.
     """
     canonical_path = _accepted_path(loader, path, allowed_directory, None, suffix=".jsonl")
     if canonical_path is None:
         return None
-    roots, subagent_groups = _read_v2_documents(loader, canonical_path)
-    if not roots:
+    documents = _read_v2_documents(loader, canonical_path)
+    if not documents:
         return None
-    documents = [*roots, *chain.from_iterable(subagent_groups)]
     producer_ids = [document.get("trajectory_id") for document in documents]
     relative_path = _display_path(canonical_path, loader.trial_root)
     for index, document in enumerate(documents):
@@ -681,20 +694,19 @@ def _load_v2_file(
             fallback_timestamp=fallback_timestamp,
         )
 
-    for group in [roots, *subagent_groups]:
-        _mark_continuation_chain(group)
-
     loaded_ids = {
         producer_id: cast(str, document["trajectory_id"])
         for producer_id, document in zip(producer_ids, documents)
         if isinstance(producer_id, str)
     }
-    for document in _documents_with_embedded_subagents(documents):
+    for document in documents:
         for ref in _subagent_references(document):
             producer_ref_id = ref.get("trajectory_id")
             if isinstance(producer_ref_id, str) and producer_ref_id in loaded_ids:
                 ref["trajectory_id"] = loaded_ids[producer_ref_id]
-    for document in documents:
+        continuation_of = document.get(_CONTINUATION_OF_KEY)
+        if isinstance(continuation_of, str) and continuation_of in loaded_ids:
+            document[_CONTINUATION_OF_KEY] = loaded_ids[continuation_of]
         _resolve_document_references(
             loader,
             document,
@@ -707,104 +719,29 @@ def _load_v2_file(
     return documents[0]
 
 
-def _mark_continuation_chain(documents: Sequence[MutableMapping[str, Any]]) -> None:
-    """Mark each document that continues the one before it as a continuation segment."""
-    chain_root_id = ""
-    chain_index = 0
-    for index, document in enumerate(documents):
-        if index > 0 and documents[index - 1].get("continued_trajectory_ref"):
-            chain_index += 1
-            document[_IS_CONTINUATION_KEY] = True
-            document[_CONTINUATION_INDEX_KEY] = chain_index
-            document[_CONTINUATION_OF_KEY] = chain_root_id
-        else:
-            chain_root_id = cast(str, document["trajectory_id"])
-            chain_index = 0
+def _read_v2_documents(loader: _Loader, canonical_path: Path) -> list[MutableMapping[str, Any]]:
+    """Read an ATIF v2 file, or warn and return no documents.
 
-
-def _read_v2_documents(
-    loader: _Loader,
-    canonical_path: Path,
-) -> tuple[list[MutableMapping[str, Any]], list[list[MutableMapping[str, Any]]]]:
-    """Downgrade an ATIF v2 file with the ``atif`` SDK into root and subagent documents.
-
-    The SDK downgrades only top-level trajectories and embeds the subagents it
-    can. A subagent that a v1 source kept in its own file comes back as a ref
-    alone, so each referenced subagent left out is downgraded separately. Each
-    such downgrade is returned as its own group, since it can hold the segments
-    of a continuation chain. Returns two empty lists, with a warning, when the
-    file cannot be read.
+    The warning names the file and the kind of problem but never the file's
+    content, which can hold credentials.
     """
     display_path = _display_path(canonical_path, loader.trial_root)
     try:
-        import atif
-        from atif.errors import AtifError
+        documents: list[MutableMapping[str, Any]] = list(read_atif_v2_trajectories(canonical_path))
     except ImportError:
         loader.warn(
             f"Skipped Harbor ATIF v2 root {display_path!r}: install the 'atif' package "
             "(pip install 'arize-phoenix-client[harbor]') to record ATIF v2 trajectories."
         )
-        return [], []
-
-    def to_documents(trajectories: Sequence[Any]) -> list[MutableMapping[str, Any]]:
-        return [
-            cast(
-                MutableMapping[str, Any],
-                Trajectory.model_validate(trajectory.model_dump(mode="json")).model_dump(
-                    mode="json", exclude_none=True
-                ),
-            )
-            for trajectory in trajectories
-        ]
-
-    try:
-        consolidated = atif.load_trajectories(canonical_path)
-        roots = to_documents(atif.downgrade_to_v1(consolidated))
-        if not roots:
-            loader.warn(
-                f"Skipped Harbor ATIF v2 root {display_path!r}: it holds no top-level trajectory."
-            )
-            return [], []
-        subagent_ids = {
-            entry.trajectory_id
-            for entry in consolidated.trajectories
-            if entry.trajectory.parent_reason == "subagent"
-        }
-        subagent_groups: list[list[MutableMapping[str, Any]]] = []
-        seen_ids = _trajectory_ids(roots)
-        pending = roots
-        while pending:
-            missing_ids = sorted((_referenced_trajectory_ids(pending) & subagent_ids) - seen_ids)
-            new_groups = [
-                to_documents(atif.downgrade_to_v1(consolidated, trajectory_id=trajectory_id))
-                for trajectory_id in missing_ids
-            ]
-            pending = list(chain.from_iterable(new_groups))
-            seen_ids |= set(missing_ids) | _trajectory_ids(pending)
-            subagent_groups.extend(new_groups)
-        return roots, subagent_groups
-    except (OSError, ValueError, AtifError) as error:
+        return []
+    except AtifV2ReadError as error:
         loader.warn(f"Skipped invalid Harbor ATIF v2 root {display_path!r}: {error}")
-        return [], []
-
-
-def _trajectory_ids(documents: Sequence[MutableMapping[str, Any]]) -> set[str]:
-    """Return the IDs of these documents and of the subagents embedded in them."""
-    return {
-        trajectory_id
-        for document in _documents_with_embedded_subagents(documents)
-        if isinstance(trajectory_id := document.get("trajectory_id"), str)
-    }
-
-
-def _referenced_trajectory_ids(documents: Sequence[MutableMapping[str, Any]]) -> set[str]:
-    """Return the trajectory IDs that subagent refs in these documents point to."""
-    return {
-        trajectory_id
-        for document in _documents_with_embedded_subagents(documents)
-        for ref in _subagent_references(document)
-        if isinstance(trajectory_id := ref.get("trajectory_id"), str)
-    }
+        return []
+    if not documents:
+        loader.warn(
+            f"Skipped Harbor ATIF v2 root {display_path!r}: it holds no top-level trajectory."
+        )
+    return documents
 
 
 def _accepted_path(
@@ -909,6 +846,10 @@ def _normalize_document(
         if isinstance(producer_ref_id, str) and producer_ref_id in embedded_ids:
             ref["trajectory_id"] = embedded_ids[producer_ref_id]
         ref.pop("session_id", None)
+    for child in _embedded_subagents(document):
+        continuation_of = child.get(_CONTINUATION_OF_KEY)
+        if isinstance(continuation_of, str) and continuation_of in embedded_ids:
+            child[_CONTINUATION_OF_KEY] = embedded_ids[continuation_of]
 
 
 def _resolve_document_references(

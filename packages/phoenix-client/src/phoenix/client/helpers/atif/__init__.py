@@ -3,8 +3,10 @@
 
 Public API:
     upload_atif_trajectories_as_spans(client, trajectories, *, project_name)
+    read_atif_v2_trajectories(path)
 
-``_convert.py`` builds trajectory span trees. ``_reparent.py`` attaches them
+``_convert.py`` builds trajectory span trees. ``_v2_reader.py`` reads ATIF v2
+files into the trajectories it accepts. ``_reparent.py`` attaches span trees
 to a caller-owned parent, as the Harbor plugin does for its trial root.
 """
 
@@ -21,9 +23,10 @@ from ._convert import (
     _flatten_atif_trajectories,
     _get_parent_span_context,
 )
+from ._v2_reader import AtifV2ReadError, read_atif_v2_trajectories
 from ._validate import _validate_atif_trajectory, _validate_span_graph
 
-__all__ = ["upload_atif_trajectories_as_spans"]
+__all__ = ["AtifV2ReadError", "read_atif_v2_trajectories", "upload_atif_trajectories_as_spans"]
 
 DEFAULT_TIMEOUT_IN_SECONDS = 30
 
@@ -65,7 +68,8 @@ def upload_atif_trajectories_as_spans(
     into Phoenix/OpenTelemetry-compatible span trees and uploads them.
     Supports ATIF schema versions v1.0 through v1.7. Callers load the
     documents; this helper does not read referenced files, fetch URLs, or
-    upload media bytes.
+    upload media bytes. For an ATIF v2 file, pass the trajectories that
+    ``read_atif_v2_trajectories`` returns.
 
     **Trace structure**
 

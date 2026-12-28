@@ -31,28 +31,41 @@ If Phoenix is running elsewhere, set `PHOENIX_COLLECTOR_ENDPOINT` (and `PHOENIX_
 
 ### ATIF v2 files
 
-The helper accepts ATIF v1 documents. To upload an ATIF v2 file such as Harbor's `trajectory.atif.jsonl`, convert it to v1 with the [`atif` package](https://pypi.org/project/atif/) first. The package needs Python 3.12 or later.
+`read_atif_v2_trajectories` reads an ATIF v2 file, such as Harbor's `trajectory.atif.jsonl`, into trajectories that the upload helper accepts. It needs the [`atif` package](https://pypi.org/project/atif/), which needs Python 3.12 or later.
 
+{/* install: examples/docs/importing-atif-trajectories/python/pyproject.toml */}
 ```bash
-pip install 'atif[pydantic]'
+pip install arize-phoenix-client 'atif[pydantic]'
 ```
 
+{/* snippet: examples/docs/importing-atif-trajectories/python/app.py#upload-v2 */}
 ```python
-import atif
 from phoenix.client import Client
-from phoenix.client.helpers.atif import upload_atif_trajectories_as_spans
+from phoenix.client.helpers.atif import (
+    read_atif_v2_trajectories,
+    upload_atif_trajectories_as_spans,
+)
 
-document = atif.load_trajectories("trajectory.atif.jsonl")
-trajectories = [
-    trajectory.model_dump(mode="json", exclude_none=True)
-    for trajectory in atif.downgrade_to_v1(document)
-]
+trajectories = read_atif_v2_trajectories("trajectory.atif.jsonl")
 
 client = Client()
-upload_atif_trajectories_as_spans(client, trajectories, project_name="my-agent-eval")
+result = upload_atif_trajectories_as_spans(client, trajectories, project_name="my-agent-eval")
+print(result)  # Counts of spans received and queued
 ```
 
-The conversion keeps steps, tool calls, metrics, and subagents. It drops child trajectories that are not subagents, such as retry, fork, and continuation branches. A v2 file converted from ATIF v1 files differs in two ways. Its continuation chains are kept, because the conversion records them and `downgrade_to_v1` restores them. Subagents that came from separate v1 files are not included.
+The reader validates the file before it reads it. A file that fails validation raises `AtifV2ReadError`. The error names the validation rule and the line, but not the file's content.
+
+The reader keeps these parts of an ATIF v2 trajectory:
+
+- Steps, messages, reasoning, tool calls, and tool outputs.
+- Token counts, including cache-read, cache-write, and reasoning tokens, and cost.
+- The `duration_ms` of each model call, which sets the length of its LLM span.
+- Failed actions. The TOOL span gets the `ERROR` status and the action's error message.
+- Compaction steps, as `compaction N` spans. With `boundary: "replace"`, the summary replaces the earlier history in later LLM inputs.
+- Subagents, beneath the action that started them. The link comes from the action's `canonical.subagent` or the subagent's `parent_action_id`.
+- Continuations, as one chain.
+
+The reader drops child trajectories that are neither subagents nor continuations, such as retry, fork, and rewind branches. It also drops tool durations and data, audio, video, and document content. A trajectory that was converted from ATIF v1 reads back as its original v1 documents, with the same fields as the v1 files.
 
 ### Trace hierarchy
 
