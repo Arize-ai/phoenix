@@ -619,12 +619,19 @@ _CORRECTNESS_OUTPUT_JSON = {
 @pytest.mark.parametrize(
     "tools, expected_detail",
     [
-        pytest.param(None, "Evaluator prompts require tools", id="no-tools"),
+        pytest.param(
+            None,
+            "An LLM evaluator's prompt version must define a function tool for each output "
+            "config, named after it, that the model calls with a label. This prompt version "
+            "has no tools; add one for 'correctness'.",
+            id="no-tools",
+        ),
         pytest.param(
             _judge_tools(
                 function_names=["correctness"], tool_choice=PromptToolChoiceNone(type="none")
             ),
-            "the tool choice is 'none'",
+            "An LLM evaluator's prompt version must let the model call its tools, but its "
+            "tool_choice is 'none'. Use 'one_or_more' so the model answers every output config.",
             id="tool-choice-none",
         ),
         pytest.param(
@@ -632,7 +639,9 @@ _CORRECTNESS_OUTPUT_JSON = {
                 function_names=["verdict"],
                 tool_choice=PromptToolChoiceOneOrMore(type="one_or_more"),
             ),
-            "none for 'correctness'",
+            "Each output config of an LLM evaluator needs a function tool of the same name in "
+            "its prompt version, which the model calls with a label. The prompt version has no "
+            "tool for 'correctness'; its tools: 'verdict'.",
             id="no-tool-named-after-output",
         ),
         pytest.param(
@@ -642,7 +651,8 @@ _CORRECTNESS_OUTPUT_JSON = {
                     type="specific_function", function_name="verdict"
                 ),
             ),
-            "tool choice names 'verdict', which is not one of its tools",
+            "The prompt version's tool_choice forces the tool 'verdict', which it does not "
+            "define. Its tools: 'correctness'.",
             id="tool-choice-names-missing-tool",
         ),
         pytest.param(
@@ -652,7 +662,9 @@ _CORRECTNESS_OUTPUT_JSON = {
                     type="specific_function", function_name="relevance"
                 ),
             ),
-            "none for 'correctness'",
+            "The prompt version's tool_choice forces only the tool 'relevance', so the model "
+            "never calls the tools for the output configs 'correctness'. Use tool_choice "
+            "'one_or_more' so the model answers every output config.",
             id="tool-choice-forces-another-output",
         ),
     ],
@@ -679,7 +691,7 @@ async def test_create_llm_evaluator_refuses_prompt_the_model_cannot_answer_throu
     assert response.headers["content-type"] == "application/problem+json"
     problem = response.json()
     assert problem["code"] == "invalid_argument"
-    assert expected_detail in problem["detail"]
+    assert problem["detail"] == expected_detail
 
 
 async def test_patch_llm_evaluator_onto_prompt_without_tools_is_refused(
@@ -705,7 +717,7 @@ async def test_patch_llm_evaluator_onto_prompt_without_tools_is_refused(
     )
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "invalid_argument"
-    assert "Evaluator prompts require tools" in response.json()["detail"]
+    assert "This prompt version has no tools" in response.json()["detail"]
 
     after = await httpx_client.get(route)
     assert after.status_code == 200, after.text
@@ -728,7 +740,7 @@ async def test_patch_llm_evaluator_output_away_from_its_tool_is_refused(
     )
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "invalid_argument"
-    assert "none for 'accuracy'" in response.json()["detail"]
+    assert "no tool for 'accuracy'; its tools: 'correctness'" in response.json()["detail"]
 
     after = await httpx_client.get(route)
     assert after.status_code == 200, after.text

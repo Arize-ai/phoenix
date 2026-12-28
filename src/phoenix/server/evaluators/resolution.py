@@ -277,7 +277,11 @@ async def _build_inline_llm_evaluator(
     )
     tools = prompt_version.tools
     if tools is None:
-        raise BadRequest("Evaluator prompts require tools")
+        raise BadRequest(
+            "An LLM evaluator's prompt version must define a function tool for each output "
+            "config, named after it, that the model calls with a label. This prompt version "
+            "has no tools."
+        )
     return LLMEvaluator(
         name=definition.name,
         description=definition.description,
