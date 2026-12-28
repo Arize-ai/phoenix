@@ -71,18 +71,14 @@ CREATE TABLE public.eval_work_leases (
 );
 
 
--- Table: event_log
--- ----------------
-CREATE TABLE public.event_log (
+-- Table: events
+-- -------------
+CREATE TABLE public.events (
     id bigserial NOT NULL,
-    event_id VARCHAR NOT NULL,
-    type VARCHAR NOT NULL,
-    payload VARCHAR NOT NULL,
+    event_type VARCHAR NOT NULL,
+    payload JSON NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-    CONSTRAINT pk_event_log PRIMARY KEY (id),
-    CONSTRAINT uq_event_log_event_id
-        UNIQUE (event_id),
-    CONSTRAINT "ck_event_log_`valid_event_id`" CHECK (((event_id)::text ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'::text))
+    CONSTRAINT pk_events PRIMARY KEY (id)
 );
 
 
@@ -812,112 +808,6 @@ CREATE INDEX ix_decisions_decision_labels_decision_id ON public.decisions_decisi
     USING btree (decision_id);
 
 
--- Table: destinations
--- -------------------
-CREATE TABLE public.destinations (
-    id bigserial NOT NULL,
-    name VARCHAR NOT NULL,
-    type VARCHAR NOT NULL,
-    enabled BOOLEAN NOT NULL DEFAULT true,
-    config BYTEA NOT NULL,
-    user_id BIGINT,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-    CONSTRAINT pk_destinations PRIMARY KEY (id),
-    CONSTRAINT uq_destinations_name
-        UNIQUE (name),
-    CONSTRAINT fk_destinations_user_id_users
-        FOREIGN KEY (user_id)
-        REFERENCES public.users (id)
-        ON DELETE SET NULL
-);
-
-CREATE INDEX ix_destinations_user_id ON public.destinations
-    USING btree (user_id);
-
-
--- Table: deliveries
--- -----------------
-CREATE TABLE public.deliveries (
-    id bigserial NOT NULL,
-    event_log_id BIGINT NOT NULL,
-    destination_id BIGINT NOT NULL,
-    status VARCHAR NOT NULL DEFAULT 'pending'::character varying,
-    num_attempts INTEGER NOT NULL DEFAULT 0,
-    next_attempt_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-    CONSTRAINT pk_deliveries PRIMARY KEY (id),
-    CONSTRAINT uq_deliveries_event_log_id_destination_id
-        UNIQUE (event_log_id, destination_id),
-    CONSTRAINT "ck_deliveries_`valid_status`"
-        CHECK (((status)::text = ANY ((ARRAY[
-            'pending'::character varying,
-            'delivered'::character varying,
-            'failed'::character varying
-        ])::text[]))),
-    CONSTRAINT fk_deliveries_destination_id_destinations
-        FOREIGN KEY (destination_id)
-        REFERENCES public.destinations (id)
-        ON DELETE CASCADE,
-    CONSTRAINT fk_deliveries_event_log_id_event_log
-        FOREIGN KEY (event_log_id)
-        REFERENCES public.event_log (id)
-        ON DELETE CASCADE
-);
-
-CREATE INDEX ix_deliveries_destination_id ON public.deliveries
-    USING btree (destination_id);
-CREATE INDEX ix_deliveries_pending_next_attempt_at ON public.deliveries
-    USING btree (next_attempt_at) WHERE ((status)::text = 'pending'::text);
-
-
--- Table: delivery_attempts
--- ------------------------
-CREATE TABLE public.delivery_attempts (
-    id bigserial NOT NULL,
-    delivery_id BIGINT NOT NULL,
-    started_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    duration_ms INTEGER NOT NULL,
-    status_code INTEGER,
-    error_type VARCHAR,
-    CONSTRAINT pk_delivery_attempts PRIMARY KEY (id),
-    CONSTRAINT "ck_delivery_attempts_`valid_error_type`"
-        CHECK (((error_type)::text = ANY ((ARRAY[
-            'timeout'::character varying,
-            'connection_error'::character varying,
-            'tls_error'::character varying,
-            'blocked_address'::character varying,
-            'http_error'::character varying
-        ])::text[]))),
-    CONSTRAINT fk_delivery_attempts_delivery_id_deliveries
-        FOREIGN KEY (delivery_id)
-        REFERENCES public.deliveries (id)
-        ON DELETE CASCADE
-);
-
-CREATE INDEX ix_delivery_attempts_delivery_id ON public.delivery_attempts
-    USING btree (delivery_id);
-
-
--- Table: destination_event_types
--- ------------------------------
-CREATE TABLE public.destination_event_types (
-    id bigserial NOT NULL,
-    destination_id BIGINT NOT NULL,
-    event_type VARCHAR NOT NULL,
-    CONSTRAINT pk_destination_event_types PRIMARY KEY (id),
-    CONSTRAINT uq_destination_event_types_destination_id_event_type
-        UNIQUE (destination_id, event_type),
-    CONSTRAINT fk_destination_event_types_destination_id_destinations
-        FOREIGN KEY (destination_id)
-        REFERENCES public.destinations (id)
-        ON DELETE CASCADE
-);
-
-CREATE INDEX ix_destination_event_types_event_type ON public.destination_event_types
-    USING btree (event_type);
-
-
 -- Table: document_annotations
 -- ---------------------------
 CREATE TABLE public.document_annotations (
@@ -1067,6 +957,114 @@ CREATE INDEX ix_dataset_evaluators_tombstoned ON public.dataset_evaluators
     USING btree (deleted_at, id) WHERE (deleted_at IS NOT NULL);
 CREATE INDEX ix_dataset_evaluators_user_id ON public.dataset_evaluators
     USING btree (user_id);
+
+
+-- Table: event_destinations
+-- -------------------------
+CREATE TABLE public.event_destinations (
+    id bigserial NOT NULL,
+    name VARCHAR NOT NULL,
+    type VARCHAR NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    config JSONB NOT NULL,
+    secret BYTEA NOT NULL,
+    user_id BIGINT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_event_destinations PRIMARY KEY (id),
+    CONSTRAINT uq_event_destinations_name
+        UNIQUE (name),
+    CONSTRAINT "ck_event_destinations_`valid_type`" CHECK (((type)::text = 'webhook'::text)),
+    CONSTRAINT fk_event_destinations_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES public.users (id)
+        ON DELETE SET NULL
+);
+
+CREATE INDEX ix_event_destinations_user_id ON public.event_destinations
+    USING btree (user_id);
+
+
+-- Table: deliveries
+-- -----------------
+CREATE TABLE public.deliveries (
+    id bigserial NOT NULL,
+    event_id BIGINT NOT NULL,
+    destination_id BIGINT NOT NULL,
+    status VARCHAR NOT NULL DEFAULT 'pending'::character varying,
+    num_attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_deliveries PRIMARY KEY (id),
+    CONSTRAINT uq_deliveries_event_id_destination_id
+        UNIQUE (event_id, destination_id),
+    CONSTRAINT "ck_deliveries_`valid_status`"
+        CHECK (((status)::text = ANY ((ARRAY[
+            'pending'::character varying,
+            'delivered'::character varying,
+            'failed'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_deliveries_destination_id_event_destinations
+        FOREIGN KEY (destination_id)
+        REFERENCES public.event_destinations (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_deliveries_event_id_events
+        FOREIGN KEY (event_id)
+        REFERENCES public.events (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_deliveries_destination_id ON public.deliveries
+    USING btree (destination_id);
+CREATE INDEX ix_deliveries_pending_next_attempt_at ON public.deliveries
+    USING btree (next_attempt_at) WHERE ((status)::text = 'pending'::text);
+
+
+-- Table: delivery_attempts
+-- ------------------------
+CREATE TABLE public.delivery_attempts (
+    id bigserial NOT NULL,
+    delivery_id BIGINT NOT NULL,
+    started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    status_code INTEGER,
+    error_type VARCHAR,
+    CONSTRAINT pk_delivery_attempts PRIMARY KEY (id),
+    CONSTRAINT "ck_delivery_attempts_`valid_error_type`"
+        CHECK (((error_type)::text = ANY ((ARRAY[
+            'timeout'::character varying,
+            'connection_error'::character varying,
+            'tls_error'::character varying,
+            'blocked_address'::character varying,
+            'http_error'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_delivery_attempts_delivery_id_deliveries
+        FOREIGN KEY (delivery_id)
+        REFERENCES public.deliveries (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_delivery_attempts_delivery_id ON public.delivery_attempts
+    USING btree (delivery_id);
+
+
+-- Table: destination_event_types
+-- ------------------------------
+CREATE TABLE public.destination_event_types (
+    id bigserial NOT NULL,
+    destination_id BIGINT NOT NULL,
+    event_type VARCHAR NOT NULL,
+    CONSTRAINT pk_destination_event_types PRIMARY KEY (id),
+    CONSTRAINT uq_destination_event_types_destination_id_event_type
+        UNIQUE (destination_id, event_type),
+    CONSTRAINT fk_destination_event_types_destination_id_event_destinations
+        FOREIGN KEY (destination_id)
+        REFERENCES public.event_destinations (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_destination_event_types_event_type ON public.destination_event_types
+    USING btree (event_type);
 
 
 -- Table: experiments

@@ -7,7 +7,6 @@ class WebhookDestinationConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
     type: Literal["webhook"]
     url: str
-    signing_secret: str
 
 
 DestinationConfigType = Annotated[

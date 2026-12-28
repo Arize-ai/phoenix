@@ -1,4 +1,4 @@
-"""add destinations, destination event types, the event log, deliveries and delivery attempts
+"""add event destinations, destination event types, events, deliveries and delivery attempts
 
 Revision ID: 844bf234cccf
 Revises: 0ac7174be711
@@ -6,11 +6,13 @@ Create Date: 2026-12-23 12:00:00.000000
 
 """
 
-from typing import Literal, Sequence, Union
+from typing import Any, Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
-from typing_extensions import TypeAlias, assert_never
+from sqlalchemy import JSON
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.ext.compiler import compiles
 
 revision: str = "844bf234cccf"
 down_revision: Union[str, None] = "0ac7174be711"
@@ -22,36 +24,33 @@ _Integer = sa.Integer().with_variant(
     "postgresql",
 )
 
-_DialectName: TypeAlias = Literal["postgresql", "sqlite"]
-_UUID_GLOB = "-".join("[0-9a-fA-F]" * length for length in (8, 4, 4, 4, 12))
-_UUID_REGEX = "^{}$".format("-".join(f"[0-9a-fA-F]{{{length}}}" for length in (8, 4, 4, 4, 12)))
+
+class JSONB(JSON):
+    __visit_name__ = "JSONB"
 
 
-def _bind_dialect_name() -> _DialectName:
-    dialect_name = op.get_bind().dialect.name
-    if dialect_name == "postgresql":
-        return "postgresql"
-    elif dialect_name == "sqlite":
-        return "sqlite"
-    raise RuntimeError(f"Unsupported SQL dialect: {dialect_name}")
+@compiles(JSONB, "sqlite")
+def _(*args: Any, **kwargs: Any) -> str:
+    return "JSONB"
 
 
-def _uuid_format_check(column_name: str, dialect_name: _DialectName) -> str:
-    if dialect_name == "postgresql":
-        return f"{column_name} ~ '{_UUID_REGEX}'"
-    elif dialect_name == "sqlite":
-        return f"{column_name} GLOB '{_UUID_GLOB}'"
-    assert_never(dialect_name)
+JSON_ = JSON().with_variant(postgresql.JSONB(), "postgresql").with_variant(JSONB(), "sqlite")
 
 
 def upgrade() -> None:
     op.create_table(
-        "destinations",
+        "event_destinations",
         sa.Column("id", _Integer, primary_key=True),
         sa.Column("name", sa.String, nullable=False, unique=True),
-        sa.Column("type", sa.String, nullable=False),
+        sa.Column(
+            "type",
+            sa.String,
+            sa.CheckConstraint("type IN ('webhook')", name="valid_type"),
+            nullable=False,
+        ),
         sa.Column("enabled", sa.Boolean, nullable=False, server_default=sa.text("true")),
-        sa.Column("config", sa.LargeBinary, nullable=False),
+        sa.Column("config", JSON_, nullable=False),
+        sa.Column("secret", sa.LargeBinary, nullable=False),
         sa.Column(
             "user_id",
             _Integer,
@@ -79,7 +78,7 @@ def upgrade() -> None:
         sa.Column(
             "destination_id",
             _Integer,
-            sa.ForeignKey("destinations.id", ondelete="CASCADE"),
+            sa.ForeignKey("event_destinations.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("event_type", sa.String, nullable=False, index=True),
@@ -87,20 +86,10 @@ def upgrade() -> None:
         sqlite_autoincrement=True,
     )
     op.create_table(
-        "event_log",
+        "events",
         sa.Column("id", _Integer, primary_key=True),
-        sa.Column(
-            "event_id",
-            sa.String,
-            sa.CheckConstraint(
-                _uuid_format_check("event_id", _bind_dialect_name()),
-                name="valid_event_id",
-            ),
-            nullable=False,
-            unique=True,
-        ),
-        sa.Column("type", sa.String, nullable=False),
-        sa.Column("payload", sa.String, nullable=False),
+        sa.Column("event_type", sa.String, nullable=False),
+        sa.Column("payload", JSON, nullable=False),
         sa.Column(
             "created_at",
             sa.TIMESTAMP(timezone=True),
@@ -113,15 +102,15 @@ def upgrade() -> None:
         "deliveries",
         sa.Column("id", _Integer, primary_key=True),
         sa.Column(
-            "event_log_id",
+            "event_id",
             _Integer,
-            sa.ForeignKey("event_log.id", ondelete="CASCADE"),
+            sa.ForeignKey("events.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column(
             "destination_id",
             _Integer,
-            sa.ForeignKey("destinations.id", ondelete="CASCADE"),
+            sa.ForeignKey("event_destinations.id", ondelete="CASCADE"),
             nullable=False,
             index=True,
         ),
@@ -143,7 +132,7 @@ def upgrade() -> None:
             nullable=False,
             server_default=sa.func.now(),
         ),
-        sa.UniqueConstraint("event_log_id", "destination_id"),
+        sa.UniqueConstraint("event_id", "destination_id"),
         sqlite_autoincrement=True,
     )
     op.create_index(
@@ -183,6 +172,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("delivery_attempts")
     op.drop_table("deliveries")
-    op.drop_table("event_log")
+    op.drop_table("events")
     op.drop_table("destination_event_types")
-    op.drop_table("destinations")
+    op.drop_table("event_destinations")

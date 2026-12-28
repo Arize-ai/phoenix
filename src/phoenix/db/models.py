@@ -84,6 +84,7 @@ from phoenix.db.types.decisions import (
     DecisionState,
     DecisionTaskConfig,
 )
+from phoenix.db.types.destinations import DestinationConfig, DestinationConfigType
 from phoenix.db.types.evaluator_definition import (
     EvaluatorDefinition,
     EvaluatorDefinitionRootModel,
@@ -234,6 +235,9 @@ EvalWorkStatus: TypeAlias = Literal[
 ]
 EvaluationTarget = TypeAliasType("EvaluationTarget", Literal["SPAN", "TRACE", "SESSION"])
 DestinationType: TypeAlias = Literal["webhook"]
+_DESTINATION_TYPES_SQL = ", ".join(
+    f"'{destination_type}'" for destination_type in get_args(DestinationType)
+)
 DeliveryStatus: TypeAlias = Literal["pending", "delivered", "failed"]
 _DELIVERY_STATUSES_SQL = ", ".join(f"'{status}'" for status in get_args(DeliveryStatus))
 DeliveryAttemptErrorType: TypeAlias = Literal[
@@ -827,6 +831,22 @@ class _ConnectionConfig(TypeDecorator[ConnectionConfig]):
         if value is None:
             return None
         return self._adapter.validate_python(value)
+
+
+class _DestinationConfig(TypeDecorator[DestinationConfigType]):
+    # See https://docs.sqlalchemy.org/en/20/core/custom_types.html
+    cache_ok = True
+    impl = JSON_
+
+    def process_bind_param(
+        self, value: Optional[DestinationConfigType], _: Dialect
+    ) -> Optional[dict[str, Any]]:
+        return DestinationConfig(root=value).model_dump() if value is not None else None
+
+    def process_result_value(
+        self, value: Optional[dict[str, Any]], _: Dialect
+    ) -> Optional[DestinationConfigType]:
+        return DestinationConfig.model_validate(value).root if value is not None else None
 
 
 class _EvaluatorDefinition(TypeDecorator[EvaluatorDefinition]):
@@ -4766,12 +4786,17 @@ class EvalTraceWorkUnit(HasId):
     )
 
 
-class Destination(HasId):
-    __tablename__ = "destinations"
+class EventDestination(HasId):
+    __tablename__ = "event_destinations"
     name: Mapped[str] = mapped_column(String, nullable=False, unique=True)
-    type: Mapped[DestinationType] = mapped_column(String, nullable=False)
+    type: Mapped[DestinationType] = mapped_column(
+        String,
+        CheckConstraint(f"type IN ({_DESTINATION_TYPES_SQL})", name="valid_type"),
+        nullable=False,
+    )
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
-    config: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    config: Mapped[DestinationConfigType] = mapped_column(_DestinationConfig, nullable=False)
+    secret: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     user_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
@@ -4785,17 +4810,17 @@ class Destination(HasId):
     __table_args__ = (dict(sqlite_autoincrement=True),)
 
 
-@event.listens_for(Destination, "before_insert")
-@event.listens_for(Destination, "before_update")
-def validate_destination_config(_: Any, __: Any, target: Destination) -> None:
-    if not is_encrypted(target.config):
-        raise ValueError("Config is not encrypted")
+@event.listens_for(EventDestination, "before_insert")
+@event.listens_for(EventDestination, "before_update")
+def validate_destination_secret(_: Any, __: Any, target: EventDestination) -> None:
+    if not is_encrypted(target.secret):
+        raise ValueError("Secret is not encrypted")
 
 
 class DestinationEventType(HasId):
     __tablename__ = "destination_event_types"
     destination_id: Mapped[int] = mapped_column(
-        ForeignKey("destinations.id", ondelete="CASCADE"),
+        ForeignKey("event_destinations.id", ondelete="CASCADE"),
         nullable=False,
     )
     event_type: Mapped[str] = mapped_column(String, nullable=False, index=True)
@@ -4806,27 +4831,23 @@ class DestinationEventType(HasId):
     )
 
 
-class EventLog(HasId):
-    __tablename__ = "event_log"
-    event_id: Mapped[str] = mapped_column(String, nullable=False, unique=True)
-    type: Mapped[str] = mapped_column(String, nullable=False)
-    payload: Mapped[str] = mapped_column(String, nullable=False)
+class Event(HasId):
+    __tablename__ = "events"
+    event_type: Mapped[str] = mapped_column(String, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(_OrderedJSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
 
-    __table_args__ = (
-        CheckConstraint(matches_uuid_format("event_id"), name="valid_event_id"),
-        dict(sqlite_autoincrement=True),
-    )
+    __table_args__ = (dict(sqlite_autoincrement=True),)
 
 
 class Delivery(HasId):
     __tablename__ = "deliveries"
-    event_log_id: Mapped[int] = mapped_column(
-        ForeignKey("event_log.id", ondelete="CASCADE"),
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"),
         nullable=False,
     )
     destination_id: Mapped[int] = mapped_column(
-        ForeignKey("destinations.id", ondelete="CASCADE"),
+        ForeignKey("event_destinations.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -4844,7 +4865,7 @@ class Delivery(HasId):
     created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
 
     __table_args__ = (
-        UniqueConstraint("event_log_id", "destination_id"),
+        UniqueConstraint("event_id", "destination_id"),
         Index(
             "ix_deliveries_pending_next_attempt_at",
             "next_attempt_at",

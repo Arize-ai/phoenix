@@ -20,9 +20,9 @@ _DOWN = "0ac7174be711"
 _UP = "844bf234cccf"
 
 _TABLE_NAMES = (
-    "destinations",
+    "event_destinations",
     "destination_event_types",
-    "event_log",
+    "events",
     "deliveries",
     "delivery_attempts",
 )
@@ -31,13 +31,13 @@ _TABLE_NAMES = (
 def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchemaInfo]:
     if db_backend == "postgresql":
         backend_index_names = {
-            "destinations": {"pk_destinations", "uq_destinations_name"},
+            "event_destinations": {"pk_event_destinations", "uq_event_destinations_name"},
             "destination_event_types": {
                 "pk_destination_event_types",
                 "uq_destination_event_types_destination_id_event_type",
             },
-            "event_log": {"pk_event_log", "uq_event_log_event_id"},
-            "deliveries": {"pk_deliveries", "uq_deliveries_event_log_id_destination_id"},
+            "events": {"pk_events"},
+            "deliveries": {"pk_deliveries", "uq_deliveries_event_id_destination_id"},
             "delivery_attempts": {"pk_delivery_attempts"},
         }
     elif db_backend == "sqlite":
@@ -47,8 +47,8 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
     else:
         assert_never(db_backend)
     return {
-        "destinations": _TableSchemaInfo(
-            table_name="destinations",
+        "event_destinations": _TableSchemaInfo(
+            table_name="event_destinations",
             column_names=frozenset(
                 {
                     "id",
@@ -56,19 +56,21 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
                     "type",
                     "enabled",
                     "config",
+                    "secret",
                     "user_id",
                     "created_at",
                     "updated_at",
                 }
             ),
             index_names=frozenset(
-                {"ix_destinations_user_id", *backend_index_names["destinations"]}
+                {"ix_event_destinations_user_id", *backend_index_names["event_destinations"]}
             ),
             constraint_names=frozenset(
                 {
-                    "pk_destinations",
-                    "uq_destinations_name",
-                    "fk_destinations_user_id_users",
+                    "pk_event_destinations",
+                    "uq_event_destinations_name",
+                    "fk_event_destinations_user_id_users",
+                    "ck_event_destinations_`valid_type`",
                 }
             ),
             nullable_column_names=frozenset({"user_id"}),
@@ -86,20 +88,18 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
                 {
                     "pk_destination_event_types",
                     "uq_destination_event_types_destination_id_event_type",
-                    "fk_destination_event_types_destination_id_destinations",
+                    "fk_destination_event_types_destination_id_event_destinations",
                 }
             ),
             nullable_column_names=frozenset(),
         ),
-        "event_log": _TableSchemaInfo(
-            table_name="event_log",
-            column_names=frozenset({"id", "event_id", "type", "payload", "created_at"}),
-            index_names=frozenset(backend_index_names["event_log"]),
+        "events": _TableSchemaInfo(
+            table_name="events",
+            column_names=frozenset({"id", "event_type", "payload", "created_at"}),
+            index_names=frozenset(backend_index_names["events"]),
             constraint_names=frozenset(
                 {
-                    "pk_event_log",
-                    "uq_event_log_event_id",
-                    "ck_event_log_`valid_event_id`",
+                    "pk_events",
                 }
             ),
             nullable_column_names=frozenset(),
@@ -109,7 +109,7 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
             column_names=frozenset(
                 {
                     "id",
-                    "event_log_id",
+                    "event_id",
                     "destination_id",
                     "status",
                     "num_attempts",
@@ -127,9 +127,9 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
             constraint_names=frozenset(
                 {
                     "pk_deliveries",
-                    "uq_deliveries_event_log_id_destination_id",
-                    "fk_deliveries_event_log_id_event_log",
-                    "fk_deliveries_destination_id_destinations",
+                    "uq_deliveries_event_id_destination_id",
+                    "fk_deliveries_event_id_events",
+                    "fk_deliveries_destination_id_event_destinations",
                     "ck_deliveries_`valid_status`",
                 }
             ),
