@@ -130,3 +130,12 @@ def test_dataframe_to_spans_with_mixed_timezones() -> None:
     )
     spans = dataframe_to_spans(df)
     assert len(spans) == 2
+
+
+def test_dataframe_to_spans_rejects_whitespace_only_string_index() -> None:
+    df = pd.DataFrame(
+        [{"context.trace_id": token_hex(16), "name": "span"}],
+        index=["   "],
+    )
+    with pytest.raises(ValueError, match="Missing span_id"):
+        dataframe_to_spans(df)

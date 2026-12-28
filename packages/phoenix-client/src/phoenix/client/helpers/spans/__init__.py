@@ -305,7 +305,7 @@ def dataframe_to_spans(df: "pd.DataFrame") -> list[Span]:
         elif "span_id" in row and pd.notna(row["span_id"]):  # pyright: ignore[reportGeneralTypeIssues,reportUnknownMemberType,reportUnknownArgumentType]
             span_id = str(row["span_id"])  # pyright: ignore
         elif isinstance(idx, str):  # pyright: ignore
-            span_id = str(idx)
+            span_id = idx.strip()
 
         if not span_id:
             raise ValueError(f"Row {idx}: Missing span_id")
