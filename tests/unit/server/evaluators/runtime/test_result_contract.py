@@ -1,6 +1,7 @@
 """Every evaluator kind returns one result per output name, on success and on failure."""
 
 import json
+import sys
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Optional
 from unittest.mock import AsyncMock
@@ -341,13 +342,21 @@ async def test_llm_unanswered_output_and_disallowed_label_are_errors_per_output(
 
 
 @pytest.mark.parametrize(
-    "raw_arguments",
+    "raw_arguments,expected_error",
     [
-        pytest.param('{"label": "good"', id="truncated-json"),
-        pytest.param("", id="empty-json"),
-        pytest.param("[]", id="json-array"),
-        pytest.param("null", id="json-null"),
-        pytest.param('"good"', id="json-string"),
+        pytest.param('{"label": "good"', "invalid JSON", id="truncated-json"),
+        pytest.param("", "invalid JSON", id="empty-json"),
+        pytest.param(
+            '{"label":"good","extra":' + "7" * (sys.get_int_max_str_digits() + 1) + "}",
+            "invalid JSON",
+            id="integer-too-long",
+            marks=pytest.mark.skipif(
+                sys.get_int_max_str_digits() == 0, reason="Integer string conversion limit disabled"
+            ),
+        ),
+        pytest.param("[]", "non-object JSON", id="json-array"),
+        pytest.param("null", "non-object JSON", id="json-null"),
+        pytest.param('"good"', "non-object JSON", id="json-string"),
     ],
 )
 async def test_llm_malformed_or_non_object_tool_arguments_fail_only_that_output(
@@ -355,6 +364,7 @@ async def test_llm_malformed_or_non_object_tool_arguments_fail_only_that_output(
     kinds: dict[str, _Kind],
     monkeypatch: pytest.MonkeyPatch,
     raw_arguments: str,
+    expected_error: str,
 ) -> None:
     async def _partial_failure_client(**_: Any) -> _JudgeClient:
         return _JudgeClient(
@@ -376,8 +386,9 @@ async def test_llm_malformed_or_non_object_tool_arguments_fail_only_that_output(
     assert [result["name"] for result in results] == ["judge.quality", "judge.relevance"]
 
     failed_result, valid_result = results
-    assert failed_result["error"] is not None
-    assert "has no attribute" not in failed_result["error"]
+    assert failed_result["error"] == (
+        f"categorical output 'judge.quality' returned {expected_error} in tool call arguments"
+    )
     assert isinstance(failed_result.get("error_exc"), EvaluatorResultValidationError)
     assert failed_result["label"] is None
     assert failed_result["score"] is None

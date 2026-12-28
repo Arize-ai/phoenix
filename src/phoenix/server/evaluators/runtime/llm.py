@@ -335,7 +335,8 @@ class LLMEvaluator(BaseEvaluator):
                             parse_failed = False
                             try:
                                 parsed_args = json.loads(tool_call["arguments"])
-                            except (json.JSONDecodeError, TypeError):
+                            except (ValueError, TypeError):
+                                # The integer digit limit raises a plain ValueError.
                                 parse_failed = True
                             if parse_failed:
                                 invalid = (
@@ -345,7 +346,7 @@ class LLMEvaluator(BaseEvaluator):
                             elif not isinstance(parsed_args, dict):
                                 invalid = (
                                     f"categorical output {annotation_name!r} returned non-object "
-                                    f"JSON ({type(parsed_args).__name__}) in tool call arguments"
+                                    "JSON in tool call arguments"
                                 )
                             elif (label := parsed_args.get("label")) is None:
                                 invalid = (
