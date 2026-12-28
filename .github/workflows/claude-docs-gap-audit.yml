@@ -33,7 +33,9 @@ jobs:
           persist-credentials: false
 
       - name: Prepare scratch directory
-        run: mkdir -p .scratch
+        run: |
+          echo "BRANCH=claude/docs-gap-audit-$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+          mkdir -p .scratch
 
       - name: Install subprocess isolation deps
         # Required by CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1. The Claude CLI sandbox
@@ -78,35 +80,138 @@ jobs:
             fetch origin/main, grep-first search, breadth-first triage, ground every claim
             in real code.
 
+            Then fix the gaps, as the skill's "Fixing the gaps" section describes. Load the
+            phoenix-docs skill before you edit a docs page. The workflow publishes only
+            `.md` and `.mdx` pages under `docs/` (not `docs/phoenix/integrations/`),
+            `docs/phoenix/llms.txt`, READMEs, Sphinx sources, Python and TypeScript sources
+            in `packages/` and `js/packages/` (not `__generated__/`), and changesets. Leave
+            gaps in any other file under "Not fixed".
+
             If there are no user-facing gaps (the audit window contains only dep bumps,
             internal refactors, or fully-documented features), write exactly `NO_CHANGES`
-            as the first line of `.scratch/docs-gap-issue.md` and exit.
+            as the first line of `.scratch/pr-body.md` and exit without editing files.
 
-            Otherwise, write the full issue body markdown to `.scratch/docs-gap-issue.md`.
-            The workflow will create a GitHub issue with:
-              - Title: "docs: Weekly docs gap audit — <YYYY-MM-DD>" (today's UTC date)
-              - Body: the full gap report markdown produced by the skill
-              - Label: "documentation"
+            Otherwise, write the PR body to `.scratch/pr-body.md` in the format the skill
+            gives. Do not commit, push, or open a PR; the workflow handles publishing.
+          claude_args: '--allowedTools Skill,Read,Write,Edit,Glob,Grep,Agent,"Bash(git fetch:*)","Bash(git log:*)","Bash(git diff:*)","Bash(git show:*)","Bash(git status:*)","Bash(date:*)","Bash(ls:*)","Bash(mkdir:*)"'
 
-            Do not commit, push, open a PR, or create the issue yourself. The workflow
-            handles publishing after you write the issue body file.
-          claude_args: '--allowedTools Skill,Read,Glob,Grep,Agent,Write,"Bash(git fetch:*)","Bash(git log:*)","Bash(git diff:*)","Bash(git show:*)","Bash(date:*)","Bash(ls:*)","Bash(mkdir:*)"'
+      # The steps below never run code from the checkout Claude edited, and the
+      # publishing token never meets its git config, hooks or scripts. Doc files
+      # are copied from it into a clean checkout of main, which is committed and
+      # pushed instead.
+      - name: List changed files
+        if: steps.claude.outcome == 'success'
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: "1"
+        run: |
+          git -c core.fsmonitor=false -c core.hooksPath=/dev/null \
+            status --porcelain -z --untracked-files=all --no-renames \
+            > "$RUNNER_TEMP/changed-files.z"
 
-      - name: Create docs gap issue
+      - name: Check out a clean copy of main
+        if: steps.claude.outcome == 'success'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          path: .publish
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Commit and open pull request
+        if: steps.claude.outcome == 'success'
         env:
           # Separate publishing token; the claude-code-action app token has
           # already been revoked by this point.
           GH_TOKEN: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: "1"
         run: |
-          if [ ! -s .scratch/docs-gap-issue.md ]; then
-            echo "No docs gap issue body written — exiting cleanly."
-            exit 0
+          GH_CONFIG_DIR="$(mktemp -d)"
+          export GH_CONFIG_DIR
+          source_root="$(realpath "$GITHUB_WORKSPACE")"
+          publish_root="$source_root/.publish"
+
+          # Copy a file from the edited checkout only when it is a regular file
+          # that resolves inside the checkout.
+          copy_regular_file() {
+            local source_path="$1" target_path="$2" resolved_path
+            resolved_path="$(realpath -e -- "$source_path" 2>/dev/null)" || return 1
+            case "$resolved_path" in "$source_root"/*) ;; *) return 1 ;; esac
+            [ -f "$source_path" ] && [ ! -L "$source_path" ] || return 1
+            cp -- "$source_path" "$target_path"
+          }
+
+          BODY_FILE="$RUNNER_TEMP/pr-body.md"
+          if ! copy_regular_file "$source_root/.scratch/pr-body.md" "$BODY_FILE"; then
+            echo "Automated weekly docs gap audit." > "$BODY_FILE"
           fi
-          if [ "$(head -n 1 .scratch/docs-gap-issue.md)" = "NO_CHANGES" ]; then
+          if [ "$(head -n 1 "$BODY_FILE")" = "NO_CHANGES" ]; then
             echo "No docs gaps found — exiting cleanly."
             exit 0
           fi
-          gh issue create \
-            --title "docs: Weekly docs gap audit — $(date -u +%Y-%m-%d)" \
-            --body-file .scratch/docs-gap-issue.md \
-            --label "documentation"
+
+          is_doc_path() {
+            case "$1" in
+              ../*|*/../*|*/..|*/__generated__/*|docs/phoenix/integrations/*) return 1 ;;
+            esac
+            [[ "$1" =~ ^js/\.changeset/[^/.][^/]*\.md$ ]] && return 0
+            case "$1" in .*|*/.*) return 1 ;; esac
+            [[ "$1" =~ ^docs/.+\.(md|mdx)$ ]] && return 0
+            [ "$1" = "docs/phoenix/llms.txt" ] && return 0
+            [[ "$1" =~ ^([^/]+/)*README\.md$ ]] && return 0
+            [[ "$1" =~ ^packages/[^/]+/docs/source/.+\.(rst|md)$ ]] && return 0
+            [[ "$1" =~ ^packages/[^/]+/src/.+\.py$ ]] && return 0
+            [[ "$1" =~ ^js/packages/[^/]+/src/.+\.ts$ ]] && return 0
+            return 1
+          }
+
+          cd "$publish_root"
+          while IFS= read -r -d '' status_entry; do
+            changed_path="${status_entry:3}"
+            if ! is_doc_path "$changed_path"; then
+              echo "::warning::Not publishing $(printf '%q' "$changed_path"): outside the doc surfaces."
+              continue
+            fi
+            target_dir="$(realpath -m -- "$(dirname -- "$changed_path")")"
+            case "$target_dir/" in "$publish_root"/*) ;; *)
+              echo "::warning::Not publishing $(printf '%q' "$changed_path"): it resolves outside the repository."
+              continue
+            esac
+            if [ -L "$changed_path" ]; then
+              echo "::warning::Not publishing $(printf '%q' "$changed_path"): it is a symlink on main."
+              continue
+            fi
+            source_path="$source_root/$changed_path"
+            if [ -e "$source_path" ] || [ -L "$source_path" ]; then
+              mkdir -p -- "$target_dir"
+              copy_regular_file "$source_path" "$changed_path" ||
+                echo "::warning::Not publishing $(printf '%q' "$changed_path"): not a regular file."
+            else
+              rm -f -- "$changed_path"
+            fi
+          done < "$RUNNER_TEMP/changed-files.z"
+
+          if [ -z "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "No doc files changed — skipping PR."
+            cat "$BODY_FILE" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          TITLE="docs: close weekly docs gap audit — $(date -u +%Y-%m-%d)"
+          git commit -m "$TITLE"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push --force -u origin "$BRANCH"
+          if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "$TITLE" \
+              --body-file "$BODY_FILE" \
+              --label "documentation"
+          fi
