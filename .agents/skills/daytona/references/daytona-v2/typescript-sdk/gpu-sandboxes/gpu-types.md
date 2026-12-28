@@ -8,21 +8,22 @@ Daytona gives each GPU sandbox a GPU type, which names the model of every card t
 
 Use GPU types to choose the GPU that a model fits on, by its memory and its speed. For the CPU side of the host, see [GPU CPU cores](./cpu-cores.md). A type matched to the model holds its weights in GPU memory and runs it at the speed that the work needs.
 
-| **Vendor** | **GPU type** |
-| ---------- | ------------ |
-| **NVIDIA** | GB10         |
-| **NVIDIA** | RTX 4090     |
-| **NVIDIA** | RTX 5090     |
-| **NVIDIA** | L40S         |
-| **NVIDIA** | RTX PRO 6000 |
-| **NVIDIA** | H100         |
-| **NVIDIA** | H200         |
-| **AMD**    | MI355X       |
-| **NVIDIA** | B200         |
-| **NVIDIA** | B300         |
+| **Model**                                | **Vendor** |
+| ---------------------------------------- | ---------- |
+| [**GB10 (DGX Spark)**](#nvidia-gb10)     | NVIDIA     |
+| [**RTX 4090**](#nvidia-rtx-4090)         | NVIDIA     |
+| [**RTX 5090**](#nvidia-rtx-5090)         | NVIDIA     |
+| [**L40S**](#nvidia-l40s)                 | NVIDIA     |
+| [**RTX PRO 6000**](#nvidia-rtx-pro-6000) | NVIDIA     |
+| [**H100**](#nvidia-h100)                 | NVIDIA     |
+| [**H200**](#nvidia-h200)                 | NVIDIA     |
+| [**B200**](#nvidia-b200)                 | NVIDIA     |
+| [**B300**](#nvidia-b300)                 | NVIDIA     |
+| [**MI355X**](#amd-mi355x)                | AMD        |
 
 ## Contents
 
+- [List GPU types](#list-gpu-types)
 - [NVIDIA GB10](#nvidia-gb10)
 - [NVIDIA RTX 4090](#nvidia-rtx-4090)
 - [NVIDIA RTX 5090](#nvidia-rtx-5090)
@@ -33,6 +34,72 @@ Use GPU types to choose the GPU that a model fits on, by its memory and its spee
 - [AMD MI355X](#amd-mi355x)
 - [NVIDIA B200](#nvidia-b200)
 - [NVIDIA B300](#nvidia-b300)
+
+## List GPU types
+
+List GPU types to see which GPU models a region has and how many GPUs of each a sandbox can use. A GPU catalog names each model with its memory and the locations whose hosts have it.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select **GPU**
+4. Open the **GPU type** list
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/gpu-catalog?region_ids={regionId}' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `region_ids` | Limits the catalog to a list of regions.<br />**Default:** every region<br />**Maximum:** 64 regions<br />**Format:** region IDs separated by commas<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](../bring-your-own-compute.md) of the organization |
+
+**Response:**
+
+```json
+{
+  "regions": [
+    {
+      "id": "{regionId}",
+      "parent_region_ids": ["{parentRegionId}"],
+      "automatic_placement": true,
+      "gpu_status": "reported",
+      "observed_at": "2026-09-01T00:00:00Z",
+      "gpu_types": [
+        {
+          "id": "h100",
+          "name": "NVIDIA H100",
+          "vram_mib": 81559,
+          "max_accepted": 8,
+          "accepted_counts": [1, 2, 4, 8],
+          "max_free": 2,
+          "free_counts": [1, 2]
+        }
+      ]
+    }
+  ]
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `regions[].id` | The ID of the region. |
+| `regions[].parent_region_ids` | The IDs of the regions that contain the region, outermost first. |
+| `regions[].automatic_placement` | Flag that is `true` when a sandbox can start in the region without naming it. |
+| `regions[].gpu_status` | The age of the GPU figures of the region.<br />**Value:** `reported` for recent figures, `stale` for old figures, or `unreported` for none |
+| `regions[].observed_at` | The time of the figures.<br />**Optional**<br />**Format:** an RFC 3339 timestamp |
+| `regions[].gpu_types[].id` | The GPU type, as a create request names it. |
+| `regions[].gpu_types[].name` | The display name of the GPU type. |
+| `regions[].gpu_types[].vram_mib` | The memory of one GPU in MiB.<br />**Optional** |
+| `regions[].gpu_types[].max_accepted` | The largest number of GPUs that a sandbox can request. |
+| `regions[].gpu_types[].accepted_counts` | Every number of GPUs that a sandbox can request.<br />**Format:** a list |
+| `regions[].gpu_types[].max_free` | The largest number of GPUs that a sandbox with default resources could recently start with.<br />**Optional** |
+| `regions[].gpu_types[].free_counts` | Every number of GPUs that a sandbox with default resources could recently start with.<br />**Optional**<br />**Format:** a list |
+
+> **Notes:**
+>
+> - **Effects:** The free counts are a recent observation and reserve no GPU. They are `null` unless gpu_status is `reported`.
 
 ## NVIDIA GB10
 
@@ -60,7 +127,7 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { gpuType: 'gb10' }) // 
 
 > **Notes:**
 >
-> - **Prerequisites:** The image must be [pulled](../images.md#pull-images) from a registry.
+> - **Prerequisites:** The image must be [pulled](../images.md#pull-images) from a registry, without a CPU architecture set.
 > - **Compatibility:** A gb10 sandbox cannot take environment variables, secrets, a default user, forwarded ports, or volumes. It runs on arm64, so the image must hold an arm64 build.
 
 ## NVIDIA RTX 4090

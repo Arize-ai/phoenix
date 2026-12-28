@@ -220,7 +220,13 @@ func main() {
 
 ### Environment variables
 
-Create a sandbox with environment variables. Use [secrets](./secrets.md) for API keys, tokens, and passwords.
+Use environment variables for non-sensitive configuration, such as log levels and service URLs. For credentials sent in HTTPS headers, mount [named Secrets](./secrets.md) instead of passing raw values through environment variables. Keep the Daytona API key used to create sandboxes on your trusted host, not in sandbox configuration.
+
+Before using the Python or TypeScript example below, provision `github-api-token` in the same organization with `hosts=["api.github.com"]`. Use the [dashboard or a trusted provisioning script](./secrets.md#create-a-secret), which requires `manage:secrets`. The application creating the sandbox needs `write:sandboxes`, but not `manage:secrets`, to mount that existing name.
+
+The Python and TypeScript examples combine ordinary configuration with a map from the sandbox variable `GITHUB_TOKEN` to the stored secret name. That variable contains a placeholder, not the token. Send it unchanged in an HTTPS header to `api.github.com`. Secrets do not resolve in request bodies, query strings, native database connections, or local signing; see [substitution scope](./secrets.md#substitution-scope).
+
+For ordinary configuration through the dashboard:
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click <Button>Create Sandbox</Button>
@@ -256,6 +262,17 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("Sandbox ID: %s", sandbox.ID)
+}
+```
+
+#### Update environment variables
+
+Set or remove environment variables in a running sandbox. Processes, sessions, and PTY sessions started after the update inherit the change. Processes that are already running keep their environment.
+
+```go
+err := sandbox.UpdateEnv(ctx, map[string]string{"LOG_LEVEL": "debug"}, []string{"OLD_VAR"})
+if err != nil {
+    log.Fatal(err)
 }
 ```
 
@@ -729,6 +746,14 @@ for iter.Next() {
 if err := iter.Err(); err != nil {
     log.Fatal(err)
 }
+
+// Iterate with range (Go 1.23 or later)
+for sandbox, err := range client.ListSeq(ctx, nil) {
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Println(sandbox.ID)
+}
 ```
 
 ### Get sandbox
@@ -737,6 +762,50 @@ Get a sandbox by ID or name.
 
 ```go
 sandbox, err := client.Get(ctx, "my-sandbox-id-or-name")
+```
+
+### Refresh sandbox data
+
+Refresh a sandbox object with the current data from Daytona. A sandbox object holds the data from the moment it was created, retrieved, or last refreshed, so its state and other properties can be out of date when the sandbox changes outside your code.
+
+```go
+err := sandbox.RefreshData(ctx)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(sandbox.State)
+```
+
+### Get sandbox directories
+
+Get the home directory of the sandbox user and the working directory of the sandbox. The working directory is the default directory for running commands. It is the `WORKDIR` of the image the sandbox was created from, or the home directory of the sandbox user if the image does not set one.
+
+```go
+homeDir, err := sandbox.GetUserHomeDir(ctx)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(homeDir)
+
+workDir, err := sandbox.GetWorkingDir(ctx)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(workDir)
+```
+
+### Get sandbox resource usage
+
+Get the current CPU, memory, and disk usage of a running sandbox. The usage is read directly from the sandbox and is a single current sample. For usage over a period of time, see [collected data](../platform/otel-collection.md#collected-data).
+
+```go
+metrics, err := sandbox.GetMetricsLatest(ctx)
+if err != nil {
+    return err
+}
+fmt.Printf("CPU: %.1f%%\n", metrics.CPUUsedPct)
+fmt.Printf("Memory: %d of %d bytes\n", metrics.MemUsed, metrics.MemTotal)
+fmt.Printf("Disk: %d of %d bytes\n", metrics.DiskUsed, metrics.DiskTotal)
 ```
 
 ### Label sandboxes
@@ -1200,6 +1269,23 @@ params := types.SnapshotParams{
     },
 }
 sandbox, err := client.Create(ctx, params)
+if err != nil {
+    log.Fatal(err)
+}
+
+// Update the auto-archive interval on an existing sandbox
+updatedInterval := 120
+err = sandbox.SetAutoArchiveInterval(ctx, &updatedInterval)
+if err != nil {
+    log.Fatal(err)
+}
+
+// Use the maximum interval
+maximumInterval := 0
+err = sandbox.SetAutoArchiveInterval(ctx, &maximumInterval)
+if err != nil {
+    log.Fatal(err)
+}
 ```
 
 <div id="auto-delete-interval"></div>

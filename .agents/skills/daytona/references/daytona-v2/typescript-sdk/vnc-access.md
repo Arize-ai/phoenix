@@ -133,8 +133,13 @@ Connect any VNC client that supports WebSocket, such as noVNC, to embed the desk
 | **Part**              | **Value**                                                   | **Description**                                                                                                         |
 | --------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | **WebSocket address** | `wss://{proxyHost}/vnc/{sandboxId}`                         | The `{proxyHost}` is the host of the [toolbox URL](../platform/sandboxes.md#toolbox) of the sandbox. |
-| **Header credential** | `Authorization: Bearer <API_KEY>`                           | The header carries the API key.                                                                                         |
-| **Query credential**  | `wss://{proxyHost}/vnc/{sandboxId}?daytona_token=<API_KEY>` | The daytona_token query parameter carries the API key for browser clients that cannot set headers.                      |
+| **Header credential** | `Authorization: Bearer <TOKEN>`                           | The header carries a sandbox access token or API key.                                                                    |
+| **Query credential**  | `wss://{proxyHost}/vnc/{sandboxId}?daytona_token=<TOKEN>` | The daytona_token query parameter carries the token for browser clients that cannot set headers.                          |
+| **Signed credential** | `wss://{proxyHost}/vnc/{sandboxId}?signature=<SIGNATURE>&expires=<EXPIRES>` | The signature and expires query parameters carry a [signed access URL](./operations.md#sign-an-access-url) in place of a token. |
+
+> **Viewer credentials:**
+>
+> Give viewers a [sandbox access token](./operations.md#create-an-access-token) with only the desktop operation and no preview ports, rather than a project API key. Project [secrets](./secrets.md) do not authenticate inbound VNC connections or rewrite WebSocket frames.
 
 | **Status**     | **Cause**                                                                                                  |
 | -------------- | ---------------------------------------------------------------------------------------------------------- |

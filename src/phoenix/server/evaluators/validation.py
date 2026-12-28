@@ -8,8 +8,81 @@ from phoenix.db.types.annotation_configs import (
     OutputConfigType,
 )
 from phoenix.db.types.evaluators import InputMapping
+from phoenix.db.types.prompts import (
+    PromptToolChoiceNone,
+    PromptToolChoiceSpecificFunctionTool,
+    PromptToolFunction,
+    PromptToolRaw,
+)
 from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.decisions.rendering import decision_variables
+
+
+def require_prompt_tools(
+    prompt_version: models.PromptVersion,
+    *,
+    output_configs: Sequence[CategoricalOutputConfig],
+) -> None:
+    """Refuse a prompt version that an LLM evaluator with these output configs cannot run.
+
+    The model answers each output config by calling the function tool of the same name with a
+    label, so the prompt version must:
+
+    - define tools;
+    - have a tool_choice other than 'none';
+    - define a function tool named after each output config;
+    - when its tool_choice forces one function, force a tool it defines, and have only the
+      output config named after that tool, since the model calls no other tool.
+
+    A prompt that breaks one of these rules fails every run, so it is refused when the
+    evaluator is saved. A raw tool keeps its name in a provider-specific shape, so a prompt
+    with one is checked only for tools and tool_choice.
+    """
+    output_names = [config.name for config in output_configs]
+    tools = prompt_version.tools
+    if tools is None:
+        raise BadRequest(
+            "An LLM evaluator's prompt version must define a function tool for each output "
+            "config, named after it, that the model calls with a label. This prompt version "
+            f"has no tools; add one for {_quoted_names(output_names)}."
+        )
+    tool_choice = tools.tool_choice
+    if isinstance(tool_choice, PromptToolChoiceNone):
+        raise BadRequest(
+            "An LLM evaluator's prompt version must let the model call its tools, but its "
+            "tool_choice is 'none'. Use 'one_or_more' so the model answers every output config."
+        )
+    if any(isinstance(tool, PromptToolRaw) for tool in tools.tools):
+        return
+    function_names = [
+        tool.function.name for tool in tools.tools if isinstance(tool, PromptToolFunction)
+    ]
+    if isinstance(tool_choice, PromptToolChoiceSpecificFunctionTool):
+        forced_name = tool_choice.function_name
+        if forced_name not in function_names:
+            raise BadRequest(
+                f"The prompt version's tool_choice forces the tool {forced_name!r}, which it "
+                f"does not define. Its tools: {_quoted_names(function_names)}."
+            )
+        if unanswered := [name for name in output_names if name != forced_name]:
+            raise BadRequest(
+                f"The prompt version's tool_choice forces only the tool {forced_name!r}, so "
+                "the model never calls the tools for the output configs "
+                f"{_quoted_names(unanswered)}. Use tool_choice 'one_or_more' so the model "
+                "answers every output config."
+            )
+        return
+    if unanswered := [name for name in output_names if name not in function_names]:
+        raise BadRequest(
+            "Each output config of an LLM evaluator needs a function tool of the same name in "
+            "its prompt version, which the model calls with a label. The prompt version has "
+            f"no tool for {_quoted_names(unanswered)}; its tools: "
+            f"{_quoted_names(function_names)}."
+        )
+
+
+def _quoted_names(names: Sequence[str]) -> str:
+    return ", ".join(repr(name) for name in names) or "none"
 
 
 def require_categorical_output_configs(configs: Sequence[OutputConfigType]) -> None:

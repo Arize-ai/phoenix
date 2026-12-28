@@ -554,6 +554,11 @@ export interface paths {
          *     An LLM evaluator runs an existing prompt version; a code evaluator is created with its
          *     first version. The name must be unique among evaluators: a clash is refused with 409
          *     `already_exists`, whose `existing_id` names the evaluator holding it.
+         *
+         *     An LLM evaluator's prompt version must define a function tool named after each output
+         *     config and let the model call them all. A prompt that breaks this would fail every run,
+         *     so it is refused with 422 `invalid_argument`, whose `detail` says which rule the prompt
+         *     breaks and how to fix it.
          */
         post: operations["createEvaluator"];
         delete?: never;
@@ -595,6 +600,10 @@ export interface paths {
          *
          *     Omitted fields keep their values. Code is appended through the versions endpoint and
          *     prompt content through the prompts API; this route only moves pointers to them.
+         *
+         *     A patch to an LLM evaluator's prompt or output configs is checked as a create is: the
+         *     prompt version must define a function tool for each output config, or the patch is
+         *     refused with 422 `invalid_argument` and nothing changes.
          */
         patch: operations["patchEvaluator"];
         trace?: never;
@@ -4677,9 +4686,12 @@ export interface components {
             name: components["schemas"]["Identifier"];
             /** Description */
             description?: string | null;
-            /** @description The prompt version to run. Create the prompt and its version through the prompts API first. */
+            /** @description The prompt version to run. Create the prompt and its version through the prompts API first. It must define a function tool named after each output config, with a tool_choice that lets the model call all of them, such as 'one_or_more'; otherwise the create is refused with 422. */
             prompt: components["schemas"]["LLMEvaluatorPromptInput"];
-            /** Output Configs */
+            /**
+             * Output Configs
+             * @description The outputs the evaluator scores. The model answers each one by calling the prompt's function tool of the same name with one of the output's labels.
+             */
             output_configs: components["schemas"]["CategoricalAnnotationConfigData"][];
             /**
              * Input Schema
@@ -7383,9 +7395,12 @@ export interface components {
             name?: components["schemas"]["Identifier"];
             /** Description */
             description?: string | null;
-            /** @description Move the evaluator to another prompt version. Omit to keep it. */
+            /** @description Move the evaluator to another prompt version. Omit to keep it. The version must define a function tool for each output config, as on create, or the patch is refused with 422. */
             prompt?: components["schemas"]["LLMEvaluatorPromptInput"];
-            /** Output Configs */
+            /**
+             * Output Configs
+             * @description Replace the outputs. Each needs a function tool of the same name in the prompt version the evaluator runs after this patch, or the patch is refused with 422.
+             */
             output_configs?: components["schemas"]["CategoricalAnnotationConfigData"][];
             /**
              * Input Schema

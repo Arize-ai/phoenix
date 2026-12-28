@@ -28,6 +28,10 @@ from phoenix.db.types.prompts import (
     PromptOpenAIInvocationParametersContent,
     PromptTemplateFormat,
     PromptTemplateType,
+    PromptToolChoiceOneOrMore,
+    PromptToolFunction,
+    PromptToolFunctionDefinition,
+    PromptTools,
     TextContentPart,
 )
 from phoenix.server.api.exceptions import NotFound
@@ -82,6 +86,30 @@ def _prompt_version() -> models.PromptVersion:
         ),
         invocation_parameters=PromptOpenAIInvocationParameters(
             type="openai", openai=PromptOpenAIInvocationParametersContent()
+        ),
+        tools=PromptTools(
+            type="tools",
+            tools=[
+                PromptToolFunction(
+                    type="function",
+                    function=PromptToolFunctionDefinition(
+                        name="correctness",
+                        description="evaluates the correctness of the output",
+                        parameters={
+                            "type": "object",
+                            "properties": {
+                                "label": {
+                                    "type": "string",
+                                    "enum": ["correct", "incorrect"],
+                                    "description": "correctness",
+                                },
+                            },
+                            "required": ["label"],
+                        },
+                    ),
+                )
+            ],
+            tool_choice=PromptToolChoiceOneOrMore(type="one_or_more"),
         ),
         model_provider=ModelProvider.OPENAI,
         model_name="gpt-4o-mini",

@@ -181,6 +181,9 @@ if (field?.id) {
 
 Computer Use functionality for interacting with the desktop environment.
 
+Provides access to mouse, keyboard, screenshot, display, recording, and accessibility operations
+for automating desktop interactions within a sandbox.
+
 **Properties**:
 
 - `accessibility` _Accessibility_ - Accessibility operations interface
@@ -189,11 +192,6 @@ Computer Use functionality for interacting with the desktop environment.
 - `mouse` _Mouse_ - Mouse operations interface
 - `recording` _RecordingService_ - Screen recording operations interface
 - `screenshot` _Screenshot_ - Screenshot operations interface
-
-
-
-Provides access to mouse, keyboard, screenshot, display, recording, and accessibility operations
-for automating desktop interactions within a sandbox.
 
 ### Constructors
 
@@ -366,6 +364,7 @@ Stops all computer use processes
 const result = await sandbox.computerUse.stop();
 console.log('Computer use processes stopped:', result.message);
 ```
+
 ## Display
 
 Display operations for computer use functionality
@@ -1303,6 +1302,7 @@ Options for fetching the AT-SPI accessibility tree.
 - `maxDepth?` _number_ - Maximum depth to descend. Use 0 for the root only.
 - `pid?` _number_ - Process ID when scope is 'pid'.
 - `scope?` _string_ - Tree scope to inspect: 'focused', 'pid', or 'all'.
+
 ## ScreenshotOptions
 
 Interface for screenshot compression options
@@ -1313,6 +1313,7 @@ Interface for screenshot compression options
 - `quality?` _number_
 - `scale?` _number_
 - `showCursor?` _boolean_
+
 ## ScreenshotRegion
 
 Interface for region coordinates used in screenshot operations
@@ -1323,6 +1324,7 @@ Interface for region coordinates used in screenshot operations
 - `width` _number_
 - `x` _number_
 - `y` _number_
+
 ## AccessibilityFindOptions
 
 ```ts

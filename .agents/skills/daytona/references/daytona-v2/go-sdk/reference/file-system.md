@@ -188,6 +188,13 @@ ReadMany reads a multipart batch into memory, capped as one complete response.
 A missing file appears in Errors; an HTTP failure fails the whole call.
 A Content-Length mismatch returns ErrConnection, as with ReadFile.
 Invalid Timeout returns ErrBadRequest before any request.
+Each path is read once, and the result holds one entry per path, in Files or
+in Errors, under the path as it was passed (a Windows sandbox's backslash
+spelling is mapped back to it); a file that fails while it is sent is in
+Errors only. A response that answers a path that was not asked for, answers
+a path twice (other than a file followed by its error), leaves one out, has a
+part without a name or with malformed headers, or carries data after its end
+returns ErrBadRequest.
 
 #### FileSystem.ReadText
 
@@ -427,7 +434,7 @@ BulkReadError describes a per-file failure without failing the whole ReadMany.
 
 ```go
 type BulkReadResult struct {
-	// Files maps full server-returned paths to exact file bytes.
+	// Files maps each requested path, as passed to ReadMany, to exact file bytes.
 	Files map[string][]byte
 	// Errors contains files that could not be read.
 	Errors []BulkReadError

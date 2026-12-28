@@ -230,17 +230,8 @@ puts content # done
 
 A memory snapshot, also called a hot snapshot, saves the filesystem and memory of a started Linux VM sandbox. A sandbox created from a memory snapshot starts with its processes already running. Container sandboxes do not support memory snapshots.
 
-**API:**
-
-```bash
-curl 'https://app.daytona.io/api/sandbox/{sandboxIdOrName}/snapshot' \
-  --request POST \
-  --header 'Content-Type: application/json' \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --data '{
-  "name": "my-vm-snapshot",
-  "includeMemory": true
-}'
+```ruby
+sandbox.create_snapshot(name: 'my-vm-snapshot', timeout: 300, include_memory: true)
 ```
 
 ## Filesystem persistence
@@ -454,6 +445,8 @@ The filesystem and memory state are preserved, and CPU is no longer consumed.
 2. **Pause** the Linux VM sandbox
 3. Wait for the Linux VM sandbox to reach the **paused** state
 4. **Resume** (start) the Linux VM sandbox again when you need to resume it
+
+Resuming a Linux VM sandbox can take minutes, longer than the default start timeout of 60 seconds. Pass a longer timeout when you start a paused sandbox.
 
 ```ruby
 sandbox.pause

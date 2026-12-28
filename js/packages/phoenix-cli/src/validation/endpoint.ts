@@ -6,7 +6,7 @@
  */
 
 export const ENDPOINT_REQUIREMENT =
-  "must be a full http:// or https:// URL (e.g. https://app.phoenix.arize.com or http://localhost:6006)";
+  "must be a full http:// or https:// URL (e.g. https://phoenix.example.com or http://localhost:6006)";
 
 /** Tolerates surrounding whitespace. */
 export function isEndpointUrl(value: string): boolean {

@@ -139,7 +139,11 @@ export const rangeCalendarCSS = css`
     }
 
     &[data-invalid] {
-      background: rgba(var(--global-color-red-700-rgb), 0.2);
+      background: color-mix(
+        in srgb,
+        var(--global-color-red-700) 20%,
+        transparent
+      );
       color: var(--global-color-danger);
     }
   }

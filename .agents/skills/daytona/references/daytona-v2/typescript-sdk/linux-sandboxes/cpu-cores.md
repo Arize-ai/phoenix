@@ -2,7 +2,7 @@
 
 The CPU guarantee and limit of Linux sandboxes.
 
-A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a virtual machine sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill virtual machines in cores or in vCPUs.
+A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a sandbox sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill sandboxes in cores or in vCPUs.
 
 Daytona gives each Linux sandbox processor cores of its own, which its programs share to run their instructions while it runs. Code inside the sandbox sees those cores as the processors of its machine, and every process in it runs on them.
 
@@ -15,7 +15,7 @@ Use Linux CPU cores to give a sandbox the compute that its work needs, such as a
 
 ## CPU guarantee
 
-A CPU guarantee is the share of processor cores reserved for a virtual machine, which it always gets whatever other machines on its host use.
+A CPU guarantee is the share of processor cores reserved for a sandbox, which it always gets whatever other sandboxes on its host use.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -34,11 +34,11 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 | **Parameter** | **Description** |
 | --- | --- |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the CPU limit |
+| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
 
 ## CPU limit
 
-A CPU limit is the most processor cores that a virtual machine can use, even when its host has cores to spare.
+A CPU limit is the most processor cores that a sandbox can use, even when its host has cores to spare.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -58,7 +58,7 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 | **Parameter** | **Description** |
 | --- | --- |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the [sandbox limit](../limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](../limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
 
 > **Notes:**
 >
@@ -66,7 +66,7 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 
 ## Fixed CPU
 
-Fixed CPU is a size whose guarantee and limit are equal, so a virtual machine always runs on the same number of cores.
+Fixed CPU is a size whose guarantee and limit are equal, so a sandbox always runs on the same number of cores.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -88,8 +88,8 @@ const sandbox = await daytona.v2.create({ // [!code highlight]
 | **Parameter** | **Description** |
 | --- | --- |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the CPU limit |
-| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`, or one core per 8 GiB of guaranteed memory when that is larger<br />**Maximum:** the [sandbox limit](../limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](../limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
 
 > **Notes:**
 >

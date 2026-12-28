@@ -37,7 +37,7 @@ Command execution is the running of a single command until it exits, with its ex
 
 ### Execute commands
 
-Execute a command to run it to completion and get its result. A command is a line of shell input that starts a program, and the program reports success or failure through its exit code.
+Execute a command to run it to completion and get its result. A command is a line of shell input that starts a program. For supported outbound HTTPS credentials, [attach project secrets](./secrets.md#use-a-secret-in-a-sandbox) instead of passing raw keys through command arguments, environment variables, or files.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

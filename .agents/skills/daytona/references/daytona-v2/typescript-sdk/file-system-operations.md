@@ -363,7 +363,7 @@ result.errors.forEach(error => console.error(`Error downloading ${error.path}: $
 > **Notes:**
 >
 > - **Compatibility:** The request downloads regular files only, and a directory in the list rejects the whole request.
-> - **Effects:** The call holds every downloaded file in memory before it returns.
+> - **Effects:** The call holds every downloaded file in memory before it returns. The result holds each path once, in `files` or in `errors`, under the path as you passed it.
 
 ### Download large files
 

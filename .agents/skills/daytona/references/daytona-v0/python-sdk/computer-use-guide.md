@@ -327,7 +327,7 @@ Take a screenshot of the entire screen.
 
 ```python
 screenshot = sandbox.computer_use.screenshot.take_full_screen()
-print(f"Screenshot captured, base64 length: {len(screenshot.screenshot)}")
+print(f"Screenshot captured, base64 length: {len(screenshot.screenshot or '')}")
 
 # With cursor visible
 with_cursor = sandbox.computer_use.screenshot.take_full_screen(True)
@@ -342,7 +342,7 @@ from daytona.v0 import ScreenshotRegion
 
 region = ScreenshotRegion(x=100, y=100, width=300, height=200)
 screenshot = sandbox.computer_use.screenshot.take_region(region)
-print(f"Captured {region.width}x{region.height} region, base64 length: {len(screenshot.screenshot)}")
+print(f"Captured {region.width}x{region.height} region, base64 length: {len(screenshot.screenshot or '')}")
 ```
 
 ### Take compressed

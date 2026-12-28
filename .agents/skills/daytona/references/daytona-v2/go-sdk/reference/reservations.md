@@ -249,6 +249,12 @@ type CreateReservationOptions struct {
 	AutoRenewWhenEmpty *bool
 	// Periods is the number of periods to buy, up to the region's MaxReservationPeriods. Zero buys one.
 	Periods int
+	// TermDays buys one term instead of periods: 1 (24 hours) or 30 (30 days),
+	// the terms the catalog prices (MacPrice.TermPrices). Automatic renewal then
+	// adds one term of the same length. Zero omits it; any other value is
+	// ErrBadRequest before the request. Leave Periods zero with TermDays; the
+	// API refuses both, and decides which terms a model sells.
+	TermDays int
 	// IdempotencyKey is reused on retries to avoid buying a second Mac.
 	// Empty generates a fresh key for this call.
 	IdempotencyKey string
@@ -269,6 +275,9 @@ type CreateReservationsBulkOptions struct {
 	AutoRenewWhenEmpty *bool
 	// Periods is the number of periods per Mac, up to the region's MaxReservationPeriods. Zero buys one.
 	Periods int
+	// TermDays buys one term per Mac instead of periods, as in
+	// CreateReservationOptions.TermDays. Zero omits it.
+	TermDays int
 	// IdempotencyKey avoids another purchase on retry; empty generates a key.
 	IdempotencyKey string
 	// MinCount is the fewest Macs to accept, from 1 to count; zero requires count.
@@ -350,6 +359,10 @@ type MacReservation struct {
 	Origin MacReservationOrigin
 	// RawOrigin preserves the server origin verbatim.
 	RawOrigin string
+	// TermDays is the term length in days (1 or 30) the reservation was
+	// bought with; automatic renewal adds one term of this length. Zero for a
+	// reservation bought with periods.
+	TermDays int64
 }
 ```
 
