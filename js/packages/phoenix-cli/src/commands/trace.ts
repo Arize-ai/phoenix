@@ -148,10 +148,6 @@ function attachTraceNotesToTraces(
   }
 }
 
-function getResolvedTraceId(spans: Span[]): string | undefined {
-  return spans[0]?.context?.trace_id;
-}
-
 /**
  * Options for `px trace get`.
  */
@@ -282,9 +278,6 @@ async function fetchTraceSpans(
 ): Promise<Span[]> {
   const allSpans: Span[] = [];
   let cursor: string | undefined;
-  // A full trace ID can be filtered on the server. A prefix cannot, so it
-  // is matched client-side below while paging through the project spans.
-  const isFullTraceId = /^[0-9a-fA-F]{32}$/.test(traceId);
 
   // Note: This is a workaround since there's no direct trace-by-ID endpoint with spans
   do {
@@ -298,7 +291,7 @@ async function fetchTraceSpans(
           query: {
             cursor,
             limit: 1000,
-            trace_id: isFullTraceId ? [traceId] : undefined,
+            trace_id: [traceId],
           },
         },
       }
@@ -308,15 +301,7 @@ async function fetchTraceSpans(
       throw new Error(`Failed to fetch spans: ${response.error}`);
     }
 
-    // Filter spans for this trace. A trace can span a page boundary, so
-    // keep paging until the cursor is exhausted even after a match.
-    const traceSpans = response.data.data.filter(
-      (span) =>
-        span.context.trace_id === traceId ||
-        span.context.trace_id.startsWith(traceId)
-    );
-
-    allSpans.push(...traceSpans);
+    allSpans.push(...response.data.data);
     cursor = response.data.next_cursor || undefined;
   } while (cursor);
 
@@ -505,22 +490,20 @@ async function writeTracesToDirectory(
 async function fetchRequestedTraceMetadata({
   client,
   projectId,
-  requestedTraceId,
-  resolvedTraceId,
+  traceId,
   spans,
   options,
 }: {
   client: PhoenixClient;
   projectId: string;
-  requestedTraceId: string;
-  resolvedTraceId: string | undefined;
+  traceId: string;
   spans: SpanWithAnnotations[];
   options: TraceGetOptions;
 }): Promise<{
   traceAnnotations?: TraceAnnotation[];
   traceNotes?: TraceAnnotation[];
 }> {
-  const traceIds = [resolvedTraceId ?? requestedTraceId];
+  const traceIds = [traceId];
   const spanIds = spans
     .map((span) => span.context?.span_id)
     .filter((spanId): spanId is string => Boolean(spanId));
@@ -636,12 +619,10 @@ async function traceGetHandler(
     });
 
     const traceSpans: SpanWithAnnotations[] = spans;
-    const resolvedTraceId = getResolvedTraceId(spans);
     const { traceAnnotations, traceNotes } = await fetchRequestedTraceMetadata({
       client,
       projectId,
-      requestedTraceId: traceId,
-      resolvedTraceId,
+      traceId,
       spans: traceSpans,
       options,
     });
@@ -887,7 +868,7 @@ async function traceListHandler(
 export function createTraceGetCommand(): Command {
   return new Command("get")
     .description("Fetch a specific trace by ID")
-    .argument("<trace-id>", "Trace identifier (OTEL trace ID or prefix)")
+    .argument("<trace-id>", "OpenTelemetry trace ID")
     .option("--endpoint <url>", "Phoenix API endpoint")
     .option("--project <name>", "Project name or ID")
     .option("--api-key <key>", "Phoenix API key for authentication")
