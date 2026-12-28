@@ -32,11 +32,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Create branch
+      - name: Prepare scratch directory
         run: |
-          BRANCH="claude/docs-gap-audit-$(date -u +%Y-%m-%d)"
-          git checkout -b "$BRANCH"
-          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          echo "BRANCH=claude/docs-gap-audit-$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
           mkdir -p .scratch
 
       - name: Install subprocess isolation deps
@@ -83,7 +81,11 @@ jobs:
             in real code.
 
             Then fix the gaps, as the skill's "Fixing the gaps" section describes. Load the
-            phoenix-docs skill before you edit a docs page.
+            phoenix-docs skill before you edit a docs page. The workflow publishes only
+            `.md` and `.mdx` pages under `docs/` (not `docs/phoenix/integrations/`),
+            `docs/phoenix/llms.txt`, READMEs, Sphinx sources, Python and TypeScript sources
+            in `packages/` and `js/packages/` (not `__generated__/`), and changesets. Leave
+            gaps in any other file under "Not fixed".
 
             If there are no user-facing gaps (the audit window contains only dep bumps,
             internal refactors, or fully-documented features), write exactly `NO_CHANGES`
@@ -93,61 +95,116 @@ jobs:
             gives. Do not commit, push, or open a PR; the workflow handles publishing.
           claude_args: '--allowedTools Skill,Read,Write,Edit,Glob,Grep,Agent,"Bash(git fetch:*)","Bash(git log:*)","Bash(git diff:*)","Bash(git show:*)","Bash(git status:*)","Bash(date:*)","Bash(ls:*)","Bash(mkdir:*)"'
 
+      # The steps below never run code from the checkout Claude edited, and the
+      # publishing token never meets its git config, hooks or scripts. Doc files
+      # are copied from it into a clean checkout of main, which is committed and
+      # pushed instead.
+      - name: List changed files
+        if: steps.claude.outcome == 'success'
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: "1"
+        run: |
+          git -c core.fsmonitor=false -c core.hooksPath=/dev/null \
+            status --porcelain -z --untracked-files=all --no-renames \
+            > "$RUNNER_TEMP/changed-files.z"
+
+      - name: Check out a clean copy of main
+        if: steps.claude.outcome == 'success'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          path: .publish
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Commit and open pull request
         if: steps.claude.outcome == 'success'
         env:
           # Separate publishing token; the claude-code-action app token has
           # already been revoked by this point.
           GH_TOKEN: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: "1"
         run: |
-          if [ -s .scratch/pr-body.md ] && [ "$(head -n 1 .scratch/pr-body.md)" = "NO_CHANGES" ]; then
+          GH_CONFIG_DIR="$(mktemp -d)"
+          export GH_CONFIG_DIR
+          source_root="$(realpath "$GITHUB_WORKSPACE")"
+          publish_root="$source_root/.publish"
+
+          # Copy a file from the edited checkout only when it is a regular file
+          # that resolves inside the checkout.
+          copy_regular_file() {
+            local source_path="$1" target_path="$2" resolved_path
+            resolved_path="$(realpath -e -- "$source_path" 2>/dev/null)" || return 1
+            case "$resolved_path" in "$source_root"/*) ;; *) return 1 ;; esac
+            [ -f "$source_path" ] && [ ! -L "$source_path" ] || return 1
+            cp -- "$source_path" "$target_path"
+          }
+
+          BODY_FILE="$RUNNER_TEMP/pr-body.md"
+          if ! copy_regular_file "$source_root/.scratch/pr-body.md" "$BODY_FILE"; then
+            echo "Automated weekly docs gap audit." > "$BODY_FILE"
+          fi
+          if [ "$(head -n 1 "$BODY_FILE")" = "NO_CHANGES" ]; then
             echo "No docs gaps found — exiting cleanly."
             exit 0
           fi
-          # The audit may only touch doc surfaces: docs pages, READMEs, Sphinx
-          # sources, docstrings and TSDoc in package sources, and changesets.
-          # Anything else (workflows, agent instructions, server code, generated
-          # schemas, dot-directories such as .github/ and .agents/) is restored from
-          # origin/main.
-          changed_files=$(git status --porcelain --untracked-files=all --no-renames | cut -c4- | grep -v '^\.scratch/' || true)
-          blocked_files=$(printf '%s\n' "$changed_files" | grep -Ev '^$|^(docs/|packages/[^/]+/(src|docs)/|js/packages/[^/]+/src/|js/\.changeset/[^/]+\.md$|([^./][^/]*/)*README\.md$)' || true)
-          if [ -n "$blocked_files" ]; then
-            echo "::warning::The docs gap audit changed files outside the doc surfaces; restoring them from origin/main."
-            printf '%s\n' "$blocked_files"
-            while IFS= read -r file; do
-              if git cat-file -e "origin/main:$file" 2>/dev/null; then
-                git restore --source=origin/main --worktree --staged -- "$file"
-              else
-                git restore --staged -- "$file" 2>/dev/null || true
-                rm -f -- "$file"
-              fi
-            done <<< "$blocked_files"
-          fi
-          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard | grep -v '^\.scratch/')" ]; then
-            echo "No doc files changed — skipping PR."
-            if [ -s .scratch/pr-body.md ]; then
-              cat .scratch/pr-body.md >> "$GITHUB_STEP_SUMMARY"
+
+          is_doc_path() {
+            case "$1" in
+              ../*|*/../*|*/..|*/__generated__/*|docs/phoenix/integrations/*) return 1 ;;
+            esac
+            [[ "$1" =~ ^js/\.changeset/[^/.][^/]*\.md$ ]] && return 0
+            case "$1" in .*|*/.*) return 1 ;; esac
+            [[ "$1" =~ ^docs/.+\.(md|mdx)$ ]] && return 0
+            [ "$1" = "docs/phoenix/llms.txt" ] && return 0
+            [[ "$1" =~ ^([^/]+/)*README\.md$ ]] && return 0
+            [[ "$1" =~ ^packages/[^/]+/docs/source/.+\.(rst|md)$ ]] && return 0
+            [[ "$1" =~ ^packages/[^/]+/src/.+\.py$ ]] && return 0
+            [[ "$1" =~ ^js/packages/[^/]+/src/.+\.ts$ ]] && return 0
+            return 1
+          }
+
+          cd "$publish_root"
+          while IFS= read -r -d '' status_entry; do
+            changed_path="${status_entry:3}"
+            if ! is_doc_path "$changed_path"; then
+              echo "::warning::Not publishing $(printf '%q' "$changed_path"): outside the doc surfaces."
+              continue
             fi
+            target_dir="$(realpath -m -- "$(dirname -- "$changed_path")")"
+            case "$target_dir/" in "$publish_root"/*) ;; *)
+              echo "::warning::Not publishing $(printf '%q' "$changed_path"): it resolves outside the repository."
+              continue
+            esac
+            if [ -L "$changed_path" ]; then
+              echo "::warning::Not publishing $(printf '%q' "$changed_path"): it is a symlink on main."
+              continue
+            fi
+            source_path="$source_root/$changed_path"
+            if [ -e "$source_path" ] || [ -L "$source_path" ]; then
+              mkdir -p -- "$target_dir"
+              copy_regular_file "$source_path" "$changed_path" ||
+                echo "::warning::Not publishing $(printf '%q' "$changed_path"): not a regular file."
+            else
+              rm -f -- "$changed_path"
+            fi
+          done < "$RUNNER_TEMP/changed-files.z"
+
+          if [ -z "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "No doc files changed — skipping PR."
+            cat "$BODY_FILE" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          gh auth setup-git
-          # The Claude step rewrites origin to embed its app token in the URL
-          # and revokes that token when the step ends. URL-embedded credentials
-          # take precedence over gh's credential helper, so reset the remote to
-          # a clean URL to push with the PAT configured above.
-          git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- . ':!.scratch'
+          git checkout -b "$BRANCH"
+          git add -A
           TITLE="docs: close weekly docs gap audit — $(date -u +%Y-%m-%d)"
           git commit -m "$TITLE"
-          git push --force -u origin "$BRANCH"
-          if [ -s .scratch/pr-body.md ]; then
-            BODY_FILE=.scratch/pr-body.md
-          else
-            BODY_FILE=$(mktemp)
-            echo "Automated weekly docs gap audit." > "$BODY_FILE"
-          fi
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push --force -u origin "$BRANCH"
           if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
             gh pr edit "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
           else
