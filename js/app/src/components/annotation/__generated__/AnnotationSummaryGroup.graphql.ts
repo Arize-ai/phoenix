@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<48fe92f60b341896858db19011688c28>>
+ * @generated SignedSource<<5c4fad39df45a8122b1c29c3a60572ff>>
  * @lightSyntaxTransform
  */
 
@@ -67,6 +67,7 @@ export type AnnotationSummaryGroup$data = {
       readonly resolvedModel: string | null;
       readonly status: DecisionAnnotationStatus;
     } | null;
+    readonly evaluatorTraceId: string | null;
     readonly explanation: string | null;
     readonly id: string;
     readonly label: string | null;
@@ -395,6 +396,13 @@ return {
             }
           ],
           "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "evaluatorTraceId",
+          "storageKey": null
         }
       ],
       "storageKey": "spanAnnotations(filter:{\"exclude\":{\"names\":[\"note\"]}})"
@@ -443,6 +451,6 @@ return {
 };
 })();
 
-(node as any).hash = "b9d74a3749d3e7030e9572668ee41039";
+(node as any).hash = "3441f856b4abe8e64f50c4012b3bfced";
 
 export default node;

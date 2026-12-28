@@ -41,6 +41,7 @@ const useSessionAnnotationSummaryGroup = (
           decision {
             ...decisionAnnotation_decision @relay(mask: false)
           }
+          evaluatorTraceId
         }
         summarySessionAnnotationSummaries: sessionAnnotationSummaries(
           filter: { exclude: { names: ["note"] } }

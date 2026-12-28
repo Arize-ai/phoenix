@@ -18,6 +18,8 @@ export interface Annotation {
   metadata?: Record<string, unknown>;
   /** A decision evaluator's typed result */
   decision?: DecisionAnnotation | null;
+  /** The OpenTelemetry trace ID of the evaluator run that produced it */
+  evaluatorTraceId?: string | null;
   annotatorKind?: string;
   createdAt?: string;
   updatedAt?: string;
