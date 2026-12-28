@@ -159,7 +159,13 @@ def _remap_and_validate_input(
     if input_schema is not None:
         try:
             model_instance = input_schema.model_validate(remapped_eval_input)
-            remapped_eval_input = model_instance.model_dump()
+            # Keep nested Pydantic models and dataclasses as instances. model_dump()
+            # would convert them to dicts, so a create_evaluator function typed to
+            # receive a model would get a dict and fail on attribute access.
+            remapped_eval_input = {
+                field_name: getattr(model_instance, field_name)
+                for field_name in input_schema.model_fields
+            }
         except ValidationError as e:
             raise ValueError(f"Input validation failed: {e}")
     return cast(EvalInput, remapped_eval_input)

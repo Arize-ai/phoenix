@@ -2,7 +2,8 @@
 import asyncio
 import json
 import warnings
-from typing import Any, Dict, List, Optional, Sequence
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Sequence, Type
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
@@ -85,6 +86,15 @@ class MockDecisionModel(DecisionModel):
         self, prompt, criteria, include_explanation=True, method=None
     ):
         return self.generate_classifications(prompt, criteria, include_explanation, method)
+
+
+class _PydanticDocument(BaseModel):
+    text: str
+
+
+@dataclass
+class _DataclassDocument:
+    text: str
 
 
 class TestScore:
@@ -1027,6 +1037,40 @@ class TestCreateEvaluatorAsync:
         assert score.label == "good"
         assert score.explanation == "This is an async evaluation result"
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "document_cls",
+        [
+            pytest.param(_PydanticDocument, id="pydantic-basemodel"),
+            pytest.param(_DataclassDocument, id="dataclass"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "pass_plain_dict",
+        [
+            pytest.param(False, id="instance"),
+            pytest.param(True, id="plain-dict"),
+        ],
+    )
+    async def test_async_evaluate_passes_nested_model_parameters(
+        self, document_cls: Type[Any], pass_plain_dict: bool
+    ) -> None:
+        """async_evaluate must pass Pydantic models and dataclasses, not dumped dicts."""
+
+        @create_evaluator(name="document_length")
+        async def document_length(document: document_cls) -> int:  # type: ignore[valid-type]
+            assert isinstance(document, document_cls)
+            return len(document.text)
+
+        document = document_cls(text="hello")
+        assert await document_length(document) == 5
+
+        payload = {"text": "hello"} if pass_plain_dict else document
+        scores = await document_length.async_evaluate({"document": payload})
+        assert len(scores) == 1
+        assert scores[0].score == 5
+        assert scores[0].name == "document_length"
+
 
 class TestCreateEvaluatorDecorator:
     """Test the enhanced create_evaluator decorator with various return types."""
@@ -1357,6 +1401,39 @@ class TestCreateEvaluatorDecorator:
         assert score.kind == "llm"
         assert score.direction == "minimize"
         assert score.score == 0.3
+
+    @pytest.mark.parametrize(
+        "document_cls",
+        [
+            pytest.param(_PydanticDocument, id="pydantic-basemodel"),
+            pytest.param(_DataclassDocument, id="dataclass"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "pass_plain_dict",
+        [
+            pytest.param(False, id="instance"),
+            pytest.param(True, id="plain-dict"),
+        ],
+    )
+    def test_evaluate_passes_nested_model_parameters(
+        self, document_cls: Type[Any], pass_plain_dict: bool
+    ) -> None:
+        """create_evaluator must pass Pydantic models and dataclasses, not dumped dicts."""
+
+        @create_evaluator(name="document_length")
+        def document_length(document: document_cls) -> int:  # type: ignore[valid-type]
+            assert isinstance(document, document_cls)
+            return len(document.text)
+
+        document = document_cls(text="hello")
+        assert document_length(document) == 5
+
+        payload = {"text": "hello"} if pass_plain_dict else document
+        scores = document_length.evaluate({"document": payload})
+        assert len(scores) == 1
+        assert scores[0].score == 5
+        assert scores[0].name == "document_length"
 
 
 class TestFactoryFunctions:
