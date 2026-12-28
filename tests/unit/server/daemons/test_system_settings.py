@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
+import sqlalchemy as sa
 
 from phoenix.db import models
 from phoenix.server.daemons.system_settings import SystemSettings
@@ -77,6 +80,29 @@ async def test_update_agent_session_retention_persists_and_updates_cache(
         row = await session.get(models.SystemSetting, "agent.assistant.session_retention")
         assert row is not None
         assert row.value == {"max_idle_days": 7, "max_count_per_user": 200}
+
+
+@pytest.mark.asyncio
+async def test_bootstrap_skips_unknown_setting_key(
+    db: DbSessionFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A key this build doesn't know (written by a newer version, or left behind by
+    a removed setting) is logged and skipped instead of failing the load, and the
+    known keys next to it still load."""
+    async with db() as session:
+        await session.execute(
+            sa.text("INSERT INTO system_settings (key, value) VALUES (:key, :value)"),
+            [
+                {"key": "bogus.key", "value": "{}"},
+                {"key": "agent.assistant.session_retention", "value": '{"max_idle_days": 7}'},
+            ],
+        )
+    settings = SystemSettings(db=db, registry=SETTINGS_REGISTRY)
+    with caplog.at_level(logging.WARNING, logger="phoenix.server.daemons.system_settings"):
+        await settings.bootstrap()
+    assert settings.agent_session_retention.max_idle_days == 7
+    assert "Unknown setting key in DB: bogus.key" in caplog.text
 
 
 def test_agent_session_retention_setting_rejects_negative_values() -> None:

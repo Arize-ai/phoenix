@@ -2644,7 +2644,10 @@ class SystemSetting(Base):
 
     __tablename__ = "system_settings"
 
-    key: Mapped[SystemSettingKey] = mapped_column(primary_key=True)
+    # A plain str, not SystemSettingKey: a Literal annotation makes SQLAlchemy load the column as
+    # a non-native Enum, which raises on any key this build doesn't list (one written by a newer
+    # version, or a removed setting). SystemSettings skips such keys instead.
+    key: Mapped[str] = mapped_column(String, primary_key=True)
     value: Mapped[dict[str, Any]] = mapped_column(JsonDict, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UtcTimeStamp,
