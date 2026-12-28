@@ -288,7 +288,7 @@ describe("px profile edit", () => {
     const editorScript = path.join(ctx.tmpDir, "editor.sh");
     fs.writeFileSync(
       editorScript,
-      `#!/bin/sh\n[ -e "${openedMarker}" ] && exit 1\ntouch "${openedMarker}"\ncp "${rotatedSettings}" "${settingsPath}"\nprintf '{"project":"main"}' > "$1"\n`,
+      `#!/bin/sh\n[ -e "${openedMarker}" ] && exit 1\ntouch "${openedMarker}"\ncp "${rotatedSettings}" "${settingsPath}"\nprintf '{"endpoint":"https://app.example.com","project":"main"}' > "$1"\n`,
       { mode: 0o755 }
     );
     process.env.PHOENIX_EDITOR = editorScript;
@@ -296,8 +296,40 @@ describe("px profile edit", () => {
     await runProfileCommand(["edit", "cloud"], ctx);
 
     expect(readSettings(ctx.tmpDir).profiles.cloud).toEqual({
+      endpoint: "https://app.example.com",
       project: "main",
       oauthTokens: rotated,
+    });
+  });
+
+  it("drops oauthTokens when the endpoint changes, so they aren't sent to the new server", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { cloud: { endpoint: "https://app.example.com", oauthTokens } },
+    });
+    installEditor(JSON.stringify({ endpoint: "https://other.example.com" }));
+
+    await runProfileCommand(["edit", "cloud"], ctx);
+
+    expect(readSettings(ctx.tmpDir).profiles.cloud).toEqual({
+      endpoint: "https://other.example.com",
+    });
+    expect(logCalls(ctx.errorSpy)).toContain(
+      "Run `px auth login --profile cloud`"
+    );
+  });
+
+  it("drops oauthTokens when the endpoint is unset", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { cloud: { endpoint: "https://app.example.com", oauthTokens } },
+    });
+    installEditor(JSON.stringify({ endpoint: null, project: "main" }));
+
+    await runProfileCommand(["edit", "cloud"], ctx);
+
+    expect(readSettings(ctx.tmpDir).profiles.cloud).toEqual({
+      project: "main",
     });
   });
 

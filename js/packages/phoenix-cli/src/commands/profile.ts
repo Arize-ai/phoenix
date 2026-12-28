@@ -361,7 +361,7 @@ type EditableProfileKey = Exclude<keyof ProfileEntry, "oauthTokens">;
 /**
  * Profile fields shown in the `px profile edit` buffer, in schema order.
  * `oauthTokens` is left out: `px auth login` writes it, `px auth logout`
- * removes it, and an edit carries it through unchanged.
+ * removes it, and an edit carries it through unless the endpoint changes.
  */
 const EDITABLE_PROFILE_KEYS = (
   Object.keys(ProfileEntrySchema.shape) as (keyof ProfileEntry)[]
@@ -372,12 +372,14 @@ const EDITABLE_PROFILE_KEYS = (
  * standing in for the ones the profile doesn't set, so the supported fields
  * are visible even for a profile created with no flags.
  */
-function buildProfileEditBuffer(
-  entry: ProfileEntry
-): Record<EditableProfileKey, unknown> {
+type ProfileEditBuffer = {
+  [Key in EditableProfileKey]: ProfileEntry[Key] | null;
+};
+
+function buildProfileEditBuffer(entry: ProfileEntry): ProfileEditBuffer {
   return Object.fromEntries(
     EDITABLE_PROFILE_KEYS.map((key) => [key, entry[key] ?? null])
-  ) as Record<EditableProfileKey, unknown>;
+  ) as ProfileEditBuffer;
 }
 
 /**
@@ -416,7 +418,7 @@ function describeEditableFields({
   ];
   if (entry.oauthTokens !== undefined) {
     lines.push(
-      "OAuth tokens from `px auth login` are kept as they are; run `px auth logout` to remove them."
+      "OAuth tokens from `px auth login` are kept as they are; run `px auth logout` to remove them. Changing endpoint removes them."
     );
   }
   return lines.join("\n");
@@ -492,6 +494,7 @@ async function profileEditHandler(name: string): Promise<void> {
     }
 
     const editedEntry = validEntry;
+    let hasDroppedOAuthTokens = false;
     // Re-read under the settings lock before writing: the editor can stay open
     // for minutes, and another px process may have rotated this profile's
     // OAuth tokens (or changed another profile) in the meantime. Writing the
@@ -499,14 +502,20 @@ async function profileEditHandler(name: string): Promise<void> {
     try {
       await withSettingsLock(getSettingsPath(), async () => {
         const latestFile = loadSettings({ strict: true });
-        const latestTokens = latestFile.profiles[name]?.oauthTokens;
+        const latestEntry = latestFile.profiles[name];
+        const latestTokens = latestEntry?.oauthTokens;
+        // Tokens belong to the server they were issued by; keeping them under
+        // a new endpoint would send them to that server.
+        const isEndpointChanged =
+          editedEntry.endpoint !== latestEntry?.endpoint;
+        hasDroppedOAuthTokens = latestTokens !== undefined && isEndpointChanged;
         saveSettings({
           ...latestFile,
           profiles: {
             ...latestFile.profiles,
             [name]: {
               ...editedEntry,
-              ...(latestTokens !== undefined
+              ...(latestTokens !== undefined && !isEndpointChanged
                 ? { oauthTokens: latestTokens }
                 : {}),
             },
@@ -524,6 +533,11 @@ async function profileEditHandler(name: string): Promise<void> {
       throw err;
     }
 
+    if (hasDroppedOAuthTokens) {
+      writeProgress({
+        message: `Removed the OAuth tokens from \`px auth login\` because the endpoint changed. Run \`px auth login --profile ${name}\` to sign in to the new endpoint.`,
+      });
+    }
     writeOutput({ message: `Updated profile "${name}".` });
   } finally {
     removeEditBuffer();
