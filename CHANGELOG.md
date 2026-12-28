@@ -1,5 +1,25 @@
 # Changelog
 
+## [23.4.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.3.0...arize-phoenix-v23.4.0) (2026-12-28)
+
+
+### Features
+
+* **cli:** show supported fields and formats in px profile edit ([#19071](https://github.com/Arize-ai/phoenix/issues/19071)) ([b366d79](https://github.com/Arize-ai/phoenix/commit/b366d79ae32405059ef16f72e98f88f784fe27cb))
+
+
+### Bug Fixes
+
+* **cost:** update built-in model token prices ([#19140](https://github.com/Arize-ai/phoenix/issues/19140)) ([281badc](https://github.com/Arize-ai/phoenix/commit/281badc1ebfa189cfb717fa55d64e00dc230a350))
+* **cost:** update built-in model token prices ([#19197](https://github.com/Arize-ai/phoenix/issues/19197)) ([562938e](https://github.com/Arize-ai/phoenix/commit/562938eecd3f20184ea45e8b3b98d6c1891c06d2))
+* **cost:** update built-in model token prices ([#19207](https://github.com/Arize-ai/phoenix/issues/19207)) ([271cfbc](https://github.com/Arize-ai/phoenix/commit/271cfbc5a4daf5903927496da10ff5ce76036754))
+* **cost:** update built-in model token prices ([#19238](https://github.com/Arize-ai/phoenix/issues/19238)) ([43dc583](https://github.com/Arize-ai/phoenix/commit/43dc583dc282c6f5bb1fedd4b9ba002993f221c0))
+
+
+### Documentation
+
+* state the Python 3.11 minimum on installation surfaces ([#19137](https://github.com/Arize-ai/phoenix/issues/19137)) ([55b7789](https://github.com/Arize-ai/phoenix/commit/55b778989e98ecdfc7a8e7d09c416a24e506469a))
+
 ## [23.3.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v23.2.0...arize-phoenix-v23.3.0) (2026-12-23)
 
 
