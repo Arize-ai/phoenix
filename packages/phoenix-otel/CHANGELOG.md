@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.17.5](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.4...arize-phoenix-otel-v0.17.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* **otel:** emit file-endpoint credential warning in register and span processors ([#19144](https://github.com/Arize-ai/phoenix/issues/19144)) ([f0e7077](https://github.com/Arize-ai/phoenix/commit/f0e7077442d7fe4dca9173d32cdea171989d3cc2))
+* **otel:** preserve env client headers when register gets api_key ([#19231](https://github.com/Arize-ai/phoenix/issues/19231)) ([f65a1b4](https://github.com/Arize-ai/phoenix/commit/f65a1b4c248f3c1b98836b44d2a54f6b76d588de))
+
+
+### Documentation
+
+* state the Python 3.11 minimum on installation surfaces ([#19137](https://github.com/Arize-ai/phoenix/issues/19137)) ([55b7789](https://github.com/Arize-ai/phoenix/commit/55b778989e98ecdfc7a8e7d09c416a24e506469a))
+
 ## [0.17.4](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.3...arize-phoenix-otel-v0.17.4) (2026-12-18)
 
 
