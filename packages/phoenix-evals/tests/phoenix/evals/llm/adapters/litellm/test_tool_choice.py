@@ -208,12 +208,36 @@ async def test_llm_wrapper_with_litellm_provider_and_anthropic_prefix_uses_auto_
     assert acompletion_mock.call_args.kwargs["tool_choice"] == "auto"
 
 
+async def test_llm_wrapper_with_litellm_provider_and_bare_claude_model_uses_auto_tool_choice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import litellm
+
+    completion_mock = MagicMock(side_effect=_respond)
+    acompletion_mock = AsyncMock(side_effect=_respond)
+    monkeypatch.setattr(litellm, "completion", completion_mock)
+    monkeypatch.setattr(litellm, "acompletion", acompletion_mock)
+
+    llm = LLM(provider="litellm", model="claude-sonnet-4-5")
+
+    assert llm.generate_object("q", _SCHEMA, method=ObjectGenerationMethod.TOOL_CALLING) == {
+        "label": "a"
+    }
+    assert await llm.async_generate_object(
+        "q", _SCHEMA, method=ObjectGenerationMethod.TOOL_CALLING
+    ) == {"label": "a"}
+    assert completion_mock.call_args.kwargs["tool_choice"] == "auto"
+    assert acompletion_mock.call_args.kwargs["tool_choice"] == "auto"
+
+
 @pytest.mark.parametrize(
     ("model", "client_kwargs", "call_kwargs"),
     [
         ("openai/gpt-4o", None, {}),
         ("bedrock/anthropic.claude-test", None, {}),
         ("anthropic/claude-test", {"custom_llm_provider": "openai"}, {}),
+        ("claude-sonnet-4-5", {"custom_llm_provider": "openai"}, {}),
+        ("unknown-unprefixed-model", None, {}),
         (
             "claude-test",
             {"custom_llm_provider": "anthropic"},

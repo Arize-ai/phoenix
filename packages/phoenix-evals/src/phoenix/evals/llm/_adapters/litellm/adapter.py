@@ -442,11 +442,14 @@ class LiteLLMAdapter(BaseLLMAdapter):
             if request_kwargs is not None
             else self.client.config.get("custom_llm_provider")
         )
-        if custom_provider:
-            return bool(custom_provider == "anthropic")
-        return bool(
-            self.client.provider == "anthropic" or self.client.model_string.startswith("anthropic/")
-        )
+        try:
+            _, resolved_provider, _, _ = self._litellm.get_llm_provider(
+                model=self.client.model_string,
+                custom_llm_provider=custom_provider,
+            )
+        except self._litellm.BadRequestError:
+            return False
+        return bool(resolved_provider == "anthropic")
 
     def _tool_calling_messages_and_choice(
         self, prompt: PromptLike, request_kwargs: Optional[Mapping[str, Any]] = None
