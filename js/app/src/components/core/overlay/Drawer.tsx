@@ -41,14 +41,6 @@ function resolveToPixels({
 
 const RESIZE_HANDLE_WIDTH_PX = 4;
 const KEYBOARD_RESIZE_STEP_PERCENT = 5;
-/**
- * Roles react-hotkeys-hook skips by default as form fields, on which Escape
- * should still close the drawer: list options (a session's turns) and radio
- * buttons (toggle button groups) aren't typing targets. Text fields and
- * native `<input>`s stay skipped. A Select's popover stops Escape before it
- * reaches this listener, so it closes on its own first.
- */
-const ESCAPE_ENABLED_ROLES = ["option", "radio"] as const;
 
 const drawerSlideIn = keyframes`
   from {
@@ -432,9 +424,12 @@ export function Drawer({
   // drawer can be dismissed while interacting with the content behind it.
   // Guarded on the frame's blocked state because this listener sits outside
   // React Aria's overlay stack: an open viewport modal owns Escape.
+  // react-hotkeys-hook skips form fields by default; list options (session
+  // turns) and toggle-button radios aren't typing targets, so let them through.
+  // Popovers holding options stop Escape before it reaches this listener.
   useHotkeys("Escape", () => onClose?.(), {
     enabled: isOpen && !(frame?.isViewportBlocked ?? false),
-    enableOnFormTags: ESCAPE_ENABLED_ROLES,
+    enableOnFormTags: ["option", "radio"],
   });
 
   if (!isOpen || (frame && !drawerHostElement)) return null;

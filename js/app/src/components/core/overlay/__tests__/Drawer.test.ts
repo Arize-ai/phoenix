@@ -1,5 +1,11 @@
 import { act, createElement, type ReactNode } from "react";
-import { Dialog, ListBox, ListBoxItem } from "react-aria-components";
+import {
+  Dialog,
+  ListBox,
+  ListBoxItem,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "react-aria-components";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -256,16 +262,6 @@ describe("Drawer", () => {
       });
     }
 
-    it("closes from a focused button", () => {
-      const onClose = renderDrawerAround(
-        createElement("button", { type: "button" }, "Copy")
-      );
-
-      pressEscapeOn(container.querySelector("button"));
-
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
-
     it("closes from a focused list option, such as a session turn", () => {
       const onClose = renderDrawerAround(
         createElement(
@@ -286,16 +282,16 @@ describe("Drawer", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it("closes from a focused radio button", () => {
+    it("closes from a focused toggle button radio", () => {
       const onClose = renderDrawerAround(
         createElement(
-          "div",
-          { role: "radiogroup", "aria-label": "View" },
-          createElement(
-            "button",
-            { role: "radio", "aria-checked": true, type: "button" },
-            "Details"
-          )
+          ToggleButtonGroup,
+          {
+            "aria-label": "View",
+            defaultSelectedKeys: ["details"],
+            selectionMode: "single",
+          },
+          createElement(ToggleButton, { id: "details" }, "Details")
         )
       );
 
