@@ -134,6 +134,106 @@ class TestRegister:
 
         assert "authorization" in [h[0].lower() for h in exporter._headers]
 
+    @pytest.mark.parametrize(
+        "endpoint,protocol",
+        [
+            ("http://localhost:6006/v1/traces", "http/protobuf"),
+            ("http://localhost:4317", "grpc"),
+        ],
+    )
+    @pytest.mark.parametrize("headers", [None, {}])
+    def test_register_with_api_key_preserves_env_client_headers(
+        self,
+        endpoint: str,
+        protocol: Literal["http/protobuf", "grpc"],
+        headers: Optional[dict[str, str]],
+    ) -> None:
+        with patch.dict(os.environ, {"PHOENIX_CLIENT_HEADERS": "x-custom-tenant=acme"}):
+            tracer_provider = register(
+                endpoint=endpoint,
+                protocol=protocol,
+                headers=headers,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            processors = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processors[0])
+            assert exporter is not None
+            exporter_headers = {
+                key.lower(): value for key, value in _exporter_headers(exporter).items()
+            }
+            assert exporter_headers == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer test-key",
+            }
+        finally:
+            tracer_provider.shutdown()
+
+    @pytest.mark.parametrize(
+        "endpoint,protocol",
+        [
+            ("http://localhost:6006/v1/traces", "http/protobuf"),
+            ("http://localhost:4317", "grpc"),
+        ],
+    )
+    def test_register_with_api_key_overrides_env_authorization_header(
+        self,
+        endpoint: str,
+        protocol: Literal["http/protobuf", "grpc"],
+    ) -> None:
+        env_headers = "Authorization=Bearer%20env-token,x-custom-tenant=acme"
+        with patch.dict(os.environ, {"PHOENIX_CLIENT_HEADERS": env_headers}):
+            tracer_provider = register(
+                endpoint=endpoint,
+                protocol=protocol,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            processors = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processors[0])
+            assert exporter is not None
+            exporter_headers = {
+                key.lower(): value for key, value in _exporter_headers(exporter).items()
+            }
+            assert exporter_headers == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer test-key",
+            }
+        finally:
+            tracer_provider.shutdown()
+
+    def test_register_with_explicit_headers_and_api_key_ignores_env_client_headers(
+        self,
+    ) -> None:
+        headers = {"X-Explicit": "yes", "Authorization": "Bearer old-token"}
+        with patch.dict(os.environ, {"PHOENIX_CLIENT_HEADERS": "x-custom-tenant=acme"}):
+            tracer_provider = register(
+                endpoint="http://localhost:6006/v1/traces",
+                protocol="http/protobuf",
+                headers=headers,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            processors = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processors[0])
+            assert exporter is not None
+            exporter_headers = {
+                key.lower(): value for key, value in _exporter_headers(exporter).items()
+            }
+            assert exporter_headers == {
+                "x-explicit": "yes",
+                "authorization": "Bearer test-key",
+            }
+            assert headers == {"X-Explicit": "yes", "Authorization": "Bearer old-token"}
+        finally:
+            tracer_provider.shutdown()
+
     def test_register_with_http_endpoint_masks_headers_in_tracing_details(self) -> None:
         tracer_provider = register(
             endpoint="http://localhost:6006/v1/traces",
