@@ -4823,7 +4823,7 @@ class DestinationEventType(HasId):
         ForeignKey("event_destinations.id", ondelete="CASCADE"),
         nullable=False,
     )
-    event_type: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String, nullable=False)
 
     __table_args__ = (
         UniqueConstraint("destination_id", "event_type"),
@@ -4835,7 +4835,9 @@ class Event(HasId):
     __tablename__ = "events"
     event_type: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(_OrderedJSON, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        UtcTimeStamp, server_default=func.now(), index=True
+    )
 
     __table_args__ = (dict(sqlite_autoincrement=True),)
 
@@ -4849,7 +4851,6 @@ class Delivery(HasId):
     destination_id: Mapped[int] = mapped_column(
         ForeignKey("event_destinations.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     status: Mapped[DeliveryStatus] = mapped_column(
         String,
@@ -4861,11 +4862,12 @@ class Delivery(HasId):
     num_attempts: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
-    next_attempt_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False)
+    next_attempt_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
 
     __table_args__ = (
         UniqueConstraint("event_id", "destination_id"),
+        Index("ix_deliveries_destination_id_id", "destination_id", "id"),
         Index(
             "ix_deliveries_pending_next_attempt_at",
             "next_attempt_at",

@@ -78,12 +78,7 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
         "destination_event_types": _TableSchemaInfo(
             table_name="destination_event_types",
             column_names=frozenset({"id", "destination_id", "event_type"}),
-            index_names=frozenset(
-                {
-                    "ix_destination_event_types_event_type",
-                    *backend_index_names["destination_event_types"],
-                }
-            ),
+            index_names=frozenset(backend_index_names["destination_event_types"]),
             constraint_names=frozenset(
                 {
                     "pk_destination_event_types",
@@ -96,7 +91,7 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
         "events": _TableSchemaInfo(
             table_name="events",
             column_names=frozenset({"id", "event_type", "payload", "created_at"}),
-            index_names=frozenset(backend_index_names["events"]),
+            index_names=frozenset({"ix_events_created_at", *backend_index_names["events"]}),
             constraint_names=frozenset(
                 {
                     "pk_events",
@@ -119,7 +114,7 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
             ),
             index_names=frozenset(
                 {
-                    "ix_deliveries_destination_id",
+                    "ix_deliveries_destination_id_id",
                     "ix_deliveries_pending_next_attempt_at",
                     *backend_index_names["deliveries"],
                 }
@@ -133,7 +128,7 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
                     "ck_deliveries_`valid_status`",
                 }
             ),
-            nullable_column_names=frozenset(),
+            nullable_column_names=frozenset({"next_attempt_at"}),
         ),
         "delivery_attempts": _TableSchemaInfo(
             table_name="delivery_attempts",

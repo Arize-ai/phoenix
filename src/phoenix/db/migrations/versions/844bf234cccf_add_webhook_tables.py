@@ -81,7 +81,7 @@ def upgrade() -> None:
             sa.ForeignKey("event_destinations.id", ondelete="CASCADE"),
             nullable=False,
         ),
-        sa.Column("event_type", sa.String, nullable=False, index=True),
+        sa.Column("event_type", sa.String, nullable=False),
         sa.UniqueConstraint("destination_id", "event_type"),
         sqlite_autoincrement=True,
     )
@@ -95,6 +95,7 @@ def upgrade() -> None:
             sa.TIMESTAMP(timezone=True),
             nullable=False,
             server_default=sa.func.now(),
+            index=True,
         ),
         sqlite_autoincrement=True,
     )
@@ -112,7 +113,6 @@ def upgrade() -> None:
             _Integer,
             sa.ForeignKey("event_destinations.id", ondelete="CASCADE"),
             nullable=False,
-            index=True,
         ),
         sa.Column(
             "status",
@@ -125,7 +125,7 @@ def upgrade() -> None:
             server_default="pending",
         ),
         sa.Column("num_attempts", sa.Integer, nullable=False, server_default="0"),
-        sa.Column("next_attempt_at", sa.TIMESTAMP(timezone=True), nullable=False),
+        sa.Column("next_attempt_at", sa.TIMESTAMP(timezone=True), nullable=True),
         sa.Column(
             "created_at",
             sa.TIMESTAMP(timezone=True),
@@ -135,6 +135,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("event_id", "destination_id"),
         sqlite_autoincrement=True,
     )
+    op.create_index("ix_deliveries_destination_id_id", "deliveries", ["destination_id", "id"])
     op.create_index(
         "ix_deliveries_pending_next_attempt_at",
         "deliveries",

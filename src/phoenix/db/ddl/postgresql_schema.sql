@@ -81,6 +81,9 @@ CREATE TABLE public.events (
     CONSTRAINT pk_events PRIMARY KEY (id)
 );
 
+CREATE INDEX ix_events_created_at ON public.events
+    USING btree (created_at);
+
 
 -- Table: generative_models
 -- ------------------------
@@ -993,7 +996,7 @@ CREATE TABLE public.deliveries (
     destination_id BIGINT NOT NULL,
     status VARCHAR NOT NULL DEFAULT 'pending'::character varying,
     num_attempts INTEGER NOT NULL DEFAULT 0,
-    next_attempt_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    next_attempt_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     CONSTRAINT pk_deliveries PRIMARY KEY (id),
     CONSTRAINT uq_deliveries_event_id_destination_id
@@ -1014,8 +1017,8 @@ CREATE TABLE public.deliveries (
         ON DELETE CASCADE
 );
 
-CREATE INDEX ix_deliveries_destination_id ON public.deliveries
-    USING btree (destination_id);
+CREATE INDEX ix_deliveries_destination_id_id ON public.deliveries
+    USING btree (destination_id, id);
 CREATE INDEX ix_deliveries_pending_next_attempt_at ON public.deliveries
     USING btree (next_attempt_at) WHERE ((status)::text = 'pending'::text);
 
@@ -1062,9 +1065,6 @@ CREATE TABLE public.destination_event_types (
         REFERENCES public.event_destinations (id)
         ON DELETE CASCADE
 );
-
-CREATE INDEX ix_destination_event_types_event_type ON public.destination_event_types
-    USING btree (event_type);
 
 
 -- Table: experiments

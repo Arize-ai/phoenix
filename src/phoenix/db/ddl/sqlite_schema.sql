@@ -74,6 +74,8 @@ CREATE TABLE events (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
+CREATE INDEX ix_events_created_at ON events (created_at);
+
 
 -- Table: generative_models
 -- ------------------------
@@ -932,7 +934,7 @@ CREATE TABLE deliveries (
         CONSTRAINT "ck_deliveries_`valid_status`"
         CHECK (status IN ('pending', 'delivered', 'failed')),
     num_attempts INTEGER DEFAULT '0' NOT NULL,
-    next_attempt_at TIMESTAMP NOT NULL,
+    next_attempt_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT uq_deliveries_event_id_destination_id UNIQUE (event_id, destination_id),
     CONSTRAINT fk_deliveries_destination_id_event_destinations
@@ -945,7 +947,7 @@ CREATE TABLE deliveries (
         ON DELETE CASCADE
 );
 
-CREATE INDEX ix_deliveries_destination_id ON deliveries (destination_id);
+CREATE INDEX ix_deliveries_destination_id_id ON deliveries (destination_id, id);
 CREATE INDEX ix_deliveries_pending_next_attempt_at ON deliveries (next_attempt_at)
     WHERE status = 'pending';
 
@@ -989,9 +991,6 @@ CREATE TABLE destination_event_types (
         REFERENCES event_destinations (id)
         ON DELETE CASCADE
 );
-
-CREATE INDEX ix_destination_event_types_event_type ON destination_event_types
-    (event_type);
 
 
 -- Table: experiments
