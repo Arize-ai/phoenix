@@ -194,10 +194,11 @@ SQLEAN_RELEASE = (  # #17817
         "packages/phoenix-sqlean/setup.py",
     ],
 )
-# sync-lockfile-release-pr.yml also locks the docs examples' workspace since #18966.
+# sync-lockfile-release-pr.yml also locks the docs examples since #18966: their workspace, and
+# since #18975 each example the workspace excludes.
 CLIENT_RELEASE_WITH_DOCS_LOCK = (
     CLIENT_RELEASE[0],
-    [*CLIENT_RELEASE[1], "examples/docs/uv.lock"],
+    [*CLIENT_RELEASE[1], "examples/docs/uv.lock", "examples/docs/crewai/python/uv.lock"],
 )
 GITOPS_BUMP = (  # #18549
     "update-phoenix-version-22.2.0",
@@ -515,8 +516,27 @@ def test_release_please_chore_allows_what_sync_lockfile_pushes() -> None:
         if "git add" in step.get("run", "")
     ]
     (added,) = re.findall(r"^\s*git add (.+)$", commit["run"], flags=re.MULTILINE)
-    for path in added.split():
+    assert added.split() == ["uv.lock", "examples/docs"]
+    # The workflow stages all of examples/docs, but its only step that writes there locks the
+    # docs workspace and each example the workspace excludes, so those locks are what it pushes.
+    (lock,) = [
+        step
+        for step in workflow["jobs"]["sync-lockfile"]["steps"]
+        if step.get("name") == "Update lockfiles"
+    ]
+    assert lock["run"].split("\n")[:2] == [
+        "uv lock",
+        "uv run --script scripts/docs_examples.py lock",
+    ]
+    docs = REPO_ROOT / "examples" / "docs"
+    workspace = tomllib.loads((docs / "pyproject.toml").read_text())["tool"]["uv"]["workspace"]
+    assert workspace["exclude"]
+    pushed = ["uv.lock", "examples/docs/uv.lock"]
+    pushed += [f"examples/docs/{project}/uv.lock" for project in workspace["exclude"]]
+    for path in pushed:
+        assert (REPO_ROOT / path).is_file(), path
         assert CHORES["release-please release"].paths.fullmatch(path), path
+    assert not CHORES["release-please release"].paths.fullmatch("examples/docs/pyproject.toml")
 
 
 def test_changesets_chore_matches_typescript_packages_publish_yml() -> None:

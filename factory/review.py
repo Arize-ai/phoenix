@@ -142,13 +142,14 @@ GENERATED_CHORES = (
     # updates .release-please-manifest.json, the package's CHANGELOG.md and its version file:
     # src/phoenix/version.py for ".", pyproject.toml for packages/*, plus the `extra-files`
     # entry packages/phoenix-sqlean/setup.py. sync-lockfile-release-pr.yml then pushes uv.lock
-    # and examples/docs/uv.lock, which records the packages/* versions too.
+    # and the docs examples' locks, which record the packages/* versions too: the workspace's
+    # examples/docs/uv.lock and one per example the workspace excludes (scripts/docs_examples.py).
     GeneratedChore(
         "release-please release",
         re.compile(r"release-please--branches--main--components--[\w.-]+"),
         re.compile(
             r"\.release-please-manifest\.json|CHANGELOG\.md|src/phoenix/version\.py"
-            r"|uv\.lock|examples/docs/uv\.lock"
+            r"|uv\.lock|examples/docs/([^/]+/python/)?uv\.lock"
             r"|packages/[^/]+/(CHANGELOG\.md|pyproject\.toml)|packages/phoenix-sqlean/setup\.py"
         ),
     ),
