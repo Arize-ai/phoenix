@@ -1,6 +1,6 @@
 import asyncio
 from secrets import token_hex
-from typing import Any, cast
+from typing import Any, Awaitable, Callable, Optional, Sequence, cast
 from unittest.mock import patch
 
 import httpx
@@ -28,6 +28,13 @@ from phoenix.db.types.prompts import (
     PromptOpenAIInvocationParametersContent,
     PromptTemplateFormat,
     PromptTemplateType,
+    PromptToolChoice,
+    PromptToolChoiceNone,
+    PromptToolChoiceOneOrMore,
+    PromptToolChoiceSpecificFunctionTool,
+    PromptToolFunction,
+    PromptToolFunctionDefinition,
+    PromptTools,
 )
 from phoenix.server import sandbox as sandbox_module
 from phoenix.server.api.exceptions import Conflict
@@ -542,58 +549,190 @@ async def test_code_definition_input_schema_round_trip(
     }
 
 
-async def test_create_llm_evaluator_requires_prompt_tools(
-    httpx_client: httpx.AsyncClient,
-    db: DbSessionFactory,
-) -> None:
-    """A prompt version with no tools cannot become an LLM evaluator: the same
-    requirement that fails at run time is enforced at create, as 422."""
-    async with db() as session:
-        version = models.PromptVersion(
-            template_type=PromptTemplateType.CHAT,
-            template_format=PromptTemplateFormat.MUSTACHE,
-            template=PromptChatTemplate(
-                type="chat", messages=[PromptMessage(role="user", content="Judge {{output}}")]
-            ),
-            invocation_parameters=PromptOpenAIInvocationParameters(
-                type="openai", openai=PromptOpenAIInvocationParametersContent()
-            ),
-            model_provider=ModelProvider.OPENAI,
-            model_name="gpt-4",
-            metadata_={},
-        )
-        prompt = models.Prompt(
-            name=IdentifierModel.model_validate(f"no-tools-{token_hex(4)}"),
-            prompt_versions=[version],
-        )
-        session.add(prompt)
-        await session.flush()
-        prompt_version_id = str(GlobalID("PromptVersion", str(version.id)))
+CreateJudgePromptVersion = Callable[..., Awaitable[str]]
 
+
+def _judge_tools(*, function_names: Sequence[str], tool_choice: PromptToolChoice) -> PromptTools:
+    return PromptTools(
+        type="tools",
+        tools=[
+            PromptToolFunction(
+                type="function",
+                function=PromptToolFunctionDefinition(
+                    name=function_name,
+                    parameters={
+                        "type": "object",
+                        "properties": {"label": {"type": "string"}},
+                        "required": ["label"],
+                    },
+                ),
+            )
+            for function_name in function_names
+        ],
+        tool_choice=tool_choice,
+    )
+
+
+@pytest.fixture
+def create_judge_prompt_version(db: DbSessionFactory) -> CreateJudgePromptVersion:
+    """Stores a prompt version with the given tools and returns its global id."""
+
+    async def create(*, tools: Optional[PromptTools]) -> str:
+        async with db() as session:
+            version = models.PromptVersion(
+                template_type=PromptTemplateType.CHAT,
+                template_format=PromptTemplateFormat.MUSTACHE,
+                template=PromptChatTemplate(
+                    type="chat",
+                    messages=[PromptMessage(role="user", content="Judge {{output}}")],
+                ),
+                invocation_parameters=PromptOpenAIInvocationParameters(
+                    type="openai", openai=PromptOpenAIInvocationParametersContent()
+                ),
+                tools=tools,
+                model_provider=ModelProvider.OPENAI,
+                model_name="gpt-4",
+                metadata_={},
+            )
+            prompt = models.Prompt(
+                name=IdentifierModel.model_validate(f"judge-{token_hex(4)}"),
+                prompt_versions=[version],
+            )
+            session.add(prompt)
+            await session.flush()
+        return str(GlobalID("PromptVersion", str(version.id)))
+
+    return create
+
+
+_CORRECTNESS_OUTPUT_JSON = {
+    "type": "CATEGORICAL",
+    "name": "correctness",
+    "optimization_direction": "MAXIMIZE",
+    "values": [
+        {"label": "correct", "score": 1.0},
+        {"label": "incorrect", "score": 0.0},
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    "tools, expected_detail",
+    [
+        pytest.param(None, "Evaluator prompts require tools", id="no-tools"),
+        pytest.param(
+            _judge_tools(
+                function_names=["correctness"], tool_choice=PromptToolChoiceNone(type="none")
+            ),
+            "the tool choice is 'none'",
+            id="tool-choice-none",
+        ),
+        pytest.param(
+            _judge_tools(
+                function_names=["verdict"],
+                tool_choice=PromptToolChoiceOneOrMore(type="one_or_more"),
+            ),
+            "none for 'correctness'",
+            id="no-tool-named-after-output",
+        ),
+        pytest.param(
+            _judge_tools(
+                function_names=["correctness"],
+                tool_choice=PromptToolChoiceSpecificFunctionTool(
+                    type="specific_function", function_name="verdict"
+                ),
+            ),
+            "tool choice names 'verdict', which is not one of its tools",
+            id="tool-choice-names-missing-tool",
+        ),
+        pytest.param(
+            _judge_tools(
+                function_names=["correctness", "relevance"],
+                tool_choice=PromptToolChoiceSpecificFunctionTool(
+                    type="specific_function", function_name="relevance"
+                ),
+            ),
+            "none for 'correctness'",
+            id="tool-choice-forces-another-output",
+        ),
+    ],
+)
+async def test_create_llm_evaluator_refuses_prompt_the_model_cannot_answer_through(
+    httpx_client: httpx.AsyncClient,
+    create_judge_prompt_version: CreateJudgePromptVersion,
+    tools: Optional[PromptTools],
+    expected_detail: str,
+) -> None:
+    """An LLM evaluator reads each output from a call to the tool named after it, so a
+    prompt that fails every run is refused at create, as 422."""
+    prompt_version_id = await create_judge_prompt_version(tools=tools)
     response = await httpx_client.post(
         "v1/evaluators",
         json={
             "type": "llm",
-            "name": f"no-tools-eval-{token_hex(4)}",
+            "name": f"judge-eval-{token_hex(4)}",
             "prompt": {"selector": {"type": "version", "prompt_version_id": prompt_version_id}},
-            "output_configs": [
-                {
-                    "type": "CATEGORICAL",
-                    "name": "correctness",
-                    "optimization_direction": "MAXIMIZE",
-                    "values": [
-                        {"label": "correct", "score": 1.0},
-                        {"label": "incorrect", "score": 0.0},
-                    ],
-                }
-            ],
+            "output_configs": [_CORRECTNESS_OUTPUT_JSON],
         },
     )
     assert response.status_code == 422, response.text
     assert response.headers["content-type"] == "application/problem+json"
     problem = response.json()
     assert problem["code"] == "invalid_argument"
-    assert "Evaluator prompts require tools" in problem["detail"]
+    assert expected_detail in problem["detail"]
+
+
+async def test_patch_llm_evaluator_onto_prompt_without_tools_is_refused(
+    httpx_client: httpx.AsyncClient,
+    correctness_llm_evaluator: models.LLMEvaluator,
+    create_judge_prompt_version: CreateJudgePromptVersion,
+) -> None:
+    """Moving an evaluator onto a version with no tools is refused like a create, and the
+    evaluator keeps running the version it ran."""
+    no_tools_prompt_version_id = await create_judge_prompt_version(tools=None)
+    route = f"v1/evaluators/{GlobalID('LLMEvaluator', str(correctness_llm_evaluator.id))}"
+    before = await httpx_client.get(route)
+    assert before.status_code == 200, before.text
+
+    response = await httpx_client.patch(
+        route,
+        json={
+            "type": "llm",
+            "prompt": {
+                "selector": {"type": "version", "prompt_version_id": no_tools_prompt_version_id}
+            },
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "invalid_argument"
+    assert "Evaluator prompts require tools" in response.json()["detail"]
+
+    after = await httpx_client.get(route)
+    assert after.status_code == 200, after.text
+    assert after.json()["data"]["prompt"] == before.json()["data"]["prompt"]
+
+
+async def test_patch_llm_evaluator_output_away_from_its_tool_is_refused(
+    httpx_client: httpx.AsyncClient,
+    correctness_llm_evaluator: models.LLMEvaluator,
+) -> None:
+    """Renaming an output without a prompt change leaves the prompt with no tool for it, so
+    the patch is refused and the stored outputs are kept."""
+    route = f"v1/evaluators/{GlobalID('LLMEvaluator', str(correctness_llm_evaluator.id))}"
+    response = await httpx_client.patch(
+        route,
+        json={
+            "type": "llm",
+            "output_configs": [{**_CORRECTNESS_OUTPUT_JSON, "name": "accuracy"}],
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "invalid_argument"
+    assert "none for 'accuracy'" in response.json()["detail"]
+
+    after = await httpx_client.get(route)
+    assert after.status_code == 200, after.text
+    assert [config["name"] for config in after.json()["data"]["output_configs"]] == ["correctness"]
 
 
 async def test_llm_definition_input_schema_round_trip(
