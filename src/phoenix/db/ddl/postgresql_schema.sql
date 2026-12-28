@@ -899,6 +899,25 @@ CREATE INDEX ix_delivery_attempts_delivery_id ON public.delivery_attempts
     USING btree (delivery_id);
 
 
+-- Table: destination_event_types
+-- ------------------------------
+CREATE TABLE public.destination_event_types (
+    id bigserial NOT NULL,
+    destination_id BIGINT NOT NULL,
+    event_type VARCHAR NOT NULL,
+    CONSTRAINT pk_destination_event_types PRIMARY KEY (id),
+    CONSTRAINT uq_destination_event_types_destination_id_event_type
+        UNIQUE (destination_id, event_type),
+    CONSTRAINT fk_destination_event_types_destination_id_destinations
+        FOREIGN KEY (destination_id)
+        REFERENCES public.destinations (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_destination_event_types_event_type ON public.destination_event_types
+    USING btree (event_type);
+
+
 -- Table: document_annotations
 -- ---------------------------
 CREATE TABLE public.document_annotations (
@@ -1048,25 +1067,6 @@ CREATE INDEX ix_dataset_evaluators_tombstoned ON public.dataset_evaluators
     USING btree (deleted_at, id) WHERE (deleted_at IS NOT NULL);
 CREATE INDEX ix_dataset_evaluators_user_id ON public.dataset_evaluators
     USING btree (user_id);
-
-
--- Table: event_routes
--- -------------------
-CREATE TABLE public.event_routes (
-    id bigserial NOT NULL,
-    destination_id BIGINT NOT NULL,
-    event_type VARCHAR NOT NULL,
-    CONSTRAINT pk_event_routes PRIMARY KEY (id),
-    CONSTRAINT uq_event_routes_destination_id_event_type
-        UNIQUE (destination_id, event_type),
-    CONSTRAINT fk_event_routes_destination_id_destinations
-        FOREIGN KEY (destination_id)
-        REFERENCES public.destinations (id)
-        ON DELETE CASCADE
-);
-
-CREATE INDEX ix_event_routes_event_type ON public.event_routes
-    USING btree (event_type);
 
 
 -- Table: experiments

@@ -848,6 +848,24 @@ CHECK (error_type IN (
 CREATE INDEX ix_delivery_attempts_delivery_id ON delivery_attempts (delivery_id);
 
 
+-- Table: destination_event_types
+-- ------------------------------
+CREATE TABLE destination_event_types (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    destination_id INTEGER NOT NULL,
+    event_type VARCHAR NOT NULL,
+    CONSTRAINT uq_destination_event_types_destination_id_event_type
+        UNIQUE (destination_id, event_type),
+    CONSTRAINT fk_destination_event_types_destination_id_destinations
+        FOREIGN KEY (destination_id)
+        REFERENCES destinations (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_destination_event_types_event_type ON destination_event_types
+    (event_type);
+
+
 -- Table: document_annotations
 -- ---------------------------
 CREATE TABLE document_annotations (
@@ -976,23 +994,6 @@ CREATE INDEX ix_dataset_evaluators_project_id ON dataset_evaluators (project_id)
 CREATE INDEX ix_dataset_evaluators_tombstoned ON dataset_evaluators (deleted_at, id)
     WHERE deleted_at IS NOT NULL;
 CREATE INDEX ix_dataset_evaluators_user_id ON dataset_evaluators (user_id);
-
-
--- Table: event_routes
--- -------------------
-CREATE TABLE event_routes (
-    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    destination_id INTEGER NOT NULL,
-    event_type VARCHAR NOT NULL,
-    CONSTRAINT uq_event_routes_destination_id_event_type
-        UNIQUE (destination_id, event_type),
-    CONSTRAINT fk_event_routes_destination_id_destinations
-        FOREIGN KEY (destination_id)
-        REFERENCES destinations (id)
-        ON DELETE CASCADE
-);
-
-CREATE INDEX ix_event_routes_event_type ON event_routes (event_type);
 
 
 -- Table: experiments

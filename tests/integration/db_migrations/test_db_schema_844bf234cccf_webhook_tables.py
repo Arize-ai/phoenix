@@ -19,14 +19,23 @@ from . import (
 _DOWN = "0ac7174be711"
 _UP = "844bf234cccf"
 
-_TABLE_NAMES = ("destinations", "event_routes", "event_log", "deliveries", "delivery_attempts")
+_TABLE_NAMES = (
+    "destinations",
+    "destination_event_types",
+    "event_log",
+    "deliveries",
+    "delivery_attempts",
+)
 
 
 def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchemaInfo]:
     if db_backend == "postgresql":
         backend_index_names = {
             "destinations": {"pk_destinations", "uq_destinations_name"},
-            "event_routes": {"pk_event_routes", "uq_event_routes_destination_id_event_type"},
+            "destination_event_types": {
+                "pk_destination_event_types",
+                "uq_destination_event_types_destination_id_event_type",
+            },
             "event_log": {"pk_event_log", "uq_event_log_event_id"},
             "deliveries": {"pk_deliveries", "uq_deliveries_event_log_id_destination_id"},
             "delivery_attempts": {"pk_delivery_attempts"},
@@ -64,17 +73,20 @@ def _get_expected_schema_infos(db_backend: _DBBackend) -> dict[str, _TableSchema
             ),
             nullable_column_names=frozenset({"user_id"}),
         ),
-        "event_routes": _TableSchemaInfo(
-            table_name="event_routes",
+        "destination_event_types": _TableSchemaInfo(
+            table_name="destination_event_types",
             column_names=frozenset({"id", "destination_id", "event_type"}),
             index_names=frozenset(
-                {"ix_event_routes_event_type", *backend_index_names["event_routes"]}
+                {
+                    "ix_destination_event_types_event_type",
+                    *backend_index_names["destination_event_types"],
+                }
             ),
             constraint_names=frozenset(
                 {
-                    "pk_event_routes",
-                    "uq_event_routes_destination_id_event_type",
-                    "fk_event_routes_destination_id_destinations",
+                    "pk_destination_event_types",
+                    "uq_destination_event_types_destination_id_event_type",
+                    "fk_destination_event_types_destination_id_destinations",
                 }
             ),
             nullable_column_names=frozenset(),

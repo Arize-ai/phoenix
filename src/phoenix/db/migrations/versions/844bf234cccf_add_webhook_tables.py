@@ -1,4 +1,4 @@
-"""add destinations, event routes, the event log, deliveries and delivery attempts
+"""add destinations, destination event types, the event log, deliveries and delivery attempts
 
 Revision ID: 844bf234cccf
 Revises: 0ac7174be711
@@ -74,7 +74,7 @@ def upgrade() -> None:
         sqlite_autoincrement=True,
     )
     op.create_table(
-        "event_routes",
+        "destination_event_types",
         sa.Column("id", _Integer, primary_key=True),
         sa.Column(
             "destination_id",
@@ -184,5 +184,5 @@ def downgrade() -> None:
     op.drop_table("delivery_attempts")
     op.drop_table("deliveries")
     op.drop_table("event_log")
-    op.drop_table("event_routes")
+    op.drop_table("destination_event_types")
     op.drop_table("destinations")

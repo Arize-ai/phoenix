@@ -2136,13 +2136,13 @@ async def _count_rows(session: AsyncSession, *, where: sa.ColumnElement[bool]) -
     return num_rows
 
 
-async def test_deleting_a_destination_deletes_its_routes_deliveries_and_attempts(
+async def test_deleting_a_destination_deletes_its_event_types_deliveries_and_attempts(
     db: DbSessionFactory,
 ) -> None:
     async with db() as session:
         destination = await _add_destination(session)
         session.add(
-            models.EventRoute(
+            models.DestinationEventType(
                 destination_id=destination.id, event_type=EventType.PROMPT_VERSION_TAG_UPDATED
             )
         )
@@ -2157,7 +2157,7 @@ async def test_deleting_a_destination_deletes_its_routes_deliveries_and_attempts
 
     async with db() as session:
         assert not await _count_rows(
-            session, where=models.EventRoute.destination_id == destination.id
+            session, where=models.DestinationEventType.destination_id == destination.id
         )
         assert not await _count_rows(
             session, where=models.Delivery.destination_id == destination.id
@@ -2186,18 +2186,18 @@ async def test_deleting_an_event_deletes_its_deliveries_and_attempts(db: DbSessi
         assert await _count_rows(session, where=models.Destination.id == destination.id) == 1
 
 
-async def test_a_destination_routes_an_event_type_once(db: DbSessionFactory) -> None:
+async def test_a_destination_receives_an_event_type_once(db: DbSessionFactory) -> None:
     async with db() as session:
         destination = await _add_destination(session)
         session.add(
-            models.EventRoute(
+            models.DestinationEventType(
                 destination_id=destination.id, event_type=EventType.PROMPT_VERSION_TAG_UPDATED
             )
         )
     with pytest.raises((IntegrityError, SQLiteIntegrityError), match="(?i)unique"):
         async with db() as session:
             session.add(
-                models.EventRoute(
+                models.DestinationEventType(
                     destination_id=destination.id, event_type=EventType.PROMPT_VERSION_TAG_UPDATED
                 )
             )

@@ -4792,8 +4792,8 @@ def validate_destination_config(_: Any, __: Any, target: Destination) -> None:
         raise ValueError("Config is not encrypted")
 
 
-class EventRoute(HasId):
-    __tablename__ = "event_routes"
+class DestinationEventType(HasId):
+    __tablename__ = "destination_event_types"
     destination_id: Mapped[int] = mapped_column(
         ForeignKey("destinations.id", ondelete="CASCADE"),
         nullable=False,
