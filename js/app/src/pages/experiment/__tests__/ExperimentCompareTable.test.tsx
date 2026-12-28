@@ -12,10 +12,7 @@ import { CredentialsProvider } from "@phoenix/contexts/CredentialsContext";
 import { ExperimentComparePageQueriesCompareGridQuery } from "@phoenix/pages/experiment/ExperimentComparePageQueries";
 
 import type { ExperimentComparePageQueriesCompareGridQuery as ExperimentComparePageQueriesCompareGridQueryType } from "../__generated__/ExperimentComparePageQueriesCompareGridQuery.graphql";
-import {
-  ExperimentCompareTable,
-  getScrollTopAdjustmentForFocusedElement,
-} from "../ExperimentCompareTable";
+import { ExperimentCompareTable } from "../ExperimentCompareTable";
 import { ExperimentRunFilterConditionProvider } from "../ExperimentRunFilterConditionContext";
 
 installTestMatchMedia();
@@ -41,10 +38,13 @@ afterEach(() => {
   container.remove();
 });
 
-async function renderCompareTable(
-  baseSummaries: readonly TestAnnotationSummary[],
-  compareSummaries: readonly TestAnnotationSummary[]
-) {
+async function renderCompareTable({
+  baseSummaries,
+  compareSummaries,
+}: {
+  baseSummaries: readonly TestAnnotationSummary[];
+  compareSummaries: readonly TestAnnotationSummary[];
+}) {
   const environment = createMockEnvironment();
   const experimentFields = {
     costSummary: { total: { cost: 0.01, tokens: 120 } },
@@ -150,11 +150,11 @@ async function renderCompareTable(
 }
 
 describe("ExperimentCompareTable", () => {
-  it("keeps experiment titles in thead and renders evaluator aggregates in a separate summary tbody", async () => {
-    await renderCompareTable(
-      [{ annotationName: "correctness", meanScore: 0.72 }],
-      [{ annotationName: "correctness", meanScore: 0.94 }]
-    );
+  it("keeps experiment titles in thead and renders clipped evaluator aggregates in a separate summary tbody", async () => {
+    await renderCompareTable({
+      baseSummaries: [{ annotationName: "correctness", meanScore: 0.72 }],
+      compareSummaries: [{ annotationName: "correctness", meanScore: 0.94 }],
+    });
 
     const table = container.querySelector("table");
     const thead = table?.querySelector("thead");
@@ -164,20 +164,38 @@ describe("ExperimentCompareTable", () => {
     expect(thead?.textContent).toContain("exp-compare");
     expect(thead?.textContent).not.toContain("correctness");
 
-    const summaryCells =
-      table?.querySelectorAll(
-        'tbody[data-testid="experiment-compare-aggregates-row-group"] tr > td'
-      ) ?? [];
+    const summaryRow = table?.querySelector(
+      'tbody[data-testid="experiment-compare-aggregates-row-group"] > tr'
+    );
+    expect(summaryRow).not.toBeNull();
+    expect(window.getComputedStyle(summaryRow!).height).toBe("auto");
+
+    const summaryCells = Array.from(
+      summaryRow?.querySelectorAll(":scope > td") ?? []
+    );
     expect(summaryCells.length).toBe(4);
     expect(summaryCells[0]?.textContent).toBe("");
     expect(summaryCells[1]?.textContent).toContain("correctness");
     expect(summaryCells[2]?.textContent).toContain("0.72");
     expect(summaryCells[3]?.textContent).toContain("0.94");
+
+    for (const cell of summaryCells) {
+      const cellStyles = window.getComputedStyle(cell);
+      expect(cellStyles.boxSizing).toBe("border-box");
+      expect(cellStyles.overflow).toBe("hidden");
+    }
+    for (const contentCell of summaryCells.slice(1)) {
+      const wrapper = contentCell.firstElementChild;
+      expect(wrapper).not.toBeNull();
+      const wrapperStyles = window.getComputedStyle(wrapper!);
+      expect(wrapperStyles.overflow).toBe("hidden");
+      expect(wrapperStyles.maxWidth).toBe("100%");
+    }
     expect(table?.querySelectorAll("tbody").length).toBe(2);
   });
 
   it("omits the evaluator aggregates summary row when experiments have no annotations", async () => {
-    await renderCompareTable([], []);
+    await renderCompareTable({ baseSummaries: [], compareSummaries: [] });
 
     const table = container.querySelector("table");
     expect(
@@ -186,30 +204,5 @@ describe("ExperimentCompareTable", () => {
       )
     ).toBeNull();
     expect(table?.querySelectorAll("tbody").length).toBe(1);
-  });
-});
-
-describe("getScrollTopAdjustmentForFocusedElement", () => {
-  const bounds = {
-    containerTop: 400,
-    containerBottom: 800,
-    stickyHeaderBottom: 461,
-    bufferPx: 8,
-  };
-
-  it.each([
-    ["obscured behind sticky header", 438, 456, -31],
-    ["fully visible below sticky header", 500, 520, 0],
-    ["oversized element spanning full visible region", 420, 900, 0],
-    ["overflowing container bottom with room above", 790, 814, 22],
-    ["clamped so top never crosses sticky header", 475, 830, 6],
-  ])("handles %s", (_label, targetTop, targetBottom, expected) => {
-    expect(
-      getScrollTopAdjustmentForFocusedElement({
-        ...bounds,
-        targetTop,
-        targetBottom,
-      })
-    ).toBe(expected);
   });
 });

@@ -137,9 +137,8 @@ const tableWrapCSS = css`
 `;
 
 const aggregatesSummaryTbodyCSS = css`
-  // Match tableCSS / borderedTableCSS specificity so the non-sticky summary row
-  // visually continues the header surface and bottom divider in both themes.
-  &:not(.is-empty) {
+  // Double & outranks tableCSS and borderedTableCSS (tbody:not(.is-empty) tr > td).
+  &&:not(.is-empty) {
     tr {
       height: auto;
       & > td {
@@ -163,8 +162,6 @@ const aggregatesSummaryCellContentCSS = css`
   max-width: 100%;
   overflow: hidden;
 `;
-
-const DEFAULT_FOCUS_SCROLL_BUFFER_PX = 8;
 
 function useElementOffsetHeight(element: HTMLElement | null): number {
   const [measuredHeight, setMeasuredHeight] = useState(0);
@@ -191,36 +188,6 @@ function useElementOffsetHeight(element: HTMLElement | null): number {
   }, [element]);
 
   return element == null ? 0 : measuredHeight;
-}
-
-export function getScrollTopAdjustmentForFocusedElement({
-  targetTop,
-  targetBottom,
-  containerTop,
-  containerBottom,
-  stickyHeaderBottom,
-  bufferPx = DEFAULT_FOCUS_SCROLL_BUFFER_PX,
-}: {
-  targetTop: number;
-  targetBottom: number;
-  containerTop: number;
-  containerBottom: number;
-  stickyHeaderBottom: number;
-  bufferPx?: number;
-}): number {
-  const visibleTop = Math.max(containerTop, stickyHeaderBottom);
-  if (targetTop < visibleTop && targetBottom > containerBottom) {
-    return 0;
-  }
-  if (targetTop < visibleTop) {
-    return -(visibleTop - targetTop + bufferPx);
-  }
-  if (targetBottom > containerBottom) {
-    const neededDownwardShift = targetBottom - containerBottom + bufferPx;
-    const maxDownwardShift = Math.max(0, targetTop - visibleTop - bufferPx);
-    return Math.min(neededDownwardShift, maxDownwardShift);
-  }
-  return 0;
 }
 
 /**
@@ -742,45 +709,6 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
     ? aggregatesSummaryHeight
     : 0;
 
-  const handleTableFocusCapture = useCallback(
-    (event: React.FocusEvent<HTMLDivElement>) => {
-      const scrollContainer = tableContainerRef.current;
-      const target = event.target;
-      if (
-        scrollContainer == null ||
-        tableHeaderElement == null ||
-        !(target instanceof HTMLElement) ||
-        !scrollContainer.contains(target) ||
-        tableHeaderElement.contains(target)
-      ) {
-        return;
-      }
-      const targetRect = target.getBoundingClientRect();
-      const containerRect = scrollContainer.getBoundingClientRect();
-      if (
-        (targetRect.height === 0 && targetRect.width === 0) ||
-        containerRect.height === 0
-      ) {
-        return;
-      }
-      const stickyHeaderRect = tableHeaderElement.getBoundingClientRect();
-      const scrollDelta = getScrollTopAdjustmentForFocusedElement({
-        targetTop: targetRect.top,
-        targetBottom: targetRect.bottom,
-        containerTop: containerRect.top,
-        containerBottom: containerRect.bottom,
-        stickyHeaderBottom: stickyHeaderRect.bottom,
-      });
-      if (scrollDelta !== 0) {
-        scrollContainer.scrollTop = Math.max(
-          0,
-          scrollContainer.scrollTop + scrollDelta
-        );
-      }
-    },
-    [tableHeaderElement]
-  );
-
   useEffect(() => {
     //if the filter condition changes, we need to reset the pagination
     startTransition(() => {
@@ -840,7 +768,6 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
               stickyHeaderHeight > 0 ? `${stickyHeaderHeight}px` : undefined,
           }}
           onScroll={(e) => fetchMoreOnBottomReached(e.target as HTMLDivElement)}
-          onFocusCapture={handleTableFocusCapture}
           ref={tableContainerRef}
         >
           <table
