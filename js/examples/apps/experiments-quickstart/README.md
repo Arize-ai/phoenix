@@ -18,6 +18,7 @@ The tutorial runs three experiments:
 
 ## Prerequisites
 
+- Node.js 22+ (AI SDK 7 requires it)
 - Phoenix Cloud account
 - OpenAI API key
 

@@ -62,7 +62,7 @@
   "dependencies": {
     "@arizeai/openinference-core": "^2.8.3",
     "@arizeai/openinference-semantic-conventions": "^2.17.0",
-    "@arizeai/openinference-vercel": "^3.3.3",
+    "@arizeai/openinference-vercel": "^3.3.8",
     "@arizeai/phoenix-config": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",

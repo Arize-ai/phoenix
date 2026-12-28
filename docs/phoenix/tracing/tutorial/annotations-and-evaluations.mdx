@@ -236,7 +236,7 @@ Did the tool call succeed or return an error? This is a simple code-based check:
   <Tab title="TypeScript" icon="js">
     ```typescript
     // Filter for tool spans
-    const toolSpans = spans.filter((span) => span.name === "ai.toolCall");
+    const toolSpans = spans.filter((span) => span.name === "execute_tool lookupOrderStatus");
 
     for (const span of toolSpans) {
         const spanId = span.context.span_id;
@@ -318,10 +318,12 @@ Was the retrieved context actually relevant to the question?
 import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
 import { openai } from "@ai-sdk/openai";
 
-// Filter for the LLM calls that use retrieved context
-const llmSpans = spans.filter((span) => 
-    span.name === "ai.generateText" && 
-    String(span.attributes["gen_ai.system"] || "").includes("Answer the user's question using ONLY the information provided in the context below. Be friendly and concise.")
+// Filter for the LLM calls that use retrieved context.
+// Each generateText call has an "invoke_agent <model>" span,
+// and its system prompt is in gen_ai.system_instructions.
+const llmSpans = spans.filter((span) =>
+    span.name.startsWith("invoke_agent ") &&
+    String(span.attributes["gen_ai.system_instructions"] || "").includes("Answer the user's question using ONLY the information provided in the context below. Be friendly and concise.")
 );
 
 // Create an LLM-as-Judge evaluator that determines if retrieved context was relevant
@@ -348,8 +350,11 @@ You are comparing the "Context" object and the "prompt" object.
 for (const span of llmSpans) {
   const spanId = span.context.span_id;
   
-  // Extract the system prompt (which contains the retrieved context)
-  const input = span.attributes["input.value"] as string || "";
+  // The system prompt holds the retrieved context; input.value holds the prompt
+  const input = JSON.stringify({
+    context: span.attributes["gen_ai.system_instructions"],
+    prompt: span.attributes["input.value"],
+  });
 
   const result = await retrievalRelevanceEvaluator.evaluate({
       input: input,
@@ -501,10 +506,10 @@ Now you have a complete debugging workflow:
 
 This tells you exactly _why_ a trace failed, not just _that_ it failed.
 
-<Frame caption="The ORD-99999 trace: the ai.toolCall span has the annotation tool_result = error, because the order is not in the database.">
+<Frame caption="The ORD-99999 trace: the execute_tool lookupOrderStatus span has the annotation tool_result = error, because the order is not in the database.">
   <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the unhelpful ORD-99999 trace in Phoenix and read the tool_result annotation on its tool span" width="100%">
     <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/evals-vew.mp4" type="video/mp4" />
-    Open the ORD-99999 trace, select the ai.toolCall span, and show its annotations as a table.
+    Open the ORD-99999 trace, select the execute_tool lookupOrderStatus span, and show its annotations as a table.
   </video>
 </Frame>
 

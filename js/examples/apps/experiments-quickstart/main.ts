@@ -3,7 +3,7 @@ import {
   OpenInferenceSpanKind,
   SemanticConventions,
 } from "@arizeai/openinference-semantic-conventions";
-import { createOrGetDataset } from "@arizeai/phoenix-client/datasets";
+import { createDataset } from "@arizeai/phoenix-client/datasets";
 import {
   asExperimentEvaluator,
   runExperiment,
@@ -46,7 +46,6 @@ async function classifyTicket(ticketText: string) {
       model: openai("gpt-4o-mini"),
       system: `You classify customer support tickets into one of the following categories: billing, technical, account, other. Respond with ONLY the category name.`,
       prompt: ticketText,
-      experimental_telemetry: { isEnabled: true },
     });
 
     const label = result.text.trim().toLowerCase();
@@ -109,7 +108,6 @@ Category: ${category}
 Relevant policy: ${policy}
 
 Write a helpful response to the user.`,
-    experimental_telemetry: { isEnabled: true },
   });
 
   return result.text;
@@ -148,7 +146,6 @@ Category: ${category}
 Relevant policy: ${policy}
 
 Write a helpful, actionable response to the user.`,
-    experimental_telemetry: { isEnabled: true },
   });
 
   return result.text;
@@ -266,7 +263,7 @@ const datasetExamples = [
 ];
 
 async function createSupportTicketDataset() {
-  await createOrGetDataset({
+  await createDataset({
     name: "support-ticket-queries",
     description: "Support ticket queries with ground truth categories",
     examples: datasetExamples.map((item) => ({
