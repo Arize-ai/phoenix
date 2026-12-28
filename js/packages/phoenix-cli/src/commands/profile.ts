@@ -435,6 +435,10 @@ async function profileEditHandler(name: string): Promise<void> {
     os.tmpdir(),
     `px-profile-edit-${name}-${Date.now()}.json`
   );
+  // process.exit skips `finally`, so every exit below removes the buffer first.
+  const removeEditBuffer = (): void => {
+    fs.rmSync(tmpFile, { force: true });
+  };
   try {
     fs.writeFileSync(
       tmpFile,
@@ -459,6 +463,7 @@ async function profileEditHandler(name: string): Promise<void> {
         writeError({
           message: err instanceof Error ? err.message : String(err),
         });
+        removeEditBuffer();
         process.exit(ExitCode.FAILURE);
       }
 
@@ -513,6 +518,7 @@ async function profileEditHandler(name: string): Promise<void> {
         writeError({
           message: `Error reading settings file: ${err.message}; discarding edits.`,
         });
+        removeEditBuffer();
         process.exit(ExitCode.FAILURE);
       }
       throw err;
@@ -520,11 +526,7 @@ async function profileEditHandler(name: string): Promise<void> {
 
     writeOutput({ message: `Updated profile "${name}".` });
   } finally {
-    try {
-      fs.unlinkSync(tmpFile);
-    } catch {
-      // best-effort cleanup
-    }
+    removeEditBuffer();
   }
 }
 

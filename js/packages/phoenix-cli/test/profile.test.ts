@@ -301,6 +301,60 @@ describe("px profile edit", () => {
     });
   });
 
+  /**
+   * Install a fake editor that records the buffer path it was opened with,
+   * then runs `script`. Returns a function that reports, for every
+   * process.exit, whether that buffer still existed: a real process.exit
+   * skips `finally`, so a buffer left at exit leaks.
+   */
+  function installEditorTrackingBufferAtExit(script: string): () => boolean[] {
+    const bufferPathFile = path.join(ctx.tmpDir, "buffer-path");
+    const editorScript = path.join(ctx.tmpDir, "editor.sh");
+    fs.writeFileSync(
+      editorScript,
+      `#!/bin/sh\nprintf '%s' "$1" > "${bufferPathFile}"\n${script}\n`,
+      { mode: 0o755 }
+    );
+    process.env.PHOENIX_EDITOR = editorScript;
+    const isBufferPresentAtExit: boolean[] = [];
+    ctx.exitSpy.mockImplementation((code?: number | string) => {
+      isBufferPresentAtExit.push(
+        fs.existsSync(fs.readFileSync(bufferPathFile, "utf-8"))
+      );
+      throw new Error(`process.exit(${code})`);
+    });
+    return () => isBufferPresentAtExit;
+  }
+
+  it("removes the edit buffer before exiting when the editor fails", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { dev: { apiKey: "secret" } },
+    });
+    const getBufferPresenceAtExit = installEditorTrackingBufferAtExit("exit 1");
+
+    await runProfileCommand(["edit", "dev"], ctx);
+
+    expect(ctx.exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    expect(getBufferPresenceAtExit()).toEqual([false]);
+  });
+
+  it("removes the edit buffer before exiting when the settings file can't be re-read", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { dev: { apiKey: "secret" } },
+    });
+    const settingsPath = path.join(ctx.tmpDir, "px", "settings.json");
+    const getBufferPresenceAtExit = installEditorTrackingBufferAtExit(
+      `printf 'not json' > "${settingsPath}"\nprintf '{"apiKey":"secret"}' > "$1"`
+    );
+
+    await runProfileCommand(["edit", "dev"], ctx);
+
+    expect(ctx.exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    expect(getBufferPresenceAtExit()).toEqual([false]);
+  });
+
   it("ignores oauthTokens typed into the buffer", async () => {
     writeTempSettings(ctx.tmpDir, {
       activeProfile: null,
