@@ -1,6 +1,6 @@
 import json
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timezone
 from secrets import token_hex
 from typing import Any, AsyncIterator, Sequence
 
@@ -10,7 +10,8 @@ from deepdiff.diff import DeepDiff
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql as postgresql_dialect
 from sqlalchemy.dialects import sqlite as sqlite_dialect
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, StatementError
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import RelationshipDirection, selectinload
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
 
@@ -25,6 +26,7 @@ from phoenix.db.types.annotation_configs import (
     OptimizationDirection,
     OutputConfigType,
 )
+from phoenix.db.types.destinations import WebhookDestinationConfig
 from phoenix.db.types.evaluator_definition import InlineCodeEvaluatorDefinition
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
@@ -36,6 +38,8 @@ from phoenix.db.types.prompts import (
     PromptTemplateFormat,
     PromptTemplateType,
 )
+from phoenix.server.api.events.event_types import EventType
+from phoenix.server.encryption import EncryptionService
 from phoenix.server.types import DbSessionFactory
 from tests.unit._helpers import _add_project
 
@@ -239,7 +243,6 @@ class TestJsonSerialization:
         Covers all JsonDict/JsonList columns: span attributes/events + all metadata_ fields.
         More efficient than separate tests since all scenarios use the same serialization pipeline.
         """
-        from datetime import timezone
         from enum import Enum
 
         import numpy as np
@@ -2065,3 +2068,232 @@ async def test_deleting_an_evaluator_a_live_binding_references_is_restricted(
             )
     # A live binding must keep its evaluator; SET NULL would only trip the lifecycle CHECK.
     assert "foreign key" in str(raised.value).lower()
+
+
+_WEBHOOK_DESTINATION_CONFIG = WebhookDestinationConfig(
+    type="webhook", url="https://receiver.example.com/phoenix"
+)
+
+
+async def _add_destination(session: AsyncSession) -> models.EventDestination:
+    destination = models.EventDestination(
+        name=f"receiver-{token_hex(4)}",
+        type="webhook",
+        config=_WEBHOOK_DESTINATION_CONFIG,
+        secret=EncryptionService().encrypt(b"whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"),
+    )
+    session.add(destination)
+    await session.flush()
+    return destination
+
+
+async def _add_event(session: AsyncSession) -> models.Event:
+    event = models.Event(
+        event_type=EventType.PROMPT_VERSION_TAG_UPDATED,
+        payload={},
+    )
+    session.add(event)
+    await session.flush()
+    return event
+
+
+async def _add_delivery(
+    session: AsyncSession, *, event: models.Event, destination: models.EventDestination
+) -> models.Delivery:
+    delivery = models.Delivery(
+        event_id=event.id,
+        destination_id=destination.id,
+        next_attempt_at=datetime.now(timezone.utc),
+    )
+    session.add(delivery)
+    await session.flush()
+    return delivery
+
+
+async def _add_delivery_attempt(
+    session: AsyncSession, *, delivery: models.Delivery, error_type: str = "http_error"
+) -> models.DeliveryAttempt:
+    attempt = models.DeliveryAttempt(
+        delivery_id=delivery.id,
+        started_at=datetime.now(timezone.utc),
+        duration_ms=120,
+        status_code=500,
+        error_type=error_type,
+    )
+    session.add(attempt)
+    await session.flush()
+    return attempt
+
+
+async def _count_rows(session: AsyncSession, *, where: sa.ColumnElement[bool]) -> int:
+    num_rows = await session.scalar(select(sa.func.count()).where(where))
+    assert isinstance(num_rows, int)
+    return num_rows
+
+
+async def test_deleting_a_destination_deletes_its_event_types_deliveries_and_attempts(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+        session.add(
+            models.DestinationEventType(
+                destination_id=destination.id, event_type=EventType.PROMPT_VERSION_TAG_UPDATED
+            )
+        )
+        event = await _add_event(session)
+        delivery = await _add_delivery(session, event=event, destination=destination)
+        await _add_delivery_attempt(session, delivery=delivery)
+
+    async with db() as session:
+        await session.execute(
+            sa.delete(models.EventDestination).where(models.EventDestination.id == destination.id)
+        )
+
+    async with db() as session:
+        assert not await _count_rows(
+            session, where=models.DestinationEventType.destination_id == destination.id
+        )
+        assert not await _count_rows(
+            session, where=models.Delivery.destination_id == destination.id
+        )
+        assert not await _count_rows(
+            session, where=models.DeliveryAttempt.delivery_id == delivery.id
+        )
+        assert await _count_rows(session, where=models.Event.id == event.id) == 1
+
+
+async def test_deleting_an_event_deletes_its_deliveries_and_attempts(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+        event = await _add_event(session)
+        delivery = await _add_delivery(session, event=event, destination=destination)
+        await _add_delivery_attempt(session, delivery=delivery)
+
+    async with db() as session:
+        await session.execute(sa.delete(models.Event).where(models.Event.id == event.id))
+
+    async with db() as session:
+        assert not await _count_rows(session, where=models.Delivery.event_id == event.id)
+        assert not await _count_rows(
+            session, where=models.DeliveryAttempt.delivery_id == delivery.id
+        )
+        assert await _count_rows(session, where=models.EventDestination.id == destination.id) == 1
+
+
+async def test_a_destination_receives_an_event_type_once(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+        session.add(
+            models.DestinationEventType(
+                destination_id=destination.id, event_type=EventType.PROMPT_VERSION_TAG_UPDATED
+            )
+        )
+    with pytest.raises((IntegrityError, SQLiteIntegrityError), match="(?i)unique"):
+        async with db() as session:
+            session.add(
+                models.DestinationEventType(
+                    destination_id=destination.id, event_type=EventType.PROMPT_VERSION_TAG_UPDATED
+                )
+            )
+            await session.flush()
+
+
+async def test_an_event_has_one_delivery_per_destination(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+        event = await _add_event(session)
+        await _add_delivery(session, event=event, destination=destination)
+    with pytest.raises((IntegrityError, SQLiteIntegrityError), match="(?i)unique"):
+        async with db() as session:
+            await _add_delivery(session, event=event, destination=destination)
+
+
+async def test_a_delivery_status_must_be_known(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+        event = await _add_event(session)
+        delivery = await _add_delivery(session, event=event, destination=destination)
+    with pytest.raises((IntegrityError, SQLiteIntegrityError), match="valid_status"):
+        async with db() as session:
+            await session.execute(
+                sa.update(models.Delivery)
+                .where(models.Delivery.id == delivery.id)
+                .values(status="retrying")
+            )
+
+
+async def test_a_destination_type_must_be_known(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+    with pytest.raises((IntegrityError, SQLiteIntegrityError), match="valid_type"):
+        async with db() as session:
+            await session.execute(
+                sa.update(models.EventDestination)
+                .where(models.EventDestination.id == destination.id)
+                .values(type="carrier_pigeon")
+            )
+
+
+async def test_an_event_payload_keeps_its_key_order(db: DbSessionFactory) -> None:
+    payload = {"type": "prompt_version_tag.updated", "actor": {"type": "user", "id": "1"}, "a": 1}
+    async with db() as session:
+        event = models.Event(event_type=EventType.PROMPT_VERSION_TAG_UPDATED, payload=payload)
+        session.add(event)
+        await session.flush()
+        event_id = event.id
+
+    async with db() as session:
+        stored_payload = await session.scalar(
+            select(models.Event.payload).where(models.Event.id == event_id)
+        )
+    assert json.dumps(stored_payload) == json.dumps(payload)
+
+
+async def test_a_delivery_attempt_error_type_must_be_known(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+        event = await _add_event(session)
+        delivery = await _add_delivery(session, event=event, destination=destination)
+    with pytest.raises((IntegrityError, SQLiteIntegrityError), match="valid_error_type"):
+        async with db() as session:
+            await _add_delivery_attempt(session, delivery=delivery, error_type="dns_error")
+
+
+async def test_a_destination_secret_must_be_encrypted(db: DbSessionFactory) -> None:
+    with pytest.raises(ValueError, match="Secret is not encrypted"):
+        async with db() as session:
+            session.add(
+                models.EventDestination(
+                    name="plaintext",
+                    type="webhook",
+                    config=_WEBHOOK_DESTINATION_CONFIG,
+                    secret=b"whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+                )
+            )
+            await session.flush()
+
+
+async def test_a_destination_config_is_read_as_its_model(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+
+    async with db() as session:
+        config = await session.scalar(
+            select(models.EventDestination.config).where(
+                models.EventDestination.id == destination.id
+            )
+        )
+    assert config == _WEBHOOK_DESTINATION_CONFIG
+
+
+async def test_a_destination_config_is_validated_when_written(db: DbSessionFactory) -> None:
+    async with db() as session:
+        destination = await _add_destination(session)
+    with pytest.raises(StatementError, match="validation error for DestinationConfig"):
+        async with db() as session:
+            await session.execute(
+                sa.update(models.EventDestination)
+                .where(models.EventDestination.id == destination.id)
+                .values(config={"type": "webhook", "address": "https://receiver.example.com"})
+            )

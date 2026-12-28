@@ -18,3 +18,9 @@ differ, the code is right.
 Don't call a webhook a "subscription" or an "endpoint", because GraphQL and REST use those words.
 Don't call a delivery a "notification", because MCP uses that word.
 
+## Webhook URLs are not secret
+
+A webhook's URL is stored as plain text and shown to admins, so they can see where a webhook that
+isn't arriving was sent. Receivers should verify the signature, not rely on a token in the URL. A
+destination type whose URL is itself the credential, such as a Slack incoming webhook, keeps the URL
+in the encrypted `secret` column.
