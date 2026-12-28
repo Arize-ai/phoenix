@@ -3756,7 +3756,7 @@
           "evaluators"
         ],
         "summary": "Create Evaluator",
-        "description": "Create an evaluator definition that nothing binds yet.\n\nAn LLM evaluator runs an existing prompt version; a code evaluator is created with its\nfirst version. The name must be unique among evaluators: a clash is refused with 409\n`already_exists`, whose `existing_id` names the evaluator holding it.",
+        "description": "Create an evaluator definition that nothing binds yet.\n\nAn LLM evaluator runs an existing prompt version; a code evaluator is created with its\nfirst version. The name must be unique among evaluators: a clash is refused with 409\n`already_exists`, whose `existing_id` names the evaluator holding it.\n\nAn LLM evaluator's prompt version must define a function tool named after each output\nconfig and let the model call them all. A prompt that breaks this would fail every run,\nso it is refused with 422 `invalid_argument`, whose `detail` says which rule the prompt\nbreaks and how to fix it.",
         "operationId": "createEvaluator",
         "requestBody": {
           "required": true,
@@ -3918,7 +3918,7 @@
           "evaluators"
         ],
         "summary": "Patch Evaluator",
-        "description": "Edit a definition; the change applies to every binding that references it.\n\nOmitted fields keep their values. Code is appended through the versions endpoint and\nprompt content through the prompts API; this route only moves pointers to them.",
+        "description": "Edit a definition; the change applies to every binding that references it.\n\nOmitted fields keep their values. Code is appended through the versions endpoint and\nprompt content through the prompts API; this route only moves pointers to them.\n\nA patch to an LLM evaluator's prompt or output configs is checked as a create is: the\nprompt version must define a function tool for each output config, or the patch is\nrefused with 422 `invalid_argument` and nothing changes.",
         "operationId": "patchEvaluator",
         "parameters": [
           {
@@ -19567,7 +19567,7 @@
           },
           "prompt": {
             "$ref": "#/components/schemas/LLMEvaluatorPromptInput",
-            "description": "The prompt version to run. Create the prompt and its version through the prompts API first."
+            "description": "The prompt version to run. Create the prompt and its version through the prompts API first. It must define a function tool named after each output config, with a tool_choice that lets the model call all of them, such as 'one_or_more'; otherwise the create is refused with 422."
           },
           "output_configs": {
             "items": {
@@ -19575,7 +19575,8 @@
             },
             "type": "array",
             "minItems": 1,
-            "title": "Output Configs"
+            "title": "Output Configs",
+            "description": "The outputs the evaluator scores. The model answers each one by calling the prompt's function tool of the same name with one of the output's labels."
           },
           "input_schema": {
             "anyOf": [
@@ -26291,7 +26292,7 @@
           },
           "prompt": {
             "$ref": "#/components/schemas/LLMEvaluatorPromptInput",
-            "description": "Move the evaluator to another prompt version. Omit to keep it."
+            "description": "Move the evaluator to another prompt version. Omit to keep it. The version must define a function tool for each output config, as on create, or the patch is refused with 422."
           },
           "output_configs": {
             "items": {
@@ -26299,7 +26300,8 @@
             },
             "type": "array",
             "minItems": 1,
-            "title": "Output Configs"
+            "title": "Output Configs",
+            "description": "Replace the outputs. Each needs a function tool of the same name in the prompt version the evaluator runs after this patch, or the patch is refused with 422."
           },
           "input_schema": {
             "anyOf": [
