@@ -1206,7 +1206,7 @@ class Experiments:
                         },
                     )
 
-                if eval_result is not None:
+                if eval_result is not None or annotation.get("error") is not None:  # pyright: ignore [reportUnknownMemberType]
                     eval_run = ExperimentEvaluationRun(
                         id=f"ExperimentEvaluation:{len(evaluation_runs) + 1}",  # temporary id
                         experiment_run_id=run_data["id"],  # pyright: ignore [reportUnknownArgumentType]
@@ -3065,7 +3065,7 @@ class AsyncExperiments:
                         },
                     )
 
-                if eval_result is not None:
+                if eval_result is not None or annotation.get("error") is not None:  # pyright: ignore [reportUnknownMemberType]
                     eval_run = ExperimentEvaluationRun(
                         id=f"ExperimentEvaluation:{len(evaluation_runs) + 1}",  # temporary id
                         experiment_run_id=run_data["id"],  # pyright: ignore [reportUnknownArgumentType]
