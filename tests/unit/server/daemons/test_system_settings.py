@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 
 import pytest
-import sqlalchemy as sa
 
 from phoenix.db import models
 from phoenix.server.daemons.system_settings import SystemSettings
@@ -87,16 +86,15 @@ async def test_bootstrap_skips_unknown_setting_key(
     db: DbSessionFactory,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A key this build doesn't know (written by a newer version, or left behind by
-    a removed setting) is logged and skipped instead of failing the load, and the
-    known keys next to it still load."""
+    """A key from another version is logged and skipped, and known keys still load."""
     async with db() as session:
-        await session.execute(
-            sa.text("INSERT INTO system_settings (key, value) VALUES (:key, :value)"),
+        session.add_all(
             [
-                {"key": "bogus.key", "value": "{}"},
-                {"key": "agent.assistant.session_retention", "value": '{"max_idle_days": 7}'},
-            ],
+                models.SystemSetting(key="bogus.key", value={}),
+                models.SystemSetting(
+                    key="agent.assistant.session_retention", value={"max_idle_days": 7}
+                ),
+            ]
         )
     settings = SystemSettings(db=db, registry=SETTINGS_REGISTRY)
     with caplog.at_level(logging.WARNING, logger="phoenix.server.daemons.system_settings"):
