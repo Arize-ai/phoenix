@@ -87,17 +87,9 @@ Clone a prompt to change it without changes to the original version. Cloning is 
 
 #### Prompt labels
 
-Prompt labels organize prompts in the prompt list. A label applies to the prompt, not to a version.
+Prompt labels group prompts in the prompt list. A label belongs to the prompt, not to a version.
 
-1. Go to **Settings** in the navigation.
-2. Select **Prompts**.
-3. In the **Prompt Labels** card, click **New Label**.
-4. Enter a name, an optional description, and a color.
-5. Click **Create Label**.
-
-To assign labels to a prompt, open the prompt details and click the edit labels button beside **Labels**. You can also select **Label** in the prompt's row menu. Select the labels to apply, or clear a selected label to remove it.
-
-The prompt list and the prompt details show the labels. To filter the prompt list, click a label or use the **Labels** filter.
+Create labels in **Settings** > **Prompts**, in the **Prompt Labels** card. To apply or remove labels, click the edit button beside **Labels** on the prompt details page, or select **Label** in the prompt's row menu. To filter the prompt list, click a label or use the **Labels** filter.
 
 #### Prompt and version metadata
 
@@ -105,13 +97,11 @@ The prompt list and the prompt details show the labels. To filter the prompt lis
 Prompt version metadata requires a Phoenix server on **20.10.0** or newer.
 </Info>
 
-Metadata is an arbitrary JSON object. Prompt metadata belongs to the prompt and is the same for all versions. Prompt version metadata belongs to one version of the prompt. Use prompt metadata for values such as the team or use case. Use prompt version metadata for values such as the agent or dependencies that the version was built for.
+Metadata is a JSON object. Prompt metadata belongs to the prompt and applies to all its versions, for example the team or the use case. Prompt version metadata belongs to one version, for example the agent or the dependencies that the version was built for.
 
-In the **Create Prompt from Template** dialog, the **Metadata** field sets prompt metadata for a new prompt. If you select an existing prompt, the **Metadata** field sets prompt version metadata for the new version.
+In the **Create Prompt from Template** dialog, the **Metadata** field sets prompt metadata on a new prompt. If you select an existing prompt, the field sets prompt version metadata on the new version. To change prompt metadata later, edit **Metadata** on the prompt details page.
 
-To edit prompt metadata, open the prompt details and click the settings button beside **Metadata**. In the **Edit Prompt Details** dialog, edit the **Metadata** field and click **Save**. The prompt details page shows prompt metadata in the **Metadata** section. The prompt version details page shows prompt version metadata in the **Metadata** card.
-
-To set metadata in code, see [Using the Phoenix Client](#using-the-phoenix-client).
+To set metadata in code, use the [Phoenix client](#using-the-phoenix-client).
 
 ## Using the Phoenix Client
 
