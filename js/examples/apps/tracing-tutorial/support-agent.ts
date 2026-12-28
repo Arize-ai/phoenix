@@ -142,7 +142,6 @@ async function initializeFAQEmbeddings(): Promise<void> {
     const { embedding } = await embed({
       model: openai.embedding("text-embedding-ada-002"),
       value: faq.question,
-      experimental_telemetry: { isEnabled: true },
     });
     faq.embedding = embedding;
   }
@@ -258,7 +257,6 @@ Respond with JSON only:
   "reasoning": "brief explanation"
 }`,
             prompt: userQuery + conversationContext,
-            experimental_telemetry: { isEnabled: true },
           });
 
           let classification: ClassificationResult;
@@ -335,7 +333,6 @@ Respond with JSON only:
                 }),
               },
               maxSteps: 2, // Allow tool call + stop
-              experimental_telemetry: { isEnabled: true },
             } as Parameters<typeof generateText>[0]);
 
             // Get the tool result from the steps (AI SDK uses 'output' not 'result')
@@ -372,7 +369,6 @@ Here is the order information I found:
 - Estimated Arrival: ${orderInfo.eta}
 
 Write a friendly 2-3 sentence response sharing this information with the customer.`,
-                experimental_telemetry: { isEnabled: true },
               });
 
               response = finalResponse.text;
@@ -390,7 +386,6 @@ Write a friendly 2-3 sentence response sharing this information with the custome
             const { embedding: queryEmbedding } = await embed({
               model: openai.embedding("text-embedding-ada-002"),
               value: userQuery,
-              experimental_telemetry: { isEnabled: true },
             });
 
             // Find relevant FAQs
@@ -424,7 +419,6 @@ Write a friendly 2-3 sentence response sharing this information with the custome
 Context:
 ${ragContext}`,
               prompt: userQuery,
-              experimental_telemetry: { isEnabled: true },
             });
 
             response = ragResult.text;

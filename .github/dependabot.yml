@@ -50,13 +50,10 @@ updates:
     directory: "/js"
     # The app pins these SDKs exactly and is upgraded by other means, and the
     # BeeAI and Mastra examples hold older provider versions that their
-    # frameworks require. The tracing tutorial and experiments quickstart stay
-    # on AI SDK 6 because their docs pages are built on its span names.
+    # frameworks require.
     exclude-paths:
       - "app/**"
-      - "examples/apps/experiments-quickstart/**"
       - "examples/apps/mastra-agent/**"
-      - "examples/apps/tracing-tutorial/**"
       - "examples/docs/beeai/**"
       - "examples/docs/mastra/**"
     schedule:
