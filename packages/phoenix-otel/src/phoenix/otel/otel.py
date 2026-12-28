@@ -167,8 +167,10 @@ def register(
         if not headers:
             # Seed from the environment so the synthesized authorization header
             # does not suppress PHOENIX_CLIENT_HEADERS in the exporter, which
-            # only reads them when no headers are passed. Lowercasing the keys
-            # lets the explicit api_key win over an env authorization header.
+            # only reads them when no headers are passed. parse_env_headers
+            # already lowercases names, so the lowercasing here is only a
+            # defensive guard against an env authorization header shadowing
+            # the explicit api_key.
             headers = {
                 key.lower(): value for key, value in (get_env_client_headers() or {}).items()
             }
