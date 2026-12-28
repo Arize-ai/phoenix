@@ -260,6 +260,9 @@ def start(sandbox, timeout = Sandbox::DEFAULT_TIMEOUT)
 
 Starts a Sandbox and waits for it to be ready.
 
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the default 60 seconds.
+Pass a longer timeout for VM Sandboxes.
+
 **Parameters**:
 
 - `sandbox` _Daytona:Sandbox_ -
@@ -268,6 +271,13 @@ Starts a Sandbox and waits for it to be ready.
 **Returns**:
 
 - `void`
+
+**Examples:**
+
+```ruby
+daytona.start(sandbox, 300)  # VM Sandboxes can take minutes to resume
+
+```
 
 #### stop()
 

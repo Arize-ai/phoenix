@@ -1,3 +1,14 @@
+## Contents
+
+- Access from Dashboard
+- Access via CLI
+- Access via token
+- Connect with VS Code
+- Connect with JetBrains IDEs
+- Token management
+- See Also
+
+
 
 
 Daytona provides SSH access to your sandboxes using token-based authentication. This allows you to connect from local terminals, IDEs, and development tools without installing additional software.
@@ -82,6 +93,16 @@ JetBrains Gateway provides remote development support for connecting to your san
 ### Expiration
 
 SSH access tokens expire automatically after 60 minutes. You can specify a custom expiration time when creating the token using the `expires_in_minutes` parameter.
+
+### Validate token
+
+Check whether an SSH access token is valid. The result also returns the ID of the sandbox that the token gives access to.
+
+```ruby
+validation = sandbox.validate_ssh_access('specific-token')
+puts "Valid: #{validation.valid}"
+puts "Sandbox ID: #{validation.sandbox_id}"
+```
 
 ### Revoke token
 

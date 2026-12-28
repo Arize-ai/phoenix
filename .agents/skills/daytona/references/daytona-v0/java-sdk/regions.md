@@ -1,6 +1,6 @@
 
 
-Every Daytona sandbox runs in a **region**: a geographic or logical grouping of compute infrastructure. When creating a sandbox, you can target a specific region, and Daytona schedules the workload on available capacity within that region.
+Every Daytona sandbox runs in a **region**: a geographic or logical grouping of compute infrastructure. When creating a sandbox, you can target a specific region. Shared GPU placement follows the [Earth region](#earth-region) rules below.
 
 ## Shared regions
 
@@ -43,7 +43,7 @@ curl 'https://app.daytona.io/api/shared-regions' \
 
 ## Earth region
 
-[GPU sandboxes](./sandboxes.md#gpu-sandboxes) and [GPU snapshots](./snapshots.md#gpu-snapshots) on shared regions belong to the **Earth** region: a global region that spans the shared GPU fleet. Daytona selects the shared region a GPU workload runs in and ignores the region preference.
+[GPU sandboxes](./sandboxes.md#gpu-sandboxes) and [GPU snapshots](./snapshots.md#gpu-snapshots) on shared regions belong to the **Earth** region: a global logical region that spans the shared GPU fleet. When creating a GPU sandbox without a target or with `earth`, Daytona selects a shared region with GPU quota. Explicit shared targets such as `us` and `eu` do not guarantee GPU placement in that geography.
 
 Earth is not a physical region. It is not returned by the regions or shared regions endpoints, and it is a reserved region ID that cannot be assigned to a [custom region](#custom-regions). GPU sandboxes and snapshots on [dedicated](#dedicated-regions) and [custom](#custom-regions) regions keep their real region ID and remain targetable.
 

@@ -73,6 +73,11 @@ JetBrains Gateway provides remote development support for connecting to your san
 
 SSH access tokens expire automatically after 60 minutes. You can specify a custom expiration time when creating the token using the `expires_in_minutes` parameter.
 
+### Validate token
+
+Check whether an SSH access token is valid. The result also returns the ID of the sandbox that the token gives access to.
+
+
 ### Revoke token
 
 Revoke SSH access tokens before expiry:

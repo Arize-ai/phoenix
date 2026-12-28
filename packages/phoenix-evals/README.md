@@ -23,6 +23,8 @@ Phoenix Evals provides **lightweight, composable building blocks** for writing a
 
 ## Installation
 
+Phoenix Evals requires Python 3.11 or later (`>=3.11, <3.16`). On an older Python, `pip` installs the last compatible release, if there is one, instead of the newest one.
+
 Install Phoenix Evals 2.0 using pip:
 
 ```shell

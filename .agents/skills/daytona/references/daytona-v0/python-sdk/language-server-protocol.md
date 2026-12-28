@@ -27,6 +27,8 @@ Follow this order when using LSP in a sandbox:
 5. Call **`didClose()`** when you finish with a file
 6. Call **`stop()`** when the LSP server is no longer needed
 
+Run the SDK and API requests from your trusted application. The `Authorization` header authenticates that application to Daytona; do not copy its API key into sandbox files or environment variables.
+
 ## Create LSP servers
 
 Create an LSP server instance by providing the language ID and the path to the project.

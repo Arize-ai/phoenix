@@ -48,6 +48,7 @@ daytona project create my-project --org ORG_ID
 
 > **Notes:**
 >
+> - **Limits:** An organization holds a limited number of projects. To raise the limit, contact support.
 > - **Effects:** The request adds you as a member of the new project.
 
 **API:**
@@ -90,7 +91,48 @@ curl 'https://api.daytona.com/orgs/ORG_ID/projects' \
 
 > **Notes:**
 >
+> - **Limits:** An organization holds a limited number of projects. To raise the limit, contact support.
 > - **Effects:** The request adds you as a member of the new project.
+
+### Create projects in a BYOC region
+
+Create a project in a [BYOC region](./bring-your-own-compute.md) to run all of its sandboxes on the hosts of that region, apart from every other project of the organization.
+
+**CLI:**
+
+```bash
+daytona project create my-project --org ORG_ID --region {regionId}
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `<name>` | Sets the project name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters, other than default |
+| `--region` | Sets the region that the project runs in.<br />**Default:** the regions of Daytona<br />**Format:** a BYOC region ID of the organization that no project uses and that is not the default region of the organization or of a project |
+
+> **Notes:**
+>
+> - **Prerequisites:** You must have permission to manage the regions of the organization.
+> - **Effects:** The project creates sandboxes only in the region, and no other project can use the region. The region of the project cannot change later.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORG_ID/projects' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN' \
+  --header 'Content-Type: application/json' \
+  --data '{ "name": "my-project", "region_id": "{regionId}" }'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `name` | Sets the project name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters, other than default |
+| `region_id` | Sets the region that the project runs in.<br />**Default:** `null`, which uses the regions of Daytona<br />**Format:** a BYOC region ID of the organization that no project uses and that is not the default region of the organization or of a project |
+
+> **Notes:**
+>
+> - **Prerequisites:** You must have permission to manage the regions of the organization.
+> - **Effects:** The project creates sandboxes only in the region, and no other project can use the region. The region of the project, in its region_id field, cannot change later.
 
 ## Operations
 
@@ -619,11 +661,11 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/lifecycle-policy' \
 
 ## Project limits
 
-Project limits cap the number of sandboxes that a group of users can run, and the number of images it can build, at one time. Each limit is a ceiling, not a reservation: reaching it refuses new work, but nothing is set aside.
+Project limits cap the number of sandboxes that a group of users can run, the number of images it can build, and the number of Macs it can reserve, at one time. Each limit is a ceiling, not a reservation: reaching it refuses new work, but nothing is set aside.
 
 ### Get project limits
 
-Get project limits to see how many sandboxes a project may run and how many images it may build at once, and how many it uses now. A usage figure is the current count that a limit is checked against.
+Get project limits to see how many sandboxes a project may run, how many images it may build, and how many Macs it may reserve at once, and how many sandboxes and builds it uses now. A usage figure is the current count that a limit is checked against.
 
 1. Go to [Daytona Projects ↗](https://app.daytona.com/dashboard/projects)
 2. Click the project
@@ -647,28 +689,30 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/limits' \
   },
   "image_builds": {
     "concurrent": { "limit": 2, "usage": 1 }
-  }
+  },
+  "mac_reservations": { "limit": 4 }
 }
 ```
 
 | **Response field** | **Description** |
 | --- | --- |
-| `sandboxes.concurrent.limit` | Number of sandboxes that the project may run at one time.<br />**Optional**<br />**Value:** `null` for no project limit |
-| `sandboxes.concurrent.usage` | Number of sandboxes that the project runs now. |
+| `sandboxes.concurrent.limit` | Number of sandboxes outside BYOC regions, macOS sandboxes included, that the project may run at one time.<br />**Optional**<br />**Value:** `null` for no project limit |
+| `sandboxes.concurrent.usage` | Number of sandboxes outside BYOC regions, macOS sandboxes included, that the project runs now. |
 | `sandboxes.total.limit` | Total sandbox limit of the project.<br />**Optional**<br />**Value:** `null` for no project limit |
 | `sandboxes.total.usage` | Number of sandboxes in the project. |
 | `sandboxes.persistent.limit` | Persistent sandbox limit of the project.<br />**Optional**<br />**Value:** `null` for no project limit |
 | `sandboxes.persistent.usage` | Number of persistent sandboxes in the project, stopped and paused ones included. |
 | `image_builds.concurrent.limit` | Number of image builds that the project may run at one time.<br />**Optional**<br />**Value:** `null` for no project limit |
 | `image_builds.concurrent.usage` | Number of image builds that the project runs now. |
+| `mac_reservations.limit` | Number of [Mac reservations](./macos-sandboxes/reservations.md) that the project may hold at one time in each parent region that sells Macs.<br />**Value:** `null` for no project limit |
 
 > **Notes:**
 >
-> - **Effects:** A null limit means that the project has no limit of its own. The organization limits still apply, so a sandbox is created only when it fits under both.
+> - **Effects:** A null limit means that the project has no limit of its own. The organization limits still apply, so a sandbox is created, or a Mac reserved, only when it fits under both.
 
 ### Update project limits
 
-Update project limits to change how many sandboxes a project may run and how many images it may build at once. An update changes the stored settings of a resource without creating the resource again.
+Update project limits to change how many sandboxes a project may run, how many images it may build, and how many Macs it may reserve at once. An update changes the stored settings of a resource without creating the resource again.
 
 1. Go to [Daytona Projects ↗](https://app.daytona.com/dashboard/projects)
 2. Click the project
@@ -685,18 +729,19 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/limits' \
   --request PATCH \
   --header 'Content-Type: application/json' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN' \
-  --data '{ "max_concurrent_vms": 20, "max_concurrent_builds": 2 }'
+  --data '{ "max_concurrent_vms": 20, "max_concurrent_builds": 2, "max_mac_reservations": 4 }'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
 | `max_concurrent_builds` | Sets the number of image builds that the project may run at one time.<br />**Minimum:** `0`<br />**Maximum:** `2147483647`<br />**Value:** `null` for no project limit |
 | `max_concurrent_vms` | Sets the number of sandboxes that the project may run at one time.<br />**Minimum:** `0`<br />**Maximum:** `2147483647`<br />**Value:** `null` for no project limit |
+| `max_mac_reservations` | Sets the number of [Mac reservations](./macos-sandboxes/reservations.md) that the project may hold at one time in each parent region that sells Macs, such as US East.<br />**Minimum:** `0`<br />**Maximum:** `2147483647`<br />**Value:** `null` for no project limit |
 
 > **Notes:**
 >
 > - **Compatibility:** The total and persistent sandbox limits cannot be set on a project.
-> - **Effects:** A field left out keeps its stored value, and lowering a limit stops nothing that already runs.
+> - **Effects:** A field left out keeps its stored value, and lowering a limit stops nothing that already runs and ends no reservation. The Mac reservation limit refuses no renewal of a reservation that the project holds.
 
 ## Access
 

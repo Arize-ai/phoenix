@@ -6,7 +6,7 @@ The TypeScript SDK is a TypeScript and JavaScript library for managing sandboxes
 
 Daytona provides the TypeScript SDK as one asynchronous root client. The root client reaches the platform through a version namespace, one for the v2 platform and one for the v0 platform, and builds every namespace client itself. The client holds one credential for both namespaces. It keeps its network connections open until the program closes it.
 
-Use the TypeScript SDK to run sandboxes from Node.js or a browser. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import the v2 resource types, builders, and errors from @daytona/sdk/v2.
+Use the TypeScript SDK from a trusted application, not a public browser bundle that exposes your project API key. Send new operations through the v2 namespace. Use the v0 namespace only for legacy code. For supported outbound HTTPS credentials used inside a sandbox, [attach project secrets](./secrets.md#use-a-secret-in-a-sandbox).
 
 ## Contents
 
@@ -115,7 +115,6 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
 - [Desktop](./reference/desktop.md)
-- [ProcessExitAction](./reference/process-exit-action.md)
 - [Registries](./reference/registries.md)
 - [SandboxMcp](./reference/sandbox-mcp.md)
 - [Types](./reference/types.md)

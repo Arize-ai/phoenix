@@ -35,7 +35,7 @@ Git operations are used when a sandbox works on code that lives in a Git reposit
 
 - **Branch checks.** A sandbox checks out a branch and runs its tests in isolation. Each branch gets its own sandbox, so one run does not affect another.
 
-- **Private repositories.** Each operation that reaches a private remote carries its own credentials for the Git host.
+- **Private repositories.** Prefer [project secrets for Git over HTTPS](./secrets.md#http-basic-auth) instead of passing a raw token into the sandbox. A username and raw token passed to Git remain available inside the sandbox.
 
 - **Change inspection.** Status, branches, and commit history are read without a shell, for example to show an agent's changes before a commit. Status compares the working tree with the last commit, and history shows the commits that led to it.
 
@@ -995,7 +995,7 @@ func main() {
 
 ## Authenticate credentials
 
-Authenticate credentials to give Git access to private remote repositories. A Git host checks a username and a password or a personal access token before it lets a client read or write one.
+Authenticate credentials to give Git access to private remote repositories. For HTTPS, prefer an attached [project secret](./secrets.md#http-basic-auth) restricted to the Git host. The username and password arguments below pass a raw credential into the sandbox. Secrets do not replace SSH private keys or local commit-signing keys.
 
 **main.go:**
 

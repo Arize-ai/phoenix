@@ -257,29 +257,11 @@ sandbox.process.execute_session_command("server", SessionExecuteRequest(
     command="python3 -m http.server 8000",
     run_async=True,
 ))
-```
 
-The SDKs create cold snapshots only. Create a hot snapshot of the running VM through the API to capture its filesystem and memory:
+# A hot snapshot captures the filesystem and memory of the running VM
+sandbox.create_snapshot("my-vm-snapshot", timeout=300, include_memory=True)
 
-```bash
-curl 'https://app.daytona.io/api/sandbox/{sandboxIdOrName}/snapshot' \
-  --request POST \
-  --header 'X-Daytona-Organization-ID: YOUR_ORGANIZATION_ID' \
-  --header 'Content-Type: application/json' \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --data '{
-  "name": "my-vm-snapshot",
-  "includeMemory": true
-}'
-```
-
-Sandboxes created from the hot snapshot start with the process already running:
-
-```python
-from daytona import Daytona
-from daytona.v0 import CreateSandboxFromSnapshotParams
-
-daytona = Daytona()
+# Sandboxes created from the hot snapshot start with the process already running
 clone = daytona.v0.create(CreateSandboxFromSnapshotParams(snapshot="my-vm-snapshot"))
 response = clone.process.exec("curl -s http://localhost:8000")
 print(response.result)
@@ -333,29 +315,11 @@ from daytona.v0 import CreateSandboxFromSnapshotParams
 
 daytona = Daytona()
 sandbox = daytona.v0.create(CreateSandboxFromSnapshotParams(snapshot="windows-small"))
-```
 
-The SDKs create cold snapshots only. Create a hot snapshot of the running VM through the API to capture its filesystem and memory:
+# A hot snapshot captures the filesystem and memory of the running VM
+sandbox.create_snapshot("my-windows-snapshot", timeout=300, include_memory=True)
 
-```bash
-curl 'https://app.daytona.io/api/sandbox/{sandboxIdOrName}/snapshot' \
-  --request POST \
-  --header 'X-Daytona-Organization-ID: YOUR_ORGANIZATION_ID' \
-  --header 'Content-Type: application/json' \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --data '{
-  "name": "my-windows-snapshot",
-  "includeMemory": true
-}'
-```
-
-Sandboxes created from the hot snapshot start with processes already running:
-
-```python
-from daytona import Daytona
-from daytona.v0 import CreateSandboxFromSnapshotParams
-
-daytona = Daytona()
+# Sandboxes created from the hot snapshot start with processes already running
 clone = daytona.v0.create(CreateSandboxFromSnapshotParams(snapshot="my-windows-snapshot"))
 ```
 

@@ -631,6 +631,35 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/charges/CHARGE_ID/pdf
 >
 > - **Compatibility:** A receipt exists only for a succeeded charge.
 
+### Enterprise contract
+
+An enterprise contract is an agreement in which a customer commits to an amount of usage over a term. Each commit is one such amount, with its own start and an optional end.
+
+| **Field** | **ID** | **Description** |
+| --- | --- | --- |
+| **Type** | `type` | Whether the commit is paid in advance (`prepaid`) or billed as it is used, with any unused amount invoiced when the commit expires (`postpaid`). |
+| **Status** | `status` | Whether the commit is `upcoming`, `active`, or `expired`. |
+| **Committed** | `scheduled_cents` | The whole amount of the commit, across every installment. |
+| **Released** | `committed_cents` | The amount released so far, which is lower than the whole amount when the commit is released in installments. |
+| **Used** | `used_cents` | The amount already used. |
+| **Remaining** | `remaining_cents` | The released amount that is not yet used. |
+| **Starts** | `starts_at` | The start of the commit. |
+| **Expires** | `expires_at` | The end of the commit, or `null` when it does not expire. |
+
+1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
+2. Open the **Enterprise contract** tab
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/msa' \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+> **Notes:**
+>
+> - **Compatibility:** The dashboard shows the tab only for an organization that has a commit. For any other organization, the response holds an empty list of commits.
+
 ## Spending
 
 Spending is the cost and usage that resources accrue over time, estimated at list price before any credit applies.
@@ -680,7 +709,9 @@ curl 'https://analytics.api.daytona.com/usage/spending/summary?from=2026-09-01T0
     "storage_snapshot_gib_seconds": 26750.4759,
     "byoc_runner_core_seconds": 0,
     "image_build_cpu_core_seconds": 0,
-    "image_build_memory_gib_seconds": 0
+    "image_build_memory_gib_seconds": 0,
+    "mac_reservation_seconds": 0,
+    "gpu_reservation_seconds": 0
   },
   "list_cents": {
     "cpu": 347.7219,
@@ -694,6 +725,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/summary?from=2026-09-01T0
     "storage_snapshot": 0.0803,
     "byoc_runners": 0,
     "image_builds": 0,
+    "mac_reservations": 0,
+    "gpu_reservations": 0,
     "total": 2261.5103
   },
   "storage": [
@@ -747,6 +780,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/summary?from=2026-09-01T0
 | `usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
 | `usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
 | `usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `usage.mac_reservation_seconds` | The Mac reservations billed, in Mac-seconds. |
+| `usage.gpu_reservation_seconds` | The GPU reservations billed, in GPU-seconds. |
 | `list_cents.cpu` | The estimated cost of CPU, in cents. |
 | `list_cents.mem` | The estimated cost of memory, in cents. |
 | `list_cents.disk` | The estimated cost of disk, in cents. |
@@ -758,6 +793,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/summary?from=2026-09-01T0
 | `list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
 | `list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
 | `list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `list_cents.mac_reservations` | The estimated cost of Mac reservations, in cents. |
+| `list_cents.gpu_reservations` | The estimated cost of GPU reservations, in cents. |
 | `list_cents.total` | The estimated total cost, in cents. |
 | `storage[].kind` | The storage kind.<br />**Value:** `sandbox_stopped`, `sandbox_paused`, `image`, `snapshot` |
 | `storage[].storage_gib_seconds` | The storage of the kind, in GiB-seconds. |
@@ -821,7 +858,9 @@ curl 'https://analytics.api.daytona.com/usage/spending/series?from=2026-09-01T00
         "storage_snapshot_gib_seconds": 0,
         "byoc_runner_core_seconds": 0,
         "image_build_cpu_core_seconds": 0,
-        "image_build_memory_gib_seconds": 0
+        "image_build_memory_gib_seconds": 0,
+        "mac_reservation_seconds": 0,
+        "gpu_reservation_seconds": 0
       },
       "list_cents": {
         "cpu": 0,
@@ -835,6 +874,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/series?from=2026-09-01T00
         "storage_snapshot": 0,
         "byoc_runners": 0,
         "image_builds": 0,
+        "mac_reservations": 0,
+        "gpu_reservations": 0,
         "total": 149.1536
       }
     }
@@ -868,6 +909,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/series?from=2026-09-01T00
 | `points[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
 | `points[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
 | `points[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `points[].usage.mac_reservation_seconds` | The Mac reservations billed, in Mac-seconds. |
+| `points[].usage.gpu_reservation_seconds` | The GPU reservations billed, in GPU-seconds. |
 | `points[].list_cents.cpu` | The estimated cost of CPU, in cents. |
 | `points[].list_cents.mem` | The estimated cost of memory, in cents. |
 | `points[].list_cents.disk` | The estimated cost of disk, in cents. |
@@ -879,6 +922,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/series?from=2026-09-01T00
 | `points[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
 | `points[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
 | `points[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `points[].list_cents.mac_reservations` | The estimated cost of Mac reservations, in cents. |
+| `points[].list_cents.gpu_reservations` | The estimated cost of GPU reservations, in cents. |
 | `points[].list_cents.total` | The estimated total cost, in cents. |
 
 > **Notes:**
@@ -944,7 +989,9 @@ curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&f
         "storage_snapshot_gib_seconds": 26750.4759,
         "byoc_runner_core_seconds": 0,
         "image_build_cpu_core_seconds": 0,
-        "image_build_memory_gib_seconds": 0
+        "image_build_memory_gib_seconds": 0,
+        "mac_reservation_seconds": 0,
+        "gpu_reservation_seconds": 0
       },
       "list_cents": {
         "cpu": 328.6919,
@@ -958,6 +1005,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&f
         "storage_snapshot": 0.0803,
         "byoc_runners": 0,
         "image_builds": 0,
+        "mac_reservations": 0,
+        "gpu_reservations": 0,
         "total": 2236.3272
       }
     }
@@ -995,7 +1044,9 @@ curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&f
         "storage_snapshot_gib_seconds": 0,
         "byoc_runner_core_seconds": 0,
         "image_build_cpu_core_seconds": 0,
-        "image_build_memory_gib_seconds": 0
+        "image_build_memory_gib_seconds": 0,
+        "mac_reservation_seconds": 0,
+        "gpu_reservation_seconds": 0
       },
       "list_cents": {
         "cpu": 3.5707,
@@ -1009,6 +1060,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&f
         "storage_snapshot": 0,
         "byoc_runners": 0,
         "image_builds": 0,
+        "mac_reservations": 0,
+        "gpu_reservations": 0,
         "total": 4.7244
       }
     }
@@ -1042,6 +1095,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&f
 | `groups[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
 | `groups[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
 | `groups[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `groups[].usage.mac_reservation_seconds` | The Mac reservations billed, in Mac-seconds. |
+| `groups[].usage.gpu_reservation_seconds` | The GPU reservations billed, in GPU-seconds. |
 | `groups[].list_cents.cpu` | The estimated cost of CPU, in cents. |
 | `groups[].list_cents.mem` | The estimated cost of memory, in cents. |
 | `groups[].list_cents.disk` | The estimated cost of disk, in cents. |
@@ -1053,6 +1108,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&f
 | `groups[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
 | `groups[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
 | `groups[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `groups[].list_cents.mac_reservations` | The estimated cost of Mac reservations, in cents. |
+| `groups[].list_cents.gpu_reservations` | The estimated cost of GPU reservations, in cents. |
 | `groups[].list_cents.total` | The estimated total cost, in cents. |
 
 > **Notes:**
@@ -1130,7 +1187,9 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
         "storage_snapshot_gib_seconds": 0,
         "byoc_runner_core_seconds": 0,
         "image_build_cpu_core_seconds": 0,
-        "image_build_memory_gib_seconds": 0
+        "image_build_memory_gib_seconds": 0,
+        "mac_reservation_seconds": 0,
+        "gpu_reservation_seconds": 0
       },
       "list_cents": {
         "cpu": 0.2282,
@@ -1144,6 +1203,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
         "storage_snapshot": 0,
         "byoc_runners": 0,
         "image_builds": 0,
+        "mac_reservations": 0,
+        "gpu_reservations": 0,
         "total": 0.3018
       }
     }
@@ -1189,6 +1250,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
 | `windows[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
 | `windows[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
 | `windows[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `windows[].usage.mac_reservation_seconds` | The Mac reservations billed, in Mac-seconds. |
+| `windows[].usage.gpu_reservation_seconds` | The GPU reservations billed, in GPU-seconds. |
 | `windows[].list_cents.cpu` | The estimated cost of CPU, in cents. |
 | `windows[].list_cents.mem` | The estimated cost of memory, in cents. |
 | `windows[].list_cents.disk` | The estimated cost of disk, in cents. |
@@ -1200,6 +1263,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
 | `windows[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
 | `windows[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
 | `windows[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `windows[].list_cents.mac_reservations` | The estimated cost of Mac reservations, in cents. |
+| `windows[].list_cents.gpu_reservations` | The estimated cost of GPU reservations, in cents. |
 | `windows[].list_cents.total` | The estimated total cost, in cents. |
 | `storage_periods[].period_start` | The start of the storage period.<br />**Format:** an RFC 3339 timestamp |
 | `storage_periods[].kind` | The storage kind.<br />**Value:** `sandbox_stopped`, `sandbox_paused` |
@@ -1234,7 +1299,9 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
     "storage_snapshot_gib_seconds": 0,
     "byoc_runner_core_seconds": 0,
     "image_build_cpu_core_seconds": 0,
-    "image_build_memory_gib_seconds": 0
+    "image_build_memory_gib_seconds": 0,
+    "mac_reservation_seconds": 0,
+    "gpu_reservation_seconds": 0
   },
   "list_cents": {
     "cpu": 0.4956,
@@ -1248,6 +1315,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
     "storage_snapshot": 0,
     "byoc_runners": 0,
     "image_builds": 0,
+    "mac_reservations": 0,
+    "gpu_reservations": 0,
     "total": 834.8961
   }
 }
@@ -1279,6 +1348,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
 | `usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
 | `usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
 | `usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `usage.mac_reservation_seconds` | The Mac reservations billed, in Mac-seconds. |
+| `usage.gpu_reservation_seconds` | The GPU reservations billed, in GPU-seconds. |
 | `list_cents.cpu` | The estimated cost of CPU, in cents. |
 | `list_cents.mem` | The estimated cost of memory, in cents. |
 | `list_cents.disk` | The estimated cost of disk, in cents. |
@@ -1290,6 +1361,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
 | `list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
 | `list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
 | `list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `list_cents.mac_reservations` | The estimated cost of Mac reservations, in cents. |
+| `list_cents.gpu_reservations` | The estimated cost of GPU reservations, in cents. |
 | `list_cents.total` | The estimated total cost, in cents. |
 
 **Response:**
@@ -1330,7 +1403,9 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
         "storage_snapshot_gib_seconds": 0,
         "byoc_runner_core_seconds": 0,
         "image_build_cpu_core_seconds": 0,
-        "image_build_memory_gib_seconds": 0
+        "image_build_memory_gib_seconds": 0,
+        "mac_reservation_seconds": 0,
+        "gpu_reservation_seconds": 0
       },
       "list_cents": {
         "cpu": 0.4956,
@@ -1344,6 +1419,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
         "storage_snapshot": 0,
         "byoc_runners": 0,
         "image_builds": 0,
+        "mac_reservations": 0,
+        "gpu_reservations": 0,
         "total": 834.8961
       }
     }
@@ -1385,6 +1462,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
 | `items[].usage.byoc_runner_core_seconds` | The BYOC runner cores billed, in core-seconds. |
 | `items[].usage.image_build_cpu_core_seconds` | The CPU of image builds, in core-seconds. |
 | `items[].usage.image_build_memory_gib_seconds` | The memory of image builds, in GiB-seconds. |
+| `items[].usage.mac_reservation_seconds` | The Mac reservations billed, in Mac-seconds. |
+| `items[].usage.gpu_reservation_seconds` | The GPU reservations billed, in GPU-seconds. |
 | `items[].list_cents.cpu` | The estimated cost of CPU, in cents. |
 | `items[].list_cents.mem` | The estimated cost of memory, in cents. |
 | `items[].list_cents.disk` | The estimated cost of disk, in cents. |
@@ -1396,6 +1475,8 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
 | `items[].list_cents.storage_snapshot` | The estimated cost of the storage of snapshots, in cents. |
 | `items[].list_cents.byoc_runners` | The estimated cost of BYOC runners, in cents. |
 | `items[].list_cents.image_builds` | The estimated cost of image builds, in cents. |
+| `items[].list_cents.mac_reservations` | The estimated cost of Mac reservations, in cents. |
+| `items[].list_cents.gpu_reservations` | The estimated cost of GPU reservations, in cents. |
 | `items[].list_cents.total` | The estimated total cost, in cents. |
 
 > **Notes:**

@@ -443,6 +443,7 @@ Reserve a Mac of one model in a region (POST /reservations). The SDK twin is res
 Find regions with daytona region list (GET /regions), and models and prices with daytona mac-model list --region '\<region\>'.
 With --count, reserve several Macs of one model in one request (POST /reservations/bulk). The SDK twin is reservations.createBulk(…).
 Without --model the region's default model is reserved; an unavailable model is never upgraded to another one.
+--term-days buys one term per Mac instead of periods, 1 (24 hours) or 30 (30 days), as priced by mac-model list --region; automatic renewal then adds one term of the same length.
 Without --idempotency-key the CLI sends a fresh key; pass your own to retry without buying a second Mac.
 Purchases require confirmation; use --yes to consent without a prompt. --dry-run reserves nothing and needs no confirmation.
 
@@ -473,6 +474,7 @@ __Flags__
 | `--model` |  | `MODEL` |  | Mac model slug from mac-model list (default: the region's default model; no upgrade) |
 | `--periods` |  | `N` | `1` | how many periods to buy per Mac, up to the region's limit (default: one) |
 | `--region` |  | `REGION` |  | region whose Macs to reserve (required unless region_id is in --file) |
+| `--term-days` |  | `DAYS` |  | buy one term per Mac instead of periods: 1 (24 hours) or 30 (30 days) |
 
 ### daytona reservation get
 
@@ -588,7 +590,6 @@ __Commands__
 | [`daytona sandbox delete`](#daytona-sandbox-delete) | Delete a sandbox |
 | [`daytona sandbox docker`](#daytona-sandbox-docker) | Inspect Docker Engine inside a sandbox |
 | [`daytona sandbox exec`](#daytona-sandbox-exec) | Run a command inside a sandbox |
-| [`daytona sandbox exit-action`](#daytona-sandbox-exit-action) | Delete, stop or pause a sandbox when one of its processes exits |
 | [`daytona sandbox fork`](#daytona-sandbox-fork) | Fork a sandbox |
 | [`daytona sandbox get`](#daytona-sandbox-get) | Get one sandbox |
 | [`daytona sandbox list`](#daytona-sandbox-list) | List sandboxes |
@@ -645,7 +646,7 @@ __Flags__
 
 Copy files to or from a sandbox
 
-Copies one file over a pre-signed toolbox URL minted by the API (POST /sandboxes/\{id\}/files/sign). A file copied onto an existing sandbox directory lands inside it, as with POSIX cp; a local directory needs -r. With -r, destination handling matches POSIX cp -r: if the destination ends with / (or is an existing local directory on download), the source directory is copied into it as \<dest\>/\<basename(src)\>; otherwise the destination path is the new directory itself. A file upload creates the missing parent directories of its remote destination, where the sandbox user may create them.
+Copies one file over a pre-signed toolbox URL minted by the API (POST /sandboxes/\{id\}/files/sign). A file copied onto an existing sandbox directory lands inside it, as with POSIX cp; a local directory needs -r. With -r, destination handling matches POSIX cp -r: if the destination ends with / (or is an existing local directory on download), the source directory is copied into it as \<dest\>/\<basename(src)\>; otherwise the destination path is the new directory itself. A -r upload whose source is a symbolic link (or, on Windows, a junction) to a directory copies that directory's content (only the source link itself is followed; links inside it are copied as links, and one with an absolute, volume-qualified or parent-relative target fails the upload). A -r download sets the recorded permissions on the directories it creates inside the copied directory and leaves the mode of local directories that already exist unchanged; the copied directory itself keeps its mode, or gets the default mode when the copy creates it. A file upload creates the missing parent directories of its remote destination, where the sandbox user may create them. A download into a local directory names the copy after the sandbox file or directory, which must then be one plain local file name (not . or ..; on Windows also without \\ : \* ? " \< \> |, not only dots and spaces, and not a device name such as CON); otherwise name the local destination.
 A local endpoint of - is stdin (upload) or stdout (download), for one file; a local file named - is ./-. An upload from stdin needs a remote file path, not a directory.
 In JSON or YAML output (the default when stdout is not a terminal, or -o json|yaml) a finished copy prints \{source, destination, bytes\}, or \{source, destination, recursive\} for -r, where destination is where the file or directory landed (the local path for a download, \<sandbox-id\>:\<remote path\> for an upload); a download to stdout prints only the file. Table output (-o table, or the default at a terminal) prints no acknowledgement.
 
@@ -720,6 +721,7 @@ __Flags__
 | `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, or stop/pause on persistent Linux |
 | `--outbound-proxy` |  | `string` |  | network policy: send web egress through this http:// or https:// forward proxy |
 | `--outbound-proxy-credentials-secret` |  | `string` |  | network policy: project secret holding the proxy's username:password (needs an https --outbound-proxy) |
+| `--passthrough-domain` |  | `stringArray` |  | network policy: an --allow-domain entry whose HTTPS (TCP 443) connections are relayed without TLS termination: no HTTP inspection and no secret substitution on them (repeatable) |
 | `--persistent` |  | `bool` |  | keep disk across stop/start and memory/processes across pause/resume; required for Linux stop/start, pause/resume and fork; volumes prevent pause and fork; platform lifecycle pauses after 300s unless a per-create policy or project lifecycle default overrides it |
 | `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
 | `--region` |  | `REGION` |  | region to create the sandbox in (default: the project's, then the organization's, then earth) |
@@ -774,7 +776,7 @@ Create a GPU sandbox from an image
 
 Create a sandbox with GPUs passed through, from a registered image name or img_… id (POST /sandboxes/gpu). The SDK twin is create_gpu(image, …).
 GPU sandboxes must be enabled for the organization (otherwise the API answers 403 FEATURE_NOT_ENABLED, exit 4). They are never persistent: stop, start, pause and resume do not apply, the only lifecycle action is delete, and a GPU sandbox cannot be forked. Delete it when you are done with it.
---gpu-type lists the GPU types in order of preference: gb10 (a whole NVIDIA DGX Spark), h100, or any other type name, sent as given; without it the platform picks its default type. The API validates the types and the count, and names the valid values when it refuses one.
+--gpu-type lists the GPU types in order of preference: gb10 (a whole NVIDIA DGX Spark), h100, rtx-pro-6000, or any other type name, sent as given; without it the platform picks its default type. The API validates the types and the count, and names the valid values when it refuses one.
 A gb10 create takes --gpu-count 1, an image imported from a registry, and no other type beside gb10, and takes no --env, --secret, --user, --port or --volume yet. A DGX Spark runs one sandbox at a time: when every Spark in the region holds one, the create is refused with 503 SERVICE_UNAVAILABLE; retry after one is deleted.
 The sandbox detail shows the class the platform reports (gpu, or linux for a DGX Spark sandbox), gpu_count and gpu_type (the type the sandbox was placed on, such as h100 or gb10).
 
@@ -805,7 +807,7 @@ __Flags__
 | `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret (--gpu-type gb10 takes neither yet) |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--gpu-count` |  | `N` | `1` | number of GPUs, each a whole card no other sandbox uses (gb10 takes 1) |
-| `--gpu-type` |  | `TYPE` |  | GPU type, or several in order of preference (repeatable or comma-separated): gb10 (a whole NVIDIA DGX Spark), h100, or any other type name (default: the platform's default type) |
+| `--gpu-type` |  | `TYPE` |  | GPU type, or several in order of preference (repeatable or comma-separated): gb10 (a whole NVIDIA DGX Spark), h100, rtx-pro-6000, or any other type name (default: the platform's default type) |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
 | `--label` |  | `stringArray` |  | label KEY=VALUE (repeatable) |
@@ -818,6 +820,7 @@ __Flags__
 | `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete (a GPU sandbox is never persistent) |
 | `--outbound-proxy` |  | `string` |  | network policy: send web egress through this http:// or https:// forward proxy |
 | `--outbound-proxy-credentials-secret` |  | `string` |  | network policy: project secret holding the proxy's username:password (needs an https --outbound-proxy) |
+| `--passthrough-domain` |  | `stringArray` |  | network policy: an --allow-domain entry whose HTTPS (TCP 443) connections are relayed without TLS termination: no HTTP inspection and no secret substitution on them (repeatable) |
 | `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
 | `--region` |  | `REGION` |  | region to create the sandbox in (default: the project's, then the organization's, then earth) |
 | `--secret` |  | `stringArray` |  | secret name to attach (repeatable) |
@@ -854,6 +857,7 @@ __Flags__
 | `--allow-domain` |  | `stringArray` |  | network policy: allowed hostname or \*.wildcard (repeatable; implies --block-all) |
 | `--auto-renew` |  | `bool` |  | renew while a sandbox is active; only with --reservation new |
 | `--block-all` |  | `bool` |  | network policy: deny all egress not explicitly allowed |
+| `--ca-certificate` |  | `FILE` |  | PEM file of a CA certificate the sandbox's processes and egress proxy trust for TLS (repeatable, at most 4; apps that use the macOS system trust store do not trust it) |
 | `--cores` |  | `N` |  | CPU cores, minimum 4; a Mac core is one CPU of the Mac (default: the Mac model's default size) |
 | `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
 | `--disk` |  | `MIB` |  | whole sandbox disk in MiB, macOS included, minimum 81920 (default: the Mac model's default size, or the image's disk size for a captured image) |
@@ -865,12 +869,14 @@ __Flags__
 | `--label` |  | `stringArray` |  | label KEY=VALUE (repeatable) |
 | `--lifecycle-timeout` |  | `DURATION` |  | wall-clock lifetime (Go duration, e.g. 2h) until --on-lifecycle-timeout fires; re-arms on every start |
 | `--memory` |  | `MIB` |  | memory in MiB, minimum 4096 (default: the Mac model's default size) |
+| `--model` |  | `MODEL` |  | Mac model to buy, from mac-model list; only with --reservation new (default: the cheapest available model that fits) |
 | `--name` |  | `string` |  | sandbox name |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete, or stop with --persistent |
 | `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, or stop with --persistent |
 | `--outbound-proxy` |  | `string` |  | network policy: send web egress through this http:// or https:// forward proxy |
 | `--outbound-proxy-credentials-secret` |  | `string` |  | network policy: project secret holding the proxy's username:password (needs an https --outbound-proxy) |
+| `--passthrough-domain` |  | `stringArray` |  | network policy: an --allow-domain entry whose HTTPS (TCP 443) connections are relayed without TLS termination: no HTTP inspection and no secret substitution on them (repeatable) |
 | `--persistent` |  | `bool` |  | keep the disk and machine across stop/start on any Mac of the organization, and memory across pause/resume; delete erases the disk. A reservation end or a Mac failure stops a persistent sandbox that has started and never deletes it, though a Mac failure can lose its most recent writes; an ephemeral sandbox ends with its reservation or a failed Mac. |
 | `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
 | `--region` |  | `REGION` |  | region to create the sandbox in (default: the project's, then the organization's, then earth) |
@@ -979,83 +985,6 @@ __Flags__
 | `--tty` |  | `bool` |  | run the command in a PTY sized to this terminal and attach interactively (1-65535 columns and rows; a Windows sandbox refuses more than 32767) |
 | `--user` |  | `string` |  | sandbox OS user to run the command as |
 
-### daytona sandbox exit-action
-
-Delete, stop or pause a sandbox when one of its processes exits
-
-Arm, read and cancel a sandbox's process exit action: when the named process exits, optionally after a
-delay, the platform deletes, stops or pauses the sandbox. It is armed with your credential, from outside the
-sandbox, so no credential is placed inside it. A sandbox holds one process exit action at a time.
-
-```shell
-daytona sandbox exit-action
-```
-
-__Commands__
-
-| Command | Description |
-| :------ | :---------- |
-| [`daytona sandbox exit-action cancel`](#daytona-sandbox-exit-action-cancel) | Cancel a sandbox's process exit action before it fires |
-| [`daytona sandbox exit-action create`](#daytona-sandbox-exit-action-create) | Delete, stop or pause a sandbox when a process in it exits |
-| [`daytona sandbox exit-action get`](#daytona-sandbox-exit-action-get) | Show a sandbox's process exit action |
-
-### daytona sandbox exit-action cancel
-
-Cancel a sandbox's process exit action before it fires
-
-With --if-match, only the action with that id is
-cancelled: another one armed since is refused (412) and stays armed. Without it, the current action is read
-and cancelled. Requires write:sandboxes, and delete:sandboxes to cancel a delete action or one with no
-created_at (armed in a sandbox whose memory this one was restored from).
-
-```shell
-daytona sandbox exit-action cancel <sandbox> [flags]
-```
-
-__Flags__
-
-| Long | Short | Type | Default | Description |
-| :--- | :---- | :--- | :------ | :---------- |
-| `--if-match` |  | `string` |  | the id of the action to cancel (from `get` or `create`); omitted, the current action is read and cancelled |
-
-### daytona sandbox exit-action create
-
-Delete, stop or pause a sandbox when a process in it exits
-
-Arm a process exit action on a running sandbox: once the process --pid exits and --delay has passed, the
-platform runs --action on the sandbox. The process is tracked by its identity, so a later process that reuses
-the PID does not keep the action from firing. A sandbox holds one action at a time: cancel the current one
-first. --action stop and pause need a persistent sandbox (pause: Linux, without volumes). Requires
-write:sandboxes, and delete:sandboxes for --action delete.
-Example (delete the sandbox once a job's process ends):
-
-```shell
-daytona sandbox exit-action create <sandbox> --pid 4242 --action delete --delay 30s
-```
-
-```shell
-daytona sandbox exit-action create <sandbox> [flags]
-```
-
-__Flags__
-
-| Long | Short | Type | Default | Description |
-| :--- | :---- | :--- | :------ | :---------- |
-| `--action` |  | `string` |  | what to do once the process exits: delete, stop or pause (required) |
-| `--delay` |  | `DURATION` |  | how long to wait after the process exits before the action runs, at most 24h |
-| `--pid` |  | `int` |  | the ID of the process to watch, running in the sandbox (required) |
-
-### daytona sandbox exit-action get
-
-Show a sandbox's process exit action
-
-Show a sandbox's process exit action: status unset (none armed), armed (the process runs, or its delay has
-not passed) or fired, and the id `cancel --if-match` takes. Requires read:sandboxes.
-
-```shell
-daytona sandbox exit-action get <sandbox>
-```
-
 ### daytona sandbox fork
 
 Fork a sandbox
@@ -1107,6 +1036,8 @@ daytona sandbox get <id>
 List sandboxes
 
 List sandboxes across regions.
+The command lists Daytona v2 sandboxes; Daytona v0 sandboxes are listed with the 0.x CLI (`daytona-v0 sandbox list`).
+When the list is empty, it also checks for Daytona v0 sandboxes, which works only with a credential of the organization's default project.
 
 ```shell
 daytona sandbox list [flags]
@@ -1221,6 +1152,7 @@ __Examples__
 ```shell
 daytona sandbox network-policy set <sandbox> --allow-domain pypi.org --allow-domain '*.github.com'
 daytona sandbox network-policy set <sandbox> --block-all --allow-cidr 10.0.0.0/8
+daytona sandbox network-policy set <sandbox> --allow-domain pypi.org --allow-domain api.example.com --passthrough-domain api.example.com
 daytona sandbox network-policy set <sandbox> --allow-domain pypi.org --outbound-proxy https://proxy.example.com:8443 --outbound-proxy-credentials-secret PROXY_CREDENTIALS
 ```
 
@@ -1234,6 +1166,7 @@ __Flags__
 | `--if-match` |  | `string` |  | the etag of the policy you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
 | `--outbound-proxy` |  | `string` |  | send web egress through this http:// or https:// forward proxy |
 | `--outbound-proxy-credentials-secret` |  | `string` |  | project secret holding the proxy's username:password (needs an https --outbound-proxy) |
+| `--passthrough-domain` |  | `stringArray` |  | an --allow-domain entry whose HTTPS (TCP 443) connections are relayed without TLS termination: no HTTP inspection and no secret substitution on them (repeatable) |
 
 ### daytona sandbox pause
 

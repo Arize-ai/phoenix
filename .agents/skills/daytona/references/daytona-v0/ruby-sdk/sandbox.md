@@ -727,15 +727,21 @@ def update_secrets(secrets)
 ```
 
 Replaces the set of organization vault secrets mounted in the Sandbox. Pass an empty
-hash to detach all secrets. Rotated, attached or detached secrets take effect for
-outbound requests within seconds. New environment variables are only visible to
-processes spawned after the update; a Sandbox created without any secrets must be
-restarted for newly attached secrets to work.
+hash to detach all secrets. The Sandbox receives placeholders, substituted only in HTTPS
+request headers to allowed hosts. Secrets created with omitted or empty `hosts` permit any
+HTTPS destination. Set a narrow list of exact provider hostnames for every Secret. See
+`Daytona::Secret` for supported transports and restrictions. Provision Secrets from a trusted
+host or the dashboard before mounting their names.
+
+Live environment updates are best-effort. If the runner cannot apply an update, restart
+the Sandbox to apply the persisted changes.
+New environment variables are only visible to processes spawned after the update; a Sandbox
+created without any secrets must be restarted for newly attached secrets to work.
 
 **Parameters**:
 
 - `secrets` _Hash\<String, String\>_ - Mapping of environment variable name to
-organization vault secret name
+organization vault secret name. Every referenced Secret name must already exist in the organization.
 
 **Returns**:
 
@@ -748,7 +754,7 @@ organization vault secret name
 **Examples:**
 
 ```ruby
-sandbox.update_secrets({ 'API_KEY' => 'my-vault-secret' })
+sandbox.update_secrets({ 'ANTHROPIC_API_KEY' => 'anthropic-prod' })
 
 ```
 
@@ -1069,9 +1075,9 @@ to the URL.
 
 For a private sandbox, requests to the URL must authenticate, otherwise they are answered
 with 401 Unauthorized. Send the returned token in the X-Daytona-Preview-Token header, or
-send your Daytona API key as "Authorization: Bearer \<api key>". To get a URL that works
+send your Daytona API key as `Authorization: Bearer <api key>`. To get a URL that works
 without extra headers (for example to open it in a browser or share it), use
-`create_signed_preview_url` instead. Public sandboxes need no credentials.
+[`create_signed_preview_url`](#create_signed_preview_url) instead. Public sandboxes need no credentials.
 
 **Parameters**:
 
@@ -1200,7 +1206,7 @@ Creates a signed preview URL for the sandbox at the specified port.
 
 The access token is embedded in the returned URL, so it can be used without any headers,
 for example in a browser or by another service. The URL stops working when it expires or
-when it is expired with `expire_signed_preview_url`.
+when it is expired with [`expire_signed_preview_url`](#expire_signed_preview_url).
 
 **Parameters**:
 
@@ -1309,6 +1315,9 @@ def start(timeout = DEFAULT_TIMEOUT)
 
 Starts the Sandbox and waits for it to be ready.
 
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the default 60 seconds.
+Pass a longer timeout for VM Sandboxes.
+
 **Parameters**:
 
 - `timeout` _Numeric_ - Maximum wait time in seconds (defaults to 60 s).
@@ -1316,6 +1325,13 @@ Starts the Sandbox and waits for it to be ready.
 **Returns**:
 
 - `void`
+
+**Examples:**
+
+```ruby
+sandbox.start(300)  # VM Sandboxes can take minutes to resume
+
+```
 
 #### recover()
 
@@ -1516,21 +1532,41 @@ with the same disk contents but operates independently from that point on.
 #### create_snapshot()
 
 ```ruby
-def create_snapshot(name:, timeout: DEFAULT_TIMEOUT)
+def create_snapshot(name:, timeout: DEFAULT_TIMEOUT, include_memory: false)
 
 ```
 
 Creates a snapshot from the current state of the Sandbox.
+
+The snapshot captures the Sandbox's filesystem and can be used to create new Sandboxes.
+With +include_memory+, it also captures the Sandbox's memory.
 The Sandbox will temporarily enter a 'snapshotting' state and return to its previous state when complete.
+
+Memory snapshots require a running Windows or Linux VM Sandbox without a GPU.
+Container Sandboxes do not support memory snapshots. For a filesystem-only snapshot
+(the default), a VM Sandbox generally has to be stopped first.
 
 **Parameters**:
 
 - `name` _String_ - Name for the new snapshot
 - `timeout` _Numeric_ - Maximum wait time in seconds (defaults to 60 s)
+- `include_memory` _Boolean_ - Whether to also capture the Sandbox's memory (defaults to false)
 
 **Returns**:
 
 - `void`
+
+**Examples:**
+
+```ruby
+sandbox.create_snapshot(name: 'my-snapshot')
+
+```
+
+```ruby
+sandbox.create_snapshot(name: 'my-vm-snapshot', timeout: 300, include_memory: true)
+
+```
 
 #### experimental_fork()
 

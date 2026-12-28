@@ -54,6 +54,8 @@ The Git operations section provides operations to manage Git repositories in the
 - **Get repository status**: retrieve the repository status
 - **List branches**: retrieve the list of branches in the repository
 
+The clone form's password or token is passed to the sandbox Git operation; it is not a stored Secret name. For private HTTPS repositories, prefer the [Git workflow with named Secrets](../python-sdk/git-operations.md). Provision and mount the Secret before cloning through that workflow rather than pasting a raw token into Playground. SSH authentication is outside [Secret substitution](../python-sdk/secrets.md#substitution-scope).
+
 For more information, see [Git operations](../python-sdk/git-operations.md).
 
 ### Process and code execution

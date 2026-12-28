@@ -128,6 +128,280 @@ describe("px profile edit", () => {
     expect(data.profiles.dev.endpoint).toBe("http://patched:6006");
     expect(logCalls(ctx.logSpy)).toBe('Updated profile "dev".');
   });
+
+  /**
+   * Install a fake editor that copies the buffer it was opened with to
+   * `seen.json`, then overwrites the buffer with `replacement` (when given).
+   * It exits non-zero if opened a second time, which aborts the edit, so a
+   * buffer that fails validation ends the test instead of re-opening forever.
+   */
+  function installEditor(replacement?: string): string {
+    const seenPath = path.join(ctx.tmpDir, "seen.json");
+    const replacementPath = path.join(ctx.tmpDir, "replacement.json");
+    if (replacement !== undefined) {
+      fs.writeFileSync(replacementPath, replacement, "utf-8");
+    }
+    const editorScript = path.join(ctx.tmpDir, "editor.sh");
+    fs.writeFileSync(
+      editorScript,
+      [
+        "#!/bin/sh",
+        `[ -e "${seenPath}" ] && exit 1`,
+        `cp "$1" "${seenPath}"`,
+        replacement !== undefined ? `cp "${replacementPath}" "$1"` : "",
+        "",
+      ].join("\n"),
+      { mode: 0o755 }
+    );
+    process.env.PHOENIX_EDITOR = editorScript;
+    return seenPath;
+  }
+
+  const oauthTokens = {
+    accessToken: "access-secret",
+    refreshToken: "refresh-secret",
+    expiresAt: "2030-01-01T00:00:00.000Z",
+    scope: "openid",
+  };
+
+  it("opens a bare profile with every editable field set to null", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { railway: {} },
+    });
+    const seenPath = installEditor();
+
+    await runProfileCommand(["edit", "railway"], ctx);
+
+    expect(JSON.parse(fs.readFileSync(seenPath, "utf-8"))).toEqual({
+      endpoint: null,
+      apiKey: null,
+      project: null,
+      headers: null,
+      githubPersonalAccessToken: null,
+    });
+    // Saving the untouched buffer leaves the profile empty, not full of nulls.
+    expect(readSettings(ctx.tmpDir).profiles.railway).toEqual({});
+  });
+
+  it("keeps set values in the buffer and prints field descriptions without them", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: {
+        prod: { endpoint: "https://phoenix.example.com", apiKey: "sk-secret" },
+      },
+    });
+    const seenPath = installEditor();
+
+    await runProfileCommand(["edit", "prod"], ctx);
+
+    const seen = JSON.parse(fs.readFileSync(seenPath, "utf-8"));
+    expect(seen.endpoint).toBe("https://phoenix.example.com");
+    expect(seen.apiKey).toBe("sk-secret");
+    expect(seen.project).toBeNull();
+
+    const printed = logCalls(ctx.errorSpy);
+    expect(printed).toContain('Editing profile "prod"');
+    for (const key of [
+      "endpoint",
+      "apiKey",
+      "project",
+      "headers",
+      "githubPersonalAccessToken",
+    ]) {
+      expect(printed).toContain(`  ${key}: `);
+    }
+    expect(printed).not.toContain("sk-secret");
+    expect(printed).not.toContain("oauthTokens");
+  });
+
+  it("drops fields left null or removed, and keeps the ones that were set", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: {
+        dev: {
+          endpoint: "http://localhost:6006",
+          project: "old",
+          headers: { "X-Old": "1" },
+        },
+      },
+    });
+    installEditor(
+      JSON.stringify({
+        endpoint: "http://localhost:6006",
+        project: null,
+        apiKey: "sk-new",
+        githubPersonalAccessToken: null,
+      })
+    );
+
+    await runProfileCommand(["edit", "dev"], ctx);
+
+    expect(readSettings(ctx.tmpDir).profiles.dev).toEqual({
+      endpoint: "http://localhost:6006",
+      apiKey: "sk-new",
+    });
+  });
+
+  it("leaves oauthTokens out of the buffer and carries them through the save", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { cloud: { endpoint: "https://app.example.com", oauthTokens } },
+    });
+    const seenPath = installEditor(
+      JSON.stringify({ endpoint: "https://app.example.com", project: "main" })
+    );
+
+    await runProfileCommand(["edit", "cloud"], ctx);
+
+    const seen = fs.readFileSync(seenPath, "utf-8");
+    expect(seen).not.toContain("oauthTokens");
+    expect(seen).not.toContain("refresh-secret");
+    expect(readSettings(ctx.tmpDir).profiles.cloud).toEqual({
+      endpoint: "https://app.example.com",
+      project: "main",
+      oauthTokens,
+    });
+    expect(logCalls(ctx.errorSpy)).toContain("px auth logout");
+  });
+
+  it("saves the latest oauthTokens when they rotate while the editor is open", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { cloud: { endpoint: "https://app.example.com", oauthTokens } },
+    });
+    const rotated = { ...oauthTokens, refreshToken: "rotated-secret" };
+    const settingsPath = path.join(ctx.tmpDir, "px", "settings.json");
+    const rotatedSettings = path.join(ctx.tmpDir, "rotated.json");
+    fs.writeFileSync(
+      rotatedSettings,
+      JSON.stringify({
+        activeProfile: null,
+        profiles: {
+          cloud: { endpoint: "https://app.example.com", oauthTokens: rotated },
+        },
+      }),
+      "utf-8"
+    );
+    // The editor stands in for a token refresh in another px process.
+    const openedMarker = path.join(ctx.tmpDir, "opened");
+    const editorScript = path.join(ctx.tmpDir, "editor.sh");
+    fs.writeFileSync(
+      editorScript,
+      `#!/bin/sh\n[ -e "${openedMarker}" ] && exit 1\ntouch "${openedMarker}"\ncp "${rotatedSettings}" "${settingsPath}"\nprintf '{"endpoint":"https://app.example.com","project":"main"}' > "$1"\n`,
+      { mode: 0o755 }
+    );
+    process.env.PHOENIX_EDITOR = editorScript;
+
+    await runProfileCommand(["edit", "cloud"], ctx);
+
+    expect(readSettings(ctx.tmpDir).profiles.cloud).toEqual({
+      endpoint: "https://app.example.com",
+      project: "main",
+      oauthTokens: rotated,
+    });
+  });
+
+  it("drops oauthTokens when the endpoint changes, so they aren't sent to the new server", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { cloud: { endpoint: "https://app.example.com", oauthTokens } },
+    });
+    installEditor(JSON.stringify({ endpoint: "https://other.example.com" }));
+
+    await runProfileCommand(["edit", "cloud"], ctx);
+
+    expect(readSettings(ctx.tmpDir).profiles.cloud).toEqual({
+      endpoint: "https://other.example.com",
+    });
+    expect(logCalls(ctx.errorSpy)).toContain(
+      "Run `px auth login --profile cloud`"
+    );
+  });
+
+  it("drops oauthTokens when the endpoint is unset", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { cloud: { endpoint: "https://app.example.com", oauthTokens } },
+    });
+    installEditor(JSON.stringify({ endpoint: null, project: "main" }));
+
+    await runProfileCommand(["edit", "cloud"], ctx);
+
+    expect(readSettings(ctx.tmpDir).profiles.cloud).toEqual({
+      project: "main",
+    });
+  });
+
+  /**
+   * Install a fake editor that records the buffer path it was opened with,
+   * then runs `script`. Returns a function that reports, for every
+   * process.exit, whether that buffer still existed: a real process.exit
+   * skips `finally`, so a buffer left at exit leaks.
+   */
+  function installEditorTrackingBufferAtExit(script: string): () => boolean[] {
+    const bufferPathFile = path.join(ctx.tmpDir, "buffer-path");
+    const editorScript = path.join(ctx.tmpDir, "editor.sh");
+    fs.writeFileSync(
+      editorScript,
+      `#!/bin/sh\nprintf '%s' "$1" > "${bufferPathFile}"\n${script}\n`,
+      { mode: 0o755 }
+    );
+    process.env.PHOENIX_EDITOR = editorScript;
+    const isBufferPresentAtExit: boolean[] = [];
+    ctx.exitSpy.mockImplementation((code?: number | string) => {
+      isBufferPresentAtExit.push(
+        fs.existsSync(fs.readFileSync(bufferPathFile, "utf-8"))
+      );
+      throw new Error(`process.exit(${code})`);
+    });
+    return () => isBufferPresentAtExit;
+  }
+
+  it("removes the edit buffer before exiting when the editor fails", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { dev: { apiKey: "secret" } },
+    });
+    const getBufferPresenceAtExit = installEditorTrackingBufferAtExit("exit 1");
+
+    await runProfileCommand(["edit", "dev"], ctx);
+
+    expect(ctx.exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    expect(getBufferPresenceAtExit()).toEqual([false]);
+  });
+
+  it("removes the edit buffer before exiting when the settings file can't be re-read", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { dev: { apiKey: "secret" } },
+    });
+    const settingsPath = path.join(ctx.tmpDir, "px", "settings.json");
+    const getBufferPresenceAtExit = installEditorTrackingBufferAtExit(
+      `printf 'not json' > "${settingsPath}"\nprintf '{"apiKey":"secret"}' > "$1"`
+    );
+
+    await runProfileCommand(["edit", "dev"], ctx);
+
+    expect(ctx.exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    expect(getBufferPresenceAtExit()).toEqual([false]);
+  });
+
+  it("ignores oauthTokens typed into the buffer", async () => {
+    writeTempSettings(ctx.tmpDir, {
+      activeProfile: null,
+      profiles: { dev: { endpoint: "http://localhost:6006" } },
+    });
+    installEditor(
+      JSON.stringify({ endpoint: "http://localhost:6006", oauthTokens })
+    );
+
+    await runProfileCommand(["edit", "dev"], ctx);
+
+    expect(readSettings(ctx.tmpDir).profiles.dev).toEqual({
+      endpoint: "http://localhost:6006",
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -107,38 +107,21 @@ Use followBuildLogs for live output and completeness metadata.
 
 - `Promise<string>`
 
-#### cancelProcessExitAction()
+#### caCertificateFingerprints
 
 ```ts
-cancelProcessExitAction(options: CancelProcessExitActionOptions = {}): Promise<void>;
+get caCertificateFingerprints(): readonly string[];
 ```
 
-Cancel this sandbox's process exit action before it fires
-(`DELETE /sandboxes/{id}/process-exit-action`).
-
-Without `ifMatch` (omitted or `null`), the armed action is read first and
-cancelled; none armed throws `NotFoundError`. The read needs
-`read:sandboxes` too. With `ifMatch`, the action's `id` (from
-`createProcessExitAction()` or `getProcessExitAction()`), only that action
-is cancelled: another one armed since throws `PreconditionFailedError`
-(`STALE_PROCESS_EXIT_ACTION`) and stays armed, which can also happen
-without `ifMatch` when another action is armed between the read and the
-cancel. `ifMatch` must be a non-empty string of printable ASCII without
-leading or trailing spaces, or it throws `BadRequestError` before any
-request; the API answers any other id that is not an action id with
-`BadRequestError`.
-
-None armed throws `NotFoundError`; one that has already fired throws
-`ConflictError`. Cancelling a `delete` action, or one without `createdAt`,
-also needs the permission to delete the sandbox.
-
-**Parameters**:
-
-- `options` _CancelProcessExitActionOptions = \{\}_
+macOS only: the lowercase hex SHA-256 fingerprints of the CA certificates
+the sandbox was created with (`createMacos({ caCertificates })`), in
+request order without duplicates, as of the handle's last read; empty when
+it has none or no read has reported them. Not part of `toJSON()` (as the
+SSH gateway is not): `get()` reads them again.
 
 **Returns**:
 
-- `Promise<void>`
+- `readonly string[]`
 
 #### captureImage()
 
@@ -235,43 +218,6 @@ wait read nothing).
 **Returns**:
 
 - `string | undefined`
-
-#### createProcessExitAction()
-
-```ts
-createProcessExitAction(
-   options: CreateProcessExitActionOptions): Promise<ProcessExitAction>;
-```
-
-Delete, stop or pause this sandbox when one of its processes exits
-(`POST /sandboxes/{id}/process-exit-action`).
-
-`pid` is the id of a process running in the sandbox (`ProcessInfo.pid` of
-a started process); `delaySeconds` waits that many whole seconds (0 to
-86400) after it exits before the action runs. The action is armed with
-this client's credential, from outside the sandbox: nothing is placed
-inside it. A `delete` action also needs the permission to delete the
-sandbox. `stop` and `pause` need a persistent sandbox (`pause`: Linux,
-without volumes); on a sandbox with zero data retention they throw
-`FeatureNotEnabledError`.
-
-A sandbox holds one process exit action at a time: arming another throws
-`ConflictError` (cancel the current one first). The sandbox must be
-running; one that is not, or that does not support process exit actions
-yet, throws `ConflictError` too. A sandbox class without them (macOS), or
-`pause` outside Linux, throws `NotSupportedForClassError`, and a `pid`
-that is not a running process throws `BadRequestError`. The process is tracked by its identity, not its
-number: a later process that reuses the pid does not keep the action from
-firing. After `ServiceUnavailableError` the action may have been armed
-anyway: read it with `getProcessExitAction()` before arming again.
-
-**Parameters**:
-
-- `options` _CreateProcessExitActionOptions_
-
-**Returns**:
-
-- `Promise<ProcessExitAction>`
 
 #### createSnapshot()
 
@@ -582,20 +528,6 @@ getNetworkPolicy(): Promise<NetworkPolicyInfo>;
 **Returns**:
 
 - `Promise<NetworkPolicyInfo>`
-
-#### getProcessExitAction()
-
-```ts
-getProcessExitAction(): Promise<ProcessExitAction>;
-```
-
-Read this sandbox's process exit action (`GET /sandboxes/{id}/process-exit-action`).
-`status` is `unset` when none is armed, `armed` while the process runs or
-its delay has not elapsed, and `fired` once the action is being run.
-
-**Returns**:
-
-- `Promise<ProcessExitAction>`
 
 #### getSecrets()
 
@@ -2053,11 +1985,12 @@ How a macOS sandbox resumed, as reported by the API.
 ## GpuType
 
 ```ts
-type GpuType = 'gb10' | 'h100'
+type GpuType = 'gb10' | 'h100' | 'rtx-pro-6000'
 ```
 
 GPU types the platform offers, for `createGpu()` and a sandbox's
-`gpuType`: `'gb10'` (a whole NVIDIA DGX Spark, one GPU) and `'h100'`
-(NVIDIA H100). Open: `createGpu` also takes any other type name, sent
-unchanged, so a type the platform adds later works before this SDK lists
-it, and a sandbox reports such a type as the string it is.
+`gpuType`: `'gb10'` (a whole NVIDIA DGX Spark, one GPU), `'h100'`
+(NVIDIA H100) and `'rtx-pro-6000'` (NVIDIA RTX PRO 6000). Open: `createGpu`
+also takes any other type name, sent unchanged, so a type the platform adds
+later works before this SDK lists it, and a sandbox reports such a type as
+the string it is.

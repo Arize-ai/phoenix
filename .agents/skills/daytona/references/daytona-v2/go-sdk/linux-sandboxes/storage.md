@@ -2,7 +2,7 @@
 
 The disk guarantee and limit of Linux sandboxes.
 
-Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. A disk on the host belongs to one virtual machine, while network storage can keep files beyond any one virtual machine and be shared between them.
+Storage is the disk space that a sandbox reads and writes, on a disk of its host or on storage that outlives the sandbox. A disk on the host belongs to one sandbox, while network storage can keep files beyond any one sandbox and be shared between them.
 
 Daytona gives each Linux sandbox a disk of its own, which holds its system and the files that its programs write. Code inside the sandbox sees that disk as the root file system of its machine.
 
@@ -22,7 +22,7 @@ Use Linux storage to give a sandbox room for its packages and data. To keep file
 
 ## Disk guarantee
 
-A disk guarantee is the disk space reserved for a virtual machine, which it always gets whatever other machines on its host use.
+A disk guarantee is the disk space reserved for a sandbox, which it always gets whatever other sandboxes on its host use.
 
 **main.go:**
 
@@ -64,7 +64,7 @@ func main() {
 
 ## Disk limit
 
-A disk limit is the most disk space that a virtual machine can use, even when its host has space to spare.
+A disk limit is the most disk space that a sandbox can use, even when its host has space to spare.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -113,7 +113,7 @@ func main() {
 
 ## Fixed disk
 
-A fixed disk is a disk whose guarantee and limit are equal, so a virtual machine always has a disk of the same size.
+A fixed disk is a disk whose guarantee and limit are equal, so a sandbox always has a disk of the same size.
 
 **main.go:**
 

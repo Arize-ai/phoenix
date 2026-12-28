@@ -87,8 +87,6 @@ Represents a Daytona Sandbox.
     list results; call `refreshData()` on each item to populate)
 - `warmPoolId?` _string_ - ID of the warm pool this Sandbox waits in; set only while it is an unclaimed member
 
-
-
 ### Constructors
 
 #### Constructor
@@ -221,20 +219,30 @@ const lsp = await sandbox.createLspServer('typescript', 'workspace/project');
 #### createSnapshot()
 
 ```ts
-createSnapshot(name: string, timeout?: number): Promise<void>;
+createSnapshot(
+   name: string,
+   timeout?: number,
+   includeMemory?: boolean
+): Promise<void>;
 ```
 
 Creates a snapshot from the current state of the Sandbox.
 
-This captures the Sandbox's filesystem into a reusable snapshot that can be
-used to create new Sandboxes. The Sandbox will temporarily enter a
-'snapshotting' state and return to its previous state when complete.
+The snapshot captures the Sandbox's filesystem and can be used to create new
+Sandboxes. With `includeMemory`, it also captures the Sandbox's memory.
+The Sandbox temporarily enters the 'snapshotting' state and returns to
+its previous state when complete.
+
+Memory snapshots require a running Windows or Linux VM Sandbox without a GPU.
+Container Sandboxes do not support memory snapshots. For a filesystem-only
+snapshot (the default), a VM Sandbox generally has to be stopped first.
 
 **Parameters**:
 
 - `name` _string_ - Name for the new snapshot
 - `timeout?` _number = 60_ - Maximum time to wait in seconds. 0 means no timeout.
     Defaults to 60-second timeout.
+- `includeMemory?` _boolean = false_ - Whether to also capture the Sandbox's memory. Defaults to false.
 
 
 **Returns**:
@@ -247,12 +255,17 @@ used to create new Sandboxes. The Sandbox will temporarily enter a
 
 - If the snapshot operation fails or times out
 
-**Example:**
+**Examples:**
 
 ```ts
 const sandbox = await daytona.get('my-sandbox');
 await sandbox.createSnapshot('my-snapshot');
 console.log('Snapshot created successfully');
+```
+
+```ts
+// Running VM Sandbox, with memory
+await sandbox.createSnapshot('my-memory-snapshot', 300, true);
 ```
 
 #### createSshAccess()
@@ -995,6 +1008,8 @@ start(timeout?: number): Promise<void>;
 Start the Sandbox.
 
 This method starts the Sandbox and waits for it to be ready.
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the
+default 60-second timeout. Pass a longer timeout for VM Sandboxes.
 
 **Parameters**:
 
@@ -1013,8 +1028,8 @@ This method starts the Sandbox and waits for it to be ready.
 **Example:**
 
 ```ts
-const sandbox = await daytona.getCurrentSandbox('my-sandbox');
-await sandbox.start(40);  // Wait up to 40 seconds
+const sandbox = await daytona.get('my-sandbox');
+await sandbox.start(300);  // VM Sandboxes can take minutes to resume
 console.log('Sandbox started successfully');
 ```
 
@@ -1139,8 +1154,15 @@ Each key is an environment variable name and each value is the name of an existi
 organization Secret to mount under that name. The provided map replaces the previously
 mounted set — pass an empty object to detach all secrets.
 
-Attached, detached, or rotated secrets take effect for outbound requests within seconds.
-However, newly attached env vars only become visible to processes spawned after the update;
+The Sandbox receives placeholders, substituted only in HTTPS request headers to allowed
+hosts. Secrets created with omitted or empty `hosts` permit any HTTPS destination. Set a
+narrow list of exact provider hostnames for every Secret. See Secret for supported
+transports and host restrictions. Provision Secrets from a trusted host or the dashboard
+before mounting their names.
+
+Live environment updates are best-effort. If the runner cannot apply an update, restart
+the Sandbox to apply the persisted changes.
+Newly attached env vars only become visible to processes spawned after the update;
 already-running processes keep their environment. A Sandbox created without any secrets
 must be restarted for newly attached secrets to work.
 
@@ -1157,8 +1179,11 @@ must be restarted for newly attached secrets to work.
 **Example:**
 
 ```ts
-// Mount two secrets
-await sandbox.updateSecrets({ API_KEY: 'my-api-key', DB_PASSWORD: 'prod-db-password' });
+// Mount existing Secrets for HTTPS-header authentication
+await sandbox.updateSecrets({
+  ANTHROPIC_API_KEY: 'anthropic-prod',
+  OPENAI_API_KEY: 'openai-prod',
+});
 // Detach all secrets
 await sandbox.updateSecrets({});
 ```
@@ -1282,6 +1307,7 @@ or encounters an error.
 **Throws**:
 
 - `DaytonaError` - If the sandbox fails to stop within the timeout period.
+
 ## ListSandboxesQuery
 
 **Properties**:
@@ -1309,11 +1335,13 @@ or encounters an error.
 - `sort?` _SandboxListSortField_ - Sort by field
 - `states?` _SandboxState\[\]_ - Filter by states
 - `targets?` _string\[\]_ - Filter by targets
+
 ## NodeExecuteOptions
 
 **Properties**:
 
 - `timeout?` _number_ - Execution limit per rank in seconds. Omitted or 0 disables it.
+
 ## NodeResources
 
 CPU, memory, and disk allocated to one appended Sandbox node.
@@ -1323,6 +1351,7 @@ CPU, memory, and disk allocated to one appended Sandbox node.
 - `cpu` _number_
 - `disk` _number_
 - `memory` _number_
+
 ## SandboxMetrics
 
 A single point-in-time sample of historical Sandbox resource usage.
@@ -1337,15 +1366,15 @@ A single point-in-time sample of historical Sandbox resource usage.
 - `memTotal` _number_ - Total memory in bytes.
 - `memUsed` _number_ - Used memory in bytes.
 - `timestamp` _Date_ - Timestamp of this sample.
-## SandboxNodeCollection
 
-**Extends:**
+## SandboxNodeCollection
 
 **Properties**:
 
 - `fs` _SandboxNodeFileSystem_
 - `process` _SandboxNodeProcess_
 
+**Extends:**
 
 - `ReadonlyArray`\<`SandboxNode`\>
 
@@ -1410,6 +1439,7 @@ Replace a degraded rank and wait for completion.
 **Returns**:
 
 - `Promise<GangMembershipOperation>`
+
 ## SandboxNodeFileSystem
 
 ### Methods

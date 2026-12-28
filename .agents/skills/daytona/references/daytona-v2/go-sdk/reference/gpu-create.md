@@ -84,5 +84,7 @@ const (
 	GPUTypeGB10 GPUType = "gb10"
 	// GPUTypeH100 is an NVIDIA H100.
 	GPUTypeH100 GPUType = "h100"
+	// GPUTypeRTXPro6000 is an NVIDIA RTX PRO 6000.
+	GPUTypeRTXPro6000 GPUType = "rtx-pro-6000"
 )
 ```

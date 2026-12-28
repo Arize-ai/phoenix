@@ -14,6 +14,7 @@ Use lifecycle actions to free the processor and memory of a sandbox between task
 | [**Restart**](#restart) | ✓         | ✓           | ✗         | ✓       |
 | [**Pause and resume**](#pause--resume) | ✓         | ✓           | ✓         | ✗       |
 | [**Fork**](#fork) | ✓         | ✓           | ✓         | ✗       |
+| [**Resize**](#resize) | ✗         | ✗           | ✓         | ✗       |
 | [**Delete**](#delete) | ✓         | ✓           | ✓         | ✓       |
 | [**Spot (Preemption)**](./preemption.md) | ✓ | ✓ | ✗ | ✗ |
 
@@ -21,12 +22,14 @@ Use lifecycle actions to free the processor and memory of a sandbox between task
 
 - [States](#states)
 - [Wait for state](#wait-for-state)
+- [Stream state changes](#stream-state-changes)
 - [Stop / start](#stop--start)
 - [Restart](#restart)
 - [Pause / resume](#pause--resume)
 - [Fork](#fork)
 - [Timeouts](#timeouts)
 - [Update](#update)
+- [Resize](#resize)
 - [Delete](#delete)
 
 ## States
@@ -105,6 +108,76 @@ sandbox.wait(until=["starting", "started"], timeout=60)  # [!code highlight] [!c
 >
 > - **Effects:** The call fails when the timeout passes or the sandbox reaches `error`. It also fails when the sandbox starts to be deleted, unless until holds `destroyed`.
 
+## Stream state changes
+
+Stream state changes to follow many sandboxes over one connection instead of one request per sandbox. A state stream is an open connection on which a server sends the current state of a resource and then each update to it.
+
+**API:**
+
+```bash
+# Create a single-use ticket for the stream of a region
+curl 'https://api.daytona.com/events/{region}/ticket' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+**Response:**
+
+```json
+{
+  "ticket": "{ticket}",
+  "expires_in_ms": 30000,
+  "subprotocol": "daytona.events.v1"
+}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `ticket` | The single-use credential that opens the stream. |
+| `expires_in_ms` | The time until an unused ticket expires, in milliseconds. |
+| `subprotocol` | The WebSocket subprotocol of the stream. |
+
+```bash
+# WebSocket endpoint: send the ticket in the handshake header
+# Sec-WebSocket-Protocol: daytona.events.v1, daytona.ticket.{ticket}
+wss://api.daytona.com/events/{region}
+
+# Text frame that starts the updates of a sandbox
+{"type": "subscribe", "ids": [{"id": "{sandboxId}"}]}
+
+# Text frame that ends them
+{"type": "unsubscribe", "ids": ["{sandboxId}"]}
+
+# Text frame that answers each {"type": "ping"} of the server
+{"type": "pong"}
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `type` | Sets the kind of the frame.<br />**Required**<br />**Value:** `subscribe`, `unsubscribe`, `ping`, or `pong` |
+| `ids` | Sets the sandboxes that the frame applies to.<br />**Required** for `subscribe` and `unsubscribe`<br />**Maximum:** 1,000 sandboxes<br />**Format:** objects with an id for `subscribe`, sandbox IDs for `unsubscribe` |
+
+**Response:**
+
+```json
+{"type": "snapshot", "id": "{sandboxId}", "status": "pending", "version": 3, "error": null}
+{"type": "event", "id": "{sandboxId}", "status": "running", "version": 5, "error": null}
+```
+
+| **Response field** | **Description** |
+| --- | --- |
+| `type` | The kind of the frame.<br />**Value:** `snapshot` for the current state, `event` for a change, `error` for a refused ID or frame, or `ping` or `pong` |
+| `id` | The identifier of the sandbox. |
+| `status` | The status of the sandbox.<br />**Value:** an API status in the [sandbox states](#states) |
+| `version` | The version of the state, where a frame with a lower version than the last one is out of date. |
+| `error` | The error message of the sandbox, or `null`. |
+
+> **Notes:**
+>
+> - **Prerequisites:** The API key must be a project API key with the `read:sandboxes` permission. When the [list of regions](./regions.md#list-regions) gives an api_base_url for the region, both requests must use it in place of `https://api.daytona.com`.
+> - **Effects:** The stream sends the latest state, so it can skip a state that the sandbox passes through quickly. The server closes a connection that leaves a ping unanswered for 10 seconds.
+> - **Recovery:** On a closed connection, create a new ticket, connect again, and subscribe to every sandbox again.
+
 ## Stop / start
 
 Stop a sandbox to shut down its operating system and free its processor and memory, and start it to boot again from the same disk. A stop is a clean shutdown that keeps the disk, unlike a delete.
@@ -143,7 +216,7 @@ daytona.v2.start("SANDBOX_ID", timeout=120)  # [!code highlight] [!code word:sta
 
 > **Notes:**
 >
-> - **Prerequisites:** The sandbox must be persistent, which is set when it is created. The sandbox must be `stopped` or `paused`, so wait for a stop or a pause to finish first.
+> - **Prerequisites:** The sandbox must be persistent, which is set when it is created. The sandbox must be `stopped` or `paused`, and a start in any other state fails, so wait for a stop or a pause to finish first.
 > - **Effects:** After a macOS sandbox starts on a different Mac, iCloud asks the user to sign in again.
 
 ## Restart
@@ -176,7 +249,7 @@ daytona.v2.restart("SANDBOX_ID", timeout=120)  # [!code highlight] [!code word:r
 > **Notes:**
 >
 > - **Prerequisites:** The sandbox must be running, and a Linux or Windows sandbox must be persistent, which is set when it is created.
-> - **Effects:** A restart ends the running processes and clears the memory of the sandbox, and keeps its disk.
+> - **Effects:** A restart ends the running processes and clears the memory of the sandbox, and keeps its disk. For a GPU sandbox, the call returns once the toolbox of the sandbox answers again.
 
 ## Pause / resume
 
@@ -225,7 +298,7 @@ Fork a sandbox to copy its disk into a new, independent sandbox. A fork branches
 | **Sandbox** | **Supported** | **Description** |
 | --- | --- | --- |
 | **Linux** | ✓ | Copies the memory by default, so the fork of a running source continues its processes, and the fork of a paused or stopped source stays paused or stopped. |
-| **Windows** | ✓ | Always copies the memory, and forks only a running source. |
+| **Windows** | ✓ | Always copies the memory, forks a running or paused source, and keeps the fork of a paused source paused until you resume it. |
 | **macOS** | ✓ | Never copies the memory, so the fork boots from a copy of the disk with a new machine identity. |
 | **GPU** | ✗ | A GPU sandbox is always ephemeral, and only a persistent sandbox forks. |
 
@@ -516,6 +589,38 @@ lifecycle = sandbox.update_lifecycle_policy(idle_expiry_seconds=DISABLED)  # [!c
 >
 > - **Prerequisites:** The API key must have the `delete:sandboxes` permission to set a delete action, or to change a timeout whose current action is delete.
 > - **Effects:** The update does not reset the idle timer. A change to on_timeout alone keeps the current deadline.
+
+## Resize
+
+Resize a sandbox to change its CPU cores and memory after it is created. A resize gives a sandbox a new share of the processor and memory of its host, and keeps its disk.
+
+| **Sandbox** | **Supported** | **Description** |
+| --- | --- | --- |
+| **Linux** | ✗ | The CPU cores and memory are set when the sandbox is created. |
+| **Windows** | ✗ | The CPU cores and memory are set when the sandbox is created. |
+| **macOS** | ✓ | Changes the CPU cores and memory of a stopped sandbox, which boots at the new size on its next start. |
+| **GPU** | ✗ | The CPU cores and memory are set when the sandbox is created. |
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/sandboxes/{sandboxId}/resize' \
+  --request POST \
+  --header 'Content-Type: application/json' \
+  --header 'Authorization: Bearer YOUR_API_KEY' \
+  --data '{ "cores": 8, "memory_mib": 16384 }'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `cores` | Sets the number of CPU cores.<br />**Default:** the current cores of the sandbox<br />**Minimum:** `4`<br />**Maximum:** the most cores of any [Mac model](./macos-sandboxes/mac-models.md) |
+| `memory_mib` | Sets the memory in MiB.<br />**Default:** the current memory of the sandbox<br />**Minimum:** `4096`<br />**Maximum:** the most memory of any [Mac model](./macos-sandboxes/mac-models.md) |
+
+> **Notes:**
+>
+> - **Prerequisites:** The sandbox must be persistent and `stopped`. The request must set cores, memory_mib, or both.
+> - **Limits:** One Mac model must have room for the cores, memory, and disk of the sandbox together.
+> - **Effects:** The sandbox keeps its ID and its disk. Its next start needs a Mac of the organization with room for the new size.
 
 ## Delete
 
