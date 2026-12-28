@@ -281,7 +281,6 @@ specified by line number and character offset.
 - `character` _number_ - Zero-based character offset on the line
 - `line` _number_ - Zero-based line number in the document
 
-
 **Example:**
 
 ```ts

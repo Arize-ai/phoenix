@@ -6,7 +6,7 @@ Isolation is the separation of sandboxes that share the same hosts, each with it
 
 Isolation applies to every sandbox, and the sandbox is its unit: many sandboxes share hardware, and each one keeps its state to itself. Each sandbox is a hardware-isolated virtual machine with its own kernel, and code in it cannot read another sandbox's filesystem or memory.
 
-Use isolation to judge what code in a sandbox can reach before you run code that you do not trust in it. To control the traffic of a sandbox, see [network limits](./network-limits.md). Knowing where the boundary lies helps you decide which data and credentials to place in a sandbox.
+Use isolation to judge what code in a sandbox can reach before you run code that you do not trust in it. Raw credentials copied into a sandbox remain readable by its code. Use [secrets](./secrets.md) for supported outbound HTTPS credentials and [network limits](./network-limits.md) to control destinations.
 
 | **Boundary** | **What is separated**                                        | **Methods**                                                                                                                                                       |
 | ------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,7 +22,7 @@ Use isolation to judge what code in a sandbox can reach before you run code that
 
 ## Runtime isolation
 
-Runtime isolation is the separation of what runs inside one sandbox from the host it executes on and from every other sandbox. Under hardware virtualization, the hypervisor on the host enforces the boundary, not the guest operating system inside the virtual machine.
+Runtime isolation is the separation of what runs inside one sandbox from the host it executes on and from every other sandbox. Under hardware virtualization, the hypervisor on the host enforces the boundary, not the guest operating system inside the sandbox.
 
 | **Resource**             | **What the guest reports**                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -55,7 +55,7 @@ Network isolation is the control of the traffic that leaves a sandbox, called eg
 
 **Outbound:**
 
-**Outbound** traffic is open by default. A [network policy](./network-limits.md) enables blocking and admits only the domains and public IPv4 ranges on its allow lists, rejecting private and reserved ranges. With blocking on and empty allow lists, no external address is reachable and no domain resolves. Under any policy, a Linux or Windows sandbox has IPv4 connectivity only, and never reaches the cloud metadata service, private or link-local addresses, its host, or the other sandboxes on that host.
+**Outbound** traffic is open by default. A [network policy](./network-limits.md) enables blocking and admits only the domains and public IPv4 ranges on its allow lists, rejecting private and reserved ranges. With blocking on and empty allow lists, no external address is reachable and no domain resolves. Under any policy, a Linux or Windows sandbox has IPv4 connectivity only. Apart from the platform service endpoints of its host, it never reaches the cloud metadata service, private or link-local addresses on Daytona's networks, the host, or other sandboxes on it.
 
 ```python
 from daytona import Daytona
@@ -89,7 +89,7 @@ cidr_restricted = daytona.v2.create(  # [!code highlight]
 > **Notes:**
 >
 > - **Prerequisites:** The caller must hold `read:secrets` when the policy sets credentials_secret.
-> - **Effects:** Under any policy, a sandbox has IPv4 connectivity only and never reaches the cloud metadata service, private or link-local addresses, its host, or the other sandboxes on that host.
+> - **Effects:** Under any policy, a sandbox has IPv4 connectivity only. Apart from the platform service endpoints of its host, it never reaches the cloud metadata service, private or link-local addresses on Daytona's networks, the host, or other sandboxes on it.
 
 **Inbound:**
 

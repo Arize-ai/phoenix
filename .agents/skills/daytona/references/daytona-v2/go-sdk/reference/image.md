@@ -943,7 +943,7 @@ if err != nil {
 fmt.Print(dockerfile)
 // Output:
 // FROM python:3.13-slim
-// RUN python -m pip install 'requests>=2'
+// RUN python -m pip install -- 'requests>=2'
 // ENV APP_MODE="production"
 // WORKDIR /app
 // CMD ["python", "app.py"]
@@ -953,7 +953,7 @@ Output:
 
 ```text
 FROM python:3.13-slim
-RUN python -m pip install 'requests>=2'
+RUN python -m pip install -- 'requests>=2'
 ENV APP_MODE="production"
 WORKDIR /app
 CMD ["python", "app.py"]
@@ -1080,9 +1080,11 @@ and values invalid under Env's rules fail compilation with ErrBadRequest.
 func (b *ImageBuilder) PipInstall(packages ...string) *ImageBuilder
 ```
 
-PipInstall adds python -m pip install with POSIX-shell-quoted packages.
-At least one nonblank package is required; pip options can be written with
-RunCommands. Invalid input fails compilation with ErrBadRequest.
+PipInstall adds python -m pip install -- with POSIX-shell-quoted packages.
+The -- ends pip's option list, so every package is parsed as a requirement,
+one beginning with - included. At least one nonblank package is required;
+pip options can be written with RunCommands. Invalid input fails
+compilation with ErrBadRequest.
 
 #### ImageBuilder.PipInstallFromRequirements
 

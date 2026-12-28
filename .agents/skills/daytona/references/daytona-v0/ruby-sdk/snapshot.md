@@ -8,7 +8,7 @@ SnapshotService class for Daytona SDK.
 #### new SnapshotService()
 
 ```ruby
-def initialize(snapshots_api:, object_storage_api:, default_region_id: nil, otel_state: nil)
+def initialize(snapshots_api:, object_storage_api:, default_region_id: nil, otel_state: nil, api_url: nil)
 
 ```
 
@@ -18,6 +18,9 @@ def initialize(snapshots_api:, object_storage_api:, default_region_id: nil, otel
 - `object_storage_api` _DaytonaApiClient:ObjectStorageApi_ - The object storage API client
 - `default_region_id` _String, nil_ - Default region ID for snapshot creation
 - `otel_state` _Daytona:OtelState, nil_ -
+- `api_url` _String, nil_ - The API URL the client is configured with. A build logs URL from the
+API must use https, except that plain http is accepted for a loopback host and, when this API URL
+uses http, for any host
 
 **Returns**:
 

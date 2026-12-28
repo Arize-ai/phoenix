@@ -1264,6 +1264,11 @@ running for some seconds after `timeoutAt` / `idleTimeoutAt`.
 - `allowCidrs?` _readonly string\[\]_
 - `allowDomains?` _readonly string\[\] \| null_
 - `outboundProxy?` _OutboundProxyInput \| null_ - Sends web egress through a forward proxy. `null` sends an explicit "not proxied".
+- `passthroughDomains?` _readonly string\[\]_ - Entries of `allowDomains` whose TCP 443 connections are relayed by SNI
+  without TLS termination: HTTP is not inspected there, and secrets are
+  never substituted on them. Omitted or empty terminates every allowed
+  domain. The API checks that each entry is in `allowDomains` and overlaps
+  no attached secret's allowed domains.
 
 ***
 
@@ -1276,6 +1281,8 @@ running for some seconds after `timeoutAt` / `idleTimeoutAt`.
 - `allowCidrs` _readonly string\[\]_
 - `allowDomains?` _readonly string\[\]_
 - `outboundProxy?` _OutboundProxy_ - Absent when egress is not proxied.
+- `passthroughDomains?` _readonly string\[\]_ - Allowed domains relayed without TLS termination; empty when every allowed
+  domain is terminated. Policies the SDK reads always carry it.
 
 ***
 
@@ -1594,6 +1601,19 @@ CPU selectors do not apply.
 - `autoRenew?` _boolean_ - Only with `reservation: 'new'`: whether the bought reservation renews itself
   each period. The server defaults it to the organization's auto-reserve
   setting. Rejected before posting otherwise.
+- `model?` _string_ - Only with `reservation: 'new'`: the ID of the Mac model to buy
+  (`macModels.list()`; case and surrounding spaces are ignored). Omitted
+  buys the cheapest available model that fits; a blank one is refused before
+  the request (it names no model). The API answers `400` when
+  the sandbox cannot fit it and `ConflictError` `NO_MAC_AVAILABLE` when it is
+  unavailable. Rejected before posting without `reservation: 'new'`.
+- `caCertificates?` _readonly string\[\]_ - CA certificates to trust for TLS in the sandbox, each one PEM-encoded X.509
+  certificate, at most 4. Processes the sandbox's daemon starts trust them
+  through the usual CA bundle environment variables (`SSL_CERT_FILE`,
+  `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` and others), and the
+  platform's egress proxy trusts them for this sandbox's upstream
+  connections; apps that use the macOS system trust store do not. The API
+  validates the certificates.
 - `networkPolicy?` _NetworkPolicyInput \| null_ - Network policy, as on `create`, effective from the sandbox's first boot.
   Change it later with `sandbox.updateNetworkPolicy`.
 

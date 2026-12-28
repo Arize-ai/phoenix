@@ -157,7 +157,13 @@ puts response.result
 
 ### Environment variables
 
-Create a sandbox with environment variables. Use [secrets](./secrets.md) for API keys, tokens, and passwords.
+Use environment variables for non-sensitive configuration, such as log levels and service URLs. For credentials sent in HTTPS headers, mount [named Secrets](./secrets.md) instead of passing raw values through environment variables. Keep the Daytona API key used to create sandboxes on your trusted host, not in sandbox configuration.
+
+Before using the Python or TypeScript example below, provision `github-api-token` in the same organization with `hosts=["api.github.com"]`. Use the [dashboard or a trusted provisioning script](./secrets.md#create-a-secret), which requires `manage:secrets`. The application creating the sandbox needs `write:sandboxes`, but not `manage:secrets`, to mount that existing name.
+
+The Python and TypeScript examples combine ordinary configuration with a map from the sandbox variable `GITHUB_TOKEN` to the stored secret name. That variable contains a placeholder, not the token. Send it unchanged in an HTTPS header to `api.github.com`. Secrets do not resolve in request bodies, query strings, native database connections, or local signing; see [substitution scope](./secrets.md#substitution-scope).
+
+For ordinary configuration through the dashboard:
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click <Button>Create Sandbox</Button>
@@ -171,6 +177,14 @@ daytona = Daytona::Daytona.new
 sandbox = daytona.create(Daytona::CreateSandboxFromSnapshotParams.new(
   env_vars: { 'DEBUG' => 'true', 'LOG_LEVEL' => 'info' }
 ))
+```
+
+#### Update environment variables
+
+Set or remove environment variables in a running sandbox. Processes, sessions, and PTY sessions started after the update inherit the change. Processes that are already running keep their environment.
+
+```ruby
+sandbox.update_env(env: { 'LOG_LEVEL' => 'debug' }, unset: ['OLD_VAR'])
 ```
 
 ### Regions
@@ -524,6 +538,35 @@ Get a sandbox by ID or name.
 sandbox = daytona.get('my-sandbox-id-or-name')
 ```
 
+### Refresh sandbox data
+
+Refresh a sandbox object with the current data from Daytona. A sandbox object holds the data from the moment it was created, retrieved, or last refreshed, so its state and other properties can be out of date when the sandbox changes outside your code.
+
+```ruby
+sandbox.refresh
+puts sandbox.state
+```
+
+### Get sandbox directories
+
+Get the home directory of the sandbox user and the working directory of the sandbox. The working directory is the default directory for running commands. It is the `WORKDIR` of the image the sandbox was created from, or the home directory of the sandbox user if the image does not set one.
+
+```ruby
+home_dir = sandbox.get_user_home_dir
+work_dir = sandbox.get_work_dir
+```
+
+### Get sandbox resource usage
+
+Get the current CPU, memory, and disk usage of a running sandbox. The usage is read directly from the sandbox and is a single current sample. For usage over a period of time, see [collected data](../platform/otel-collection.md#collected-data).
+
+```ruby
+metrics = sandbox.get_metrics_latest
+puts "CPU: #{metrics.cpu_used_pct}%"
+puts "Memory: #{metrics.mem_used} of #{metrics.mem_total} bytes"
+puts "Disk: #{metrics.disk_used} of #{metrics.disk_total} bytes"
+```
+
 ### Label sandboxes
 
 Set sandbox labels.
@@ -875,6 +918,9 @@ sandbox = daytona.create(
     auto_stop_interval: 0
   )
 )
+
+# Update the auto-stop interval on an existing sandbox
+sandbox.auto_stop_interval = 60
 ```
 
 The system differentiates between "internal processes" and "active user interaction". Merely having a script or background task running is not sufficient to keep the sandbox alive.
@@ -991,6 +1037,12 @@ sandbox = daytona.create(
     auto_archive_interval: 60
   )
 )
+
+# Update the auto-archive interval on an existing sandbox
+sandbox.auto_archive_interval = 120
+
+# Use the maximum interval
+sandbox.auto_archive_interval = 0
 ```
 
 <div id="auto-delete-interval"></div>

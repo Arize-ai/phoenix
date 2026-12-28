@@ -26,6 +26,12 @@ A [JWT token](#jwt-tokens) from the CLI login is the alternative for account-lev
 
 Create an API key in the dashboard and store it where the SDKs and CLI can read it. See [API keys](../platform/api-keys.md) for permissions, expiration, and key management.
 
+Keep this Daytona API key in the trusted application or local CLI environment, not in a sandbox you create. Sandbox [Secrets](./secrets.md) cannot bootstrap the Daytona client that provisions or mounts them.
+
+For third-party credentials used by sandbox code, prefer [named Secrets](./secrets.md#choose-secrets-or-configuration) when authentication uses HTTPS headers. Provision them from the dashboard or a trusted host with exact allowed hosts. Provisioning needs `manage:secrets`; an application mounting existing names needs `write:sandboxes`, not `manage:secrets`. Non-sensitive sandbox configuration still belongs in environment variables.
+
+A role or API key with `write:sandboxes` can mount any Secret in its organization, including Secrets provisioned for other applications. Secret names are not an access boundary. Restrict organization access and each provider credential's permissions and quota.
+
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/keys)
 2. Click <Button>Create Key</Button>
 3. Enter the name of the API key, set the expiration date, and [select permissions](../platform/api-keys.md#permissions--scopes)

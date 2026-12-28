@@ -41,7 +41,7 @@ Set up Daytona in this project. Before writing any Daytona code, verify the setu
 
 1. **Create an account** → [app.daytona.com](https://app.daytona.com)
 2. **Get an API key** → [app.daytona.com/dashboard/keys](https://app.daytona.com/dashboard/keys)
-3. **Save the API key** → **DAYTONA_API_KEY** environment variable or in a **.env** file.
+3. **Save the API key on your trusted host** → **DAYTONA_API_KEY** environment variable or in a **.env** file. Never upload that file into a sandbox. For supported outbound HTTPS credentials used by sandbox code, [attach project secrets](./secrets.md#use-a-secret-in-a-sandbox) instead. Keep local-signing credentials on a trusted backend.
 
 4. **Install the Go SDK**
 

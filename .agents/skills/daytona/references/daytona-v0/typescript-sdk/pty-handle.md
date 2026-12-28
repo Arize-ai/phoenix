@@ -4,13 +4,12 @@
 
 PTY session handle for managing a single PTY session.
 
+Provides methods for sending input, resizing the terminal, waiting for completion,
+and managing the WebSocket connection to a PTY session.
+
 **Properties**:
 
 - `sessionId` _string_
-
-
-Provides methods for sending input, resizing the terminal, waiting for completion,
-and managing the WebSocket connection to a PTY session.
 
 **Example:**
 

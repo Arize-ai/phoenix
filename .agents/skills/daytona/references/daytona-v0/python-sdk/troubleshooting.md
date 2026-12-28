@@ -334,7 +334,7 @@ except DaytonaError as e:
 **Solution:**
 
 1. Create or rotate a key in [API Keys ↗](https://app.daytona.io/dashboard/keys) for the organization you intend to use
-2. Set **`DAYTONA_API_KEY`** (or the SDK config equivalent) to that key
+2. Set **`DAYTONA_API_KEY`** (or the SDK config equivalent) on the trusted host running your application or CLI. Do not copy it into a sandbox's environment or files, or into commands executed there
 3. Confirm the key has the [permissions](../platform/api-keys.md#permissions--scopes) required for the call
 4. For wrong-organization or membership issues in the Dashboard, see [account](#account)
 5. For SSO or account sign-in problems in the Dashboard, contact [support@daytona.io](mailto:support@daytona.io)

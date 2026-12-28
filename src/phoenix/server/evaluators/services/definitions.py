@@ -48,7 +48,10 @@ from phoenix.server.evaluators.services.prompt_source import (
     pin_prompt_version,
     resolve_evaluator_prompt_version,
 )
-from phoenix.server.evaluators.validation import require_categorical_output_configs
+from phoenix.server.evaluators.validation import (
+    require_categorical_output_configs,
+    require_prompt_tools,
+)
 from phoenix.server.sandbox.types import SandboxRuntimeContext
 from phoenix.server.types import CanPutItem, DbSessionFactory
 
@@ -477,6 +480,7 @@ async def create_llm_definition(
         prompt_version = await _new_evaluator_prompt(
             session, prompt_source.content, name=naming, description=description
         )
+    require_prompt_tools(prompt_version, output_configs=output_configs)
     evaluator = models.LLMEvaluator(
         name=name,
         description=description,
@@ -799,6 +803,8 @@ async def update_llm_definition(
             content=content,
             prompt_id=base.prompt_id if base is not None else evaluator.prompt_id,
         )
+    if prompt_source is not None or evaluator.output_configs != output_configs:
+        require_prompt_tools(prompt_version, output_configs=output_configs)
     if prompt_version is not base:
         shared_evaluator_changed = True
     target_prompt_id = prompt_version.prompt_id

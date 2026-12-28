@@ -295,6 +295,14 @@ body. For large files, or content from a sandbox you do not trust, use
 it is Node.js-only, so in a browser the in-memory reads and
 `presignedDownloadUrl()` are the options.
 
+Each path is read once, and the result holds one entry per path, in
+`files` or in `errors`, under the path as it was passed (a Windows
+sandbox's backslash spelling is mapped back to it). A file that fails while
+it is sent is in `errors` only. A response that answers a path that was
+not asked for, answers a path twice (other than a file followed by its
+error), leaves one out, has a part without a name or with malformed
+headers, or carries data after its end throws `BadRequestError`.
+
 **Parameters**:
 
 - `paths` _readonly string\[\]_

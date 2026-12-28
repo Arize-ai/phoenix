@@ -23,6 +23,18 @@ If a sandbox has its `public` property set to `true`, preview links are publicly
 > **Note:**
 > Standard and signed preview tokens are not interchangeable. The token from `get_preview_link()` is used as a preview access token (sent via the `x-daytona-preview-token` header). The token from `create_signed_preview_url()` is embedded in the URL itself: it cannot be used as a standard preview token, and vice versa.
 
+### Public previews
+
+Change whether the preview links of an existing sandbox are public. When a sandbox is public, its preview links open without a preview token or an API key. When a sandbox is private, every preview request must authenticate.
+
+```ruby
+# Make preview links public
+sandbox.public = true
+
+# Require authentication again
+sandbox.public = false
+```
+
 ## Standard preview URL
 
 The standard preview URL includes your sandbox ID in the URL and provides a separate token for authentication.
@@ -76,6 +88,9 @@ signed_url = sandbox.create_signed_preview_url(3000, 3600)
 
 puts "URL: #{signed_url.url}"
 puts "Token: #{signed_url.token}"
+
+# Revoke the token before expiry if needed
+sandbox.expire_signed_preview_url(3000, signed_url.token)
 ```
 
 ### Authentication

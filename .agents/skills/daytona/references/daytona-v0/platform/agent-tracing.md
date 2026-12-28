@@ -60,7 +60,9 @@ Anthropic describes its [OpenAI-compatible endpoint](https://platform.claude.com
 
 The platform key and the provider key belong in secrets with a [host allowlist](../python-sdk/secrets.md#host-allowlist). Daytona substitutes secrets in [HTTPS request headers only](../python-sdk/secrets.md#substitution-scope), so the examples send traces over HTTPS and not gRPC. Platforms that use [HTTP Basic authentication](../python-sdk/secrets.md#http-basic-auth) are supported. Settings that are not secret, such as the project name or the region, go in [sandbox environment variables](../python-sdk/sandboxes.md#environment-variables).
 
-Secrets are substituted by the sandbox's outbound proxy. The sandbox points clients to the proxy with the **`HTTP_PROXY`** and **`HTTPS_PROXY`** environment variables. A client that ignores these variables connects to the platform directly, so its requests carry the placeholder and the platform rejects them. Python libraries read the variables by default. Node.js reads them only when **`NODE_USE_ENV_PROXY`** is set to **`1`**, so the TypeScript launchers set it. The setting covers the built-in `fetch` of Node.js and its shared pool of HTTPS connections, `https.globalAgent`. OpenTelemetry exporters open their connections through a pool of their own that ignores the setting, so the TypeScript examples give them `https.globalAgent` to use.
+The allowlist controls substitution destinations, not the API actions or charges a credential authorizes. Restrict those with provider-side permissions.
+
+Secrets are substituted by the sandbox's outbound proxy. The sandbox provides **`HTTP_PROXY`** and **`HTTPS_PROXY`** for environment-based proxy configuration. Some network policies also route web traffic transparently, so ignoring those variables does not always bypass the proxy. Python libraries read them by default. The TypeScript launchers set **`NODE_USE_ENV_PROXY=1`** on a compatible Node.js version and give OpenTelemetry exporters `https.globalAgent` instead of a separate connection pool. Clients must also trust the sandbox's proxy certificate. See [proxy configuration](../python-sdk/secrets.md#proxy-environment-variables).
 
 Creating secrets requires the `manage:secrets` permission. Creating the sandbox and mounting secrets into it requires `write:sandboxes`, and deleting the sandbox requires `delete:sandboxes`. See [secret permissions](../python-sdk/secrets.md#permissions) and [API key permissions](./api-keys.md#permissions--scopes).
 
@@ -1524,7 +1526,7 @@ main()
 
 ## Datadog
 
-Datadog Agent Observability records each run of an agent as a trace of spans for the agent's steps, model calls, and tool calls. This example uses the Datadog SDK to instrument the OpenAI client and to trace the agent and its weather tool, so one trace holds both model calls and the tool call. The SDK sends the trace to Datadog over HTTPS without a Datadog Agent. The sandbox ID and the model provider name travel with the trace as tags on its agent span. The launcher turns off the SDK's APM tracing, telemetry, and Remote Configuration, so the SDK sends the key only to the intake hosts in the table below.
+Datadog Agent Observability records each run of an agent as a trace of spans for the agent's steps, model calls, and tool calls. This example uses the Datadog SDK to instrument the OpenAI client and to trace the agent and its weather tool, so one trace holds both model calls and the tool call. The SDK sends the trace to Datadog over HTTPS without a Datadog Agent. The sandbox ID and the model provider name travel with the trace as tags on its agent span. The launcher turns off the SDK's APM tracing, telemetry, and Remote Configuration to avoid auxiliary exports.
 
 You need a Datadog account and a Datadog API key. To create the key, navigate to **Organization Settings** and select **API Keys**.
 
@@ -1901,7 +1903,7 @@ See <u>[**Flushing**](#flushing)</u>.
 
 **Symptom:** The agent's output shows an authentication error from the platform or from the model provider, and no trace appears. The Datadog TypeScript example shows the platform's error only with debug logging turned on. When the platform rejects its key, the agent still prints its answer. When the model provider rejects its key, the agent stops at its first model call with a `401` error and prints no answer.
 
-**Cause:** The key is wrong, or the request carries the secret's placeholder instead of the key, and the platform or provider rejects it. The placeholder reaches the platform for one of two reasons. The request bypasses the sandbox proxy, when Node.js runs without **`NODE_USE_ENV_PROXY`** set to `1` or when an OpenTelemetry exporter opens its connections through its own pool instead of `https.globalAgent`. Or the request goes through the proxy, but the proxy forwards the placeholder unchanged because the host is not on the secret's host allowlist.
+**Cause:** The stored key may be invalid, or the request may not receive substitution. Check the client's proxy configuration, TLS trust, and the Secret's exact host allowlist. A request outside the substitution scope cannot authenticate with the placeholder; the proxy may reject it before it reaches the service.
 
 **Solution:**
 

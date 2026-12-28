@@ -10,7 +10,7 @@ Use migration from Daytona v0 when an organization moves its work to Daytona v2.
 
 | **Resource**             | **Migration**                                                                                                         |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **API keys**             | Synced into the default project. A key synced from Daytona v0 works on both platforms unchanged.                      |
+| **API keys**             | Synced into the default project. A synced key works on both platforms with the same token, and its [permissions are translated](#api-key-permissions). |
 | **Container registries** | Synced into the default project.                                                                                      |
 | **Snapshots**            | Synced into the default project as named images in an older format. Each image converts on first use or on request. |
 | **Sandboxes**            | Not synced. Archived container sandboxes are imported one at a time as persistent sandboxes.                          |
@@ -21,6 +21,7 @@ Use migration from Daytona v0 when an organization moves its work to Daytona v2.
 - [List Daytona v0 sandboxes](#list-daytona-v0-sandboxes)
 - [Import a Daytona v0 sandbox](#import-a-daytona-v0-sandbox)
 - [Upgrade code to SDK 2.x](#upgrade-code-to-sdk-2x)
+- [API key permissions](#api-key-permissions)
 - [Permissions](#permissions)
 
 ## Get the migration summary
@@ -215,7 +216,7 @@ The import carries the following settings from the Daytona v0 sandbox to the new
 
 ## Upgrade code to SDK 2.x
 
-Upgrade code to SDK 2.x to move a project from the Daytona v0 SDK to the current one. A code migration tool rewrites the imports, calls, and dependencies of a project, instead of a person editing each file.
+Upgrade code to SDK 2.x to move a project from the Daytona v0 SDK to the current one. V0 secret attachments map environment variables to organization secret names. V2 attachments use project secret names or objects with a name and an optional env alias. Follow the [v2 secrets examples](../python-sdk/secrets.md#use-a-secret-in-a-sandbox), not the v0 mapping.
 
 **CLI:**
 
@@ -240,6 +241,22 @@ daytona upgrade ./my-project
 > - **Prerequisites:** npx from Node.js 20 or newer must be on the PATH for TypeScript and JavaScript projects, and uvx from uv for Python projects.
 > - **Compatibility:** The command does not accept the global flags of the CLI, except --yes.
 > - **Effects:** A project with both TypeScript and Python code runs the TypeScript tool, then the Python tool. The command runs on your computer and sends no request to the Daytona API.
+
+## API key permissions
+
+API key permissions are the actions that a key may perform on the resources of a project. A key synced from Daytona v0 keeps its token, and its permissions are translated to those of Daytona v2. A Daytona v0 snapshot is an image on Daytona v2, so a snapshot permission becomes an image permission.
+
+| **Daytona v0 permission** | **Daytona v2 permission** | **Translation** |
+| --- | --- | --- |
+| **`write:snapshots`**, **`delete:snapshots`** | `write:images`, `delete:images` | Renamed, because the snapshot permissions of Daytona v2 apply to [sandbox snapshots](../python-sdk/snapshots.md). |
+| **`manage:secrets`** | `read:secrets`, `write:secrets`, `delete:secrets` | Split into one permission per action. |
+| **`write:sandboxes`**, **`delete:sandboxes`** | `write:sandboxes`, `delete:sandboxes` | Kept. |
+| **`write:registries`**, **`delete:registries`** | `write:registries`, `delete:registries` | Kept. |
+| **`read:volumes`**, **`write:volumes`**, **`delete:volumes`** | `read:volumes`, `write:volumes`, `delete:volumes` | Kept, and a write or delete permission adds `read:volumes`. |
+| **`read:limits`** | `read:limits` | Kept. |
+| **No permission needed** | `read:sandboxes`, `read:images`, `read:registries` | Added, because every Daytona v0 key can read sandboxes, snapshots, and registries. |
+| **`manage:api_keys`**, **`read:billing`**, **`manage:billing`**, **`manage:sso`**, **`read:audit_logs`**, **`write:regions`**, **`delete:regions`**, **`read:runners`**, **`write:runners`**, **`delete:runners`** | None | Dropped, because a project API key has no equivalent permission. |
+| **Any permission whose translation the key owner does not hold on Daytona v2** | None | Dropped, and a key left with no permission is not synced. |
 
 ## Permissions
 

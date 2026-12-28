@@ -32,6 +32,7 @@
 - [ComputerUseKeyboardModifier](#computerusekeyboardmodifier)
 - [ComputerUseLifecycleResult](#computeruselifecycleresult)
 - [ComputerUseMouseButton](#computerusemousebutton)
+- [ComputerUseMouseButtonOptions](#computerusemousebuttonoptions)
 - [ComputerUsePoint](#computerusepoint)
 - [ComputerUseProcessErrors](#computeruseprocesserrors)
 - [ComputerUseProcessLogs](#computeruseprocesslogs)
@@ -351,6 +352,15 @@ type ComputerUseKeyboard struct {
 
 ComputerUseKeyboard sends desktop keyboard input.
 
+#### ComputerUseKeyboard.Down
+
+```go
+func (k *ComputerUseKeyboard) Down(ctx context.Context, key string) error
+```
+
+Down presses key (a modifier included) and holds it until Up, or until the desktop
+stops or restarts. Pressing a key that is already held does nothing.
+
 #### ComputerUseKeyboard.Hotkey
 
 ```go
@@ -375,6 +385,14 @@ func (k *ComputerUseKeyboard) Type(ctx context.Context, text string, opts *Compu
 
 Type types text. Nil options use the server's default of no inter-key delay.
 
+#### ComputerUseKeyboard.Up
+
+```go
+func (k *ComputerUseKeyboard) Up(ctx context.Context, key string) error
+```
+
+Up releases a key held by Down. Releasing a key that is not held does nothing.
+
 ## ComputerUseMouse
 
 ```go
@@ -394,6 +412,16 @@ func (m *ComputerUseMouse) Click(
 ```
 
 Click clicks at position. Nil options select a single left click.
+
+#### ComputerUseMouse.Down
+
+```go
+func (m *ComputerUseMouse) Down(ctx context.Context, opts *ComputerUseMouseButtonOptions) (*ComputerUsePoint, error)
+```
+
+Down presses a button and holds it until Up, or until the desktop stops or restarts,
+and returns the pointer position. Nil options press left where the pointer is.
+Pressing a button that is already held does nothing.
 
 #### ComputerUseMouse.Drag
 
@@ -430,6 +458,15 @@ func (m *ComputerUseMouse) Scroll(
 ```
 
 Scroll scrolls at a point. Nil options use the server's default amount.
+
+#### ComputerUseMouse.Up
+
+```go
+func (m *ComputerUseMouse) Up(ctx context.Context, opts *ComputerUseMouseButtonOptions) (*ComputerUsePoint, error)
+```
+
+Up releases a button held by Down and returns the pointer position. Nil options
+release left where the pointer is. Releasing a button that is not held does nothing.
 
 ## ComputerUseRecordings
 
@@ -776,10 +813,15 @@ type ComputerUseClickOptions struct {
 	Button ComputerUseMouseButton `json:"button,omitempty"`
 	// Double performs a double click when true.
 	Double bool `json:"double,omitempty"`
+	// Clicks is the number of clicks, 1 to 10, and wins over Double; zero leaves it to Double.
+	Clicks int `json:"clicks,omitempty"`
+	// Modifiers are held for the clicks and released afterwards, except one already held
+	// by Keyboard().Down; empty holds none.
+	Modifiers []ComputerUseKeyboardModifier `json:"modifiers,omitempty"`
 }
 ```
 
-ComputerUseClickOptions selects a mouse button and click count.
+ComputerUseClickOptions selects a mouse button, click count and held modifiers.
 
 ## ComputerUseDesktopEnvironment
 
@@ -913,10 +955,13 @@ ComputerUseDrag is a pointer movement between two desktop locations.
 type ComputerUseDragOptions struct {
 	// Button defaults to left.
 	Button ComputerUseMouseButton
+	// Modifiers are held for the drag and released afterwards, except one already held
+	// by Keyboard().Down; empty holds none.
+	Modifiers []ComputerUseKeyboardModifier
 }
 ```
 
-ComputerUseDragOptions selects the held button.
+ComputerUseDragOptions selects the held button and modifiers.
 
 ## ComputerUseKeyOptions
 
@@ -985,6 +1030,19 @@ const (
 	ComputerUseMouseButtonMiddle ComputerUseMouseButton = "middle"
 )
 ```
+
+## ComputerUseMouseButtonOptions
+
+```go
+type ComputerUseMouseButtonOptions struct {
+	// Button defaults to left.
+	Button ComputerUseMouseButton
+	// Position, when set, is where the pointer moves first; nil keeps the pointer where it is.
+	Position *ComputerUsePoint
+}
+```
+
+ComputerUseMouseButtonOptions selects the button Down presses or Up releases.
 
 ## ComputerUsePoint
 
@@ -1241,7 +1299,7 @@ ComputerUseScreenshotOptions selects the captured region and encoding.
 type ComputerUseScroll struct {
 	// Position is where to scroll.
 	Position ComputerUsePoint
-	// Direction is up or down.
+	// Direction is up or down, or left or right to scroll horizontally.
 	Direction ComputerUseScrollDirection
 }
 ```
@@ -1254,7 +1312,7 @@ ComputerUseScroll is a scroll gesture at a desktop point.
 type ComputerUseScrollDirection string
 ```
 
-ComputerUseScrollDirection selects vertical scrolling.
+ComputerUseScrollDirection selects the scroll direction.
 
 ```go
 const (
@@ -1264,6 +1322,10 @@ const (
 	ComputerUseScrollUp ComputerUseScrollDirection = "up"
 	// ComputerUseScrollDown scrolls downward.
 	ComputerUseScrollDown ComputerUseScrollDirection = "down"
+	// ComputerUseScrollLeft scrolls horizontally to the left.
+	ComputerUseScrollLeft ComputerUseScrollDirection = "left"
+	// ComputerUseScrollRight scrolls horizontally to the right.
+	ComputerUseScrollRight ComputerUseScrollDirection = "right"
 )
 ```
 
@@ -1273,10 +1335,13 @@ const (
 type ComputerUseScrollOptions struct {
 	// Amount is the scroll amount; nil uses the server default.
 	Amount *int
+	// Modifiers are held for the scroll and released afterwards, except one already held
+	// by Keyboard().Down; empty holds none.
+	Modifiers []ComputerUseKeyboardModifier
 }
 ```
 
-ComputerUseScrollOptions controls scroll distance.
+ComputerUseScrollOptions controls scroll distance and held modifiers.
 
 ## ComputerUseScrollResult
 

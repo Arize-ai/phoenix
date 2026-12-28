@@ -1,3 +1,14 @@
+## Contents
+
+- Replenishment
+- Limits
+- Create a warm pool
+- List warm pools
+- Resize a warm pool
+- Delete a warm pool
+- List warm sandboxes
+
+
 
 
 Warm pools keep a configured number of pre-created, running sandboxes built from a [snapshot](./snapshots.md) in a specific [region](./regions.md). When you create a sandbox that matches a pool, Daytona hands over a warm sandbox instead of provisioning a new one, so the sandbox is available instantly.
@@ -9,6 +20,8 @@ A sandbox create request claims a warm sandbox when all of the following match t
 - The snapshot's default resources (CPU, memory, and disk)
 - The default OS user (`daytona`)
 - No custom environment variables, volumes, or secrets
+
+Requests that mount [Secrets](./secrets.md#use-a-secret-in-a-sandbox) bypass warm pools. Keep that credential boundary when your workload needs outbound HTTPS authentication; do not bake credentials into the snapshot to make a request eligible for a warm sandbox.
 
 When a request claims a warm sandbox, Daytona applies the name, labels, auto-stop, auto-pause, auto-archive, and auto-delete intervals, and network settings from the create request.
 > **Note:**

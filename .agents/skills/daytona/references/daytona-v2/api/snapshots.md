@@ -37,7 +37,7 @@ Creates a Linux memory snapshot containing memory and disk (`full`). macOS retur
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox snapshot capture | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
-| 400 | The snapshot name is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The snapshot name is invalid, or the sandbox is in a BYOC region another project of the organization runs in (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |

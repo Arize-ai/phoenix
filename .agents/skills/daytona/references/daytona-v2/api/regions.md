@@ -207,7 +207,7 @@ Deletes a region that has no runners and no sandboxes left.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Region not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | Runners or sandboxes remain in the region (`REGION_NOT_EMPTY`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | Runners or sandboxes remain in the region (`REGION_NOT_EMPTY`). A project is bound to the region (`CONFLICT`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Organization regions are temporarily unavailable (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 

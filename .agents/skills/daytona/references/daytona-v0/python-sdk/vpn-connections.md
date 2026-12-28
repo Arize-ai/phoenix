@@ -22,6 +22,10 @@ Daytona supports the following network providers:
 | [Twingate](#twingate)   | Zero trust network access: the sandbox reaches only the Resources assigned to it | No                                       |
 > **Note:**
 > For connecting to a private network, you need to [create or access your Daytona sandbox](./sandboxes.md), **have access to your network provider credentials**, and be on [**Tier 3** or higher](../platform/limits.md#resources).
+> **Caution: VPN credentials are available inside the sandbox**
+> The VPN clients need their real enrollment keys, certificates, or service-key files. Daytona [Secrets](./secrets.md#substitution-scope) substitute HTTPS headers, not native VPN authentication, local certificate operations, or credential files.
+>
+> Keep `DAYTONA_API_KEY` on the trusted host. Prefer browser login where available, or use short-lived, narrowly scoped VPN credentials. Restrict the sandbox's access through your VPN provider's network policies; connecting a VPN does not restrict what sandbox code can do on that network.
 
 ## Tailscale
 

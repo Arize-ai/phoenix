@@ -147,7 +147,15 @@ curl 'https://app.daytona.io/api/api-keys' \
 
 **Secrets:**
 
-**[Secrets](./secrets.md)** keep credentials out of sandboxes entirely. A sandbox holds an opaque placeholder; an outbound proxy substitutes the real value only for requests to the secret's allowed hosts. Code in the sandbox can use the credential but cannot read it or send it anywhere else.
+**[Secrets](./secrets.md)** keep plaintext credentials out of sandbox environment variables. The sandbox holds a placeholder; the outbound proxy substitutes it in HTTPS request headers sent to the secret's allowed hosts.
+
+Before running this example:
+
+1. Open [Daytona Secrets ↗](https://app.daytona.io/dashboard/secrets) in the organization that will own the sandbox.
+2. Create `github-api-token` with a GitHub token that has only the permissions your workflow requires.
+3. Set **Allowed Hosts** to `api.github.com` before saving the secret.
+
+Provisioning requires `manage:secrets`; mounting the existing name requires `write:sandboxes`, not `manage:secrets`. Run the SDK code on your trusted host, keeping its Daytona API key there.
 
 ```python
 from daytona import Daytona
@@ -155,18 +163,22 @@ from daytona.v0 import CreateSandboxFromSnapshotParams
 
 daytona = Daytona()
 
-# The sandbox receives a placeholder, never the plaintext value
+# The sandbox receives a placeholder instead of the token
 sandbox = daytona.v0.create(CreateSandboxFromSnapshotParams(
     secrets={
-        "MY_API_KEY": "my-secret",
+        "GITHUB_TOKEN": "github-api-token",
     },
 ))
 
-# Code uses the credential without being able to read it
-sandbox.process.exec(
-    'curl -H "Authorization: Bearer $MY_API_KEY" https://api.example.com/v1/data'
+# Use the placeholder in an HTTPS request header
+response = sandbox.process.exec(
+    'curl -s -o /dev/null -w "%{http_code}" '
+    '-H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/user'
 )
+print(response.result)
 ```
+
+The allowlist controls substitution destinations, not the API actions the credential authorizes. Use provider-side permissions to restrict those actions. Placeholders do not resolve in bodies, query strings, SSH, native database protocols, or local signing; see [substitution scope](./secrets.md#substitution-scope).
 
 **Volume subpath:**
 

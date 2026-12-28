@@ -44,17 +44,17 @@ export const ProfileEntrySchema = z.object({
   endpoint: z
     .string()
     .url(
-      "endpoint must be an absolute URL (e.g. https://app.phoenix.arize.com or http://localhost:6006)"
+      "endpoint must be an absolute URL (e.g. https://phoenix.example.com or http://localhost:6006)"
     )
     .optional()
     .describe(
-      "Phoenix server URL this profile targets (e.g. https://app.phoenix.arize.com or http://localhost:6006)."
+      "Phoenix server URL this profile targets (e.g. https://phoenix.example.com or http://localhost:6006)."
     ),
   apiKey: z
     .string()
     .optional()
     .describe(
-      "API key sent as `Authorization: Bearer <apiKey>` with every request. Accepts both user and system API keys for self-hosted Phoenix and Phoenix Cloud. Treat as a secret — the profiles file should be user-readable only (mode 0600)."
+      "API key sent as `Authorization: Bearer <apiKey>` with every request. Accepts both user and system API keys. Treat as a secret — the profiles file should be user-readable only (mode 0600)."
     ),
   project: z
     .string()
@@ -66,7 +66,7 @@ export const ProfileEntrySchema = z.object({
     .record(z.string(), z.string())
     .optional()
     .describe(
-      "Extra HTTP headers sent with every request from this profile. Useful for custom auth or routing. Values override defaults."
+      'Extra HTTP headers sent with every request from this profile, as an object of header name to value (e.g. {"X-Custom-Header": "value"}). Useful for custom auth or routing. Values override defaults.'
     ),
   oauthTokens: OAuthTokensSchema.optional().describe(
     "OAuth token pair created by `px auth login`. Tokens are secrets and are stored in the settings file with mode 0600."

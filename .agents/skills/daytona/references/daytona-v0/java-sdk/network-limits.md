@@ -3,6 +3,7 @@
 - Tier-based network restrictions
 - Create sandboxes with network restrictions
 - Update network settings while a sandbox is running
+- Combine network limits with Secrets
 - Outbound proxy
 - Network allow list format
 - Domain allow list format
@@ -14,7 +15,7 @@
 
 
 
-Network limits control outbound internet access from sandboxes. Each sandbox runs behind a firewall that restricts which external IP addresses and domains it can reach, preventing untrusted code from exfiltrating data or contacting arbitrary hosts.
+Network limits control outbound internet access from sandboxes. Each sandbox runs behind a firewall that restricts which external IP addresses and domains it can reach. Allowed services can still receive data from sandbox code.
 
 Default network policies are applied automatically based on your organization's tier. You can also configure access per sandbox using these parameters:
 
@@ -98,6 +99,21 @@ sandbox.updateNetworkSettings(
 sandbox.updateNetworkSettings(new UpdateSandboxNetworkSettings().domainAllowList(""));
 ```
 
+## Combine network limits with Secrets
+
+Firewall allowlists control which destinations a sandbox can reach. A [Secret's host allowlist](./secrets.md#host-allowlist) controls where Daytona substitutes that credential into HTTPS request headers. Configure both when sandbox code needs credentials; network access alone does not hide raw environment variable values.
+
+For example, use a named Secret for GitHub REST API requests:
+
+1. In [Daytona Secrets ↗](https://app.daytona.io/dashboard/secrets), select the organization that will own the sandbox.
+2. Create `github-token` with your GitHub personal access token as its value and **Allowed Hosts** set to `api.github.com`.
+3. Run the following code from your trusted application. Keep `DAYTONA_API_KEY` in that application's environment.
+
+Provisioning the secret requires `manage:secrets`. The application mounting the existing name needs `write:sandboxes`, not `manage:secrets`. Custom firewall rules require a tier that supports [sandbox-level network settings](#tier-based-network-restrictions).
+
+
+The mounted variable contains a placeholder, which the proxy substitutes in the HTTPS `Authorization` header. Keep non-sensitive settings in `env_vars` / `envVars`. Neither allowlist restricts GitHub API actions or charges; restrict the token's permissions at GitHub. Secrets do not replace credentials used by SSH or local signing.
+
 ## Outbound proxy
 
 Create a sandbox with an outbound proxy.
@@ -111,6 +127,8 @@ An outbound proxy sends a sandbox's HTTP(S) egress through a proxy you control. 
 Platform telemetry to the Daytona-managed collector is not routed through your outbound proxy.
 
 The URL may use `http` or `https` and may include credentials in the userinfo, for example `http://user:pass@proxy.example.com:3128`. Implement [domain allow listing](#domain-allow-list-format) on your own proxy to control which destinations the sandbox can reach.
+
+Credentials in `outboundProxyUrl` authenticate the upstream proxy connection, not requests to the destination service. Sandbox Secrets do not resolve names or placeholders in that URL. Supply proxy credentials from your trusted application's credential store. Single-sandbox reads return the credential-bearing URL; avoid logging it or the response body.
 
 | **Constraint** | **Value**                                                                    |
 | -------------- | ---------------------------------------------------------------------------- |
@@ -129,10 +147,6 @@ public class App {
             CreateSandboxFromSnapshotParams params = new CreateSandboxFromSnapshotParams();
             params.setOutboundProxyUrl("http://user:pass@proxy.example.com:3128");
             Sandbox sandbox = daytona.create(params);
-
-            // Returned on single-sandbox reads
-            Sandbox fetched = daytona.get(sandbox.getId());
-            System.out.println(fetched.getOutboundProxyUrl());
         }
     }
 }
@@ -201,7 +215,7 @@ pip install --dry-run requests  # For Python
 
 Network limits provide several security advantages:
 
-- **Prevents data exfiltration** from sandboxes
+- **Reduces exfiltration destinations** by restricting outbound connections; allowed services can still receive sandbox data
 - **Reduces attack surface** by limiting external connections
 - **Complies with security policies** for development environments
 - **Enables fine-grained control** over network access

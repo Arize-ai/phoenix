@@ -379,6 +379,7 @@ Each SDK folder holds the same feature guides with examples in that language. Se
 | `projects.md` | Projects, lifecycle defaults, budgets |
 | `api-keys.md` | Project and organization API keys |
 | `limits.md` | Sandbox, organization, and rate limits |
+| `mcp.md` | MCP server that gives AI agents sandbox tools |
 | `bring-your-own-compute.md` | Regions whose sandboxes run on hosts in your own Kubernetes cluster |
 | `troubleshooting.md` | Error shape, error codes, and how to handle them |
 
@@ -401,7 +402,6 @@ Class and method reference, one file per module, in `./<lang>-sdk/reference/`:
 | `mcp.md` (Python), `sandbox-mcp.md` (TypeScript) | MCP endpoint of a sandbox |
 | `image.md` | Images and `ImageBuilder` |
 | `gpu-create.md` (Go) | `CreateGPUOptions` for GPU sandboxes |
-| `process-exit-action.md` (TypeScript) | Options for process exit actions |
 | `snapshot.md` | Snapshots |
 | `volume.md` | Volumes |
 | `secret.md` | Secrets |
@@ -427,7 +427,6 @@ Python: [python-sdk/README.md](./python-sdk/README.md). TypeScript: [typescript-
 | [linux-sandboxes/permissions.md](./platform/linux-sandboxes/permissions.md) | Permissions for Linux sandboxes and snapshots |
 | [gpu-sandboxes/permissions.md](./platform/gpu-sandboxes/permissions.md) | Permissions for GPU sandboxes and snapshots |
 | [macos-sandboxes/user-and-password.md](./platform/macos-sandboxes/user-and-password.md), [macos-sandboxes/permissions.md](./platform/macos-sandboxes/permissions.md) | macOS user and password, permissions |
-| [mcp.md](./platform/mcp.md) | MCP server that gives AI agents sandbox tools |
 | [migrate-from-v0.md](./platform/migrate-from-v0.md) | Migration summary and v0 sandbox import |
 | [playground.md](./platform/playground.md) | Browser playground for the TypeScript SDK |
 | [sso.md](./platform/sso.md) | Single sign-on and directory sync |

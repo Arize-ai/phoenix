@@ -660,7 +660,9 @@ def create_macos(image: str,
                  idempotency_key: Optional[str] = None,
                  wait_seconds: int = 60,
                  create_timeout_seconds: Optional[int] = None,
-                 network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY) -> Sandbox
+                 network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
+                 model: Optional[str] = None,
+                 ca_certificates: Optional[Sequence[str]] = None) -> Sandbox
 ```
 
 Create a macOS sandbox on a reserved Mac from a macOS image name.
@@ -684,7 +686,13 @@ with `BadRequestError`.
 lets the organization's auto-reserve buy one), `"new"` buys a reservation of
 the cheapest model that fits.
 A reservation ID uses only that reservation. An accepted create can wait for space on a Mac until `create_timeout_seconds`.
-`auto_renew` is allowed only with `reservation="new"`. With no reservation
+`auto_renew` is allowed only with `reservation="new"`, and so is
+`model`: the ID of the Mac model to buy (`mac_models.list()`; case
+and surrounding spaces are ignored), where omitted buys the cheapest
+available model that fits; a blank one is refused before the request
+(it names no model). The API answers `400` when the sandbox
+cannot fit that model and `ConflictError` `NO_MAC_AVAILABLE`
+when it is unavailable. With no reservation
 to use it raises `ConflictError` (`NO_ACTIVE_RESERVATION`,
 `NO_FREE_SLOT`, `MAC_DISK_FULL`, `AUTO_RESERVE_LIMIT_REACHED`,
 `NO_MAC_AVAILABLE`). `name`, `idempotency_key`, `wait_seconds`
@@ -711,6 +719,14 @@ credentials for HTTPS APIs in `secrets` instead.
 `create`: it applies from the sandbox's first boot. If the policy
 cannot be enforced, the API answers `503`. Change it later with
 `Sandbox.update_network_policy`.
+
+`ca_certificates` lists CA certificates to trust for TLS in the
+sandbox, each one PEM-encoded X.509 certificate, at most 4. Processes
+the sandbox's daemon starts trust them through the usual CA bundle
+environment variables (`SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`,
+`NODE_EXTRA_CA_CERTS` and others), and the platform's egress proxy
+trusts them for this sandbox's upstream connections; apps that use the
+macOS system trust store do not. The API validates the certificates.
 
 Find regions and their regional API endpoints with `daytona region list` (the CLI);
 discover Mac models and prices with `mac_models.catalog(region="<region>")`.
@@ -1279,7 +1295,9 @@ async def create_macos(image: str,
                        idempotency_key: Optional[str] = None,
                        wait_seconds: int = 60,
                        create_timeout_seconds: Optional[int] = None,
-                       network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY) -> AsyncSandbox
+                       network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
+                       model: Optional[str] = None,
+                       ca_certificates: Optional[Sequence[str]] = None) -> AsyncSandbox
 ```
 
 Create a macOS sandbox on a reserved Mac from a macOS image name.
@@ -1303,7 +1321,13 @@ with `BadRequestError`.
 lets the organization's auto-reserve buy one), `"new"` buys a reservation of
 the cheapest model that fits.
 A reservation ID uses only that reservation. An accepted create can wait for space on a Mac until `create_timeout_seconds`.
-`auto_renew` is allowed only with `reservation="new"`. With no reservation
+`auto_renew` is allowed only with `reservation="new"`, and so is
+`model`: the ID of the Mac model to buy (`mac_models.list()`; case
+and surrounding spaces are ignored), where omitted buys the cheapest
+available model that fits; a blank one is refused before the request
+(it names no model). The API answers `400` when the sandbox
+cannot fit that model and `ConflictError` `NO_MAC_AVAILABLE`
+when it is unavailable. With no reservation
 to use it raises `ConflictError` (`NO_ACTIVE_RESERVATION`,
 `NO_FREE_SLOT`, `MAC_DISK_FULL`, `AUTO_RESERVE_LIMIT_REACHED`,
 `NO_MAC_AVAILABLE`). `name`, `idempotency_key`, `wait_seconds`
@@ -1330,6 +1354,14 @@ credentials for HTTPS APIs in `secrets` instead.
 `create`: it applies from the sandbox's first boot. If the policy
 cannot be enforced, the API answers `503`. Change it later with
 `AsyncSandbox.update_network_policy`.
+
+`ca_certificates` lists CA certificates to trust for TLS in the
+sandbox, each one PEM-encoded X.509 certificate, at most 4. Processes
+the sandbox's daemon starts trust them through the usual CA bundle
+environment variables (`SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`,
+`NODE_EXTRA_CA_CERTS` and others), and the platform's egress proxy
+trusts them for this sandbox's upstream connections; apps that use the
+macOS system trust store do not. The API validates the certificates.
 
 Find regions and their regional API endpoints with `daytona region list` (the CLI);
 discover Mac models and prices with `mac_models.catalog(region="<region>")`.
@@ -1943,6 +1975,7 @@ class NetworkPolicyInput(TypedDict, total=False)
 - `allow_cidrs` _Sequence\[str\]_
 - `allow_domains` _Optional\[Sequence\[str\]\]_
 - `outbound_proxy` _Optional\[OutboundProxyInput\]_
+- `passthrough_domains` _Sequence\[str\]_
 
 ## NetworkPolicy
 
@@ -1958,6 +1991,7 @@ class NetworkPolicy()
 - `allow_cidrs` _tuple\[str, ...\] = ()_
 - `allow_domains` _Optional\[tuple\[str, ...\]\] = None_
 - `outbound_proxy` _Optional\[OutboundProxy\] = None_
+- `passthrough_domains` _tuple\[str, ...\] = ()_
 
 ## NetworkPolicyInfo
 
@@ -2113,6 +2147,7 @@ reports it as the plain string.
 
 - `GB10` _'gb10'_ - NVIDIA DGX Spark (GB10): a whole Spark, one GPU.
 - `H100` _'h100'_ - NVIDIA H100.
+- `RTX_PRO_6000` _'rtx-pro-6000'_ - NVIDIA RTX PRO 6000.
 
 ## MacosResources
 

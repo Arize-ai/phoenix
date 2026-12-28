@@ -2,7 +2,7 @@
 
 The CPU guarantee and limit of GPU sandboxes.
 
-A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a virtual machine sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill virtual machines in cores or in vCPUs.
+A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a sandbox sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill sandboxes in cores or in vCPUs.
 
 Daytona gives each GPU sandbox CPU cores of its own, which run every program in the sandbox and keep its GPUs fed with work. Code inside the sandbox sees those cores as the processors of its machine.
 
@@ -15,7 +15,7 @@ Use GPU CPU cores to give the CPU work around a GPU job, such as loading and pre
 
 ## CPU guarantee
 
-A CPU guarantee is the share of processor cores reserved for a virtual machine, which it always gets whatever other machines on its host use.
+A CPU guarantee is the share of processor cores reserved for a sandbox, which it always gets whatever other sandboxes on its host use.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -30,7 +30,7 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { // [!code highlight]
 | --- | --- |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** `8`, or the memory-dependent [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.125`, or the memory-dependent [Linux minimum](../linux-sandboxes/cpu-cores.md) with gb10<br />**Maximum:** the CPU limit |
+| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** `8`, or the [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
 
 > **Notes:**
 >
@@ -38,7 +38,7 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { // [!code highlight]
 
 ## CPU limit
 
-A CPU limit is the most processor cores that a virtual machine can use, even when its host has cores to spare.
+A CPU limit is the most processor cores that a sandbox can use, even when its host has cores to spare.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -53,7 +53,7 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { // [!code highlight]
 | --- | --- |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `8` per GPU, or the memory-dependent [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.5`, or the memory-dependent [Linux minimum](../linux-sandboxes/cpu-cores.md) with gb10<br />**Maximum:** `8` per GPU, or the [sandbox limit](../limits.md#sandbox-limits) with gb10<br />**Format:** a multiple of `0.5` |
+| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `8` per GPU, or the [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.5`<br />**Maximum:** `8` per GPU, or the [sandbox limit](../limits.md#sandbox-limits) with gb10<br />**Format:** a multiple of `0.5` |
 
 > **Notes:**
 >
@@ -61,7 +61,7 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { // [!code highlight]
 
 ## Fixed CPU
 
-Fixed CPU is a size whose guarantee and limit are equal, so a virtual machine always runs on the same number of cores.
+Fixed CPU is a size whose guarantee and limit are equal, so a sandbox always runs on the same number of cores.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -77,5 +77,5 @@ const sandbox = await daytona.v2.createGpu('{imageId}', { // [!code highlight]
 | --- | --- |
 | `image` | Sets the registered image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
-| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** `8`, or the memory-dependent [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.125`, or the memory-dependent [Linux minimum](../linux-sandboxes/cpu-cores.md) with gb10<br />**Maximum:** the CPU limit |
-| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `8` per GPU, or the memory-dependent [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.5`, or the memory-dependent [Linux minimum](../linux-sandboxes/cpu-cores.md) with gb10<br />**Maximum:** `8` per GPU, or the [sandbox limit](../limits.md#sandbox-limits) with gb10<br />**Format:** a multiple of `0.5` |
+| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** `8`, or the [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `resources.cpuMax` | Sets the CPU limit in cores.<br />**Default:** `8` per GPU, or the [Linux default](../linux-sandboxes/cpu-cores.md) with gb10<br />**Minimum:** `0.5`<br />**Maximum:** `8` per GPU, or the [sandbox limit](../limits.md#sandbox-limits) with gb10<br />**Format:** a multiple of `0.5` |
