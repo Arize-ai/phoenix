@@ -201,9 +201,10 @@ const tooltipLineCSS = css`
  * A right-aligned table cell for a numeric value. The value is the figure a
  * reader scans for, so it sits at the cell's end with its delta tucked right
  * after it in a smaller, fixed-width token. A leading indicator sits before
- * the value, and a bar runs under both across the full cell. Each slot is rendered only when given, except the delta slot, which
- * `hasDeltaSlot` keeps open on rows without a delta (such as the baseline
- * row) so values stay on one right edge.
+ * the value, and a bar runs under both across the full cell. Each slot is
+ * rendered only when given, except the delta slot, which `hasDeltaSlot` keeps
+ * open on rows without a delta (such as the baseline row) so values stay on
+ * one right edge.
  */
 export function ExperimentMetricCell({
   leading,

@@ -48,9 +48,9 @@ export function ExperimentAnnotationMeanCell({
   annotationName: string;
   /** The experiment's mean score; null shows `--` with no bar */
   meanScore: number | null;
-  /** The lowest mean score across experiments, the bar's floor when the config has no lower bound */
+  /** The lowest run score across experiments, the bar's floor when the config has no lower bound */
   minScore?: number | null;
-  /** The highest mean score across experiments, the bar's ceiling when the config has no upper bound */
+  /** The highest run score across experiments, the bar's ceiling when the config has no upper bound */
   maxScore?: number | null;
   annotatedCount: number;
   totalRunCount: number;
@@ -65,7 +65,7 @@ export function ExperimentAnnotationMeanCell({
   hasDeltaSlot?: boolean;
 }) {
   const color = useWordColor(annotationName);
-  const { min, max } = getScoreBarScale({
+  const scale = getScoreBarScale({
     config,
     fallbackMin: minScore,
     fallbackMax: maxScore,
@@ -73,8 +73,7 @@ export function ExperimentAnnotationMeanCell({
   const bar = (
     <ExperimentScoreBar
       score={meanScore}
-      min={min}
-      max={max}
+      scale={scale}
       color={color}
       label={`${annotationName} mean score`}
     />

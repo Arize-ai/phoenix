@@ -212,8 +212,9 @@ export type ExperimentRunCellAnnotationsListProps = {
   baseAnnotationSummaries?: readonly AnnotationSummary[];
   /**
    * Each annotation's score range across the dataset's experiments, keyed by
-   * annotation name. A bar spans it when the config sets no bounds; without
-   * it, the bar spans 0 to 1.
+   * annotation name. A bar spans it at each end the config does not bound;
+   * without it, a config with no bounds spans 0 to 1 and one with a single
+   * bound draws no bar.
    */
   annotationScoreRangesByName?: Readonly<Record<string, AnnotationScoreRange>>;
 };
@@ -547,7 +548,7 @@ function AnnotationScoreBar({
   scoreRange: AnnotationScoreRange | undefined;
 }) {
   const annotationColor = useWordColor(annotationName);
-  const { min, max } = getScoreBarScale({
+  const scale = getScoreBarScale({
     config,
     fallbackMin: scoreRange?.minScore,
     fallbackMax: scoreRange?.maxScore,
@@ -556,8 +557,7 @@ function AnnotationScoreBar({
     <span className="experiment-run-annotations__bar">
       <ExperimentScoreBar
         score={score}
-        min={min}
-        max={max}
+        scale={scale}
         color={annotationColor}
         label={`${annotationName} score`}
       />

@@ -58,8 +58,9 @@ type ExperimentAnnotationAggregatesProps = {
   baseAnnotationSummaries?: readonly AnnotationSummary[];
   /**
    * Each annotation's score range across the dataset's experiments, keyed by
-   * annotation name. A bar spans it when the config sets no bounds; without
-   * it, the bar spans 0 to 1.
+   * annotation name. A bar spans it at each end the config does not bound;
+   * without it, a config with no bounds spans 0 to 1 and one with a single
+   * bound draws no bar.
    */
   annotationScoreRangesByName?: Readonly<Record<string, AnnotationScoreRange>>;
 };
@@ -75,7 +76,7 @@ const listItemCSS = css`
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
-  // A fixed line height keeps rows aligned across columns with and without deltas
+  /* A fixed line height keeps rows aligned across columns with and without deltas */
   grid-template-rows: var(--global-dimension-size-300) auto;
   align-items: center;
   row-gap: var(--global-dimension-size-25);
@@ -171,7 +172,7 @@ function ExperimentAnnotationAggregateItem({
   baseMeanScore?: number | null;
 }) {
   const annotationColor = useWordColor(config.name);
-  const { min, max } = getScoreBarScale({
+  const scale = getScoreBarScale({
     config,
     fallbackMin: scoreRange?.minScore,
     fallbackMax: scoreRange?.maxScore,
@@ -212,8 +213,7 @@ function ExperimentAnnotationAggregateItem({
         ) : (
           <ExperimentScoreBar
             score={executionState === "complete" ? meanScore : null}
-            min={min}
-            max={max}
+            scale={scale}
             color={annotationColor}
             label={barLabel}
           />

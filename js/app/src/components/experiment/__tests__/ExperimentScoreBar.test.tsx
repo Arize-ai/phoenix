@@ -31,8 +31,7 @@ async function renderScoreBar(score: number | null) {
       <ThemeProvider themeMode="light" disableBodyTheme>
         <ExperimentScoreBar
           score={score}
-          min={1}
-          max={5}
+          scale={{ min: 1, max: 5 }}
           color="red"
           label="rating mean score"
         />

@@ -69,7 +69,7 @@ describe("getScoreBarScale", () => {
     ).toEqual({ min: 0.2, max: 0.9 });
   });
 
-  it("drops a lone lower bound that is not below the default maximum of 1", () => {
+  it("has no scale for a lone config bound without a fallback for the other end", () => {
     expect(
       getScoreBarScale({
         config: {
@@ -78,7 +78,16 @@ describe("getScoreBarScale", () => {
           lowerBound: 1,
         },
       })
-    ).toEqual({ min: null, max: null });
+    ).toBeNull();
+    expect(
+      getScoreBarScale({
+        config: {
+          annotationType: "CONTINUOUS",
+          optimizationDirection: "MAXIMIZE",
+          lowerBound: 0,
+        },
+      })
+    ).toBeNull();
   });
 
   it("keeps a single-value fallback range when there is no config", () => {

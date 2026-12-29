@@ -1465,7 +1465,7 @@ function ScoreLine({
   maxScore: number | null;
   barLabel: string;
 }) {
-  const { min, max } = getScoreBarScale({
+  const scale = getScoreBarScale({
     config: annotationConfig,
     fallbackMin: minScore,
     fallbackMax: maxScore,
@@ -1496,8 +1496,7 @@ function ScoreLine({
       </span>
       <ExperimentScoreBar
         score={score}
-        min={min}
-        max={max}
+        scale={scale}
         color={barColor}
         label={barLabel}
       />

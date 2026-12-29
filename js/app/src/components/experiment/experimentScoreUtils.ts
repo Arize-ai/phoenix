@@ -14,12 +14,23 @@ export type AnnotationScoreRange = {
 };
 
 /**
+ * The range a score bar spans; a null end reads as 0 for the minimum and 1
+ * for the maximum.
+ */
+export type ScoreBarScale = {
+  min: number | null;
+  max: number | null;
+};
+
+/**
  * The range a score bar spans. Each end comes from the annotation config's
  * bounds, so a bar keeps its meaning across experiments, and falls back to
- * the given value when the config does not set it. A missing end reads as 0
- * for the minimum and 1 for the maximum, as the bar's percentile does. When a
- * config sets only one bound and the resulting range does not increase, the
- * fallback range alone is used, so the bar never runs backward.
+ * the given value when the config does not set it. When the config's bounds
+ * do not form an increasing range, the fallback range alone is used, so the
+ * bar never runs backward. Without a config bound or a fallback, the bar
+ * spans 0 to 1. Returns null when no range can be known, such as a config
+ * that sets only one bound and no fallback for the other end, so the caller
+ * draws no bar rather than one on a made-up scale.
  */
 export function getScoreBarScale({
   config,
@@ -29,14 +40,24 @@ export function getScoreBarScale({
   config: AnnotationOptimizationConfig | undefined;
   fallbackMin?: number | null;
   fallbackMax?: number | null;
-}): { min: number | null; max: number | null } {
+}): ScoreBarScale | null {
   const { lowerBound, upperBound } = getOptimizationBounds(config);
   const min = lowerBound ?? fallbackMin ?? null;
   const max = upperBound ?? fallbackMax ?? null;
-  if ((min ?? 0) < (max ?? 1)) {
+  if (min == null && max == null) {
+    return { min: null, max: null };
+  }
+  if (min != null && max != null && min < max) {
     return { min, max };
   }
-  return { min: fallbackMin ?? null, max: fallbackMax ?? null };
+  if (
+    fallbackMin != null &&
+    fallbackMax != null &&
+    fallbackMin <= fallbackMax
+  ) {
+    return { min: fallbackMin, max: fallbackMax };
+  }
+  return null;
 }
 
 /**
