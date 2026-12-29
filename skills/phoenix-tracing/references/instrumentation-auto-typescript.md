@@ -6,6 +6,7 @@ Automatically create spans for LLM calls without code changes.
 
 - **LLM SDKs:** OpenAI
 - **Frameworks:** LangChain
+- **Decision models:** TypeSafe AI (`typesafe`, DECISION spans; see `span-decision.md`)
 - **Install:** `npm install @arizeai/openinference-instrumentation-{name}`
 - **Vercel AI SDK:** not an instrumentation — registered separately, see below
 
@@ -37,6 +38,22 @@ registerInstrumentations({ instrumentations: [instrumentation] });
 ```
 
 **Why:** ESM imports are hoisted before `register()` runs.
+
+**TypeSafe AI (ESM):** the SDK has no default export, so pass its module namespace:
+
+```typescript
+import { register, registerInstrumentations } from "@arizeai/phoenix-otel";
+import { TypeSafeInstrumentation } from "@arizeai/openinference-instrumentation-typesafe";
+import * as TypeSafe from "@typesafe-ai/sdk";
+
+register({ projectName: "my-app" });
+
+const instrumentation = new TypeSafeInstrumentation();
+instrumentation.manuallyInstrument(TypeSafe);
+registerInstrumentations({ instrumentations: [instrumentation] });
+
+const client = new TypeSafe.TypeSafeClient();
+```
 
 ## Vercel AI SDK (v7+)
 
