@@ -16,10 +16,9 @@
 
 
 
-
 Daytona provides organizations as a way to group resources and enable collaboration. Users can work individually in their personal organization or together in a collaborative organization.
 
-Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard) to manage your organizations, or use the [API](../api/README.md#daytona/tag/organizations) to manage them programmatically.
+Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard) to manage your organizations, or use the [API](../api/organizations.md) to manage them programmatically.
 
 ## Personal vs Collaborative
 
@@ -39,14 +38,14 @@ Users can switch between their personal and collaborative organizations by using
 
 ## Create organization
 
-Daytona provides options to create organizations in [Daytona Dashboard ↗](https://app.daytona.io/dashboard/) or programmatically using the [API](../api/README.md#daytona/tag/organizations).
+Daytona provides options to create organizations in [Daytona Dashboard ↗](https://app.daytona.io/dashboard/) or programmatically using the [API](../api/organizations.md).
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/)
 2. Expand the dropdown at the top-left corner of the sidebar to view your organizations
-3. Click <Button>Create Organization</Button>
+3. Click **Create Organization**
 4. Enter the organization name
 5. Select a [region](../python-sdk/regions.md)
-6. Click <Button>Create</Button>
+6. Click **Create**
 
 **API:**
 
@@ -90,9 +89,9 @@ Leave an organization.
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/)
 2. Expand the dropdown at the top-left corner of the sidebar to view your organizations
 3. Select the organization you want to leave
-4. Click <Button>Settings</Button> in the sidebar
-5. Click <Button>Leave Organization</Button>
-6. Confirm by clicking <Button>Leave</Button>
+4. Click **Settings** in the sidebar
+5. Click **Leave Organization**
+6. Confirm by clicking **Leave**
 
 **API:**
 
@@ -109,9 +108,9 @@ Delete an organization.
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/)
 2. Expand the dropdown at the top-left corner of the sidebar to view your organizations
 3. Select the organization you want to delete
-4. Click <Button>Settings</Button> in the sidebar
-5. Click <Button>Delete Organization</Button>
-6. Confirm the deletion by typing the organization name and clicking <Button>Delete</Button>
+4. Click **Settings** in the sidebar
+5. Click **Delete Organization**
+6. Confirm the deletion by typing the organization name and clicking **Delete**
 
 **API:**
 
@@ -229,7 +228,7 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/users' \
 Invite a new user to an organization.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/members)
-2. Click <Button>Invite Member</Button>
+2. Click **Invite Member**
 3. Enter the email address of the user you want to invite
 4. [Select a role](#roles) for the new user. If you select the **`Member`** role, define their [assignments](#role-assignments)
 
@@ -252,8 +251,8 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/invitations' \
 Remove a user from an organization.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/members)
-2. Click <Button>Remove</Button> next to the user you want to remove
-3. Confirm the removal by clicking <Button>Remove</Button>
+2. Click **Remove** next to the user you want to remove
+3. Confirm the removal by clicking **Remove**
 
 **API:**
 
@@ -269,8 +268,8 @@ Update the access of a member in an organization.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/members)
 2. Click the three-dot menu on the member row
-3. Click <Button>Change Role</Button> or <Button>Manage Assignments</Button>
-4. Update the role or assignments and click <Button>Save</Button>
+3. Click **Change Role** or **Manage Assignments**
+4. Update the role or assignments and click **Save**
 
 **API:**
 
@@ -316,7 +315,7 @@ Accept a pending organization invitation.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/)
 2. Click your profile at the bottom-left of the sidebar
-3. Click <Button>Invitations</Button>
+3. Click **Invitations**
 4. Click the checkmark button on the invitation row
 
 **API:**
@@ -335,9 +334,9 @@ Decline a pending organization invitation.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/)
 2. Click your profile at the bottom-left of the sidebar
-3. Click <Button>Invitations</Button>
+3. Click **Invitations**
 4. Click the X button on the invitation row
-5. Confirm by clicking <Button>Decline</Button>
+5. Confirm by clicking **Decline**
 
 **API:**
 
@@ -365,8 +364,8 @@ Update an invitation for an organization.
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/members)
 2. Scroll to the **Invitations** table
 3. Click the three-dot menu on the invitation row
-4. Click <Button>Edit</Button>
-5. Update the role or assignments and click <Button>Update</Button>
+4. Click **Edit**
+5. Update the role or assignments and click **Update**
 
 **API:**
 
@@ -389,8 +388,8 @@ Cancel an invitation for an organization.
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/members)
 2. Scroll to the **Invitations** table
 3. Click the three-dot menu on the invitation row
-4. Click <Button>Cancel</Button>
-5. Confirm by clicking <Button>Confirm</Button>
+4. Click **Cancel**
+5. Confirm by clicking **Confirm**
 
 **API:**
 
@@ -455,7 +454,6 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/usage' \
 ### Legacy telemetry configuration
 
 The experimental configuration endpoint rejects the `otel` field. Use [Update OTEL configuration](#update-otel-configuration) to configure collector endpoints and authentication headers.
-
 
 ## OpenTelemetry configuration
 

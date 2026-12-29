@@ -1,5 +1,4 @@
 
-
 ## ObjectStorage
 
 ObjectStorage class for interacting with object storage services.
@@ -56,7 +55,6 @@ Upload a file or directory to object storage.
 - `Promise<string>` - The hash of the uploaded file or directory.
 
 ***
-
 
 ## ObjectStorageConfig
 

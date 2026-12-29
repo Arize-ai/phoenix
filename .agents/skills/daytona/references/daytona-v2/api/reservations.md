@@ -176,7 +176,7 @@ Reserves up to 100 Macs of one model in one region. Each Mac has its own reserva
 | 200 | The reservation | [MacReservation](./schemas.md#macreservation) (`application/json`) |
 | 400 | The request body is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 403 | The required permission is missing (`FORBIDDEN`). macOS reservations are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The required permission is missing, or the reservation belongs to another project (`FORBIDDEN`). macOS reservations are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Reservation not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The reservation has ended or failed (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -210,7 +210,7 @@ Extends an active reservation on the same Mac by one or more periods. An empty b
 | 400 | The idempotency key, number of periods, or request body is invalid, or multiple periods are unavailable in this region (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`). The project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`). The organization's balance is too low (`INSUFFICIENT_BALANCE`). The charge did not succeed (`CHARGE_FAILED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 403 | The required permission is missing (`FORBIDDEN`). macOS reservations are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The required permission is missing, or the reservation belongs to another project (`FORBIDDEN`). macOS reservations are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Reservation not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The reservation is not active or another renewal is still pending (`CONFLICT`). The key already requested a different number of periods (`IDEMPOTENCY_KEY_REUSED`). Another request already extended the reservation (`CONFLICT`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |

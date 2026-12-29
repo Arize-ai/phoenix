@@ -131,7 +131,7 @@ Images are returned newest first. Deprecated: use `GET /images/search` to list t
 
 ### Request Body
 
-Build request. `application/json` carries a registry or named source, an inline Dockerfile, or the `context_upload_id` of a build context uploaded with `POST /build-contexts`; `multipart/form-data` carries a build context of up to 64 MiB, with the fields `name`, optional `dockerfile` (a path within the context), `region_id`, `cpu_arch`, and the file field `context` (a build-context tar).
+Build request. `application/json` carries a registry or named source, an inline Dockerfile, or the `context_upload_id` of a build context uploaded with `POST /build-contexts`; `multipart/form-data` carries a build context of up to 64 MiB, with the fields `name`, optional `dockerfile` (a path within the context), `region_id`, `cpu_arch`, `create_timeout_seconds`, and the file field `context` (a build-context tar).
 
 `application/json`: [CreateImageRequest](./schemas.md#createimagerequest)
 
@@ -139,6 +139,7 @@ Build request. `application/json` carries a registry or named source, an inline 
 |-------|------|----------|-------------|
 | `context_upload_id` | string (uuid) \| null | No | A `ready` build-context upload from `POST /build-contexts` to build: the Dockerfile at the upload's `dockerfile` path, with the uploaded archive as its context. The image must be created in the upload's region. Mutually exclusive with `source` and `dockerfile`. |
 | `cpu_arch` | string \| null | No | The CPU architecture: `amd64` or `arm64`. Omit it to use the region default. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds the build may wait for a builder, at most the deployment's build queue limit. Defaults to that limit; `-1` uses it too. |
 | `dockerfile` | string \| null | No | An inline, self-contained Dockerfile body to build. Local files cannot be used with `COPY` or `ADD`; use `multipart/form-data` to upload a build context. Mutually exclusive with `source`. |
 | `idle_expiry_seconds` | integer (int64) \| null | No | The idle-retention window in seconds for an anonymous image: the image is deleted once this long has passed without a sandbox being created from it, and every create from the image restarts the clock. Allowed only without `name`; a named image is permanent, and `idle_expiry_seconds` with `name` is a `400`. Omitted or `-1` uses the maximum, 7 days by default; `1` up to that maximum sets the window. Reusing an anonymous image only extends its retention. Promote it to keep it. `0`, values below `-1`, and values above the maximum answer `400 IDLE_OUT_OF_RANGE`, whose body carries `max`. |
 | `name` | string \| null | No | The project-unique image name. Omit it to create an anonymous image. |
@@ -151,6 +152,7 @@ Build request. `application/json` carries a registry or named source, an inline 
 |-------|------|----------|-------------|
 | `context` | string (binary) | Yes | The build-context tar, at most 64 MiB. Upload a larger context, up to 1 GiB, with `POST /build-contexts` and build it with `context_upload_id`. |
 | `cpu_arch` | string \| null | No | The CPU architecture: `amd64` or `arm64`. Omit it to use the region default. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds the build may wait for a builder, at most the deployment's build queue limit. Defaults to that limit; `-1` uses it too. |
 | `dockerfile` | string \| null | No | Path of the Dockerfile within the context. Defaults to `Dockerfile`. |
 | `idle_expiry_seconds` | integer (int64) \| null | No | The idle retention window in seconds for an anonymous image. Omitted or -1 uses the server maximum. Reuse only extends retention; promote to keep it. |
 | `name` | string \| null | No | The project-unique image name. Omit it to create an anonymous image. |
@@ -161,7 +163,7 @@ Build request. `application/json` carries a registry or named source, an inline 
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: a new image build, an identical named import replay (same image id and current pending/building/ready status, no new job), or a failed identical named import retry (same image id, reset to pending with a new job after build admission) | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
-| 400 | The request body or target region is invalid (`BAD_REQUEST`), or the image name starts with a resource id prefix (`IMAGE_NAME_RESERVED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The request body or target region is invalid (`BAD_REQUEST`), the image name starts with a resource id prefix (`IMAGE_NAME_RESERVED`), or the create timeout is out of range (`CREATE_TTL_OUT_OF_RANGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The request would start a new Dockerfile build, and the organization is suspended (`ORG_SUSPENDED`) or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -431,7 +433,7 @@ Prepares a macOS image at another disk size, so that a sandbox created from the 
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). macOS image disk sizes are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Image not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The image is not a ready macOS image of the project, or has too many layers to be prepared (`CONFLICT`). For a smaller size, the image has not been converted to a disk stack yet, or no Mac of the organization's reservations can shrink an image yet (`CONFLICT`). Another request is preparing the image at this disk size; retry (`CONFLICT`). The organization has no Mac reservation in the region a sandbox created from the image would use (`NO_ACTIVE_RESERVATION`). The Macs of the organization have no space for the preparation (`NO_FREE_SLOT`), or the Mac with space is low on free disk space (`MAC_DISK_FULL`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The image is not a ready macOS image of the project, or has too many layers to be prepared (`CONFLICT`). For a smaller size, the image has not been converted to a disk stack yet, or no Mac of the organization's reservations can shrink an image yet (`CONFLICT`). Another request is preparing the image at this disk size; retry (`CONFLICT`). The organization has no Mac reservation in the region a sandbox created from the image would use (`NO_ACTIVE_RESERVATION`). The Macs of the organization have no space for the preparation, or its reservation still waits for a replacement Mac (`NO_FREE_SLOT`), or the Mac with space is low on free disk space (`MAC_DISK_FULL`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | The preparation cannot start now (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 

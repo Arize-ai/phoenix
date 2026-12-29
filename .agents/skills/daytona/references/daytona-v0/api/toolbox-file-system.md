@@ -316,8 +316,6 @@ Parent directories are created if missing; an existing file is overwritten.
 
 ### Request Body
 
-Schema: **UploadFile_request**
-
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `file` | string (binary) | No | File to upload (multipart/form-data) |

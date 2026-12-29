@@ -1,5 +1,4 @@
 
-
 Daytona provides a browser-based web terminal for interacting with your sandboxes. The web terminal allows you to run commands, view files, and debug directly from your browser without installing any local tools.
 
 - **Remote command execution**: run shell commands directly in your sandbox
@@ -87,6 +86,7 @@ What that credential is depends on the URL type:
 
 - A [signed preview URL](../python-sdk/preview.md#signed-preview-url) carries its token in the URL. Anyone holding the URL can use the terminal without signing in to Daytona until it expires or is revoked. Terminal URLs opened from the Dashboard are signed preview URLs.
 - A [standard preview URL](../python-sdk/preview.md#standard-preview-url) requires its preview token, sent in the `x-daytona-preview-token` header. Anyone holding that token can use the terminal, and the token cannot be revoked.
+
 > **Warning:**
 > The web terminal provides full shell access to your sandbox. Treat terminal URLs and preview tokens with the same care as SSH credentials, and do not share them with untrusted parties.
 

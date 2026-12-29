@@ -11,7 +11,6 @@
 
 
 
-
 ## CodeRunParams
 
 Parameters for code execution.
@@ -818,7 +817,6 @@ Sends input data to a command executed in a session.
 - `Promise<void>`
 
 ***
-
 
 ## SessionCommandLogsResponse
 

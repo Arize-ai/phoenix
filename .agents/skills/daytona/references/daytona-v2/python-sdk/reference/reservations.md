@@ -4,6 +4,7 @@
 
 - [ReservationsService](#reservationsservice)
 - [AsyncReservationsService](#asyncreservationsservice)
+- [MacReservationSoftware](#macreservationsoftware)
 - [MacReservation](#macreservation)
 - [MacReservationBatch](#macreservationbatch)
 - [MacResources](#macresources)
@@ -12,6 +13,7 @@
 - [MacReservationStatus](#macreservationstatus)
 - [MacReservationEndReason](#macreservationendreason)
 - [MacReservationOrigin](#macreservationorigin)
+- [MacReservationFeature](#macreservationfeature)
 
 ## ReservationsService
 
@@ -293,6 +295,27 @@ Turning it on needs macOS access enabled for the organization;
 turning it off works without it, so an organization can stop a reservation
 renewing. Raises `ConflictError` when the reservation is no longer live.
 
+## MacReservationSoftware
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MacReservationSoftware()
+```
+
+The software on a reservation's Mac, as the Mac last reported it.
+
+`version` is the Daytona release the software belongs to; builds between
+two releases report the same version, and `build_sha` tells them apart.
+Each is `None` when the Mac did not report it.
+
+**Attributes**:
+
+- `features` _tuple\[MacReservationFeature, ...\]_
+- `raw_features` _tuple\[str, ...\]_
+- `version` _Optional\[str\] = None_
+- `build_sha` _Optional\[str\] = None_
+- `built_at` _Optional\[datetime\] = None_
+
 ## MacReservation
 
 ```python
@@ -330,6 +353,7 @@ class MacReservation()
 - `renewal_error` _Optional\[str\] = None_
 - `auto_renew_when_empty` _Optional\[bool\] = None_
 - `term_days` _Optional\[int\] = None_
+- `software` _Optional\[MacReservationSoftware\] = None_
 
 ## MacReservationBatch
 
@@ -413,4 +437,10 @@ MacReservationEndReason = Literal['expired', 'released', 'charge_failed', 'not_a
 
 ```python
 MacReservationOrigin = Literal['explicit', 'auto', 'unknown']
+```
+
+## MacReservationFeature
+
+```python
+MacReservationFeature = Literal['network_policy', 'outbound_proxy', 'outbound_proxy_credentials', 'outbound_proxy_identity', 'passthrough_domains', 'identity_tokens', 'identity_fetch', 'ca_certificates', 'unknown']
 ```

@@ -1,5 +1,4 @@
 
-
 ## PtyHandle
 
 PTY session handle for managing a single PTY session.

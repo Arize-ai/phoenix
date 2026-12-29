@@ -9,6 +9,7 @@
 | Name | In | Type | Required | Description |
 |------|-----|------|----------|-------------|
 | `X-Daytona-Organization-ID` | header | string | No | Use with JWT to specify the organization ID |
+| `regionId` | query | string | No | Region the build context will be used in. When that region has its own build-context bucket, the returned credentials target it; otherwise they target the Daytona-hosted bucket. |
 
 ### Responses
 

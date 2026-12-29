@@ -15,7 +15,6 @@
 
 
 
-
 ## Daytona
 
 Main class for interacting with the Daytona API.
@@ -335,7 +334,6 @@ between listing and fetching its node details is skipped.
 **Parameters**:
 
 - `query?` _ListSandboxesQuery_ - Optional filters, sorting, and per-page size.
-
 
 ##### Returns
 

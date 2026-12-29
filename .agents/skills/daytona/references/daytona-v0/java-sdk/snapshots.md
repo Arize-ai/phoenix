@@ -19,7 +19,6 @@
 
 
 
-
 Snapshots are persistent, point-in-time captures of sandbox state, including the filesystem, installed packages, dependencies, and settings. A snapshot saves a sandbox's state so you can restore it later, and any number of new sandboxes can start from the same snapshot.
 
 Daytona provides default snapshots for creating sandboxes. You can also create snapshots from images, capture the state of existing sandboxes, or create warm pools for a snapshot:
@@ -44,9 +43,9 @@ Daytona provides default snapshots for creating sandboxes. You can also create s
 | **`windows-large`**     | 4        | 16GiB      | 50GiB       |         | Windows           |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
+2. Click **Create Sandbox**
 3. Select a **`snapshot`**
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -123,11 +122,11 @@ Keep third-party credentials out of Dockerfiles, image environment variables, co
 Provisioning requires `manage:secrets`; mounting an existing name requires `write:sandboxes`, not `manage:secrets`. Runtime Secrets do not authenticate image builds or registry pulls. Configure [private registries](#snapshots-from-private-registries) separately.
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
-2. Click <Button>Create Snapshot</Button>
+2. Click **Create Snapshot**
 3. Enter the snapshot **`name`** and **`image`** of any publicly accessible image or container registry
     - **Snapshot name**: identifier used to reference the snapshot
     - **Snapshot image**: base image for the snapshot, must include either a tag or a digest (e.g., **`ubuntu:22.04`**); the **`latest`**/**`lts`**/**`stable`** tags are not supported
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 **Python:**
 
@@ -234,6 +233,7 @@ VM snapshots are used to create [VM sandboxes](./sandboxes.md#vm-sandboxes). VM 
 **Linux VM:**
 
 Create a Linux VM snapshot.
+
 > **Note:**
 > Linux VM snapshots must be created from an existing image reference. Dockerfile and [declarative image](./declarative-builder.md) builds are not supported for the Linux VM sandbox class and fail during the build step. To use a custom image, push it to a public or [private registry](#snapshots-from-private-registries) and create the snapshot from that image, or [create a snapshot from a sandbox](#create-snapshot-from-sandbox).
 
@@ -265,7 +265,7 @@ Create a GPU snapshot. GPU snapshots are used to create [GPU sandboxes](./sandbo
 GPU snapshots on shared regions belong to the [earth region](./regions.md#earth-region). Daytona selects the shared region, ignores the requested `regionId`, and reports `earth` in the snapshot `regionIds`. GPU snapshots on dedicated and custom regions keep their real region ID.
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
-2. Click <Button>Create Snapshot</Button>
+2. Click **Create Snapshot**
 3. Enter the snapshot **`name`** and **`image`**
 4. Select the **`Allocate GPU`** checkbox
 5. Specify the **`GPU type`**(s):
@@ -280,7 +280,7 @@ GPU snapshots on shared regions belong to the [earth region](./regions.md#earth-
     - **`NVIDIA L40S`**
     - **`AMD Instinct MI355X`**
 
-6. Click <Button>Create</Button>
+6. Click **Create**
 
 ```java
 import io.daytona.sdk.Daytona;
@@ -369,7 +369,7 @@ Create a snapshot from images from private container registries.
 Registry credentials configure Daytona's image pull, not requests from running sandbox code. Sandbox [Secrets](./secrets.md) do not replace these registry settings or supply build-time credentials.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.io/dashboard/registries)
-2. Click <Button>Add Registry</Button> and select your provider:
+2. Click **Add Registry** and select your provider:
 
     - [Docker Hub](#docker-hub)
     - [Google Artifact Registry](#google-artifact-registry)
@@ -378,7 +378,7 @@ Registry credentials configure Daytona's image pull, not requests from running s
 
 3. Enter the required fields
 4. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
-5. Click <Button>Create Snapshot</Button>
+5. Click **Create Snapshot**
 6. Enter the snapshot **`name`** and the full **`image`** reference, including the registry host and repository (e.g. **`my-registry.com/<repo>/custom-alpine:3.21`**)
 
 #### Docker Hub
@@ -386,7 +386,7 @@ Registry credentials configure Daytona's image pull, not requests from running s
 Create a snapshot from Docker Hub images.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.io/dashboard/registries)
-2. Click <Button>Add Registry</Button> and select the **Docker Hub** tab
+2. Click **Add Registry** and select the **Docker Hub** tab
 3. Input the following fields:
    - **Username**: your Docker Hub username (the account with access to the image)
    - **Personal Access Token**: a [Docker Hub PAT](https://docs.docker.com/security/access-tokens/); not your account password
@@ -400,7 +400,7 @@ Create a snapshot from Docker Hub images.
 Create a snapshot from images from Google Artifact Registry.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.io/dashboard/registries),
-2. Click <Button>Add Registry</Button> and select the **Google** tab
+2. Click **Add Registry** and select the **Google** tab
 2. Input the following fields:
    - **Registry URL**: the base URL for your region
 
@@ -418,7 +418,7 @@ Create a snapshot from images from Google Artifact Registry.
 Create a snapshot from images from GitHub Container Registry.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.io/dashboard/registries),
-2. Click <Button>Add Registry</Button> and select the **GitHub** tab
+2. Click **Add Registry** and select the **GitHub** tab
 2. Input the following fields:
    - **GitHub Username**: the account with access to the image
    - **Personal Access Token**: a [GitHub PAT](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with **`read:packages`** scope (and **`write:packages`** / **`delete:packages`** for pushing or deleting)
@@ -483,14 +483,14 @@ Daytona pulls private ECR images via cross-account IAM role assumption. You crea
     ```
 
 2. Go to [Daytona Registries ↗](https://app.daytona.io/dashboard/registries)
-3. Click <Button>Add Registry</Button> and select the **Amazon ECR** tab
+3. Click **Add Registry** and select the **Amazon ECR** tab
 4. Input the following fields:
    - **Registry URL**: **`<account_id>.dkr.ecr.<region>.amazonaws.com`**
    - **Role ARN**: the role you created in step 1
 
    Password is not used for ECR. Daytona resolves credentials server-side by assuming the role you created in step 1, using your organization ID as the **`AssumeRole ExternalId`**.
 5. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
-6. Click <Button>Create Snapshot</Button>
+6. Click **Create Snapshot**
 7. Enter the snapshot **`name`** and the full **`image`** reference
 
     **`<account_id>.dkr.ecr.<region>.amazonaws.com/<repo>/<image>:<tag>`**
@@ -530,6 +530,7 @@ Alternatively, use the `--dockerfile` flag under `create` to pass the path to th
 ```bash
 daytona-v0 snapshot create my-awesome-snapshot --dockerfile ./Dockerfile
 ```
+
 > **Note:**
 > Dockerfile builds are not supported for [VM snapshots](#vm-snapshots). For Linux VM snapshots, push the built image to a registry and create the snapshot from the image reference.
 
@@ -557,7 +558,7 @@ Daytona v0 snapshots automatically become inactive after 2 weeks of not being us
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the three dots at the end of the row for the snapshot you want to activate
-3. Click <Button>Activate</Button>
+3. Click **Activate**
 
 ```java
 daytona.snapshot().activate("my-awesome-snapshot");
@@ -571,7 +572,7 @@ Deactivated snapshots are not available for new sandboxes. Deactivating a snapsh
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the three dots at the end of the row for the snapshot you want to deactivate
-3. Click <Button>Deactivate</Button>
+3. Click **Deactivate**
 
 **API:**
 
@@ -589,7 +590,7 @@ Deleted snapshots cannot be recovered. Deleting a snapshot also deletes its [war
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the three dots at the end of the row for the snapshot you want to delete
-3. Click <Button>Delete</Button>
+3. Click **Delete**
 
 ```java
 daytona.snapshot().delete(daytona.snapshot().get("my-awesome-snapshot").getId());
@@ -652,6 +653,7 @@ Agents can interact with these services since they run within the same sandbox e
 - Build and test containerized applications
 - Deploy microservices and their dependencies
 - Create isolated development environments with full container orchestration
+
 > **Note:**
 > Docker-in-Docker sandboxes require additional resources due to the Docker daemon overhead. Consider allocating at least 2 vCPU and 4GiB of memory for optimal performance.
 

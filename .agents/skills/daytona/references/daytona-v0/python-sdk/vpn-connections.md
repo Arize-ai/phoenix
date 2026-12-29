@@ -7,7 +7,6 @@
 
 
 
-
 VPN connections are a way to connect your Daytona sandboxes to private networks. By establishing a VPN connection, your sandbox can access resources in the private network, such as internal APIs, databases, and staging environments, at their private addresses. Depending on the provider, other devices on the network can also access the sandbox.
 
 This integration enables communication between your development environment and existing infrastructure, allowing you to give agents access to private services, test applications against services within the private network, access shared development resources, and collaborate with team members.
@@ -20,8 +19,10 @@ Daytona supports the following network providers:
 | [OpenVPN](#openvpn)     | Client-server VPN: the sandbox connects to an OpenVPN server                     | Depends on the server configuration      |
 | [Netbird](#netbird)     | Mesh VPN: the sandbox joins the network as a device                              | Yes                                      |
 | [Twingate](#twingate)   | Zero trust network access: the sandbox reaches only the Resources assigned to it | No                                       |
+
 > **Note:**
 > For connecting to a private network, you need to [create or access your Daytona sandbox](./sandboxes.md), **have access to your network provider credentials**, and be on [**Tier 3** or higher](../platform/limits.md#resources).
+
 > **Caution: VPN credentials are available inside the sandbox**
 > The VPN clients need their real enrollment keys, certificates, or service-key files. Daytona [Secrets](./secrets.md#substitution-scope) substitute HTTPS headers, not native VPN authentication, local certificate operations, or credential files.
 >
@@ -164,8 +165,8 @@ Once the connection is established and authentication is complete, the sandbox w
 Using an auth key provides a non-interactive way to connect your Daytona sandbox to Tailscale, making it suitable for automated scripts, CI/CD pipelines, or any scenario where manual browser interaction is not available.
 
 1. Access your [Tailscale admin console ↗](https://login.tailscale.com/admin/machines)
-2. Click <Button>Add device</Button> and select <Button>Linux server</Button>
-3. Apply the configuration and click <Button>Generate install script</Button>
+2. Click **Add device** and select **Linux server**
+3. Apply the configuration and click **Generate install script**
 
 This will generate a script that you can use to install Tailscale and connect to the Tailscale network.
 
@@ -302,6 +303,7 @@ Daytona provides multiple ways to connect to a Daytona sandbox with an OpenVPN n
 - [Connect with web terminal](#openvpn-web-terminal)
 
 OpenVPN uses a client-server model where your Daytona sandbox acts as a client connecting to an OpenVPN server. This approach is suitable for connecting to existing corporate VPNs, accessing resources behind firewalls, or integrating with infrastructure that already uses OpenVPN.
+
 > **Note:**
 > Connecting a Daytona sandbox to OpenVPN network requires a [client configuration file](#openvpn-client-configuration-file).
 
@@ -623,7 +625,7 @@ This integration makes your sandbox appear as a device within your Netbird netwo
 Using a Netbird setup key provides a non-interactive way to connect your Daytona sandbox to Netbird, making it suitable for automated scripts, CI/CD pipelines, or any scenario where manual browser interaction is not available.
 
 1. Access your [Netbird dashboard ↗](https://app.netbird.io/)
-2. Click <Button>Setup Keys</Button>
+2. Click **Setup Keys**
 3. Create a new setup key or use an existing one
 
 The following snippets demonstrate connecting to a Netbird network using a setup key.
@@ -811,9 +813,9 @@ The Twingate Client connects to your Connector peer-to-peer when it can. If a di
 Using a Twingate service key provides a non-interactive way to connect your Daytona sandbox to Twingate, making it suitable for automated scripts, CI/CD pipelines, or any scenario where manual browser interaction is not available.
 
 1. Access your Twingate Admin Console and go to **Team** → **Services**
-2. Click <Button>Create Service Account</Button>
-3. Click <Button>Generate Key</Button> and save the service key to a file. Twingate shows the key only once.
-4. Click <Button>Add Resource</Button> and assign the Resources the sandbox should reach
+2. Click **Create Service Account**
+3. Click **Generate Key** and save the service key to a file. Twingate shows the key only once.
+4. Click **Add Resource** and assign the Resources the sandbox should reach
 
 For more information, see the [Twingate Services documentation ↗](https://www.twingate.com/docs/services).
 

@@ -1,5 +1,4 @@
 
-
 Every Daytona sandbox runs in a **region**: a geographic or logical grouping of compute infrastructure. When creating a sandbox, you can target a specific region. Shared GPU placement follows the [Earth region](#earth-region) rules below.
 
 ## Shared regions
@@ -48,6 +47,7 @@ The earth region ID appears in:
 ## Dedicated regions
 
 Dedicated regions are managed by Daytona and provisioned exclusively for an organization. The infrastructure is not shared with other organizations, and Daytona operates it as a managed service.
+
 > **Note:**
 > Contact [sales@daytona.io](mailto:sales@daytona.io) to set up a dedicated region for your organization.
 

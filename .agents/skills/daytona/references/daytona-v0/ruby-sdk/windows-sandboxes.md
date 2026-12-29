@@ -13,7 +13,6 @@
 
 
 
-
 Daytona provides **Windows sandboxes** for AI agents that need a Windows operating system. Each Windows sandbox runs its own Windows kernel with a dedicated filesystem, network stack, and allocated vCPU, RAM, and disk.
 
 Agents and developers can install software, run Windows applications, run commands in the command prompt or PowerShell, and control the desktop through Computer Use.
@@ -26,6 +25,7 @@ Agents and developers can install software, run Windows applications, run comman
 | **Snapshot**            | A pre-configured template that new sandboxes start from.                                                                     |
 | **Toolbox**             | The Daytona daemon inside the sandbox that serves file, Git, process, and Computer Use requests.                              |
 | **Shell**               | The program the toolbox runs commands with. The command prompt by default, or PowerShell when configured.                    |
+
 > **Note: Access**
 > Windows sandboxes are available to [Tier 3 and higher organizations](../platform/limits.md#tiers). <br /> Contact [support@daytona.io](mailto:support@daytona.io) to request access.
 
@@ -56,9 +56,9 @@ Create a Windows sandbox.
 Create a Windows sandbox from a default snapshot. The snapshot sets the sandbox resources.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a Windows <Button>Snapshot</Button>: **`windows-small`**, **`windows-medium`**, or **`windows-large`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a Windows **Snapshot**: **`windows-small`**, **`windows-medium`**, or **`windows-large`**
+4. Click **Create**
 
 ```ruby
 require 'daytona'
@@ -74,14 +74,14 @@ sandbox = daytona.create(
 Create a Windows sandbox from your own snapshot. Windows snapshots are created from an existing Windows sandbox: create a sandbox from a default Windows snapshot, install and configure what you need, then create a [filesystem snapshot](#filesystem-snapshot) or a [memory snapshot](#memory-snapshot) from it. New sandboxes created from that snapshot start with the same environment.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a Windows <Button>Snapshot</Button>: **`windows-small`**, **`windows-medium`**, or **`windows-large`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a Windows **Snapshot**: **`windows-small`**, **`windows-medium`**, or **`windows-large`**
+4. Click **Create**
 5. Install and configure the software you need in the sandbox
 6. Stop the sandbox and create a snapshot from it, for example **`my-windows-snapshot`**
-7. Click <Button>Create Sandbox</Button>
-8. Select the <Button>Snapshot</Button> **`my-windows-snapshot`**
-9. Click <Button>Create</Button>
+7. Click **Create Sandbox**
+8. Select the **Snapshot** **`my-windows-snapshot`**
+9. Click **Create**
 
 ```ruby
 require 'daytona'
@@ -271,8 +271,8 @@ Stopping shuts down the virtual machine while preserving the filesystem. Memory 
 Start a sandbox.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click the stop icon <Button>⏹</Button> next to the sandbox you want to stop
-3. Click the start icon <Button>▶</Button> next to the sandbox you want to start
+2. Click the stop icon **⏹** next to the sandbox you want to stop
+3. Click the start icon **▶** next to the sandbox you want to start
 
 ```ruby
 sandbox.stop
@@ -304,7 +304,7 @@ Daytona tracks the parent-child relationship in a fork tree, so you can trace a 
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
 2. Click the three-dot menu (**⋮**) next to the started Windows sandbox you want to fork
-3. Select <Button>Fork</Button>
+3. Select **Fork**
 
 ```ruby
 forked = sandbox.fork(name: 'my-forked-sandbox')
@@ -313,11 +313,12 @@ forked = sandbox.fork(name: 'my-forked-sandbox')
 ### Delete
 
 Delete a sandbox.
+
 > **Note:**
 > By default delete is fire-and-forget: it returns as soon as the API accepts the deletion request, without waiting for the sandbox to be destroyed. Pass the `wait` flag to block until the sandbox reaches the destroyed state.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Delete</Button> next to the sandbox you want to delete
+2. Click **Delete** next to the sandbox you want to delete
 
 ```ruby
 sandbox.delete

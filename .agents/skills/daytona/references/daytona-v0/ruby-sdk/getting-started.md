@@ -1,120 +1,82 @@
-## Contents
 
-- Get started
-- Next steps
-- Reference
-- See Also
+Daytona is the secure and elastic cloud infrastructure built for autonomous agents.
 
+Daytona provides **computers for agents** — [sandboxes](./sandboxes.md) — containers and virtual machines with a dedicated filesystem, network stack, and allocated vCPU, RAM, and disk.
 
+Sandboxes are the core component of the Daytona platform and provide compute for agents. A sandbox is an isolated computer that an agent uses to run code, edit files, and use its tools. Built on OCI/Docker compatibility and massive parallelization, sandboxes deliver consistent, predictable runtimes for AI, autonomous agents, and reinforcement learning.
 
-
-Daytona is a secure and elastic infrastructure for running AI-generated code.
-
-Daytona provides **full composable computers** — [sandboxes](./sandboxes.md) — with complete isolation, a dedicated kernel, filesystem, network stack, and allocated vCPU, RAM, and disk.
-
-Sandboxes are the core component of the Daytona platform, spinning up in under 90ms from code to execution and running any code in Python, TypeScript, and JavaScript. Built on OCI/Docker compatibility, massive parallelization, and unlimited persistence, sandboxes deliver consistent, predictable environments for AI, agent and reinforcement learning workflows.
-
-Agents and developers interact with sandboxes programmatically using the SDKs, API, and CLI.
-> **Tip: Daytona v2**
-> Daytona v2 is the next version of the Daytona platform: [daytona.com/docs](https://www.daytona.com/docs).
->
-> Upgrading the Daytona SDKs to version 2.1.0 introduces **namespaces**:
->
-> - Daytona v0 (**`v0`**): **`daytona.v0.create()`**, **`daytona.v0.{method}()`**
->
-> To move workloads from Daytona v0 to Daytona v2, [upgrade to Daytona v2](./upgrade-to-v2.md).
->
-> - Daytona v2 (**`v2`**): **`daytona.v2.create()`**, **`daytona.v2.{method}()`**
+- [Linux](./linux-sandboxes.md): Linux containers and virtual machines for running processes, executing code, and Linux-specific tools.
+- [Windows](./windows-sandboxes.md): Windows virtual machines for running Windows applications and tooling.
+- [macOS](https://www.daytona.com/docs/macos-sandboxes)
+- [GPU](./gpu-sandboxes.md): NVIDIA and AMD GPUs for CUDA development, 3D and graphics workloads, and other GPU-accelerated compute.
 
 ## Get started
 
 **Agent Prompt:**
 
 ```text
-Help me set up Daytona in this project. Before writing any Daytona code, verify the setup:
+Set up Daytona v0 in this project. Before writing any Daytona code, verify the setup:
 
-1. Check that the Daytona SDK is installed for the language used in this project. If not, install it.
+1. Install the Daytona agent skill and use its Daytona v0 instructions for all Daytona code:
+
+    `npx skills add https://github.com/daytona/skills --skill daytona -y`
+
+    If the skill cannot be installed or does not load in this session, read https://www.daytona.com/SKILL.md instead.
+
+2. Check that the Daytona SDK is installed for the language used in this project. If not, install it.
 
     Python: `pip install "daytona[v0-sdk]>=2,<3"`
     TypeScript: `npm install @daytona/sdk@2`
     Ruby: `gem install daytona`
-    Go: `go get github.com/daytona/clients/sdk-go`
-    Java: add the `io.daytona:sdk` dependency to `build.gradle.kts` or `pom.xml`
+    Go: `go get github.com/daytona/clients/sdk-go@latest`
+    Java: add the `io.daytona:sdk:0.244.0` dependency to `build.gradle.kts` or `pom.xml`
 
-2. Check that DAYTONA_API_KEY is set in the shell environment. Do not open environment files. If not set, tell the user they need an API key and point them to https://app.daytona.io/dashboard/keys to create one.
+3. Check that DAYTONA_API_KEY is set in the shell environment. Do not open environment files. If not set, tell the user they need an API key and point them to https://app.daytona.io/dashboard/keys to create one.
 
-3. Write a script that initializes the Daytona client, creates a sandbox, runs a "Hello World" program inside it, captures the output, and deletes the sandbox. In Python and TypeScript, call every client method through the `v0` namespace, for example `daytona.v0.create()`.
+4. Write a script that initializes the Daytona client, creates a sandbox with the v0 API (`daytona.v0.create()` in Python and TypeScript, `daytona.create` in Ruby, `client.Create(ctx, nil)` in Go, `daytona.create()` in Java), runs a "Hello World" program inside it, captures the output, and deletes the sandbox. Follow the skill and https://www.daytona.com/docs/v0/quickstart.md.
 
-4. Run the script to verify the sandbox works.
+5. Run the script to verify the sandbox works.
 ```
 
-1. Create an account → [app.daytona.io](https://app.daytona.io)
-2. Get an API key → [app.daytona.io/dashboard/keys](https://app.daytona.io/dashboard/keys)
-3. Save the API key → **`DAYTONA_API_KEY`** environment variable or in a **`.env`** file.
+1. **Create an account** → [app.daytona.io](https://app.daytona.io). New accounts can create only [GPU sandboxes](./gpu-sandboxes.md) on Daytona v0. For CPU sandboxes, follow the [Daytona v2 quickstart](https://www.daytona.com/docs/quickstart).
+2. **Get an API key** → [app.daytona.io/dashboard/keys](https://app.daytona.io/dashboard/keys)
+3. **Save the API key on your trusted host** → **DAYTONA_API_KEY** environment variable, or in a **.env** file for the Python, TypeScript, and Ruby SDKs. Never upload that file into a sandbox. For supported outbound HTTPS credentials used by sandbox code, [mount organization secrets](./secrets.md#use-a-secret-in-a-sandbox) instead. Keep local-signing credentials on a trusted backend.
 
-**.env:**
-
-```bash
-DAYTONA_API_KEY=YOUR_API_KEY
-```
-
-**Bash/Zsh:**
-
-```bash
-export DAYTONA_API_KEY=YOUR_API_KEY
-```
-
-**Windows PowerShell:**
-
-```powershell
-$env:DAYTONA_API_KEY="YOUR_API_KEY"
-```
-
-4. Install the Ruby SDK
+4. **Install the Ruby SDK**
 
     ```bash
     gem install daytona
     ```
 
-5. Create a sandbox and run code
+5. **Create a sandbox and run code**
 
     ```ruby
     require 'daytona'
 
-    # Initialize the Daytona client
-    config = Daytona::Config.new(api_key: 'YOUR_API_KEY') # Replace with your API key
+    daytona = Daytona::Daytona.new
 
-    # Create the Daytona client
-    daytona = Daytona::Daytona.new(config)
-
-    # Create the Sandbox instance
     sandbox = daytona.create
 
-    # Run code
     response = sandbox.process.code_run(code: 'print("Hello World")')
     puts response.result
     ```
 
-## Next steps
-
-Daytona provides core platform resources for managing sandboxes, environments, and storage.
-
-- [Linux sandboxes](./linux-sandboxes.md): Linux container and virtual machine runtime for running processes, executing code, and Linux-specific tools.
-- [Windows sandboxes](./windows-sandboxes.md): Windows OS runtime in a virtual machine for running Windows applications and tooling.
-- [macOS sandboxes](https://www.daytona.com/docs/macos-sandboxes): macOS runtime for automating applications and desktop interactions.
-- [GPU sandboxes](./gpu-sandboxes.md): NVIDIA and AMD GPU runtime for CUDA development, 3D and graphics workloads, and other GPU-accelerated compute.
-
 ## Reference
 
-Daytona provides a comprehensive set of resources for developers and agents to get started and build on the platform. You can find the following resources in the documentation:
+Daytona provides addresses, credentials, SDKs, APIs, and machine-readable docs for developers and agents that build on the platform.
 
-- **Daytona SDKs**: [TypeScript](../typescript-sdk/README.md), [Python](../python-sdk/README.md), [Ruby](./README.md), [Go](../go-sdk/README.md), [Java](../java-sdk/README.md)
-- **Daytona APIs**: [Platform](../api/README.md#daytona) ([OpenAPI](https://www.daytona.io/docs/en/openapi.json)), [Toolbox](../api/README.md#daytona-toolbox) ([OpenAPI](https://www.daytona.io/docs/en/toolbox-openapi.json)), [Analytics](../api/README.md#daytona-analytics) ([OpenAPI](https://www.daytona.io/docs/en/analytics-openapi.json))
-- **Daytona CLI**: [Mac/Linux/Windows](../cli.md)
-- **Daytona LLMs**: [llms.txt](https://www.daytona.io/docs/llms.txt), [llms-full.txt](https://www.daytona.io/docs/llms-full.txt)
-- **Daytona Sitemap**: [sitemap-0.xml](https://www.daytona.io/docs/sitemap-0.xml)
-- **Daytona Skills**: [agent skills](../platform/agent-skills.md)
-- **Daytona Markdown**: suffix pages with **`.md`** (e.g [sandboxes.md](https://www.daytona.io/docs/en/sandboxes.md))
+| **Resource**       | **Reference**                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**      | [app.daytona.io](https://app.daytona.io)                                                                                                                                                                |
+| **API**            | [app.daytona.io/api](https://app.daytona.io/api), [Platform](../api/README.md#daytona-api) ([OpenAPI](https://www.daytona.com/docs/v0/openapi.json)), [Analytics](https://www.daytona.com/docs/v0/api/analytics) ([OpenAPI](https://www.daytona.com/docs/v0/analytics-openapi.json)) |
+| **Toolbox**        | [Toolbox](../platform/architecture.md#sandbox-daemon), [Toolbox API](../api/README.md#daytona-toolbox) ([OpenAPI](https://www.daytona.com/docs/v0/toolbox-openapi.json))                                                                         |
+| **Authentication** | [API keys](./authentication.md#get-an-api-key), [Environment variables](./authentication.md#environment-variables)                                                                              |
+| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](./windows-sandboxes.md), [macOS](https://www.daytona.com/docs/macos-sandboxes), [GPU](./gpu-sandboxes.md)                                                                 |
+| **SDKs**           | [TypeScript](../typescript-sdk/README.md), [Python](../python-sdk/README.md), [Ruby](./README.md), [Go](../go-sdk/README.md), [Java](../java-sdk/README.md)                                                       |
+| **CLI**            | [Mac/Linux/Windows](../cli.md)                                                                                                                                                                       |
+| **Skills**         | [Agent Skills](../platform/agent-skills.md)                                                                                                                                                                   |
+| **Migration**      | [Upgrade to Daytona v2](./upgrade-to-v2.md)                                                                                                                                                         |
+| **Markdown**       | Suffix any docs page with .md, for example [sandboxes.md](https://www.daytona.com/docs/v0/sandboxes.md)                                                                                                                        |
 
 ## See Also
 - [Python SDK - getting-started](../python-sdk/getting-started.md)

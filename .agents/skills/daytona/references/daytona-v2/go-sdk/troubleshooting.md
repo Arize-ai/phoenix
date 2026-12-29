@@ -126,6 +126,7 @@ Catch the class of a status to handle a whole group of failures, and the class o
 | **Client timeout**       | `ClientTimeoutError`                            | `daytona.ErrClientTimeout`, which also matches `daytona.ErrTimeout` |
 | **Closed client**        | `ClientClosedError`                             | `daytona.ErrClientClosed`                      |
 | **Terminal state before a create or a lifecycle call finishes** | `SandboxTerminalStateError`, a child of `ConflictError` | `*daytona.SandboxTerminalStateError`, which also matches `daytona.ErrConflict` |
+| **Queue timeout before a create, start, resume, or restart is placed** | `QueueTimeoutError`, a child of `SandboxTerminalStateError` and of `DaytonaTimeoutError` | `*daytona.QueueTimeoutError`, which also matches `*daytona.SandboxTerminalStateError`, `daytona.ErrConflict`, and `daytona.ErrTimeout` |
 
 ## Handle errors
 
@@ -194,7 +195,7 @@ Look up a code here to learn its cause before you match it from code. The codes 
 | **`NOT_SUPPORTED_FOR_CLASS`**          | 409        | The type of the sandbox does not support the operation, such as a pause or a snapshot.                           |
 | **`DELETE_LOCK_TIMEOUT`**              | 429        | The sandbox is busy and the delete did not start, and the delete can be retried after the delay in `retry_after_seconds`. |
 | **`STALE_PROCESS_EXIT_ACTION`**        | 412        | The `If-Match` header names a process exit action other than the armed one, which stays armed.                   |
-| **`CREATE_TTL_OUT_OF_RANGE`**          | 400        | The create timeout is out of range, and `max` states the highest value.                                          |
+| **`CREATE_TTL_OUT_OF_RANGE`**          | 400        | The create timeout of a sandbox or an image build is out of range, and `max` states the highest value.           |
 | **`DEFAULT_IMAGE_NOT_CONFIGURED`**     | 400        | The create names no image, and no default image is set.                                                          |
 | **`CREATE_BODY_TOO_LARGE`**            | 413        | The body of the create request exceeds its size limit.                                                           |
 | **`PLACEMENT_UNAVAILABLE`**            | 503        | Sandbox creation is temporarily unavailable, and the identical request with the same idempotency key can be retried. |
@@ -286,11 +287,12 @@ Look up a code here to learn its cause before you match it from code. The codes 
 | **Code**                           | **Status** | **Description**                                                                              |
 | ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
 | **`NO_ACTIVE_RESERVATION`**        | 409        | The organization has no Mac reservation in the region, and auto-reserve is off.              |
-| **`NO_FREE_SLOT`**                 | 409        | The Macs of the organization have no space for the requested size.                           |
+| **`NO_FREE_SLOT`**                 | 409        | The Macs of the organization have no space for the requested size, or the reservation still waits for a replacement Mac. |
 | **`MAC_DISK_FULL`**                | 409        | The Mac with space for the sandbox is low on free disk space.                                |
 | **`NO_MAC_AVAILABLE`**             | 409        | Auto-reserve found no Mac to reserve.                                                        |
 | **`AUTO_RESERVE_LIMIT_REACHED`**   | 409        | Auto-reserve reached the limit of auto-reserved Macs of the organization.                    |
 | **`RESERVATION_NOT_FOUND`**        | 404        | The reservation does not exist.                                                              |
+| **`RESERVATION_UNAVAILABLE`**      | 409        | The Mac of the named reservation is not starting sandboxes at the moment. Create without a reservation to use another Mac of the organization, or name another reservation. |
 | **`DISK_NOT_READY`**               | 409        | The disk of the sandbox is not ready yet, and the request can be retried later.              |
 | **`IDEMPOTENCY_KEY_REUSED`**       | 409        | The idempotency key was already used for a request with other settings, such as another size. |
 

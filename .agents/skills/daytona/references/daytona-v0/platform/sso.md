@@ -9,12 +9,12 @@
 
 
 
-
 Organization SSO (Single Sign-On) lets collaborative organizations sign members in through their own identity provider. You connect the identity provider in the Admin Portal, which Daytona opens from the SSO page, and members sign in from the regular Daytona login page. Daytona joins members to the organization on their first sign-in.
 
 The Admin Portal guides you through the setup for your identity provider step by step, with instructions and screenshots for each screen you configure on the identity provider side. Connections can use SAML or OIDC. Daytona lists the connections you configure on the SSO page.
 
 Managing SSO requires the **`manage:sso`** permission. Organization owners and members with the **SSO Admin** assignment can open the SSO page. See [roles](./organizations.md#roles).
+
 > **Note:**
 > SSO is available on the Enterprise plan for collaborative organizations. Personal organizations cannot configure SSO.
 
@@ -23,7 +23,7 @@ Managing SSO requires the **`manage:sso`** permission. Organization owners and m
 Connect an identity provider to your organization. Daytona generates a single-use Admin Portal link and opens it in a new tab.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/sso)
-2. Click <Button>Configure SSO</Button>
+2. Click **Configure SSO**
 3. Select your identity provider in the Admin Portal and follow the setup steps
 4. Complete the setup to return to the SSO page
 
@@ -45,7 +45,7 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/identity-provider
 
 ## List SSO connections
 
-List the SSO connections configured for your organization. The SSO page shows them under **SSO connections**. Daytona reads the connections from the Admin Portal and displays them read-only. To change a connection, click <Button>Configure SSO</Button> and make the change in the Admin Portal.
+List the SSO connections configured for your organization. The SSO page shows them under **SSO connections**. Daytona reads the connections from the Admin Portal and displays them read-only. To change a connection, click **Configure SSO** and make the change in the Admin Portal.
 
 1. Go to [Daytona SSO ↗](https://app.daytona.io/dashboard/sso)
 2. Review the SSO connections
@@ -102,7 +102,7 @@ When a member signs in through an SSO connection for the first time, Daytona joi
 Connect your identity provider's directory over SCIM, so membership changes in the directory reach the organization. Setup uses the same Admin Portal link with the directory sync flow instead of the SSO flow.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/sso)
-2. Click <Button>Configure Directory Sync (SCIM)</Button>
+2. Click **Configure Directory Sync (SCIM)**
 3. Select your directory provider in the Admin Portal and follow the setup steps
 4. Complete the setup to return to the SSO page
 
@@ -154,6 +154,7 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID' \
 ## Legacy OIDC identity providers
 
 Legacy OIDC identity providers are OIDC applications registered directly in Daytona, with a dedicated organization SSO login URL.
+
 > **Caution: Retiring**
 > Legacy OIDC identity providers are being retired in favor of [SSO connections](#configure-sso). The dashboard no longer creates legacy identity providers. Existing providers are listed under **Legacy OIDC identity providers** on the SSO page and remain editable and deletable. The API still accepts new legacy identity providers.
 
@@ -222,6 +223,7 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/identity-provider
 Configure Microsoft Entra ID as a legacy OIDC identity provider.
 
 **Prerequisite**: Web application in Microsoft Entra ID with the Authorization Code grant, a client secret, and the callback URI added to its redirect URIs. Add **`email`** as an optional claim for the ID token and UserInfo response, and ensure each user has a populated mail attribute. Set **`trustEmailVerified`** to **`true`** because Entra ID does not normally return **`email_verified`**. Use the tenant-specific v2.0 issuer **`https://login.microsoftonline.com/{tenant-id}/v2.0`** instead of the multi-tenant **`common`** or **`organizations`** issuer.
+
 > **Note:**
 > Daytona reads the standard **`email`** claim only. There is no fallback to **`preferred_username`** or **`upn`**, so a tenant that does not return **`email`** fails with **`missing_email`**.
 
@@ -412,7 +414,7 @@ When a sign-in through a legacy identity provider matches an existing Daytona ac
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/user/account-settings)
 2. Under **Single sign-on link requests**, review the pending request
-3. Click <Button>Link this SSO</Button> to allow future sign-ins through that identity provider, or <Button>Dismiss</Button> to reject it
+3. Click **Link this SSO** to allow future sign-ins through that identity provider, or **Dismiss** to reject it
 
 Pending SSO link requests are separate from [linked accounts](./linked-accounts.md) (Google and GitHub).
 
@@ -447,8 +449,8 @@ Update a legacy identity provider's configuration.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/sso)
 2. Open the actions menu on the provider row under **Legacy OIDC identity providers**
-3. Click <Button>Edit</Button>
-4. Update the configuration and click <Button>Save Changes</Button>
+3. Click **Edit**
+4. Update the configuration and click **Save Changes**
 
 **API:**
 
@@ -471,7 +473,7 @@ Delete a legacy identity provider. Existing Daytona accounts remain, but users c
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.io/dashboard/sso)
 2. Open the actions menu on the provider row under **Legacy OIDC identity providers**
-3. Click <Button>Delete</Button>
+3. Click **Delete**
 4. Confirm the deletion
 
 **API:**

@@ -1,5 +1,4 @@
 
-
 Daytona platform is organized into multiple plane components, each serving a specific purpose:
 
 - [Interface plane](#interface-plane) provides client interfaces for interacting with Daytona
@@ -63,7 +62,7 @@ The compute plane is the infrastructure layer where sandboxes run. Sandboxes run
 
 Runners are compute nodes that power Daytona's compute plane, providing the underlying infrastructure for running sandbox workloads. Each runner polls the control plane API for jobs and executes sandbox operations: creating, starting, stopping, destroying, resizing, and backing up sandboxes. Runners interact with S3-compatible object storage for snapshot and volume data, and with the internal snapshot registry.
 
-Each sandbox runs as an isolated instance with its own Linux namespaces for processes, network, filesystem mounts, and inter-process communication. Each runner allocates dedicated vCPU, RAM, and disk resources per sandbox.
+Each sandbox runs as an isolated instance with its own processes, network, filesystem mounts, and inter-process communication. A container sandbox gets them from dedicated Linux namespaces, and a VM sandbox runs as a full virtual machine with its own kernel: see [runtime isolation](../python-sdk/isolation.md#runtime-isolation). Each runner allocates dedicated vCPU, RAM, and disk resources per sandbox.
 
 #### Sandbox daemon
 

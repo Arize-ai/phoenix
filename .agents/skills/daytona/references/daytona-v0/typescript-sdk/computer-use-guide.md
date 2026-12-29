@@ -17,12 +17,12 @@
 
 
 
-
 Computer Use enables programmatic control of desktop environments within sandboxes. It provides mouse, keyboard, screenshot, screen recording, and display operations for automating GUI interactions and testing desktop applications.
 
 Computer Use and [VNC](./vnc-access.md) work together to enable both manual and automated desktop interactions. VNC provides the visual interface for users to manually interact with the desktop, while Computer Use provides the programmatic API for AI agents to automate operations.
 
 Computer Use is available for **Linux** and **Windows** through Daytona. For **macOS** sandboxes and Computer Use, see [macOS sandboxes](./sandboxes.md#macos-sandboxes).
+
 > **Note: Custom snapshots**
 > Default snapshots include the packages required for Computer Use. Sandboxes created from custom images or custom snapshots, including custom [Linux VM snapshots](./snapshots.md#vm-snapshots), need the [VNC and desktop packages](./vnc-access.md#required-packages) installed in the image.
 
@@ -240,6 +240,7 @@ Common aliases like `Return` → `enter`, `control` → `ctrl`, `command` / `met
 ## Accessibility operations
 
 Use Linux accessibility operations to inspect the AT-SPI tree and interact with UI elements by node ID. Start Computer Use before calling accessibility methods.
+
 > **Note: App accessibility support**
 > Accessibility operations read the semantic UI information that applications expose over AT-SPI. Apps or custom widgets that do not expose accessibility objects may return sparse nodes, generic roles, or no actionable nodes; mouse, keyboard, and screenshot operations remain available for those cases.
 
@@ -473,6 +474,7 @@ console.log('Recording downloaded successfully');
 const downloadPath = `recordings/recording_${recording.id}.mp4`;
 await sandbox.computerUse.recording.download(recording.id, downloadPath);
 ```
+
 > **Tip: Streaming Downloads**
 > All SDK implementations stream the recording file directly to disk without loading the entire content into memory. This allows you to download large recordings (hundreds of MB or even GB) efficiently without running out of memory.
 >
@@ -490,13 +492,14 @@ To access the recording dashboard:
 
 1. Navigate to your sandboxes in the Daytona Dashboard
 2. Click the action menu (three dots) for your sandbox
-3. Select <Button>Screen Recordings</Button> from the dropdown menu
+3. Select **Screen Recordings** from the dropdown menu
 
 The recording dashboard provides:
 - List of all recordings with metadata (name, duration, file size, creation time)
 - Playback controls for reviewing recordings
 - Download functionality to save recordings locally
 - Delete options for managing storage
+
 > **Tip:**
 > The recording dashboard runs on a private port and is automatically secured. No additional authentication is required once you access it through the Daytona Dashboard.
 
@@ -520,6 +523,7 @@ You can also bake a resolution into a snapshot image with `ENV VNC_RESOLUTION=19
 The virtual display's framebuffer is allocated when the X server starts, so the resolution can only be set when creating the sandbox. Restarting display processes or stopping and starting the sandbox keeps the original geometry; create a new sandbox to use a different resolution.
 
 Pick the resolution to match what your agent assumes. Agents that emit normalized coordinates scale them by an assumed screen size, so a desktop that differs from that assumption displaces every click. Verify the live geometry with [Get info](#get-info) below.
+
 > **Note:**
 > `VNC_RESOLUTION` applies to Linux container sandboxes (the default sandbox class). Linux VM and Windows sandboxes currently run at a fixed resolution. Creating a sandbox with custom environment variables also bypasses pre-warmed sandbox pools, so allocation can take slightly longer.
 

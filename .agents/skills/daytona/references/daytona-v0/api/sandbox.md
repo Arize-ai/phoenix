@@ -13,6 +13,10 @@
 - POST `/sandbox/{sandboxIdOrName}/stop`/stop}
 - POST `/sandbox/{sandboxIdOrName}/pause`/pause}
 - POST `/sandbox/{sandboxIdOrName}/resize`/resize}
+- POST `/sandbox/{sandboxIdOrName}/nodes`/nodes}
+- POST `/sandbox/{sandboxIdOrName}/nodes/remove`/nodes/remove}
+- POST `/sandbox/{sandboxIdOrName}/nodes/{rank}/replace`/nodes/{rank}/replace}
+- GET `/sandbox/{sandboxIdOrName}/membership-operations/{operationId}`/membership-operations/{operationId}}
 - PUT `/sandbox/{sandboxIdOrName}/labels`/labels}
 - PUT `/sandbox/{sandboxId}/state`/state}
 - POST `/sandbox/{sandboxIdOrName}/backup`/backup}
@@ -129,11 +133,14 @@ Schema: **CreateSandbox**
 | `otelEndpointOverride` | string | No | OTel collector endpoint override for this sandbox. When set, sandbox OTel data is sent to this endpoint instead of the default collector (the Daytona-hosted collector or the region-configured endpoint) and will not be available in the Daytona analytics API or dashboard. |
 | `target` | string | No | The target (region) where the sandbox will be created |
 | `cpu` | integer | No | CPU cores allocated to the sandbox. On a multi-node sandbox this scalar applies to every node. |
+| `cpuPerNode` | array of integer | No | CPU cores for each node in rank order. Specify either cpu or cpuPerNode. |
 | `gpu` | integer | No | GPU units allocated to the sandbox |
 | `gpuType` | array of [GpuType](#schema-gputype) | No | Preferred GPU type for the sandbox. Accepts a single value or an ordered preference list — the scheduler tries each in order and pins the sandbox to the first that has capacity. |
 | `spot` | boolean | No | GPU-only. When true, the sandbox may be instantly terminated without notice to free GPU capacity for an on-demand (non-spot) GPU sandbox. Ignored / rejected when the sandbox requests no GPUs. |
 | `memory` | integer | No | Memory in GB allocated to the sandbox. On a multi-node sandbox this scalar applies to every node. |
+| `memoryPerNode` | array of integer | No | Memory in GB for each node in rank order. Specify either memory or memoryPerNode. |
 | `disk` | integer | No | Disk space in GB allocated to the sandbox. On a multi-node sandbox this scalar applies to every node. |
+| `diskPerNode` | array of integer | No | Disk space in GB for each node in rank order. Specify either disk or diskPerNode. |
 | `autoStopInterval` | integer | No | Auto-stop interval in minutes (0 means disabled) |
 | `autoPauseInterval` | integer | No | Auto-pause interval in minutes (0 means disabled). Only supported for sandbox classes that support pausing. Not allowed for ephemeral sandboxes. At most one of autoStopInterval and autoPauseInterval may be non-zero. For non-ephemeral sandbox classes that support pausing, defaults to 60 minutes (with auto-stop disabled) when neither interval is provided. |
 | `autoArchiveInterval` | integer | No | Auto-archive interval in minutes (0 means the maximum interval will be used) |
@@ -259,7 +266,7 @@ Starts a stopped or archived sandbox, or resumes a paused sandbox. The transitio
 
 **Stop sandbox**
 
-Stops a single-node sandbox. For a multi-node GPU sandbox head, stop is irreversible and destroys the entire gang, including all ephemeral local data.
+Stops a single-node sandbox. For a multi-node GPU sandbox, stop is irreversible and destroys every node, including all ephemeral local data.
 
 ### Parameters
 
@@ -273,7 +280,7 @@ Stops a single-node sandbox. For a multi-node GPU sandbox head, stop is irrevers
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 200 | Sandbox has been stopped, or the complete multi-node gang has been marked for destruction | Sandbox |
+| 200 | Sandbox has been stopped, or every node of the multi-node GPU sandbox has been marked for destruction | Sandbox |
 
 ---
 
@@ -325,6 +332,110 @@ Schema: **ResizeSandbox**
 
 ---
 
+## POST `/sandbox/{sandboxIdOrName}/nodes` {#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/nodes}
+
+**Append nodes to a multi-node sandbox**
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|-----|------|----------|-------------|
+| `X-Daytona-Organization-ID` | header | string | No | Use with JWT to specify the organization ID |
+| `sandboxIdOrName` | path | string | Yes |  |
+
+### Request Body
+
+Schema: **AddGangNodes**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `expectedGeneration` | integer | Yes | Current sandbox topology generation. |
+| `nodes` | array of [GangNodeResources](#schema-gangnoderesources) | Yes | One resource specification per appended rank. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 202 | Membership operation accepted | GangMembershipOperation |
+
+---
+
+## POST `/sandbox/{sandboxIdOrName}/nodes/remove` {#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/nodes/remove}
+
+**Remove the highest ranks from a multi-node sandbox**
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|-----|------|----------|-------------|
+| `X-Daytona-Organization-ID` | header | string | No | Use with JWT to specify the organization ID |
+| `sandboxIdOrName` | path | string | Yes |  |
+
+### Request Body
+
+Schema: **RemoveGangNodes**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `expectedGeneration` | integer | Yes | Current sandbox topology generation. |
+| `count` | integer | Yes | Number of highest ranks to remove. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 202 | Membership operation accepted | GangMembershipOperation |
+
+---
+
+## POST `/sandbox/{sandboxIdOrName}/nodes/{rank}/replace` {#daytona/tag/sandbox/POST/sandbox/{sandboxIdOrName}/nodes/{rank}/replace}
+
+**Replace a failed multi-node sandbox rank**
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|-----|------|----------|-------------|
+| `X-Daytona-Organization-ID` | header | string | No | Use with JWT to specify the organization ID |
+| `sandboxIdOrName` | path | string | Yes |  |
+| `rank` | path | string | Yes |  |
+
+### Request Body
+
+Schema: **ReplaceGangNode**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `expectedGeneration` | integer | Yes | Current sandbox topology generation. |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 202 | Membership operation accepted | GangMembershipOperation |
+
+---
+
+## GET `/sandbox/{sandboxIdOrName}/membership-operations/{operationId}` {#daytona/tag/sandbox/GET/sandbox/{sandboxIdOrName}/membership-operations/{operationId}}
+
+**Get a membership operation of a multi-node GPU sandbox**
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|-----|------|----------|-------------|
+| `X-Daytona-Organization-ID` | header | string | No | Use with JWT to specify the organization ID |
+| `sandboxIdOrName` | path | string | Yes |  |
+| `operationId` | path | string | Yes |  |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 |  | GangMembershipOperation |
+
+---
+
 ## PUT `/sandbox/{sandboxIdOrName}/labels` {#daytona/tag/sandbox/PUT/sandbox/{sandboxIdOrName}/labels}
 
 **Replace sandbox labels**
@@ -372,6 +483,8 @@ Schema: **UpdateSandboxStateDto**
 | `state` | string | Yes | The new state for the sandbox |
 | `errorReason` | string | No | Optional error message when reporting an error state |
 | `recoverable` | boolean | No | Whether the sandbox is recoverable |
+| `incarnation` | integer | No | Physical node incarnation producing this report. |
+| `fabricFenced` | boolean | No | The runner has restored an idle-closed fabric state for this failed member. |
 
 ### Responses
 
@@ -420,7 +533,7 @@ Schema: **CreateSandboxSnapshot**
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | Name for the new snapshot |
-| `includeMemory` | boolean | No | Include the VM's memory in the snapshot. VM sandboxes only. When true the sandbox must be STARTED; when false (default) VM sandboxes must be STOPPED. Container sandboxes do not support memory snapshots. |
+| `includeMemory` | boolean | No | Include the VM's memory in the snapshot. VM sandboxes only. When true the sandbox must be STARTED; when false (default) VM sandboxes must be STOPPED, unless the organization may snapshot a running Windows GPU or Linux VM sandbox's filesystem: its disk is then captured while it keeps running. Container and GPU sandboxes do not support memory snapshots. |
 
 ### Responses
 
@@ -736,7 +849,7 @@ Schema: **UpdateSandboxNetworkSettings**
 
 **Update sandbox secrets**
 
-Replaces the set of vault secrets mounted in the sandbox. Attached, detached and rotated secrets take effect for outbound requests within seconds. New env vars become visible to processes spawned after the update; a sandbox created without any secrets must be restarted for newly attached secrets to work.
+Replaces the set of vault secrets mounted in the sandbox. Attached, detached and rotated secrets take effect for outbound requests within seconds. New env vars become visible to processes spawned after the update; a sandbox created without any secrets must be restarted for newly attached secrets to work. If another change to the sandbox is still being applied on its runner (for example an outbound proxy URL update), the env vars reach new processes only after the next restart.
 
 ### Parameters
 
@@ -893,7 +1006,7 @@ This endpoint is deprecated. Use `getBuildLogsUrl` instead.
 |------|-----|------|----------|-------------|
 | `X-Daytona-Organization-ID` | header | string | No | Use with JWT to specify the organization ID |
 | `sandboxIdOrName` | path | string | Yes | ID or name of the sandbox |
-| `expiresInMinutes` | query | number | No | Expiration time in minutes (default: 60) |
+| `expiresInMinutes` | query | number | No | Expiration time in minutes (default: 60, maximum: 1440) |
 
 ### Responses
 

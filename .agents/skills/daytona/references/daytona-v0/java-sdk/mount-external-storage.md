@@ -16,7 +16,6 @@
 
 
 
-
 Mount object storage (Amazon S3, Cloudflare R2, Tigris, Supabase Storage, Nebius Object Storage, Google Cloud Storage, Azure Blob), cloud storage like Box, and filesystems like Archil, MesaFS, and TiDB Cloud Filesystem into a Daytona sandbox as a regular directory. The sandbox reads from and writes to the bucket as if it were a local directory, so existing tools, scripts, and agents work without changes. This is useful for bringing in datasets, model weights, or build artifacts that already live in your own cloud account.
 
 External storage mounts and [Daytona Volumes](./volumes.md) are complementary FUSE-based mechanisms — both expose remote object storage as a regular sandbox directory, both can be shared across sandboxes, and both persist beyond any individual sandbox's lifetime. The main distinction is **where the data physically lives**: Daytona Volumes are hosted on Daytona's own S3-compatible object store, while external mounts connect to a bucket or filesystem hosted on another provider (Amazon S3, Cloudflare R2, Tigris, Supabase Storage, Nebius Object Storage, GCS, Azure Blob, Box, Archil, MesaFS, TiDB Cloud Filesystem).
@@ -27,6 +26,7 @@ External storage is mounted using FUSE. Daytona supports two approaches, and eac
 - **Runtime install** — launch a default sandbox and `apt-get install` the FUSE tool when the sandbox starts. Adds time to sandbox startup, but you don't manage snapshots. Best for quick experiments.
 
 Both approaches end with the same mount command and the same usage — the only difference is when the FUSE tool gets installed.
+
 > **Caution: Credentials used for local signing**
 > The `mount-s3` examples for S3-compatible providers sign requests locally with the secret access key. Daytona [Secrets](./secrets.md#substitution-scope) substitute placeholders in HTTPS headers; they cannot supply keys for local SigV4 signing. Do not replace these signing keys with Secret placeholders.
 >
@@ -749,6 +749,7 @@ public class App {
 Mount a GCS bucket using [gcsfuse ↗](https://github.com/GoogleCloudPlatform/gcsfuse) — Google's official FUSE client.
 
 **Credentials** — `gcsfuse` reads a service account JSON key file. The snippets below read the full JSON from `GCS_SERVICE_ACCOUNT_KEY` on your host and upload it into the sandbox via `sandbox.fs`.
+
 > **Note:**
 > Daytona's base image is Debian Trixie, but Google has not published a Trixie-specific gcsfuse repository yet. The `gcsfuse-bookworm` repo packages run cleanly on Trixie, so we use them in the snippets below.
 
@@ -885,6 +886,7 @@ public class App {
 Mount an Azure Blob container using [blobfuse2 ↗](https://github.com/Azure/azure-storage-fuse) — Microsoft's official FUSE client.
 
 **Credentials** — set `AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_CONTAINER`, and `AZURE_STORAGE_ACCOUNT_KEY` in your local environment. The snippets below build a credential-bearing YAML config on the host, upload it into the sandbox, and pass its path to `blobfuse2`.
+
 > **Caution:**
 > Daytona's base image is Debian Trixie. Microsoft's `blobfuse2` Bookworm binary links against `libfuse3.so.3`, but Trixie's `fuse3` package bumped the SONAME to `.4`, so `libfuse3.so.3` is missing on disk. The snapshot recipe below creates a compatibility symlink. Without it, `blobfuse2` fails with `libfuse3.so.3: cannot open shared object file`.
 
@@ -1066,6 +1068,7 @@ public class App {
 ## Mount a Box folder
 
 Mount a Box folder using [Box Mount ↗](https://developer.box.com/guides/box-mount) — Box's official client for agent runtimes. Box Mount runs a background daemon that maps a Box folder to a local directory and keeps it in continuous two-way sync: writes in the sandbox upload to Box, changes made in Box appear in the sandbox, and simultaneous edits are preserved as conflict copies instead of overwritten. Every operation flows through the Box API as the authenticated identity, so Box permissions, retention, and audit trails apply to everything the sandbox does.
+
 > **Note:**
 > Box Mount is in private preview: Box provides the binary and setup guidance to preview participants — request access via the [Box Mount preview form ↗](https://bit.ly/box-mount-preview). Preview workloads are limited to 5 GB and 10,000 files per mount, and applications that save files by replacing them (write-temp-then-rename) create new files instead of new versions. See [known limitations ↗](https://developer.box.com/guides/box-mount#known-limitations).
 
@@ -1136,6 +1139,7 @@ public class App {
 JWT is the recommended mode for sandboxes: authentication is fully non-interactive, tokens are minted and refreshed in memory from a static config file, and there is nothing to rotate or hand out per sandbox. It requires an app owned by a Box enterprise — on a personal account the generated config contains `"enterpriseID": "0"` and authentication fails.
 
 **Credentials** — create a [Platform App with JWT authentication ↗](https://developer.box.com/guides/authentication/jwt/jwt-setup/) in the Box Developer Console — select **JWT**, not the Client Credentials Grant the console recommends, because Box Mount supports OAuth and JWT only. Go to **Configuration** → **Add and Manage Public Keys**, and click **Generate a Public/Private Keypair** — this downloads the app's config JSON (keypair generation requires 2FA on your Box account). Then have a Box admin [authorize the app ↗](https://developer.box.com/guides/authorization/) for your enterprise. Set `BOX_CONFIG_JSON` in your local environment to the full contents of that JSON file. The snippets below upload it into the sandbox via `sandbox.fs` and point Box Mount at it with the `BOX_AUTH_TYPE` and `BOX_JWT_CONFIG_PATH` environment variables.
+
 > **Note:**
 > A JWT app authenticates as a [service account ↗](https://developer.box.com/platform/user-types/) with its own content tree — it does not see any user's files by default. To mount an existing folder, invite the service account's email address (shown in the Developer Console under **General Settings**) as a collaborator on that folder, and pass the folder's ID — the number at the end of its Box URL — to `box-mount mount`.
 
@@ -1231,6 +1235,7 @@ public class App {
     }
 }
 ```
+
 > **Note:**
 > Box rotates the refresh token on every renewal (roughly hourly), and Box Mount writes the rotated pair back to its config inside the sandbox — the values you injected go stale after the first refresh. Keep one token chain per sandbox and don't reuse a chain that another integration relies on. For fleets of sandboxes sharing one identity, JWT avoids per-sandbox tokens entirely. A [developer token ↗](https://developer.box.com/guides/authentication/tokens/developer-tokens) passed as `BOX_ACCESS_TOKEN` alone also works for quick tests: it lasts 60 minutes and cannot refresh, so syncing stops when it expires.
 

@@ -10,7 +10,6 @@
 
 
 
-
 Daytona Model Context Protocol (MCP) server enables AI agents to interact with [Daytona Sandboxes](../python-sdk/sandboxes.md) programmatically. This guide covers how to set up and use the MCP server with various AI agents.
 
 ## Install Daytona CLI
@@ -89,6 +88,7 @@ This command outputs a JSON configuration that you can copy into your agent's se
   }
 }
 ```
+
 > **Note:**
 > For Windows users, add the following to the `env` field:
 > <br />

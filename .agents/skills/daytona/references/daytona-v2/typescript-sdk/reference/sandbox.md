@@ -6,6 +6,7 @@
 - [SandboxMcpService](#sandboxmcpservice)
 - [UpdateEnvOptions](#updateenvoptions)
 - [SandboxEventsConfig](#sandboxeventsconfig)
+- [SandboxLastError](#sandboxlasterror)
 - [SandboxState](#sandboxstate)
 - [SandboxWaitState](#sandboxwaitstate)
 - [SandboxClass](#sandboxclass)
@@ -255,7 +256,10 @@ other conflicts are raised immediately.
 delete(options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
-Delete the sandbox and wait until destroyed (or no longer found). An
+Delete the sandbox and wait until destroyed (or no longer found). Delete
+also cancels a create that is still queued or booting, and deletes the
+sandbox and its data even while a start or resume is pending (use
+`stop()` to cancel only the pending start). An
 `error` state throws `SandboxTerminalStateError`; one the events hub
 reports is confirmed with one read first while the wait has budget left,
 and a confirming read, plain or batched, that refutes it leaves the wait
@@ -665,6 +669,21 @@ response carries: call `refreshData()` to load them). Replace them with
 
 - `Readonly<Record<string, string>> | undefined`
 
+#### lastError
+
+```ts
+get lastError(): SandboxLastError | undefined;
+```
+
+Why the last accepted start, resume or restart ended without running the
+sandbox: `'QUEUE_TIMEOUT'` when no runner took it before its queue
+deadline (`'unknown'` for a value this SDK does not know; the wire value
+is on `rawLastError`). Undefined when there is none; a new start clears it.
+
+**Returns**:
+
+- `SandboxLastError | undefined`
+
 #### lifecyclePolicy
 
 ```ts
@@ -840,6 +859,18 @@ get pty(): PtyService;
 
 - `PtyService`
 
+#### rawLastError
+
+```ts
+get rawLastError(): string | undefined;
+```
+
+The `last_error` the API reported, verbatim; see `lastError`.
+
+**Returns**:
+
+- `string | undefined`
+
 #### rawSandboxClass
 
 ```ts
@@ -963,7 +994,7 @@ resetNetworkPolicy(options: IfMatchOptions): Promise<NetworkPolicyInfo>;
 #### restart()
 
 ```ts
-restart(options: LifecycleWaitOptions = {}): Promise<void>;
+restart(options: WakeOptions = {}): Promise<void>;
 ```
 
 Restart a running sandbox and wait until it is up again.
@@ -979,6 +1010,20 @@ counted from the restart's acceptance (default 60; `0`, or a value above
 about 24.8 days, = no deadline); there is no option to return without
 waiting.
 
+The start after the stop waits for capacity on the platform as
+`start` describes: `queueTimeoutSeconds` bounds that wait (server
+default one day), a start no runner took in time throws
+`QueueTimeoutError` (`operation: 'restart'`) with the sandbox `stopped`
+and its disk kept, `stop()` cancels the pending start, and a
+`timeoutSeconds` that runs out first throws `RequestTimeoutError` while the
+restart goes on server-side. When the server versions its answer, every
+step below ignores the observations from before the restart (so the
+`started` before it never ends a step, and one the first step sees is the
+restarted sandbox), a sandbox at rest with the start still pending keeps
+a step waiting, and one at rest with the start over ends the wait
+(`QueueTimeoutError` for a queue timeout, else
+`SandboxTerminalStateError`).
+
 The API's answer says which restart it is: `running` for a reboot in
 place, `stopping` (or any other status) for a stop and a start. For a
 reboot in place the wait asks the sandbox's toolbox for its version, at
@@ -991,7 +1036,11 @@ its `cause`. A toolbox that answers that the sandbox is not running
 (`SandboxStartFailedError`, the answer after a reboot that failed) ends
 the wait with one read of the sandbox: a state other than `started`
 (`error` after a failed reboot) throws `SandboxTerminalStateError` with
-the sandbox's reason, else the toolbox's error is thrown. Any other failure is thrown at once. A handle with no toolbox URL
+the sandbox's reason, else the toolbox's error is thrown. A read older
+than the restart's answer (below its `version`) or than one the handle
+already took (below the highest version it has seen) decides nothing and
+is not taken: the toolbox is asked again within the budget, and the timeout
+then carries the toolbox's answer as its `cause`. Any other failure is thrown at once. A handle with no toolbox URL
 (one built from an id) reads the sandbox once first.
 
 For a stop and a start, the wait counts `started` only after it has seen
@@ -1041,7 +1090,7 @@ waited for.
 
 **Parameters**:
 
-- `options` _LifecycleWaitOptions = \{\}_
+- `options` _WakeOptions = \{\}_
 
 **Returns**:
 
@@ -1050,15 +1099,21 @@ waited for.
 #### resume()
 
 ```ts
-resume(options: LifecycleWaitOptions = {}): Promise<void>;
+resume(options: WakeOptions = {}): Promise<void>;
 ```
 
 Resume a paused sandbox with its saved memory and running processes, and
 wait until it is started. Unlike `start()`, this does not cold boot from disk.
-Capacity refusals retry with the same policy as `start`: refused
-attempts and pauses reduce readiness, 0 leaves both retries and readiness
-unlimited, and an admitted POST is not cancelled when the budget expires.
-A return to stopped means the resume failed; this then throws
+The resume waits for capacity on the platform as `start` describes:
+`queueTimeoutSeconds` bounds that wait (server default one day), a resume
+no runner took in time throws `QueueTimeoutError` (`operation: 'resume'`)
+with the sandbox `paused` again and its memory kept, `stop()` cancels a
+pending resume, and a `timeoutSeconds` that runs out first throws
+`RequestTimeoutError` while the resume goes on server-side. Capacity
+refusals retry with the same policy as `start`: refused attempts and
+pauses reduce readiness, 0 leaves both retries and readiness unlimited,
+and an admitted POST is not cancelled when the budget expires. A return
+to stopped means the resume failed; this then throws
 `SandboxTerminalStateError`. A macOS sandbox is read once more after the
 events stream reports `started`, while budget remains, for its boot mode
 and reservation; a failed read keeps the observed success. Other fields,
@@ -1080,7 +1135,7 @@ start it under another reservation. A suspended organization throws
 
 **Parameters**:
 
-- `options` _LifecycleWaitOptions = \{\}_
+- `options` _WakeOptions = \{\}_
 
 **Returns**:
 
@@ -1223,7 +1278,7 @@ reported `0` is no port, undefined.
 #### start()
 
 ```ts
-start(options: LifecycleWaitOptions = {}): Promise<void>;
+start(options: WakeOptions = {}): Promise<void>;
 ```
 
 Cold start a stopped or paused sandbox from disk and wait until it is started.
@@ -1232,19 +1287,37 @@ use `resume()` instead to preserve them.
 Sends a start request immediately, without first reading the sandbox,
 regardless of cached state. The API decides whether a running or
 transitioning sandbox can start; its typed refusal propagates unchanged.
-HTTP 503 (any code) and 429 except `LIMIT_EXCEEDED` retry within
-`timeoutSeconds` (default 60). Zero or above the timer maximum leaves
-both retries and readiness unlimited. Only refused attempts and retry
-pauses reduce the readiness budget; the accepted POST's duration does not.
-A body/header retry hint wins; otherwise pauses double from 1 to at most
-10 seconds. Other errors propagate. An admitted POST keeps its normal
-request deadline and actual outcome even when the budget expires.
+HTTP 503 (any code, the platform's "no runner free right now") and 429
+except `LIMIT_EXCEEDED` retry within `timeoutSeconds` (default 60), each
+attempt with the same `queueTimeoutSeconds` body. Zero or above the timer
+maximum leaves both retries and readiness unlimited. Only refused
+attempts and retry pauses reduce the readiness budget; the accepted
+POST's duration does not. A body/header retry hint wins; otherwise pauses
+double from 1 to at most 10 seconds. Other errors propagate. An admitted
+POST keeps its normal request deadline and actual outcome even when the
+budget expires.
+
+An accepted start waits on the platform for capacity, up to
+`queueTimeoutSeconds` (sent only when passed; the server's default is one
+day, capped by the deployment). When no runner takes it in time the call
+throws `QueueTimeoutError` (`operation: 'start'`, `timeoutAt` the
+deadline) and the sandbox is `stopped` again with its data intact. While
+the start is pending, `stop()` cancels it. `timeoutSeconds` (default 60;
+`0`, or a value above about 24.8 days, = no deadline) is only this call's
+wait: when it runs out first the call throws `RequestTimeoutError` (`sandbox
+<id> is still waiting to start; it will start when capacity frees up, or
+call stop() to cancel`), and the start goes on server-side. Closing the
+client or abandoning the call never cancels it.
+
 The wait after acceptance is the wait every call makes (the README's "How
-waits work"), with one difference: a `started` the events stream already
-held before the request may predate it, so it ends the wait only once the
-snapshot of a fresh subscribe (or a live event) shows it. A fresh target
-event needs no read except on macOS. A sandbox that stays `stopped` or
-`paused` (a start the platform did not carry out) runs the budget out.
+waits work"), with one difference: a state the events stream held from
+before the accepted start decides nothing. A fresh target event needs no
+read except on macOS. A sandbox back at rest with no start pending (a start
+that ended without running it for another reason) throws
+`SandboxTerminalStateError` with the sandbox's error. With a server that
+does not version its answer, a `started` the stream already held ends the
+wait only once the snapshot of a fresh subscribe (or a live event) shows
+it, and a sandbox that stays `stopped` or `paused` runs the budget out.
 
 A stopped or paused macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
@@ -1265,7 +1338,7 @@ organization's Mac reservation limit, `AUTO_RESERVE_LIMIT_REACHED`,
 
 **Parameters**:
 
-- `options` _LifecycleWaitOptions = \{\}_
+- `options` _WakeOptions = \{\}_
 
 **Returns**:
 
@@ -1281,6 +1354,34 @@ When the sandbox most recently started, as of the handle's last read. A
 lifecycle wait decided by a sandbox-state event updates only the state and
 the error, so after `start()` this can still be the value read before it:
 call `refreshData()` for the new one.
+
+**Returns**:
+
+- `string | undefined`
+
+#### startPending
+
+```ts
+get startPending(): boolean;
+```
+
+Whether a start, resume or restart the sandbox accepted has not reached
+`started` yet (it may be waiting for capacity); `false` when no read or
+event has said. `stop()` cancels the pending start.
+
+**Returns**:
+
+- `boolean`
+
+#### startTimeoutAt
+
+```ts
+get startTimeoutAt(): string | undefined;
+```
+
+When the pending start, resume or restart stops waiting for capacity (RFC
+3339, the server's string verbatim); undefined when none is pending or no
+read or start response has reported it.
 
 **Returns**:
 
@@ -1309,6 +1410,14 @@ calls (process, files, git, …) and its preview URLs answer
 `SandboxNotRunningError` (409, `SANDBOX_NOT_RUNNING`); `start()` it first.
 Stop requires persistence and is unavailable on GPU. Disk survives
 stop/start; memory and running processes do not. The API decides support.
+
+Stop also cancels a start, resume or restart that is still pending
+(waiting for capacity): the sandbox returns to its resting state
+(`stopped`, or `paused` for a pending resume) with its data kept. When
+the API answers that the sandbox rests `paused` (a resume no runner had
+taken yet), the wait ends at `paused` instead of `stopped`.
+Closing the client, abandoning a call or timing out its wait never
+cancels anything server-side; `stop()` is the way to.
 
 **Parameters**:
 
@@ -1598,6 +1707,19 @@ key, or per user across that user's platform tokens.
   `0` = never. `null` keeps the default, as Python's `idle_close=None`
   does. A negative or non-finite value is a `BadRequestError`;
   values above about 24 days clamp to that maximum.
+
+***
+
+## SandboxLastError
+
+```ts
+type SandboxLastError = (typeof API_SANDBOX_LAST_ERRORS)[number] | 'unknown'
+```
+
+Why the last start, resume or restart a sandbox accepted ended without
+running it (`sandbox.lastError`): `QUEUE_TIMEOUT` when no runner took it
+before its queue deadline. A value this SDK does not know reads `unknown`
+(the wire value is on `rawLastError`).
 
 ***
 

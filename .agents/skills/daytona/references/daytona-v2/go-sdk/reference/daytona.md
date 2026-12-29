@@ -118,8 +118,27 @@ requests keep the request timeout they would have without retries and the
 caller context, even if they outlast Wait;
 ambiguous transport failures are never retried automatically.
 
+Waiting for capacity is normal: the API may accept the create as queued
+(HTTP 202) and place it when capacity frees up, within CreateTimeout, whose
+server default is the organization's default queue timeout when one is set,
+otherwise one day (86400 seconds; Info().CreateTimeoutAt is the deadline,
+when the API reports it). No queue position or estimate is reported. A short CreateTimeout
+(for example 10 to 30 seconds) is the fail-fast choice for callers that fail
+over to another region. A create never placed in time returns
+*QueueTimeoutError (errors.Is ErrTimeout and ErrConflict; errors.As also
+finds its *SandboxTerminalStateError, reason queue_timed_out); one that was
+placed but did not boot in time returns *SandboxTerminalStateError with
+reason boot_timed_out. A retry with the same idempotency key within one hour
+of that failure returns the same failed sandbox and the same error: retry
+elsewhere with a new key, or delete it first. Delete cancels a queued create.
+LIMIT_EXCEEDED (429) is never retried; today it reports the running quota
+(LimitName names it). Once above-quota work queues, it is returned only when
+the queued backlog is also full (LimitName "max_queued_vms"), so do not rely
+on it firing at the running quota.
+
 Once accepted, error, destroying or destroyed returns *SandboxTerminalStateError
-with Operation "create", SandboxID, the raw status and any server reason.
+with Operation "create", SandboxID, the raw status and any server reason, as
+does a failed create other than the queue's timeout.
 A terminal create response fails immediately, even with NoWait or a spent hold.
 A sandbox not found during the wait reports destroyed with no raw status.
 A wait that times out or otherwise fails a read returns the last observed
@@ -257,7 +276,7 @@ Wait budget. For a Dockerfile build, a positive CreateTimeout covers builder
 queueing and sandbox capacity waiting, excluding the build's reported run time
 (with no LastBuild reported, the whole image wait counts). Its clock starts after build
 submission and the initial lookup. While the image is pending, it also bounds
-readiness polls. Once any non-pending state is observed, including an unknown
+readiness polls (queued counts as pending). Once any other state is observed, including an unknown
 state, only BuildTimeout bounds readiness, even if a later report is pending.
 At readiness, elapsed time less LastBuild.Duration (zero when absent), clamped to zero,
 is deducted from CreateTimeout, rounding the remainder down to whole seconds.
@@ -279,7 +298,12 @@ monthly budget (ErrProjectBudgetExceeded) refuses a new Dockerfile build; a
 bare registry builder is an import, not refused there, and only the sandbox
 create can refuse it. Caller context cancellation applies to both stages.
 
-After image readiness, errors and returned handles behave exactly as Create:
+A Dockerfile build may wait for a builder (queued); one the server gives up
+on returns ImageBuildTimeoutError with Reason "queue_timed_out", and no
+sandbox is created.
+
+After image readiness, errors and returned handles behave exactly as Create
+(including queueing and *QueueTimeoutError):
 an accepted create returns its last observed handle even when its wait fails.
 Keep or delete every non-nil handle, including on caller cancellation; a lost
 create response carries the idempotency key in its uncertain-request error.
@@ -339,7 +363,8 @@ func (c *Client) CreateFromSnapshot(
 
 CreateFromSnapshot restores a Linux sandbox from a snapshot name or ID.
 Snapshot cannot be blank or invalid UTF-8. Wait and uncertain-request errors behave as on Create;
-resource sizing is carried by the snapshot.
+resource sizing is carried by the snapshot. Queueing, CreateTimeout and
+*QueueTimeoutError behave as on Create.
 Terminal states and a missing sandbox return *SandboxTerminalStateError and
 the accepted handle, as on Create. Other read failures and a spent wait budget
 return the handle with a nil error. Caller cancellation and deadline expiry remain errors.
@@ -376,7 +401,9 @@ Creating GPU sandboxes requires GPU access enabled for the organization;
 otherwise the API returns ErrFeatureNotEnabled. While its GPU access is
 under review the API returns ErrGPUAccessUnderReview, and without a paid
 balance that covers GPU usage ErrInsufficientBalance. The wait, the returned
-handle and uncertain-request errors behave as on Create.
+handle and uncertain-request errors behave as on Create, and so do
+queueing, CreateTimeout (default the organization's default queue timeout
+when one is set, otherwise one day) and *QueueTimeoutError.
 Capacity refusals retry as on Create, with the same body and key;
 refused attempts and retry pauses reduce readiness. NoWait disables retries.
 
@@ -434,6 +461,9 @@ func (c *Client) CreateMacOS(ctx context.Context, image string, opts *CreateMacO
 CreateMacOS creates a macOS sandbox from an image name or ID. Image cannot be
 blank or invalid UTF-8. Wait and uncertain-request errors behave as on Create. macOS CPU and
 sizing minima are checked locally; reservation availability is decided by the API.
+Queueing, CreateTimeout (default the organization's default queue timeout
+when one is set, otherwise one day) and *QueueTimeoutError behave as on
+Create.
 Terminal states and a missing sandbox return *SandboxTerminalStateError and
 the accepted handle, as on Create. Other read failures and a spent wait budget
 return the handle with a nil error. Caller cancellation and deadline expiry remain errors.
@@ -589,7 +619,9 @@ func (c *Client) ListAll(ctx context.Context, opts *ListSandboxesOptions) iter.S
 ```
 
 ListAll traverses pages until exhaustion, a repeated cursor, an error, or
-caller cancellation. Breaking iteration makes no further requests.
+caller cancellation. Breaking iteration makes no further requests. The
+total scales with the organization's running quota plus up to ten times
+that in queued sandboxes, plus a day of creates that timed out in the queue.
 
 #### Client.ListAuditActions
 
@@ -704,7 +736,8 @@ func (c *Client) Resume(ctx context.Context, id string, opts *LifecycleWaitOptio
 ```
 
 Resume resumes the paused sandbox identified by id, preserving memory and
-processes and waiting up to 60 seconds by default. See Sandbox.Resume.
+processes and waiting up to 60 seconds by default. See Sandbox.Resume,
+including its wait for capacity (QueueTimeout).
 Capacity retries share Timeout with readiness as on Sandbox.Resume;
 NoWait disables them, WaitForever is unbounded.
 
@@ -728,7 +761,9 @@ func (c *Client) SearchAll(ctx context.Context, opts *SearchSandboxesOptions) it
 ```
 
 SearchAll traverses Search results lazily. The options are snapshotted at the
-call; an error is yielded once and terminates iteration.
+call; an error is yielded once and terminates iteration. As with ListAll,
+the total scales with the running quota plus up to ten times that in queued
+sandboxes, plus a day of creates that timed out in the queue.
 
 #### Client.Secrets
 
@@ -756,6 +791,7 @@ Start requests a cold boot of the sandbox identified by id, discarding saved
 memory and processes. It submits start without a preflight read and returns
 API refusals unchanged once retries end. Capacity retries share Timeout with
 readiness as on Sandbox.Start; NoWait disables them, WaitForever is unbounded.
+The start may wait for capacity (QueueTimeout) as on Sandbox.Start.
 
 #### Client.Stop
 
@@ -764,6 +800,7 @@ func (c *Client) Stop(ctx context.Context, id string, opts *LifecycleWaitOptions
 ```
 
 Stop stops the sandbox identified by id, waiting up to 60 seconds by default.
+It cancels a pending start; see Sandbox.Stop.
 
 #### Client.String
 
@@ -844,6 +881,9 @@ type CreateFromSnapshotOptions struct {
 	Wait time.Duration
 	// CreateTimeout is the server provisioning budget; nil uses its default,
 	// zero is explicit, and WaitForever selects the server maximum.
+	// The server default is the organization's default queue timeout when one
+	// is set, otherwise one day: a create waits that long for capacity
+	// before it fails with *QueueTimeoutError. A short budget fails fast.
 	CreateTimeout *time.Duration
 	// IdempotencyKey identifies a retry; empty derives a named or random key.
 	IdempotencyKey string
@@ -874,6 +914,9 @@ type CreateMacOSOptions struct {
 	Wait time.Duration
 	// CreateTimeout is the server provisioning budget; nil uses its default,
 	// zero is explicit, and WaitForever selects the server maximum.
+	// The server default is the organization's default queue timeout when one
+	// is set, otherwise one day: a create waits that long for capacity
+	// before it fails with *QueueTimeoutError. A short budget fails fast.
 	CreateTimeout *time.Duration
 	// IdempotencyKey identifies a retry; empty derives a named or random key.
 	IdempotencyKey string
@@ -945,6 +988,9 @@ type CreateOptions struct {
 	Wait time.Duration
 	// CreateTimeout is the server provisioning budget; nil uses its default,
 	// zero is sent explicitly, and WaitForever selects the server maximum.
+	// The server default is the organization's default queue timeout when one
+	// is set, otherwise one day: a create waits that long for capacity
+	// before it fails with *QueueTimeoutError. A short budget fails fast.
 	CreateTimeout *time.Duration
 	// IdempotencyKey identifies a retry with identical options. Empty derives
 	// a key from Name or generates a random UUID. The key is sent as the
@@ -1100,6 +1146,16 @@ On creation an armed idle expiry and its action must be supplied together.
 type LifecycleWaitOptions struct {
 	// Timeout is the completion budget, not the ordinary HTTP request timeout.
 	Timeout time.Duration
+	// QueueTimeout is how long the server lets a Start, Resume or Restart
+	// wait for capacity before it sends the sandbox back to rest (stopped, or
+	// paused for a resume) and the wait returns *QueueTimeoutError. Nil omits
+	// it: the server default is one day, capped by the deployment. WaitForever
+	// selects the deployment's maximum; otherwise use whole seconds (1 to
+	// 86400; 0 is sent and refused by the server). It is sent only when set,
+	// is never derived from Timeout, and a short one (for example 10 to 30
+	// seconds) is the fail-fast choice for callers that fail over to another
+	// region. Stop, Pause and Delete refuse it with ErrBadRequest.
+	QueueTimeout *time.Duration
 }
 ```
 
@@ -1581,8 +1637,15 @@ The events hub is independent of ordinary request timeouts.
 
 ```go
 type SandboxLimits struct {
-	// Concurrent counts concurrently running sandboxes.
+	// Concurrent counts sandboxes holding a concurrent slot: running ones and
+	// admitted ones still starting, including sandboxes whose status is
+	// queued or pending (admitted work, unlike the work Queued counts).
 	Concurrent UsageLimit
+	// Queued counts work waiting for admission without holding a concurrent
+	// slot (creates and wakes waiting for capacity); it is never also in
+	// Concurrent, so the two are never summed. Limit is nil while queued work
+	// has no limit of its own. Nil when the server does not report it.
+	Queued *UsageLimit
 	// Total counts all sandboxes.
 	//
 	// Deprecated: the limit is not returned, so Limit is always nil; Usage is
@@ -1688,7 +1751,9 @@ const (
 ```go
 type UsageLimit struct {
 	// Limit is the maximum count; nil means unlimited, except on the
-	// deprecated sandbox total and storage counts, whose limit is not returned.
+	// deprecated sandbox total and storage counts, whose limit is not returned,
+	// and on queued sandboxes, where nil means queued work has no limit of its
+	// own yet.
 	Limit *int64
 	// Usage is the current count.
 	Usage int64

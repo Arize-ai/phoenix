@@ -139,7 +139,7 @@ Creates a Linux sandbox when Linux sandboxes are available to the organization.
 | `cpu` | number (double) \| null | No | Reserved CPU, in cores (1 core = 2 vCPUs). |
 | `cpu_arch` | string \| null | No | The CPU architecture the sandbox requires. Omit it to use the region default — unless the image was imported from Daytona v0 and `cpu_type` is omitted too, in which case the architecture that image was imported for is used. |
 | `cpu_type` | string \| null | No | Preferred CPU type. |
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); `-1` uses the maximum. |
 | `desktop` | [DesktopConfig](./schemas.md#desktopconfig) | No | Provision a Linux desktop. An empty object selects XFCE at 1280×720. Requires desktop creates to be enabled. Boot limits must be at least 1 core and 2048 MiB for XFCE, or 2 cores and 8192 MiB for GNOME. |
 | `disk_max_mib` | integer (int32) \| null | No | Per-sandbox disk limit in MiB, up to the most disk a sandbox can have and your organization's plan limit. Defaults to 256 GiB (262144 MiB), or to `disk_mib` when that is larger, within the same limits; when restoring a snapshot, it must equal the captured disk size or be absent. |
 | `disk_mib` | integer (int32) \| null | No | Writable disk size in MiB. |
@@ -224,7 +224,7 @@ Creates a Linux sandbox from a snapshot when Linux sandboxes are available to th
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); `-1` uses the maximum. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
 | `labels` | map of string | No | User-defined labels. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](./schemas.md#updatesandboxlifecyclepolicyrequest) | No | Automatic timeout and idle-expiry behavior. |
@@ -267,7 +267,7 @@ Creates a GPU sandbox when GPU sandboxes are available to the organization.
 |-------|------|----------|-------------|
 | `cores_max` | number (double) \| null | No | Maximum CPU, in cores (1 core = 2 vCPUs): the size the sandbox boots at. A positive multiple of 0.5, at most the per-card bound (8 cores by default) times `gpu`; absent => that maximum. With `gpu_type` `gb10`, the CPU sandbox cap instead. Set equal to `cpu` for a fixed shape. |
 | `cpu` | number (double) \| null | No | Reserved CPU, in cores (1 core = 2 vCPUs). Absent => 8 (16 vCPUs); with `gpu_type` `gb10`, the CPU sandbox default. |
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); `-1` uses the maximum. |
 | `disk_max_mib` | integer (int32) \| null | No | Disk limit in MiB: the writable layer's size, at most the per-card bound (1048576, 1 TiB, by default) times `gpu`; absent => that maximum. With `gpu_type` `gb10`, the CPU sandbox cap instead. When the image is a disk capture, it must equal the captured disk size or be absent. |
 | `disk_mib` | integer (int32) \| null | No | Reserved disk in MiB. Absent => 524288 (512 GiB); with `gpu_type` `gb10`, the CPU sandbox default. |
 | `env` | map of string | No | Environment variables defined when the sandbox is created. |
@@ -325,7 +325,7 @@ Creates a macOS sandbox on a Mac reservation of the organization. The sizes of t
 | `auto_renew` | boolean \| null | No | With `reservation: "new"` only: whether the bought reservation renews itself while a sandbox is active on it. Defaults to the organization's auto-reserve setting. |
 | `ca_certificates` | array of string | No | CA certificates to trust for TLS in this sandbox, each one PEM-encoded X.509 certificate. Processes the sandbox's daemon starts trust them through `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`, `GIT_SSL_CAINFO` and `DENO_CERT`, and the platform's egress proxy trusts them for this sandbox's upstream connections. Apps that use the macOS system trust store do not trust them. At most 4. |
 | `cores` | integer (int32) \| null | No | CPU cores for this sandbox, at least 4. A Mac core is one CPU of the Mac (Apple Silicon has no SMT). Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). |
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds the sandbox can take to reach `running`: 3600 by default, or 86400 for an image captured on an earlier version of macOS sandboxes. `-1` uses the maximum, 86400. After this time, the platform deletes the sandbox. The time includes the wait for a Mac. A reservation that this create bought stays bought and charged after that delete. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); a create from an image that is converted on the Mac first defaults to 86400. `-1` uses the maximum. A reservation that this create bought stays bought and charged after the create times out. |
 | `disk_mib` | integer (int32) \| null | No | Disk for this sandbox in MiB, macOS included, at least 81920. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). For a create from a captured image, omitted or null uses the image's `disk_mib`, and a smaller value returns 400 unless image disk sizes are enabled for the organization and the image's `disk_sizes` lists that size `ready`; a smaller size prepared for the image may be unavailable in a region other than the image's, where the 400 names the image's region. When the organization has image disk sizes and the Mac supports them, a create at a size listed `ready` in the image's `disk_sizes` boots without changing the disk; in a region other than the image's, the first boot at a larger size may still expand the disk. The disk and the disk volumes must fit the disk space of the sandbox's Mac (`sandbox_disk_mib` in `GET /mac-models`). |
 | `env` | map of string | No | Sandbox-specific environment variables. Names must be valid environment variable names. |
 | `idempotency_key` | string \| null | No | Idempotency key; the `Idempotency-Key` header wins if both are set. It also covers a reservation the create buys: a retry never buys two. |
@@ -356,7 +356,7 @@ Creates a macOS sandbox on a Mac reservation of the organization. The sizes of t
 | 402 | The organization is suspended (`ORG_SUSPENDED`). The project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`). The organization's balance is too low (`INSUFFICIENT_BALANCE`). The charge did not succeed (`CHARGE_FAILED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). macOS sandboxes are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Image or reservation not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The image or the reservation cannot serve this create in the selected region (`CONFLICT`). The Macs of the organization have no space for this size (`NO_FREE_SLOT`), or the Mac with space is low on free disk space (`MAC_DISK_FULL`). The organization has no Mac reservation in the region and auto-reserve is off (`NO_ACTIVE_RESERVATION`). Auto-reserve reached the organization's limit of auto-reserved Macs (`AUTO_RESERVE_LIMIT_REACHED`). No suitable Mac is available for auto-reserve or a new reservation (`NO_MAC_AVAILABLE`). The idempotency key was used for a create of another size, region, image or model (`IDEMPOTENCY_KEY_REUSED`). Two eligible regions own an image by that name; use the image ID (`SOURCE_AMBIGUOUS`). The image is not a macOS image (`IMAGE_CLASS_MISMATCH`). The image is still being saved; retry later (`IMAGE_NOT_READY`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The image or the reservation cannot serve this create in the selected region (`CONFLICT`). The Macs of the organization have no space for this size, or its reservation still waits for a replacement Mac (`NO_FREE_SLOT`), or the Mac with space is low on free disk space (`MAC_DISK_FULL`). The Mac of the named reservation isn't starting sandboxes at the moment, and another Mac of the organization can take this create without the reservation (`RESERVATION_UNAVAILABLE`). The organization has no Mac reservation in the region and auto-reserve is off (`NO_ACTIVE_RESERVATION`). Auto-reserve reached the organization's limit of auto-reserved Macs (`AUTO_RESERVE_LIMIT_REACHED`). No suitable Mac is available for auto-reserve or a new reservation (`NO_MAC_AVAILABLE`). The idempotency key was used for a create of another size, region, image or model (`IDEMPOTENCY_KEY_REUSED`). Two eligible regions own an image by that name; use the image ID (`SOURCE_AMBIGUOUS`). The image is not a macOS image (`IMAGE_CLASS_MISMATCH`). The image is still being saved; retry later (`IMAGE_NOT_READY`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 413 | The request body is too large (`CREATE_BODY_TOO_LARGE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | The organization's Mac reservation limit could not be verified, or the image could not be looked up in its region (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -657,7 +657,7 @@ Omit the body to use the default name and the memory setting for the source's cl
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox fork | [ForkSandboxOperation](./schemas.md#forksandboxoperation) (`application/json`) |
-| 400 | The idempotency key is invalid, or the fork cannot be placed with the requested settings (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The idempotency key is invalid, or the fork cannot be placed with the requested settings (`BAD_REQUEST`). The create timeout is out of range (`CREATE_TTL_OUT_OF_RANGE`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). The source sandbox is on hold (`SANDBOX_ABUSE_HOLD`). Windows or macOS sandbox creation is not enabled for the organization, or the source or project has zero data retention (`FEATURE_NOT_ENABLED`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -699,7 +699,7 @@ Omit the body to use the default name and the memory setting for the source's cl
 
 `PUT /sandboxes/{sandbox_id}/identity`
 
-Replaces the sandbox's identity token bindings and fetch endpoint, which share their revision and `ETag` with the sandbox secrets. Each binding puts a placeholder in an environment variable of the sandbox; a request the sandbox sends over verified TLS to one of the binding's `allowed_domains` carries a short-lived identity token in place of the placeholder. With `fetch`, the sandbox fetches identity tokens for the listed audiences from `http://169.254.255.1:15082`.
+Replaces the sandbox's identity token bindings and fetch endpoint, which share their revision and `ETag` with the sandbox secrets. Each binding puts a placeholder in an environment variable of the sandbox; a request the sandbox sends over verified TLS to one of the binding's `allowed_domains` carries a short-lived identity token in place of the placeholder. With `fetch`, the sandbox fetches identity tokens for the listed audiences from `http://169.254.255.1:15082`; with `aws_role`, the AWS requests the sandbox signs with the placeholder key in `AWS_ACCESS_KEY_ID` are signed again at egress with temporary credentials of the role.
 
 **Auth:** `api_key` (`write:sandboxes`, `read:secrets`), `platform_token` (`write:sandboxes`, `read:secrets`)
 
@@ -718,6 +718,7 @@ Full replacement of the sandbox's identity token bindings and fetch endpoint.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `aws_role` | null \| [SandboxIdentityAwsRole](./schemas.md#sandboxidentityawsrole) | No | The IAM role that signs the sandbox's AWS requests. Omit it, or send null, to remove it. A role that stays keeps the placeholder in `AWS_ACCESS_KEY_ID`. |
 | `fetch` | null \| [SandboxIdentityFetch](./schemas.md#sandboxidentityfetch) | No | The identity token fetch endpoint. Omit it, or send null, to remove it. |
 | `identity_tokens` | array of [SandboxIdentityToken](./schemas.md#sandboxidentitytoken) | Yes | The complete desired set of identity token bindings. A binding that keeps its name keeps its placeholder. Required; send `[]` to remove every binding. |
 
@@ -1106,11 +1107,18 @@ memory are not. Other GPU sandboxes, such as a DGX Spark one (`gpu_type`
 |------|----|------|----------|-------------|
 | `sandbox_id` | path | string | Yes | The sandbox ID |
 
+### Request Body
+
+Optional. A GPU sandbox that reboots in place does not wait for capacity.
+
+`application/json`: null \| [RestartSandboxRequest](./schemas.md#restartsandboxrequest)
+
 ### Responses
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 202 | Accepted: the sandbox restart. `status` is the sandbox's status at acceptance: `stopping` for a sandbox that stops and starts again, `running` for a GPU sandbox that reboots in place: its guest has gone down when this answers, and its toolbox answers again once the rebooted guest is up | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
+| 202 | Accepted: the sandbox restart. `status` is the sandbox's status at acceptance: `stopping` for a sandbox that stops and starts again, `running` for a GPU sandbox that reboots in place: its guest has gone down when this answers, and its toolbox answers again once the rebooted guest is up | [SandboxWakeOperation](./schemas.md#sandboxwakeoperation) (`application/json`) |
+| 400 | queue_timeout_seconds is not -1 or from 1 to 86400, or is not an integer (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -1133,12 +1141,18 @@ memory are not. Other GPU sandboxes, such as a DGX Spark one (`gpu_type`
 |------|----|------|----------|-------------|
 | `sandbox_id` | path | string | Yes | The sandbox ID |
 
+### Request Body
+
+Optional. A Windows or macOS sandbox does not wait for capacity.
+
+`application/json`: null \| [ResumeSandboxRequest](./schemas.md#resumesandboxrequest)
+
 ### Responses
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 202 | Accepted: the sandbox resume | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
-| 400 | The sandbox has a network policy, which a Windows sandbox cannot enforce (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 202 | Accepted: the sandbox resume | [SandboxWakeOperation](./schemas.md#sandboxwakeoperation) (`application/json`) |
+| 400 | queue_timeout_seconds is not -1 or from 1 to 86400, or is not an integer (`BAD_REQUEST`). The sandbox has a network policy, which a Windows sandbox cannot enforce (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -1204,7 +1218,7 @@ Full replacement of the secrets attached to the sandbox, by project secret name 
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 202 | Accepted: the sandbox secrets update | [SandboxSecrets](./schemas.md#sandboxsecrets) (`application/json`) |
-| 400 | The request is invalid, names an unknown secret, moves an attached secret to another variable, attaches a secret under the variable of an identity token binding, attaches a secret whose allowed domains overlap a passthrough domain of the sandbox's network policy, or the sandbox class is unsupported (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 400 | The request is invalid, names an unknown secret, moves an attached secret to another variable, attaches a secret under the variable of an identity token binding, attaches a secret whose allowed domains overlap a passthrough domain of the sandbox's network policy, attaches more than one aws secret or an aws secret with an env other than AWS_ACCESS_KEY_ID, binds another secret or an env variable to AWS_ACCESS_KEY_ID or AWS_SECRET_ACCESS_KEY beside an aws secret or an aws_role, attaches an aws secret to a sandbox with an aws_role or to a macOS sandbox, or the sandbox class is unsupported (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
@@ -1213,7 +1227,7 @@ Full replacement of the secrets attached to the sandbox, by project secret name 
 | 428 | The If-Match header is missing (`IF_MATCH_REQUIRED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Secrets are temporarily unavailable; try again (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 503 | Secrets are temporarily unavailable; try again (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 503 | Secrets are temporarily unavailable, or the running sandbox cannot sign AWS requests for a newly attached aws secret yet; try again (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -1263,16 +1277,23 @@ own active reservation.
 |------|----|------|----------|-------------|
 | `sandbox_id` | path | string | Yes | The sandbox ID |
 
+### Request Body
+
+Optional. A macOS start waits for its Mac within the same budget.
+
+`application/json`: null \| [StartSandboxRequest](./schemas.md#startsandboxrequest)
+
 ### Responses
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 202 | Accepted: the sandbox start. A paused macOS sandbox stops before its disk is booted and answers with status `stopping`, as does a repeated start while it is still stopping or its disk is still being saved; other accepted starts answer with status `assigned`. A start refused after the asynchronous stop leaves the sandbox stopped with the reason in its error | [AsyncOperation](./schemas.md#asyncoperation) (`application/json`) |
+| 202 | Accepted: the sandbox start. A paused macOS sandbox stops before its disk is booted and answers with status `stopping`, as does a repeated start while it is still stopping or its disk is still being saved; other accepted starts answer with status `assigned`. A start refused after the asynchronous stop leaves the sandbox stopped with the reason in its error | [SandboxWakeOperation](./schemas.md#sandboxwakeoperation) (`application/json`) |
+| 400 | queue_timeout_seconds is not -1 or from 1 to 86400, or is not an integer (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 402 | The organization is suspended (`ORG_SUSPENDED`), or the project reached its monthly budget (`PROJECT_BUDGET_EXCEEDED`). The organization's balance is too low for the Mac reservation auto-reserve buys (`INSUFFICIENT_BALANCE`), or that reservation's charge did not succeed (`CHARGE_FAILED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The required permission is missing (`FORBIDDEN`). macOS sandboxes are unavailable (`FEATURE_NOT_ENABLED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The sandbox cannot be started in its current configuration (`CONFLICT`). The sandbox's disk is not ready yet; retry the start later (`DISK_NOT_READY`). The Macs of the organization have no space for this size (`NO_FREE_SLOT`), or the Mac with space is low on free disk space (`MAC_DISK_FULL`). The organization has no Mac reservation in the region and auto-reserve is off (`NO_ACTIVE_RESERVATION`). Auto-reserve reached the organization's limit of auto-reserved Macs (`AUTO_RESERVE_LIMIT_REACHED`), or found no Mac to reserve (`NO_MAC_AVAILABLE`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The sandbox cannot be started in its current configuration (`CONFLICT`). The sandbox's disk is not ready yet; retry the start later (`DISK_NOT_READY`). The Macs of the organization have no space for this size, or its reservation still waits for a replacement Mac (`NO_FREE_SLOT`), or the Mac with space is low on free disk space (`MAC_DISK_FULL`). The organization has no Mac reservation in the region and auto-reserve is off (`NO_ACTIVE_RESERVATION`). Auto-reserve reached the organization's limit of auto-reserved Macs (`AUTO_RESERVE_LIMIT_REACHED`), or found no Mac to reserve (`NO_MAC_AVAILABLE`). | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | The sandbox cannot be started now (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 

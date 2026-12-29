@@ -51,7 +51,6 @@
 
 
 
-
 ## DaytonaA11yUnavailableError
 
 The accessibility service is unavailable (code `A11Y_UNAVAILABLE`).
@@ -3469,7 +3468,6 @@ the most specific subclass via `createDaytonaError`.
 - `DaytonaError`
 
 ***
-
 
 ## createDaytonaError()
 

@@ -7,7 +7,6 @@
 
 
 
-
 ## Image
 
 Represents an image definition for a Daytona sandbox.
@@ -415,7 +414,6 @@ const image = Image
 ```
 
 ***
-
 
 ## Context
 

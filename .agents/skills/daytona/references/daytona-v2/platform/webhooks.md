@@ -184,6 +184,7 @@ Subscribe an endpoint to the event types of the resources it tracks, and leave o
 | --------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **Sandbox created**         | `v2.sandbox.created`         | A sandbox was created.                                                                                                                |
 | **Sandbox status changed**  | `v2.sandbox.status_changed`  | A sandbox changed status.                                                                                                             |
+| **Sandbox start timed out** | `v2.sandbox.start_timed_out` | A start, resume, or restart of a sandbox was not placed on a host before its deadline, and the sandbox returned to rest.             |
 | **Volume created**          | `v2.volume.created`          | A volume was created.                                                                                                                 |
 | **Volume status changed**   | `v2.volume.status_changed`   | A volume changed status, including the change to `deleted` when it is deleted.                                                        |
 | **Image created**           | `v2.image.created`           | An image was created, or an anonymous image was promoted.                                                                             |
@@ -211,7 +212,7 @@ Read the resource from the payload instead of fetching it again, because the pay
 | **`project_id`**      | The ID of the project that owns the resource, in every event except the wallet events.                           |
 | **`occurred_at`**     | When the event occurred, as an RFC 3339 timestamp in UTC with microsecond precision.                             |
 | **`from_status`**     | The status before the change, in the status changed events only.                                                 |
-| **`sandbox`**         | The sandbox, in the sandbox events.                                                                  |
+| **`sandbox`**         | The sandbox, in the sandbox events. In the sandbox start timed out event, it holds only `id`, `status`, and `last_error`. |
 | **`volume`**          | The volume, in the volume events.                                                                     |
 | **`image`**           | The image, in the image events.                                                                        |
 | **`snapshot`**        | The snapshot, in the snapshot events.                                                               |
@@ -229,6 +230,7 @@ Read the resource from the payload instead of fetching it again, because the pay
 | **`labels`**     | The labels of the sandbox, as an object of string keys and values.                                                                                           |
 | **`created_at`** | When the sandbox was created, as an RFC 3339 timestamp in UTC.                                                                                               |
 | **`error`**      | The failure detail, or `null` when no failure is recorded.                                                                                                   |
+| **`last_error`** | Why the start, resume, or restart ended without running the sandbox, `QUEUE_TIMEOUT`, in the sandbox start timed out event only.                           |
 
 | **Volume field**        | **Description**                                                         |
 | ---------------- | ----------------------------------------------------------------------- |
@@ -244,7 +246,7 @@ Read the resource from the payload instead of fetching it again, because the pay
 | ---------------- | ------------------------------------------------------------------------------------------------ |
 | **`id`**         | The image ID.                                                                                    |
 | **`name`**       | The image name.                                                                                  |
-| **`status`**     | The build status: `pending`, `building`, `ready`, or `failed`.                                   |
+| **`status`**     | The build status: `queued`, `pending`, `building`, `ready`, or `failed`.                         |
 | **`origin`**     | How the image was created: `registry`, `dockerfile`, `capture`, `windows`, or `macos`.           |
 | **`class`**      | The sandbox class that the image supports.                                                       |
 | **`region_id`**  | The home region of the image.                                                                    |

@@ -9,7 +9,6 @@
 
 
 
-
 Daytona sandboxes are persistent by default. Stopping a sandbox does not destroy it: the sandbox keeps its identity, its filesystem, and its configuration, and can be started again at any point with all files, installed packages, and repositories intact. A sandbox is only deleted when you delete it, mark it as [ephemeral](../python-sdk/sandboxes.md#ephemeral-sandboxes), or set an [auto-delete interval](../python-sdk/sandboxes.md#auto-delete-interval).
 
 Persistence operates at three layers:

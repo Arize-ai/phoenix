@@ -917,7 +917,10 @@ Show the organization's limits and current usage (default: the selected one)
 
 Show the organization's limits — concurrent sandboxes, image builds, Mac
 reservations, members, secrets and API keys — each with the current usage it
-is checked against; "unlimited" means no limit applies.
+is checked against; "unlimited" means no limit applies. Queued sandboxes
+(creates, starts and resumes waiting for capacity) hold no concurrent slot and
+are counted on their own row, never in the concurrent count; "-" means no
+queued limit is reported.
 Some organization limits are not returned: Daytona determines them for each
 organization, so the table has no row for them. A request refused by one of
 them — a Mac reservation purchase included (reservation create or renew, or a

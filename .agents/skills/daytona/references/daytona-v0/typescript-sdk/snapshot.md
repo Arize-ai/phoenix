@@ -9,7 +9,6 @@
 
 
 
-
 ## SnapshotService
 
 Service for managing Daytona Snapshots. Can be used to list, get, create and delete Snapshots.
@@ -195,7 +194,6 @@ List paginated list of Snapshots.
 Use `list(query)` with a ListSnapshotsQuery object instead.
 
 ***
-
 
 ## ListSnapshotsQuery
 

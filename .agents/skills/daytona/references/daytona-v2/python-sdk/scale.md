@@ -212,7 +212,7 @@ Capacity is the amount of compute a system can hand out, and throughput is the r
 | **Control**                                   | **What it limits**                                                            | **Scope**    |
 | --------------------------------------------- | ----------------------------------------------------------------------------- | ------------ |
 | [**Resources**](./linux-sandboxes/cpu-cores.md) | Maximum cores, memory, and disk of a single sandbox                           | Sandbox      |
-| [**Concurrent sandboxes**](./limits.md#organization-limits) | Linux, Windows, and GPU sandboxes outside [BYOC regions](./bring-your-own-compute.md) in every [state](./lifecycle.md) except `stopped`, `paused`, `destroyed`, and `error` | Organization |
+| [**Concurrent sandboxes**](./limits.md#organization-limits) | Linux, Windows, and GPU sandboxes outside [BYOC regions](./bring-your-own-compute.md) in every [state](./lifecycle.md) except `stopped`, `paused`, `destroyed`, and `error`, not counting the work that waits in the [capacity queue](./lifecycle.md#capacity-queue) | Organization |
 | [**Credits**](../platform/billing.md)               | Spending across sandboxes; creates are rejected when the balance is exhausted | Organization |
 
 ### Reclaim capacity

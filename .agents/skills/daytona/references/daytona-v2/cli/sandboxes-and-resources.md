@@ -127,6 +127,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--context` |  | `string` |  | path to the build context tar or directory |
+| `--create-timeout` |  | `DURATION` |  | how long the build may wait for a builder (Go duration; max = the deployment's maximum); server default one day, capped by the deployment. When it passes the image ends failed with queue_timed_out (exit code 8); once a builder starts, the build's own limits apply |
 | `--dockerfile` |  | `string` |  | path to the Dockerfile inside the context (default Dockerfile) |
 | `--file` | `-f` | `PATH` |  | JSON object \{"name", "region_id", "cpu_arch", "dockerfile", "context"\} (strings) from a file (or - for stdin); explicit flags override its fields |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
@@ -216,6 +217,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
+| `--create-timeout` |  | `DURATION` |  | how long the build may wait for a builder (Go duration; max = the deployment's maximum); server default one day, capped by the deployment. When it passes the image ends failed with queue_timed_out (exit code 8); once a builder starts, the build's own limits apply |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idle-expiry` |  | `DURATION` |  | idle retention of an anonymous image (Go duration in whole seconds, or max): it is deleted once that long passes without a sandbox created from it; omitted or max uses the longest the platform allows (7 days by default). Not with a name: a named image is permanent |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
@@ -687,7 +689,7 @@ __Examples__
 daytona sandbox create
 daytona sandbox create --persistent
 daytona sandbox create --kvm
-daytona sandbox create --image py312 --name example-user --server-wait 60s --create-ttl 1h
+daytona sandbox create --image py312 --name example-user --server-wait 60s --create-timeout 1h
 daytona sandbox create --image py312 --lifecycle-timeout 2h --on-lifecycle-timeout delete
 ```
 
@@ -702,7 +704,7 @@ __Flags__
 | `--cpu-arch` |  | `string` |  | CPU architecture constraint |
 | `--cpu-max` |  | `float` |  | CPU limit in cores, a multiple of 0.5 (boot shape and CPU ceiling); equal to --cpu for a fixed shape |
 | `--cpu-type` |  | `string` |  | CPU type constraint |
-| `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
+| `--create-timeout` |  | `DURATION` |  | how long the sandbox may take to be placed and reach running before the create ends failed (Go duration; max = the deployment's maximum); server default the organization's default queue timeout when one is set, otherwise one day. A short value (for example 30s) is the fail-fast opt-out: a create not placed in time fails with queue_timed_out (exit code 8) |
 | `--disk` |  | `int32` |  | scratch disk in MiB |
 | `--disk-max` |  | `int32` |  | scratch disk limit in MiB; equal to --disk for a fixed shape |
 | `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret |
@@ -738,7 +740,7 @@ __Flags__
 Create a sandbox from a snapshot
 
 Create a Linux sandbox from a snapshot (POST /sandboxes/from-snapshot). The SDK twin is create_from_snapshot(snapshot, …).
-Resources come from the snapshot; only name, labels, ports, lifecycle, server-wait and create-ttl apply.
+Resources come from the snapshot; only name, labels, ports, lifecycle, server-wait and create-timeout apply.
 
 ```shell
 daytona sandbox create-from-snapshot <snapshot-name-or-snap_id> [flags]
@@ -754,7 +756,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
+| `--create-timeout` |  | `DURATION` |  | how long the sandbox may take to be placed and reach running before the create ends failed (Go duration; max = the deployment's maximum); server default the organization's default queue timeout when one is set, otherwise one day. A short value (for example 30s) is the fail-fast opt-out: a create not placed in time fails with queue_timed_out (exit code 8) |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
@@ -801,7 +803,7 @@ __Flags__
 | `--block-all` |  | `bool` |  | network policy: deny all egress not explicitly allowed |
 | `--cpu` |  | `float` |  | guaranteed CPU in cores (1 core = 2 vCPUs) |
 | `--cpu-max` |  | `float` |  | CPU limit in cores, a multiple of 0.5 (boot shape and CPU ceiling); equal to --cpu for a fixed shape |
-| `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
+| `--create-timeout` |  | `DURATION` |  | how long the sandbox may take to be placed and reach running before the create ends failed (Go duration; max = the deployment's maximum); server default the organization's default queue timeout when one is set, otherwise one day. A short value (for example 30s) is the fail-fast opt-out: a create not placed in time fails with queue_timed_out (exit code 8) |
 | `--disk` |  | `int32` |  | scratch disk in MiB |
 | `--disk-max` |  | `int32` |  | scratch disk limit in MiB; equal to --disk for a fixed shape |
 | `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret (--gpu-type gb10 takes neither yet) |
@@ -859,7 +861,7 @@ __Flags__
 | `--block-all` |  | `bool` |  | network policy: deny all egress not explicitly allowed |
 | `--ca-certificate` |  | `FILE` |  | PEM file of a CA certificate the sandbox's processes and egress proxy trust for TLS (repeatable, at most 4; apps that use the macOS system trust store do not trust it) |
 | `--cores` |  | `N` |  | CPU cores, minimum 4; a Mac core is one CPU of the Mac (default: the Mac model's default size) |
-| `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
+| `--create-timeout` |  | `DURATION` |  | how long the sandbox may take to be placed and reach running before the create ends failed (Go duration; max = the deployment's maximum); server default the organization's default queue timeout when one is set, otherwise one day. A short value (for example 30s) is the fail-fast opt-out: a create not placed in time fails with queue_timed_out (exit code 8) |
 | `--disk` |  | `MIB` |  | whole sandbox disk in MiB, macOS included, minimum 81920 (default: the Mac model's default size, or the image's disk size for a captured image) |
 | `--env` |  | `stringArray` |  | environment variable KEY=VALUE (repeatable); any code in the sandbox can read it, so pass HTTPS API credentials with --secret |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
@@ -889,6 +891,8 @@ __Flags__
 ### daytona sandbox delete
 
 Delete a sandbox
+
+Delete also cancels a queued or booting create, and deletes the sandbox and its data even while a start or resume is pending; use `sandbox stop` to cancel only the pending start.
 
 ```shell
 daytona sandbox delete <id> [flags]
@@ -980,7 +984,7 @@ __Flags__
 | `--login` |  | `bool` |  | with --shell: run the command line in a login shell |
 | `--name` |  | `string` |  | live name of the process while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); other process commands accept it in place of the id |
 | `--shell` |  | `bool` |  | run the words after -- as one shell command line, joined with spaces as session run does, in the sandbox's shell (bash, else sh) |
-| `--tag` |  | `string` |  | tag the process (\[A-Za-z0-9._-\], 1-128 characters) so `sandbox process list --tag` finds it and `sandbox process kill-all --tag` kills it with everything it started |
+| `--tag` |  | `string` |  | tag the process (\[A-Za-z0-9._-\], 1-128 characters) so 'sandbox process list --tag' finds it and 'sandbox process kill-all --tag' kills it with everything it started |
 | `--timeout` |  | `DURATION` | `10m` | how long the command may run before the CLI stops waiting (Go duration; exit 8) |
 | `--tty` |  | `bool` |  | run the command in a PTY sized to this terminal and attach interactively (1-65535 columns and rows; a Windows sandbox refuses more than 32767) |
 | `--user` |  | `string` |  | sandbox OS user to run the command as |
@@ -1009,6 +1013,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
+| `--create-timeout` |  | `DURATION` |  | how long the fork may take to be placed and reach running (Go duration; max = the deployment's maximum); server default the organization's default queue timeout when one is set, otherwise one day. When it passes, the fork is removed or ends failed with queue_timed_out (exit code 8) |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--memory` |  | `bool` |  | include the source's memory, so the fork continues its running processes (the default on Linux); --memory=false copies only the disk and does not pause the source; a macOS fork is always disk only |
 | `--name` |  | `string` |  | fork name |
@@ -1130,7 +1135,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--if-match` |  | `string` |  | the etag of the policy you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
+| `--if-match` |  | `string` |  | the etag of the policy you read (from 'get'): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
 
 ### daytona sandbox network-policy set
 
@@ -1163,7 +1168,7 @@ __Flags__
 | `--allow-cidr` |  | `stringArray` |  | allowed IPv4 address or CIDR, any port (repeatable; needs --block-all or --allow-domain) |
 | `--allow-domain` |  | `stringArray` |  | allowed hostname or \*.wildcard (repeatable; implies --block-all) |
 | `--block-all` |  | `bool` |  | deny all egress not explicitly allowed |
-| `--if-match` |  | `string` |  | the etag of the policy you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
+| `--if-match` |  | `string` |  | the etag of the policy you read (from 'get'): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
 | `--outbound-proxy` |  | `string` |  | send web egress through this http:// or https:// forward proxy |
 | `--outbound-proxy-credentials-secret` |  | `string` |  | project secret holding the proxy's username:password (needs an https --outbound-proxy) |
 | `--passthrough-domain` |  | `stringArray` |  | an --allow-domain entry whose HTTPS (TCP 443) connections are relayed without TLS termination: no HTTP inspection and no secret substitution on them (repeatable) |
@@ -1501,6 +1506,7 @@ A GPU sandbox that runs in a virtual machine reboots in place instead, keeping i
 Either way running processes and memory are not kept. On any other sandbox, or one that is not running or already restarting, the API answers 409 (exit code 6).
 A suspended organization or a project at its monthly budget is refused with 402 (exit code 1).
 A 503 (exit code 1) is a restart that could not start or, for a GPU sandbox, one still under way: check the sandbox with `sandbox get` before retrying, since a retry reboots it again.
+A restart that finds no capacity waits in the queue for up to --queue-timeout (server default one day, capped by the deployment). If it times out there, the sandbox returns to stopped with its data and the command exits 8. `sandbox stop` cancels a pending restart and keeps the data; Ctrl-C or the end of --timeout only stops waiting (exit code 8 for --timeout), and the restart continues.
 Create a persistent sandbox with `sandbox create --persistent`.
 
 ```shell
@@ -1518,6 +1524,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
+| `--queue-timeout` |  | `DURATION` |  | how long the restart may wait in the queue for capacity (Go duration; max = the deployment's maximum); server default one day, capped by the deployment. When it passes the sandbox returns to stopped with its data (exit code 8); 'daytona sandbox stop' cancels a pending restart |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
 
 ### daytona sandbox resume
@@ -1526,6 +1533,7 @@ Resume a sandbox
 
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
 Resume restores a paused sandbox's memory and processes. It only accepts a paused sandbox; use `sandbox start` for a cold boot from disk.
+A resume that finds no capacity waits in the queue for up to --queue-timeout (server default one day, capped by the deployment). If it times out there, the sandbox returns to paused with its data and the command exits 8. `sandbox stop` cancels a pending resume and keeps the data; Ctrl-C or the end of --timeout only stops waiting (exit code 8 for --timeout), and the resume continues.
 API capacity refusals (503, or 429 except LIMIT_EXCEEDED) retry within --timeout; refused attempts and retry pauses reduce the readiness budget; --no-wait submits once.
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
@@ -1544,6 +1552,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
+| `--queue-timeout` |  | `DURATION` |  | how long the resume may wait in the queue for capacity (Go duration; max = the deployment's maximum); server default one day, capped by the deployment. When it passes the sandbox returns to paused with its data (exit code 8); 'daytona sandbox stop' cancels a pending resume |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
 
 ### daytona sandbox search
@@ -1657,7 +1666,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--clear` |  | `bool` |  | detach every secret |
-| `--if-match` |  | `string` |  | the etag of the secrets you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
+| `--if-match` |  | `string` |  | the etag of the secrets you read (from 'get'): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
 | `--secret` |  | `stringArray` |  | project secret name to attach (repeatable); the list replaces the current one |
 
 ### daytona sandbox session
@@ -1857,6 +1866,7 @@ Start a sandbox
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
 Start cold boots a stopped or paused sandbox from its disk, discarding saved memory and running processes; use `sandbox resume` to preserve memory and processes.
 Start always submits a request after resolving the sandbox and confirming any Mac purchase. The API decides whether it is allowed, including conflicts for running or transitioning sandboxes (exit code 6); there is no local no-op or joining an existing start.
+A start that finds no capacity waits in the queue for up to --queue-timeout (server default one day, capped by the deployment). If it times out there, the sandbox returns to stopped with its data and the command exits 8. `sandbox stop` cancels a pending start and keeps the data; Ctrl-C or the end of --timeout only stops waiting (exit code 8 for --timeout), and the start continues.
 API capacity refusals (503, or 429 except LIMIT_EXCEEDED) retry within --timeout; refused attempts and retry pauses reduce the readiness budget; --no-wait submits once.
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
@@ -1875,6 +1885,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
+| `--queue-timeout` |  | `DURATION` |  | how long the start may wait in the queue for capacity (Go duration; max = the deployment's maximum); server default one day, capped by the deployment. When it passes the sandbox returns to stopped with its data (exit code 8); 'daytona sandbox stop' cancels a pending start |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
 
 ### daytona sandbox stop
@@ -1882,6 +1893,7 @@ __Flags__
 Stop a sandbox
 
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
+Stop also cancels a pending start, resume or restart: the sandbox returns to stopped (paused for a pending resume) and keeps its data.
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
