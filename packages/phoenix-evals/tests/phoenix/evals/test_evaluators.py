@@ -1127,6 +1127,40 @@ class TestCreateEvaluatorDecorator:
             == "This is a much longer explanation that should go into the explanation field"
         )
 
+    @pytest.mark.parametrize(
+        "text,is_label",
+        [
+            pytest.param("not   good", True, id="repeated-spaces-short"),
+            pytest.param(" good ", True, id="padded-single-word"),
+            pytest.param("This is\nnot correct", False, id="newline-long"),
+            pytest.param("one\ttwo\tthree\tfour", False, id="tabs-long"),
+        ],
+    )
+    def test_create_evaluator_string_word_count_uses_whitespace(self, text, is_label):
+        @create_evaluator(name="verdict", kind="code")
+        def verdict(input_text: str) -> str:
+            return text
+
+        score = verdict.evaluate({"input_text": "test"})[0]
+        assert score.label == (text if is_label else None)
+        assert score.explanation == (None if is_label else text)
+
+    @pytest.mark.parametrize(
+        "text,is_label",
+        [
+            pytest.param("not   good", True, id="repeated-spaces-short"),
+            pytest.param("This is\nnot correct", False, id="newline-long"),
+        ],
+    )
+    def test_create_evaluator_tuple_string_word_count_uses_whitespace(self, text, is_label):
+        @create_evaluator(name="verdict", kind="code")
+        def verdict(input_text: str) -> tuple:
+            return (0.5, text)
+
+        score = verdict.evaluate({"input_text": "test"})[0]
+        assert score.label == (text if is_label else None)
+        assert score.explanation == (None if is_label else text)
+
     def test_create_evaluator_with_dictionary_return(self):
         """Test create_evaluator with dictionary return."""
 
