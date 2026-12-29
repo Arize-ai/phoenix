@@ -197,6 +197,7 @@ def upgrade() -> None:
             index=True,
         ),
         sa.Column("resource_type", sa.String, nullable=False),
+        sa.Column("scope", sa.String, nullable=False),
         sa.Column(
             "project_id",
             sa.Integer,
@@ -204,11 +205,6 @@ def upgrade() -> None:
             nullable=True,
             index=True,
         ),
-        sa.Column("resource_attribute_key", sa.String, nullable=True),
-        sa.Column("resource_attribute_value", sa.String, nullable=True),
-        sa.Column("subject_type", sa.String, nullable=True),
-        sa.Column("subject_attribute_key", sa.String, nullable=True),
-        sa.Column("operator", sa.String, nullable=True),
         sa.CheckConstraint(
             "(user_group_id IS NULL OR (user_id IS NULL AND user_role_id IS NULL))"
             " AND (user_id IS NULL OR user_role_id IS NULL)",
@@ -219,19 +215,54 @@ def upgrade() -> None:
             "resource_type = 'projects' OR project_id IS NULL",
             name="project_id_matches_resource_type",
         ),
+        sa.CheckConstraint("scope IN ('all', 'resource', 'conditions')", name="valid_scope"),
         sa.CheckConstraint(
-            "project_id IS NULL OR resource_attribute_key IS NULL",
-            name="resource_id_excludes_attribute_filter",
+            "(scope = 'resource') = (project_id IS NOT NULL)",
+            name="resource_scope_has_resource_id",
         ),
+        sqlite_autoincrement=True,
+    )
+    # NULLs are distinct in a plain unique constraint, so duplicate grants are caught on
+    # COALESCEd expressions. Ids start at 1, so 0 can't collide with a real id. Policies
+    # scoped by conditions differ only in rows of access_policy_conditions, so they are
+    # deduplicated by the application instead.
+    op.create_index(
+        "ix_access_policies_unique_grant",
+        "access_policies",
+        [
+            sa.text("coalesce(user_group_id, 0)"),
+            sa.text("coalesce(user_id, 0)"),
+            sa.text("coalesce(user_role_id, 0)"),
+            sa.text("permission_set_id"),
+            sa.text("resource_type"),
+            sa.text("coalesce(project_id, 0)"),
+        ],
+        unique=True,
+        postgresql_where=sa.text("scope <> 'conditions'"),
+        sqlite_where=sa.text("scope <> 'conditions'"),
+    )
+    op.create_table(
+        "access_policy_conditions",
+        sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column(
+            "access_policy_id",
+            sa.Integer,
+            sa.ForeignKey("access_policies.id", ondelete="CASCADE"),
+            nullable=False,
+            index=True,
+        ),
+        sa.Column("resource_attribute_key", sa.String, nullable=False),
+        sa.Column("resource_attribute_value", sa.String, nullable=True),
+        sa.Column("subject_type", sa.String, nullable=True),
+        sa.Column("subject_attribute_key", sa.String, nullable=True),
+        sa.Column("operator", sa.String, nullable=True),
         sa.CheckConstraint(
-            "(resource_attribute_key IS NULL AND resource_attribute_value IS NULL"
+            "(resource_attribute_value IS NOT NULL"
             " AND subject_type IS NULL AND subject_attribute_key IS NULL AND operator IS NULL)"
-            " OR (resource_attribute_key IS NOT NULL AND resource_attribute_value IS NOT NULL"
-            " AND subject_type IS NULL AND subject_attribute_key IS NULL AND operator IS NULL)"
-            " OR (resource_attribute_key IS NOT NULL AND resource_attribute_value IS NULL"
+            " OR (resource_attribute_value IS NULL"
             " AND subject_type IS NOT NULL AND subject_attribute_key IS NOT NULL"
             " AND operator IS NOT NULL)",
-            name="valid_attribute_filter",
+            name="fixed_or_dynamic_condition",
         ),
         sa.CheckConstraint("subject_type IN ('user', 'group')", name="valid_subject_type"),
         sa.CheckConstraint("operator IN ('equals', 'intersects')", name="valid_operator"),
@@ -249,19 +280,12 @@ def upgrade() -> None:
         ),
         sqlite_autoincrement=True,
     )
-    # NULLs are distinct in a plain unique constraint, so duplicate grants are caught on
-    # COALESCEd expressions. Ids start at 1, so 0 can't collide with a real id.
     op.create_index(
-        "ix_access_policies_unique_grant",
-        "access_policies",
+        "ix_access_policy_conditions_unique_condition",
+        "access_policy_conditions",
         [
-            sa.text("coalesce(user_group_id, 0)"),
-            sa.text("coalesce(user_id, 0)"),
-            sa.text("coalesce(user_role_id, 0)"),
-            sa.text("permission_set_id"),
-            sa.text("resource_type"),
-            sa.text("coalesce(project_id, 0)"),
-            sa.text("coalesce(resource_attribute_key, '')"),
+            sa.text("access_policy_id"),
+            sa.text("resource_attribute_key"),
             sa.text("coalesce(resource_attribute_value, '')"),
             sa.text("coalesce(subject_type, '')"),
             sa.text("coalesce(subject_attribute_key, '')"),
@@ -291,6 +315,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_table("access_policy_conditions")
     op.drop_table("access_policies")
     op.drop_table("resource_attributes")
     op.drop_table("permission_set_items")

@@ -2,11 +2,11 @@
 Schema test for the access policy tables.
 
 An access policy grants a permission set on projects to everyone, a user, a group or a
-role. It narrows to one project or to projects matching an attribute filter, which is
-either fixed (resource attribute equals a value) or dynamic (resource attribute compared
-with an attribute of the requesting user or their groups). CHECK constraints admit only
-these shapes, and a unique index over COALESCEd columns rejects duplicate grants despite
-their nullable columns.
+role. Its scope is every project, one project, or the projects meeting every one of its
+conditions, each either fixed (resource attribute equals a value) or dynamic (resource
+attribute compared with an attribute of the requesting user or their groups). CHECK
+constraints admit only these shapes, and a partial unique index over COALESCEd columns
+rejects duplicate grants despite their nullable columns.
 """
 
 from secrets import token_hex
@@ -24,6 +24,7 @@ _DOWN = "0ac7174be711"
 _UP = "8522ce3532c1"
 
 _NEW_TABLES = (
+    "access_policy_conditions",
     "access_policies",
     "resource_attributes",
     "permission_set_items",
@@ -221,42 +222,33 @@ async def test_access_policies_schema(
     )
 
     # Every valid policy shape is admitted.
-    dynamic_group_filter = {
-        "resource_attribute_key": "team",
-        "subject_type": "group",
-        "subject_attribute_key": "team",
-        "operator": "intersects",
-    }
     valid_policies: list[dict[str, Any]] = [
         # Everyone can view every project.
-        {"permission_set_id": ids["viewer_id"]},
+        {"scope": "all", "permission_set_id": ids["viewer_id"]},
         # A user can edit one project.
         {
+            "scope": "resource",
             "user_id": ids["user_id"],
             "permission_set_id": ids["editor_id"],
             "project_id": ids["project_id"],
         },
-        # A role can edit projects whose team is search.
+        # A role can edit projects meeting the policy's conditions.
         {
+            "scope": "conditions",
             "user_role_id": ids["role_id"],
             "permission_set_id": ids["editor_id"],
-            "resource_attribute_key": "team",
-            "resource_attribute_value": "search",
         },
-        # Everyone can view projects whose team is one of their groups' teams.
-        {"permission_set_id": ids["viewer_id"], **dynamic_group_filter},
-        # A group can view projects in their members' region.
+        # Two policies for one subject may differ only in their conditions.
         {
-            "user_group_id": ids["group_id"],
-            "permission_set_id": ids["viewer_id"],
-            "resource_attribute_key": "region",
-            "subject_type": "user",
-            "subject_attribute_key": "region",
-            "operator": "equals",
+            "scope": "conditions",
+            "user_role_id": ids["role_id"],
+            "permission_set_id": ids["editor_id"],
         },
     ]
-    for policy in valid_policies:
+    policy_ids = [
         await insert("access_policies", {"resource_type": "projects", **policy})
+        for policy in valid_policies
+    ]
 
     # A duplicate grant is rejected, including one whose subject is everyone.
     for policy in valid_policies[:2]:
@@ -267,33 +259,81 @@ async def test_access_policies_schema(
         )
 
     invalid_policies: list[tuple[dict[str, Any], str]] = [
-        ({"user_id": ids["user_id"], "user_group_id": ids["group_id"]}, "at_most_one_subject"),
-        ({"user_id": ids["user_id"], "user_role_id": ids["role_id"]}, "at_most_one_subject"),
-        ({"resource_type": "project"}, "valid_resource_type"),
         (
-            {
-                "project_id": ids["project_id"],
-                "resource_attribute_key": "team",
-                "resource_attribute_value": "x",
-            },
-            "resource_id_excludes_attribute_filter",
+            {"scope": "all", "user_id": ids["user_id"], "user_group_id": ids["group_id"]},
+            "at_most_one_subject",
         ),
-        ({"resource_attribute_key": "team"}, "valid_attribute_filter"),
-        ({"resource_attribute_value": "search"}, "valid_attribute_filter"),
+        (
+            {"scope": "all", "user_id": ids["user_id"], "user_role_id": ids["role_id"]},
+            "at_most_one_subject",
+        ),
+        ({"scope": "all", "resource_type": "project"}, "valid_resource_type"),
+        ({"scope": "everything"}, "valid_scope"),
+        ({"scope": "resource"}, "resource_scope_has_resource_id"),
+        ({"scope": "all", "project_id": ids["project_id"]}, "resource_scope_has_resource_id"),
+        (
+            {"scope": "conditions", "project_id": ids["project_id"]},
+            "resource_scope_has_resource_id",
+        ),
+    ]
+    for policy, match in invalid_policies:
+        await assert_rejected(
+            "access_policies",
+            {"resource_type": "projects", "permission_set_id": ids["editor_id"], **policy},
+            match,
+        )
+
+    # A condition is fixed or dynamic, and a policy holds each condition once.
+    conditions_policy_id = policy_ids[2]
+    dynamic_group_condition = {
+        "resource_attribute_key": "team",
+        "subject_type": "group",
+        "subject_attribute_key": "team",
+        "operator": "intersects",
+    }
+    valid_conditions: list[dict[str, Any]] = [
+        {"resource_attribute_key": "team", "resource_attribute_value": "search"},
+        dynamic_group_condition,
+        {
+            "resource_attribute_key": "region",
+            "subject_type": "user",
+            "subject_attribute_key": "region",
+            "operator": "equals",
+        },
+    ]
+    for condition in valid_conditions:
+        await insert(
+            "access_policy_conditions", {"access_policy_id": conditions_policy_id, **condition}
+        )
+    for condition in valid_conditions[:2]:
+        await assert_rejected(
+            "access_policy_conditions",
+            {"access_policy_id": conditions_policy_id, **condition},
+            "(?i)unique|duplicate",
+        )
+    await insert(
+        "access_policy_conditions", {"access_policy_id": policy_ids[3], **valid_conditions[0]}
+    )
+
+    invalid_conditions: list[tuple[dict[str, Any], str]] = [
+        ({"resource_attribute_key": "team"}, "fixed_or_dynamic_condition"),
         (
             {
                 "resource_attribute_key": "team",
                 "resource_attribute_value": "x",
                 "operator": "equals",
             },
-            "valid_attribute_filter",
+            "fixed_or_dynamic_condition",
         ),
-        ({**dynamic_group_filter, "resource_attribute_value": "x"}, "valid_attribute_filter"),
-        ({**dynamic_group_filter, "operator": None}, "valid_attribute_filter"),
-        ({**dynamic_group_filter, "subject_attribute_key": None}, "valid_attribute_filter"),
-        ({**dynamic_group_filter, "subject_type": None}, "valid_attribute_filter"),
-        ({**dynamic_group_filter, "subject_type": "role"}, "valid_subject_type"),
-        ({**dynamic_group_filter, "operator": "contains"}, "valid_operator"),
+        (
+            {**dynamic_group_condition, "resource_attribute_value": "x"},
+            "fixed_or_dynamic_condition",
+        ),
+        ({**dynamic_group_condition, "operator": None}, "fixed_or_dynamic_condition"),
+        ({**dynamic_group_condition, "subject_attribute_key": None}, "fixed_or_dynamic_condition"),
+        ({**dynamic_group_condition, "subject_type": None}, "fixed_or_dynamic_condition"),
+        ({**dynamic_group_condition, "subject_type": "role"}, "valid_subject_type"),
+        ({**dynamic_group_condition, "operator": "contains"}, "valid_operator"),
         (
             {"resource_attribute_key": " team", "resource_attribute_value": "x"},
             "valid_resource_attribute_key",
@@ -302,12 +342,12 @@ async def test_access_policies_schema(
             {"resource_attribute_key": "team", "resource_attribute_value": ""},
             "valid_resource_attribute_value",
         ),
-        ({**dynamic_group_filter, "subject_attribute_key": ""}, "valid_subject_attribute_key"),
+        ({**dynamic_group_condition, "subject_attribute_key": ""}, "valid_subject_attribute_key"),
     ]
-    for policy, match in invalid_policies:
+    for condition, match in invalid_conditions:
         await assert_rejected(
-            "access_policies",
-            {"resource_type": "projects", "permission_set_id": ids["editor_id"], **policy},
+            "access_policy_conditions",
+            {"access_policy_id": conditions_policy_id, **condition},
             match,
         )
 
@@ -336,6 +376,21 @@ async def test_access_policies_schema(
             )
 
         assert await _run_async(_engine, delete_project) == (0, 0)
+
+        def delete_policy(connection: Connection) -> Any:
+            connection.execute(
+                sa.text("DELETE FROM access_policies WHERE id = :id"),
+                {"id": conditions_policy_id},
+            )
+            connection.commit()
+            return connection.execute(
+                sa.text(
+                    "SELECT count(*) FROM access_policy_conditions WHERE access_policy_id = :id"
+                ),
+                {"id": conditions_policy_id},
+            ).scalar_one()
+
+        assert await _run_async(_engine, delete_policy) == 0
 
     await _down(_engine, _alembic_config, _DOWN, _schema)
     assert not (await _run_async(_engine, _list_table_names)) & set(_NEW_TABLES)

@@ -584,12 +584,8 @@ CREATE TABLE access_policies (
     user_role_id INTEGER,
     permission_set_id INTEGER NOT NULL,
     resource_type VARCHAR NOT NULL,
+    scope VARCHAR NOT NULL,
     project_id INTEGER,
-    resource_attribute_key VARCHAR,
-    resource_attribute_value VARCHAR,
-    subject_type VARCHAR,
-    subject_attribute_key VARCHAR,
-    operator VARCHAR,
     CONSTRAINT "ck_access_policies_`at_most_one_subject`"
         CHECK (
             (user_group_id IS NULL OR (user_id IS NULL AND user_role_id IS NULL))
@@ -597,53 +593,12 @@ CREATE TABLE access_policies (
         ),
     CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`"
         CHECK (resource_type = 'projects' OR project_id IS NULL),
-    CONSTRAINT "ck_access_policies_`resource_id_excludes_attribute_filter`"
-        CHECK (project_id IS NULL OR resource_attribute_key IS NULL),
-    CONSTRAINT "ck_access_policies_`valid_attribute_filter`"
-        CHECK (
-            (
-                resource_attribute_key IS NULL
-                AND resource_attribute_value IS NULL
-                AND subject_type IS NULL
-                AND subject_attribute_key IS NULL
-                AND operator IS NULL
-            )
-            OR (
-                resource_attribute_key IS NOT NULL
-                AND resource_attribute_value IS NOT NULL
-                AND subject_type IS NULL
-                AND subject_attribute_key IS NULL
-                AND operator IS NULL
-            )
-            OR (
-                resource_attribute_key IS NOT NULL
-                AND resource_attribute_value IS NULL
-                AND subject_type IS NOT NULL
-                AND subject_attribute_key IS NOT NULL
-                AND operator IS NOT NULL
-            )
-        ),
-    CONSTRAINT "ck_access_policies_`valid_operator`"
-        CHECK (operator IN ('equals', 'intersects')),
-    CONSTRAINT "ck_access_policies_`valid_resource_attribute_key`"
-        CHECK (
-            resource_attribute_key = trim(resource_attribute_key)
-            AND resource_attribute_key <> ''
-        ),
-    CONSTRAINT "ck_access_policies_`valid_resource_attribute_value`"
-        CHECK (
-            resource_attribute_value = trim(resource_attribute_value)
-            AND resource_attribute_value <> ''
-        ),
+    CONSTRAINT "ck_access_policies_`resource_scope_has_resource_id`"
+        CHECK ((scope = 'resource') = (project_id IS NOT NULL)),
     CONSTRAINT "ck_access_policies_`valid_resource_type`"
         CHECK (resource_type IN ('projects')),
-    CONSTRAINT "ck_access_policies_`valid_subject_attribute_key`"
-        CHECK (
-            subject_attribute_key = trim(subject_attribute_key)
-            AND subject_attribute_key <> ''
-        ),
-    CONSTRAINT "ck_access_policies_`valid_subject_type`"
-        CHECK (subject_type IN ('user', 'group')),
+    CONSTRAINT "ck_access_policies_`valid_scope`"
+        CHECK (scope IN ('all', 'resource', 'conditions')),
     CONSTRAINT fk_access_policies_permission_set_id_permission_sets
         FOREIGN KEY (permission_set_id)
         REFERENCES permission_sets (id)
@@ -670,10 +625,67 @@ CREATE INDEX ix_access_policies_permission_set_id ON access_policies
     (permission_set_id);
 CREATE INDEX ix_access_policies_project_id ON access_policies (project_id);
 CREATE UNIQUE INDEX ix_access_policies_unique_grant ON access_policies
-    (coalesce(user_group_id, 0), coalesce(user_id, 0), coalesce(user_role_id, 0), permission_set_id, resource_type, coalesce(project_id, 0), coalesce(resource_attribute_key, ''), coalesce(resource_attribute_value, ''), coalesce(subject_type, ''), coalesce(subject_attribute_key, ''), coalesce(operator, ''));
+    (coalesce(user_group_id, 0), coalesce(user_id, 0), coalesce(user_role_id, 0), permission_set_id, resource_type, coalesce(project_id, 0))
+    WHERE scope <> 'conditions';
 CREATE INDEX ix_access_policies_user_group_id ON access_policies (user_group_id);
 CREATE INDEX ix_access_policies_user_id ON access_policies (user_id);
 CREATE INDEX ix_access_policies_user_role_id ON access_policies (user_role_id);
+
+
+-- Table: access_policy_conditions
+-- -------------------------------
+CREATE TABLE access_policy_conditions (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    access_policy_id INTEGER NOT NULL,
+    resource_attribute_key VARCHAR NOT NULL,
+    resource_attribute_value VARCHAR,
+    subject_type VARCHAR,
+    subject_attribute_key VARCHAR,
+    operator VARCHAR,
+    CONSTRAINT "ck_access_policy_conditions_`fixed_or_dynamic_condition`"
+        CHECK (
+            (
+                resource_attribute_value IS NOT NULL
+                AND subject_type IS NULL
+                AND subject_attribute_key IS NULL
+                AND operator IS NULL
+            )
+            OR (
+                resource_attribute_value IS NULL
+                AND subject_type IS NOT NULL
+                AND subject_attribute_key IS NOT NULL
+                AND operator IS NOT NULL
+            )
+        ),
+    CONSTRAINT "ck_access_policy_conditions_`valid_operator`"
+        CHECK (operator IN ('equals', 'intersects')),
+    CONSTRAINT "ck_access_policy_conditions_`valid_resource_attribute_key`"
+        CHECK (
+            resource_attribute_key = trim(resource_attribute_key)
+            AND resource_attribute_key <> ''
+        ),
+    CONSTRAINT "ck_access_policy_conditions_`valid_resource_attribute_value`"
+        CHECK (
+            resource_attribute_value = trim(resource_attribute_value)
+            AND resource_attribute_value <> ''
+        ),
+    CONSTRAINT "ck_access_policy_conditions_`valid_subject_attribute_key`"
+        CHECK (
+            subject_attribute_key = trim(subject_attribute_key)
+            AND subject_attribute_key <> ''
+        ),
+    CONSTRAINT "ck_access_policy_conditions_`valid_subject_type`"
+        CHECK (subject_type IN ('user', 'group')),
+    CONSTRAINT fk_access_policy_conditions_access_policy_id_access_policies
+        FOREIGN KEY (access_policy_id)
+        REFERENCES access_policies (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_access_policy_conditions_access_policy_id ON access_policy_conditions
+    (access_policy_id);
+CREATE UNIQUE INDEX ix_access_policy_conditions_unique_condition ON access_policy_conditions
+    (access_policy_id, resource_attribute_key, coalesce(resource_attribute_value, ''), coalesce(subject_type, ''), coalesce(subject_attribute_key, ''), coalesce(operator, ''));
 
 
 -- Table: api_keys

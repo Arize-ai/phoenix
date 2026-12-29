@@ -805,8 +805,7 @@ async def test_default_project_read_policies(db: DbSessionFactory) -> None:
             )
             .where(
                 models.AccessPolicy.resource_type == models.Project.__tablename__,
-                models.AccessPolicy.project_id.is_(None),
-                models.AccessPolicy.resource_attribute_key.is_(None),
+                models.AccessPolicy.scope == "all",
             )
             .order_by(models.UserRole.name)
         )

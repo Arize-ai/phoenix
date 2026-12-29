@@ -42,7 +42,7 @@ def _access_filter(
     matches_permission = item.permission == permission
     matches_resource_type = policy.resource_type == resource_model.__tablename__
     matches_resource_id = or_(policy_resource_id.is_(None), policy_resource_id == resource_model.id)
-    matches_attribute_filter = _matches_attribute_filter(
+    meets_every_condition = _meets_every_condition(
         user_id=user_id, resource_model=resource_model, attribute_resource_id=attribute_resource_id
     )
     return (
@@ -56,23 +56,32 @@ def _access_filter(
             matches_user_role_id,
             matches_user_group_id,
             matches_resource_id,
-            matches_attribute_filter,
+            meets_every_condition,
         )
         .correlate(resource_model)
         .exists()
     )
 
 
-def _matches_attribute_filter(
+def _meets_every_condition(
     *,
     user_id: int,
     resource_model: type[models.HasId],
     attribute_resource_id: InstrumentedAttribute[Optional[int]],
 ) -> ColumnElement[bool]:
+    """Conditions are ANDed; a conditions-scoped policy left without any grants nothing."""
+    policy = models.AccessPolicy
+    condition = models.AccessPolicyCondition
+    has_any_condition = (
+        select(condition.id)
+        .where(condition.access_policy_id == policy.id)
+        .correlate(policy)
+        .exists()
+    )
+    has_required_conditions = or_(policy.scope != "conditions", has_any_condition)
     resource_attribute_values = _select_resource_attribute_values(
         resource_model=resource_model, attribute_resource_id=attribute_resource_id
     )
-    has_no_attribute_filter = models.AccessPolicy.resource_attribute_key.is_(None)
     matches_fixed_resource_attribute_value = _matches_fixed_resource_attribute_value(
         resource_attribute_values=resource_attribute_values
     )
@@ -84,12 +93,18 @@ def _matches_attribute_filter(
         resource_model=resource_model,
         resource_attribute_values=resource_attribute_values,
     )
-    return or_(
-        has_no_attribute_filter,
+    meets_condition = or_(
         matches_fixed_resource_attribute_value,
         matches_user_attributes,
         matches_user_group_attributes,
     )
+    has_unmet_condition = (
+        select(condition.id)
+        .where(condition.access_policy_id == policy.id, ~meets_condition)
+        .correlate(policy, resource_model)
+        .exists()
+    )
+    return and_(has_required_conditions, ~has_unmet_condition)
 
 
 def _select_resource_attribute_values(
@@ -97,38 +112,38 @@ def _select_resource_attribute_values(
     resource_model: type[models.HasId],
     attribute_resource_id: InstrumentedAttribute[Optional[int]],
 ) -> Select[str]:
-    policy = models.AccessPolicy
+    condition = models.AccessPolicyCondition
     resource_attribute = models.ResourceAttribute
     matches_resource_type = resource_attribute.resource_type == resource_model.__tablename__
     matches_resource_id = attribute_resource_id == resource_model.id
-    matches_attribute_key = resource_attribute.key == policy.resource_attribute_key
+    matches_attribute_key = resource_attribute.key == condition.resource_attribute_key
     return (
         select(resource_attribute.value)
         .where(matches_resource_type, matches_resource_id, matches_attribute_key)
-        .correlate(resource_model, policy)
+        .correlate(resource_model, condition)
     )
 
 
 def _matches_fixed_resource_attribute_value(
     *, resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
-    policy = models.AccessPolicy
+    condition = models.AccessPolicyCondition
     return resource_attribute_values.where(
-        models.ResourceAttribute.value == policy.resource_attribute_value
+        models.ResourceAttribute.value == condition.resource_attribute_value
     ).exists()
 
 
 def _matches_user_attributes(
     *, user_id: int, resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
-    policy = models.AccessPolicy
-    is_user_subject = policy.subject_type == "user"
+    condition = models.AccessPolicyCondition
+    is_user_subject = condition.subject_type == "user"
     matches_user_id = models.UserAttribute.user_id == user_id
-    matches_subject_attribute_key = models.UserAttribute.key == policy.subject_attribute_key
+    matches_subject_attribute_key = models.UserAttribute.key == condition.subject_attribute_key
     user_attribute_values = (
         select(models.UserAttribute.value)
         .where(matches_user_id, matches_subject_attribute_key)
-        .correlate(policy)
+        .correlate(condition)
     )
     return and_(
         is_user_subject,
@@ -143,16 +158,17 @@ def _matches_user_group_attributes(
     *, user_id: int, resource_model: type[models.HasId], resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     policy = models.AccessPolicy
+    condition = models.AccessPolicyCondition
     membership = models.UserGroupMembership
     user_group_attribute = models.UserGroupAttribute
-    is_user_group_subject = policy.subject_type == "group"
+    is_user_group_subject = condition.subject_type == "group"
 
     matches_user_group_id = user_group_attribute.user_group_id == membership.user_group_id
-    matches_subject_attribute_key = user_group_attribute.key == policy.subject_attribute_key
+    matches_subject_attribute_key = user_group_attribute.key == condition.subject_attribute_key
     user_group_attribute_values = (
         select(user_group_attribute.value)
         .where(matches_user_group_id, matches_subject_attribute_key)
-        .correlate(policy, membership)
+        .correlate(condition, membership)
     )
 
     matches_user_id = membership.user_id == user_id
@@ -167,7 +183,7 @@ def _matches_user_group_attributes(
     has_matching_membership = (
         select(membership.user_group_id)
         .where(matches_user_id, matches_policy_user_group, matches_attribute_values)
-        .correlate(policy, resource_model)
+        .correlate(policy, condition, resource_model)
         .exists()
     )
     return and_(is_user_group_subject, has_matching_membership)
@@ -177,7 +193,7 @@ def _matches_attribute_values(
     *, subject_attribute_values: Select[str], resource_attribute_values: Select[str]
 ) -> ColumnElement[bool]:
     """Require a shared value even for equality so two missing attributes never grant access."""
-    operator = models.AccessPolicy.operator
+    operator = models.AccessPolicyCondition.operator
     has_shared_value = subject_attribute_values.intersect(resource_attribute_values).exists()
     has_subject_only_values = subject_attribute_values.except_(resource_attribute_values).exists()
     has_resource_only_values = resource_attribute_values.except_(subject_attribute_values).exists()

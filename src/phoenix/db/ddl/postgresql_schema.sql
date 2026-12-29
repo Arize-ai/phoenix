@@ -609,30 +609,18 @@ CREATE TABLE public.access_policies (
     user_role_id INTEGER,
     permission_set_id INTEGER NOT NULL,
     resource_type VARCHAR NOT NULL,
+    scope VARCHAR NOT NULL,
     project_id INTEGER,
-    resource_attribute_key VARCHAR,
-    resource_attribute_value VARCHAR,
-    subject_type VARCHAR,
-    subject_attribute_key VARCHAR,
-    operator VARCHAR,
     CONSTRAINT pk_access_policies PRIMARY KEY (id),
     CONSTRAINT "ck_access_policies_`at_most_one_subject`" CHECK ((((user_group_id IS NULL) OR ((user_id IS NULL) AND (user_role_id IS NULL))) AND ((user_id IS NULL) OR (user_role_id IS NULL)))),
     CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`" CHECK ((((resource_type)::text = 'projects'::text) OR (project_id IS NULL))),
-    CONSTRAINT "ck_access_policies_`resource_id_excludes_attribute_filter`" CHECK (((project_id IS NULL) OR (resource_attribute_key IS NULL))),
-    CONSTRAINT "ck_access_policies_`valid_attribute_filter`" CHECK ((((resource_attribute_key IS NULL) AND (resource_attribute_value IS NULL) AND (subject_type IS NULL) AND (subject_attribute_key IS NULL) AND (operator IS NULL)) OR ((resource_attribute_key IS NOT NULL) AND (resource_attribute_value IS NOT NULL) AND (subject_type IS NULL) AND (subject_attribute_key IS NULL) AND (operator IS NULL)) OR ((resource_attribute_key IS NOT NULL) AND (resource_attribute_value IS NULL) AND (subject_type IS NOT NULL) AND (subject_attribute_key IS NOT NULL) AND (operator IS NOT NULL)))),
-    CONSTRAINT "ck_access_policies_`valid_operator`"
-        CHECK (((operator)::text = ANY ((ARRAY[
-            'equals'::character varying,
-            'intersects'::character varying
-        ])::text[]))),
-    CONSTRAINT "ck_access_policies_`valid_resource_attribute_key`" CHECK ((((resource_attribute_key)::text = TRIM(BOTH FROM resource_attribute_key)) AND ((resource_attribute_key)::text <> ''::text))),
-    CONSTRAINT "ck_access_policies_`valid_resource_attribute_value`" CHECK ((((resource_attribute_value)::text = TRIM(BOTH FROM resource_attribute_value)) AND ((resource_attribute_value)::text <> ''::text))),
+    CONSTRAINT "ck_access_policies_`resource_scope_has_resource_id`" CHECK ((((scope)::text = 'resource'::text) = (project_id IS NOT NULL))),
     CONSTRAINT "ck_access_policies_`valid_resource_type`" CHECK (((resource_type)::text = 'projects'::text)),
-    CONSTRAINT "ck_access_policies_`valid_subject_attribute_key`" CHECK ((((subject_attribute_key)::text = TRIM(BOTH FROM subject_attribute_key)) AND ((subject_attribute_key)::text <> ''::text))),
-    CONSTRAINT "ck_access_policies_`valid_subject_type`"
-        CHECK (((subject_type)::text = ANY ((ARRAY[
-            'user'::character varying,
-            'group'::character varying
+    CONSTRAINT "ck_access_policies_`valid_scope`"
+        CHECK (((scope)::text = ANY ((ARRAY[
+            'all'::character varying,
+            'resource'::character varying,
+            'conditions'::character varying
         ])::text[]))),
     CONSTRAINT fk_access_policies_permission_set_id_permission_sets
         FOREIGN KEY (permission_set_id)
@@ -661,13 +649,50 @@ CREATE INDEX ix_access_policies_permission_set_id ON public.access_policies
 CREATE INDEX ix_access_policies_project_id ON public.access_policies
     USING btree (project_id);
 CREATE UNIQUE INDEX ix_access_policies_unique_grant ON public.access_policies
-    USING btree (COALESCE(user_group_id, 0), COALESCE(user_id, 0), COALESCE(user_role_id, 0), permission_set_id, resource_type, COALESCE(project_id, 0), COALESCE(resource_attribute_key, ''::character varying), COALESCE(resource_attribute_value, ''::character varying), COALESCE(subject_type, ''::character varying), COALESCE(subject_attribute_key, ''::character varying), COALESCE(operator, ''::character varying));
+    USING btree (COALESCE(user_group_id, 0), COALESCE(user_id, 0), COALESCE(user_role_id, 0), permission_set_id, resource_type, COALESCE(project_id, 0)) WHERE ((scope)::text <> 'conditions'::text);
 CREATE INDEX ix_access_policies_user_group_id ON public.access_policies
     USING btree (user_group_id);
 CREATE INDEX ix_access_policies_user_id ON public.access_policies
     USING btree (user_id);
 CREATE INDEX ix_access_policies_user_role_id ON public.access_policies
     USING btree (user_role_id);
+
+
+-- Table: access_policy_conditions
+-- -------------------------------
+CREATE TABLE public.access_policy_conditions (
+    id serial NOT NULL,
+    access_policy_id INTEGER NOT NULL,
+    resource_attribute_key VARCHAR NOT NULL,
+    resource_attribute_value VARCHAR,
+    subject_type VARCHAR,
+    subject_attribute_key VARCHAR,
+    operator VARCHAR,
+    CONSTRAINT pk_access_policy_conditions PRIMARY KEY (id),
+    CONSTRAINT "ck_access_policy_conditions_`fixed_or_dynamic_condition`" CHECK ((((resource_attribute_value IS NOT NULL) AND (subject_type IS NULL) AND (subject_attribute_key IS NULL) AND (operator IS NULL)) OR ((resource_attribute_value IS NULL) AND (subject_type IS NOT NULL) AND (subject_attribute_key IS NOT NULL) AND (operator IS NOT NULL)))),
+    CONSTRAINT "ck_access_policy_conditions_`valid_operator`"
+        CHECK (((operator)::text = ANY ((ARRAY[
+            'equals'::character varying,
+            'intersects'::character varying
+        ])::text[]))),
+    CONSTRAINT "ck_access_policy_conditions_`valid_resource_attribute_key`" CHECK ((((resource_attribute_key)::text = TRIM(BOTH FROM resource_attribute_key)) AND ((resource_attribute_key)::text <> ''::text))),
+    CONSTRAINT "ck_access_policy_conditions_`valid_resource_attribute_value`" CHECK ((((resource_attribute_value)::text = TRIM(BOTH FROM resource_attribute_value)) AND ((resource_attribute_value)::text <> ''::text))),
+    CONSTRAINT "ck_access_policy_conditions_`valid_subject_attribute_key`" CHECK ((((subject_attribute_key)::text = TRIM(BOTH FROM subject_attribute_key)) AND ((subject_attribute_key)::text <> ''::text))),
+    CONSTRAINT "ck_access_policy_conditions_`valid_subject_type`"
+        CHECK (((subject_type)::text = ANY ((ARRAY[
+            'user'::character varying,
+            'group'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_access_policy_conditions_access_policy_id_access_policies
+        FOREIGN KEY (access_policy_id)
+        REFERENCES public.access_policies (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_access_policy_conditions_access_policy_id ON public.access_policy_conditions
+    USING btree (access_policy_id);
+CREATE UNIQUE INDEX ix_access_policy_conditions_unique_condition ON public.access_policy_conditions
+    USING btree (access_policy_id, resource_attribute_key, COALESCE(resource_attribute_value, ''::character varying), COALESCE(subject_type, ''::character varying), COALESCE(subject_attribute_key, ''::character varying), COALESCE(operator, ''::character varying));
 
 
 -- Table: api_keys

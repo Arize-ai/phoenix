@@ -149,6 +149,7 @@ async def _ensure_project_read_policies(db: DbSessionFactory) -> None:
                         user_role_id=role_id,
                         permission_set_id=viewer_id,
                         resource_type=models.Project.__tablename__,
+                        scope="all",
                     )
                     for role_id in role_ids
                 ]
