@@ -78,6 +78,33 @@ def test_parse_env_headers_names_the_header_it_url_encodes(
 @pytest.mark.parametrize(
     "env, expected",
     [
+        ({}, None),
+        ({"OTEL_EXPORTER_OTLP_HEADERS": "x-a=1,x-b=2"}, {"x-a": "1", "x-b": "2"}),
+        (
+            {
+                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "x-trace=1",
+                "OTEL_EXPORTER_OTLP_HEADERS": "x-general=2",
+            },
+            {"x-trace": "1"},
+        ),
+        (
+            {
+                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "   ",
+                "OTEL_EXPORTER_OTLP_HEADERS": "x-general=2",
+            },
+            {"x-general": "2"},
+        ),
+        ({"OTEL_EXPORTER_OTLP_HEADERS": "   "}, None),
+    ],
+)
+def test_get_env_otlp_headers(env: dict[str, str], expected: Optional[dict[str, str]]) -> None:
+    with patch.dict(os.environ, env, clear=True):
+        assert settings_module._get_env_otlp_headers() == expected
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [
         ({}, "default"),
         ({"PHOENIX_PROJECT": "canonical"}, "canonical"),
         ({"PHOENIX_PROJECT_NAME": "alias"}, "alias"),

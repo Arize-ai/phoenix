@@ -23,6 +23,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor as _SimpleSpanPro
 from opentelemetry.sdk.trace.export import SpanExporter
 
 from .settings import (
+    _get_env_otlp_headers,
     get_env_client_headers,
     get_env_collector_endpoint,
     get_env_grpc_port,
@@ -93,7 +94,8 @@ def register(
         set_global_tracer_provider (bool): If False, the TracerProvider will not be set as the
             global tracer provider. Defaults to True.
         headers (dict, optional): Optional headers to include in the request to the collector.
-            If not provided, the `PHOENIX_CLIENT_HEADERS` environment variable will be used.
+            If not provided, the `PHOENIX_CLIENT_HEADERS` or `OTEL_EXPORTER_OTLP_HEADERS`
+            environment variable will be used.
         protocol (str, optional): The protocol to use for the collector endpoint. Must be either
             "http/protobuf" or "grpc". If not provided, the protocol is inferred from the endpoint:
             an endpoint with a path, or a Phoenix Cloud endpoint, uses "http/protobuf"; a bare
@@ -166,13 +168,18 @@ def register(
     if api_key:
         if not headers:
             # Seed from the environment so the synthesized authorization header
-            # does not suppress PHOENIX_CLIENT_HEADERS in the exporter, which
-            # only reads them when no headers are passed. parse_env_headers
-            # already lowercases names, so the lowercasing here is only a
-            # defensive guard against an env authorization header shadowing
-            # the explicit api_key.
+            # does not suppress PHOENIX_CLIENT_HEADERS or OTEL_EXPORTER_OTLP_*
+            # headers in the exporter, which only reads them when no headers are
+            # passed. parse_env_headers already lowercases names, so the
+            # lowercasing here is only a defensive guard against an env
+            # authorization header shadowing the explicit api_key.
+            env_headers = {
+                **(_get_env_otlp_headers() or {}),
+                **(get_env_client_headers() or {}),
+            }
             headers = {
-                key.lower(): value for key, value in (get_env_client_headers() or {}).items()
+                header_name.lower(): header_value
+                for header_name, header_value in env_headers.items()
             }
         else:
             headers = headers.copy()  # Don't modify the original dict
@@ -660,11 +667,21 @@ class GRPCSpanExporter(_GRPCSpanExporter):
         if not bound_args.arguments.get("headers"):
             env_headers = get_env_client_headers()
             auth_header = get_env_phoenix_auth_header()
-            inferred_headers = {
-                **(env_headers or dict()),
-                **(auth_header or dict()),
-            }
-            bound_args.arguments["headers"] = inferred_headers if inferred_headers else None
+            inferred_headers: Dict[str, str] = {}
+            for source_headers in (env_headers, auth_header):
+                if source_headers:
+                    for header_name, header_value in source_headers.items():
+                        inferred_headers[header_name.lower()] = header_value
+            if inferred_headers:
+                # Passing non-empty headers to the upstream gRPC exporter skips
+                # OTEL_EXPORTER_OTLP_* env vars, so seed them underneath.
+                otlp_headers = _get_env_otlp_headers()
+                bound_args.arguments["headers"] = {
+                    **(otlp_headers or dict()),
+                    **inferred_headers,
+                }
+            else:
+                bound_args.arguments["headers"] = None
         else:
             headers: Dict[str, str] = dict()
             for header_field, value in bound_args.arguments["headers"].items():
