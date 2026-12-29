@@ -22,13 +22,6 @@ const usageStatCSS = css`
     flex-wrap: wrap;
   }
 
-  .usage-stat__value-visual {
-    align-self: flex-end;
-    flex: 1 1 var(--global-dimension-size-1200);
-    min-width: 0;
-    margin-left: var(--global-dimension-size-200);
-  }
-
   .usage-stat__detail {
     display: flex;
     flex-direction: column;
@@ -47,7 +40,6 @@ export function UsageStat({
   labelIcon,
   value,
   valueDetail,
-  valueVisual,
   children,
 }: {
   label: string;
@@ -56,8 +48,6 @@ export function UsageStat({
   value: ReactNode;
   /** Text after the value, such as the total the value is part of. */
   valueDetail?: ReactNode;
-  /** A small chart shown beside the value. */
-  valueVisual?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -74,9 +64,6 @@ export function UsageStat({
           <Text size="S" color="text-700">
             {valueDetail}
           </Text>
-        )}
-        {valueVisual && (
-          <div className="usage-stat__value-visual">{valueVisual}</div>
         )}
       </span>
       {children && <div className="usage-stat__detail">{children}</div>}

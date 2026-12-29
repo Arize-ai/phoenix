@@ -9,9 +9,11 @@ Phoenix has a curated icon set in `js/app/src/components/core/icon/Icons.tsx`. U
 | Account / user profile | `Icons.Person` | A user's identity, account details, or profile settings. |
 | API key | `Icons.Key` | Personal or system credentials used for programmatic access. |
 | Authorized application / OAuth grant | `Icons.Link2` | An application connected to a user's Phoenix account through OAuth. |
+| Database | `Icons.Database` | The database Phoenix stores its data in. |
+| Data retention | `Icons.Clock` | How long traces are kept. |
 | Project | `Icons.Grid` | Phoenix projects (the namespace concept). |
 | Trace | `Icons.Trace` | A single trace. |
-| Span | `Icons.Workflow` | A single span. The Lucide-style workflow glyph (two connected nodes) reads as a step in a workflow, which matches how spans relate. |
+| Span | `Icons.Span` | A single span, or the span count. |
 | Span filter | `Icons.Funnel` | A validated span filter expression. |
 | Grounding / retrieval evaluation | `Icons.ScanSearch` | Evaluations that check whether a response is supported by retrieved context. |
 | Agent evaluation | `Icons.Agent` | Evaluations of agent behavior, tool use, and task completion. |
@@ -79,6 +81,6 @@ Phoenix has a curated icon set in `js/app/src/components/core/icon/Icons.tsx`. U
 - **Lucide style** — `fill="none"`, `stroke="currentColor"`, explicit `width="20" height="20"`. When porting a Lucide SVG:
   - Convert kebab-case attributes to camelCase (`stroke-width` → `strokeWidth`, etc.).
   - Set `fill="none"` on the root **and** on each child shape — JSX/React rendering does not always honor inheritance the same way as raw SVG.
-  - Match the `GitBranch` / `Workflow` shape exactly so future Lucide additions stay consistent.
+  - Match the `GitBranch` shape exactly so future Lucide additions stay consistent.
 
-Export the icon under its bare noun (e.g. `Grid`, `Workflow`). Add a `<Name>Filled` variant only when a filled counterpart coexists with the default glyph (e.g. `Info` / `InfoFilled`). After adding, update the table in this file in the same change.
+Export the icon under its bare noun (e.g. `Grid`, `Span`). Add a `<Name>Filled` variant only when a filled counterpart coexists with the default glyph (e.g. `Info` / `InfoFilled`). After adding, update the table in this file in the same change.

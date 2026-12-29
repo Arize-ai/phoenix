@@ -1,23 +1,28 @@
 import { css } from "@emotion/react";
-import { Suspense, use } from "react";
-import type { PreloadedQuery } from "react-relay";
-import { usePreloadedQuery } from "react-relay";
+import type { ReactNode } from "react";
 import { useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
 
 import { Card, CopyField, CopyInput, Label, Text } from "@phoenix/components";
 import { PlatformVersionStatus } from "@phoenix/components/nav";
 import { BASE_URL, VERSION } from "@phoenix/config";
-import type { settingsGeneralPageLoaderQuery } from "@phoenix/pages/settings/__generated__/settingsGeneralPageLoaderQuery.graphql";
-import type { settingsGeneralPageLoaderType } from "@phoenix/pages/settings/settingsGeneralPageLoader";
-import {
-  GENERAL_USAGE_NUM_DAYS,
-  settingsGeneralPageLoaderGQL,
-} from "@phoenix/pages/settings/settingsGeneralPageLoader";
-import {
-  UsageSummaryCard,
-  UsageSummaryCardSkeleton,
-} from "@phoenix/pages/settings/usage/UsageSummaryCard";
+import { useViewerAccess } from "@phoenix/contexts/ViewerContext";
+import { canViewUsage } from "@phoenix/utils/viewerPermissionUtils";
+
+import { AIProvidersOverviewCard } from "./overview/AIProvidersOverviewCard";
+import { APIKeysOverviewCard } from "./overview/APIKeysOverviewCard";
+import { AssistantOverviewCard } from "./overview/AssistantOverviewCard";
+import { DatabaseOverviewCard } from "./overview/DatabaseOverviewCard";
+import { DefaultRetentionOverviewCard } from "./overview/DefaultRetentionOverviewCard";
+import { MCPOverviewCard } from "./overview/MCPOverviewCard";
+import { OverviewCardSection } from "./overview/OverviewCardSection";
+import { SandboxesOverviewCard } from "./overview/SandboxesOverviewCard";
+import { SpansOverviewCard } from "./overview/SpansOverviewCard";
+import { UsersOverviewCard } from "./overview/UsersOverviewCard";
+import type { settingsGeneralPageLoaderType } from "./settingsGeneralPageLoader";
+import { GENERAL_USAGE_NUM_DAYS } from "./settingsGeneralPageLoader";
+import { SETTINGS_TABS, type SettingsTabId } from "./settingsTabs";
+import { useSettingsTabVisibility } from "./useSettingsTabVisibility";
 
 const pageCSS = css`
   display: flex;
@@ -47,52 +52,20 @@ const platformFormCSS = css`
   }
 `;
 
-function GeneralUsageSummary({
-  queryRef,
-  currentStart,
-}: {
-  queryRef: PreloadedQuery<settingsGeneralPageLoaderQuery>;
-  currentStart: Date;
-}) {
-  const data = usePreloadedQuery<settingsGeneralPageLoaderQuery>(
-    settingsGeneralPageLoaderGQL,
-    queryRef
-  );
-  return (
-    <UsageSummaryCard
-      query={data}
-      numDays={GENERAL_USAGE_NUM_DAYS}
-      currentStart={currentStart}
-    />
-  );
-}
-
-/**
- * The usage summary of a viewer who may read usage, with a skeleton while it
- * loads. Suspends until the viewer's access is known and renders nothing for
- * other viewers.
- */
-function GeneralUsage({
-  usageQueryRef,
-  currentStart,
-}: {
-  usageQueryRef: Promise<PreloadedQuery<settingsGeneralPageLoaderQuery> | null>;
-  currentStart: Date;
-}) {
-  const queryRef = use(usageQueryRef);
-  if (queryRef == null) {
-    return null;
-  }
-  return (
-    <Suspense fallback={<UsageSummaryCardSkeleton />}>
-      <GeneralUsageSummary queryRef={queryRef} currentStart={currentStart} />
-    </Suspense>
-  );
-}
-
 export function SettingsGeneralPage() {
   const loaderData = useLoaderData<settingsGeneralPageLoaderType>();
   invariant(loaderData, "loaderData is required");
+  const { queryRefs, startTime } = loaderData;
+  const viewerAccess = useViewerAccess();
+  const tabVisibility = useSettingsTabVisibility();
+  const configurationCards: Partial<Record<SettingsTabId, ReactNode>> = {
+    users: <UsersOverviewCard queryRef={queryRefs.users} />,
+    "api-keys": <APIKeysOverviewCard queryRef={queryRefs.apiKeys} />,
+    providers: <AIProvidersOverviewCard queryRef={queryRefs.providers} />,
+    sandboxes: <SandboxesOverviewCard queryRef={queryRefs.sandboxes} />,
+    agents: <AssistantOverviewCard queryRef={queryRefs.assistant} />,
+    mcp: <MCPOverviewCard />,
+  };
   return (
     <div css={pageCSS}>
       <Card title="Platform">
@@ -112,12 +85,45 @@ export function SettingsGeneralPage() {
           </div>
         </form>
       </Card>
-      <Suspense fallback={null}>
-        <GeneralUsage
-          usageQueryRef={loaderData.usageQueryRef}
-          currentStart={loaderData.timeRanges.current.start}
+      {canViewUsage(viewerAccess) ? (
+        <OverviewCardSection
+          title="Usage"
+          numMediumColumns={3}
+          cards={[
+            {
+              id: "database",
+              card: <DatabaseOverviewCard queryRef={queryRefs.database} />,
+            },
+            {
+              id: "spans",
+              card: (
+                <SpansOverviewCard
+                  queryRef={queryRefs.spans}
+                  numDays={GENERAL_USAGE_NUM_DAYS}
+                  startTime={startTime}
+                />
+              ),
+            },
+            {
+              id: "default-retention",
+              card: (
+                <DefaultRetentionOverviewCard
+                  queryRef={queryRefs.defaultRetention}
+                />
+              ),
+            },
+          ]}
         />
-      </Suspense>
+      ) : null}
+      <OverviewCardSection
+        title="Configuration"
+        numMediumColumns={2}
+        // The cards follow the order of the tabs.
+        cards={SETTINGS_TABS.flatMap(({ id }) => {
+          const card = configurationCards[id];
+          return card && tabVisibility[id] ? [{ id, card }] : [];
+        })}
+      />
     </div>
   );
 }

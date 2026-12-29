@@ -44,6 +44,7 @@ export * from "./list";
 export * from "./toolbar";
 export * from "./card";
 export * from "./checkbox";
+export * from "./circleStack";
 export * from "./switch";
 export * from "./menu";
 export * from "./dropzone";

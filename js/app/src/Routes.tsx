@@ -1529,7 +1529,7 @@ export const appRouteObjects = createRoutesFromElements(
               agentRoute: {
                 label: "General Settings",
                 description:
-                  "Configure general Phoenix instance settings including hostname, platform version, and a usage summary of database size, span volume, and the default retention policy.",
+                  "See the Phoenix instance at a glance: hostname, platform version, database size, span volume, the default retention policy, and which AI providers, assistant model, sandboxes, users, and system API keys are set up, and whether the MCP server is on.",
               },
               navigation: {
                 section: "Pages",

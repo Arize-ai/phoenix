@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<528eebd5984dda0d4b67bf7fa6e6d25a>>
+ * @generated SignedSource<<fe8649c4908bede80716d1d62bec16e7>>
  * @lightSyntaxTransform
  */
 
@@ -8,8 +8,8 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type fetchCanViewUsageQuery$variables = Record<PropertyKey, never>;
-export type fetchCanViewUsageQuery$data = {
+export type fetchViewerAccessQuery$variables = Record<PropertyKey, never>;
+export type fetchViewerAccessQuery$data = {
   readonly viewer: {
     readonly id: string;
     readonly role: {
@@ -17,9 +17,9 @@ export type fetchCanViewUsageQuery$data = {
     };
   } | null;
 };
-export type fetchCanViewUsageQuery = {
-  response: fetchCanViewUsageQuery$data;
-  variables: fetchCanViewUsageQuery$variables;
+export type fetchViewerAccessQuery = {
+  response: fetchViewerAccessQuery$data;
+  variables: fetchViewerAccessQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -42,7 +42,7 @@ return {
     "argumentDefinitions": [],
     "kind": "Fragment",
     "metadata": null,
-    "name": "fetchCanViewUsageQuery",
+    "name": "fetchViewerAccessQuery",
     "selections": [
       {
         "alias": null,
@@ -76,7 +76,7 @@ return {
   "operation": {
     "argumentDefinitions": [],
     "kind": "Operation",
-    "name": "fetchCanViewUsageQuery",
+    "name": "fetchViewerAccessQuery",
     "selections": [
       {
         "alias": null,
@@ -106,16 +106,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "5d78744c915bcdb7454b46223317d051",
+    "cacheID": "39fe194388bf79a5579dc841b4ef520a",
     "id": null,
     "metadata": {},
-    "name": "fetchCanViewUsageQuery",
+    "name": "fetchViewerAccessQuery",
     "operationKind": "query",
-    "text": "query fetchCanViewUsageQuery {\n  viewer {\n    id\n    role {\n      name\n      id\n    }\n  }\n}\n"
+    "text": "query fetchViewerAccessQuery {\n  viewer {\n    id\n    role {\n      name\n      id\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "0a4b4f81c5679a4bfe186b35454a1d65";
+(node as any).hash = "728952d46061b88081d5898d8354c996";
 
 export default node;

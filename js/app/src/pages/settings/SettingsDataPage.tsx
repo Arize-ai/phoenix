@@ -113,7 +113,6 @@ function SettingsDataUsage({
           query={query}
           numDays={numDays}
           currentStart={timeRanges.current.start}
-          hasPreviousPeriod
         />
       </div>
       <div css={usageChartsCSS}>

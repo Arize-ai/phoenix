@@ -93,3 +93,21 @@ export function isDatabaseUsageHigh({
     usedBytes / capacityBytes >= HIGH_DATABASE_USAGE_RATIO
   );
 }
+
+/**
+ * Whether to warn about a retention policy: it keeps every trace while the
+ * database is almost full.
+ */
+export function isRetentionFillingDatabase({
+  isRetentionInfinite,
+  usedBytes,
+  capacityBytes,
+}: {
+  isRetentionInfinite: boolean;
+  usedBytes: number;
+  capacityBytes: number | null;
+}): boolean {
+  return (
+    isRetentionInfinite && isDatabaseUsageHigh({ usedBytes, capacityBytes })
+  );
+}

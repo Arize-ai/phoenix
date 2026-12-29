@@ -1,21 +1,15 @@
 import { css } from "@emotion/react";
-import type { ReactNode } from "react";
 import { Suspense } from "react";
 import type { Key } from "react-aria-components";
 import { Collection } from "react-aria-components";
 import { Navigate, Outlet, useMatch, useNavigate } from "react-router";
 
-import { Icon, Icons, Tab, TabList, TabPanel, Tabs } from "@phoenix/components";
-import { PxiGlyphOutline } from "@phoenix/components/agent";
-import { McpSVG } from "@phoenix/components/project/IntegrationIcons";
-import {
-  useIsAuthenticatedAdmin,
-  useViewerCanViewSandboxes,
-  useViewerCanManageSecrets,
-} from "@phoenix/contexts";
+import { Icon, Tab, TabList, TabPanel, Tabs } from "@phoenix/components";
 import { useMediaQuery } from "@phoenix/hooks";
 
 import { SettingsCardSkeleton } from "./SettingsCardSkeleton";
+import { isSettingsTabId, SETTINGS_TABS } from "./settingsTabs";
+import { useSettingsTabVisibility } from "./useSettingsTabVisibility";
 
 /**
  * Below this width the vertical tab rail would squeeze the settings content
@@ -66,31 +60,6 @@ const settingsTabPanelCSS = css`
   }
 `;
 
-// Icons follow the associations established elsewhere in the app (side nav,
-// session tabs): Database for datasets, MessagesSquare for prompts, Edit2 for
-// annotations, and the PXI glyph for the assistant.
-const TABS = [
-  { id: "general", label: "General", icon: <Icons.Settings /> },
-  { id: "data", label: "Usage & Retention", icon: <Icons.HardDrive /> },
-  { id: "users", label: "Users", icon: <Icons.Person /> },
-  { id: "api-keys", label: "API Keys", icon: <Icons.Key /> },
-  { id: "providers", label: "AI Providers", icon: <Icons.Sparkle /> },
-  { id: "sandboxes", label: "Sandboxes", icon: <Icons.Console /> },
-  { id: "models", label: "Models", icon: <Icons.Cube /> },
-  { id: "secrets", label: "Secrets", icon: <Icons.Lock /> },
-  { id: "datasets", label: "Datasets", icon: <Icons.Database /> },
-  { id: "annotations", label: "Annotations", icon: <Icons.Edit2 /> },
-  { id: "prompts", label: "Prompts", icon: <Icons.MessagesSquare /> },
-  { id: "agents", label: "Assistant", icon: <PxiGlyphOutline /> },
-  { id: "mcp", label: "MCP", icon: <McpSVG /> },
-] as const satisfies readonly { id: string; label: string; icon: ReactNode }[];
-
-type SettingsTabId = (typeof TABS)[number]["id"];
-
-function isSettingsTabId(value: string | undefined): value is SettingsTabId {
-  return TABS.some((tab) => tab.id === value);
-}
-
 export function SettingsPage() {
   const navigate = useNavigate();
   const isLargeScreen = useMediaQuery(VERTICAL_TABS_MEDIA_QUERY);
@@ -102,18 +71,8 @@ export function SettingsPage() {
       navigate(`/settings/${tab}`, { replace: true });
     }
   };
-  const isAuthenticatedAdmin = useIsAuthenticatedAdmin();
-  const canManageSecrets = useViewerCanManageSecrets();
-  const canViewSandboxes = useViewerCanViewSandboxes();
-  // Tabs absent from this map are visible to everyone.
-  const tabVisibility: Partial<Record<SettingsTabId, boolean>> = {
-    agents: !window.Config.agentAssistantDisabled,
-    users: isAuthenticatedAdmin,
-    "api-keys": isAuthenticatedAdmin,
-    secrets: canManageSecrets,
-    sandboxes: canViewSandboxes,
-  };
-  const tabs = TABS.filter((tab) => tabVisibility[tab.id] ?? true);
+  const tabVisibility = useSettingsTabVisibility();
+  const tabs = SETTINGS_TABS.filter((tab) => tabVisibility[tab.id]);
   if (!isSettingsTabId(tab) || !tabs.some((item) => item.id === tab)) {
     return <Navigate to="/settings/general" replace />;
   }
@@ -128,7 +87,7 @@ export function SettingsPage() {
           {(item) => (
             <Tab id={item.id}>
               <span css={tabLabelCSS}>
-                <Icon svg={item.icon} />
+                <Icon svg={item.icon} aria-hidden />
                 {item.label}
               </span>
             </Tab>

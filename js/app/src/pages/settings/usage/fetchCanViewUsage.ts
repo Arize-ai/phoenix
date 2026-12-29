@@ -1,20 +1,6 @@
-import { fetchQuery, graphql } from "react-relay";
-import type { IEnvironment } from "relay-runtime";
+import { canViewUsage } from "@phoenix/utils/viewerPermissionUtils";
 
-import RelayEnvironment from "@phoenix/RelayEnvironment";
-
-import type { fetchCanViewUsageQuery } from "./__generated__/fetchCanViewUsageQuery.graphql";
-
-const fetchCanViewUsageGql = graphql`
-  query fetchCanViewUsageQuery {
-    viewer {
-      id
-      role {
-        name
-      }
-    }
-  }
-`;
+import { fetchViewerAccess } from "../fetchViewerAccess";
 
 /**
  * Resolves to true when the viewer may read server-wide usage: an admin, or
@@ -23,21 +9,8 @@ const fetchCanViewUsageGql = graphql`
  * @param params.environment - the Relay environment to read the viewer from
  * @param params.isAuthenticationEnabled - whether the server requires sign-in
  */
-export async function fetchCanViewUsage({
-  environment = RelayEnvironment,
-  isAuthenticationEnabled = window.Config.authenticationEnabled,
-}: {
-  environment?: IEnvironment;
-  isAuthenticationEnabled?: boolean;
-} = {}): Promise<boolean> {
-  if (!isAuthenticationEnabled) {
-    return true;
-  }
-  const data = await fetchQuery<fetchCanViewUsageQuery>(
-    environment,
-    fetchCanViewUsageGql,
-    {},
-    { fetchPolicy: "store-or-network" }
-  ).toPromise();
-  return data?.viewer?.role.name === "ADMIN";
+export async function fetchCanViewUsage(
+  params?: Parameters<typeof fetchViewerAccess>[0]
+): Promise<boolean> {
+  return canViewUsage(await fetchViewerAccess(params));
 }
