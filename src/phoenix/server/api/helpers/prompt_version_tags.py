@@ -105,13 +105,14 @@ async def record_deleted_prompt_version_tags(
     event_recorder: EventRecorder,
     principal: Optional[PhoenixUser],
 ) -> None:
-    """Record the deletion of every tag of these prompts. Call before deleting the prompts:
+    """Lock every tag of these prompts and record its deletion. Call before deleting the prompts:
     the database deletes their tags with them."""
     tags = await session.scalars(
         select(models.PromptVersionTag)
         .where(models.PromptVersionTag.prompt_id.in_(prompt_ids))
         .options(joinedload(models.PromptVersionTag.prompt))
         .order_by(models.PromptVersionTag.id)
+        .with_for_update(of=models.PromptVersionTag)
     )
     for tag in tags:
         await event_recorder.record_event(

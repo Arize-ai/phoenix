@@ -56,14 +56,13 @@ class PromptVersionTagMutationMixin:
             prompt_version_tag_id = from_global_id_with_expected_type(
                 input.prompt_version_tag_id, PromptVersionTag.__name__
             )
+            # Joined through the version, a tag that moved while this waited for its lock would
+            # not match, and the delete would not find it.
             stmt = (
                 select(models.PromptVersionTag, models.Prompt)
-                .join(
-                    models.PromptVersion,
-                    models.PromptVersion.id == models.PromptVersionTag.prompt_version_id,
-                )
-                .join(models.Prompt, models.Prompt.id == models.PromptVersion.prompt_id)
+                .join(models.Prompt, models.Prompt.id == models.PromptVersionTag.prompt_id)
                 .where(models.PromptVersionTag.id == prompt_version_tag_id)
+                .with_for_update(of=models.PromptVersionTag)
             )
             row = (await session.execute(stmt)).one_or_none()
             if row is None:

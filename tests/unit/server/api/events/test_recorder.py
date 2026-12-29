@@ -45,6 +45,16 @@ _SET_TAG = """
       setPromptVersionTag(input: $input) { promptVersionTag { id } }
     }
 """
+_DELETE_TAG = """
+    mutation($input: DeletePromptVersionTagInput!) {
+      deletePromptVersionTag(input: $input) { prompt { id } }
+    }
+"""
+_DELETE_PROMPT = """
+    mutation($input: DeletePromptInput!) {
+      deletePrompt(input: $input) { __typename }
+    }
+"""
 
 
 async def _add_prompt(db: DbSessionFactory) -> models.Prompt:
@@ -481,3 +491,149 @@ async def test_a_tag_write_that_waits_on_another_records_the_change_it_makes(
     assert final_prompt_version_id == prompt.prompt_versions[second_version_index].id
     if api == "rest":
         assert (first_status_code, second_status_code) == (200 if tagged else 201, 200)
+
+
+_Deletion = Literal["rest_tag", "graphql_tag", "rest_prompt", "graphql_prompt"]
+
+
+async def _delete(
+    httpx_client: httpx2.AsyncClient, *, tag: models.PromptVersionTag, deletion: _Deletion
+) -> bool:
+    """Delete the tag, or its prompt, and return whether the request found it."""
+    prompt_id = str(GlobalID("Prompt", str(tag.prompt_id)))
+    if deletion in ("rest_tag", "rest_prompt"):
+        prompt_version_id = str(GlobalID("PromptVersion", str(tag.prompt.prompt_versions[0].id)))
+        response = await httpx_client.delete(
+            f"v1/prompt_versions/{prompt_version_id}/tags/{tag.name.root}"
+            if deletion == "rest_tag"
+            else f"v1/prompts/{prompt_id}"
+        )
+        assert response.status_code in (204, 404), response.text
+        return response.status_code == 204
+    if deletion == "graphql_tag":
+        tag_id = str(GlobalID("PromptVersionTag", str(tag.id)))
+        mutation, variables = _DELETE_TAG, {"input": {"promptVersionTagId": tag_id}}
+    else:
+        mutation, variables = _DELETE_PROMPT, {"input": {"promptId": prompt_id}}
+    result = await AsyncGraphQLClient(httpx_client).execute(mutation, variables)
+    if result.errors:
+        (error,) = result.errors
+        assert error.message.endswith("not found")
+    return not result.errors
+
+
+def _delete_after_the_next_event_is_begun(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    tag: models.PromptVersionTag,
+    deletion: _Deletion,
+) -> list["asyncio.Task[bool]"]:
+    """Start a delete while the next request records its event, and let that request go on once
+    the delete waits on a lock or is done. The returned list gets the delete's task."""
+    deletes: list["asyncio.Task[bool]"] = []
+
+    async def start_the_delete_then_read_the_time(
+        session: AsyncSession, dialect: SupportedSQLDialect
+    ) -> datetime:
+        if not deletes:
+            deletes.append(asyncio.create_task(_delete(httpx_client, tag=tag, deletion=deletion)))
+            await _wait_until_waiting_on_a_lock_or_done(
+                db, task=deletes[0], query_pattern="%prompt%"
+            )
+        return await current_database_time(session, dialect)
+
+    monkeypatch.setattr(
+        recorder_module, "current_database_time", start_the_delete_then_read_the_time
+    )
+    return deletes
+
+
+async def _list_recorded_changes(
+    db: DbSessionFactory, *, tag: models.PromptVersionTag
+) -> list[tuple[str, int]]:
+    """Each event's action, and the index of the version it says the tag points at."""
+    prompt_version_ids = [
+        str(GlobalID("PromptVersion", str(prompt_version.id)))
+        for prompt_version in tag.prompt.prompt_versions
+    ]
+    async with db() as session:
+        payloads = (
+            await session.scalars(select(models.Event.payload).order_by(models.Event.id))
+        ).all()
+    return [
+        (payload["action"], prompt_version_ids.index(payload["data"]["prompt_version"]["id"]))
+        for payload in payloads
+    ]
+
+
+@pytest.mark.parametrize("dialect", ["postgresql"], indirect=True)
+@pytest.mark.usefixtures("webhooks_enabled")
+@pytest.mark.parametrize("deletion", ["rest_tag", "graphql_tag", "rest_prompt"])
+async def test_two_concurrent_deletes_of_a_tag_record_one_event(
+    deletion: _Deletion,
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    tag: models.PromptVersionTag,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _add_destination(db)
+    second_deletes = _delete_after_the_next_event_is_begun(
+        monkeypatch, db=db, httpx_client=httpx_client, tag=tag, deletion=deletion
+    )
+    first_found_it = await _delete(httpx_client, tag=tag, deletion=deletion)
+    (second_delete,) = second_deletes
+    second_found_it = await second_delete
+
+    assert await _list_recorded_changes(db, tag=tag) == [("deleted", 0)]
+    assert (first_found_it, second_found_it) == (True, False)
+
+
+@pytest.mark.parametrize("dialect", ["postgresql"], indirect=True)
+@pytest.mark.usefixtures("webhooks_enabled")
+@pytest.mark.parametrize("deletion", ["rest_tag", "graphql_tag", "rest_prompt", "graphql_prompt"])
+async def test_a_delete_that_waits_on_a_move_reports_the_version_the_tag_moved_to(
+    deletion: _Deletion,
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    tag: models.PromptVersionTag,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _add_destination(db)
+    deletes = _delete_after_the_next_event_is_begun(
+        monkeypatch, db=db, httpx_client=httpx_client, tag=tag, deletion=deletion
+    )
+    result = await AsyncGraphQLClient(httpx_client).execute(
+        _SET_TAG, _set_tag_variables(tag, version_index=1)
+    )
+    assert not result.errors, result.errors
+    (delete_after_the_move,) = deletes
+
+    assert await delete_after_the_move
+    assert await _list_recorded_changes(db, tag=tag) == [("updated", 1), ("deleted", 1)]
+
+
+@pytest.mark.usefixtures("webhooks_enabled")
+async def test_deleting_a_prompt_that_no_longer_exists_records_nothing(
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    tag: models.PromptVersionTag,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _add_destination(db)
+    record_deleted_tags = prompt_version_tags_module.record_deleted_prompt_version_tags
+
+    async def record_deleted_tags_then_remove_the_prompt(
+        session: AsyncSession, **kwargs: Any
+    ) -> None:
+        await record_deleted_tags(session, **kwargs)
+        await session.execute(delete(models.Prompt).where(models.Prompt.id == tag.prompt_id))
+
+    monkeypatch.setattr(
+        prompts_router_module,
+        "record_deleted_prompt_version_tags",
+        record_deleted_tags_then_remove_the_prompt,
+    )
+    assert not await _delete(httpx_client, tag=tag, deletion="rest_prompt")
+    assert await _count_rows(db) == (0, 0)

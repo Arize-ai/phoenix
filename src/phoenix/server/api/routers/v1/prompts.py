@@ -837,10 +837,12 @@ async def delete_prompt_version_tag(
         if prompt_id is None:
             raise HTTPException(404)
         tag = await session.scalar(
-            select(models.PromptVersionTag).where(
+            select(models.PromptVersionTag)
+            .where(
                 models.PromptVersionTag.prompt_id == prompt_id,
                 models.PromptVersionTag.name == name,
             )
+            .with_for_update()
         )
         if tag is None:
             raise HTTPException(404)
@@ -1037,8 +1039,8 @@ async def delete_prompt(
                 status_code=409,
                 detail=format_prompt_in_use_by_llm_evaluators_message(evaluator_names),
             )
-    if deleted_prompt_id is None:
-        raise HTTPException(status_code=404, detail="Prompt not found")
+        if deleted_prompt_id is None:
+            raise HTTPException(status_code=404, detail="Prompt not found")
 
 
 class _PromptId(int): ...
