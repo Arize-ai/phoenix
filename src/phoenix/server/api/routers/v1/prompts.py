@@ -17,16 +17,19 @@ from strawberry.relay import GlobalID
 from typing_extensions import Self, TypeAlias, assert_never
 
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect
-from phoenix.db.insertion.helpers import OnConflict, insert_on_conflict
 from phoenix.db.types.db_helper_types import UNDEFINED
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.prompts import (
     PromptTemplateType,
     normalize_invocation_parameters_for_write,
 )
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.exceptions import BadRequest, NotFound
-from phoenix.server.api.helpers.prompt_version_tags import upsert_prompt_version_tag
+from phoenix.server.api.helpers.prompt_version_tags import (
+    insert_or_lock_prompt_version_tag,
+    record_deleted_prompt_version_tags,
+    upsert_prompt_version_tag,
+)
 from phoenix.server.api.helpers.prompts.delete_helpers import (
     format_prompt_in_use_by_llm_evaluators_message,
     get_prompt_referencing_llm_evaluator_names,
@@ -480,6 +483,8 @@ async def create_prompt(
                 tag.name,
                 tag.description,
                 user_id=user_id,
+                event_recorder=request.state.event_recorder,
+                principal=request.scope.get("user"),
             )
         await session.refresh(version_orm)
         data = await _rest_prompt_version(session, version_orm)
@@ -577,6 +582,8 @@ async def create_prompt_version(
                 tag.name,
                 tag.description,
                 user_id=user_id,
+                event_recorder=request.state.event_recorder,
+                principal=request.scope.get("user"),
             )
         await session.flush()
         await session.refresh(version_orm)
@@ -748,44 +755,30 @@ async def create_prompt_version_tag(
         prompt_id = await session.scalar(select(models.PromptVersion.prompt_id).filter_by(id=id_))
         if prompt_id is None:
             raise HTTPException(404, f"Prompt version not found: {prompt_version_id}")
-        created = (
-            await session.scalar(
-                select(models.PromptVersionTag.id).where(
-                    models.PromptVersionTag.prompt_id == prompt_id,
-                    models.PromptVersionTag.name == request_body.name,
-                )
-            )
-        ) is None
-        dialect = SupportedSQLDialect(session.get_bind().dialect.name)
-        values = dict(
-            name=request_body.name,
-            description=request_body.description,
+        tag, created = await insert_or_lock_prompt_version_tag(
+            session,
             prompt_id=prompt_id,
             prompt_version_id=id_,
+            name=request_body.name,
+            description=request_body.description,
             user_id=user_id,
         )
-        await session.execute(
-            insert_on_conflict(
-                values,
-                dialect=dialect,
-                table=models.PromptVersionTag,
-                unique_by=("name", "prompt_id"),
-                on_conflict=OnConflict.DO_UPDATE,
+        changed = (tag.prompt_version_id, tag.description) != (id_, request_body.description)
+        tag.prompt_version_id = id_
+        tag.description = request_body.description
+        tag.user_id = user_id
+        if created or changed:
+            await request.state.event_recorder.record_event(
+                session,
+                event_type=(
+                    EventType.PROMPT_VERSION_TAG_CREATED
+                    if created
+                    else EventType.PROMPT_VERSION_TAG_UPDATED
+                ),
+                row=tag,
+                principal=request.scope.get("user"),
             )
-        )
-        tag = await session.scalar(
-            select(models.PromptVersionTag).where(
-                models.PromptVersionTag.prompt_id == prompt_id,
-                models.PromptVersionTag.name == request_body.name,
-            )
-        )
-        assert tag is not None
-        data = PromptVersionTag(
-            id=str(GlobalID("PromptVersionTag", str(tag.id))),
-            name=tag.name,
-            description=tag.description,
-            prompt_version_id=prompt_version_id,
-        )
+        data = PromptVersionTag.from_orm_prompt_version_tag(tag)
     if created:
         response.headers["Location"] = location_of(
             request,
@@ -851,6 +844,12 @@ async def delete_prompt_version_tag(
         )
         if tag is None:
             raise HTTPException(404)
+        await request.state.event_recorder.record_event(
+            session,
+            event_type=EventType.PROMPT_VERSION_TAG_DELETED,
+            row=tag,
+            principal=request.scope.get("user"),
+        )
         await session.delete(tag)
     return None
 
@@ -1017,6 +1016,12 @@ async def delete_prompt(
                 status_code=409,
                 detail=format_prompt_in_use_by_llm_evaluators_message(evaluator_names),
             )
+        await record_deleted_prompt_version_tags(
+            session,
+            prompt_ids=[prompt_id],
+            event_recorder=request.state.event_recorder,
+            principal=request.scope.get("user"),
+        )
         try:
             async with session.begin_nested():
                 deleted_prompt_id = await session.scalar(

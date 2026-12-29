@@ -86,6 +86,7 @@ from phoenix.config import (
     get_env_phoenix_agents_disable_bash,
     get_env_port,
     get_env_support_email,
+    get_env_webhooks_enabled,
     verify_server_environment_variables,
 )
 from phoenix.db import models
@@ -98,6 +99,7 @@ from phoenix.server.api.auth_messages import AUTH_ERROR_MESSAGES, AuthErrorCode
 from phoenix.server.api.context import Context, build_context
 from phoenix.server.api.dataloaders import CacheForDataLoaders
 from phoenix.server.api.dataloaders.batch import install_cancellation_tracking_batch
+from phoenix.server.api.events.recorder import EventRecorder
 from phoenix.server.api.extensions.node_limit import GraphQLNodeLimitExtension
 from phoenix.server.api.redaction import RedactingOpenTelemetryExtension
 from phoenix.server.api.routers import (
@@ -704,6 +706,7 @@ def _lifespan(
     db: DbSessionFactory,
     bulk_inserter: BulkInserter,
     dml_event_handler: DmlEventHandler,
+    event_recorder: EventRecorder,
     trace_data_sweeper: Optional[TraceDataSweeper],
     agent_session_sweeper: AgentSessionSweeper,
     experiment_sweeper: ExperimentSweeper,
@@ -896,6 +899,7 @@ def _lifespan(
                         logger.exception("Failed to render the startup banner")
                 lifespan_state: dict[str, Any] = {
                     "event_queue": dml_event_handler,
+                    "event_recorder": event_recorder,
                     "enqueue_annotations": enqueue_annotations,
                     "enqueue_span": enqueue_span,
                     "enqueue_operation": enqueue_operation,
@@ -983,6 +987,7 @@ def create_graphql_router(
     decrypt: Callable[[bytes], bytes],
     cache_for_dataloaders: Optional[CacheForDataLoaders] = None,
     event_queue: CanPutItem[DmlEvent],
+    event_recorder: EventRecorder,
     read_only: bool = False,
     secret: Optional[SecretStr] = None,
     token_store: Optional[TokenStore] = None,
@@ -997,6 +1002,7 @@ def create_graphql_router(
         authentication_enabled (bool): Whether authentication is enabled.
         span_cost_calculator (SpanCostCalculator): The span cost calculator for calculating costs.
         event_queue (CanPutItem[DmlEvent]): The event queue for DML events.
+        event_recorder (EventRecorder): Records events for destinations.
         cache_for_dataloaders (Optional[CacheForDataLoaders], optional): GraphQL data loaders.
         read_only (bool, optional): Marks the app as read-only. Defaults to False.
         secret (Optional[Secret], optional): The application secret for auth. Defaults to None.
@@ -1022,6 +1028,7 @@ def create_graphql_router(
             cache_for_dataloaders=cache_for_dataloaders,
             last_updated_at=last_updated_at,
             event_queue=event_queue,
+            event_recorder=event_recorder,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,
@@ -1221,6 +1228,7 @@ def create_app(
         cache_for_dataloaders=cache_for_dataloaders,
         last_updated_at=last_updated_at,
     )
+    event_recorder = EventRecorder(enabled=get_env_webhooks_enabled())
     trace_data_sweeper = TraceDataSweeper(
         db=db,
         dml_event_handler=dml_event_handler,
@@ -1319,6 +1327,7 @@ def create_app(
         authentication_enabled=authentication_enabled,
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
+        event_recorder=event_recorder,
         cache_for_dataloaders=cache_for_dataloaders,
         read_only=read_only,
         secret=secret,
@@ -1355,6 +1364,7 @@ def create_app(
             initial_annotation_precursors=startup_annotation_precursors,
             bulk_inserter=bulk_inserter,
             dml_event_handler=dml_event_handler,
+            event_recorder=event_recorder,
             trace_data_sweeper=trace_data_sweeper,
             agent_session_sweeper=agent_session_sweeper,
             experiment_sweeper=experiment_sweeper,
@@ -1634,6 +1644,7 @@ def create_app(
         cache_for_dataloaders=cache_for_dataloaders,
         last_updated_at=last_updated_at,
         event_queue=dml_event_handler,
+        event_recorder=event_recorder,
         allowed_provider_names=allowed_provider_names,
         read_only=read_only,
         authentication_enabled=authentication_enabled,
@@ -1743,6 +1754,7 @@ def _get_build_graphql_context_function(
     cache_for_dataloaders: Optional[CacheForDataLoaders],
     last_updated_at: CanGetLastUpdatedAt,
     event_queue: CanPutItem[DmlEvent],
+    event_recorder: EventRecorder,
     allowed_provider_names: Optional[frozenset[str]],
     read_only: bool,
     authentication_enabled: bool,
@@ -1772,6 +1784,7 @@ def _get_build_graphql_context_function(
             cache_for_dataloaders=cache_for_dataloaders,
             last_updated_at=last_updated_at,
             event_queue=event_queue,
+            event_recorder=event_recorder,
             allowed_provider_names=allowed_provider_names,
             read_only=read_only,
             auth_enabled=authentication_enabled,

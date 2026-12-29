@@ -51,10 +51,13 @@ from starlette.types import ASGIApp
 from strawberry.extensions import SchemaExtension
 
 from phoenix.config import (
+    ENV_PHOENIX_ADMIN_SECRET,
+    ENV_PHOENIX_SECRET,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_LOG_COLLECTOR_GRPC_ENDPOINT,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_LOG_COLLECTOR_HTTP_ENDPOINT,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_GRPC_ENDPOINT,
     ENV_PHOENIX_SERVER_INSTRUMENTATION_OTLP_TRACE_COLLECTOR_HTTP_ENDPOINT,
+    ENV_PHOENIX_WEBHOOKS_ENABLED,
 )
 from phoenix.db import models
 from phoenix.db.bulk_inserter import BulkInserter
@@ -1107,6 +1110,42 @@ def httpx_client(
 ) -> httpx2.AsyncClient:
     asgi_transport = httpx2.ASGITransport(app=asgi_app)
     return httpx2.AsyncClient(transport=asgi_transport, base_url="http://test")
+
+
+@pytest.fixture
+def webhooks_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Turns webhooks on in an app built after it, so request it with `usefixtures`."""
+    monkeypatch.setenv(ENV_PHOENIX_WEBHOOKS_ENABLED, "true")
+
+
+@pytest.fixture
+async def auth_app(db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
+    """An app with authentication enabled and an admin secret set; `admin_secret_client` runs it."""
+    secret = token_hex(32)
+    monkeypatch.setenv(ENV_PHOENIX_SECRET, secret)
+    monkeypatch.setenv(ENV_PHOENIX_ADMIN_SECRET, token_hex(32))
+    async with contextlib.AsyncExitStack() as stack:
+        await stack.enter_async_context(patch_dml_event_handler())
+        await stack.enter_async_context(patch_online_eval_daemons())
+        await stack.enter_async_context(patch_grpc_server())
+        yield create_app(
+            db=db,
+            authentication_enabled=True,
+            serve_ui=False,
+            bulk_inserter_factory=TestBulkInserter,
+            secret=SecretStr(secret),
+        )
+
+
+@pytest.fixture
+async def admin_secret_client(auth_app: FastAPI) -> AsyncIterator[httpx2.AsyncClient]:
+    """A client of the running `auth_app` that authenticates with the admin secret."""
+    async with LifespanManager(auth_app) as manager:
+        yield httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=manager.app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {os.environ[ENV_PHOENIX_ADMIN_SECRET]}"},
+        )
 
 
 @pytest.fixture
