@@ -7,7 +7,10 @@ import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
 import type { ProviderServerCredentialsPanelProvider } from "@phoenix/components/generative/ProviderServerCredentialsPanel";
 import { CredentialsProvider } from "@phoenix/contexts/CredentialsContext";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
-import { ViewerContext } from "@phoenix/contexts/ViewerContext";
+import {
+  ViewerContext,
+  type ViewerContextType,
+} from "@phoenix/contexts/ViewerContext";
 
 import { ProviderCredentialsDialog } from "../ProviderCredentialsDialog";
 
@@ -44,15 +47,17 @@ describe("ProviderCredentialsDialog", () => {
     container.remove();
   });
 
-  async function renderDialog(
-    provider: ProviderServerCredentialsPanelProvider
-  ) {
+  async function renderDialog({
+    provider,
+    viewer = null,
+  }: {
+    provider: ProviderServerCredentialsPanelProvider;
+    viewer?: ViewerContextType["viewer"];
+  }) {
     await act(async () => {
       root.render(
         <ThemeProvider themeMode="light" disableBodyTheme>
-          <ViewerContext.Provider
-            value={{ viewer: null, refetchViewer: () => {} }}
-          >
+          <ViewerContext.Provider value={{ viewer, refetchViewer: () => {} }}>
             <CredentialsProvider>
               <ProviderCredentialsDialog provider={provider} />
             </CredentialsProvider>
@@ -97,10 +102,33 @@ describe("ProviderCredentialsDialog", () => {
   ])(
     "mentions a default credential chain fallback only for providers that support it: $label",
     async ({ provider, expectedMatch, forbiddenMatch }) => {
-      await renderDialog(provider);
+      await renderDialog({ provider });
 
       expect(container.textContent).toMatch(expectedMatch);
       expect(container.textContent).not.toMatch(forbiddenMatch);
     }
   );
+
+  it("shows the Server tab to admins only", async () => {
+    await renderDialog({ provider: makeProvider() });
+    expect(
+      container.querySelector('[role="tab"][data-key="server"]')
+    ).not.toBeNull();
+
+    await renderDialog({
+      provider: makeProvider(),
+      viewer: {
+        authMethod: "LOCAL",
+        email: "member@localhost",
+        id: "member",
+        isManagementUser: false,
+        profilePictureUrl: null,
+        role: { name: "MEMBER" },
+        username: "member",
+      } as NonNullable<ViewerContextType["viewer"]>,
+    });
+
+    expect(container.querySelector('[role="tab"]')).toBeNull();
+    expect(container.textContent).toMatch(/contact an administrator/i);
+  });
 });

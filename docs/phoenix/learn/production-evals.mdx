@@ -19,10 +19,6 @@ Have these ready:
 - The budget judge from [Write and validate an LLM judge](/docs/phoenix/learn/llm-judge), using the same rubric as your experiments.
 - Your Anthropic API key, available to the Phoenix server. A key in your app's `.env.local` or on the **Browser** tab is not enough. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers#option-2-save-secrets-encrypted-in-the-database).
 
-<Note>
-**Test all** can use **Browser** credentials, while project evaluators run on the Phoenix server and require server credentials.
-</Note>
-
 ## Step 1: Add the budget judge to your project
 
 A project evaluator runs your judge in Phoenix on each new run. It judges only the runs that arrive after you add it.
