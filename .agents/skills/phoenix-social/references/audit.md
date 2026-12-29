@@ -25,7 +25,7 @@ Sort each draft into one bucket:
 Every draft:
 
 - **Still true:** names, versions, and links match what shipped. Check links and flags against the
-  docs or the code, as in SKILL.md step 2.
+  docs or the code, as in [the workflow](../SKILL.md#choose-the-story).
 - **Voice:** [voice.md](voice.md) applies in every language: no hype, no engagement bait, no
   competitor names.
 - **Length:** `scripts/x_length.py` on each X post. It weights CJK and emoji the way X does.

@@ -1,7 +1,7 @@
 # Platforms
 
-Write each platform's copy for that platform. Limits below are what to design for, not the hard
-maximums.
+Use the same announcement across platforms when it fits. Adapt threads, links and
+mentions as needed. These are writing targets.
 
 | | X | LinkedIn | Bluesky | Threads |
 |---|---|---|---|---|
@@ -14,22 +14,9 @@ maximums.
 | Mentions | @handle | Company pages: `@[Name](urn:li:organization:<id>)`, with the URN from the MCP's LinkedIn organization lookup. People: name only; the reviewer tags them in Typefully | @handle.bsky.social | @handle |
 | Hashtags | None | 0–2, at the end | None | None |
 
-Notes:
-
-- **X first lines** decide everything: the timeline truncates long posts and shows the first post
-  of a thread. The first post must stand alone.
-- **X length:** X shortens links to 23 characters, but Typefully blocks a post on a non-Premium
-  account when the raw text is over 280. Count every character, and move a long URL into its own
-  post or link a shorter page when a post doesn't fit.
-- **LinkedIn** has no markdown. Use short lines and blank lines, not bullets with symbols. Code
-  belongs in the image; at most one short command inline.
-- **One draft, every platform.** Bluesky takes the X text and media unchanged; check each post
-  against its 300-character limit. LinkedIn has no threads, so a thread becomes one post with one
-  asset: the headline feature plus a short "Also in this release" list.
-- **LinkedIn favors video.** When the LinkedIn post's headline feature has a video, attach the
-  video rather than a still, even if X leads with a card.
-- **Video** on every platform autoplays muted. The explainer-video rules (words on screen do the
-  teaching) apply unchanged. Keep social videos 10–45 s; 16:9 works everywhere.
-- **Alt text** on every image. Describe what the image shows and transcribe any code in it.
-- Accounts and their handles come from the Typefully social set; list them with the MCP rather than
-  assuming. The project's public handle on X is `@ArizePhoenix`.
+- Check raw weighted X length including full URLs. Typefully can reject posts over 280
+  even when a shortened link would fit.
+- A thread becomes one LinkedIn post with the strongest asset. Use short paragraphs.
+- Design video for muted playback. Check the actual crop and text at phone width on
+  every target. See [media.md](media.md) for motion and alt text.
+- Confirm accounts in the Phoenix social set before drafting.
