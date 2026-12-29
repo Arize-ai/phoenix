@@ -7,6 +7,7 @@ import React, {
   startTransition,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -135,6 +136,60 @@ const tableWrapCSS = css`
   }
 `;
 
+const aggregatesSummaryTbodyCSS = css`
+  // Double & outranks tableCSS and borderedTableCSS (tbody:not(.is-empty) tr > td).
+  &&:not(.is-empty) {
+    tr {
+      height: auto;
+      & > td {
+        box-sizing: border-box;
+        overflow: hidden;
+        vertical-align: top;
+        padding: var(--global-table-cell-padding-y)
+          var(--global-table-cell-padding-x);
+        background-color: var(--global-table-header-background-color);
+        border-bottom: 1px solid var(--global-border-color-default);
+        &:not(:last-of-type) {
+          border-right: 1px solid var(--global-border-color-default);
+        }
+      }
+    }
+  }
+`;
+
+const aggregatesSummaryCellContentCSS = css`
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+`;
+
+function useElementOffsetHeight(element: HTMLElement | null): number {
+  const [measuredHeight, setMeasuredHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    if (element == null) {
+      return undefined;
+    }
+    const updateHeight = () => {
+      const nextHeight = element.offsetHeight;
+      setMeasuredHeight((previousHeight) =>
+        previousHeight === nextHeight ? previousHeight : nextHeight
+      );
+    };
+    updateHeight();
+    if (typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [element]);
+
+  return element == null ? 0 : measuredHeight;
+}
+
 /**
  * We change the size of the action menu to make it align with  the other headers
  */
@@ -161,6 +216,10 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
   const [filterCondition, setFilterCondition] = useState("");
 
   const tableContainerRef = useRef<HTMLDivElement>(null);
+  const [tableHeaderElement, setTableHeaderElement] =
+    useState<HTMLTableSectionElement | null>(null);
+  const [aggregatesSummaryElement, setAggregatesSummaryElement] =
+    useState<HTMLTableSectionElement | null>(null);
   const [, updateSearchParams] = useStableSearchParams();
   const clearSelectedSpanSearchParam = useCallback(() => {
     updateSearchParams({
@@ -463,11 +522,6 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
               executionState="idle"
               isPlaceholder={true}
             />
-            <ExperimentAnnotationAggregates
-              executionState="idle"
-              annotationConfigs={annotationConfigs}
-              isPlaceholder={true}
-            />
           </Flex>
         ),
         accessorKey: "referenceOutput",
@@ -480,12 +534,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
         ),
       },
     ];
-  }, [
-    annotationConfigs,
-    baseExperiment?.datasetVersion?.id,
-    cellContentHeight,
-    setDialog,
-  ]);
+  }, [baseExperiment?.datasetVersion?.id, cellContentHeight, setDialog]);
 
   const experimentColumns: ColumnDef<TableRow>[] = useMemo(() => {
     return [baseExperimentId, ...compareExperimentIds].map(
@@ -541,14 +590,6 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                   />
                 )}
               </div>
-              <ExperimentAnnotationAggregates
-                executionState="complete"
-                annotationConfigs={annotationConfigs}
-                annotationSummaries={experiment?.annotationSummaries ?? []}
-                baseAnnotationSummaries={
-                  deltaBaseExperiment?.annotationSummaries ?? undefined
-                }
-              />
             </Flex>
           );
         },
@@ -659,6 +700,15 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
     [hasNext, isLoadingNext, loadNext]
   );
 
+  const hasAnnotationAggregates = annotationConfigs.length > 0;
+  const stickyHeaderHeight = useElementOffsetHeight(tableHeaderElement);
+  const aggregatesSummaryHeight = useElementOffsetHeight(
+    hasAnnotationAggregates ? aggregatesSummaryElement : null
+  );
+  const tableBodyScrollMargin = hasAnnotationAggregates
+    ? aggregatesSummaryHeight
+    : 0;
+
   useEffect(() => {
     //if the filter condition changes, we need to reset the pagination
     startTransition(() => {
@@ -713,6 +763,10 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
         </View>
         <div
           css={tableWrapCSS}
+          style={{
+            scrollPaddingTop:
+              stickyHeaderHeight > 0 ? `${stickyHeaderHeight}px` : undefined,
+          }}
           onScroll={(e) => fetchMoreOnBottomReached(e.target as HTMLDivElement)}
           ref={tableContainerRef}
         >
@@ -724,7 +778,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
               minWidth: "100%",
             }}
           >
-            <thead>
+            <thead ref={setTableHeaderElement}>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
@@ -786,6 +840,62 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                 </tr>
               ))}
             </thead>
+            {hasAnnotationAggregates ? (
+              <tbody
+                data-testid="experiment-compare-aggregates-row-group"
+                ref={setAggregatesSummaryElement}
+                css={aggregatesSummaryTbodyCSS}
+              >
+                <tr>
+                  {(table.getHeaderGroups()[0]?.headers ?? []).map((header) => {
+                    const columnId = header.column.id;
+                    const columnWidthStyle = {
+                      width: `calc(var(--col-${makeSafeColumnId(columnId)}-size) * 1px)`,
+                      maxWidth: `calc(var(--col-${makeSafeColumnId(columnId)}-size) * 1px)`,
+                    };
+                    if (columnId === "input") {
+                      return <td key={header.id} style={columnWidthStyle} />;
+                    }
+                    if (columnId === "referenceOutput") {
+                      return (
+                        <td key={header.id} style={columnWidthStyle}>
+                          <div css={aggregatesSummaryCellContentCSS}>
+                            <ExperimentAnnotationAggregates
+                              executionState="idle"
+                              annotationConfigs={annotationConfigs}
+                              isPlaceholder={true}
+                            />
+                          </div>
+                        </td>
+                      );
+                    }
+                    const experiment = experimentInfoById[columnId];
+                    const isBaseColumn = columnId === baseExperimentId;
+                    const deltaBaseExperiment =
+                      areDeltasVisible && !isBaseColumn
+                        ? baseExperiment
+                        : undefined;
+                    return (
+                      <td key={header.id} style={columnWidthStyle}>
+                        <div css={aggregatesSummaryCellContentCSS}>
+                          <ExperimentAnnotationAggregates
+                            executionState="complete"
+                            annotationConfigs={annotationConfigs}
+                            annotationSummaries={
+                              experiment?.annotationSummaries ?? []
+                            }
+                            baseAnnotationSummaries={
+                              deltaBaseExperiment?.annotationSummaries ??
+                              undefined
+                            }
+                          />
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tbody>
+            ) : null}
             {isEmpty ? (
               <TableEmpty />
             ) : table.state.columnResizing.isResizingColumn ? (
@@ -795,6 +905,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                 tableContainerRef={tableContainerRef}
                 selectedRowId={selectedExampleId}
                 onRowClick={openExampleFromTable}
+                scrollMargin={tableBodyScrollMargin}
                 estimatedRowHeight={calculateEstimatedRowHeight(
                   annotationConfigs.length
                 )}
@@ -805,6 +916,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                 tableContainerRef={tableContainerRef}
                 selectedRowId={selectedExampleId}
                 onRowClick={openExampleFromTable}
+                scrollMargin={tableBodyScrollMargin}
                 estimatedRowHeight={calculateEstimatedRowHeight(
                   annotationConfigs.length
                 )}
@@ -863,12 +975,14 @@ function TableBody<T extends RowData>({
   table,
   tableContainerRef,
   estimatedRowHeight,
+  scrollMargin = 0,
   selectedRowId,
   onRowClick,
 }: {
   table: Table<T>;
   tableContainerRef: RefObject<HTMLDivElement | null>;
   estimatedRowHeight: number;
+  scrollMargin?: number;
   /** The row whose example is open in the compare slideover */
   selectedRowId?: string | null;
   /** Called with a row's ID when the row itself, not a control in it, is clicked */
@@ -880,6 +994,7 @@ function TableBody<T extends RowData>({
     count: rows.length,
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => estimatedRowHeight,
+    scrollMargin,
     overscan: 5,
   });
   const virtualRows = virtualizer.getVirtualItems();
@@ -904,8 +1019,10 @@ function TableBody<T extends RowData>({
             style={{
               ...compareRowProps.style,
               height: `${virtualRow.size}px`,
+              // virtualRow.start includes scrollMargin, while this <tbody> already
+              // sits below the non-sticky aggregates summary <tbody> in table flow.
               transform: `translateY(${
-                virtualRow.start - index * virtualRow.size
+                virtualRow.start - scrollMargin - index * virtualRow.size
               }px)`,
             }}
           >
@@ -945,7 +1062,8 @@ export const MemoizedTableBody = React.memo(
   TableBody,
   (prev, next) =>
     prev.table.options.data === next.table.options.data &&
-    prev.selectedRowId === next.selectedRowId
+    prev.selectedRowId === next.selectedRowId &&
+    prev.scrollMargin === next.scrollMargin
 ) as typeof TableBody;
 
 /**
