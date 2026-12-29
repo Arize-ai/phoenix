@@ -403,15 +403,15 @@ SESSION_FILTER_DESCRIPTIONS: typing.Mapping[str, str] = MappingProxyType(
             "Payloads are instrumentation-shaped, not agent-role messages."
         ),
         "first_input": (
-            "The input.value string of the session's earliest root span, ordered by trace "
-            "start time, then trace id, then span id. `in` containment ignores case, `==` is "
+            "The input.value string of the session's earliest root span that has one, ordered by "
+            "trace start time, then trace id, then span id. `in` containment ignores case, `==` is "
             "exact; a session with no such value is SQL null, so `not in` and comparisons "
             "exclude it (target it with `is None`). To search every root span rather than the "
             "earliest one, use the cheaper any_input."
         ),
         "last_output": (
-            "The output.value string of the session's latest root span, ordered by trace "
-            "start time, then trace id, then span id, descending. `in` containment ignores "
+            "The output.value string of the session's latest root span that has one, ordered by "
+            "trace start time, then trace id, then span id, descending. `in` containment ignores "
             "case, `==` is exact; a session with no such value is SQL null, so "
             "`not in last_output` excludes it (target it with `is None`). To search every "
             "root span rather than the latest one, use the cheaper any_output."
