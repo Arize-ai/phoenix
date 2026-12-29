@@ -1092,11 +1092,12 @@ class OpenRouterDecisionClient(DecisionClient["AsyncOpenAI"]):
                 span, f"Could not connect to {self.provider_key.value}.", DecisionTransientError
             ) from error
         except APIStatusError as error:
-            raise _fail(
-                span,
-                describe_http_failure(self.provider_key.value, error.status_code),
-                _status_error_class(error.status_code),
-            ) from error
+            message = describe_http_failure(self.provider_key.value, error.status_code)
+            if error.status_code in _OPENROUTER_REJECTION_STATUSES and (
+                reason := _openrouter_rejection_reason(error.body)
+            ):
+                message = f"{message} OpenRouter said: {reason}"
+            raise _fail(span, message, _status_error_class(error.status_code)) from error
         _record_output(span, raw)
         if not isinstance(raw, Mapping):
             raise ValueError("Decision response was not an object.")
@@ -1115,6 +1116,44 @@ class OpenRouterDecisionClient(DecisionClient["AsyncOpenAI"]):
             input_tokens=usage_mapping.get("input_tokens"),
             output_tokens=usage_mapping.get("output_tokens"),
         )
+
+
+_OPENROUTER_REJECTION_STATUSES = frozenset({400, 404, 422})
+"""Statuses where OpenRouter rejected the request itself, so its reason says what to
+change. Auth failures are left out so a reason never echoes anything about the key."""
+
+_MAX_OPENROUTER_REASON_LENGTH = 2000
+
+_WRAPPED_HOST_ERROR = re.compile(r"HTTP \d{3}: (?P<body>\{.*\})", re.DOTALL)
+
+
+def _openrouter_rejection_reason(body: object) -> Optional[str]:
+    """OpenRouter's reason for rejecting a decision request, or None if it gave none.
+
+    Unlike other providers' error bodies, this one is shown: OpenRouter is the gateway
+    the user configured, and only its reason names the fix, such as a model it doesn't
+    serve or a state the model can't read. OpenRouter puts the reason in ``message``.
+    When the model's host rejected the request, the message wraps the host's own body
+    (``HTTP 422: {"detail": "..."}``), whose ``detail`` is the reason.
+    """
+    if not isinstance(body, Mapping):
+        return None
+    message = body.get("message")
+    if not isinstance(message, str):
+        return None
+    reason = message.strip()
+    if wrapped := _WRAPPED_HOST_ERROR.fullmatch(reason):
+        try:
+            host_body = json.loads(wrapped.group("body"))
+        except json.JSONDecodeError:
+            host_body = None
+        if isinstance(host_body, Mapping) and isinstance(host_body.get("detail"), str):
+            reason = host_body["detail"].strip()
+    if not reason:
+        return None
+    if len(reason) > _MAX_OPENROUTER_REASON_LENGTH:
+        reason = reason[: _MAX_OPENROUTER_REASON_LENGTH - 1] + "…"
+    return reason
 
 
 def decision_client_class(

@@ -939,6 +939,62 @@ class TestOpenRouterDecisions:
                 await client.create(request=REQUEST, tracer=_tracer())
         assert client.is_rate_limit_error(raised.value)
 
+    @pytest.mark.parametrize(
+        "status,body,expected",
+        [
+            pytest.param(
+                422,
+                {
+                    "message": 'HTTP 422: {"detail":"state must be a trajectory. '
+                    'Invalid: state: Input should be a valid list"}',
+                    "code": 422,
+                },
+                "OpenRouter decision request failed (HTTP 422). "
+                "Check the state and question configuration. OpenRouter said: "
+                "state must be a trajectory. Invalid: state: Input should be a valid list",
+                id="host-rejected-state",
+            ),
+            pytest.param(
+                404,
+                {"message": "No endpoints found for langchain/raven-1.", "code": 404},
+                "OpenRouter decision request failed (HTTP 404). "
+                "Check the base URL and the model name. OpenRouter said: "
+                "No endpoints found for langchain/raven-1.",
+                id="unknown-model",
+            ),
+            pytest.param(
+                401,
+                {"message": "No auth credentials found", "code": 401},
+                "OpenRouter decision request failed (HTTP 401). "
+                "Check the API key and whether it has access to the model.",
+                id="auth-reason-withheld",
+            ),
+        ],
+    )
+    async def test_a_rejection_carries_openrouters_reason(
+        self, db: DbSessionFactory, status: int, body: dict[str, Any], expected: str
+    ) -> None:
+        client = await self._client(db)
+        tracer = _tracer()
+        with respx.mock:
+            respx.post(OPENROUTER_DECISIONS_URL).respond(status, json={"error": body})
+            with pytest.raises(BadRequest) as raised:
+                await client.create(request=REQUEST, tracer=tracer)
+        assert str(raised.value) == expected
+        assert _decision_span(tracer).status.description == expected
+
+    async def test_a_long_reason_is_truncated(self, db: DbSessionFactory) -> None:
+        client = await self._client(db)
+        with respx.mock:
+            respx.post(OPENROUTER_DECISIONS_URL).respond(
+                422, json={"error": {"message": "x" * 5000, "code": 422}}
+            )
+            with pytest.raises(BadRequest) as raised:
+                await client.create(request=REQUEST, tracer=_tracer())
+        reason = str(raised.value).split("OpenRouter said: ", 1)[1]
+        assert len(reason) == 2000
+        assert reason.endswith("…")
+
     async def test_a_timeout_is_a_transient_error(self, db: DbSessionFactory) -> None:
         client = await self._client(db)
         with respx.mock:
