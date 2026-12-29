@@ -168,6 +168,8 @@ def upgrade() -> None:
     op.create_table(
         "access_policies",
         sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column("name", sa.String, nullable=True, unique=True),
+        sa.Column("description", sa.String, nullable=True),
         sa.Column(
             "user_group_id",
             sa.Integer,
@@ -197,7 +199,6 @@ def upgrade() -> None:
             index=True,
         ),
         sa.Column("resource_type", sa.String, nullable=False),
-        sa.Column("scope", sa.String, nullable=False),
         sa.Column(
             "project_id",
             sa.Integer,
@@ -215,31 +216,8 @@ def upgrade() -> None:
             "resource_type = 'projects' OR project_id IS NULL",
             name="project_id_matches_resource_type",
         ),
-        sa.CheckConstraint("scope IN ('all', 'resource', 'conditions')", name="valid_scope"),
-        sa.CheckConstraint(
-            "(scope = 'resource') = (project_id IS NOT NULL)",
-            name="resource_scope_has_resource_id",
-        ),
+        sa.CheckConstraint(_is_trimmed_and_non_empty("name"), name="valid_name"),
         sqlite_autoincrement=True,
-    )
-    # NULLs are distinct in a plain unique constraint, so duplicate grants are caught on
-    # COALESCEd expressions. Ids start at 1, so 0 can't collide with a real id. Policies
-    # scoped by conditions differ only in rows of access_policy_conditions, so they are
-    # deduplicated by the application instead.
-    op.create_index(
-        "ix_access_policies_unique_grant",
-        "access_policies",
-        [
-            sa.text("coalesce(user_group_id, 0)"),
-            sa.text("coalesce(user_id, 0)"),
-            sa.text("coalesce(user_role_id, 0)"),
-            sa.text("permission_set_id"),
-            sa.text("resource_type"),
-            sa.text("coalesce(project_id, 0)"),
-        ],
-        unique=True,
-        postgresql_where=sa.text("scope <> 'conditions'"),
-        sqlite_where=sa.text("scope <> 'conditions'"),
     )
     op.create_table(
         "access_policy_conditions",

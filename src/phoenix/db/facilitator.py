@@ -116,6 +116,15 @@ async def _ensure_enums(db: DbSessionFactory) -> None:
             await session.execute(sa.insert(table), [{column.key: v} for v in missing])
 
 
+_DEFAULT_PROJECT_READ_POLICIES: dict[models.UserRoleName, tuple[str, str]] = {
+    "ADMIN": ("Admin project read", "Lets admins read every project."),
+    "SYSTEM": (
+        "System project read",
+        "Lets the system account, used by the admin secret, read every project.",
+    ),
+}
+
+
 async def _ensure_project_read_policies(db: DbSessionFactory) -> None:
     """Restore project-wide read grants for admins and the admin-secret system account."""
     insert = insert_postgresql if db.dialect is SupportedSQLDialect.POSTGRESQL else insert_sqlite
@@ -138,20 +147,29 @@ async def _ensure_project_read_policies(db: DbSessionFactory) -> None:
             .values(permission_set_id=viewer_id, permission="read")
             .on_conflict_do_nothing()
         )
-        role_ids = await session.scalars(
-            sa.select(models.UserRole.id).where(models.UserRole.name.in_(("ADMIN", "SYSTEM")))
-        )
+        role_ids = {
+            name: id_
+            async for name, id_ in await session.stream(
+                sa.select(models.UserRole.name, models.UserRole.id).where(
+                    models.UserRole.name.in_(_DEFAULT_PROJECT_READ_POLICIES)
+                )
+            )
+        }
         await session.execute(
             insert(models.AccessPolicy)
             .values(
                 [
                     dict(
-                        user_role_id=role_id,
+                        name=policy_name,
+                        description=description,
+                        user_role_id=role_ids[role_name],
                         permission_set_id=viewer_id,
                         resource_type=models.Project.__tablename__,
-                        scope="all",
                     )
-                    for role_id in role_ids
+                    for role_name, (policy_name, description) in (
+                        _DEFAULT_PROJECT_READ_POLICIES.items()
+                    )
+                    if role_name in role_ids
                 ]
             )
             .on_conflict_do_nothing()

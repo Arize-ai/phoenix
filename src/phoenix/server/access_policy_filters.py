@@ -69,16 +69,9 @@ def _meets_every_condition(
     resource_model: type[models.HasId],
     attribute_resource_id: InstrumentedAttribute[Optional[int]],
 ) -> ColumnElement[bool]:
-    """Conditions are ANDed; a conditions-scoped policy left without any grants nothing."""
+    """Conditions are ANDed; a policy without any matches every resource it covers."""
     policy = models.AccessPolicy
     condition = models.AccessPolicyCondition
-    has_any_condition = (
-        select(condition.id)
-        .where(condition.access_policy_id == policy.id)
-        .correlate(policy)
-        .exists()
-    )
-    has_required_conditions = or_(policy.scope != "conditions", has_any_condition)
     resource_attribute_values = _select_resource_attribute_values(
         resource_model=resource_model, attribute_resource_id=attribute_resource_id
     )
@@ -104,7 +97,7 @@ def _meets_every_condition(
         .correlate(policy, resource_model)
         .exists()
     )
-    return and_(has_required_conditions, ~has_unmet_condition)
+    return ~has_unmet_condition
 
 
 def _select_resource_attribute_values(

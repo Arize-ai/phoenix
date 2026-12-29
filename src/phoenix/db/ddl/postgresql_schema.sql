@@ -604,24 +604,21 @@ CREATE UNIQUE INDEX ix_users_username ON public.users
 -- ----------------------
 CREATE TABLE public.access_policies (
     id serial NOT NULL,
+    name VARCHAR,
+    description VARCHAR,
     user_group_id INTEGER,
     user_id INTEGER,
     user_role_id INTEGER,
     permission_set_id INTEGER NOT NULL,
     resource_type VARCHAR NOT NULL,
-    scope VARCHAR NOT NULL,
     project_id INTEGER,
     CONSTRAINT pk_access_policies PRIMARY KEY (id),
+    CONSTRAINT uq_access_policies_name
+        UNIQUE (name),
     CONSTRAINT "ck_access_policies_`at_most_one_subject`" CHECK ((((user_group_id IS NULL) OR ((user_id IS NULL) AND (user_role_id IS NULL))) AND ((user_id IS NULL) OR (user_role_id IS NULL)))),
     CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`" CHECK ((((resource_type)::text = 'projects'::text) OR (project_id IS NULL))),
-    CONSTRAINT "ck_access_policies_`resource_scope_has_resource_id`" CHECK ((((scope)::text = 'resource'::text) = (project_id IS NOT NULL))),
+    CONSTRAINT "ck_access_policies_`valid_name`" CHECK ((((name)::text = TRIM(BOTH FROM name)) AND ((name)::text <> ''::text))),
     CONSTRAINT "ck_access_policies_`valid_resource_type`" CHECK (((resource_type)::text = 'projects'::text)),
-    CONSTRAINT "ck_access_policies_`valid_scope`"
-        CHECK (((scope)::text = ANY ((ARRAY[
-            'all'::character varying,
-            'resource'::character varying,
-            'conditions'::character varying
-        ])::text[]))),
     CONSTRAINT fk_access_policies_permission_set_id_permission_sets
         FOREIGN KEY (permission_set_id)
         REFERENCES public.permission_sets (id)
@@ -648,8 +645,6 @@ CREATE INDEX ix_access_policies_permission_set_id ON public.access_policies
     USING btree (permission_set_id);
 CREATE INDEX ix_access_policies_project_id ON public.access_policies
     USING btree (project_id);
-CREATE UNIQUE INDEX ix_access_policies_unique_grant ON public.access_policies
-    USING btree (COALESCE(user_group_id, 0), COALESCE(user_id, 0), COALESCE(user_role_id, 0), permission_set_id, resource_type, COALESCE(project_id, 0)) WHERE ((scope)::text <> 'conditions'::text);
 CREATE INDEX ix_access_policies_user_group_id ON public.access_policies
     USING btree (user_group_id);
 CREATE INDEX ix_access_policies_user_id ON public.access_policies

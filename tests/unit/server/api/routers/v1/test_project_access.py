@@ -30,7 +30,6 @@ async def test_project_read_policy(db: DbSessionFactory) -> None:
                 models.AccessPolicy(
                     user_id=other.id,
                     resource_type=models.Project.__tablename__,
-                    scope="all",
                     permission_set_id=viewer,
                 )
             )
@@ -41,7 +40,6 @@ async def test_project_read_policy(db: DbSessionFactory) -> None:
                 models.AccessPolicy(
                     user_id=member.id,
                     resource_type=models.Project.__tablename__,
-                    scope="resource",
                     project_id=visible.id,
                     permission_set_id=viewer,
                 )
@@ -87,12 +85,10 @@ async def test_additive_project_policies(db: DbSessionFactory) -> None:
                     ),
                     models.AccessPolicy(
                         resource_type=models.Project.__tablename__,
-                        scope="all",
                         permission_set_id=writers.id,
                     ),
                     models.AccessPolicy(
                         resource_type=models.Project.__tablename__,
-                        scope="conditions",
                         permission_set_id=readers.id,
                         user_group_id=group.id,
                         conditions=[
@@ -104,7 +100,6 @@ async def test_additive_project_policies(db: DbSessionFactory) -> None:
                     ),
                     models.AccessPolicy(
                         resource_type=models.Project.__tablename__,
-                        scope="conditions",
                         permission_set_id=readers.id,
                         conditions=[
                             models.AccessPolicyCondition(
@@ -131,7 +126,6 @@ async def test_additive_project_policies(db: DbSessionFactory) -> None:
             session.add(
                 models.AccessPolicy(
                     resource_type=models.Project.__tablename__,
-                    scope="resource",
                     permission_set_id=readers.id,
                     user_role_id=member.user_role_id,
                     project_id=support.id,
@@ -184,7 +178,6 @@ async def test_dynamic_project_attributes(
             session.add(
                 models.AccessPolicy(
                     resource_type=models.Project.__tablename__,
-                    scope="conditions",
                     permission_set_id=viewer_id,
                     conditions=[
                         models.AccessPolicyCondition(
@@ -265,7 +258,6 @@ async def test_group_policy_only_uses_attributes_of_eligible_groups(db: DbSessio
             )
             policy = models.AccessPolicy(
                 resource_type=models.Project.__tablename__,
-                scope="conditions",
                 permission_set_id=viewer_id,
                 user_group_id=search.id,
                 conditions=[
@@ -326,7 +318,6 @@ async def test_policy_conditions_must_all_be_met(db: DbSessionFactory) -> None:
                 )
             policy = models.AccessPolicy(
                 resource_type=models.Project.__tablename__,
-                scope="conditions",
                 permission_set_id=viewer_id,
                 user_id=member.id,
                 conditions=[
@@ -358,4 +349,4 @@ async def test_policy_conditions_must_all_be_met(db: DbSessionFactory) -> None:
         assert await project_names() == {"both", "team_only"}
         async with db() as session:
             await session.execute(delete(models.AccessPolicyCondition))
-        assert await project_names() == set()
+        assert await project_names() == set(projects)

@@ -245,7 +245,6 @@ AccessResourceType: TypeAlias = Literal["projects"]
 AccessPermission: TypeAlias = Literal["read", "write", "manage_access"]
 AccessPolicySubjectType: TypeAlias = Literal["user", "group"]
 AccessPolicyOperator: TypeAlias = Literal["equals", "intersects"]
-AccessPolicyScope: TypeAlias = Literal["all", "resource", "conditions"]
 BuiltInPermissionSetName: TypeAlias = Literal["Resource Viewer", "Resource Editor"]
 SystemSettingKey: TypeAlias = Literal[
     "agent.assistant.trace_recording",
@@ -2773,13 +2772,15 @@ class ResourceAttribute(HasId):
 class AccessPolicy(HasId):
     """Grants a permission set on resources of one type to a subject.
 
-    The subject is one user, group or role; none means everyone. The scope is every
-    resource of the type, one resource, or the resources meeting every one of the
-    policy's conditions. Policies are allow-only and additive: a user holds a permission
-    on a resource when any one policy grants it.
+    The subject is one user, group or role; none means everyone. The policy covers one
+    resource when it names one and every resource of the type otherwise, narrowed to the
+    resources meeting every one of its conditions. Policies are allow-only and additive:
+    a user holds a permission on a resource when any one policy grants it.
     """
 
     __tablename__ = "access_policies"
+    name: Mapped[Optional[str]] = mapped_column(unique=True)
+    description: Mapped[Optional[str]]
     user_group_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("user_groups.id", ondelete="CASCADE"),
         index=True,
@@ -2797,7 +2798,6 @@ class AccessPolicy(HasId):
         index=True,
     )
     resource_type: Mapped[AccessResourceType] = mapped_column(String)
-    scope: Mapped[AccessPolicyScope] = mapped_column(String)
     project_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"),
         index=True,
@@ -2821,25 +2821,7 @@ class AccessPolicy(HasId):
             f"resource_type = '{Project.__tablename__}' OR project_id IS NULL",
             name="project_id_matches_resource_type",
         ),
-        CheckConstraint("scope IN ('all', 'resource', 'conditions')", name="valid_scope"),
-        CheckConstraint(
-            "(scope = 'resource') = (project_id IS NOT NULL)",
-            name="resource_scope_has_resource_id",
-        ),
-        # Policies scoped by conditions differ only in rows of another table, so they are
-        # deduplicated by the application instead.
-        Index(
-            "ix_access_policies_unique_grant",
-            func.coalesce(text("user_group_id"), 0),
-            func.coalesce(text("user_id"), 0),
-            func.coalesce(text("user_role_id"), 0),
-            text("permission_set_id"),
-            text("resource_type"),
-            func.coalesce(text("project_id"), 0),
-            unique=True,
-            postgresql_where=text("scope <> 'conditions'"),
-            sqlite_where=text("scope <> 'conditions'"),
-        ),
+        CheckConstraint(_is_trimmed_and_non_empty("name"), name="valid_name"),
         dict(sqlite_autoincrement=True),
     )
 

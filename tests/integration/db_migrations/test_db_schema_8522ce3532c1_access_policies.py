@@ -2,11 +2,10 @@
 Schema test for the access policy tables.
 
 An access policy grants a permission set on projects to everyone, a user, a group or a
-role. Its scope is every project, one project, or the projects meeting every one of its
-conditions, each either fixed (resource attribute equals a value) or dynamic (resource
-attribute compared with an attribute of the requesting user or their groups). CHECK
-constraints admit only these shapes, and a partial unique index over COALESCEd columns
-rejects duplicate grants despite their nullable columns.
+role, on one project or every project, narrowed to the projects meeting every one of its
+conditions. Each condition is either fixed (resource attribute equals a value) or dynamic
+(resource attribute compared with an attribute of the requesting user or their groups).
+CHECK constraints admit only these shapes, and a policy's optional name is unique.
 """
 
 from secrets import token_hex
@@ -224,57 +223,40 @@ async def test_access_policies_schema(
     # Every valid policy shape is admitted.
     valid_policies: list[dict[str, Any]] = [
         # Everyone can view every project.
-        {"scope": "all", "permission_set_id": ids["viewer_id"]},
+        {
+            "name": "Everyone views",
+            "description": "Every user can view every project.",
+            "permission_set_id": ids["viewer_id"],
+        },
         # A user can edit one project.
         {
-            "scope": "resource",
             "user_id": ids["user_id"],
             "permission_set_id": ids["editor_id"],
             "project_id": ids["project_id"],
         },
         # A role can edit projects meeting the policy's conditions.
-        {
-            "scope": "conditions",
-            "user_role_id": ids["role_id"],
-            "permission_set_id": ids["editor_id"],
-        },
+        {"user_role_id": ids["role_id"], "permission_set_id": ids["editor_id"]},
         # Two policies for one subject may differ only in their conditions.
-        {
-            "scope": "conditions",
-            "user_role_id": ids["role_id"],
-            "permission_set_id": ids["editor_id"],
-        },
+        {"user_role_id": ids["role_id"], "permission_set_id": ids["editor_id"]},
     ]
     policy_ids = [
         await insert("access_policies", {"resource_type": "projects", **policy})
         for policy in valid_policies
     ]
 
-    # A duplicate grant is rejected, including one whose subject is everyone.
-    for policy in valid_policies[:2]:
-        await assert_rejected(
-            "access_policies",
-            {"resource_type": "projects", **policy},
-            "(?i)unique|duplicate",
-        )
-
     invalid_policies: list[tuple[dict[str, Any], str]] = [
         (
-            {"scope": "all", "user_id": ids["user_id"], "user_group_id": ids["group_id"]},
+            {"user_id": ids["user_id"], "user_group_id": ids["group_id"]},
             "at_most_one_subject",
         ),
         (
-            {"scope": "all", "user_id": ids["user_id"], "user_role_id": ids["role_id"]},
+            {"user_id": ids["user_id"], "user_role_id": ids["role_id"]},
             "at_most_one_subject",
         ),
-        ({"scope": "all", "resource_type": "project"}, "valid_resource_type"),
-        ({"scope": "everything"}, "valid_scope"),
-        ({"scope": "resource"}, "resource_scope_has_resource_id"),
-        ({"scope": "all", "project_id": ids["project_id"]}, "resource_scope_has_resource_id"),
-        (
-            {"scope": "conditions", "project_id": ids["project_id"]},
-            "resource_scope_has_resource_id",
-        ),
+        ({"resource_type": "project"}, "valid_resource_type"),
+        ({"name": "Everyone views"}, "(?i)unique|duplicate"),
+        ({"name": ""}, "valid_name"),
+        ({"name": " Editors"}, "valid_name"),
     ]
     for policy, match in invalid_policies:
         await assert_rejected(

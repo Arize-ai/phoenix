@@ -579,13 +579,15 @@ CREATE UNIQUE INDEX ix_users_username ON users (username);
 -- ----------------------
 CREATE TABLE access_policies (
     id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR,
+    description VARCHAR,
     user_group_id INTEGER,
     user_id INTEGER,
     user_role_id INTEGER,
     permission_set_id INTEGER NOT NULL,
     resource_type VARCHAR NOT NULL,
-    scope VARCHAR NOT NULL,
     project_id INTEGER,
+    CONSTRAINT uq_access_policies_name UNIQUE (name),
     CONSTRAINT "ck_access_policies_`at_most_one_subject`"
         CHECK (
             (user_group_id IS NULL OR (user_id IS NULL AND user_role_id IS NULL))
@@ -593,12 +595,10 @@ CREATE TABLE access_policies (
         ),
     CONSTRAINT "ck_access_policies_`project_id_matches_resource_type`"
         CHECK (resource_type = 'projects' OR project_id IS NULL),
-    CONSTRAINT "ck_access_policies_`resource_scope_has_resource_id`"
-        CHECK ((scope = 'resource') = (project_id IS NOT NULL)),
+    CONSTRAINT "ck_access_policies_`valid_name`"
+        CHECK (name = trim(name) AND name <> ''),
     CONSTRAINT "ck_access_policies_`valid_resource_type`"
         CHECK (resource_type IN ('projects')),
-    CONSTRAINT "ck_access_policies_`valid_scope`"
-        CHECK (scope IN ('all', 'resource', 'conditions')),
     CONSTRAINT fk_access_policies_permission_set_id_permission_sets
         FOREIGN KEY (permission_set_id)
         REFERENCES permission_sets (id)
@@ -624,9 +624,6 @@ CREATE TABLE access_policies (
 CREATE INDEX ix_access_policies_permission_set_id ON access_policies
     (permission_set_id);
 CREATE INDEX ix_access_policies_project_id ON access_policies (project_id);
-CREATE UNIQUE INDEX ix_access_policies_unique_grant ON access_policies
-    (coalesce(user_group_id, 0), coalesce(user_id, 0), coalesce(user_role_id, 0), permission_set_id, resource_type, coalesce(project_id, 0))
-    WHERE scope <> 'conditions';
 CREATE INDEX ix_access_policies_user_group_id ON access_policies (user_group_id);
 CREATE INDEX ix_access_policies_user_id ON access_policies (user_id);
 CREATE INDEX ix_access_policies_user_role_id ON access_policies (user_role_id);

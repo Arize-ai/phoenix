@@ -791,7 +791,10 @@ async def test_default_project_read_policies(db: DbSessionFactory) -> None:
     async with db() as session:
         grants = await session.execute(
             select(
-                models.UserRole.name, models.PermissionSet.name, models.PermissionSetItem.permission
+                models.AccessPolicy.name,
+                models.UserRole.name,
+                models.PermissionSet.name,
+                models.PermissionSetItem.permission,
             )
             .select_from(models.AccessPolicy)
             .join(models.UserRole, models.UserRole.id == models.AccessPolicy.user_role_id)
@@ -805,11 +808,12 @@ async def test_default_project_read_policies(db: DbSessionFactory) -> None:
             )
             .where(
                 models.AccessPolicy.resource_type == models.Project.__tablename__,
-                models.AccessPolicy.scope == "all",
+                models.AccessPolicy.project_id.is_(None),
+                ~models.AccessPolicy.conditions.any(),
             )
             .order_by(models.UserRole.name)
         )
         assert grants.all() == [
-            ("ADMIN", "Resource Viewer", "read"),
-            ("SYSTEM", "Resource Viewer", "read"),
+            ("Admin project read", "ADMIN", "Resource Viewer", "read"),
+            ("System project read", "SYSTEM", "Resource Viewer", "read"),
         ]
