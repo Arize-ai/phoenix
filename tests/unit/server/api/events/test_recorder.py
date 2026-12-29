@@ -2,6 +2,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from secrets import token_hex
 from typing import Any, Literal, Optional
+from uuid import UUID
 
 import httpx2
 import pytest
@@ -234,7 +235,7 @@ async def test_event_holds_the_whole_payload_and_its_delivery_is_due_at_once(
     timestamp = datetime.fromisoformat(payload["timestamp"])
     assert list(payload) == ["id", "type", "resource_type", "action", "timestamp", "data"]
     assert list(payload["data"]) == ["prompt_version_tag", "prompt_version", "prompt"]
-    assert payload["id"] == str(GlobalID("Event", str(event.id)))
+    assert UUID(payload["id"]).version == 4
     assert event.event_type == payload["type"] == "prompt_version_tag.updated"
     assert payload["data"]["prompt_version_tag"]["description"] == "live"
     assert event.created_at == timestamp

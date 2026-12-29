@@ -3,8 +3,9 @@
 from collections.abc import Awaitable, Mapping
 from datetime import datetime
 from typing import Literal, Optional, Protocol
+from uuid import uuid4
 
-from sqlalchemy import exists, insert, select, update
+from sqlalchemy import exists, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from strawberry.relay import GlobalID
 
@@ -76,30 +77,30 @@ class EventRecorder:
         await session.flush()
         dialect = SupportedSQLDialect(session.get_bind().dialect.name)
         timestamp = await current_database_time(session, dialect)
-        # The payload holds the event's ID, which only the insert assigns.
-        event_id = await session.scalar(
-            insert(models.Event)
-            .values(event_type=event_type, payload={}, created_at=timestamp)
-            .returning(models.Event.id)
-        )
         event = await _PAYLOAD_BUILDERS[event_type.resource](
             session,
-            event_id=str(GlobalID("Event", str(event_id))),
+            # Row IDs repeat after a database is reset or restored, and across servers that
+            # send to one receiver, which would discard the repeated ID as a duplicate.
+            event_id=str(uuid4()),
             event_type=event_type,
             timestamp=timestamp,
             actor=await get_actor(session, principal=principal),
             row=row,
         )
-        await session.execute(
-            update(models.Event)
-            .where(models.Event.id == event_id)
-            .values(payload=event.model_dump(mode="json"))
+        event_row_id = await session.scalar(
+            insert(models.Event)
+            .values(
+                event_type=event_type,
+                payload=event.model_dump(mode="json"),
+                created_at=timestamp,
+            )
+            .returning(models.Event.id)
         )
         await session.execute(
             insert(models.Delivery),
             [
                 dict(
-                    event_id=event_id,
+                    event_id=event_row_id,
                     destination_id=destination_id,
                     status="pending",
                     num_attempts=0,
