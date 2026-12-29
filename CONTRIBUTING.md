@@ -32,16 +32,23 @@ Agents can write code. People write issues, PR descriptions, and review comments
 - Small, focused bug fixes.
 - Small reliability fixes.
 - Small performance improvements.
-- Tightly scoped maintenance work that clearly improves the project without changing its direction.
+- Tightly scoped maintenance work that a maintainer agreed to on an issue first.
 
 ## What We Are Least Likely To Accept
 
 - Large PRs.
 - Drive-by feature work.
+- PRs that go looking for something to fix. See [Real Bugs Only](#real-bugs-only).
 - Opinionated rewrites.
 - Anything that expands product scope without us asking for it first.
 
 A 1,000+ line PR full of new features is very likely to be closed without review. Please don't put yourself through that.
+
+## Real Bugs Only
+
+A PR from outside the team must fix a real bug that a user of Phoenix can hit, unless a maintainer agreed to the work on an issue first. Say in the PR description who hits the bug, how they reach it through the UI, API, CLI, a package's public API or the docs, and what goes wrong.
+
+Please do not scan the codebase for code that could be stricter. We close PRs that harden internal helpers against input they never receive, guard against cases that cannot occur, or tidy code for its own sake, even when the change is correct and tested. Each one still takes a maintainer's time to review.
 
 ## Opening A PR
 
