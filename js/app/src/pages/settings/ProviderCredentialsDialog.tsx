@@ -57,9 +57,10 @@ export function ProviderCredentialsDialog({
   const defaultCredentialSource = getDefaultCredentialChainSource({
     providerKey,
   });
-  const serverFallback = defaultCredentialSource
-    ? `environment credentials or credentials through ${defaultCredentialSource}`
-    : "environment credentials";
+  const serverCredentialRequirement = defaultCredentialSource
+    ? `server credentials, or ${defaultCredentialSource}`
+    : "server credentials";
+  const scopeDescription = `Browser credentials stay in this browser and apply only to your own runs, such as the Playground. Project evaluators run on the server and need ${serverCredentialRequirement}.`;
   const hasBrowserCredentials = useCredentialsContext((state) => {
     if (!isModelProvider(providerKey)) {
       return false;
@@ -87,11 +88,7 @@ export function ProviderCredentialsDialog({
           <>
             <View paddingX="size-200" paddingY="size-100">
               <Text size="XS" color="text-700">
-                Browser credentials work only for interactive browser requests,
-                such as the Playground and evaluator previews. Server
-                credentials are shared with all users and are required for saved
-                project evaluators and other server-side features unless your
-                deployment already supplies {serverFallback}.
+                {scopeDescription}
               </Text>
             </View>
             <Tabs defaultSelectedKey="browser">
@@ -131,11 +128,7 @@ export function ProviderCredentialsDialog({
           <View padding="size-200" paddingTop="size-100">
             <Flex direction="column" gap="size-100">
               <Text size="XS" color="text-700">
-                Browser credentials work only for interactive browser requests,
-                such as the Playground and evaluator previews. Saved project
-                evaluators and other server-side features require server
-                credentials. Unless your deployment already supplies{" "}
-                {serverFallback}, contact an administrator.
+                {scopeDescription} To add them, contact an administrator.
               </Text>
               <ProviderBrowserCredentialsPanel
                 provider={provider}
