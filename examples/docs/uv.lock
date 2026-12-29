@@ -2180,6 +2180,7 @@ name = "docs-example-langgraph"
 version = "0.0.0"
 source = { virtual = "langgraph/python" }
 dependencies = [
+    { name = "arize-phoenix-client" },
     { name = "arize-phoenix-otel" },
     { name = "langchain-openai" },
     { name = "langgraph" },
@@ -2188,6 +2189,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "arize-phoenix-client", editable = "../../packages/phoenix-client" },
     { name = "arize-phoenix-otel", editable = "../../packages/phoenix-otel" },
     { name = "langchain-openai", specifier = ">=1.8.11" },
     { name = "langgraph", specifier = ">=1.3.5" },

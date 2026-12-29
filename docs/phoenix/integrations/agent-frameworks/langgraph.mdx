@@ -15,7 +15,7 @@ description: "Trace every graph run, node, model call and tool call in your Lang
 
         {/* install: examples/docs/langgraph/python/pyproject.toml */}
         ```bash
-        pip install arize-phoenix-otel openinference-instrumentation-langchain langgraph langchain-openai
+        pip install arize-phoenix-client arize-phoenix-otel openinference-instrumentation-langchain langgraph langchain-openai
         ```
       </Step>
       <Step title="Connect to Phoenix">
@@ -63,49 +63,115 @@ description: "Trace every graph run, node, model call and tool call in your Lang
         Open the project in Phoenix. Each graph invocation is a trace: a CHAIN span for the graph, a CHAIN span for each node that ran, and LLM spans for the model calls. For a walkthrough that traces and evaluates a LangGraph agent, read [Tracing and Evaluating LangGraph](https://arize.com/blog/langgraph/).
       </Step>
     </Steps>
+
+    ### Record human approvals
+
+    A graph that calls `interrupt()` stops and returns to the caller. `Command(resume=...)` continues it in a new run, so Phoenix records two traces. If both runs use the same `thread_id`, both traces go in one [session](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions). To record the reviewer's decision, annotate the root span of the paused run.
+
+    This graph drafts a report, then stops until a person reviews it. `interrupt()` needs a checkpointer to save the paused state.
+
+    {/* snippet: examples/docs/langgraph/python/approval.py#graph */}
+    ```python approval.py
+    from typing import TypedDict
+
+    from langchain_core.runnables import RunnableConfig
+    from langchain_openai import ChatOpenAI
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.types import Command, interrupt
+
+    model = ChatOpenAI(model="gpt-4o-mini")
+
+
+    class ReportRequest(TypedDict):
+        request: str
+        recipients: list[str]
+
+
+    class ReportState(ReportRequest):
+        draft: str
+
+
+    def draft_report(state: ReportState) -> dict[str, str]:
+        return {"draft": str(model.invoke(state["request"]).content)}
+
+
+    def review_report(state: ReportState) -> Command:
+        decision = interrupt({"draft": state["draft"], "recipients": state["recipients"]})
+        if decision["label"] == "rejected":
+            return Command(goto=END)
+        return Command(
+            goto="send_report",
+            update={"recipients": decision.get("recipients", state["recipients"])},
+        )
+
+
+    def send_report(state: ReportState) -> dict[str, str]:
+        print(f"Sending the report to {', '.join(state['recipients'])}")
+        return {}
+
+
+    builder = StateGraph(ReportState, input_schema=ReportRequest)
+    builder.add_node("draft_report", draft_report)
+    builder.add_node("review_report", review_report)
+    builder.add_node("send_report", send_report)
+    builder.add_edge(START, "draft_report")
+    builder.add_edge("draft_report", "review_report")
+    builder.add_edge("send_report", END)
+    graph = builder.compile(checkpointer=InMemorySaver())
+    ```
+
+    Run the graph until it stops. `capture_span_context` collects the spans that the run starts. The first span is the root span of the run.
+
+    {/* snippet: examples/docs/langgraph/python/approval.py#pause */}
+    ```python approval.py
+    from openinference.instrumentation import capture_span_context
+
+    config: RunnableConfig = {"configurable": {"thread_id": "weekly-report-1"}}
+
+    with capture_span_context() as capture:
+        paused = graph.invoke(
+            ReportRequest(
+                request="Write a two-line weekly status report.",
+                recipients=["me@example.com"],
+            ),
+            config=config,
+            version="v2",
+        )
+        paused_span_id = capture.get_first_span_id()
+
+    print(paused.interrupts[0].value)
+    ```
+
+    Record the decision as a `HUMAN` span annotation named `approval`. Set `label` to `approved`, `edited` or `rejected`. Put the reason in `explanation` and the changed values in `metadata`.
+
+    {/* snippet: examples/docs/langgraph/python/approval.py#annotate */}
+    ```python approval.py
+    from phoenix.client import Client
+
+    decision = {"label": "edited", "recipients": ["team@example.com"]}
+
+    if paused_span_id is not None:
+        Client().spans.add_span_annotation(
+            span_id=paused_span_id,
+            annotation_name="approval",
+            annotator_kind="HUMAN",
+            label=decision["label"],
+            explanation="Sent the report to the team list instead.",
+            metadata={"recipients": decision["recipients"]},
+        )
+    ```
+
+    Resume the graph with the decision and the same `thread_id`.
+
+    {/* snippet: examples/docs/langgraph/python/approval.py#resume */}
+    ```python approval.py
+    graph.invoke(Command(resume=decision), config=config)
+    ```
+
+    To find the runs that a reviewer changed or stopped, filter the spans with `annotations['approval'].label in ('edited', 'rejected')`. The [filter syntax](/docs/phoenix/tracing/how-to-tracing/filter-expressions) shows more conditions.
   </Tab>
 </Tabs>
-
-## Recording Human Approvals (Interrupt & Resume)
-
-When a LangGraph agent pauses on `interrupt()` for human-in-the-loop review and later resumes with `Command(resume=...)`, the paused invocation and the resumed invocation are recorded as **separate traces**. Passing the same `thread_id` in `config={"configurable": {"thread_id": ...}}` groups both traces under the same [Phoenix Session](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions) (via `session.id`), and capturing the paused `TOOL` span ID lets you attach the human decision directly to the tool call that triggered the interrupt.
-
-Record the decision as a `HUMAN` span annotation named `approval` with `label` set to `"approved"`, `"edited"`, or `"rejected"`:
-
-```python expandable
-from openinference.instrumentation import capture_span_context
-from phoenix.client import Client
-
-client = Client()
-config = {"configurable": {"thread_id": "thread-123"}}
-
-# 1. Run until interrupt() and capture the paused span ID (the last span before the pause)
-with capture_span_context() as capture:
-    paused_state = agent.invoke(
-        {"messages": [{"role": "user", "content": "Send the weekly report."}]},
-        config=config,
-    )
-    paused_span_id = capture.get_last_span_id()
-
-# 2. Record the human decision on the paused span: "approved", "edited", or "rejected"
-decision = "edited"  # or "approved" / "rejected"
-if paused_span_id:
-    client.spans.add_span_annotation(
-        span_id=paused_span_id,
-        annotation_name="approval",
-        annotator_kind="HUMAN",
-        label=decision,
-        explanation="Updated recipient list before sending." if decision == "edited" else None,
-        metadata={"edited_args": {"to": ["team@example.com"]}} if decision == "edited" else None,
-    )
-
-# 3. Resume the graph on the same thread_id (creates a second trace in the same session)
-# agent.invoke(Command(resume={"decision": decision}), config=config)
-```
-
-<Tip>
-In Phoenix, filter spans by annotation `approval` (for example, `label == "rejected"` or `label == "edited"`) to inspect human overrides and calculate override rates per tool.
-</Tip>
 
 ## Related
 
