@@ -605,130 +605,57 @@ def _env_ldap_app_base(
     return {**_env_tls, **_env_database, **_env_auth, **_env_smtp, **_env_oauth2}
 
 
+# The dedicated LDAP apps are class-scoped so that each xdist worker runs at most
+# one of them at a time: every idle server keeps its pool's PostgreSQL connections
+# open, and the suite must fit in PostgreSQL's default limit of 100 connections.
 @contextmanager
 def _ldap_app(
     env: Mapping[str, str],
+    ports: Iterator[int],
     tmp_path_factory: pytest.TempPathFactory,
     name: str,
 ) -> Iterator[_AppInfo]:
-    with _isolated_database(env, tmp_path_factory, name) as isolated:
+    env_with_ports = {
+        **env,
+        "PHOENIX_PORT": str(next(ports)),
+        "PHOENIX_GRPC_PORT": str(next(ports)),
+    }
+    with _isolated_database(env_with_ports, tmp_path_factory, name) as isolated:
         with _server(_AppInfo(isolated)) as app:
             yield app
 
 
-@pytest.fixture(scope="package")
-def _env_ports_ldap_no_sign_up(
-    _ports: Iterator[int],
-    _secret_configuration: str,
-) -> dict[str, str]:
-    """Separate port allocation for LDAP no-sign-up app.
-
-    Depends on _secret_configuration only so that each secret variant gets fresh ports.
-    """
-    return {
-        "PHOENIX_PORT": str(next(_ports)),
-        "PHOENIX_GRPC_PORT": str(next(_ports)),
-    }
-
-
-@pytest.fixture(scope="package")
+@pytest.fixture(scope="class")
 def _app_ldap_no_sign_up(
     _env_ldap_app_base: Mapping[str, str],
     _env_ldap_no_sign_up: Mapping[str, str],
-    _env_ports_ldap_no_sign_up: Mapping[str, str],
+    _ports: Iterator[int],
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[_AppInfo]:
-    """App instance with LDAP allow_sign_up=false.
-
-    Uses separate ports from _app_ldap to allow both apps to run concurrently.
-    """
-    env = {**_env_ldap_app_base, **_env_ports_ldap_no_sign_up, **_env_ldap_no_sign_up}
-    with _ldap_app(env, tmp_path_factory, "ldap-no-sign-up") as app:
+    """App instance with LDAP allow_sign_up=false."""
+    env = {**_env_ldap_app_base, **_env_ldap_no_sign_up}
+    with _ldap_app(env, _ports, tmp_path_factory, "ldap-no-sign-up") as app:
         yield app
 
 
-@pytest.fixture(scope="package")
-def _env_ports_posix(
-    _ports: Iterator[int],
-    _secret_configuration: str,
-) -> dict[str, str]:
-    """Separate port allocation for POSIX LDAP app to avoid conflicts with _app_ldap.
-
-    Depends on _secret_configuration only so that each secret variant gets fresh ports.
-    """
-    return {
-        "PHOENIX_PORT": str(next(_ports)),
-        "PHOENIX_GRPC_PORT": str(next(_ports)),
-    }
-
-
-@pytest.fixture(scope="package")
-def _env_ports_ldap_no_email(
-    _ports: Iterator[int],
-    _secret_configuration: str,
-) -> dict[str, str]:
-    """Separate port allocation for LDAP no-email app.
-
-    Depends on _secret_configuration only so that each secret variant gets fresh ports.
-    """
-    return {
-        "PHOENIX_PORT": str(next(_ports)),
-        "PHOENIX_GRPC_PORT": str(next(_ports)),
-    }
-
-
-@pytest.fixture(scope="package")
-def _env_ports_ldap_unique_id(
-    _ports: Iterator[int],
-    _secret_configuration: str,
-) -> dict[str, str]:
-    """Separate port allocation for LDAP unique_id app.
-
-    Depends on _secret_configuration only so that each secret variant gets fresh ports.
-    """
-    return {
-        "PHOENIX_PORT": str(next(_ports)),
-        "PHOENIX_GRPC_PORT": str(next(_ports)),
-    }
-
-
-@pytest.fixture(scope="package")
+@pytest.fixture(scope="class")
 def _app_ldap_posix(
     _env_ldap_app_base: Mapping[str, str],
     _env_ldap_posix: Mapping[str, str],
-    _env_ports_posix: Mapping[str, str],
+    _ports: Iterator[int],
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[_AppInfo]:
-    """App instance with LDAP configured for POSIX group search (OpenLDAP).
-
-    Uses separate ports from _app_ldap to allow both apps to run concurrently
-    during integration tests.
-    """
-    env = {**_env_ldap_app_base, **_env_ports_posix, **_env_ldap_posix}
-    with _ldap_app(env, tmp_path_factory, "ldap-posix") as app:
+    """App instance with LDAP configured for POSIX group search (OpenLDAP)."""
+    env = {**_env_ldap_app_base, **_env_ldap_posix}
+    with _ldap_app(env, _ports, tmp_path_factory, "ldap-posix") as app:
         yield app
 
 
-@pytest.fixture(scope="package")
-def _env_ports_posix_memberuid(
-    _ports: Iterator[int],
-    _secret_configuration: str,
-) -> dict[str, str]:
-    """Separate port allocation for POSIX memberUid LDAP app.
-
-    Depends on _secret_configuration only so that each secret variant gets fresh ports.
-    """
-    return {
-        "PHOENIX_PORT": str(next(_ports)),
-        "PHOENIX_GRPC_PORT": str(next(_ports)),
-    }
-
-
-@pytest.fixture(scope="package")
+@pytest.fixture(scope="class")
 def _app_ldap_posix_memberuid(
     _env_ldap_app_base: Mapping[str, str],
     _env_ldap_posix_memberuid: Mapping[str, str],
-    _env_ports_posix_memberuid: Mapping[str, str],
+    _ports: Iterator[int],
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[_AppInfo]:
     """App instance with LDAP configured for POSIX memberUid group search.
@@ -736,16 +663,16 @@ def _app_ldap_posix_memberuid(
     Uses GROUP_SEARCH_FILTER_USER_ATTR=uid to test the code path where Phoenix
     must fetch the uid attribute from the user entry for group filter substitution.
     """
-    env = {**_env_ldap_app_base, **_env_ports_posix_memberuid, **_env_ldap_posix_memberuid}
-    with _ldap_app(env, tmp_path_factory, "ldap-posix-memberuid") as app:
+    env = {**_env_ldap_app_base, **_env_ldap_posix_memberuid}
+    with _ldap_app(env, _ports, tmp_path_factory, "ldap-posix-memberuid") as app:
         yield app
 
 
-@pytest.fixture(scope="package")
+@pytest.fixture(scope="class")
 def _app_ldap_unique_id(
     _env_ldap_app_base: Mapping[str, str],
     _env_ldap_unique_id: Mapping[str, str],
-    _env_ports_ldap_unique_id: Mapping[str, str],
+    _ports: Iterator[int],
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[_AppInfo]:
     """App instance with LDAP configured for unique_id identification (enterprise mode).
@@ -754,16 +681,16 @@ def _app_ldap_unique_id(
     unique identifier rather than email. This enables identity preservation
     across email and DN changes.
     """
-    env = {**_env_ldap_app_base, **_env_ports_ldap_unique_id, **_env_ldap_unique_id}
-    with _ldap_app(env, tmp_path_factory, "ldap-unique-id") as app:
+    env = {**_env_ldap_app_base, **_env_ldap_unique_id}
+    with _ldap_app(env, _ports, tmp_path_factory, "ldap-unique-id") as app:
         yield app
 
 
-@pytest.fixture(scope="package")
+@pytest.fixture(scope="class")
 def _app_ldap_no_email(
     _env_ldap_app_base: Mapping[str, str],
     _env_ldap_no_email: Mapping[str, str],
-    _env_ports_ldap_no_email: Mapping[str, str],
+    _ports: Iterator[int],
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[_AppInfo]:
     """App instance with LDAP configured for no-email mode (null email markers).
@@ -772,8 +699,8 @@ def _app_ldap_no_email(
     identified by entryUUID instead of email. Phoenix generates null email
     markers for the database.
     """
-    env = {**_env_ldap_app_base, **_env_ports_ldap_no_email, **_env_ldap_no_email}
-    with _ldap_app(env, tmp_path_factory, "ldap-no-email") as app:
+    env = {**_env_ldap_app_base, **_env_ldap_no_email}
+    with _ldap_app(env, _ports, tmp_path_factory, "ldap-no-email") as app:
         yield app
 
 
