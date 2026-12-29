@@ -174,6 +174,7 @@ An external PR is one from a fork whose author is not a bot and whose `author_as
 
 - **User-facing:** real use of Phoenix, documented or not, including its UI, packages' public APIs, deployment and docs, gives a wrong or misleading result, an error, lost data, a security exposure, a noticeable slowdown or resource leak, or an accessibility barrier, or the docs are wrong, broken or missing something a user needs.
 - **Not user-facing:** hardening an internal helper against values its callers never pass, guarding a case that cannot occur, a refactor or cleanup, or a new feature, even when it is correct and tested.
+- **Maintenance:** don't close tightly scoped work with a concrete benefit to the project, such as fixing a flaky test, a broken build or a deprecated dependency. Stricter or tidier code alone is not a benefit.
 - **Unsure:** if real use could plausibly reach the bug, don't close; say under Not verified what you couldn't confirm. Do the same when the issue was filed, or the work agreed to, by someone other than the author whose `author_association` is `CONTRIBUTOR`: GitHub can show a maintainer with private org membership that way.
 
 Non-blocking findings, Risk and Depth never change the verdict. They tell the maintainer how closely to read before acting on it, and Checks Not run is a gap in the sandbox, not something the author can fix, so it raises Depth instead of blocking.
