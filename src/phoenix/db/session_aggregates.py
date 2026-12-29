@@ -287,13 +287,15 @@ def root_span_io_value_by_session(
     else:
         raise ValueError(f"Unknown root span IO kind: {kind}")
 
+    value = models.Span.attributes[attribute_path].as_string()
     subquery = _ranked_root_span_values_by_session(
-        models.Span.attributes[attribute_path].as_string().label(VALUE),
+        value.label(VALUE),
         order_by=order_by,
         keys=keys,
         project_rowids=project_rowids,
         start_time=start_time,
         end_time=end_time,
+        eligibility=value.is_not(None),
     ).subquery()
     return select(subquery.c[SESSION_ROWID], subquery.c[VALUE]).where(
         subquery.c[_ROOT_SPAN_RANK] == 1
@@ -308,6 +310,7 @@ def _ranked_root_span_values_by_session(
     project_rowids: Optional[Collection[int]],
     start_time: Optional[Any],
     end_time: Optional[Any],
+    eligibility: Optional[ColumnElement[bool]] = None,
 ) -> Select[Any]:
     ranked = (
         select(
@@ -323,6 +326,8 @@ def _ranked_root_span_values_by_session(
         .join_from(models.Span, models.Trace)
         .where(models.Span.parent_id.is_(None))
     )
+    if eligibility is not None:
+        ranked = ranked.where(eligibility)
     if keys is not None:
         ranked = ranked.where(_GROUP_KEY.in_(keys))
     return _apply_scope(ranked, project_rowids, start_time, end_time)

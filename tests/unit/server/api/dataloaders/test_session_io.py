@@ -7,6 +7,72 @@ from phoenix.server.types import DbSessionFactory
 from ...._helpers import _add_project, _add_project_session, _add_span, _add_trace
 
 
+async def test_session_io_skips_roots_without_the_requested_value_before_ranking(
+    db: DbSessionFactory,
+) -> None:
+    base_time = datetime.fromisoformat("2024-01-01T00:00:00+00:00")
+    async with db() as session:
+        project = await _add_project(session)
+        project_session = await _add_project_session(session, project, start_time=base_time)
+
+        earliest_trace = await _add_trace(session, project, project_session, start_time=base_time)
+        await _add_span(
+            session,
+            earliest_trace,
+            attributes={"output": {"value": "earliest output"}},
+            start_time=base_time,
+        )
+
+        middle_time = base_time + timedelta(seconds=1)
+        middle_trace = await _add_trace(session, project, project_session, start_time=middle_time)
+        await _add_span(
+            session,
+            middle_trace,
+            attributes={"input": {"value": "first input"}, "output": {"value": "last output"}},
+            start_time=middle_time,
+        )
+
+        latest_time = base_time + timedelta(seconds=2)
+        latest_trace = await _add_trace(session, project, project_session, start_time=latest_time)
+        await _add_span(
+            session,
+            latest_trace,
+            attributes={"input": {"value": "latest input"}, "output": {"value": None}},
+            start_time=latest_time,
+        )
+        await session.flush()
+        project_session_id = project_session.id
+
+    first_input = await SessionIODataLoader(db, "first_input").load(project_session_id)
+    last_output = await SessionIODataLoader(db, "last_output").load(project_session_id)
+    async with db() as session:
+        filtered_first_input = (
+            (
+                await session.execute(
+                    root_span_io_value_by_session("first_input", [project_session_id])
+                )
+            )
+            .tuples()
+            .all()
+        )
+        filtered_last_output = (
+            (
+                await session.execute(
+                    root_span_io_value_by_session("last_output", [project_session_id])
+                )
+            )
+            .tuples()
+            .all()
+        )
+
+    assert first_input is not None
+    assert first_input.truncated_value == "first input"
+    assert last_output is not None
+    assert last_output.truncated_value == "last output"
+    assert filtered_first_input == [(project_session_id, "first input")]
+    assert filtered_last_output == [(project_session_id, "last output")]
+
+
 async def test_displayed_session_io_and_the_filter_term_select_the_same_root_span(
     db: DbSessionFactory,
 ) -> None:
