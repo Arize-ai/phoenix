@@ -11,8 +11,10 @@ from phoenix.server.api.input_types.TimeBinConfig import TimeBucketSpec
 from phoenix.server.online_eval.evaluation_activity import (
     ActivityBinGroup,
     ActivityGroup,
+    EvaluationCountBin,
     EvaluationLag,
     load_evaluation_activity,
+    load_evaluation_count_series,
     load_evaluation_lags,
 )
 from phoenix.server.types import DbSessionFactory
@@ -173,6 +175,40 @@ async def test_lag_percentiles_over_evaluations_that_ran(db: DbSessionFactory) -
     # Completed at 13:05 and 13:20; the range end is exclusive.
     assert await load_evaluation_lags(db, [seeded.span_evaluator_id], _at(13), _at(13, 20)) == {
         seeded.span_evaluator_id: _lag(2700, 2700, 2700)
+    }
+
+
+async def test_count_series_has_every_bin_for_every_evaluator(db: DbSessionFactory) -> None:
+    seeded = await _seed(db)
+    span, trace, session = (
+        seeded.span_evaluator_id,
+        seeded.trace_evaluator_id,
+        seeded.session_evaluator_id,
+    )
+
+    assert await load_evaluation_count_series(
+        db, [span, trace, session], _at(12), _at(15), _HOURLY
+    ) == {
+        span: [
+            EvaluationCountBin(_at(12), 1, 0),
+            EvaluationCountBin(_at(13), 1, 1),
+            EvaluationCountBin(_at(14)),
+        ],
+        trace: [
+            EvaluationCountBin(_at(12), 1, 0),
+            EvaluationCountBin(_at(13)),
+            EvaluationCountBin(_at(14)),
+        ],
+        # Expired at 14:30.
+        session: [
+            EvaluationCountBin(_at(12)),
+            EvaluationCountBin(_at(13)),
+            EvaluationCountBin(_at(14), 0, 1),
+        ],
+    }
+    # Completed at 13:05 and given up on at 13:20; the range end is exclusive.
+    assert await load_evaluation_count_series(db, [span], _at(13, 5), _at(13, 20), _HOURLY) == {
+        span: [EvaluationCountBin(_at(13), 1, 0)]
     }
 
 
@@ -694,3 +730,77 @@ async def test_evaluation_activity_over_a_zero_length_range_is_empty(
     activity = response.data["evaluationActivity"]
     assert activity["evaluatedCount"] == 0
     assert all(group["evaluatedCount"] == 0 for group in activity["groups"])
+
+
+async def test_count_series_is_read_through_the_project_evaluator(
+    db: DbSessionFactory, gql_client: AsyncGraphQLClient
+) -> None:
+    seeded = await _seed(db)
+    query = """query ($id: ID!, $timeRange: TimeRange!) {
+        node(id: $id) {
+            ... on ProjectEvaluator {
+                evaluationCountTimeSeries(
+                    timeRange: $timeRange
+                    timeBinConfig: { scale: HOUR, utcOffsetMinutes: 0 }
+                ) {
+                    data { timestamp evaluatedCount failedCount }
+                }
+            }
+        }
+    }"""
+    response = await gql_client.execute(
+        query,
+        variables={
+            "id": str(GlobalID("ProjectEvaluator", str(seeded.span_evaluator_id))),
+            "timeRange": {"start": _at(12).isoformat(), "end": _at(14).isoformat()},
+        },
+    )
+
+    assert not response.errors and response.data
+    assert response.data["node"]["evaluationCountTimeSeries"]["data"] == [
+        {"timestamp": _at(12).isoformat(), "evaluatedCount": 1, "failedCount": 0},
+        {"timestamp": _at(13).isoformat(), "evaluatedCount": 1, "failedCount": 1},
+    ]
+
+
+async def test_open_ended_count_series_of_several_evaluators_share_one_read(
+    db: DbSessionFactory, gql_client: AsyncGraphQLClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phoenix.server.api.dataloaders import project_evaluator_evaluation_counts
+
+    seeded = await _seed(db)
+    reads: list[list[int]] = []
+
+    async def record_read(db: Any, ids: list[int], *args: Any) -> Any:
+        reads.append(ids)
+        return await load_evaluation_count_series(db, ids, *args)
+
+    monkeypatch.setattr(
+        project_evaluator_evaluation_counts, "load_evaluation_count_series", record_read
+    )
+    response = await gql_client.execute(
+        """query ($id: ID!, $timeRange: TimeRange!) {
+            node(id: $id) {
+                ... on Project {
+                    evaluators(first: 10) {
+                        edges {
+                            node {
+                                evaluationCountTimeSeries(
+                                    timeRange: $timeRange
+                                    timeBinConfig: { scale: YEAR, utcOffsetMinutes: 0 }
+                                ) {
+                                    data { evaluatedCount }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }""",
+        variables={
+            "id": str(GlobalID("Project", str(seeded.first_project_id))),
+            "timeRange": {"start": _at(12).isoformat()},
+        },
+    )
+    assert not response.errors
+    assert reads == [sorted([seeded.span_evaluator_id, seeded.trace_evaluator_id])]

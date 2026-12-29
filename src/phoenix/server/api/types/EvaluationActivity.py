@@ -1,13 +1,13 @@
 from datetime import datetime, timezone
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Optional, Sequence
+from typing import TYPE_CHECKING, Annotated, Optional
 
 import strawberry
 from strawberry.types import Info
-from strawberry.types.nodes import SelectedField, Selection
 
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest
+from phoenix.server.api.helpers.selections import is_field_selected
 from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBucketSpec
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.online_eval import evaluation_activity
@@ -258,6 +258,37 @@ class EvaluationActivity:
         return [EvaluationActivityBin(bin=activity_bin) for activity_bin in self.activity.series]
 
 
+@strawberry.type(description="A project evaluator's completed evaluations in one time bin.")
+class EvaluationCountTimeSeriesDataPoint:
+    timestamp: datetime = strawberry.field(description="The start of the bin.")
+    evaluated_count: int = strawberry.field(
+        description="Evaluations that produced an annotation in the bin."
+    )
+    failed_count: int = strawberry.field(description="Evaluations given up on in the bin.")
+
+
+@strawberry.type(description="A project evaluator's completed evaluations over time.")
+class EvaluationCountTimeSeries:
+    data: list[EvaluationCountTimeSeriesDataPoint] = strawberry.field(
+        description="One point per time bin, oldest first, with every bin in the range."
+    )
+
+
+def closed_time_range(time_range: TimeRange) -> tuple[datetime, datetime]:
+    """The range's start and end, with an open end closed at the current time.
+
+    Raises:
+        BadRequest: If the range has no start, or ends before it starts.
+    """
+    if time_range.start is None:
+        raise BadRequest("Start time is required")
+    end = time_range.end or datetime.now(timezone.utc)
+    # An equal start and end is an empty range, whose activity is empty.
+    if end < time_range.start:
+        raise BadRequest("End time must not be before start time")
+    return time_range.start, end
+
+
 async def resolve_evaluation_activity(
     info: Info[Context, None],
     *,
@@ -266,16 +297,11 @@ async def resolve_evaluation_activity(
     time_bin_config: Optional[TimeBinConfig],
     by_evaluator: bool = False,
 ) -> EvaluationActivity:
-    if time_range.start is None:
-        raise BadRequest("Start time is required")
-    end = time_range.end or datetime.now(timezone.utc)
-    # An equal start and end is an empty range, whose activity is empty.
-    if end < time_range.start:
-        raise BadRequest("End time must not be before start time")
+    start, end = closed_time_range(time_range)
     activity = await evaluation_activity.load_evaluation_activity(
         info.context.db,
         project_id=project_id,
-        start=time_range.start,
+        start=start,
         end=end,
         time_bins=TimeBucketSpec.from_config(time_bin_config),
         by_evaluator=by_evaluator,
@@ -284,7 +310,7 @@ async def resolve_evaluation_activity(
     scope = "server" if project_id is None else f"project:{project_id}"
     return EvaluationActivity(
         activity=activity,
-        key=f"{scope}:{time_range.start.isoformat()}:{end.isoformat()}",
+        key=f"{scope}:{start.isoformat()}:{end.isoformat()}",
     )
 
 
@@ -299,7 +325,7 @@ def _reads_for_selection(info: Info[Context, None]) -> dict[str, bool]:
     """
 
     def selects(*path: str) -> bool:
-        return any(_selects(field.selections, path) for field in info.selected_fields)
+        return is_field_selected(info, *path)
 
     reads_bin_groups = selects("series", "groups")
     return {
@@ -314,16 +340,3 @@ def _reads_for_selection(info: Info[Context, None]) -> dict[str, bool]:
         "read_queue_size": selects("series", "queueSize"),
         "read_series": selects("series"),
     }
-
-
-def _selects(selections: Sequence[Selection], path: Sequence[str]) -> bool:
-    """Whether ``selections`` reach the field at ``path``, through any fragments."""
-    for selection in selections:
-        if not isinstance(selection, SelectedField):
-            if _selects(selection.selections, path):
-                return True
-        elif selection.name == path[0] and (
-            len(path) == 1 or _selects(selection.selections, path[1:])
-        ):
-            return True
-    return False

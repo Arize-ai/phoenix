@@ -70,6 +70,12 @@ const tokenBaseCSS = css`
   user-select: none;
   max-width: var(--token-max-width);
 
+  .token__content {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
   .token__text {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -166,6 +172,10 @@ const tokenBaseCSS = css`
       cursor: not-allowed;
     }
   }
+
+  > .token__remove {
+    flex: none;
+  }
 `;
 
 function TokenLeadingVisual({ children }: React.PropsWithChildren) {
@@ -223,6 +233,7 @@ function Token({
 
   const removeButton = onRemove ? (
     <button
+      className="token__remove"
       onClick={() => {
         onRemove();
       }}
@@ -270,7 +281,7 @@ function Token({
     if (onRemove) {
       return (
         <>
-          <span>
+          <span className="token__content">
             {wrappedLeadingVisual}
             {textContent}
           </span>

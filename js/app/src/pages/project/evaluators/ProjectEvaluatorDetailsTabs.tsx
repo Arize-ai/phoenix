@@ -15,7 +15,7 @@ import { DecisionProjectEvaluatorDetails } from "@phoenix/pages/project/evaluato
 import { LLMProjectEvaluatorDetails } from "@phoenix/pages/project/evaluators/LLMProjectEvaluatorDetails";
 import { ProjectEvaluatorAdvancedDetails } from "@phoenix/pages/project/evaluators/ProjectEvaluatorAdvancedDetails";
 import { useProjectEvaluatorDetailsOutletContext } from "@phoenix/pages/project/evaluators/projectEvaluatorDetailsOutletContext";
-import { ProjectEvaluatorEvaluations } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEvaluations";
+import { ProjectEvaluatorEvaluationsView } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEvaluationsView";
 import { ProjectEvaluatorMetrics } from "@phoenix/pages/project/evaluators/ProjectEvaluatorMetrics";
 import { useProjectEvaluatorPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorScopeDetails } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopeDetails";
@@ -132,15 +132,16 @@ export function ProjectEvaluatorVersionsTab() {
   );
 }
 
-/** The evaluations tab: each target the evaluator judged and its results. */
+/** The evaluations tab: each target the evaluator judged and its results, under charts. */
 export function ProjectEvaluatorEvaluationsTab() {
-  const { projectEvaluator, timeRange } =
+  const { projectEvaluator, timeRange, onTimeRangeSelected } =
     useProjectEvaluatorDetailsOutletContext();
   return (
     <>
-      <ProjectEvaluatorEvaluations
-        projectEvaluatorId={projectEvaluator.id}
+      <ProjectEvaluatorEvaluationsView
+        projectEvaluator={projectEvaluator}
         timeRange={timeRange}
+        onTimeRangeSelected={onTimeRangeSelected}
       />
       <TabOverlayOutlet />
     </>

@@ -54,7 +54,6 @@ function EvaluationsChart() {
   return (
     <Suspense fallback={<div>loading</div>}>
       <ProjectEvaluatorEvaluationsTimeSeries
-        projectId={PROJECT_ID}
         projectEvaluatorId={PROJECT_EVALUATOR_ID}
         timeRange={timeRange}
       />
@@ -62,14 +61,11 @@ function EvaluationsChart() {
   );
 }
 
-/** The chart over one bin in which the given evaluators finished evaluations. */
-async function renderChart(
-  groups: ReadonlyArray<{
-    projectEvaluatorId: string;
-    evaluatedCount: number;
-    failedCount: number;
-  }>
-) {
+/** The chart over one bin in which the evaluator finished these evaluations. */
+async function renderChart(counts: {
+  evaluatedCount: number;
+  failedCount: number;
+}) {
   await act(async () => {
     root.render(
       <MemoryRouter
@@ -94,18 +90,15 @@ async function renderChart(
       environment.mock.resolve(
         operation,
         MockPayloadGenerator.generate(operation, {
-          Node: () => ({ __typename: "Project", id: PROJECT_ID }),
-          EvaluationActivity: () => ({
-            series: [
+          Node: () => ({
+            __typename: "ProjectEvaluator",
+            id: operation.request.variables.projectEvaluatorId,
+          }),
+          EvaluationCountTimeSeries: () => ({
+            data: [
               {
                 timestamp: String(operation.request.variables.timeRange.start),
-                groups: groups.map(
-                  ({ projectEvaluatorId, evaluatedCount, failedCount }) => ({
-                    projectEvaluator: { id: projectEvaluatorId },
-                    evaluatedCount,
-                    failedCount,
-                  })
-                ),
+                ...counts,
               },
             ],
           }),
@@ -125,13 +118,7 @@ function isChartEmpty() {
 
 describe("ProjectEvaluatorEvaluationsTimeSeries", () => {
   it("charts the evaluator's evaluated and failed evaluations", async () => {
-    await renderChart([
-      {
-        projectEvaluatorId: PROJECT_EVALUATOR_ID,
-        evaluatedCount: 49,
-        failedCount: 0,
-      },
-    ]);
+    await renderChart({ evaluatedCount: 49, failedCount: 0 });
 
     expect(isChartEmpty()).toBe(false);
     expect(
@@ -141,14 +128,8 @@ describe("ProjectEvaluatorEvaluationsTimeSeries", () => {
     ).toEqual(["evaluated", "failed"]);
   });
 
-  it("leaves out the project's other evaluators", async () => {
-    await renderChart([
-      {
-        projectEvaluatorId: "UHJvamVjdEV2YWx1YXRvcjoy",
-        evaluatedCount: 49,
-        failedCount: 7,
-      },
-    ]);
+  it("is empty when no evaluation finished", async () => {
+    await renderChart({ evaluatedCount: 0, failedCount: 0 });
 
     expect(isChartEmpty()).toBe(true);
   });

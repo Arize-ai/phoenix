@@ -169,6 +169,28 @@ describe("useProjectEvaluatorPaths", () => {
       "/projects/project-1/evaluators/ProjectEvaluator%3A1?spanFilterCondition=span_kind+%3D%3D+%27LLM%27"
     );
   });
+
+  it("keeps an evaluator's output and label within its own pages", () => {
+    const search = "?evaluationOutput=judge.tone&evaluationLabel=rude";
+    const path = renderAt(
+      `/projects/project-1/evaluators/ProjectEvaluator%3A1/traces/trace-1${search}`
+    );
+
+    expect(path("details")).toBe(
+      `/projects/project-1/evaluators/ProjectEvaluator%3A1${search}`
+    );
+    expect(path("list")).toBe("/projects/project-1/evaluators");
+  });
+
+  it("drops another evaluator's output and label", () => {
+    const path = renderAt(
+      "/projects/project-1/evaluators/ProjectEvaluator%3A2/traces/trace-1?evaluationOutput=judge.tone&evaluationLabel=rude"
+    );
+
+    expect(path("details")).toBe(
+      "/projects/project-1/evaluators/ProjectEvaluator%3A1"
+    );
+  });
 });
 
 describe("useProjectEvaluatorCreationPaths", () => {

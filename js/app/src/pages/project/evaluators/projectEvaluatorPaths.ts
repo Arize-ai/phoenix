@@ -6,6 +6,8 @@ import {
   PROJECT_EVALUATOR_COMPARE_PARAM,
   PROJECT_EVALUATOR_COMPARE_SELECTION_PARAM,
   PROJECT_EVALUATOR_GALLERY_CATEGORY_PARAM,
+  PROJECT_EVALUATOR_LABEL_PARAM,
+  PROJECT_EVALUATOR_OUTPUT_PARAM,
   SPAN_FILTER_CONDITION_PARAM,
 } from "@phoenix/constants/searchParams";
 import { useProjectRootPath } from "@phoenix/hooks/useProjectRootPath";
@@ -138,23 +140,31 @@ export function useProjectEvaluatorPaths() {
   // between them carries the list's URL state -- above all a custom time
   // range, which would otherwise be dropped on the way in and again on the
   // way out. Params scoped to a sub-view (the compare selection, the gallery
-  // category) are dropped so they do not follow the user out of it. The span
-  // filter is shared with the project's Spans tab but an evaluator's page
-  // filters its own trace project, so it only carries within that page.
+  // category, an evaluator's output and label) are dropped so they do not
+  // follow the user out of it. The span filter is shared with the project's
+  // Spans tab but an evaluator's page filters its own trace project, so it
+  // only carries within that page.
   const { search } = useLocation();
   const { projectEvaluatorId: currentProjectEvaluatorId } = useParams();
   return useMemo(() => {
     const list = projectEvaluatorsPath(rootPath);
     const gallery = `${list}/gallery`;
-    const listSearch = withSearchParams(
+    const currentEvaluatorSearch = withSearchParams(
       withoutCompareParams(search),
       (searchParams) => {
         searchParams.delete(PROJECT_EVALUATOR_GALLERY_CATEGORY_PARAM);
       }
     );
+    const listSearch = withSearchParams(
+      currentEvaluatorSearch,
+      (searchParams) => {
+        searchParams.delete(PROJECT_EVALUATOR_OUTPUT_PARAM);
+        searchParams.delete(PROJECT_EVALUATOR_LABEL_PARAM);
+      }
+    );
     const evaluatorSearch = (projectEvaluatorId: string) =>
       projectEvaluatorId === currentProjectEvaluatorId
-        ? listSearch
+        ? currentEvaluatorSearch
         : withSearchParams(listSearch, (searchParams) => {
             searchParams.delete(SPAN_FILTER_CONDITION_PARAM);
           });

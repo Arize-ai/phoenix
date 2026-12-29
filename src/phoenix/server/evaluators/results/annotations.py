@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Mapping, Optional, Protocol, Sequence
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.sql.selectable import Subquery
 
 from phoenix.db import models
@@ -124,10 +124,10 @@ def project_annotation_rows(
         stmt = stmt.join_from(
             level.entity, models.Trace, onclause=models.Span.trace_rowid == models.Trace.id
         )
-    return stmt.where(
-        level.project_col == project_rowid,
-        level.annotation.name.in_(annotation_names),
-    )
+    # With the traces between the project and the spans, SQLite would read every annotation
+    # ever written under the names to find the ones in a time range.
+    name = models.NotIndexed(level.annotation.name) if level.joins_trace else level.annotation.name
+    return stmt.where(level.project_col == project_rowid, name.in_(annotation_names))
 
 
 def evaluator_annotation_rows(
@@ -161,11 +161,19 @@ def latest_evaluator_annotations(
     time_range: TimeWindow,
 ) -> Subquery:
     """Keep the most recently updated annotation per target and name across identifiers;
-    `refused` reads the `metadata.decision.status` that `project_decision_response` writes."""
+    `refused` reads the `metadata.decision.status` that `project_decision_response` writes
+    on a result without a label or score."""
     level = EVALUATOR_RESULT_LEVELS.get(evaluation_target)
     if level is None:
         raise BadRequest(f"Unsupported evaluation target: {evaluation_target}")
-    refused = level.annotation.metadata_[("decision", "status")].as_string() == "refused"
+    # Reading the metadata is slow, so it is read only where it can hold a refusal.
+    refused = case(
+        (
+            and_(level.annotation.label.is_(None), level.annotation.score.is_(None)),
+            level.annotation.metadata_[("decision", "status")].as_string() == "refused",
+        ),
+        else_=False,
+    )
     row_number = (
         func.row_number()
         .over(

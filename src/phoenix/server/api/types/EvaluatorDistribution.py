@@ -3,12 +3,14 @@
 from typing import Optional
 
 import strawberry
+from strawberry.types import Info
 
 from phoenix.db.types.annotation_configs import OutputConfigType
+from phoenix.server.api.context import Context
+from phoenix.server.api.helpers.selections import is_field_selected
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.evaluators.results.comparison import make_side_binning
 from phoenix.server.evaluators.results.distribution import get_evaluator_distribution
-from phoenix.server.types import DbSessionFactory
 
 
 @strawberry.type
@@ -71,9 +73,12 @@ class EvaluatorDistribution:
     )
 
 
+_SCORE_FIELDS = ("meanScore", "scoreBinCounts", "scoreBinEdges", "scoreValueCounts")
+
+
 async def resolve_evaluator_distribution(
+    info: Info[Context, None],
     *,
-    db: DbSessionFactory,
     project_rowid: int,
     evaluation_target: str,
     annotation_name: str,
@@ -81,15 +86,17 @@ async def resolve_evaluator_distribution(
     time_range: TimeRange,
     shared_with_annotation_name: Optional[str] = None,
 ) -> EvaluatorDistribution:
-    """Summarize an evaluator's results as the GraphQL distribution type."""
+    """Summarize an evaluator's results as the GraphQL distribution type. Scores are read one
+    result at a time, so they are read only when the request selects a field made from them."""
     summary = await get_evaluator_distribution(
-        db=db,
+        db=info.context.db,
         project_rowid=project_rowid,
         evaluation_target=evaluation_target,
         annotation_name=annotation_name,
         config=config,
         time_range=time_range,
         shared_with_annotation_name=shared_with_annotation_name,
+        include_scores=any(is_field_selected(info, field) for field in _SCORE_FIELDS),
     )
     binning = make_side_binning(annotation_name, config, None)
     return EvaluatorDistribution(

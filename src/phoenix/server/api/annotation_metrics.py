@@ -9,7 +9,9 @@ def build_entity_weighted_annotation_metrics_stmt(
     annotation_rows: Select[Any],
 ) -> Select[Any]:
     """Aggregate time-series rows using the existing entity-weighted convention."""
-    rows = annotation_rows.subquery()
+    # Every aggregate below reads these rows. Unless told to materialize them, SQLite runs the
+    # statement again for each.
+    rows = annotation_rows.cte("annotation_rows").prefix_with("MATERIALIZED")
     # Match `api/dataloaders/annotation_summaries.py`: normalize repeated labels
     # within each entity, then average across all result-bearing entities. This
     # keeps repeated annotations from changing entity weight and leaves the

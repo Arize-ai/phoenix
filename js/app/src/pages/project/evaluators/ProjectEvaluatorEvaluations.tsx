@@ -32,7 +32,10 @@ import type {
   ProjectEvaluatorEvaluationsTable_projectEvaluator$data,
   ProjectEvaluatorEvaluationsTable_projectEvaluator$key,
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorEvaluationsTable_projectEvaluator.graphql";
-import { formatEvaluationTargetPlural } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
+import {
+  formatEvaluationTargetPlural,
+  formatResultLabel,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import {
   type ProjectEvaluatorEvaluationTargetLink,
   useProjectEvaluatorPaths,
@@ -40,6 +43,7 @@ import {
 import { getProjectEvaluatorTargetIconSvg } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
 import type { ProjectEvaluatorTarget } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { assertUnreachable } from "@phoenix/typeUtils";
+import { getEvaluatorOutputName } from "@phoenix/utils/evaluatorAnnotationNames";
 
 const DEFAULT_PAGE_SIZE = 50;
 
@@ -64,6 +68,8 @@ const explanationCSS = css`
   overflow: hidden;
 `;
 
+type EvaluationLabelFilter = { annotationName: string; label: string };
+
 type EvaluationNode =
   ProjectEvaluatorEvaluationsTable_projectEvaluator$data["evaluations"]["edges"][number]["node"];
 
@@ -86,17 +92,24 @@ export type EvaluationRow = {
 export function ProjectEvaluatorEvaluations({
   projectEvaluatorId,
   timeRange,
+  filter,
 }: {
   projectEvaluatorId: string;
   timeRange: TimeRange;
+  /** Keeps the evaluations with this label under this result; null for all. */
+  filter: EvaluationLabelFilter | null;
 }) {
   const data = useLazyLoadQuery<ProjectEvaluatorEvaluationsQuery>(
     graphql`
-      query ProjectEvaluatorEvaluationsQuery($id: ID!, $timeRange: TimeRange!) {
+      query ProjectEvaluatorEvaluationsQuery(
+        $id: ID!
+        $timeRange: TimeRange!
+        $filter: ProjectEvaluatorEvaluationFilter
+      ) {
         projectEvaluator: node(id: $id) {
           ... on ProjectEvaluator {
             ...ProjectEvaluatorEvaluationsTable_projectEvaluator
-              @arguments(timeRange: $timeRange)
+              @arguments(timeRange: $timeRange, filter: $filter)
           }
         }
       }
@@ -107,21 +120,25 @@ export function ProjectEvaluatorEvaluations({
         start: timeRange.start.toISOString(),
         end: timeRange.end.toISOString(),
       },
+      filter,
     },
     { fetchPolicy: "store-and-network" }
   );
   return (
     <ProjectEvaluatorEvaluationsTable
       projectEvaluator={data.projectEvaluator}
+      filterLabel={filter?.label ?? null}
     />
   );
 }
 
 function ProjectEvaluatorEvaluationsTable({
   projectEvaluator,
+  filterLabel,
   pageSize = DEFAULT_PAGE_SIZE,
 }: {
   projectEvaluator: ProjectEvaluatorEvaluationsTable_projectEvaluator$key;
+  filterLabel: string | null;
   pageSize?: number;
 }) {
   const navigate = useNavigate();
@@ -136,6 +153,7 @@ function ProjectEvaluatorEvaluationsTable({
       @refetchable(queryName: "ProjectEvaluatorEvaluationsTablePaginationQuery")
       @argumentDefinitions(
         timeRange: { type: "TimeRange!" }
+        filter: { type: "ProjectEvaluatorEvaluationFilter", defaultValue: null }
         after: { type: "String", defaultValue: null }
         first: { type: "Int", defaultValue: 50 }
       ) {
@@ -143,8 +161,12 @@ function ProjectEvaluatorEvaluationsTable({
         name
         evaluationTarget
         ...useProjectEvaluatorResultAnnotationsFragment
-        evaluations(timeRange: $timeRange, first: $first, after: $after)
-          @connection(key: "ProjectEvaluatorEvaluationsTable_evaluations") {
+        evaluations(
+          timeRange: $timeRange
+          filter: $filter
+          first: $first
+          after: $after
+        ) @connection(key: "ProjectEvaluatorEvaluationsTable_evaluations") {
           edges {
             node {
               id
@@ -259,8 +281,16 @@ function ProjectEvaluatorEvaluationsTable({
           <TableEmptyWrap>
             <EmptyState
               graphic={<EmptyStateGraphic variant="evaluator" />}
-              title="No evaluations to show"
-              description={`None of the ${formatEvaluationTargetPlural(data.evaluationTarget)} in the selected time range has a result from this evaluator.`}
+              title={
+                filterLabel == null
+                  ? "No evaluations to show"
+                  : "No matching evaluations"
+              }
+              description={
+                filterLabel == null
+                  ? `None of the ${formatEvaluationTargetPlural(data.evaluationTarget)} in the selected time range has a result from this evaluator.`
+                  : `None of the ${formatEvaluationTargetPlural(data.evaluationTarget)} in the selected time range is labeled ${formatResultLabel(filterLabel)}.`
+              }
             />
           </TableEmptyWrap>
         ) : (
@@ -348,18 +378,14 @@ export function getColumns({
   evaluatorTracePath: (traceId: string) => string;
 }): ColumnDef<EvaluationRow>[] {
   const [primaryResult, ...otherResults] = resultAnnotations;
-  // Results of a multi-output evaluator are stored as "{evaluator}.{output}";
-  // the page already names the evaluator, so headers show the output alone.
-  const evaluatorNamePrefix = `${evaluatorName}.`;
   const resultColumn = (
     resultAnnotation: ProjectEvaluatorResultAnnotation
   ): ColumnDef<EvaluationRow> => ({
     id: `result:${resultAnnotation.name}`,
-    header:
-      resultAnnotations.length > 1 &&
-      resultAnnotation.name.startsWith(evaluatorNamePrefix)
-        ? resultAnnotation.name.slice(evaluatorNamePrefix.length)
-        : resultAnnotation.name,
+    header: getEvaluatorOutputName({
+      evaluatorName,
+      annotationName: resultAnnotation.name,
+    }),
     size: 160,
     cell: ({ row }) => (
       <EvaluationResultValue

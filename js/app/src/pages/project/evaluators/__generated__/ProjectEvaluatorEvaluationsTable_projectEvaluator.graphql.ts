@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ff291af971785b6efe16a57ce59731cd>>
+ * @generated SignedSource<<cd18e2484ab00c369e1b2e3ba909b3a1>>
  * @lightSyntaxTransform
  */
 
@@ -190,6 +190,11 @@ return {
       "name": "after"
     },
     {
+      "defaultValue": null,
+      "kind": "LocalArgument",
+      "name": "filter"
+    },
+    {
       "defaultValue": 50,
       "kind": "LocalArgument",
       "name": "first"
@@ -248,6 +253,11 @@ return {
     {
       "alias": "evaluations",
       "args": [
+        {
+          "kind": "Variable",
+          "name": "filter",
+          "variableName": "filter"
+        },
         {
           "kind": "Variable",
           "name": "timeRange",
@@ -615,6 +625,6 @@ return {
 };
 })();
 
-(node as any).hash = "323e45232b06248cf14e31247bc2d118";
+(node as any).hash = "d2cc167d6ae5d3aae86b85e8ab291852";
 
 export default node;

@@ -99,6 +99,12 @@ export const PROJECT_EVALUATOR_COMPARE_PARAM = "evaluatorId";
 /** The matrix cell whose matching targets the compare page lists. */
 export const PROJECT_EVALUATOR_COMPARE_SELECTION_PARAM = "compareSelection";
 
+/** The result annotation name of the output a project evaluator's Evaluations tab shows. */
+export const PROJECT_EVALUATOR_OUTPUT_PARAM = "evaluationOutput";
+
+/** The label a project evaluator's Evaluations tab is filtered to. Absent means all. */
+export const PROJECT_EVALUATOR_LABEL_PARAM = "evaluationLabel";
+
 /**
  * Opens the versions aside on a dataset's examples tab when `true`. Closing
  * the aside drops it, since the aside otherwise starts closed.

@@ -31,7 +31,12 @@ from typing_extensions import TypeAlias, assert_never
 
 from phoenix.datetime_utils import normalize_datetime
 from phoenix.db import models
-from phoenix.db.eval_work import COMPLETED_STATUSES, QUEUED_STATUSES, REMOVED_STATUSES
+from phoenix.db.eval_work import (
+    COMPLETED_STATUSES,
+    FAILED_STATUSES,
+    QUEUED_STATUSES,
+    REMOVED_STATUSES,
+)
 from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.models import LatencyMs
 from phoenix.server.api.input_types.TimeBinConfig import TimeBucketSpec
@@ -117,6 +122,58 @@ async def load_evaluation_lags(
             for project_evaluator_id, *percentiles in await session.execute(stmt)
             if (lag := _lag(*percentiles)) is not None
         }
+
+
+@dataclass(frozen=True)
+class EvaluationCountBin:
+    """How many of a project evaluator's evaluations completed in one time bin."""
+
+    timestamp: datetime
+    evaluated_count: int = 0
+    failed_count: int = 0
+
+
+async def load_evaluation_count_series(
+    db: DbSessionFactory,
+    project_evaluator_ids: Sequence[int],
+    start: datetime,
+    end: datetime,
+    time_bins: TimeBucketSpec,
+) -> dict[int, list[EvaluationCountBin]]:
+    """The evaluations each project evaluator completed in ``[start, end)``, per time bin.
+
+    Args:
+        db: The session factory to read with.
+        project_evaluator_ids: The evaluators to read.
+        start: The start of the range, inclusive.
+        end: The end of the range, exclusive.
+        time_bins: The bins to count in.
+
+    Returns:
+        Every bin in the range, oldest first, for each of the evaluators.
+    """
+    counts = _completed_counts(db.dialect, project_evaluator_ids, start, end, time_bins)
+    stmt = sa.select(
+        counts.c.project_evaluator_id,
+        counts.c.timestamp,
+        sa.func.sum(counts.c.evaluated_count),
+        sa.func.sum(counts.c.failed_count),
+    ).group_by(counts.c.project_evaluator_id, counts.c.timestamp)
+    completed: dict[int, dict[datetime, tuple[int, int]]] = defaultdict(dict)
+    async with db.read() as session:
+        async for project_evaluator_id, timestamp, evaluated, failed in await session.stream(stmt):
+            completed[project_evaluator_id][_as_datetime(timestamp)] = (
+                int(evaluated),
+                int(failed),
+            )
+    timestamps = list(time_bins.timestamps(start, end))
+    return {
+        project_evaluator_id: [
+            EvaluationCountBin(timestamp, *completed[project_evaluator_id].get(timestamp, (0, 0)))
+            for timestamp in timestamps
+        ]
+        for project_evaluator_id in project_evaluator_ids
+    }
 
 
 async def load_evaluation_activity(
@@ -564,6 +621,48 @@ def _completed(
             )
         )
     return sa.union_all(*branches).subquery("completed")
+
+
+def _completed_counts(
+    dialect: SupportedSQLDialect,
+    project_evaluator_ids: Sequence[int],
+    start: datetime,
+    end: datetime,
+    time_bins: TimeBucketSpec,
+) -> sa.Subquery:
+    """Evaluations evaluated and given up on in ``[start, end)`` per evaluator and time bin.
+
+    Each outcome is read through its own partial index, ``ix_*_project_evaluator_done`` or
+    ``ix_*_project_evaluator_failed``, so the read costs what these evaluators completed in
+    the range, however much the others did. SQLite matches the first only against the literal
+    ``status = 'DONE'``, not against ``status IN ('DONE')``.
+    """
+    branches: list[sa.Select[*tuple[Any, ...]]] = []
+    for work_table in WORK_TABLES.values():
+        model = work_table.work_unit_model
+        bucket = time_bins.truncate(dialect, model.updated_at)
+        count: sa.ColumnElement[int] = sa.func.count()
+        none: sa.ColumnElement[int] = sa.literal_column("0", sa.Integer)
+        for outcome, evaluated_count, failed_count in (
+            (model.status == sa.literal("DONE", literal_execute=True), count, none),
+            (status_in(model, FAILED_STATUSES), none, count),
+        ):
+            branches.append(
+                sa.select(
+                    model.project_evaluator_id.label("project_evaluator_id"),
+                    bucket.label("timestamp"),
+                    evaluated_count.label("evaluated_count"),
+                    failed_count.label("failed_count"),
+                )
+                .where(
+                    outcome,
+                    model.project_evaluator_id.in_(project_evaluator_ids),
+                    model.updated_at >= start,
+                    model.updated_at < end,
+                )
+                .group_by(model.project_evaluator_id, bucket)
+            )
+    return sa.union_all(*branches).subquery("completed_counts")
 
 
 def _removed(

@@ -137,14 +137,19 @@ export const IconSet: Story = {
   render: () => <IconsGallery />,
 };
 
-const CHART_TYPES: ChartTypeIconType[] = ["bar", "barHorizontal", "line"];
+const CHART_TYPES: ChartTypeIconType[] = [
+  "bar",
+  "barHorizontal",
+  "line",
+  "pie",
+];
 
 /** 24 is the default; the metric chart picker uses 28. */
 const CHART_TYPE_SIZES = [16, 20, 24, 28, 32, 48];
 
 /**
  * These glyphs let a reader recognize a chart by its shape — vertical bars,
- * a ranked horizontal "top N" chart, or a line — independent of the chart's
+ * a ranked horizontal "top N" chart, a line, or a pie — independent of the chart's
  * series colors.
  */
 export const ChartTypeIcons: Story = {

@@ -9,6 +9,7 @@ import {
   RecordSource,
   Store,
 } from "relay-runtime";
+import { createMockEnvironment, MockPayloadGenerator } from "relay-test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
@@ -19,11 +20,14 @@ import {
   TimeRangeProvider,
   useTimeRange,
 } from "@phoenix/components/datetime";
-import { PreferencesProvider } from "@phoenix/contexts";
+import { PreferencesProvider, ThemeProvider } from "@phoenix/contexts";
 import { AgentProvider } from "@phoenix/contexts/AgentContext";
 import type { AnnotationMetricLevel } from "@phoenix/pages/project/constants";
 
-import { ProjectAnnotationMetricsGrid } from "../ProjectAnnotationMetrics";
+import {
+  ProjectAnnotationMetricPanel,
+  ProjectAnnotationMetricsGrid,
+} from "../ProjectAnnotationMetrics";
 import { useClosedTimeRange } from "../useClosedTimeRange";
 
 vi.mock("@phoenix/components/chart", async (importOriginal) => ({
@@ -329,5 +333,104 @@ describe("ProjectAnnotationMetricsGrid", () => {
     expect(requestedOperations).toHaveLength(2);
     expect(container.querySelectorAll(".deferred-chart-panel")).toHaveLength(0);
     expect(container.textContent).toContain("loading panel");
+  });
+});
+
+describe("ProjectAnnotationMetricPanel", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let environment: ReturnType<typeof createMockEnvironment>;
+  let setTimeRange: TimeRangeContextType["setTimeRange"] | undefined;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    environment = createMockEnvironment();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  });
+
+  function PanelForSelectedTimeRange({
+    selectedLabel,
+  }: {
+    selectedLabel?: string;
+  }) {
+    const timeRange = useClosedTimeRange();
+    const timeRangeContext = useTimeRange();
+    useEffect(() => {
+      setTimeRange = timeRangeContext.setTimeRange;
+    });
+    return (
+      <ProjectAnnotationMetricPanel
+        annotationLevel="spans"
+        annotationName="quality"
+        projectId={PROJECT_ID}
+        timeRange={timeRange}
+        selectedLabel={selectedLabel}
+      />
+    );
+  }
+
+  async function renderPanel(selectedLabel?: string) {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/projects/project-1?timeRangeKey=1h"]}>
+          <PreferencesProvider>
+            <ThemeProvider>
+              <AgentProvider>
+                <TimeRangeProvider>
+                  <RelayEnvironmentProvider environment={environment}>
+                    <PanelForSelectedTimeRange selectedLabel={selectedLabel} />
+                  </RelayEnvironmentProvider>
+                </TimeRangeProvider>
+              </AgentProvider>
+            </ThemeProvider>
+          </PreferencesProvider>
+        </MemoryRouter>
+      );
+    });
+  }
+
+  it("loads another time range after a failed one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await renderPanel();
+    await act(async () => {
+      environment.mock.rejectMostRecentOperation(new Error("unavailable"));
+    });
+    expect(container.textContent).not.toContain("loading chart");
+
+    await act(async () => {
+      setTimeRange?.({ timeRangeKey: "7d", start: null, end: null });
+    });
+
+    expect(container.textContent).toContain("loading chart");
+    expect(environment.mock.getAllOperations()).toHaveLength(1);
+  });
+
+  it("says when no result has the selected label", async () => {
+    await renderPanel("rude");
+    await act(async () => {
+      environment.mock.resolveMostRecentOperation((operation) =>
+        MockPayloadGenerator.generate(operation, {
+          AnnotationSummary: () => ({
+            name: "quality",
+            meanScore: null,
+            labelFractions: [{ label: "polite", fraction: 1 }],
+          }),
+          AnnotationMetricsTimeSeriesDataPoint: () => ({
+            timestamp: new Date().toISOString(),
+          }),
+        })
+      );
+    });
+
+    expect(container.textContent).toContain(
+      "No results with this label in this time range"
+    );
   });
 });

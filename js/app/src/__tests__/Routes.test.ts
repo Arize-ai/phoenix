@@ -4,6 +4,7 @@ import { revalidateExperiments } from "@phoenix/pages/experiments/experimentsLoa
 import {
   revalidateOnDatasetChange,
   revalidateOnProjectChange,
+  revalidateUnlessOnlyEvaluationSelectionChanges,
   revalidateUnlessOnlySearchChanges,
 } from "@phoenix/Routes";
 
@@ -143,6 +144,37 @@ describe("revalidateUnlessOnlySearchChanges", () => {
     });
 
     expect(revalidateUnlessOnlySearchChanges(args)).toBe(true);
+  });
+});
+
+describe("revalidateUnlessOnlyEvaluationSelectionChanges", () => {
+  const evaluationsPath =
+    "/projects/project-1/evaluators/evaluator-1/evaluations";
+
+  it.each([
+    {
+      change: "a new output and label",
+      nextSearch:
+        "?timeRangeKey=7d&evaluationOutput=judge.tone&evaluationLabel=rude",
+      expected: false,
+    },
+    {
+      change: "a new time range",
+      nextSearch: "?timeRangeKey=1h",
+      expected: true,
+    },
+    {
+      change: "a same-URL revalidation",
+      nextSearch: "?timeRangeKey=7d",
+      expected: true,
+    },
+  ])("returns $expected for $change", ({ nextSearch, expected }) => {
+    const args = makeArgs({
+      currentPath: `${evaluationsPath}?timeRangeKey=7d`,
+      nextPath: `${evaluationsPath}${nextSearch}`,
+    });
+
+    expect(revalidateUnlessOnlyEvaluationSelectionChanges(args)).toBe(expected);
   });
 });
 

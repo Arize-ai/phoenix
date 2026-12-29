@@ -22,6 +22,11 @@ export function formatEvaluationTargetPlural(target: EvaluationTarget): string {
   return `${target.toLowerCase()}s`;
 }
 
+/** A result label for display, with a stand-in for an empty one. */
+export function formatResultLabel(label: string): string {
+  return label === "" ? "(empty label)" : label;
+}
+
 /** "300" -> "5 minutes"; whole minutes read better than raw seconds. */
 export function formatEvaluationDelay(seconds: number): string {
   if (seconds < 60 || seconds % 60 !== 0) {

@@ -12,6 +12,7 @@ export function EvaluatorResultAnnotationMetricPanel({
   annotationLevel,
   annotation,
   title,
+  subtitle = "Scores and labels produced over time",
   ...props
 }: {
   /** The project whose spans, traces, or sessions this evaluator annotates. */
@@ -20,6 +21,9 @@ export function EvaluatorResultAnnotationMetricPanel({
   /** The annotation the evaluator writes, named the way its runs persist it. */
   annotation: ProjectEvaluatorResultAnnotation;
   title: string;
+  subtitle?: string;
+  /** Shows this label's share alone over time; every label when null. */
+  selectedLabel?: string | null;
   timeRange: TimeRange;
   onTimeRangeSelected?: (timeRange: TimeRange) => void;
   fillHeight?: boolean;
@@ -31,7 +35,7 @@ export function EvaluatorResultAnnotationMetricPanel({
       annotationName={annotation.name}
       annotationConfig={annotation.config}
       title={title}
-      subtitle="Scores and labels produced over time"
+      subtitle={subtitle}
       {...props}
     />
   );

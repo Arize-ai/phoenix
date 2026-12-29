@@ -1,11 +1,13 @@
+import re
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from functools import singledispatch
 from secrets import token_hex
-from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union, cast
+from typing import Any, Dict, Iterator, Optional, Sequence, Type, TypeVar, Union, cast
 from uuid import UUID, uuid5
 
 import httpx2
-from sqlalchemy import Result, Row, Select, select
+from sqlalchemy import Engine, Result, Row, Select, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from strawberry.relay import GlobalID
 from typing_extensions import TypeAlias
@@ -34,6 +36,44 @@ def _peek_first_row(result: Result[Any]) -> tuple[Result[Any], Optional[Row[Any]
     frozen = result.freeze()
     rows = frozen.data
     return frozen(), (rows[0] if rows else None)
+
+
+@contextmanager
+def _explain_reads_of(table: str) -> Iterator[list[list[str]]]:
+    """Collect the query plan of each statement that names the table, as its list of steps."""
+    plans: list[list[str]] = []
+
+    def explain(
+        conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+    ) -> None:
+        if table not in statement:
+            return
+        is_sqlite = conn.dialect.name == "sqlite"
+        explain_cursor = conn.connection.cursor()
+        try:
+            explain_cursor.execute(
+                ("EXPLAIN QUERY PLAN " if is_sqlite else "EXPLAIN ") + statement, parameters
+            )
+            plans.append([row[3 if is_sqlite else 0] for row in explain_cursor.fetchall()])
+        finally:
+            explain_cursor.close()
+
+    event.listen(Engine, "before_cursor_execute", explain)
+    try:
+        yield plans
+    finally:
+        event.remove(Engine, "before_cursor_execute", explain)
+
+
+def _count_reads_of(table: str, plan: Sequence[str]) -> int:
+    """How many steps of a plan from `_explain_reads_of` read the table."""
+    pattern = rf"(SCAN|SEARCH) {table}\b|.*\bon {table}\b"
+    return sum(bool(re.match(pattern, step)) for step in plan)
+
+
+def _find_first_read(plan: Sequence[str]) -> str:
+    """The step of a SQLite plan from `_explain_reads_of` that reads a table first."""
+    return next(step for step in plan if re.match(r"(SCAN|SEARCH) ", step))
 
 
 def _message_uuid(label: str) -> str:

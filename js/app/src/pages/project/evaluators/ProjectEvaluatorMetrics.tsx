@@ -9,6 +9,8 @@ import {
 } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
 import type { AnnotationMetricLevel } from "@phoenix/pages/project/constants";
 import { ProjectEvaluatorEvaluationsTimeSeries } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEvaluationsTimeSeries";
+import { EvaluatorResultAnnotationMetricPanel } from "@phoenix/pages/project/evaluators/projectEvaluatorMetricPanels";
+import { getAnnotationLevel } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import {
   DeferredProjectMetricPanel,
   getProjectMetricChart,
@@ -17,28 +19,8 @@ import {
   metricsPanelsColumnCSS,
   metricsScrollContainerCSS,
 } from "@phoenix/pages/project/metrics/metricsLayout";
-import { DeferredProjectAnnotationMetricPanel } from "@phoenix/pages/project/metrics/ProjectAnnotationMetrics";
-import { assertUnreachable } from "@phoenix/typeUtils";
 
-import type {
-  EvaluationTarget,
-  ProjectEvaluatorMetrics_projectEvaluator$key,
-} from "./__generated__/ProjectEvaluatorMetrics_projectEvaluator.graphql";
-
-function getAnnotationLevel(
-  evaluationTarget: EvaluationTarget
-): AnnotationMetricLevel {
-  switch (evaluationTarget) {
-    case "SPAN":
-      return "spans";
-    case "SESSION":
-      return "sessions";
-    case "TRACE":
-      return "traces";
-    default:
-      return assertUnreachable(evaluationTarget);
-  }
-}
+import type { ProjectEvaluatorMetrics_projectEvaluator$key } from "./__generated__/ProjectEvaluatorMetrics_projectEvaluator.graphql";
 
 /**
  * The metrics tab of the project evaluator details page: how the evaluator's
@@ -127,19 +109,17 @@ const ProjectEvaluatorMetricPanels = memo(
       <div css={metricsPanelsColumnCSS}>
         <Flex direction="row" gap="size-200">
           {resultAnnotations.map((annotation) => (
-            <DeferredProjectAnnotationMetricPanel
+            <EvaluatorResultAnnotationMetricPanel
               key={annotation.name}
-              projectId={evaluatedProjectId}
+              evaluatedProjectId={evaluatedProjectId}
               annotationLevel={annotationLevel}
-              annotationName={annotation.name}
-              annotationConfig={annotation.config}
+              annotation={annotation}
               // A lone result annotation needs no name to tell it apart.
               title={
                 resultAnnotations.length > 1
                   ? annotation.name
                   : "Evaluation Results"
               }
-              subtitle="Scores and labels produced over time"
               timeRange={timeRange}
               onTimeRangeSelected={onTimeRangeSelected}
             />
@@ -155,7 +135,6 @@ const ProjectEvaluatorMetricPanels = memo(
               subtitle="Evaluations over time by status"
             >
               <ProjectEvaluatorEvaluationsTimeSeries
-                projectId={evaluatedProjectId}
                 projectEvaluatorId={projectEvaluatorId}
                 timeRange={timeRange}
                 onTimeRangeSelected={onTimeRangeSelected}
