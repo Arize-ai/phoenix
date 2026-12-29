@@ -13,7 +13,6 @@
 
 
 
-
 Network limits control outbound internet access from sandboxes. Each sandbox runs behind a firewall that restricts which external IP addresses and domains it can reach. Allowed services can still receive data from sandbox code.
 
 Default network policies are applied automatically based on your organization's tier. You can also configure access per sandbox using these parameters:
@@ -231,6 +230,7 @@ Network limits provide several security advantages:
 - **Reduces attack surface** by limiting external connections
 - **Complies with security policies** for development environments
 - **Enables fine-grained control** over network access
+
 > **Caution:**
 > Enabling unrestricted network access may pose security risks when executing untrusted code. It is recommended to allow only the network addresses or domains you need, or block all network access. Test network connectivity before starting critical development work and consider upgrading your tier if you need access to many external services.
 

@@ -11,7 +11,6 @@
 
 
 
-
 Daytona provides **GPU sandboxes** for AI agents doing GPU-accelerated work, such as writing and profiling CUDA kernels, 3D and graphics workloads, and other GPU-accelerated compute. A GPU sandbox is a Linux container sandbox with one or more **NVIDIA** or **AMD** GPUs attached.
 
 GPU sandboxes are ephemeral. Daytona deletes a GPU sandbox when it stops. A GPU sandbox runs on on-demand capacity, which is reserved until the sandbox is deleted, or on spot capacity, which Daytona can reclaim for on-demand sandboxes.
@@ -65,9 +64,9 @@ Create a GPU sandbox from a default snapshot.
 | **`daytona-gpu`** | 1        | 1GiB       | 1GiB        | 1       |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Select a GPU <Button>Snapshot</Button>: **`daytona-gpu`**
-4. Click <Button>Create</Button>
+2. Click **Create Sandbox**
+3. Select a GPU **Snapshot**: **`daytona-gpu`**
+4. Click **Create**
 
 ```python
 from daytona import Daytona
@@ -87,10 +86,10 @@ sandbox = daytona.v0.create(
 Create a GPU sandbox with custom GPU resources: units and types.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Enter an <Button>Image</Button> (e.g. **`pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime`**)
-4. Set <Button>GPU</Button> to the number of GPU units (e.g. **`1`**)
-5. Select <Button>GPU Type</Button>: **`H100`**, **`H200`**, **`B200`**, **`B300`**, **`RTX-PRO-6000`**, **`RTX-4090`**, **`RTX-5090`**, **`L40S`**, **`MI355X`**
+2. Click **Create Sandbox**
+3. Enter an **Image** (e.g. **`pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime`**)
+4. Set **GPU** to the number of GPU units (e.g. **`1`**)
+5. Select **GPU Type**: **`H100`**, **`H200`**, **`B200`**, **`B300`**, **`RTX-PRO-6000`**, **`RTX-4090`**, **`RTX-5090`**, **`L40S`**, **`MI355X`**
 
     The GPU type field accepts a single value or an ordered list of preferred types.
 
@@ -118,10 +117,10 @@ sandbox = daytona.v0.create(
 Create a GPU sandbox with NVIDIA GPUs.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Enter an <Button>Image</Button> (e.g. **`pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime`**)
-4. Set <Button>GPU</Button> to the number of GPU units (e.g. **`1`**)
-5. Select <Button>GPU Type</Button>: **`H100`**, **`H200`**, **`B200`**, **`B300`**, **`RTX-PRO-6000`**, **`RTX-4090`**, **`RTX-5090`**, **`L40S`**
+2. Click **Create Sandbox**
+3. Enter an **Image** (e.g. **`pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime`**)
+4. Set **GPU** to the number of GPU units (e.g. **`1`**)
+5. Select **GPU Type**: **`H100`**, **`H200`**, **`B200`**, **`B300`**, **`RTX-PRO-6000`**, **`RTX-4090`**, **`RTX-5090`**, **`L40S`**
 
 ```python
 from daytona import Daytona
@@ -145,10 +144,10 @@ sandbox = daytona.v0.create(
 Create a GPU sandbox with AMD GPUs.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.io/dashboard/sandboxes)
-2. Click <Button>Create Sandbox</Button>
-3. Enter an <Button>Image</Button> <br /> (e.g. **`rocm/vllm:rocm10.0.0_ubuntu24.04_py3.14_pytorch_2.12.0_vllm_0.27.0`**)
-4. Set <Button>GPU</Button> to the number of GPU units (e.g. **`1`**)
-5. Select <Button>GPU Type</Button>: **`MI355X`**
+2. Click **Create Sandbox**
+3. Enter an **Image** <br /> (e.g. **`rocm/vllm:rocm10.0.0_ubuntu24.04_py3.14_pytorch_2.12.0_vllm_0.27.0`**)
+4. Set **GPU** to the number of GPU units (e.g. **`1`**)
+5. Select **GPU Type**: **`MI355X`**
 
 ```python
 from daytona import Daytona
@@ -326,6 +325,7 @@ Every GPU sandbox moves through a lifecycle. A GPU sandbox can have several diff
 ### Delete
 
 Delete a sandbox.
+
 > **Note:**
 > By default delete is fire-and-forget: it returns as soon as the API accepts the deletion request, without waiting for the sandbox to be destroyed. Pass the `wait` flag to block until the sandbox reaches the destroyed state.
 

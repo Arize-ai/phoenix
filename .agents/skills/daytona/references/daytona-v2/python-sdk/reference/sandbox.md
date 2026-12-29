@@ -21,6 +21,8 @@
 - [SignedPreviewLink](#signedpreviewlink)
 - [SandboxAccessToken](#sandboxaccesstoken)
 - [SandboxSearchFilters](#sandboxsearchfilters)
+- [UsageLimit](#usagelimit)
+- [SandboxLastError](#sandboxlasterror)
 - [SandboxState](#sandboxstate)
 - [SandboxWaitState](#sandboxwaitstate)
 - [SandboxClass](#sandboxclass)
@@ -220,6 +222,11 @@ def delete(*, timeout: float = 60) -> None
 ```
 
 Delete the sandbox and wait until it is `destroyed`.
+
+A delete also cancels a create that is still waiting for capacity or
+booting, and releases its idempotency key. It deletes the sandbox and
+its data even while a start or resume is waiting for capacity: to cancel
+only that start and keep the data, call `stop` instead.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and an
@@ -493,7 +500,7 @@ def reset_network_policy(*, if_match: str) -> NetworkPolicyInfo
 #### Sandbox.restart
 
 ```python
-def restart(*, timeout: float = 60) -> None
+def restart(*, timeout: float = 60, queue_timeout_seconds: Optional[int] = None) -> None
 ```
 
 Restart a running sandbox and wait until it is up again.
@@ -544,6 +551,18 @@ when the events stream reported `destroyed` and the
 confirming read no longer finds the sandbox, that confirms the report
 and `SandboxTerminalStateError` is raised.
 
+The start after the stop waits for capacity as `start` does
+(`queue_timeout_seconds`, `start_pending`): when the server
+answers with the restart's version, observations older than the
+restart are ignored, a `stopped` sandbox whose start is pending keeps
+the wait going, and one whose start ended raises
+`QueueTimeoutError` when no runner took it in time (the sandbox
+stays `stopped`, its disk intact), or `SandboxTerminalStateError`
+with its reason otherwise. When `timeout` runs out first this raises
+`RequestTimeoutError` saying it is still waiting to start, and
+`stop` cancels it. The rest of this paragraph describes a server
+that does not answer with the version.
+
 Reaching `error`, `destroying` or `destroyed` raises
 `SandboxTerminalStateError`; so does a return to `stopped` or
 `paused` once the wait has seen the start begin. The wait runs out
@@ -570,7 +589,7 @@ with nothing waited for.
 #### Sandbox.resume
 
 ```python
-def resume(*, timeout: float = 60) -> None
+def resume(*, timeout: float = 60, queue_timeout_seconds: Optional[int] = None) -> None
 ```
 
 Restore a paused sandbox's memory and processes and wait until it is `started`.
@@ -584,6 +603,13 @@ more after the events stream reports `started`, while budget
 remains, for its boot mode and reservation; a failed read keeps the
 observed success. Other fields, `started_at`, `spot_evicted_at` and
 the `lifecycle_policy` deadlines included, are as of the last read.
+
+A resume waits for capacity as `start` does
+(`queue_timeout_seconds`, `start_pending`): when no runner takes
+it in time, the sandbox returns to `paused` with its memory intact and
+this raises `QueueTimeoutError`; when `timeout` runs out first
+this raises `RequestTimeoutError` saying it is still waiting, and
+`stop` cancels it.
 
 Whether the sandbox can resume is the API's decision; a refusal
 surfaces as its typed error. Capacity refusals retry exactly as on
@@ -657,7 +683,7 @@ sandbox that is deleted or being deleted raises
 #### Sandbox.start
 
 ```python
-def start(*, timeout: float = 60) -> None
+def start(*, timeout: float = 60, queue_timeout_seconds: Optional[int] = None) -> None
 ```
 
 Submit a cold start immediately and wait until the sandbox is `started`.
@@ -666,9 +692,8 @@ Disk is retained, but saved memory and processes are discarded, including
 when the sandbox is paused. Use `resume` to restore paused memory.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
-value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
-terminal state raises `SandboxTerminalStateError`; the wait's
-other errors are as `wait` describes. Whether the
+value above about 24.8 days, = no deadline); a terminal state raises `SandboxTerminalStateError`;
+the wait's other errors are as `wait` describes. Whether the
 sandbox can be started is the API's decision: a refusal surfaces as its
 typed error unchanged. Every call sends a start request without an
 initial read, regardless of cached state: it neither skips a running
@@ -677,20 +702,40 @@ settle (the API answers those with its conflict error). HTTP 503 (any
 code) and HTTP 429 other than `LIMIT_EXCEEDED` are retried within
 `timeout`, using the server's retry hint or 1-second backoff doubling
 to 10 seconds; `timeout=0` or above about 24.8 days leaves retries
-and readiness unbounded.
-The last refusal raises unchanged when another retry cannot fit.
-Connection failures and client timeouts are never retried. An admitted
-request keeps its ordinary request deadline and actual outcome; retry
-time from refused attempts and pauses is deducted from readiness,
-excluding the accepted request's duration. With no refusal, the full
-wait budget starts at acceptance.
+and readiness unbounded. The last refusal raises unchanged when another
+retry cannot fit (`ServiceUnavailableError` carries the server's
+hint in `retry_after_seconds`). Connection failures and client
+timeouts are never retried. Retry time from refused attempts and pauses
+is deducted from readiness, excluding the accepted request's duration;
+with no refusal, the full wait budget starts at acceptance.
+
+**Waiting for capacity.** The platform accepts the start even when no
+runner has room now, and the start waits for one: the sandbox reports
+`start_pending` (and `start_timeout_at`) meanwhile, in
+whatever state it waits in (`stopped` included). `queue_timeout_seconds`
+bounds that wait on the server (`-1` the maximum; omitted, the
+server's default of one day, capped by the deployment); it is sent
+only when passed, never derived from `timeout`. When no runner takes
+the start in time, the sandbox returns to `stopped` with its disk
+intact (`last_error` `"QUEUE_TIMEOUT"`) and this raises
+`QueueTimeoutError`, a `SandboxTerminalStateError`; call
+`start` again, later or with a longer `queue_timeout_seconds`.
+When `timeout` runs out first this raises `RequestTimeoutError`
+saying the sandbox is still waiting to start: the start goes on (it is
+not cancelled), and `stop` cancels it. A short
+`queue_timeout_seconds` is the fail-fast choice for callers that try
+another region instead of waiting. The platform exposes no queue
+position or estimate.
+
 The wait after it is the wait every call makes (the README's "How
 waits work"), with one difference: a `started` the events stream
 already held before the request may be from before it, so it ends the
 wait only once the snapshot of a fresh subscribe (or a live event)
 shows it; a fresh target event ends the wait with no read, except for
-the macOS read below. A sandbox that stays `stopped` or `paused`
-(a start the platform did not carry out) runs the budget out.
+the macOS read below. When the server answers with the start's version,
+any observation older than the start is ignored; against a server that
+does not, a sandbox that stays `stopped` or `paused` (a start the
+platform did not carry out) runs the budget out.
 
 A stopped or paused macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
@@ -726,6 +771,14 @@ decision; a refusal surfaces as its typed error. While it is stopped,
 toolbox calls (process, files, git, …) and its preview URLs answer
 `SandboxNotRunningError` (409, `SANDBOX_NOT_RUNNING`);
 `start` it first.
+
+A stop also cancels a start, resume or restart that is still waiting
+for capacity (`start_pending`): the sandbox returns to where it
+rested and keeps its data: `stopped`, or, when the API answers the
+stop with `paused` (a resume no runner had taken yet), `paused`
+with its memory, where the wait then ends. Abandoning a wait (a timeout, a cancelled task, a closed
+client) never cancels anything on the server; `delete` deletes
+the sandbox and its data instead.
 
 #### Sandbox.to\_json
 
@@ -1106,6 +1159,20 @@ has reported them: a `create*()` handle whose wait read nothing, or a
 what the create or fork response carries (call `refresh_data`
 to load them).
 
+#### Sandbox.last\_error
+
+```python
+@property
+def last_error() -> Optional[SandboxLastError]
+```
+
+Why the last start or resume the sandbox accepted ended without
+running it, or `None`: `"QUEUE_TIMEOUT"` when no runner took it
+before its queue deadline (the sandbox is back at rest, data intact);
+`"unknown"` for a reason this SDK does not know (see
+`raw_last_error`). Cleared when the next start or resume is
+accepted.
+
 #### Sandbox.lifecycle\_policy
 
 ```python
@@ -1214,6 +1281,15 @@ def process() -> ProcessService
 def pty() -> PtyService
 ```
 
+#### Sandbox.raw\_last\_error
+
+```python
+@property
+def raw_last_error() -> Optional[str]
+```
+
+`last_error` as the API sent it.
+
 #### Sandbox.raw\_sandbox\_class
 
 ```python
@@ -1316,6 +1392,28 @@ def ssh_gateway_port() -> Optional[int]
 The port of the SSH gateway for the sandbox's region, as of the
 handle's last read; `None` until a read reports it (see
 `ssh_gateway_host`). A reported `0` is no port, `None`.
+
+#### Sandbox.start\_pending
+
+```python
+@property
+def start_pending() -> bool
+```
+
+Whether a start, resume or restart the sandbox accepted has not
+reached `started` yet (it may be waiting for capacity, in any state
+before `started`, `stopped` included). `stop` cancels it. As of
+the handle's last read or event.
+
+#### Sandbox.start\_timeout\_at
+
+```python
+@property
+def start_timeout_at() -> Optional[datetime]
+```
+
+The deadline of the pending start or resume (when it stops waiting
+for capacity), or `None` when none is pending.
 
 #### Sandbox.started\_at
 
@@ -1814,6 +1912,51 @@ def error() -> Optional[str]
 
 The failure the API recorded, or `None`.
 
+#### AsyncSandbox.start\_pending
+
+```python
+@property
+def start_pending() -> bool
+```
+
+Whether a start, resume or restart the sandbox accepted has not
+reached `started` yet (it may be waiting for capacity, in any state
+before `started`, `stopped` included). `stop` cancels it. As of
+the handle's last read or event.
+
+#### AsyncSandbox.last\_error
+
+```python
+@property
+def last_error() -> Optional[SandboxLastError]
+```
+
+Why the last start or resume the sandbox accepted ended without
+running it, or `None`: `"QUEUE_TIMEOUT"` when no runner took it
+before its queue deadline (the sandbox is back at rest, data intact);
+`"unknown"` for a reason this SDK does not know (see
+`raw_last_error`). Cleared when the next start or resume is
+accepted.
+
+#### AsyncSandbox.raw\_last\_error
+
+```python
+@property
+def raw_last_error() -> Optional[str]
+```
+
+`last_error` as the API sent it.
+
+#### AsyncSandbox.start\_timeout\_at
+
+```python
+@property
+def start_timeout_at() -> Optional[datetime]
+```
+
+The deadline of the pending start or resume (when it stops waiting
+for capacity), or `None` when none is pending.
+
 #### AsyncSandbox.access\_token
 
 ```python
@@ -2121,7 +2264,9 @@ is raised at once.
 #### AsyncSandbox.start
 
 ```python
-async def start(*, timeout: float = 60) -> None
+async def start(*,
+                timeout: float = 60,
+                queue_timeout_seconds: Optional[int] = None) -> None
 ```
 
 Submit a cold start immediately and wait until the sandbox is `started`.
@@ -2130,9 +2275,8 @@ Disk is retained, but saved memory and processes are discarded, including
 when the sandbox is paused. Use `resume` to restore paused memory.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
-value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
-terminal state raises `SandboxTerminalStateError`; the wait's
-other errors are as `wait` describes. Whether the
+value above about 24.8 days, = no deadline); a terminal state raises `SandboxTerminalStateError`;
+the wait's other errors are as `wait` describes. Whether the
 sandbox can be started is the API's decision: a refusal surfaces as its
 typed error unchanged. Every call sends a start request without an
 initial read, regardless of cached state: it neither skips a running
@@ -2141,20 +2285,40 @@ settle (the API answers those with its conflict error). HTTP 503 (any
 code) and HTTP 429 other than `LIMIT_EXCEEDED` are retried within
 `timeout`, using the server's retry hint or 1-second backoff doubling
 to 10 seconds; `timeout=0` or above about 24.8 days leaves retries
-and readiness unbounded.
-The last refusal raises unchanged when another retry cannot fit.
-Connection failures and client timeouts are never retried. An admitted
-request keeps its ordinary request deadline and actual outcome; retry
-time from refused attempts and pauses is deducted from readiness,
-excluding the accepted request's duration. With no refusal, the full
-wait budget starts at acceptance.
+and readiness unbounded. The last refusal raises unchanged when another
+retry cannot fit (`ServiceUnavailableError` carries the server's
+hint in `retry_after_seconds`). Connection failures and client
+timeouts are never retried. Retry time from refused attempts and pauses
+is deducted from readiness, excluding the accepted request's duration;
+with no refusal, the full wait budget starts at acceptance.
+
+**Waiting for capacity.** The platform accepts the start even when no
+runner has room now, and the start waits for one: the sandbox reports
+`start_pending` (and `start_timeout_at`) meanwhile, in
+whatever state it waits in (`stopped` included). `queue_timeout_seconds`
+bounds that wait on the server (`-1` the maximum; omitted, the
+server's default of one day, capped by the deployment); it is sent
+only when passed, never derived from `timeout`. When no runner takes
+the start in time, the sandbox returns to `stopped` with its disk
+intact (`last_error` `"QUEUE_TIMEOUT"`) and this raises
+`QueueTimeoutError`, a `SandboxTerminalStateError`; call
+`start` again, later or with a longer `queue_timeout_seconds`.
+When `timeout` runs out first this raises `RequestTimeoutError`
+saying the sandbox is still waiting to start: the start goes on (it is
+not cancelled), and `stop` cancels it. A short
+`queue_timeout_seconds` is the fail-fast choice for callers that try
+another region instead of waiting. The platform exposes no queue
+position or estimate.
+
 The wait after it is the wait every call makes (the README's "How
 waits work"), with one difference: a `started` the events stream
 already held before the request may be from before it, so it ends the
 wait only once the snapshot of a fresh subscribe (or a live event)
 shows it; a fresh target event ends the wait with no read, except for
-the macOS read below. A sandbox that stays `stopped` or `paused`
-(a start the platform did not carry out) runs the budget out.
+the macOS read below. When the server answers with the start's version,
+any observation older than the start is ignored; against a server that
+does not, a sandbox that stays `stopped` or `paused` (a start the
+platform did not carry out) runs the budget out.
 
 A stopped or paused macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
@@ -2191,6 +2355,14 @@ toolbox calls (process, files, git, …) and its preview URLs answer
 `SandboxNotRunningError` (409, `SANDBOX_NOT_RUNNING`);
 `start` it first.
 
+A stop also cancels a start, resume or restart that is still waiting
+for capacity (`start_pending`): the sandbox returns to where it
+rested and keeps its data: `stopped`, or, when the API answers the
+stop with `paused` (a resume no runner had taken yet), `paused`
+with its memory, where the wait then ends. Abandoning a wait (a timeout, a cancelled task, a closed
+client) never cancels anything on the server; `delete` deletes
+the sandbox and its data instead.
+
 #### AsyncSandbox.pause
 
 ```python
@@ -2213,7 +2385,9 @@ before the reservation ends.
 #### AsyncSandbox.resume
 
 ```python
-async def resume(*, timeout: float = 60) -> None
+async def resume(*,
+                 timeout: float = 60,
+                 queue_timeout_seconds: Optional[int] = None) -> None
 ```
 
 Restore a paused sandbox's memory and processes and wait until it is `started`.
@@ -2227,6 +2401,13 @@ more after the events stream reports `started`, while budget
 remains, for its boot mode and reservation; a failed read keeps the
 observed success. Other fields, `started_at`, `spot_evicted_at` and
 the `lifecycle_policy` deadlines included, are as of the last read.
+
+A resume waits for capacity as `start` does
+(`queue_timeout_seconds`, `start_pending`): when no runner takes
+it in time, the sandbox returns to `paused` with its memory intact and
+this raises `QueueTimeoutError`; when `timeout` runs out first
+this raises `RequestTimeoutError` saying it is still waiting, and
+`stop` cancels it.
 
 Whether the sandbox can resume is the API's decision; a refusal
 surfaces as its typed error. Capacity refusals retry exactly as on
@@ -2248,7 +2429,9 @@ take now `ServiceUnavailableError`.
 #### AsyncSandbox.restart
 
 ```python
-async def restart(*, timeout: float = 60) -> None
+async def restart(*,
+                  timeout: float = 60,
+                  queue_timeout_seconds: Optional[int] = None) -> None
 ```
 
 Restart a running sandbox and wait until it is up again.
@@ -2298,6 +2481,18 @@ own error instead, with one exception:
 when the events stream reported `destroyed` and the
 confirming read no longer finds the sandbox, that confirms the report
 and `SandboxTerminalStateError` is raised.
+
+The start after the stop waits for capacity as `start` does
+(`queue_timeout_seconds`, `start_pending`): when the server
+answers with the restart's version, observations older than the
+restart are ignored, a `stopped` sandbox whose start is pending keeps
+the wait going, and one whose start ended raises
+`QueueTimeoutError` when no runner took it in time (the sandbox
+stays `stopped`, its disk intact), or `SandboxTerminalStateError`
+with its reason otherwise. When `timeout` runs out first this raises
+`RequestTimeoutError` saying it is still waiting to start, and
+`stop` cancels it. The rest of this paragraph describes a server
+that does not answer with the version.
 
 Reaching `error`, `destroying` or `destroyed` raises
 `SandboxTerminalStateError`; so does a return to `stopped` or
@@ -2378,6 +2573,11 @@ async def delete(*, timeout: float = 60) -> None
 ```
 
 Delete the sandbox and wait until it is `destroyed`.
+
+A delete also cancels a create that is still waiting for capacity or
+booting, and releases its idempotency key. It deletes the sandbox and
+its data even while a start or resume is waiting for capacity: to cancel
+only that start and keep the data, call `stop` instead.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and an
@@ -2812,6 +3012,7 @@ class SandboxLimits()
 
 - `concurrent` _UsageLimit_
 - `total` _UsageLimit_
+- `queued` _Optional\[UsageLimit\] = None_
 
 ## SandboxResourceLimits
 
@@ -3026,6 +3227,26 @@ containment match; timestamp starts are inclusive and ends are exclusive.
 - `last_activity_end_at` _Optional\[SearchTimestamp\] = None_
 - `sort` _Optional\[SearchSort\] = None_
 - `order` _Optional\[SearchOrder\] = None_
+
+## UsageLimit
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UsageLimit()
+```
+
+A limit and the usage counted against it; `limit` `None` means no limit, except on a count whose limit is not returned.
+
+**Attributes**:
+
+- `limit` _Optional\[int\]_
+- `usage` _int_
+
+## SandboxLastError
+
+```python
+SandboxLastError = Literal['QUEUE_TIMEOUT', 'unknown']
+```
 
 ## SandboxState
 

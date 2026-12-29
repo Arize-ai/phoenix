@@ -40,6 +40,7 @@
 - [SandboxCreateConnectionError](#sandboxcreateconnectionerror)
 - [SandboxCreateRequestTimeoutError](#sandboxcreaterequesttimeouterror)
 - [SandboxTerminalStateError](#sandboxterminalstateerror)
+- [QueueTimeoutError](#queuetimeouterror)
 - [DockerNotReadyError](#dockernotreadyerror)
 - [DockerWaitTimeoutError](#dockerwaittimeouterror)
 - [ConflictError](#conflicterror)
@@ -113,6 +114,7 @@
 - [ErrorOptions](#erroroptions)
 - [ImageBuildFailedErrorOptions](#imagebuildfailederroroptions)
 - [ImageBuildTimeoutErrorOptions](#imagebuildtimeouterroroptions)
+- [QueueTimeoutErrorOptions](#queuetimeouterroroptions)
 - [SandboxTerminalStateErrorOptions](#sandboxterminalstateerroroptions)
 
 ## DaytonaError
@@ -446,6 +448,54 @@ new SandboxTerminalStateError(
 
 ***
 
+## QueueTimeoutError
+
+The sandbox waited for capacity until its queue deadline and was not
+placed. A `SandboxTerminalStateError` (409, `CONFLICT`, source `SDK`),
+so a `catch` of that class keeps catching it; `instanceof DaytonaTimeoutError`
+(the root client's timeout class) is also true. Catch it to retry later or
+in another region.
+
+- A create (`operation: 'create'`) that was never placed before its
+  `createTimeoutSeconds`: the sandbox stays readable as `error` (wire
+  `failed`, `reason: 'queue_timed_out'`) until it is deleted or expires.
+  Retrying with the same idempotency key within an hour returns the same
+  timed-out sandbox and throws again: retry with a new key, or delete it
+  first.
+- A start, resume or restart (`operation` names it) that no runner took
+  before its `queueTimeoutSeconds`: the sandbox is back at rest (`stopped`,
+  or `paused` after a resume) with its data intact, and a new call starts it
+  again.
+
+`timeoutAt` is the deadline that passed, when the SDK knows it.
+
+**Properties**:
+
+- `timeoutAt?` _string_
+
+### Constructors
+
+#### Constructor
+
+```ts
+new QueueTimeoutError(
+   sandboxId: string,
+   state: SandboxState,
+   options?: QueueTimeoutErrorOptions): QueueTimeoutError;
+```
+
+**Parameters**:
+
+- `sandboxId` _string_
+- `state` _SandboxState_
+- `options?` _QueueTimeoutErrorOptions_
+
+**Returns**:
+
+- `QueueTimeoutError`
+
+***
+
 ## DockerNotReadyError
 
 `sandbox.docker.waitUntilReady()` saw Docker Engine settle in a state that
@@ -573,6 +623,12 @@ Subclasses `RateLimitError`, so `catch`/`instanceof RateLimitError` keeps
 matching; `limit` is the limit's stable machine name (e.g. `max_concurrent_sandboxes`)
 and `current`/`max` are the counts the refusal was computed from.
 Fields are `undefined` when a body omits or malforms them.
+
+On a create, today `limit` names the running quota. Once queueing of
+above-quota work is enabled, a create beyond the running quota waits in
+the queue instead, and the refusal comes only when the queued backlog is
+full too (`limit === 'max_queued_vms'`): do not build on it firing at the
+running quota. It is never retried by the SDK.
 
 ### Constructors
 
@@ -903,9 +959,14 @@ A build the server accepted did not finish within the caller's build budget
 it can be followed (`images.followBuildLogs`), waited on
 (`images.get(id, { wait: 'ready' })`) or deleted.
 
+With `reason: 'queue_timed_out'` the server itself gave up: no builder took
+the build before its `createTimeoutSeconds`, and the image is `failed`.
+Retry later, or in another region.
+
 **Properties**:
 
 - `imageId?` _string_
+- `reason?` _string_ - Why the build timed out on the server (`'queue_timed_out'`); undefined for the caller's own budget running out.
 
 ### Constructors
 
@@ -1110,6 +1171,20 @@ optional; an error built by the caller carries only what it is given.
 - `retryAfterMs?` _number_
 - `cause?` _unknown_ - The underlying failure, when there is one.
 - `imageId?` _string_
+- `reason?` _string_ - `'queue_timed_out'` when the server failed the build because no builder took it in time.
+
+***
+
+## QueueTimeoutErrorOptions
+
+Options of `QueueTimeoutError`: those of `SandboxTerminalStateError` plus the deadline that passed.
+
+**Properties**:
+
+- `rawState?` _string_ - The wire status verbatim, or `undefined` when unknown (for example after disappearance).
+- `reason?` _string_ - The server's explanation of the state (for example why a deletion did not finish).
+- `operation?` _string_ - The call that observed the terminal state (`'create'`, `'start'`, `'stop'`, `'pause'`, `'resume'`, `'restart'`, `'delete'` or `'wait'`).
+- `timeoutAt?` _string_ - The queue deadline that passed (RFC 3339, as the server sent it), when the SDK knows it.
 
 ***
 

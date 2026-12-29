@@ -7,8 +7,7 @@
 
 
 
-
-Daytona sandboxes are isolated by default. Code running in a sandbox cannot read another sandbox's filesystem or memory, is not on a shared network with other sandboxes, and its credentials and API access are scoped to its own organization.
+Daytona sandboxes are isolated by default. Code running in a sandbox cannot read another sandbox's private filesystem or memory, is not on a shared network with other sandboxes, and its credentials and API access are scoped to its own organization. Sharing is explicit: sandboxes that mount the same [volume](./volumes.md) can read each other's files on it, and [linked sandboxes](./sandboxes.md#linked-sandboxes) share a network.
 
 Isolation operates at three boundaries:
 

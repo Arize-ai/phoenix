@@ -10,7 +10,6 @@
 
 
 
-
 ## SecretService
 
 Service for managing organization-scoped Daytona Secrets.
@@ -197,7 +196,6 @@ const secret = await daytona.secret.update("secret-id", {
 ```
 
 ***
-
 
 ## CreateSecretParams
 

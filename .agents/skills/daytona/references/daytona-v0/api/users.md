@@ -5,6 +5,7 @@
 
 - GET `/users/me`
 - POST `/users/me/logins`
+- POST `/users/me/support-contacts`
 - POST `/users/privacy-policies/accept`
 - GET `/users/account-providers`
 - POST `/users/linked-accounts`
@@ -35,6 +36,29 @@ Called by the dashboard once per completed sign-in. The email access gate evalua
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 204 | Login recorded |  |
+
+---
+
+## POST `/users/me/support-contacts` {#daytona/tag/users/POST/users/me/support-contacts}
+
+**Record that a user refused by the email access gate reached for support**
+
+Called by the dashboard when the blocked screen user clicks a support channel. Recorded as a product analytics event that carries nothing about the refusal itself.
+
+### Request Body
+
+Schema: **SupportContact**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `channel` | string | Yes | How the user reached for support: the Pylon chat, the Slack link or the support mailto |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 204 | Support contact recorded |  |
+| 403 | The caller was admitted by the email access gate, so it cannot have seen the blocked screen |  |
 
 ---
 

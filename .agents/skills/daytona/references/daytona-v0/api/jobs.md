@@ -1,5 +1,14 @@
 # Jobs API
 
+
+## Contents
+
+- GET `/jobs`
+- GET `/jobs/poll`
+- GET `/jobs/{jobId}`}
+- POST `/jobs/{jobId}/registry-mtls/{registryId}`/registry-mtls/{registryId}}
+- POST `/jobs/{jobId}/status`/status}
+
 ## GET `/jobs` {#daytona/tag/jobs/GET/jobs}
 
 **List jobs for the runner**
@@ -59,6 +68,26 @@ Long poll endpoint for runners to fetch pending jobs. Returns immediately if job
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 | Job details | Job |
+
+---
+
+## POST `/jobs/{jobId}/registry-mtls/{registryId}` {#daytona/tag/jobs/POST/jobs/{jobId}/registry-mtls/{registryId}}
+
+**Redeem registry mTLS credentials for an active job**
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|-----|------|----------|-------------|
+| `jobId` | path | string | Yes | ID of the job |
+| `registryId` | path | string | Yes | Registry credential reference from the job payload |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | Ephemeral registry mTLS credentials | RegistryMtlsCredentialsDto |
+| 404 | Registry credentials not found |  |
 
 ---
 

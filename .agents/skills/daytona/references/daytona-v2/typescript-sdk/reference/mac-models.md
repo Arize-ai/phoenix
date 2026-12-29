@@ -14,7 +14,9 @@
 - [MacReservation](#macreservation)
 - [MacReservationBatch](#macreservationbatch)
 - [MacReservationEndReason](#macreservationendreason)
+- [MacReservationFeature](#macreservationfeature)
 - [MacReservationOrigin](#macreservationorigin)
+- [MacReservationSoftware](#macreservationsoftware)
 - [MacReservationStatus](#macreservationstatus)
 
 ## MacModelsService
@@ -205,6 +207,9 @@ A dedicated-Mac reservation. Timestamps are RFC 3339 strings.
 - `termDays?` _number_ - The term length in days (1 or 30) the reservation was bought with;
   automatic renewal adds one term of this length. Absent for a reservation
   bought with periods.
+- `software?` _MacReservationSoftware_ - The software on the reservation's Mac and the create options it supports, which can differ between the Macs of one
+  organization. Absent when the reservation is not active, when its Mac is offline, and when the API does not report
+  it. A Mac that has just stopped reporting can still show its last report.
 
 ***
 
@@ -228,6 +233,16 @@ type MacReservationEndReason = (typeof END_REASONS)[number] | 'unknown'
 
 ***
 
+## MacReservationFeature
+
+```ts
+type MacReservationFeature = (typeof FEATURES)[number] | 'unknown'
+```
+
+A create option that needs support from the reservation's Mac.
+
+***
+
 ## MacReservationOrigin
 
 ```ts
@@ -235,6 +250,22 @@ type MacReservationOrigin = (typeof ORIGINS)[number] | 'unknown'
 ```
 
 How the reservation was bought: explicitly or by auto-reserve.
+
+***
+
+## MacReservationSoftware
+
+The software on a reservation's Mac, as the Mac last reported it.
+
+**Properties**:
+
+- `version?` _string_ - The Daytona release the Mac's software belongs to. Builds between two releases report the same version; `buildSha`
+  tells them apart. Absent when the Mac did not report one.
+- `buildSha?` _string_ - The build identifier of the Mac's software. Absent when the Mac did not report one.
+- `builtAt?` _string_ - When the Mac's software was built, an RFC 3339 string. Absent when unknown.
+- `features` _readonly MacReservationFeature\[\]_ - The create options this Mac supports. A create that names the reservation and uses one that is not listed is
+  refused. A listed option does not mean that the Mac can take another sandbox now.
+- `rawFeatures` _readonly string\[\]_ - The options as the API sent them, in the same order; one this release does not know reads `unknown` in `features`.
 
 ***
 

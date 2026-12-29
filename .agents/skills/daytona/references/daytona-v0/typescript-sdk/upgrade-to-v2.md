@@ -9,7 +9,6 @@
 
 
 
-
 **Daytona v2 is the next version of the Daytona platform.**
 
 Daytona v0 is the current platform, with SDK and CLI releases numbered `0.x`. Daytona v2 has its own API, dashboard, and resource model, with SDK and CLI releases numbered `2.x`.
@@ -31,7 +30,7 @@ Your account, organization, members, API keys, and billing carry over to Daytona
 ```text
 Help me upgrade the Daytona SDK in this project from 0.x to 2.x. The application must keep calling Daytona v0 after the upgrade. Do not move calls to Daytona v2 and do not import sandboxes: moving workloads to Daytona v2 is a separate step.
 
-1. Find the Daytona SDK and its version in this project. SDK 2.x exists for Python and TypeScript only. If the project uses the Go, Ruby, or Java SDK, stop and tell me: those SDKs stay on 0.x.
+1. Find the Daytona SDK and its version in this project. SDK 2.x runs Daytona v0 calls in Python and TypeScript only. If the project uses the Go, Ruby, or Java SDK, stop and tell me: those projects stay on SDK 0.x to keep calling Daytona v0.
 
 2. Check that the Git working tree is clean. If it has uncommitted changes, stop and tell me: the upgrade tool refuses to run on a dirty tree.
 
@@ -53,7 +52,7 @@ Help me upgrade the Daytona SDK in this project from 0.x to 2.x. The application
 
 6. Update the configuration:
     - If the client configuration sets `target`, remove it and pass `target` to each Daytona v0 sandbox create instead, or `region_id` (`regionId` in TypeScript) to each Daytona v0 snapshot create.
-    - If `DAYTONA_API_URL` or `DAYTONA_V2_API_URL` is set in the environment of the process, tell me to unset it. Daytona v0 ignores both, and they redirect Daytona v2 calls.
+    - If `DAYTONA_API_URL` is set in the environment of the process, tell me that SDK 2.x ignores it. If `DAYTONA_V2_API_URL` is set, tell me to unset it: it redirects Daytona v2 calls away from Daytona Cloud.
     - Keep `DAYTONA_API_KEY`. The same key works for both namespaces.
 
 7. Run the project's type checker and tests. If the project has no tests that call Daytona, write a short script that creates a sandbox with `daytona.v0.create()`, runs a command in it, prints the output, and deletes the sandbox. Run it to verify the upgrade.
@@ -63,7 +62,7 @@ Help me upgrade the Daytona SDK in this project from 0.x to 2.x. The application
 
 ## 1. Upgrade the SDK
 
-SDK 2.x is available for Python and TypeScript. It targets Daytona Cloud: it has no API URL setting, and it calls the Daytona Cloud APIs of both platforms. Applications that use a custom API URL stay on SDK 0.x. The Go, Ruby, and Java SDKs stay on 0.x and call Daytona v0.
+SDK 2.x runs Daytona v0 calls in Python and TypeScript. It targets Daytona Cloud: it has no API URL setting, and it calls the Daytona Cloud APIs of both platforms. Applications that use a custom API URL stay on SDK 0.x. Go SDK 2.x calls Daytona v2 only, so Go projects that call Daytona v0 stay on SDK 0.x, as do Ruby and Java projects.
 
 If you use the [upgrade tool](#11-upgrade-tool), run it before you install SDK 2.x.
 
@@ -168,8 +167,8 @@ One API key serves both namespaces. The client reads it from the environment or 
 | **`DAYTONA_API_KEY`**                      | Unchanged. The same key serves **`.v0`** and **`.v2`**.                                                                                                                                                     |
 | **`api_url`**, **`toolbox_url`**           | Removed. The client configuration raises an error when either is set. Remove a setting that names the default Daytona v0 API URL. Applications that use a custom API URL stay on SDK 0.x.                  |
 | **`target`**                               | Deprecated. It applies to **`.v0`** only. Pass **`target`** to each Daytona v0 sandbox create, or **`region_id`** (**`regionId`** in TypeScript) to each Daytona v0 snapshot create.                       |
-| **`DAYTONA_API_URL`**                      | Ignored by **`.v0`**. When set, it overrides the Daytona v2 API URL. Unset a **`DAYTONA_API_URL`** left from SDK 0.x, or **`.v2`** calls the Daytona v0 API.                                                |
-| **`DAYTONA_V2_API_URL`**                   | Ignored by **`.v0`**. When set, it overrides the Daytona v2 API URL and takes precedence over **`DAYTONA_API_URL`**.                                                                                        |
+| **`DAYTONA_API_URL`**                      | Ignored by **`.v0`** and **`.v2`**. SDK 2.x logs a warning once when it names a URL other than Daytona Cloud. Remove it when nothing in the environment uses SDK 0.x.                                       |
+| **`DAYTONA_V2_API_URL`**                   | Ignored by **`.v0`**. When set, it overrides the Daytona v2 API URL. It is meant for test environments: leave it unset for Daytona Cloud.                                                                   |
 | **`.env`** files                           | Read by **`.v0`**. **`.v2`** reads only the environment of the process.                                                                                                                                     |
 | **Missing API key**                        | Reported on the first **`.v0`** access, not by the client constructor. Code that catches a missing key around the constructor must access **`.v0`** inside the same **`try`** block.                         |
 | **`DaytonaConfig`** (Python)               | A dataclass, not a Pydantic model. Replace **`model_dump()`** with **`dataclasses.asdict()`**, **`model_copy()`** with **`dataclasses.replace()`**, and **`model_validate()`** with **`DaytonaConfig(**data)`**. |
@@ -260,7 +259,7 @@ Daytona v2 uses the same account and organization as Daytona v0, with the same o
 
 API keys sync between Daytona v0 and the default project on Daytona v2. A synced key has the same secret on both platforms, so the same API key works for both namespaces. A key created on one platform works on the other shortly after it is created. Revoking a key on either platform revokes it on both.
 
-Keys created in the default project on Daytona v2 sync to Daytona v0, unless the key is turned off for Daytona v0 when it is created or [later](https://www.daytona.com/docs/api-keys#update-an-api-key). Daytona v0 has no read permissions, so the Daytona v0 copy of a key can read every sandbox, snapshot, and registry of the organization, whatever the permissions of the key. Keys imported from Daytona v0 always sync and cannot be turned off. Keys created in other Daytona v2 projects, service account keys, organization keys, and the default key of the dashboard are Daytona v2 only.
+Keys created in the default project on Daytona v2 sync to Daytona v0, unless the key is turned off for Daytona v0 when it is created or [later](https://www.daytona.com/docs/api-keys#update-an-api-key). Daytona v0 has no read permissions for sandboxes, snapshots, and registries, so the Daytona v0 copy of a key can read every sandbox, snapshot, and registry of the organization, whatever the permissions of the key. Sync cannot be turned off for keys imported from Daytona v0. Keys created in other Daytona v2 projects, service account keys, organization keys, and the default key of the dashboard are Daytona v2 only.
 
 When a key name already exists on the other platform, the synced key is renamed with a suffix:
 
@@ -269,7 +268,7 @@ When a key name already exists on the other platform, the synced key is renamed 
 | **Daytona v0**  | Daytona v2    | **`(v1)`**, then **`(v1 {first 8 characters of the key hash})`** |
 | **Daytona v2**  | Daytona v0    | **`(v2)`**, then **`(v2 {first 8 characters of the key hash})`** |
 
-Each Daytona v0 permission maps to its Daytona v2 [permission](https://www.daytona.com/docs/api-keys#permissions--scopes). A key synced from Daytona v0 also gets the read permissions for sandboxes, images, and registries. On Daytona v2, the role of the key owner still limits what the key can do.
+Each Daytona v0 permission maps to its Daytona v2 [permission](https://www.daytona.com/docs/api-keys#scopes). A key synced from Daytona v0 also gets the read permissions for sandboxes, images, and registries. On Daytona v2, the role of the key owner still limits what the key can do. A Daytona v0 key does not sync to Daytona v2 when the role of its owner on Daytona v2 grants none of the permissions of the key.
 
 | **Daytona v0**                                                  | **Daytona v2**                                                    |
 | --------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -278,8 +277,10 @@ Each Daytona v0 permission maps to its Daytona v2 [permission](https://www.dayto
 | **`write:registries`**, **`delete:registries`**                 | **`write:registries`**, **`delete:registries`**                   |
 | **`read:volumes`**, **`write:volumes`**, **`delete:volumes`**   | **`read:volumes`**, **`write:volumes`**, **`delete:volumes`**     |
 | **`manage:secrets`**                                            | **`read:secrets`**, **`write:secrets`**, **`delete:secrets`**     |
-| **`read:limits`**, **`read:runners`**                           | **`read:limits`**, **`read:runners`**                             |
-| **`manage:api_keys`**, **`read:billing`**, **`manage:billing`**, **`manage:sso`**, **`read:audit_logs`**, **`write:regions`**, **`delete:regions`**, **`write:runners`**, **`delete:runners`** | No equivalent. Not carried over. |
+| **`read:limits`**                                               | **`read:limits`**                                                 |
+| **`manage:api_keys`**, **`read:billing`**, **`manage:billing`**, **`manage:sso`**, **`read:audit_logs`**, **`write:regions`**, **`delete:regions`**, **`read:runners`**, **`write:runners`**, **`delete:runners`** | No equivalent. Not carried over. |
+
+No Daytona v0 permission maps to the Daytona v2 [snapshot](https://www.daytona.com/docs/snapshots) permissions, so a key synced from Daytona v0 cannot access Daytona v2 snapshots. Requests to list them fail with a `403` error: `missing required project permission: read:snapshots`. The permissions of a key cannot change after it is created. To access Daytona v2 snapshots, create a key with snapshot permissions in the [Daytona v2 Dashboard ↗](https://app.daytona.com/dashboard/keys).
 
 ### Container registries
 
@@ -389,7 +390,7 @@ Do not restore these credentials as plaintext environment variables. Daytona v0'
 | **CPU, memory, and disk**                           | Kept. Values are rounded up to whole units, and values above the Daytona v2 maximums are capped.                                               |
 | **OS user**                                         | Kept.                                                                                                                                          |
 | **Network settings**                                | Blocking all traffic and the allow list map to the network policy of Daytona v2.                                                               |
-| **Auto-stop interval**                              | Becomes the <u>[**idle timeout**](https://www.daytona.com/docs/linux-sandboxes#timeouts)</u>. An auto-stop interval of **`0`** sets no idle timeout. |
+| **Auto-stop interval**                              | Becomes the <u>[**idle timeout**](https://www.daytona.com/docs/lifecycle#idle-timeout)</u>. An auto-stop interval of **`0`** sets no idle timeout. |
 | **Region**                                          | The default region of the project, or of the organization, on Daytona v2.                                                                      |
 | **Sandbox secrets**                                 | Not imported. Their names are listed in **`secret_env_vars`**.                                                                                 |
 | **Auto-archive and auto-pause intervals**            | Not imported.                                                                                                                                  |

@@ -63,7 +63,7 @@ const image = await daytona.v2.images.pull('node:22-slim', { name: 'my-awesome-i
 | `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
 | `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum<br />**Only with:** no name |
 | `name` | Sets the image name. A repeat pull under the name returns the existing image only if it shares the region and CPU architecture and did not fail; after a failed pull, the name starts a new pull.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
-| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for the default region |
+| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `local` for the default region |
 | `timeoutSeconds` | Sets how many seconds pull() waits in total.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 | `wait` | Waits until the image is ready or failed.<br />**Default:** `true` |
 
@@ -101,7 +101,7 @@ const image = await daytona.v2.images.build( // [!code highlight] [!code word:im
 | `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
 | `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum<br />**Only with:** no name |
 | `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
-| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or `local` for the default region |
+| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, `eu-west-dub-1`, or `local` for the default region |
 
 > **Notes:**
 >
@@ -198,7 +198,7 @@ curl 'https://api.daytona.com/images' \
 | `context_upload_id` | Sets the verified upload that the build uses.<br />**Format:** the upload ID that the declare request returned |
 | `dockerfile` | Sets the path of the Dockerfile inside the context, in the declare request.<br />**Default:** `"Dockerfile"` |
 | `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
-| `region_id` | Sets the region of the upload in the declare and complete requests.<br />**Required** in the complete request<br />**Default:** in the declare request, the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
+| `region_id` | Sets the region of the upload in the declare and complete requests.<br />**Required** in the complete request<br />**Default:** in the declare request, the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, or `eu-west-dub-1` |
 
 > **Notes:**
 >
@@ -226,15 +226,20 @@ const daytona = new Daytona()
 
 const image = await daytona.v2.images.build( // [!code highlight]
   ImageBuilder.fromDockerfile('FROM python:3.12-slim\nRUN pip install requests'), // [!code highlight]
-  // [!code word:cpuArch:1]
-  { name: 'my-us-east-image', region: 'us-east', cpuArch: 'amd64' }, // [!code highlight] [!code word:region:1]
+  // [!code word:cpuArch:1] [!code word:createTimeoutSeconds:1]
+  { name: 'my-us-east-image', region: 'us-east', cpuArch: 'amd64', createTimeoutSeconds: 3600 }, // [!code highlight] [!code word:region:1]
 ) // [!code highlight]
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `cpuArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
-| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or `local` for the default region |
+| `createTimeoutSeconds` | Sets how many seconds the build waits for a builder before the image fails.<br />**Default:** the build queue limit of the deployment<br />**Maximum:** the build queue limit of the deployment<br />**Value:** `-1` for the limit |
+| `region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, `eu-west-dub-1`, or `local` for the default region |
+
+> **Notes:**
+>
+> - **Effects:** A build waits in the `queued` and `pending` statuses until a builder takes it, and the limits of the build apply once a builder takes it. A build that no builder takes before the create timeout ends `failed` with the error `queue_timed_out`.
 
 ### Declarative builds
 
@@ -518,7 +523,7 @@ const sandbox = await daytona.v2.createFromBuild( // [!code highlight] [!code wo
 | `buildTimeoutSeconds` | Sets how many seconds createFromBuild() waits for the build.<br />**Default:** no limit<br />**Value:** `0` for no limit |
 | `cpuArch` | Sets the CPU architecture of the build and the sandbox.<br />**Default:** the region's default architecture, or `'amd64'` if the region sets none<br />**Value:** `amd64` or `arm64` |
 | `idleExpirySeconds` | Sets how many seconds an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `1`<br />**Maximum:** the server maximum of 7 days<br />**Value:** `-1` for the maximum |
-| `region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `eu-west-dub-1` |
+| `region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, or `eu-west-dub-1` |
 | `waitSeconds` | Sets how many seconds the create waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait |
 
 > **Notes:**
@@ -648,8 +653,10 @@ for (const image of page.items) {
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`              | Image ID (`img_...`), used by the get, promote, convert, build-logs-url, and delete endpoints; returned as `id` when the image is created                                                       |
 | `name`            | The name sandboxes reference through `image`                                                                                                                                                    |
-| `status`          | `pending`, `building`, `ready`, or `failed`                                                                                                                                                     |
-| `error`           | Build failure reason; `null` unless `status` is `failed`                                                                                                                                        |
+| `status`          | `queued`, `pending`, `building`, `ready`, or `failed`                                                                                                                                           |
+| `error`           | Build failure reason, such as `queue_timed_out` for a build that no builder took before its create timeout; `null` unless `status` is `failed`                                                  |
+| `build_started_at` | When a builder started the build; `null` before it starts                                                                                                                                     |
+| `queue_wait_seconds` | Seconds that the build waited for a builder; `null` before it starts                                                                                                                        |
 | `source`          | The build source as submitted: a registry reference, a named image, or a Dockerfile context; `null` for captured images                                                                         |
 | `base_image`      | Base image reference of the final stage of the Dockerfile, as written in its `FROM`; `null` for an image not built from a Dockerfile |
 | `last_build`      | The newest [build](#list-builds) of the image, with its status and, for a failed build, its cause; `null` for an image not built from a Dockerfile |
@@ -718,10 +725,10 @@ curl 'https://api.daytona.com/images/search?q=my-declared-image' \
 | `origin` | Filters by how the image was created.<br />**Format:** a comma-separated list<br />**Value:** `registry`, `dockerfile`, `capture`, `windows`, or `macos` |
 | `platform` | Returns the images of the project, of the platform, or both.<br />**Default:** `false`<br />**Value:** `true` for platform images only, `false` for the project's images only, or `any` for both |
 | `q` | Matches free text against any part of the name, ignoring letter case, or one image ID exactly. |
-| `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bhm-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `us-east-ric-1`, `us-east-wha-1`, `us-west-fre-2`, `us-west-scl-2`, `eu`, `eu-central`, `eu-central-fra-1`, `eu-central-prg-1`, `eu-west-dub-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `sandbox_id` | Filters by the sandbox that the image was captured from.<br />**Format:** a sandbox ID |
 | `sort` | Sets the sort field.<br />**Default:** `"created_at"`<br />**Value:** `created_at`, `updated_at`, `name`, or `bytes` |
-| `status` | Filters by build status.<br />**Format:** a comma-separated list<br />**Value:** `pending`, `building`, `ready`, or `failed` |
+| `status` | Filters by build status.<br />**Format:** a comma-separated list<br />**Value:** `queued`, `pending`, `building`, `ready`, or `failed` |
 | `updated_end_at` | Filters by last-modified time, exclusive upper bound.<br />**Format:** an RFC 3339 time |
 | `updated_start_at` | Filters by last-modified time, inclusive lower bound.<br />**Format:** an RFC 3339 time |
 
@@ -789,7 +796,7 @@ curl 'https://api.daytona.com/images/{imageId}/convert' \
   --request POST \
   --header 'Authorization: Bearer YOUR_API_KEY'
 
-# Returns on ready or failed, or after timeout_ms; repeat while status is pending or building
+# Returns on ready or failed, or after timeout_ms; repeat while status is queued, pending, or building
 curl 'https://api.daytona.com/images/{imageId}?wait=ready&timeout_ms=60000' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```

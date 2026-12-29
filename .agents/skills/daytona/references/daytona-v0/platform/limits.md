@@ -11,7 +11,6 @@
 
 
 
-
 [Daytona Limits ↗](https://app.daytona.io/dashboard/limits) provide an overview of your organization's [resources](#resources), [sandbox limits](#sandbox-limits), and [rate limits](#rate-limits). Daytona uses a [tier-based](#tiers) system where organizations are placed into tiers based on verification status, with each tier providing access to a specific compute pool and rate limits. For information on spending and wallet management, see [billing](./billing.md).
 
 ## Resources
@@ -154,10 +153,18 @@ Limits are applied to your organization's default region. To unlock higher limit
 | Tier 3   | 250 / 500GiB / 2000GiB               | $500 top-up                                             |
 | Tier 4   | 500 / 1000GiB / 5000GiB              | $2000 top-up every 30 days                              |
 | Custom   | Custom                               | Contact [support@daytona.io](mailto:support@daytona.io) |
+
 > **Note: Tier-based network restrictions**
 > [Network limits](../python-sdk/network-limits.md) are automatically applied based on your organization's billing tier.
+
 > **Note: GPU quota**
 > Tier resources do not include GPU sandboxes. On-demand [GPU sandboxes](../python-sdk/sandboxes.md#gpu-sandboxes) count only against the GPU quota under the [earth region](../python-sdk/regions.md#earth-region), so upgrading to Tier 3 is not required to run them. [Spot GPU sandboxes](../python-sdk/sandboxes.md#spot-gpu-sandboxes) require Tier 2 or higher.
+
+### New accounts
+
+New accounts have no CPU quota on Daytona v0. An organization created by a new account can create only [GPU sandboxes](../python-sdk/gpu-sandboxes.md). Creating a CPU sandbox fails with the error `Total CPU limit exceeded. Maximum allowed: 0.`, and upgrading the tier does not add a CPU quota. Existing accounts keep their quotas.
+
+To create CPU sandboxes with a new account, use Daytona v2. Start with the [Daytona v2 quickstart](https://www.daytona.com/docs/quickstart) and the [Daytona v2 Dashboard ↗](https://app.daytona.com).
 
 ## Limits
 

@@ -20,6 +20,7 @@
 - [SandboxDesktopResolutionJSON](#sandboxdesktopresolutionjson)
 - [SandboxHandleJSON](#sandboxhandlejson)
 - [SandboxInfo](#sandboxinfo)
+- [SandboxLastError](#sandboxlasterror)
 - [SandboxLifecycleJSON](#sandboxlifecyclejson)
 - [SandboxState](#sandboxstate)
 - [SearchSandboxesOptions](#searchsandboxesoptions)
@@ -193,6 +194,10 @@ Wait describes. A batched read request that
 fails is never a missing sandbox and never completes the delete: a
 transient failure is retried within the budget, and any other ends the wait
 with its error (the request's own 404 as ErrNotImplemented, 501).
+
+Delete also cancels a queued or booting create, and deletes the sandbox
+and its data even while a start or resume is pending (use Stop to cancel
+only the pending start). QueueTimeout is refused with ErrBadRequest.
 
 The platform releases the sandbox's image and volumes a few seconds after it
 is destroyed: deleting them right away can return ErrConflict for a short
@@ -625,7 +630,8 @@ failed reboot) returns *SandboxTerminalStateError with the sandbox's reason,
 else the toolbox's error is returned. Any other failure returns at once. A handle with no toolbox URL (one
 built from an id) reads the sandbox once first. An answer without a status
 string returns ErrBadRequest (source SDK) with nothing waited for; with
-NoWait the answer is not read.
+NoWait the answer's status is not checked (its wake fields still reach the
+handle).
 
 For a stop and a start, the wait counts started only after it has seen the
 sandbox leave it (stopping, stopped or a start state), so the started before
@@ -654,6 +660,14 @@ that does not run in a virtual machine) returns ErrNotSupportedForClass, a
 sandbox that is not persistent, not running or already restarting
 ErrConflict with CodeConflict, a suspended organization ErrOrgSuspended, and
 a project at its monthly budget ErrProjectBudgetExceeded.
+
+The start after the stop may wait for capacity as Start does (QueueTimeout,
+default one day; Stop cancels it): the sandbox stays stopped with
+StartPending set, and when the queue gives up it stays stopped and the
+wait returns *QueueTimeoutError. When the API's answer reports the version
+its acceptance wrote, the wait ignores older observations, so the started
+before the restart never ends it, and it ends on started without needing to
+see the sandbox leave it; the steps above apply to an older server's answer.
 ErrServiceUnavailable (503) means the platform could not start the restart
 or, for a GPU sandbox, that a restart is still under way: check the sandbox
 (its toolbox answers again once the reboot is done) before retrying, since a
@@ -688,6 +702,12 @@ platform cannot take now ErrServiceUnavailable.
 HTTP 503 (any code) and 429 (except LIMIT_EXCEEDED) refusals retry as on
 Start; only refused attempts and retry pauses reduce readiness.
 NoWait disables retries; WaitForever removes the SDK deadline.
+
+Resuming may wait for capacity as Start does: the sandbox stays paused with
+StartPending set for up to QueueTimeout (default one day), Stop cancels the
+pending resume, and when the queue gives up the sandbox stays paused and
+the wait returns *QueueTimeoutError. The wait rule after acceptance, and
+the timeout that says the sandbox is still waiting, are as on Start.
 
 #### Sandbox.RotateSigningKey
 
@@ -801,21 +821,41 @@ not the accepted request's duration. Server hints, including zero, set the pause
 it is 1 second doubling to 10 seconds. NoWait disables retries; WaitForever
 removes the SDK deadline. An unadmittable retry returns the last refusal.
 Admitted requests keep their ordinary request timeout and caller context;
-transport failures and other statuses are never retried.
+transport failures and other statuses are never retried. Every attempt
+sends the same QueueTimeout.
+
+Starting may wait for capacity: the server accepts the start (202) and the
+sandbox stays stopped with StartPending set until a slot frees up, for up to
+QueueTimeout (default one day). Info().StartTimeoutAt is when the queue
+gives up. Stop cancels a pending start. When the queue gives up, the
+sandbox stays stopped and the wait returns *QueueTimeoutError (errors.Is
+ErrTimeout and ErrConflict). When the wait budget runs out first, the
+ErrRequestTimeout says the sandbox is still waiting to start: it will start
+when capacity frees up unless Stop cancels it.
+
 The wait after acceptance is the wait every call makes (the README's "How
-waits work"), with one difference: a started state the events stream already
+waits work"). When the API's answer reports the version its acceptance wrote,
+observations older than that version are ignored, a stopped sandbox with
+StartPending set keeps the wait going, and one the server sent back to rest
+ends it (*QueueTimeoutError for the queue's timeout, else
+*SandboxTerminalStateError); an events frame saying so is first confirmed by
+one read of the sandbox, which decides instead, while the budget leaves time
+for it (once the budget is spent, or when the read fails, the frame
+decides). Without that version (an older server), a
+started state the events stream already
 held before the request may predate it, so it ends the wait only once the
 snapshot of a fresh subscribe (or a live event) shows it; a fresh target
-event completes the wait without a read, except on macOS as below.
+event completes the wait without a read, except on macOS as below, and a
+sandbox that stays stopped or paused runs out a finite wait budget
+(ErrRequestTimeout).
 A macOS sandbox is read once more after the events stream reports started,
 while budget remains, for its boot mode and reservation; a failed read keeps
 the observed success. Client.Start by ID knows the class only when a read
 during the wait reported it. Other fields,
 StartedAt, SpotEvictedAt and the lifecycle-policy deadlines included, are as
 of the last read.
-An accepted cold start with a finite wait budget that stays stopped or paused
-runs out that budget, returning ErrRequestTimeout; terminal failures return
-*SandboxTerminalStateError; the wait's other errors are as for Wait.
+Terminal failures return *SandboxTerminalStateError; the wait's other
+errors are as for Wait.
 
 #### Sandbox.State
 
@@ -837,6 +877,13 @@ Persistence is required, including on macOS; Stop is unavailable on GPU.
 Disk survives Stop/Start, memory and processes do not.
 A failed completion returns ErrRequestTimeout or *SandboxTerminalStateError;
 its other errors are as for Wait.
+Stop also cancels a pending start, resume or restart (StartPending): the
+sandbox returns to rest (stopped, or paused for a resume) with its data
+kept. A stop that cancels a resume no runner took leaves the sandbox
+paused: the API answers paused, and Stop waits for paused instead of
+stopped. Closing the connection, cancelling the
+context or a wait running out never cancels anything on the server.
+QueueTimeout is refused with ErrBadRequest.
 
 #### Sandbox.String
 
@@ -1572,6 +1619,22 @@ type SandboxInfo struct {
 	LastActivityAt time.Time
 	// CreateTimeoutAt is the create deadline, or zero when absent.
 	CreateTimeoutAt time.Time
+	// StartPending reports whether a start, resume or restart the sandbox
+	// accepted has not reached started yet (false when not reported). Stop
+	// cancels it. A macOS cold start can wait while stopped with StartPending
+	// true. An events frame that carries it updates it.
+	StartPending bool
+	// LastError is why the last start or resume the sandbox accepted ended
+	// without running it: SandboxLastErrorQueueTimeout when no capacity took
+	// it before StartTimeoutAt. Empty when none is recorded; cleared when the
+	// next start or resume is accepted. An events frame that carries it
+	// updates it.
+	LastError SandboxLastError
+	// RawLastError is the server's last_error verbatim, or empty when none.
+	RawLastError string
+	// StartTimeoutAt is the deadline of the pending start, resume or restart
+	// as of the last read, or zero when none is pending.
+	StartTimeoutAt time.Time
 	// PortMap contains observed port assignments.
 	PortMap []PortAssignment
 	// contains filtered or unexported fields
@@ -1580,6 +1643,27 @@ type SandboxInfo struct {
 
 SandboxInfo is a caller-owned snapshot of a handle's last observation.
 Nil optional fields mean not reported. Labels are nil before a detail read.
+
+## SandboxLastError
+
+```go
+type SandboxLastError string
+```
+
+SandboxLastError is why the last start or resume a sandbox accepted ended
+without running it. Unknown server values are SandboxLastErrorUnknown, with
+the server's string in SandboxInfo.RawLastError.
+
+```go
+const (
+	// SandboxLastErrorUnknown is a reason this SDK does not know; see RawLastError.
+	SandboxLastErrorUnknown SandboxLastError = "unknown"
+	// SandboxLastErrorQueueTimeout means no capacity took the start or resume
+	// before its deadline: the sandbox is back at rest (stopped, or paused for
+	// a resume) with its data intact.
+	SandboxLastErrorQueueTimeout SandboxLastError = lastErrorQueueTimeout
+)
+```
 
 ## SandboxLifecycleJSON
 

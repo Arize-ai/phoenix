@@ -16,7 +16,6 @@
 
 
 
-
 ## FileSystem
 
 Provides file system operations within a Sandbox.
@@ -632,7 +631,6 @@ await sandbox.fs.uploadFileStream(createReadStream('big.bin'), 'tmp/big.bin', {
 ```
 
 ***
-
 
 ## DownloadMetadata
 

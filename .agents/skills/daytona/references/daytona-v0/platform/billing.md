@@ -8,7 +8,6 @@
 
 
 
-
 Daytona provides an overview of your organization's [wallet](#wallet) and [spending](#spending). Daytona uses a pay-as-you-go billing model where you are charged based on the resources reserved for your sandboxes. For information on resource quotas, rate limits, and tier-based access, see [limits](./limits.md).
 
 ## Sandbox billing
@@ -36,7 +35,7 @@ Redeem coupon to add credits to your wallet.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.io/dashboard/billing/wallet)
 2. Enter the coupon code in the **Redeem coupon** input field
-3. Click <Button>Redeem</Button> to redeem the coupon code
+3. Click **Redeem** to redeem the coupon code
 
 ### Balances
 
@@ -49,7 +48,7 @@ Daytona consumes free credits before paid credits. During an open billing month,
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.io/dashboard/billing/wallet)
 2. Navigate to the **Balances** section
-3. Click <Button>See breakdown and expiration</Button>
+3. Click **See breakdown and expiration**
 
 ### Billing information
 
@@ -62,7 +61,7 @@ Billing information displays the organization's billing information.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.io/dashboard/billing/wallet)
 2. Navigate to the **Billing information** section
-3. Click <Button>Edit</Button>
+3. Click **Edit**
 4. Add or update the billing information
 
 ### Payment method
@@ -71,7 +70,7 @@ Payment method connects your wallet to your preferred payment method, allowing y
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.io/dashboard/billing/wallet)
 2. Navigate to the **Payment method** section
-3. Click <Button>Edit</Button>
+3. Click **Edit**
 4. Add or update the payment method
 5. Follow the prompts to complete the payment setup
 
@@ -82,7 +81,7 @@ Automatic top-up adds credits to your wallet when the balance drops below a cert
 1. Go to [Daytona Wallet ↗](https://app.daytona.io/dashboard/billing/wallet)
 2. Navigate to the **Automatic top-up** section
 3. Add or update the **when balance is low** and **bring balance to** values
-4. Click <Button>Save</Button>
+4. Click **Save**
 
 ### One time top-up
 
@@ -91,7 +90,7 @@ One time top-up adds credits to your wallet with a one time payment.
 1. Go to [Daytona Wallet ↗](https://app.daytona.io/dashboard/billing/wallet)
 2. Navigate to the **One time top-up** section
 3. Select the top-up amount or enter a custom amount
-4. Click <Button>Top up</Button>
+4. Click **Top up**
 5. Follow the prompts to complete the payment
 
 ### Invoices
@@ -108,7 +107,7 @@ Invoices are automatically generated and sent to your billing emails.
 1. Go to [Daytona Wallet ↗](https://app.daytona.io/dashboard/billing/wallet)
 2. Navigate to the **Invoices** section
 3. Click the three dots button (**:::**) next to the invoice you want to view
-4. Click <Button>View</Button> to see the invoice details
+4. Click **View** to see the invoice details
 5. Optionally, download the invoice
 
 ### Charges
@@ -167,6 +166,7 @@ Per-sandbox usage displays usage per sandbox.
 - **Disk (GB-seconds)**: the total disk usage of the sandbox
 
 ## Cancellation & post-cancellation
+
 > **Note:**
 > Refer to [Daytona Terms of Service ↗](https://www.daytona.io/terms-of-service) for more information.
 

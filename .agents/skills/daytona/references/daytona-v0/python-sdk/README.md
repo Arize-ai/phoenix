@@ -9,7 +9,6 @@
 
 
 
-
 The Daytona Python SDK provides a robust interface for programmatically interacting with Daytona Sandboxes.
 
 ## Installation
@@ -133,6 +132,7 @@ The WebSocket handshake carries `source` and `sdkVersion` query parameters, equi
 If the WebSocket connection cannot be established, for example when a proxy, firewall, or network policy blocks it, the SDK falls back to polling automatically. Connection setup runs in the background and never raises an error, so no handling is required.
 
 ### Opt out of event streaming
+
 > **Caution: Deprecated**
 > Polling-only mode is deprecated and will be removed in a future release. Because the SDK falls back to polling automatically, opting out is only needed in environments that prohibit WebSocket connections by policy.
 
@@ -200,6 +200,6 @@ The Python SDK reference documents the following modules:
 
 ### Common
 
-- [Charts](https://www.daytona.io/docs/en/python-sdk/common/charts)
+- [Charts](https://www.daytona.com/docs/v0/python-sdk/common/charts)
 - [Errors](./errors.md)
 - [Image](./image.md)

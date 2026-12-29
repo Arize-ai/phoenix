@@ -38,6 +38,7 @@
 - [OrganizationLimits](#organizationlimits)
 - [ListSandboxesOptions](#listsandboxesoptions)
 - [LifecycleWaitOptions](#lifecyclewaitoptions)
+- [WakeOptions](#wakeoptions)
 - [CreateFromBuildOptions](#createfrombuildoptions)
 - [FindByNameOptions](#findbynameoptions)
 - [CreateMacosSandboxOptions](#createmacossandboxoptions)
@@ -224,6 +225,19 @@ that is not a `DaytonaError` and cancellation propagate. So call
 same holds for `createFromSnapshot`, `createFromBuild`,
 `createMacos` and `createGpu`.
 
+An accepted create may wait queued for capacity (a `queued` status is
+normal; no queue position or estimate is exposed) for up to
+`createTimeoutSeconds` (server default: the organization's default queue
+timeout when one is set, otherwise one day). A create never placed in
+time throws `QueueTimeoutError` (a `SandboxTerminalStateError` with
+`reason: 'queue_timed_out'`), also with `waitSeconds: 0` once the response
+or an idempotent replay reports it; one placed but not booted in time
+throws `SandboxTerminalStateError` with `reason: 'boot_timed_out'`. A
+retry with the same idempotency key within one hour returns the same
+failed sandbox: retry with a new key, or delete it first. `429`
+`LIMIT_EXCEEDED` (`LimitExceededError`) is never retried; see that class
+for which limit it names.
+
 When Linux sandboxes are not enabled for the organization, the API answers
 `403` `FEATURE_NOT_ENABLED` (thrown as `FeatureNotEnabledError`).
 
@@ -403,6 +417,9 @@ one), `'new'` buys a reservation of the cheapest model that fits, and a
 reservation id uses only that reservation. With no reservation to use it fails
 with `ConflictError` (`NO_ACTIVE_RESERVATION`, `NO_FREE_SLOT`,
 `MAC_DISK_FULL`, `AUTO_RESERVE_LIMIT_REACHED`, `NO_MAC_AVAILABLE`).
+`RESERVATION_UNAVAILABLE`, also a `ConflictError`, means that the Mac of the
+reservation you named isn't starting sandboxes at the moment: create without
+`reservation` to use another of your Macs, or name another reservation.
 A reservation it buys (`reservation: 'new'` or auto-reserve) throws `LimitExceededError` (a `RateLimitError`) with `limit === 'max_mac_reservations'` when the organization holds its Mac reservation limit.
 `resources.cpu` (cores), `resources.memoryMib` and `resources.diskMib` (integer MiB)
 size the sandbox; each omitted
@@ -454,8 +471,9 @@ expiry and last use. The token itself is never returned.
 delete(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
-Delete and wait for completion. Deleting the sandbox's image or snapshot
-right afterwards may still be refused with 409 for a while; see `Sandbox.delete()`.
+Delete and wait for completion; also cancels a queued or booting create.
+Deleting the sandbox's image or snapshot right afterwards may still be
+refused with 409 for a while; see `Sandbox.delete()`.
 
 **Parameters**:
 
@@ -561,6 +579,12 @@ renewing a Mac, or starting a Dockerfile image build throws
 iter(options: ListSandboxesOptions = {}): AsyncIterable<Sandbox>;
 ```
 
+Every sandbox, reading page by page. The total scales with the
+organization's running quota plus up to ten times that in queued creates,
+plus about a day of creates that timed out in the queue (they stay
+listed as `error` until deleted): consume it as a stream rather than
+collecting it whole.
+
 **Parameters**:
 
 - `options` _ListSandboxesOptions = \{\}_
@@ -624,13 +648,15 @@ pause(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<vo
 #### restart()
 
 ```ts
-restart(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
+restart(sandbox: Sandbox | string, options: WakeOptions = {}): Promise<void>;
 ```
+
+Restart and wait until it is up again; the start waits for capacity up to `queueTimeoutSeconds` (see `Sandbox.restart`).
 
 **Parameters**:
 
 - `sandbox` _Sandbox \| string_
-- `options` _LifecycleWaitOptions = \{\}_
+- `options` _WakeOptions = \{\}_
 
 **Returns**:
 
@@ -639,17 +665,18 @@ restart(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<
 #### resume()
 
 ```ts
-resume(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
+resume(sandbox: Sandbox | string, options: WakeOptions = {}): Promise<void>;
 ```
 
 Resume a paused sandbox with its saved memory and running processes.
 Capacity refusals retry as `Sandbox.resume` describes, sharing
-`timeoutSeconds` with readiness (0 leaves both unlimited).
+`timeoutSeconds` with readiness (0 leaves both unlimited); the accepted
+resume waits for capacity up to `queueTimeoutSeconds`.
 
 **Parameters**:
 
 - `sandbox` _Sandbox \| string_
-- `options` _LifecycleWaitOptions = \{\}_
+- `options` _WakeOptions = \{\}_
 
 **Returns**:
 
@@ -745,7 +772,7 @@ ends the walk. Search is eventually consistent (see `search`).
 #### start()
 
 ```ts
-start(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
+start(sandbox: Sandbox | string, options: WakeOptions = {}): Promise<void>;
 ```
 
 Submit a cold-start request without a preliminary read, then wait for started.
@@ -753,11 +780,14 @@ Discards paused memory; use `resume()` to preserve it. The API decides
 whether running or transitioning sandboxes can start; typed refusals propagate.
 HTTP 503 and 429 except `LIMIT_EXCEEDED` retry as `Sandbox.start`
 describes; only refused attempts and pauses reduce readiness (0 is unlimited).
+The accepted start waits for capacity up to `queueTimeoutSeconds` and
+throws `QueueTimeoutError` when none was found in time, as
+`Sandbox.start` describes.
 
 **Parameters**:
 
 - `sandbox` _Sandbox \| string_
-- `options` _LifecycleWaitOptions = \{\}_
+- `options` _WakeOptions = \{\}_
 
 **Returns**:
 
@@ -768,6 +798,8 @@ describes; only refused attempts and pauses reduce readiness (0 is unlimited).
 ```ts
 stop(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
+
+Stop and wait for `stopped`; also cancels a pending start, resume or restart (see `Sandbox.stop`).
 
 **Parameters**:
 
@@ -1031,7 +1063,22 @@ type SnapshotClass = 'linux' | 'unknown'
   `0` disables retries and readiness; above the timer maximum is unlimited.
   Only refused attempts, retry pauses and the reported server hold reduce
   readiness, not the accepted POST's duration.
-- `createTimeoutSeconds?` _number_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, the platform keeps trying to place and boot the
+  sandbox before it fails the create: `-1` for the deployment's maximum.
+  Omitted, the server's default applies: the organization's default queue
+  timeout when one is set, otherwise one day (86400). An accepted
+  create may wait queued for capacity (a `queued` status is normal); there
+  is no queue position or estimate. A short value (for example 10 to 30) is
+  the fail-fast choice for a caller that tries another region next.
+
+  A create never placed in time throws `QueueTimeoutError`
+  (`reason: 'queue_timed_out'`); one placed but not booted in time throws
+  `SandboxTerminalStateError` with `reason: 'boot_timed_out'`. Either way
+  the sandbox stays readable as `error` until deleted. A retry with the same
+  `idempotencyKey` within one hour returns that same failed sandbox (and
+  throws again): retry with a new key, or delete it first. `delete()`
+  cancels a create that is still queued or booting; closing the client or
+  timing out the client's wait (`waitSeconds`) never does.
 - `autoDelete?` _boolean_ - Delete on disposal only when explicitly enabled; default false.
 - `idempotencyKey?` _string_ - Identifies this create to the server: a second `create()` with the same
   key and request (in the same project and API endpoint) returns the
@@ -1080,7 +1127,22 @@ example) see the smaller figure; size them explicitly.
   `0` disables retries and readiness; above the timer maximum is unlimited.
   Only refused attempts, retry pauses and the reported server hold reduce
   readiness, not the accepted POST's duration.
-- `createTimeoutSeconds?` _number_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, the platform keeps trying to place and boot the
+  sandbox before it fails the create: `-1` for the deployment's maximum.
+  Omitted, the server's default applies: the organization's default queue
+  timeout when one is set, otherwise one day (86400). An accepted
+  create may wait queued for capacity (a `queued` status is normal); there
+  is no queue position or estimate. A short value (for example 10 to 30) is
+  the fail-fast choice for a caller that tries another region next.
+
+  A create never placed in time throws `QueueTimeoutError`
+  (`reason: 'queue_timed_out'`); one placed but not booted in time throws
+  `SandboxTerminalStateError` with `reason: 'boot_timed_out'`. Either way
+  the sandbox stays readable as `error` until deleted. A retry with the same
+  `idempotencyKey` within one hour returns that same failed sandbox (and
+  throws again): retry with a new key, or delete it first. `delete()`
+  cancels a create that is still queued or booting; closing the client or
+  timing out the client's wait (`waitSeconds`) never does.
 - `autoDelete?` _boolean_ - Delete on disposal only when explicitly enabled; default false.
 - `idempotencyKey?` _string_ - Identifies this create to the server: a second `create()` with the same
   key and request (in the same project and API endpoint) returns the
@@ -1160,7 +1222,22 @@ is unavailable on GPU sandboxes. `pause` requires a persistent Linux sandbox.
   `0` disables retries and readiness; above the timer maximum is unlimited.
   Only refused attempts, retry pauses and the reported server hold reduce
   readiness, not the accepted POST's duration.
-- `createTimeoutSeconds?` _number_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, the platform keeps trying to place and boot the
+  sandbox before it fails the create: `-1` for the deployment's maximum.
+  Omitted, the server's default applies: the organization's default queue
+  timeout when one is set, otherwise one day (86400). An accepted
+  create may wait queued for capacity (a `queued` status is normal); there
+  is no queue position or estimate. A short value (for example 10 to 30) is
+  the fail-fast choice for a caller that tries another region next.
+
+  A create never placed in time throws `QueueTimeoutError`
+  (`reason: 'queue_timed_out'`); one placed but not booted in time throws
+  `SandboxTerminalStateError` with `reason: 'boot_timed_out'`. Either way
+  the sandbox stays readable as `error` until deleted. A retry with the same
+  `idempotencyKey` within one hour returns that same failed sandbox (and
+  throws again): retry with a new key, or delete it first. `delete()`
+  cancels a create that is still queued or booting; closing the client or
+  timing out the client's wait (`waitSeconds`) never does.
 - `autoDelete?` _boolean_ - Delete on disposal only when explicitly enabled; default false.
 - `idempotencyKey?` _string_ - Identifies this create to the server: a second `create()` with the same
   key and request (in the same project and API endpoint) returns the
@@ -1370,7 +1447,10 @@ type CpuArch = 'amd64' | 'arm64'
 
 **Properties**:
 
-- `concurrent` _UsageLimit_
+- `concurrent` _UsageLimit_ - Sandboxes holding a concurrent slot: running ones and admitted ones still starting (queued or pending included).
+- `queued?` _UsageLimit_ - Work waiting for admission without holding a concurrent slot (creates and wakes waiting
+  for capacity). Never also counted in `concurrent`, so the two are never summed. `limit` is
+  `undefined` while queued work has no limit of its own. Absent when the server does not report it.
 - `total` _UsageLimit_
 
 ***
@@ -1466,6 +1546,26 @@ One page of `Daytona.list()`; filtering belongs to `search()`.
 
 ***
 
+## WakeOptions
+
+Options of `start()`, `resume()` and `restart()`: the wait budget plus the server-side queue wait.
+
+**Properties**:
+
+- `timeoutSeconds?` _number_ - Wait budget in seconds; default 60; `0`, or a value above about 24.8 days,
+  leaves retries and readiness without a deadline. For start/resume only
+  refused attempts and retry pauses reduce readiness, not the accepted POST.
+- `queueTimeoutSeconds?` _number_ - How long, in seconds, the platform keeps the start waiting for capacity
+  before it gives up: `-1` for the deployment's maximum, otherwise 1 to
+  86400. Omitted, the server's default applies (one day, capped by the
+  deployment). When it passes, the call throws `QueueTimeoutError` and the
+  sandbox is back at rest (`stopped`, or `paused` for a resume) with its
+  data intact. A short value (for example 10 to 30) is the fail-fast choice
+  for a caller that tries another region next. Independent of
+  `timeoutSeconds`, the client's own wait.
+
+***
+
 ## CreateFromBuildOptions
 
 **Properties**:
@@ -1481,7 +1581,22 @@ One page of `Daytona.list()`; filtering belongs to `search()`.
   `0` disables retries and readiness; above the timer maximum is unlimited.
   Only refused attempts, retry pauses and the reported server hold reduce
   readiness, not the accepted POST's duration.
-- `createTimeoutSeconds?` _number_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, the platform keeps trying to place and boot the
+  sandbox before it fails the create: `-1` for the deployment's maximum.
+  Omitted, the server's default applies: the organization's default queue
+  timeout when one is set, otherwise one day (86400). An accepted
+  create may wait queued for capacity (a `queued` status is normal); there
+  is no queue position or estimate. A short value (for example 10 to 30) is
+  the fail-fast choice for a caller that tries another region next.
+
+  A create never placed in time throws `QueueTimeoutError`
+  (`reason: 'queue_timed_out'`); one placed but not booted in time throws
+  `SandboxTerminalStateError` with `reason: 'boot_timed_out'`. Either way
+  the sandbox stays readable as `error` until deleted. A retry with the same
+  `idempotencyKey` within one hour returns that same failed sandbox (and
+  throws again): retry with a new key, or delete it first. `delete()`
+  cancels a create that is still queued or booting; closing the client or
+  timing out the client's wait (`waitSeconds`) never does.
 - `autoDelete?` _boolean_ - Delete on disposal only when explicitly enabled; default false.
 - `idempotencyKey?` _string_ - Identifies this create to the server: a second `create()` with the same
   key and request (in the same project and API endpoint) returns the
@@ -1562,7 +1677,22 @@ CPU selectors do not apply.
   `0` disables retries and readiness; above the timer maximum is unlimited.
   Only refused attempts, retry pauses and the reported server hold reduce
   readiness, not the accepted POST's duration.
-- `createTimeoutSeconds?` _number_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, the platform keeps trying to place and boot the
+  sandbox before it fails the create: `-1` for the deployment's maximum.
+  Omitted, the server's default applies: the organization's default queue
+  timeout when one is set, otherwise one day (86400). An accepted
+  create may wait queued for capacity (a `queued` status is normal); there
+  is no queue position or estimate. A short value (for example 10 to 30) is
+  the fail-fast choice for a caller that tries another region next.
+
+  A create never placed in time throws `QueueTimeoutError`
+  (`reason: 'queue_timed_out'`); one placed but not booted in time throws
+  `SandboxTerminalStateError` with `reason: 'boot_timed_out'`. Either way
+  the sandbox stays readable as `error` until deleted. A retry with the same
+  `idempotencyKey` within one hour returns that same failed sandbox (and
+  throws again): retry with a new key, or delete it first. `delete()`
+  cancels a create that is still queued or booting; closing the client or
+  timing out the client's wait (`waitSeconds`) never does.
 - `autoDelete?` _boolean_ - Delete on disposal only when explicitly enabled; default false.
 - `idempotencyKey?` _string_ - Identifies this create to the server: a second `create()` with the same
   key and request (in the same project and API endpoint) returns the
@@ -1638,7 +1768,22 @@ hardware, so there is no `persistent`, `spot`, `cpuArch` or `cpuType`.
   `0` disables retries and readiness; above the timer maximum is unlimited.
   Only refused attempts, retry pauses and the reported server hold reduce
   readiness, not the accepted POST's duration.
-- `createTimeoutSeconds?` _number_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, the platform keeps trying to place and boot the
+  sandbox before it fails the create: `-1` for the deployment's maximum.
+  Omitted, the server's default applies: the organization's default queue
+  timeout when one is set, otherwise one day (86400). An accepted
+  create may wait queued for capacity (a `queued` status is normal); there
+  is no queue position or estimate. A short value (for example 10 to 30) is
+  the fail-fast choice for a caller that tries another region next.
+
+  A create never placed in time throws `QueueTimeoutError`
+  (`reason: 'queue_timed_out'`); one placed but not booted in time throws
+  `SandboxTerminalStateError` with `reason: 'boot_timed_out'`. Either way
+  the sandbox stays readable as `error` until deleted. A retry with the same
+  `idempotencyKey` within one hour returns that same failed sandbox (and
+  throws again): retry with a new key, or delete it first. `delete()`
+  cancels a create that is still queued or booting; closing the client or
+  timing out the client's wait (`waitSeconds`) never does.
 - `autoDelete?` _boolean_ - Delete on disposal only when explicitly enabled; default false.
 - `idempotencyKey?` _string_ - Identifies this create to the server: a second `create()` with the same
   key and request (in the same project and API endpoint) returns the

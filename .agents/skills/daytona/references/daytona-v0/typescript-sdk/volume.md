@@ -6,7 +6,6 @@
 
 
 
-
 ## VolumeService
 
 Service for managing Daytona Volumes.
@@ -147,7 +146,6 @@ volumes.forEach(vol => console.log(`${vol.name} (${vol.id})`));
 ```
 
 ***
-
 
 ## Volume
 

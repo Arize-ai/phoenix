@@ -143,7 +143,7 @@ await daytona.v2.secrets.set('MY_API_KEY', 'secret-value', { // [!code highlight
 
 > **Notes:**
 >
-> - **Compatibility:** A key that signs requests instead of being sent in them, such as an AWS secret access key, cannot work as a secret, because the client signs with the placeholder. Give the sandbox short-lived credentials with a narrow scope for such a service, or mount an S3 bucket as an [external bucket volume](./volumes.md#external-bucket-volumes).
+> - **Compatibility:** A key that signs requests instead of being sent in them, such as an AWS secret access key, cannot work as a value, because the client signs with the placeholder. Store an AWS access key pair as an `aws` secret through the [API](#create-a-secret), or mount an S3 bucket as an [external bucket volume](./volumes.md#external-bucket-volumes).
 > - **Effects:** The response holds the metadata of the secret and never its value, and no later request returns the value.
 
 ## Use a secret in a sandbox
@@ -443,7 +443,7 @@ Update part of a secret to change only some of its fields and keep the rest. A p
 **API:**
 
 ```bash
-# Without value, every host must already be allowed by the stored hosts
+# Without value or aws, every host must already be allowed by the stored hosts
 curl 'https://api.daytona.com/secrets/MY_API_KEY' \
   --request PATCH \
   --header 'Authorization: Bearer YOUR_API_KEY' \
@@ -458,7 +458,7 @@ curl 'https://api.daytona.com/secrets/MY_API_KEY' \
 | --- | --- |
 | `allowed_domains` | Sets the hosts that the secret may be sent to.<br />**Default:** the stored hosts<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `["*"]` for any verified host |
 | `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `null` for no description |
-| `value` | Sets the new secret value.<br />**Default:** the stored value<br />**Maximum:** 64 KiB |
+| `value` | Sets the new secret value.<br />**Default:** the stored value<br />**Maximum:** 64 KiB<br />**Only with:** a `value` secret |
 
 > **Notes:**
 >

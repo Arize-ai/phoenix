@@ -11,6 +11,7 @@
 - [AuditConfig](#auditconfig)
 - [AuditLogPage](#auditlogpage)
 - [AutomaticTopUp](#automatictopup)
+- [AwsSecretCredentials](#awssecretcredentials)
 - [BalanceNotification](#balancenotification)
 - [BalancePage](#balancepage)
 - [BillingContact](#billingcontact)
@@ -158,6 +159,8 @@
 - [RegistryPage](#registrypage)
 - [ReservationPage](#reservationpage)
 - [ResizeSandboxRequest](#resizesandboxrequest)
+- [RestartSandboxRequest](#restartsandboxrequest)
+- [ResumeSandboxRequest](#resumesandboxrequest)
 - [RoleChangeImpact](#rolechangeimpact)
 - [RoleList](#rolelist)
 - [RotateRegionProxyTokenRequest](#rotateregionproxytokenrequest)
@@ -168,6 +171,7 @@
 - [SandboxCreateOperation](#sandboxcreateoperation)
 - [SandboxEventTicket](#sandboxeventticket)
 - [SandboxIdentity](#sandboxidentity)
+- [SandboxIdentityAwsRole](#sandboxidentityawsrole)
 - [SandboxIdentityFetch](#sandboxidentityfetch)
 - [SandboxIdentitySettings](#sandboxidentitysettings)
 - [SandboxIdentityToken](#sandboxidentitytoken)
@@ -183,6 +187,7 @@
 - [SandboxSecretAttachment](#sandboxsecretattachment)
 - [SandboxSecrets](#sandboxsecrets)
 - [SandboxStatus](#sandboxstatus)
+- [SandboxWakeOperation](#sandboxwakeoperation)
 - [Secret](#secret)
 - [SecretPage](#secretpage)
 - [SecretSearchPage](#secretsearchpage)
@@ -216,6 +221,7 @@
 - [SortOrder](#sortorder)
 - [SsoConnectionPage](#ssoconnectionpage)
 - [SsoSetupLink](#ssosetuplink)
+- [StartSandboxRequest](#startsandboxrequest)
 - [TokenExchange](#tokenexchange)
 - [UpdateAuditConfigRequest](#updateauditconfigrequest)
 - [UpdateEphemeralLifecycleDefaults](#updateephemerallifecycledefaults)
@@ -289,6 +295,7 @@
 - [MacModel](#macmodel)
 - [MacReservationEndReason](#macreservationendreason)
 - [MacReservationOrigin](#macreservationorigin)
+- [MacReservationSoftware](#macreservationsoftware)
 - [MacReservationStatus](#macreservationstatus)
 - [MacResources](#macresources)
 - [MsaCommit](#msacommit)
@@ -331,14 +338,17 @@
 - [ImageReference](#imagereference)
 - [LifecyclePolicy](#lifecyclepolicy)
 - [PortAssignment](#portassignment)
+- [SandboxLastError](#sandboxlasterror)
 - [SnapshotReference](#snapshotreference)
 - [SandboxIdentityBinding](#sandboxidentitybinding)
+- [SandboxIdentityAwsSessionTags](#sandboxidentityawssessiontags)
 - [SandboxIdentityFetchAudience](#sandboxidentityfetchaudience)
 - [IdentityTokenAlgorithm](#identitytokenalgorithm)
 - [SandboxListItem](#sandboxlistitem)
 - [ProcessExitActionStatus](#processexitactionstatus)
 - [SandboxSecretAttachmentBinding](#sandboxsecretattachmentbinding)
 - [SandboxSecretBinding](#sandboxsecretbinding)
+- [SecretKind](#secretkind)
 - [SecretSearchListItem](#secretsearchlistitem)
 - [OutboundProxySettings](#outboundproxysettings)
 - [SnapshotClass](#snapshotclass)
@@ -365,6 +375,7 @@
 - [InvoiceStatus](#invoicestatus)
 - [InvoiceType](#invoicetype)
 - [MacCatalogModel](#maccatalogmodel)
+- [MacReservationFeature](#macreservationfeature)
 - [MsaCommitType](#msacommittype)
 - [MsaStatus](#msastatus)
 - [MsaDiscountType](#msadiscounttype)
@@ -450,6 +461,16 @@ The supported audit actions, grouped by target type.
 | `enabled` | boolean | Yes | Whether automatic top-up is enabled. |
 | `target_cents` | integer (int64) \| null | No | The balance targeted by a top-up, in cents, or `null` when unset. |
 | `threshold_cents` | integer (int64) \| null | No | The balance that triggers a top-up, in cents, or `null` when unset. |
+
+## AwsSecretCredentials
+
+An AWS access key pair, and the session token of temporary credentials.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `access_key_id` | string | Yes | The access key id: 16 to 128 characters of `A`-`Z` and `0`-`9`. |
+| `secret_access_key` | string | Yes | The secret access key: 1 to 128 printable ASCII characters, no whitespace. Write-only — never echoed back. |
+| `session_token` | string | No | The session token of temporary credentials: 1 to 8192 printable ASCII characters, no whitespace. Write-only — never echoed back. |
 
 ## BalanceNotification
 
@@ -626,7 +647,7 @@ Settings for creating a GPU sandbox from an image.
 |-------|------|----------|-------------|
 | `cores_max` | number (double) \| null | No | Maximum CPU, in cores (1 core = 2 vCPUs): the size the sandbox boots at. A positive multiple of 0.5, at most the per-card bound (8 cores by default) times `gpu`; absent => that maximum. With `gpu_type` `gb10`, the CPU sandbox cap instead. Set equal to `cpu` for a fixed shape. |
 | `cpu` | number (double) \| null | No | Reserved CPU, in cores (1 core = 2 vCPUs). Absent => 8 (16 vCPUs); with `gpu_type` `gb10`, the CPU sandbox default. |
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); `-1` uses the maximum. |
 | `disk_max_mib` | integer (int32) \| null | No | Disk limit in MiB: the writable layer's size, at most the per-card bound (1048576, 1 TiB, by default) times `gpu`; absent => that maximum. With `gpu_type` `gb10`, the CPU sandbox cap instead. When the image is a disk capture, it must equal the captured disk size or be absent. |
 | `disk_mib` | integer (int32) \| null | No | Reserved disk in MiB. Absent => 524288 (512 GiB); with `gpu_type` `gb10`, the CPU sandbox default. |
 | `env` | map of string | No | Environment variables defined when the sandbox is created. |
@@ -676,6 +697,7 @@ with an uploaded build context.
 |-------|------|----------|-------------|
 | `context` | string (binary) | Yes | The build-context tar, at most 64 MiB. Upload a larger context, up to 1 GiB, with `POST /build-contexts` and build it with `context_upload_id`. |
 | `cpu_arch` | string \| null | No | The CPU architecture: `amd64` or `arm64`. Omit it to use the region default. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds the build may wait for a builder, at most the deployment's build queue limit. Defaults to that limit; `-1` uses it too. |
 | `dockerfile` | string \| null | No | Path of the Dockerfile within the context. Defaults to `Dockerfile`. |
 | `idle_expiry_seconds` | integer (int64) \| null | No | The idle retention window in seconds for an anonymous image. Omitted or -1 uses the server maximum. Reuse only extends retention; promote to keep it. |
 | `name` | string \| null | No | The project-unique image name. Omit it to create an anonymous image. |
@@ -687,6 +709,7 @@ with an uploaded build context.
 |-------|------|----------|-------------|
 | `context_upload_id` | string (uuid) \| null | No | A `ready` build-context upload from `POST /build-contexts` to build: the Dockerfile at the upload's `dockerfile` path, with the uploaded archive as its context. The image must be created in the upload's region. Mutually exclusive with `source` and `dockerfile`. |
 | `cpu_arch` | string \| null | No | The CPU architecture: `amd64` or `arm64`. Omit it to use the region default. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds the build may wait for a builder, at most the deployment's build queue limit. Defaults to that limit; `-1` uses it too. |
 | `dockerfile` | string \| null | No | An inline, self-contained Dockerfile body to build. Local files cannot be used with `COPY` or `ADD`; use `multipart/form-data` to upload a build context. Mutually exclusive with `source`. |
 | `idle_expiry_seconds` | integer (int64) \| null | No | The idle-retention window in seconds for an anonymous image: the image is deleted once this long has passed without a sandbox being created from it, and every create from the image restarts the clock. Allowed only without `name`; a named image is permanent, and `idle_expiry_seconds` with `name` is a `400`. Omitted or `-1` uses the maximum, 7 days by default; `1` up to that maximum sets the window. Reusing an anonymous image only extends its retention. Promote it to keep it. `0`, values below `-1`, and values above the maximum answer `400 IDLE_OUT_OF_RANGE`, whose body carries `max`. |
 | `name` | string \| null | No | The project-unique image name. Omit it to create an anonymous image. |
@@ -709,7 +732,7 @@ Settings for creating a macOS sandbox.
 | `auto_renew` | boolean \| null | No | With `reservation: "new"` only: whether the bought reservation renews itself while a sandbox is active on it. Defaults to the organization's auto-reserve setting. |
 | `ca_certificates` | array of string | No | CA certificates to trust for TLS in this sandbox, each one PEM-encoded X.509 certificate. Processes the sandbox's daemon starts trust them through `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`, `GIT_SSL_CAINFO` and `DENO_CERT`, and the platform's egress proxy trusts them for this sandbox's upstream connections. Apps that use the macOS system trust store do not trust them. At most 4. |
 | `cores` | integer (int32) \| null | No | CPU cores for this sandbox, at least 4. A Mac core is one CPU of the Mac (Apple Silicon has no SMT). Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). |
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds the sandbox can take to reach `running`: 3600 by default, or 86400 for an image captured on an earlier version of macOS sandboxes. `-1` uses the maximum, 86400. After this time, the platform deletes the sandbox. The time includes the wait for a Mac. A reservation that this create bought stays bought and charged after that delete. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); a create from an image that is converted on the Mac first defaults to 86400. `-1` uses the maximum. A reservation that this create bought stays bought and charged after the create times out. |
 | `disk_mib` | integer (int32) \| null | No | Disk for this sandbox in MiB, macOS included, at least 81920. Omitted or null uses the Mac model's default size (`default_size` in `GET /mac-models`). For a create from a captured image, omitted or null uses the image's `disk_mib`, and a smaller value returns 400 unless image disk sizes are enabled for the organization and the image's `disk_sizes` lists that size `ready`; a smaller size prepared for the image may be unavailable in a region other than the image's, where the 400 names the image's region. When the organization has image disk sizes and the Mac supports them, a create at a size listed `ready` in the image's `disk_sizes` boots without changing the disk; in a region other than the image's, the first boot at a larger size may still expand the disk. The disk and the disk volumes must fit the disk space of the sandbox's Mac (`sandbox_disk_mib` in `GET /mac-models`). |
 | `env` | map of string | No | Sandbox-specific environment variables. Names must be valid environment variable names. |
 | `idempotency_key` | string \| null | No | Idempotency key; the `Idempotency-Key` header wins if both are set. It also covers a reservation the create buys: a retry never buys two. |
@@ -845,7 +868,7 @@ Settings for creating a Linux sandbox from a snapshot.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); `-1` uses the maximum. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
 | `labels` | map of string | No | User-defined labels. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](#updatesandboxlifecyclepolicyrequest) | No | Automatic timeout and idle-expiry behavior. |
@@ -882,7 +905,7 @@ Settings for creating a Linux sandbox from an image.
 | `cpu` | number (double) \| null | No | Reserved CPU, in cores (1 core = 2 vCPUs). |
 | `cpu_arch` | string \| null | No | The CPU architecture the sandbox requires. Omit it to use the region default — unless the image was imported from Daytona v0 and `cpu_type` is omitted too, in which case the architecture that image was imported for is used. |
 | `cpu_type` | string \| null | No | Preferred CPU type. |
-| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day) where timed-out creates are kept, otherwise 3600 (one hour); `-1` uses the maximum. |
 | `desktop` | [DesktopConfig](#desktopconfig) | No | Provision a Linux desktop. An empty object selects XFCE at 1280×720. Requires desktop creates to be enabled. Boot limits must be at least 1 core and 2048 MiB for XFCE, or 2 cores and 8192 MiB for GNOME. |
 | `disk_max_mib` | integer (int32) \| null | No | Per-sandbox disk limit in MiB, up to the most disk a sandbox can have and your organization's plan limit. Defaults to 256 GiB (262144 MiB), or to `disk_mib` when that is larger, within the same limits; when restoring a snapshot, it must equal the captured disk size or be absent. |
 | `disk_mib` | integer (int32) \| null | No | Writable disk size in MiB. |
@@ -1037,6 +1060,7 @@ The result of forking a sandbox. A Windows child counts toward the organization'
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 86400 (one day); `-1` uses the maximum. The wait is capped by the deployment. When it passes, the fork is removed; where timed-out creates are kept, a fork whose copy never started ends `failed` with error `queue_timed_out` instead (not a macOS fork). |
 | `idempotency_key` | string \| null | No | Key used to replay the same fork safely. Must agree with `Idempotency-Key` if both are set. |
 | `memory` | boolean \| null | No | Whether to copy memory so the child can continue the source's running processes. On Linux, the default is `true`; `false` copies only the disk, and a stopped source is always copied disk-only. On Windows, omit this field or pass `true` for a live memory fork; `false` is unsupported. On macOS, omit this field or pass `false` for a disk-only fork; `true` is unsupported. |
 | `name` | string \| null | No | Name for the new sandbox. Defaults to `<source>-fork` if that is a valid name, otherwise a generated name. |
@@ -1073,6 +1097,7 @@ API health and build identity.
 | `anonymous` | boolean | Yes | Whether the image has no permanent name. |
 | `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`, with any global `ARG` default substituted. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
 | `billed_bytes` | integer (int64) \| null | No | The storage size the image is billed at, in bytes: its own recorded size plus, for an image captured from a sandbox (`origin` is `capture`), the measured data of the captured disk it boots from. A missing part counts as 0, and the sum saturates at the largest 64-bit value. Null when neither part is recorded; `bytes` can still show a size then, summed from the image's layers, which is not billed. This is the size an image is charged at, not whether it is charged: for example, platform images, images that are not `ready`, and images in a region your organization runs are not charged. |
+| `build_started_at` | string (date-time) \| null | No | When a builder started the image's current build attempt; null before, and when the image was moved to a build already under way. |
 | `bytes` | integer (int64) \| null | No | The image size in bytes, or null until the build completes. |
 | `class` | string | Yes | The sandbox class supported by the image. |
 | `created_at` | string (date-time) | Yes | When the image was created. |
@@ -1091,6 +1116,7 @@ API health and build identity.
 | `name` | string \| null | No | The image name, or null for an anonymous image. |
 | `origin` | string | Yes | How the image was created. |
 | `platform` | boolean | Yes | Whether the platform publishes this image for every project. A project's own image with the same name takes precedence for that project, and platform images cannot be renamed, converted, or deleted. |
+| `queue_wait_seconds` | integer (int64) \| null | No | Seconds the current build attempt waited for a builder; null when `build_started_at` is. |
 | `region_id` | string | Yes | The home region. |
 | `region_ids` | array of string | Yes | Every region where the image is available. |
 | `retention` | [ImageRetention](#imageretention) | Yes | The retention policy: `permanent` or `idle`. |
@@ -1182,9 +1208,11 @@ Type: string: `created_at`, `updated_at`, `name`, `bytes`
 
 ## ImageStatus
 
-The build status of an image.
+The build status of an image. `queued`: waiting for a builder slot
+(emitted from a later release). `pending`: handed to the build queue,
+waiting for a builder.
 
-Type: string: `pending`, `building`, `ready`, `failed`
+Type: string: `queued`, `pending`, `building`, `ready`, `failed`
 
 ## InvitationLookup
 
@@ -1260,7 +1288,7 @@ A Mac reservation.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `activated_at` | string (date-time) \| null | No | When the reservation became active. |
-| `auto_renew` | boolean | Yes | The reservation automatically adds one period, or one term for a reservation bought with `term_days`, near `period_end` if a macOS sandbox is using the Mac or `auto_renew_when_empty` is true. |
+| `auto_renew` | boolean | Yes | The reservation automatically adds one period, or one term for a reservation bought with `term_days`, near `period_end` if a macOS sandbox is using the Mac or `auto_renew_when_empty` is true. If the Mac fails and no replacement is free by `period_end`, the reservation waits for one for up to 7 more days. While it waits, it takes no new sandboxes and no renewal is charged. The wait ends early if the renewal would be refused, for example because the balance is too low. Once a replacement takes it, it renews by the same rule. Turn `auto_renew` off to end the wait. A reservation with `origin` `auto` ends at `period_end` instead. |
 | `auto_renew_when_empty` | boolean | No | Whether automatic renewal also applies when no sandbox is using the Mac. Has no effect if `auto_renew` is false. |
 | `capacity` | null \| [MacResources](#macresources) | No | The cores, memory and disk space for sandboxes of this reservation's Mac, set at purchase. Null when unknown; such a reservation accepts no new sandbox. |
 | `created_at` | string (date-time) | Yes | When the reservation was created. |
@@ -1271,17 +1299,18 @@ A Mac reservation.
 | `org_id` | string (uuid) | Yes | The organization ID. |
 | `origin` | [MacReservationOrigin](#macreservationorigin) | Yes | How the reservation was bought: `explicit` by `POST /reservations` or a create with `reservation: "new"`, and `auto` by a macOS create or start under the organization's auto-reserve setting. |
 | `pending_mac_started_at` | string (date-time) \| null | No | When the reservation last began to wait for a Mac: at its first charge, or when it moved after a Mac failure. Kept after a Mac takes it. |
-| `period_end` | string (date-time) \| null | No | When all purchased time ends unless renewed. Absent until a Mac first takes the reservation, when the first paid period starts. |
+| `period_end` | string (date-time) \| null | No | When all purchased time ends unless renewed. Absent until a Mac first takes the reservation, when the first paid period starts. Moves later when a replacement Mac takes an auto-renewing reservation shortly before this time or after it, so the renewal has time to complete. |
 | `period_n` | integer (int32) | Yes | The charge sequence. Starts at 1 for the purchase and increases by 1 for each confirmed renewal, even when a charge buys several periods. |
 | `period_seconds` | integer (int64) | Yes | The configured length of one rental period in seconds. A purchase or renewal can buy several periods at once. |
 | `period_started_at` | string (date-time) \| null | No | When the first paid period started. Renewals do not change it. |
-| `project_id` | string (uuid) | Yes | The project whose key bought the reservation. The reservation serves every project of the organization, unless the organization ties reservations to their project; then it serves only this one. This project's monthly budget gates its renewals, manual and automatic, which answer `PROJECT_BUDGET_EXCEEDED` while the project is held. |
+| `project_id` | string (uuid) | Yes | The project whose key bought the reservation. The reservation serves every project of the organization, unless the organization ties reservations to their project; then it serves only this one. This project's monthly budget gates its renewals, manual and automatic, which answer `PROJECT_BUDGET_EXCEEDED` while the project is held. Only this project can renew the reservation or change its auto-renew settings. If the project was deleted, other projects of the organization can only turn those settings off. |
 | `region_id` | string | Yes | The reservation region. |
 | `reissued_at` | string (date-time) \| null | No | Set when the reservation moved to another Mac after a Mac failure. |
 | `renewal_error` | string \| null | No | Why the next renewal failed (billing refused it, or the balance was too low). The reservation ends at `period_end` unless renewed manually. Null when no renewal has failed. |
 | `renewal_pending` | boolean | Yes | A renewal charge is still waiting for billing's answer. |
 | `resources_used` | [MacResources](#macresources) | Yes | The cores, memory and disk space in use on this reservation's Mac. Paused sandboxes and sandboxes with status `deleting` count. |
 | `slots_used` | integer (int64) | Yes | macOS sandboxes currently occupying this reservation's Mac, including the preparation of an image at another disk size (`POST /images/{id}/disk-sizes`). |
+| `software` | null \| [MacReservationSoftware](#macreservationsoftware) | No | The software on this reservation's Mac and the create options it supports. Macs are updated separately, so the Macs of one organization can support different options. Null unless `status` is `active` and the Mac is online. A Mac that has just stopped reporting can still show its last report. |
 | `status` | [MacReservationStatus](#macreservationstatus) | Yes | The reservation status. |
 | `term_days` | integer (int32) \| null | No | The length of the term the reservation was bought with, in days: 1 or 30. Automatic renewal adds one term of this length. Manual renewals add 24-hour periods. Not set for reservations bought with `periods`. |
 
@@ -1956,6 +1985,22 @@ A new size for a sandbox.
 | `cores` | integer (int32) \| null | No | CPU cores, at least 4 and at most the cores of the largest Mac model. Omitted or null keeps the current cores. |
 | `memory_mib` | integer (int32) \| null | No | Memory in MiB, at least 4096 and at most the memory of the largest Mac model. Omitted or null keeps the current memory. |
 
+## RestartSandboxRequest
+
+Options for a sandbox restart.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `queue_timeout_seconds` | integer (int64) \| null | No | Seconds the start that follows the restart's stop may wait for capacity. Defaults to 86400 (one day); `-1` uses the maximum. The wait is capped by the deployment, and has no effect where the deployment does not queue wakes. |
+
+## ResumeSandboxRequest
+
+Options for a sandbox resume.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `queue_timeout_seconds` | integer (int64) \| null | No | Seconds the resume may wait for capacity. Defaults to 86400 (one day); `-1` uses the maximum. The wait is capped by the deployment, and has no effect where the deployment does not queue wakes. |
+
 ## RoleChangeImpact
 
 | Field | Type | Required | Description |
@@ -1993,14 +2038,14 @@ A sandbox and its current configuration.
 | `class` | [SandboxClass](#sandboxclass) | Yes | Sandbox class. |
 | `cores_max` | number (double) | Yes | Maximum CPU, in cores (1 core = 2 vCPUs): the size the sandbox boots at, a multiple of 0.5. |
 | `cpu` | number (double) | Yes | Reserved CPU, in cores (1 core = 2 vCPUs). |
-| `create_timeout_at` | string (date-time) \| null | No | Create deadline; absent after the sandbox reaches its target status. |
+| `create_timeout_at` | string (date-time) \| null | No | Create deadline; absent after the sandbox reaches its target status. A create that timed out keeps the deadline that passed. |
 | `created_at` | string (date-time) \| null | No | When the sandbox was created. |
 | `data_policy` | [DataPolicy](#datapolicy) | No | The data policy the sandbox was created under. It never changes: a later change to the project's or organization's policy applies only to sandboxes created after it. |
 | `deleted_at` | string (date-time) | No | When the sandbox was deleted. Present only on `GET /sandboxes/{id}`, and only when the status is `deleted`; omitted from batch-wait (`GET /sandboxes/batch-wait`) snapshots. A deleted sandbox stays readable for a while after its deletion; after that, reading it returns 404. |
 | `desktop` | [DesktopSettings](#desktopsettings) | No | Desktop settings this sandbox was created with: the create request, or for a restored or forked sandbox the settings captured from its source. Not live state: a desktop restart can change them. GET /computeruse/display/info reports the live display size. Omitted when the sandbox has no desktop, and from batch-wait (`GET /sandboxes/batch-wait`) snapshots. |
 | `disk_max_mib` | integer (int32) \| null | No | Maximum writable disk size in MiB. |
 | `disk_mib` | integer (int32) | Yes | Writable disk size in MiB. |
-| `error` | string \| null | No | Failure detail, or null when no failure is recorded. |
+| `error` | string \| null | No | Failure detail, or null when no failure is recorded. `queue_timed_out` when the sandbox was not placed before `create_timeout_at`; `boot_timed_out` when it was placed but did not reach `running` before then; `image_build_timed_out` when the image build it waited for timed out before it started. |
 | `forked_from` | string \| null | No | Source sandbox ID when this sandbox is a fork. |
 | `gpu_count` | integer (int32) \| null | No | Number of attached GPUs. |
 | `gpu_type` | [GpuType](#gputype) \| string | No | The GPU type the sandbox was placed on, for example `h100`, or `gb10` for a DGX Spark. With a `gpu_type` preference list, this is the type the sandbox got. Absent for a sandbox without GPUs, and while a GPU sandbox's type is not known: before it is placed on a machine (again, after a placement is undone), or when its machine reports no GPU type. |
@@ -2012,6 +2057,7 @@ A sandbox and its current configuration.
 | `kvm` | boolean \| null | No | Whether the sandbox was created with nested virtualization (`kvm`), so it has `/dev/kvm`. |
 | `labels` | map of string \| null | No | User-defined sandbox labels. |
 | `last_activity_at` | string (date-time) \| null | No | When activity was last observed. |
+| `last_error` | null \| [SandboxLastError](#sandboxlasterror) | No | Why the last start, resume or restart this sandbox accepted ended without running it, or null. `QUEUE_TIMEOUT`: it was not placed before `start_timeout_at`. Cleared when the next start, resume or restart is accepted. |
 | `lifecycle_policy` | null \| [LifecyclePolicy](#lifecyclepolicy) | No | Automatic timeout and idle-expiry behavior. |
 | `mac_boot_mode` | string \| null | No | How a macOS sandbox resumed; absent when it has not resumed. |
 | `memory_max_mib` | integer (int32) \| null | No | Maximum memory in MiB. |
@@ -2026,13 +2072,15 @@ A sandbox and its current configuration.
 | `spot_evicted_at` | string (date-time) \| null | No | When discounted capacity reclaimed the sandbox; absent when it has not been reclaimed. |
 | `ssh_gateway_host` | string \| null | No | SSH gateway host for the sandbox region. |
 | `ssh_gateway_port` | integer (int32) \| null | No | SSH gateway port for the sandbox region. |
-| `start_pending` | boolean \| null | No | Whether a start this sandbox accepted has not run yet: the start of a paused macOS sandbox, which stops it and boots its disk once the disk is saved, or a restart. The start runs without another call; `POST /sandboxes/{sandbox_id}/stop` cancels it. |
+| `start_pending` | boolean \| null | No | Whether a start, resume or restart this sandbox accepted has not reached `running` yet. `POST /sandboxes/{sandbox_id}/stop` cancels it. |
+| `start_timeout_at` | string (date-time) | No | Deadline of the pending start, resume or restart; absent when none is pending. |
 | `started_at` | string (date-time) \| null | No | When the sandbox most recently started. |
 | `status` | string | Yes | Current lifecycle status. |
 | `stopped_at` | string (date-time) \| null | No | When the sandbox most recently stopped. |
 | `toolbox_proxy_url` | string \| null | No | Base URL for sandbox tools. |
 | `updated_at` | string (date-time) \| null | No | When the sandbox was last updated. |
 | `user` | string \| null | No | Default operating-system user. |
+| `version` | integer (int64) | No | Counter that increases with every change to this sandbox. Compare it with the `version` of a start, resume or restart response to ignore older reads. `0` on a read whose `status` may predate its version: read again. |
 
 ## SandboxAccessOperation
 
@@ -2090,11 +2138,27 @@ configuration and how far the sandbox has applied it.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `applied_revision` | integer (int64) \| null | No | Revision the sandbox has applied, or null before the first one. |
+| `aws_role` | null \| [SandboxIdentityAwsRole](#sandboxidentityawsrole) | No | The IAM role that signs the sandbox's AWS requests, or null when it has none. |
 | `desired_revision` | integer (int64) | Yes | Revision of the desired state, shared with the sandbox secrets. |
 | `error` | string \| null | No | Failure detail when the desired state could not be applied. |
 | `fetch` | null \| [SandboxIdentityFetch](#sandboxidentityfetch) | No | The sandbox's identity token fetch endpoint, with defaults filled, or null when it has none. |
 | `identity_tokens` | array of [SandboxIdentityBinding](#sandboxidentitybinding) | Yes | The sandbox's identity token bindings, with defaults filled. |
 | `status` | string \| null | No | Application status: `pending`, `applied` or `failed`; null before the first change. |
+
+## SandboxIdentityAwsRole
+
+An IAM role for the sandbox's AWS requests: the sandbox gets a
+placeholder access key in `AWS_ACCESS_KEY_ID`, and a request it signs
+with it to one of `allowed_domains` is signed again at egress with
+temporary credentials of `role_arn`. Daytona obtains them from AWS STS
+`AssumeRoleWithWebIdentity` with the sandbox's identity token, whose
+audience is `daytona:aws-egress`. A sandbox has one AWS source: an `aws`
+secret or an `aws_role`.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `allowed_domains` | array of string | Yes | The AWS hosts whose requests are signed: 1 to 50 hostnames or `*.` wildcards below a public suffix. List only the hosts the sandbox needs, such as `*.s3.us-east-1.amazonaws.com`. `*` is not accepted. Every call to IAM, Lake Formation, Deadline Cloud, DataZone and EKS Pod Identity, STS calls other than `GetCallerIdentity`, and some other calls whose answers carry AWS credentials are refused with 403; every other call within these hosts is signed, and its answer reaches the sandbox, credentials included (an ECR registry token, for example). |
+| `role_arn` | string | Yes | The ARN of an IAM role in the `aws` partition, at most 2048 characters. Its trust policy must allow `sts:AssumeRoleWithWebIdentity` for the organization's Daytona identity provider with the audience `daytona:aws-egress`, and should match the token's subject to the project with `StringLike` (`org:<org_id>:project:<project_id>:*`); without that, sandboxes of every project of the organization can use the role. |
 
 ## SandboxIdentityFetch
 
@@ -2107,9 +2171,11 @@ identity token for one of `audiences` from `http://169.254.255.1:15082`
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `audiences` | array of [SandboxIdentityFetchAudience](#sandboxidentityfetchaudience) | Yes | The audiences the sandbox may fetch a token for: 1 to 5, each listed once. |
+| `aws_session_tags` | null \| [SandboxIdentityAwsSessionTags](#sandboxidentityawssessiontags) | No | AWS session tags from the ES256 tokens' `labels` claim. Omit it for none. Refused when no audience is ES256. |
 | `claim_labels` | array of string | No | Up to 5 sandbox label keys whose current values the tokens carry in their `labels` claim. |
 | `expiration_seconds` | integer (int64) | No | The tokens' lifetime in seconds, 60 to 900. |
 | `hop_limit` | integer (int64) | No | How many routing hops inside the sandbox a session response may travel, 1 to 64, as AWS IMDSv2's hop limit. 1 stops a caller whose traffic the sandbox's kernel forwards, such as a container on a Docker bridge; 2 lets it through. A container whose network a userspace process in the sandbox proxies (rootless Docker, Podman) is not stopped. |
+| `sub_template` | string \| null | No | A template for the tokens' `sub`, which is otherwise `org:<org_id>:project:<project_id>:sandbox:<sandbox_id>`. At most 256 bytes, starting with `org:{org_id}:project:{project_id}:`, printable ASCII outside its placeholders `{org_id}`, `{project_id}`, `{sandbox_id}` and `{labels.<key>}` (a key in `claim_labels`), each used at most once. `sandbox:` may follow the start only as `sandbox:{sandbox_id}`, and no label may follow it where its value could spell `sandbox:`. A label the `labels` claim leaves out, or whose value has control characters, is empty. Refused when its text and the two ids alone render more than 255 characters, the longest `sub` AWS STS documents; `{sandbox_id}` and label values can still take a `sub` past 255, which STS may refuse. Applies to ES256 tokens; an ML-DSA-65 token keeps the default `sub`. Refused when no audience is ES256. |
 
 ## SandboxIdentitySettings
 
@@ -2117,6 +2183,7 @@ The sandbox's identity settings beside its `identity_tokens`.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `aws_role` | null \| [SandboxIdentityAwsRole](#sandboxidentityawsrole) | No | The IAM role whose temporary credentials sign the sandbox's AWS requests. Omit it for none. |
 | `fetch` | null \| [SandboxIdentityFetch](#sandboxidentityfetch) | No | The identity token fetch endpoint. Omit it for none. |
 
 ## SandboxIdentityToken
@@ -2131,11 +2198,13 @@ one of `allowed_domains` carries a short-lived identity token for
 | `alg` | [IdentityTokenAlgorithm](#identitytokenalgorithm) | No | The token's signing algorithm. |
 | `allowed_domains` | array of string | Yes | The hosts the token may be sent to: 1 to 50 hostnames or `*.` wildcards below a public suffix. `*` is not accepted. |
 | `audience` | string | Yes | The token's audience (`aud`): 1 to 512 bytes, no control characters, not starting with `daytona:`. |
+| `aws_session_tags` | null \| [SandboxIdentityAwsSessionTags](#sandboxidentityawssessiontags) | No | AWS session tags from the token's `labels` claim. Omit it for none. Refused on an ML-DSA-65 binding. |
 | `claim_labels` | array of string | No | Up to 5 sandbox label keys whose current values the token carries in its `labels` claim. |
 | `expiration_seconds` | integer (int64) | No | The token's lifetime in seconds, 300 to 3600. |
 | `header` | string \| null | No | A request header the token is also sent in, replacing the header the sandbox sent. |
 | `name` | string | Yes | The guest environment variable that holds the placeholder: a letter or underscore, then letters, digits and underscores, at most 256 characters, not starting with a platform-reserved prefix such as `DAYTONA_`. Unique within the sandbox, and not one of its secret or `env` variables. |
 | `prefix` | string \| null | No | Printable ASCII sent before the token in `header`, such as `Bearer `. Requires `header`. |
+| `sub_template` | string \| null | No | A template for the token's `sub`, which is otherwise `org:<org_id>:project:<project_id>:sandbox:<sandbox_id>`. At most 256 bytes, starting with `org:{org_id}:project:{project_id}:`, printable ASCII outside its placeholders `{org_id}`, `{project_id}`, `{sandbox_id}` and `{labels.<key>}` (a key in `claim_labels`), each used at most once. `sandbox:` may follow the start only as `sandbox:{sandbox_id}`, and no label may follow it where its value could spell `sandbox:`. A label the `labels` claim leaves out, or whose value has control characters, is empty. Refused when its text and the two ids alone render more than 255 characters, the longest `sub` AWS STS documents; `{sandbox_id}` and label values can still take a `sub` past 255, which STS may refuse. Refused on an ML-DSA-65 binding. |
 
 ## SandboxLabels
 
@@ -2248,6 +2317,19 @@ sandbox has applied them.
 
 Type: string: `queued`, `pending`, `assigned`, `booting`, `running`, `pausing`, `paused`, `stopping`, `stopped`, `deleting`, `deleted`, `failed`, `lost`
 
+## SandboxWakeOperation
+
+An accepted start, resume or restart of a sandbox: the `AsyncOperation`
+envelope plus the pending wake.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `id` | string | Yes | The ID of the sandbox. |
+| `start_pending` | boolean | Yes | Whether a start, resume or restart this sandbox accepted has not reached `running` yet. `POST /sandboxes/{sandbox_id}/stop` cancels it. |
+| `start_timeout_at` | string (date-time) | No | Deadline of the pending start, resume or restart; absent when none is pending. |
+| `status` | string | Yes | The sandbox's lifecycle status at acceptance. |
+| `version` | integer (int64) | Yes | The sandbox's version at acceptance. Clients ignore observations of this sandbox with a lower `version`. |
+
 ## Secret
 
 Secret metadata. The value is write-only.
@@ -2257,6 +2339,7 @@ Secret metadata. The value is write-only.
 | `allowed_domains` | array of string | Yes | The hosts the secret's value may be sent to. `["*"]` means any host the platform has verified; an empty list means the secret is sent nowhere. |
 | `created_at` | string (date-time) | Yes | When the secret was created. |
 | `description` | string \| null | No | The user-facing description, or null when absent. |
+| `kind` | [SecretKind](#secretkind) | Yes | What the secret holds: `value`, or `aws` for an AWS access key pair. |
 | `name` | string | Yes | The secret name. |
 | `updated_at` | string (date-time) | Yes | When the secret was last updated. |
 
@@ -2350,6 +2433,7 @@ Registry credentials. Passwords are encrypted at rest and are write-only.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `aws_role` | null \| [SandboxIdentityAwsRole](#sandboxidentityawsrole) | No | The IAM role that signs the sandbox's AWS requests. Omit it, or send null, to remove it. A role that stays keeps the placeholder in `AWS_ACCESS_KEY_ID`. |
 | `fetch` | null \| [SandboxIdentityFetch](#sandboxidentityfetch) | No | The identity token fetch endpoint. Omit it, or send null, to remove it. |
 | `identity_tokens` | array of [SandboxIdentityToken](#sandboxidentitytoken) | Yes | The complete desired set of identity token bindings. A binding that keeps its name keeps its placeholder. Required; send `[]` to remove every binding. |
 
@@ -2391,8 +2475,9 @@ write-only.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `allowed_domains` | array of string | No | Required per-secret egress scope: hostnames or `*.` wildcards, or `["*"]` for any verified host. Hostnames must be ASCII with at least two LDH labels (1..63 characters each, no leading/trailing hyphen; at most 253 characters total). IP literals and public-suffix wildcards are rejected. Entries are lowercased, one trailing dot is removed, and duplicates are removed in input order on create and update. Empty or omitted is rejected. Existing stored rows are not migrated. |
+| `aws` | [AwsSecretCredentials](#awssecretcredentials) | No | An AWS access key pair, for an `aws` secret: requests the sandbox signs with the stand-in key in `AWS_ACCESS_KEY_ID` are signed again with it on their way to the secret's allowed domains. Exactly one of `value` and `aws` is required. Write-only — never echoed back. Every call to IAM, Lake Formation, Deadline Cloud, DataZone and EKS Pod Identity, STS calls other than `GetCallerIdentity`, and some other calls whose answers carry AWS credentials are refused with 403; every other call within those domains is signed, and its answer reaches the sandbox, credentials included (an ECR registry token, for example). |
 | `description` | string \| null | No | An optional user-facing description. |
-| `value` | string | Yes | The secret value (max 64 KiB). Write-only — never echoed back. |
+| `value` | string | No | The secret value (max 64 KiB), for a `value` secret. Exactly one of `value` and `aws` is required. Write-only — never echoed back. |
 
 ## SignSandboxAccessUrlRequest
 
@@ -2522,6 +2607,14 @@ Type: string: `asc`, `desc`
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `url` | string | Yes | The setup URL, which expires five minutes after issuance. |
+
+## StartSandboxRequest
+
+Options for a sandbox start.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `queue_timeout_seconds` | integer (int64) \| null | No | Seconds the start may wait for capacity. Defaults to 86400 (one day); `-1` uses the maximum. The wait is capped by the deployment, and has no effect where the deployment does not queue wakes. |
 
 ## TokenExchange
 
@@ -2677,14 +2770,15 @@ Unknown fields return 400 instead of being ignored.
 ## UpdateSecretRequest
 
 A partial update of an existing secret. Every field is optional; an
-absent field keeps its stored value. Without `value`, `allowed_domains`
-can only remove hosts from the stored scope.
+absent field keeps its stored value. Without `value` or `aws`,
+`allowed_domains` can only remove hosts from the stored scope.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `allowed_domains` | array of string | No | The replacement egress scope, in the same form as on create. Without `value`, every entry must already be covered by the stored scope: a request can remove hosts the value reaches, never add them. To add hosts, send `value` too. Omit it to keep the stored scope. |
+| `allowed_domains` | array of string | No | The replacement egress scope, in the same form as on create. Without `value` or `aws`, every entry must already be covered by the stored scope: a request can remove hosts the secret reaches, never add them. To add hosts, send `value` or `aws` too. Omit it to keep the stored scope. |
+| `aws` | [AwsSecretCredentials](#awssecretcredentials) | No | The replacement credentials of an `aws` secret, in the same form as on create. They replace the stored credentials whole: a `session_token` left out is removed. Write-only — never echoed back. Omit it to keep the stored credentials. |
 | `description` | string \| null | No | The replacement description; `null` clears it. Omit it to keep the stored description. |
-| `value` | string | No | The replacement value (max 64 KiB). Write-only — never echoed back. Omit it to keep the stored value. |
+| `value` | string | No | The replacement value (max 64 KiB) of a `value` secret. Write-only — never echoed back. Omit it to keep the stored value. |
 
 ## UpdateServiceAccountRequest
 
@@ -3082,7 +3176,7 @@ Supported display geometry: 1024×768, 1280×720, or 1920×1080.
 Stable machine-readable error codes, returned as `ErrorBody.code`
 when `source` is `DAYTONA_API`.
 
-Type: string: `ORG_SUSPENDED`, `SANDBOX_ABUSE_HOLD`, `PROJECT_BUDGET_EXCEEDED`, `FEATURE_NOT_ENABLED`, `ENTITLEMENT_REQUIRED`, `EMAIL_ACCESS_DENIED`, `GPU_ACCESS_UNDER_REVIEW`, `SIGNUP_NOT_INVITED`, `USER_SUSPENDED`, `OVERLOADED`, `DELETE_LOCK_TIMEOUT`, `RATE_LIMITED`, `LIMIT_EXCEEDED`, `IMAGE_TOO_LARGE`, `SNAPSHOT_TOO_LARGE`, `IF_MATCH_REQUIRED`, `STALE_SECRETS_REVISION`, `SECRETS_TRANSITION_IN_PROGRESS`, `STALE_NETWORK_POLICY_REVISION`, `STALE_PROCESS_EXIT_ACTION`, `SECRET_ALREADY_EXISTS`, `NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`, `NETWORK_POLICY_TRANSITION_IN_PROGRESS`, `MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`, `SANDBOX_TRANSITION_IN_PROGRESS`, `BILLING_DISABLED`, `BILLING_UNREACHABLE`, `BILLING_UNAVAILABLE`, `BILLING_NOT_PROVISIONED`, `CHARGE_NOT_FOUND`, `INVOICE_NOT_FOUND`, `COUPON_NOT_FOUND`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`, `COUPON_ALREADY_REDEEMED`, `INVOICE_NOT_FINALIZED`, `INVOICE_NOT_PAYABLE`, `CHARGE_NOT_SUCCEEDED`, `PLAN_UNCHANGED`, `PLAN_CHANGE_PENDING`, `PLAN_MANAGED_BY_OPERATOR`, `PAYMENT_METHOD_REQUIRED`, `BILLING_ACCOUNT_CONFLICT`, `UNKNOWN_PLAN`, `PLAN_REQUIRES_SALES`, `AUTOMATIC_TOP_UP_NOT_AVAILABLE`, `SEARCH_NOT_CONFIGURED`, `SEARCH_UNAVAILABLE`, `WEBHOOKS_NOT_CONFIGURED`, `WEBHOOKS_NOT_INITIALIZED`, `WEBHOOKS_PROVIDER_UNAVAILABLE`, `UNSUPPORTED_VOLUME_TYPE`, `BUCKET_CREATE_FAILED`, `BUCKET_DELETE_FAILED`, `BUCKET_NOT_EMPTY`, `ORIGIN_IMPORT_ONLY`, `READ_ONLY_UNSUPPORTED`, `VOLUME_NOT_FOUND`, `WORKLOAD_PLANE_ELSEWHERE`, `MANAGEMENT_PLANE_ELSEWHERE`, `NOT_SUPPORTED_FOR_CLASS`, `INVALID_FOR_SOURCE`, `ROLE_IN_USE`, `MEMBERSHIP_EDITS_FROZEN`, `USAGE_UNAVAILABLE`, `BAD_RANGE`, `BAD_RESOLUTION`, `BILLING_FORBIDDEN`, `BILLING_ERROR`, `PLACEMENT_UNAVAILABLE`, `REGION_UNAVAILABLE`, `SOURCE_AMBIGUOUS`, `CREATE_BODY_TOO_LARGE`, `NO_ACTIVE_RESERVATION`, `NO_FREE_SLOT`, `RESERVATION_NOT_FOUND`, `NO_MAC_AVAILABLE`, `MAC_DISK_FULL`, `DISK_NOT_READY`, `AUTO_RESERVE_LIMIT_REACHED`, `IDEMPOTENCY_KEY_REUSED`, `INSUFFICIENT_BALANCE`, `CHARGE_FAILED`, `ECR_CREDENTIALS_INVALID`, `ECR_ACCOUNT_MISMATCH`, `ECR_OWNERSHIP_UNVERIFIABLE`, `BUCKET_ROLE_INVALID`, `BUCKET_ROLE_UNVERIFIABLE`, `IMAGE_NOT_FOUND`, `IMAGE_NOT_READY`, `IMAGE_BUILD_FAILED`, `DEFAULT_IMAGE_NOT_CONFIGURED`, `IMAGE_FORMAT_OUTDATED`, `IMAGE_CLASS_MISMATCH`, `IMAGE_NAME_TAKEN`, `IMAGE_NAME_RESERVED`, `IDLE_OUT_OF_RANGE`, `CREATE_TTL_OUT_OF_RANGE`, `SNAPSHOT_NOT_FOUND`, `SNAPSHOT_NOT_READY`, `SNAPSHOT_CLASS_MISMATCH`, `SNAPSHOT_IN_PROGRESS`, `IMPORTED_KEY_ALWAYS_SYNCED`, `KEY_SYNC_NOT_APPLICABLE`, `V0_BRIDGE_UNAVAILABLE`, `V0_SANDBOX_NOT_FOUND`, `V0_SANDBOX_NOT_IMPORTABLE`, `V0_BACKUP_REGISTRY_UNCONFIGURED`, `V0_MIGRATION_DEFAULT_PROJECT_ONLY`, `INVALID_PARENT_REGION`, `INVALID_SANDBOX_CIDR`, `INVALID_PREVIEW_DOMAIN`, `INVALID_TOOLBOX_PROXY_URL`, `REGION_NOT_FOUND`, `REGION_LIMIT_REACHED`, `REGION_NOT_EMPTY`, `REGION_SUBNETS_EXHAUSTED`, `RUNNER_HAS_SANDBOXES`, `NOT_FOUND`, `UNAUTHORIZED`, `FORBIDDEN`, `BAD_REQUEST`, `PAYMENT_REQUIRED`, `METHOD_NOT_ALLOWED`, `REQUEST_TIMEOUT`, `CONFLICT`, `GONE`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UNPROCESSABLE_ENTITY`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `NOT_IMPLEMENTED`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `INTERNAL_SERVER_ERROR`
+Type: string: `ORG_SUSPENDED`, `SANDBOX_ABUSE_HOLD`, `PROJECT_BUDGET_EXCEEDED`, `FEATURE_NOT_ENABLED`, `ENTITLEMENT_REQUIRED`, `EMAIL_ACCESS_DENIED`, `GPU_ACCESS_UNDER_REVIEW`, `SIGNUP_NOT_INVITED`, `USER_SUSPENDED`, `OVERLOADED`, `DELETE_LOCK_TIMEOUT`, `RATE_LIMITED`, `LIMIT_EXCEEDED`, `IMAGE_TOO_LARGE`, `SNAPSHOT_TOO_LARGE`, `IF_MATCH_REQUIRED`, `STALE_SECRETS_REVISION`, `SECRETS_TRANSITION_IN_PROGRESS`, `STALE_NETWORK_POLICY_REVISION`, `STALE_PROCESS_EXIT_ACTION`, `SECRET_ALREADY_EXISTS`, `NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`, `NETWORK_POLICY_TRANSITION_IN_PROGRESS`, `MACOS_OUTBOUND_PROXY_REMOVAL_REQUIRES_STOP`, `SANDBOX_TRANSITION_IN_PROGRESS`, `BILLING_DISABLED`, `BILLING_UNREACHABLE`, `BILLING_UNAVAILABLE`, `BILLING_NOT_PROVISIONED`, `CHARGE_NOT_FOUND`, `INVOICE_NOT_FOUND`, `COUPON_NOT_FOUND`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`, `COUPON_ALREADY_REDEEMED`, `INVOICE_NOT_FINALIZED`, `INVOICE_NOT_PAYABLE`, `CHARGE_NOT_SUCCEEDED`, `PLAN_UNCHANGED`, `PLAN_CHANGE_PENDING`, `PLAN_MANAGED_BY_OPERATOR`, `PAYMENT_METHOD_REQUIRED`, `BILLING_ACCOUNT_CONFLICT`, `UNKNOWN_PLAN`, `PLAN_REQUIRES_SALES`, `AUTOMATIC_TOP_UP_NOT_AVAILABLE`, `SEARCH_NOT_CONFIGURED`, `SEARCH_UNAVAILABLE`, `WEBHOOKS_NOT_CONFIGURED`, `WEBHOOKS_NOT_INITIALIZED`, `WEBHOOKS_PROVIDER_UNAVAILABLE`, `UNSUPPORTED_VOLUME_TYPE`, `BUCKET_CREATE_FAILED`, `BUCKET_DELETE_FAILED`, `BUCKET_NOT_EMPTY`, `ORIGIN_IMPORT_ONLY`, `READ_ONLY_UNSUPPORTED`, `VOLUME_NOT_FOUND`, `WORKLOAD_PLANE_ELSEWHERE`, `MANAGEMENT_PLANE_ELSEWHERE`, `NOT_SUPPORTED_FOR_CLASS`, `INVALID_FOR_SOURCE`, `ROLE_IN_USE`, `MEMBERSHIP_EDITS_FROZEN`, `USAGE_UNAVAILABLE`, `BAD_RANGE`, `BAD_RESOLUTION`, `BILLING_FORBIDDEN`, `BILLING_ERROR`, `PLACEMENT_UNAVAILABLE`, `REGION_UNAVAILABLE`, `SOURCE_AMBIGUOUS`, `CREATE_BODY_TOO_LARGE`, `NO_ACTIVE_RESERVATION`, `NO_FREE_SLOT`, `RESERVATION_NOT_FOUND`, `RESERVATION_UNAVAILABLE`, `NO_MAC_AVAILABLE`, `MAC_DISK_FULL`, `DISK_NOT_READY`, `AUTO_RESERVE_LIMIT_REACHED`, `IDEMPOTENCY_KEY_REUSED`, `INSUFFICIENT_BALANCE`, `CHARGE_FAILED`, `ECR_CREDENTIALS_INVALID`, `ECR_ACCOUNT_MISMATCH`, `ECR_OWNERSHIP_UNVERIFIABLE`, `BUCKET_ROLE_INVALID`, `BUCKET_ROLE_UNVERIFIABLE`, `IMAGE_NOT_FOUND`, `IMAGE_NOT_READY`, `IMAGE_BUILD_FAILED`, `DEFAULT_IMAGE_NOT_CONFIGURED`, `IMAGE_FORMAT_OUTDATED`, `IMAGE_CLASS_MISMATCH`, `IMAGE_NAME_TAKEN`, `IMAGE_NAME_RESERVED`, `IDLE_OUT_OF_RANGE`, `CREATE_TTL_OUT_OF_RANGE`, `SNAPSHOT_NOT_FOUND`, `SNAPSHOT_NOT_READY`, `SNAPSHOT_CLASS_MISMATCH`, `SNAPSHOT_IN_PROGRESS`, `IMPORTED_KEY_ALWAYS_SYNCED`, `KEY_SYNC_NOT_APPLICABLE`, `V0_BRIDGE_UNAVAILABLE`, `V0_SANDBOX_NOT_FOUND`, `V0_SANDBOX_NOT_IMPORTABLE`, `V0_BACKUP_REGISTRY_UNCONFIGURED`, `V0_MIGRATION_DEFAULT_PROJECT_ONLY`, `INVALID_PARENT_REGION`, `INVALID_SANDBOX_CIDR`, `INVALID_PREVIEW_DOMAIN`, `INVALID_TOOLBOX_PROXY_URL`, `REGION_NOT_FOUND`, `REGION_LIMIT_REACHED`, `REGION_NOT_EMPTY`, `REGION_SUBNETS_EXHAUSTED`, `RUNNER_HAS_SANDBOXES`, `NOT_FOUND`, `UNAUTHORIZED`, `FORBIDDEN`, `BAD_REQUEST`, `PAYMENT_REQUIRED`, `METHOD_NOT_ALLOWED`, `REQUEST_TIMEOUT`, `CONFLICT`, `GONE`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UNPROCESSABLE_ENTITY`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `NOT_IMPLEMENTED`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `INTERNAL_SERVER_ERROR`
 
 ## GpuCatalogRegion
 
@@ -3167,6 +3261,7 @@ An image with its pagination cursor.
 | `anonymous` | boolean | Yes | Whether the image has no permanent name. |
 | `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`, with any global `ARG` default substituted. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
 | `billed_bytes` | integer (int64) \| null | No | The storage size the image is billed at, in bytes: its own recorded size plus, for an image captured from a sandbox (`origin` is `capture`), the measured data of the captured disk it boots from. A missing part counts as 0, and the sum saturates at the largest 64-bit value. Null when neither part is recorded; `bytes` can still show a size then, summed from the image's layers, which is not billed. This is the size an image is charged at, not whether it is charged: for example, platform images, images that are not `ready`, and images in a region your organization runs are not charged. |
+| `build_started_at` | string (date-time) \| null | No | When a builder started the image's current build attempt; null before, and when the image was moved to a build already under way. |
 | `bytes` | integer (int64) \| null | No | The image size in bytes, or null until the build completes. |
 | `class` | string | Yes | The sandbox class supported by the image. |
 | `created_at` | string (date-time) | Yes | When the image was created. |
@@ -3186,6 +3281,7 @@ An image with its pagination cursor.
 | `name` | string \| null | No | The image name, or null for an anonymous image. |
 | `origin` | string | Yes | How the image was created. |
 | `platform` | boolean | Yes | Whether the platform publishes this image for every project. A project's own image with the same name takes precedence for that project, and platform images cannot be renamed, converted, or deleted. |
+| `queue_wait_seconds` | integer (int64) \| null | No | Seconds the current build attempt waited for a builder; null when `build_started_at` is. |
 | `region_id` | string | Yes | The home region. |
 | `region_ids` | array of string | Yes | Every region where the image is available. |
 | `retention` | [ImageRetention](#imageretention) | Yes | The retention policy: `permanent` or `idle`. |
@@ -3264,6 +3360,17 @@ Type: string: `expired`, `released`, `charge_failed`, `not_accepted`, `reissued`
 ## MacReservationOrigin
 
 Type: string: `explicit`, `auto`
+
+## MacReservationSoftware
+
+The software on a reservation's Mac, as the Mac last reported it.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `build_sha` | string \| null | No | The build identifier of the Mac's software. Null when the Mac did not report one. |
+| `built_at` | string (date-time) \| null | No | When the Mac's software was built. Null when unknown. |
+| `features` | array of [MacReservationFeature](#macreservationfeature) | Yes | The create options this Mac supports. A create that names this reservation and uses one that is not listed is refused. A listed option does not mean that the Mac can take another sandbox now. |
+| `version` | string \| null | No | The Daytona release the Mac's software belongs to. Builds between two releases report the same version; `build_sha` tells them apart. Null when the Mac did not report one. |
 
 ## MacReservationStatus
 
@@ -3346,6 +3453,7 @@ Type: [UsageLimit](#usagelimit) & object
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `concurrent` | [UsageLimit](#usagelimit) | Yes | The concurrent sandbox limit and current usage. |
+| `queued` | [UsageLimit](#usagelimit) | Yes | Work waiting for admission without holding a concurrent slot: creates and wakes waiting for capacity. Never counted in `concurrent`. `limit` is null until queued work has its own limit. |
 | `total` | [UsageLimit](#usagelimit) | Yes | The total sandbox count. Its organization limit is not returned, so `limit` is always `null`. |
 
 ## SandboxResourceLimits
@@ -3648,6 +3756,12 @@ A port the platform exposes for a sandbox.
 | `proto` | [PortProtocol](#portprotocol) | Yes | The transport protocol. |
 | `vm_port` | integer (int32) | Yes | The port inside the sandbox. |
 
+## SandboxLastError
+
+Why the last start, resume or restart a sandbox accepted ended without running it.
+
+Type: string: `QUEUE_TIMEOUT`
+
 ## SnapshotReference
 
 Snapshot used to create a sandbox.
@@ -3666,11 +3780,30 @@ An identity token binding as the sandbox holds it.
 | `alg` | [IdentityTokenAlgorithm](#identitytokenalgorithm) | Yes | The token's signing algorithm. |
 | `allowed_domains` | array of string | Yes | The hosts the token may be sent to. |
 | `audience` | string | Yes | The token's audience (`aud`). |
+| `aws_session_tags` | null \| [SandboxIdentityAwsSessionTags](#sandboxidentityawssessiontags) | No | The AWS session tags the token carries, or null for none. |
 | `claim_labels` | array of string | Yes | The sandbox label keys the token carries in its `labels` claim. |
 | `expiration_seconds` | integer (int64) | Yes | The token's lifetime in seconds. |
 | `header` | string \| null | No | The request header the token is also sent in, or null. |
 | `name` | string | Yes | The guest environment variable that holds the placeholder. |
 | `prefix` | string \| null | No | The text sent before the token in `header`, or null. |
+| `sub_template` | string \| null | No | The template of the token's `sub`, or null for the default `sub`. |
+
+## SandboxIdentityAwsSessionTags
+
+AWS STS session tags in the `https://aws.amazon.com/tags` claim, which
+`AssumeRoleWithWebIdentity` turns into the session's principal tags. Each
+label of the token's `labels` claim is a tag when its value is letters,
+numbers and spaces of any script and `_ . : / = + - @` (STS's tag value
+pattern) and does not start with `aws:`; other labels are left out of
+the tags. Every key in `claim_labels` must be a session tag key: 1 to 128
+ASCII letters, digits, spaces and `_ . : / = + - @`, not starting with
+`aws:`, and no two keys differing only in case. The role's trust policy
+must allow `sts:TagSession`, or STS refuses every token that carries
+tags. Applies to ES256 tokens; AWS STS does not verify ML-DSA-65.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `transitive_tag_keys` | array of string | No | Keys from `claim_labels` whose tags pass on when the session assumes another role (`transitive_tag_keys`). No token is issued while one of these labels is missing or is not a tag value: in a role chain AWS lets the caller set any tag key not passed on, so the sandbox's source answers an error instead. |
 
 ## SandboxIdentityFetchAudience
 
@@ -3719,6 +3852,12 @@ One attached secret as a sandbox reports it.
 |-------|------|----------|-------------|
 | `env` | string | Yes | The environment variable the secret is injected under. |
 | `name` | string | Yes | The secret name. |
+
+## SecretKind
+
+What a secret holds.
+
+Type: string: `value`, `aws`
 
 ## SecretSearchListItem
 
@@ -3896,6 +4035,21 @@ One Mac model in one region.
 | `available` | integer (int64) | Yes | Macs of this model that a purchase in this region can reserve now. Another purchase can take a Mac first. 0 when the model has no price. |
 | `model` | [MacModel](#macmodel) | Yes | The Mac model, as `GET /mac-models` lists it. |
 | `price` | null \| [MacPrice](#macprice) | Yes | What one period for this model costs. Null where billing is not enabled. |
+
+## MacReservationFeature
+
+A create option that needs support from the Mac.
+
+- `network_policy`: limit the sandbox's outbound network access with `network_policy`.
+- `outbound_proxy`: send the sandbox's outbound traffic through your proxy with `network_policy.outbound_proxy`.
+- `outbound_proxy_credentials`: sign in to that proxy with the secret named in `outbound_proxy.credentials_secret`.
+- `outbound_proxy_identity`: send the sandbox's identity token to that proxy with `outbound_proxy.identity`.
+- `passthrough_domains`: relay TLS connections to the domains in `network_policy.passthrough_domains` without decrypting them.
+- `identity_tokens`: add identity tokens to the sandbox's requests with `identity_tokens`.
+- `identity_fetch`: let the sandbox fetch its own identity tokens with `identity.fetch`.
+- `ca_certificates`: trust your own certificate authorities with `ca_certificates`.
+
+Type: string: `network_policy`, `outbound_proxy`, `outbound_proxy_credentials`, `outbound_proxy_identity`, `passthrough_domains`, `identity_tokens`, `identity_fetch`, `ca_certificates`
 
 ## MsaCommitType
 

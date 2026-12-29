@@ -18,6 +18,7 @@
 - POST `/organizations/{organizationId}/leave`/leave}
 - GET `/organizations/otel-config/by-sandbox-auth-token/{authToken}`}
 - GET `/organizations/sandbox-identity/by-sandbox-auth-token/{authToken}`}
+- GET `/organizations/sandbox-telemetry/disabled-organization-ids`
 - GET `/organizations/{organizationId}/otel-config`/otel-config}
 - PUT `/organizations/{organizationId}/otel-config`/otel-config}
 - DELETE `/organizations/{organizationId}/otel-config`/otel-config}
@@ -322,6 +323,20 @@ Schema: **UpdateOrganizationDefaultQueueTimeout**
 
 ---
 
+## GET `/organizations/sandbox-telemetry/disabled-organization-ids` {#daytona/tag/organizations/GET/organizations/sandbox-telemetry/disabled-organization-ids}
+
+**List organizations whose sandbox telemetry must not be stored**
+
+Used by the OTEL collector's store pipeline to drop these organizations' records before ClickHouse. Read from the database on every call; the collector polls it.
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | Telemetry-disabled organization IDs | TelemetryDisabledOrganizations |
+
+---
+
 ## GET `/organizations/{organizationId}/otel-config` {#daytona/tag/organizations/GET/organizations/{organizationId}/otel-config}
 
 **Get organization OTEL config by organization ID**
@@ -358,6 +373,9 @@ Schema: **OtelConfig**
 |-------|------|----------|-------------|
 | `endpoint` | string | Yes | Endpoint |
 | `headers` | object | No | Headers |
+| `sandboxMetricsEnabled` | boolean | No | Whether metrics reported by the organization's sandboxes are forwarded to the endpoint. Organization-level metrics are forwarded regardless. Defaults to true; when omitted on update, the current value is kept. |
+| `sandboxTracesEnabled` | boolean | No | Whether traces reported by the organization's sandboxes are forwarded to the endpoint. Defaults to true; when omitted on update, the current value is kept. |
+| `sandboxLogsEnabled` | boolean | No | Whether logs reported by the organization's sandboxes are forwarded to the endpoint. Defaults to true; when omitted on update, the current value is kept. |
 | `organizationId` | string | No | Organization ID the config belongs to |
 
 ### Responses
@@ -702,6 +720,9 @@ Schema: **CreateRegion**
 | `sshGatewayUrl` | string | No | SSH Gateway URL for the region |
 | `snapshotManagerUrl` | string | No | Snapshot Manager URL for the region |
 | `otelEndpoint` | string | No | OTel collector endpoint for sandboxes created in this region. When set, sandbox OTel data is sent to this endpoint instead of the Daytona-hosted collector and will not be available in the Daytona analytics API or dashboard. |
+| `buildContextBucket` | string | No | S3 bucket in your AWS account that declarative-build context is uploaded to for this region. Requires buildContextBucketRegion and buildContextRoleArn. |
+| `buildContextBucketRegion` | string | No | AWS region of buildContextBucket (standard aws partition only) |
+| `buildContextRoleArn` | string | No | IAM role Daytona assumes (with your organization ID as ExternalId) to issue upload credentials for buildContextBucket |
 
 ### Responses
 
@@ -751,6 +772,9 @@ Schema: **UpdateRegion**
 | `sshGatewayUrl` | string | No | SSH Gateway URL for the region |
 | `snapshotManagerUrl` | string | No | Snapshot Manager URL for the region |
 | `otelEndpoint` | string | No | OTel collector endpoint for sandboxes created in this region. When set, sandbox OTel data is sent to this endpoint instead of the Daytona-hosted collector and will not be available in the Daytona analytics API or dashboard. |
+| `buildContextBucket` | string | No | S3 bucket in your AWS account that declarative-build context is uploaded to for this region. Requires buildContextBucketRegion and buildContextRoleArn. |
+| `buildContextBucketRegion` | string | No | AWS region of buildContextBucket (standard aws partition only) |
+| `buildContextRoleArn` | string | No | IAM role Daytona assumes (with your organization ID as ExternalId) to issue upload credentials for buildContextBucket |
 
 ### Responses
 
@@ -1044,6 +1068,5 @@ Returns a short-lived observation of the shared GPU fleet. Organization quotas a
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 | Shared GPU capacity grouped by GPU type. | GpuCapacityResponse |
-| 403 | GPU capacity is not enabled for this organization. |  |
 
 ---

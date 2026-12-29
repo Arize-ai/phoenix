@@ -6,12 +6,12 @@
 
 
 
-
 Bring Your Own Compute enables you to run sandbox workloads on your own infrastructure while using Daytona's control plane to manage them.
 
 Daytona provides two [built-in regions](../python-sdk/regions.md) (**US** and **EU**) for shared compute resources and handling provisioning, maintenance, monitoring, and scaling on your behalf.
 
 You can define one or more [custom regions](#custom-regions) and attach your own runner nodes. Custom regions can also include a region-specific sandbox proxy service and snapshot manager service.
+
 > **Note:**
 > Bring Your Own Compute must be enabled for your organization.
 
@@ -26,13 +26,13 @@ Additionally, custom regions have no limits applied for concurrent resource usag
 Create a custom region.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.io/dashboard/regions)
-2. Click <Button>Create Region</Button>
+2. Click **Create Region**
 3. Enter the **region name**, **proxy URL**, **SSH gateway URL**, and **snapshot manager URL**
    - **Region name**: a unique identifier; must contain only letters, numbers, underscores, periods, and hyphens
    - **Proxy URL** (optional): the URL of the proxy service that routes traffic to sandboxes
    - **SSH gateway URL** (optional): the URL of the SSH gateway that handles SSH connections to sandboxes
    - **Snapshot manager URL** (optional): the URL of the snapshot manager that handles storage and retrieval
-4. Click <Button>Create</Button>
+4. Click **Create**
 
 **API:**
 
@@ -91,13 +91,13 @@ Update the configuration of an existing custom region.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.io/dashboard/regions)
 2. Click the region you want to update the configuration of
-3. Click the three dots menu (**⋮**) next to the region and select the <Button>Edit</Button> icon
+3. Click the three dots menu (**⋮**) next to the region and select the **Edit** icon
 4. Enter the new **proxy URL**, **SSH gateway URL**, and **snapshot manager URL**
     - **Proxy URL** (optional): the new URL of the custom proxy
     - **SSH gateway URL** (optional): the new URL of the custom SSH gateway
     - **Snapshot manager URL** (optional): the new URL of the custom snapshot manager
 
-5. Click <Button>Update</Button>
+5. Click **Update**
 
 **API:**
 
@@ -119,7 +119,7 @@ Delete a custom region. Regions that have runners assigned to them cannot be del
 
 1. Go to [Daytona Regions ↗](https://app.daytona.io/dashboard/regions)
 2. Click the region you want to delete
-3. Click the three dots menu (**⋮**) next to the region and select <Button>Delete</Button>
+3. Click the three dots menu (**⋮**) next to the region and select **Delete**
 4. Confirm the deletion
 
 **API:**

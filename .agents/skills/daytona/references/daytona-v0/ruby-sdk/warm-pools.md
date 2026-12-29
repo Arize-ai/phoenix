@@ -11,7 +11,6 @@
 
 
 
-
 Warm pools keep a configured number of pre-created, running sandboxes built from a [snapshot](./snapshots.md) in a specific [region](./regions.md). When you create a sandbox that matches a pool, Daytona hands over a warm sandbox instead of provisioning a new one, so the sandbox is available instantly.
 
 A sandbox create request claims a warm sandbox when all of the following match the pool:
@@ -25,6 +24,7 @@ A sandbox create request claims a warm sandbox when all of the following match t
 Requests that mount [Secrets](./secrets.md#use-a-secret-in-a-sandbox) bypass warm pools. Keep that credential boundary when your workload needs outbound HTTPS authentication; do not bake credentials into the snapshot to make a request eligible for a warm sandbox.
 
 When a request claims a warm sandbox, Daytona applies the name, labels, auto-stop, auto-pause, auto-archive, and auto-delete intervals, and network settings from the create request.
+
 > **Note:**
 > Warm pools must be enabled for your organization. Contact [support@daytona.io](mailto:support@daytona.io).
 
@@ -51,7 +51,7 @@ The snapshot must be active and available in the target region. Creating a secon
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the snapshot you want to create a warm pool for
 3. In the **Warm Pool** section, select a region and enter the **Pool size**
-4. Click <Button>Add warm pool</Button>
+4. Click **Add warm pool**
 
 ```ruby
 require 'daytona'
@@ -79,8 +79,8 @@ Resize a warm pool to change the desired number of warm sandboxes. Daytona conve
 
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the snapshot to resize the warm pool for
-3. In the **Warm Pool** section, click <Button>Edit</Button>
-4. Enter the new **Pool size** and click <Button>Save</Button>
+3. In the **Warm Pool** section, click **Edit**
+4. Enter the new **Pool size** and click **Save**
 
 ```ruby
 daytona.warm_pool.update(pool.id, 5)
@@ -93,7 +93,7 @@ Delete a warm pool and destroy all of its unclaimed warm sandboxes. Sandboxes al
 1. Go to [Daytona Snapshots ↗](https://app.daytona.io/dashboard/snapshots)
 2. Click the snapshot to delete the warm pool for
 3. In the **Warm Pool** section, click the trash icon
-4. Click <Button>Delete</Button> to confirm
+4. Click **Delete** to confirm
 
 ```ruby
 daytona.warm_pool.delete(pool.id)

@@ -13,6 +13,7 @@
 
 
 These guidelines describe how Daytona sandboxes should and shouldn't be used, to protect every customer and third parties on the internet.
+
 > **Note: Terms of Service**
 > These guidelines supplement the [Daytona Terms of Service ↗](https://www.daytona.io/terms-of-service) and any agreement you have signed with Daytona. If anything here conflicts with those documents, they govern.
 

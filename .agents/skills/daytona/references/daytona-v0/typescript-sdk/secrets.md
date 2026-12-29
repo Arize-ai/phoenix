@@ -17,7 +17,6 @@
 
 
 
-
 Secrets store credentials for services that authenticate through outbound HTTPS request headers. They let sandbox code use API keys, tokens, and HTTP Basic credentials without putting their plaintext in source code, snapshots, or sandbox environment variables.
 
 This page covers Daytona v0 organization Secrets. Daytona v2 uses [project Secrets](https://www.daytona.com/docs/secrets) with a different attachment API.
@@ -148,7 +147,6 @@ Mount an existing named secret when creating a sandbox. The secret must already 
 The map's keys are sandbox environment variable names; its values are stored secret names, not credential values. The names can differ, so the same stored secret can be mounted under different variable names.
 
 The SDKs accept this map directly. The REST API accepts `secrets` as an array of single-entry maps, as shown in its tab below.
-
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

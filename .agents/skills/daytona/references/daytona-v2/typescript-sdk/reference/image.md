@@ -60,6 +60,12 @@
   Dockerfile (every platform image included). In `list()` results it is
   read from the search index, so it can briefly lag a build that just
   started or ended; `get()` reads it at once.
+- `buildStartedAt?` _string_ - When a builder started the image's build (RFC 3339, the server's string
+  verbatim); absent while the build waits for a builder, and for an image
+  that was not built.
+- `queueWaitSeconds?` _number_ - How long, in whole seconds, the build waited for a builder: measured once
+  it started, never an estimate. Absent before the build starts and for an
+  image that was not built.
 
 ### Constructors
 
@@ -613,6 +619,10 @@ type BuildFromContextOptions = BuildImageOptions & {
   `region_id`; any other value is sent as given and must be printable ASCII
   with no leading or trailing whitespace.
 - `cpuArch?` _CpuArch_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, a build may wait for a builder before the server
+  fails it (`status: 'failed'`, `error: 'queue_timed_out'`): `-1` for the
+  maximum. Omitted, the server's default applies (one day). Once a builder
+  starts the build, its own execution limits apply instead.
 - `wait?` _boolean_
 - `timeoutSeconds?` _number_ - Total pull budget in seconds; omitted, zero or a value above about 24.8 days is unbounded.
 
@@ -656,8 +666,13 @@ type ArtifactRetention = (typeof API_IMAGE_RETENTIONS)[number] | 'unknown'
 ## ImageStatus
 
 ```ts
-type ImageStatus = 'pending' | 'building' | 'ready' | 'failed' | (string & {})
+type ImageStatus = 'queued' | 'pending' | 'building' | 'ready' | 'failed' | (string & {})
 ```
+
+An image's status. `queued` waits for a builder slot, `pending` has been
+handed to the build queue; both mean the build has not started. This
+vocabulary accepts arbitrary API values: handle a status you do not know
+(a `switch` needs a `default`).
 
 ***
 
@@ -778,6 +793,10 @@ Where an image build's charge stands; `unknown` for a value this release does no
   `region_id`; any other value is sent as given and must be printable ASCII
   with no leading or trailing whitespace.
 - `cpuArch?` _CpuArch_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, a build may wait for a builder before the server
+  fails it (`status: 'failed'`, `error: 'queue_timed_out'`): `-1` for the
+  maximum. Omitted, the server's default applies (one day). Once a builder
+  starts the build, its own execution limits apply instead.
 
 ***
 

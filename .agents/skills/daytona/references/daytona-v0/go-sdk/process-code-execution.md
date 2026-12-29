@@ -10,7 +10,6 @@
 
 
 
-
 Process and code execution are available through the `process` module of a sandbox. Code and commands run inside the sandbox, so untrusted or generated code executes in isolation from your application.
 
 The `process` module covers running code snippets in Python, JavaScript, and TypeScript, with stateless execution or a persistent interpreter context, executing shell commands, and sessions: independent shells whose state persists across commands and that run long-lived processes in the background. For interactive terminal sessions, see [Pseudo Terminal (PTY)](./pty.md). For real-time log streaming from long-running session commands, see [Log Streaming](./log-streaming.md).
@@ -271,8 +270,8 @@ if err != nil {
 cmdID := result["cmdId"].(string)
 
 // Stream logs asynchronously
-stdout := make(chan string)
-stderr := make(chan string)
+stdout := make(chan string, 100)
+stderr := make(chan string, 100)
 
 go func() {
 	err := sandbox.Process.GetSessionCommandLogsStream(ctx, sessionID, cmdID, stdout, stderr)
@@ -281,12 +280,36 @@ go func() {
 	}
 }()
 
+go func() {
+	for msg := range stderr {
+		fmt.Printf("[STDERR]: %s\n", msg)
+	}
+}()
+
 time.Sleep(1 * time.Second)
 
-// Note: SendSessionCommandInput is not available in Go SDK
-// Use the API endpoint directly for sending input
+// The Go SDK has no method for session command input, so call the Toolbox API
+// with the API key in DAYTONA_API_KEY
+inputURL := fmt.Sprintf(
+	"https://proxy.app.daytona.io/toolbox/%s/process/session/%s/command/%s/input",
+	sandbox.ID, sessionID, cmdID,
+)
+req, err := http.NewRequestWithContext(ctx, http.MethodPost, inputURL, strings.NewReader(`{"data": "y"}`))
+if err != nil {
+	log.Fatal(err)
+}
+req.Header.Set("Authorization", "Bearer "+os.Getenv("DAYTONA_API_KEY"))
+req.Header.Set("Content-Type", "application/json")
+resp, err := http.DefaultClient.Do(req)
+if err != nil {
+	log.Fatal(err)
+}
+defer resp.Body.Close()
+if resp.StatusCode >= 300 {
+	log.Fatalf("sending input failed: %s", resp.Status)
+}
 
-// Read logs
+// Read logs until the command exits
 for msg := range stdout {
 	fmt.Printf("[STDOUT]: %s\n", msg)
 }

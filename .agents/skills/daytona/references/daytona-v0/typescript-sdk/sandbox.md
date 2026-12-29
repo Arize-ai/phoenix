@@ -12,7 +12,6 @@
 
 
 
-
 ## Sandbox
 
 Represents a Daytona Sandbox.
@@ -1468,7 +1467,6 @@ Upload the same file to every current node in parallel. Successful uploads are n
 - `Promise<void>`
 
 ***
-
 
 ## SandboxNodeProcess
 

@@ -9,7 +9,6 @@
 
 
 
-
 ## CodeInterpreter
 
 Handles Python code interpretation and execution within a Sandbox.
@@ -159,7 +158,6 @@ const result = await codeInterpreter.runCode(code, {
 ```
 
 ***
-
 
 ## ExecutionError
 
