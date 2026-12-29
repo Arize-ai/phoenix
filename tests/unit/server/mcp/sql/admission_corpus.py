@@ -18,6 +18,31 @@ class AdmissionCase:
 
 CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
+        sql="SELECT EXTRACT('fiscal year' FROM start_time) FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="EXTRACT requires a recognized date part",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST(1 AS DECIMAL('wide')) FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="type modifiers must be integers",
+    ),
+    AdmissionCase(
+        sql="SELECT INTERVAL 'one o''clock' FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="interval text must stay inside the rendered literal",
+    ),
+    AdmissionCase(
+        sql="SELECT attributes ->> 'owner''s name' FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="JSON keys with embedded quotes cannot be rendered safely",
+    ),
+    AdmissionCase(
+        sql="SELECT attributes -> 'owner''s name' FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="both JSON operators use the same key renderer",
+    ),
+    AdmissionCase(
         sql="SELECT id FROM spans",
         expect=AdmissionOutcome.ADMIT,
         note="simple select against an allowlisted table",
