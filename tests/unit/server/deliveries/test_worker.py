@@ -7,7 +7,7 @@ import ssl
 from base64 import b64decode, b64encode
 from collections.abc import Callable, Coroutine, Sequence
 from datetime import datetime, timedelta, timezone
-from secrets import token_hex
+from secrets import token_bytes, token_hex
 from typing import Any, Optional
 
 import httpx2
@@ -41,6 +41,7 @@ from tests.unit.conftest import (
     patch_grpc_server,
     patch_online_eval_daemons,
 )
+from tests.unit.graphql import AsyncGraphQLClient
 
 _PUBLIC_ADDRESS = "93.184.215.14"
 _ENCRYPTION_SERVICE = EncryptionService()
@@ -272,6 +273,67 @@ async def test_receiver_gets_the_stored_payload_with_a_standard_webhooks_signatu
     )
     assert await _get_delivery(db, delivery_id) == ("delivered", 1, None)
     assert await _list_attempts(db, delivery_id) == [(204, None)]
+
+
+@pytest.mark.usefixtures("webhooks_enabled")
+async def test_moving_a_tag_sends_its_event_to_the_receiver(
+    db: DbSessionFactory, gql_client: AsyncGraphQLClient
+) -> None:
+    secret = f"whsec_{b64encode(token_bytes(24)).decode()}"
+    await _add_destination(db, event_types=[EventType.PROMPT_VERSION_TAG_UPDATED], secret=secret)
+
+    async def execute(mutation: str, input_type: str, input: dict[str, Any]) -> dict[str, Any]:
+        result = await gql_client.execute(
+            f"mutation($input: {input_type}!) {{ {mutation} }}", {"input": input}
+        )
+        assert result.data and not result.errors, result.errors
+        payload: dict[str, Any] = next(iter(result.data.values()))
+        return payload
+
+    prompt_version = {
+        "templateFormat": "MUSTACHE",
+        "template": {"messages": [{"role": "USER", "content": [{"text": {"text": "{{q}}"}}]}]},
+        "invocationParameters": {"openai": {}},
+        "modelProvider": "OPENAI",
+        "modelName": "gpt-4o",
+    }
+    prompt = await execute(
+        "createChatPrompt(input: $input) { id }",
+        "CreateChatPromptInput",
+        {"name": "qa", "promptVersion": prompt_version, "tags": [{"name": "production"}]},
+    )
+    prompt = await execute(
+        "createChatPromptVersion(input: $input) { version { id } }",
+        "CreateChatPromptVersionInput",
+        {"promptId": prompt["id"], "promptVersion": prompt_version},
+    )
+    second_version_id = prompt["version"]["id"]
+    await execute(
+        "setPromptVersionTag(input: $input) { promptVersionTag { id } }",
+        "SetPromptVersionTagInput",
+        {"promptVersionId": second_version_id, "name": "production"},
+    )
+    async with db() as session:
+        (delivery,) = await session.scalars(sa.select(models.Delivery))
+    assert delivery.next_attempt_at is not None
+    clock = _DatabaseClock()
+    clock.now = delivery.next_attempt_at
+    receiver = _Receiver(_respond(200))
+    await _send_due_deliveries(_worker(db, clock=clock, receiver=receiver))
+
+    (request,) = receiver.requests
+    payload = json.loads(request.content)
+    assert payload["type"] == "prompt_version_tag.updated"
+    assert payload["data"]["prompt_version"]["id"] == second_version_id
+    assert request.headers["webhook-id"] == payload["id"]
+    assert request.headers["webhook-signature"] == _standard_webhooks_signature(
+        secret=secret,
+        event_id=request.headers["webhook-id"],
+        timestamp=request.headers["webhook-timestamp"],
+        body=request.content,
+    )
+    assert await _get_delivery(db, delivery.id) == ("delivered", 1, None)
+    assert await _list_attempts(db, delivery.id) == [(200, None)]
 
 
 _RETRIED_FAILURES = [
