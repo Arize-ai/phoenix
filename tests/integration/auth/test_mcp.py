@@ -143,7 +143,8 @@ class TestMcpResourceIndicator:
     ) -> None:
         mcp_url = f"{_base_url(_app)}/mcp"
         oauth_client = _register_public_client(_app, resource=mcp_url)
-        user = _get_user(_app, _MEMBER).log_in(_app)
+        # Admins hold the seeded read policy on every project; members hold none.
+        user = _get_user(_app, _ADMIN).log_in(_app)
 
         # `resource` is sent on both the authorize and token requests, the way a
         # spec-following MCP client would.
@@ -489,7 +490,8 @@ class TestMcpCodeMode:
         app = _app_mcp_code_mode
         mcp_url = f"{_base_url(app)}/mcp"
         oauth_client = _register_public_client(app, resource=mcp_url)
-        user = _get_user(app, _MEMBER).log_in(app)
+        # Admins hold the seeded read policy on every project; members hold none.
+        user = _get_user(app, _ADMIN).log_in(app)
         token_response = oauth_client.complete_flow(user)
 
         transport = StreamableHttpTransport(
