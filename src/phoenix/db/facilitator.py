@@ -7,7 +7,7 @@ from asyncio import gather
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional, TypeAlias, Union
 
 import sqlalchemy as sa
 from pydantic import SecretStr
@@ -116,7 +116,12 @@ async def _ensure_enums(db: DbSessionFactory) -> None:
             await session.execute(sa.insert(table), [{column.key: v} for v in missing])
 
 
-_DEFAULT_PROJECT_READ_POLICIES: dict[models.UserRoleName, tuple[str, str]] = {
+_PolicyName: TypeAlias = str
+_PolicyDescription: TypeAlias = str
+
+_DEFAULT_PROJECT_READ_POLICIES: dict[
+    models.UserRoleName, tuple[_PolicyName, _PolicyDescription]
+] = {
     "ADMIN": ("Admin project read", "Lets admins read every project."),
     "SYSTEM": (
         "System project read",
